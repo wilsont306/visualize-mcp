@@ -6,32 +6,35 @@ An MCP server for teaching mechanics. `visualize` opens an interactive 3D scene 
 
 ## Install
 
-```bash
-npm install
-npm test
-```
+Needs Node 20.6 or newer. Nothing to download by hand: `npx` fetches and runs it.
 
-Needs Node 20.6 or newer (for `import.meta.resolve` without a flag).
-
-## Add it to Claude Code
+### Claude Code
 
 ```bash
-claude mcp add --transport stdio visualize -- node /ABSOLUTE/PATH/TO/edtechmcp/src/server.js
+claude mcp add --transport stdio visualize -- npx -y github:bananaa306/visualize-mcp
 ```
 
-## Add it to Claude Desktop
+### Claude Desktop
 
-Add this to `claude_desktop_config.json` and restart Claude Desktop:
+Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart Claude Desktop:
 
 ```json
 {
   "mcpServers": {
     "visualize": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/edtechmcp/src/server.js"]
+      "command": "npx",
+      "args": ["-y", "github:bananaa306/visualize-mcp"]
     }
   }
 }
+```
+
+### From a clone
+
+```bash
+npm install
+npm test
+node src/server.js
 ```
 
 ## Tools and prompt
