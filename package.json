@@ -13,7 +13,8 @@
     "start": "node src/server.js",
     "test": "node --test",
     "test:page": "node --test page-tests/smoke.js",
-    "shots": "node scripts/shots.js"
+    "shots": "node scripts/shots.js",
+    "bundle": "node scripts/bundle.js"
   },
   "engines": {
     "node": ">=20.6.0"

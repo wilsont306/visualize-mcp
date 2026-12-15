@@ -6,15 +6,21 @@ An MCP server for teaching mechanics. `visualize` opens an interactive 3D scene 
 
 ## Install
 
-Needs Node 20.6 or newer. Nothing to download by hand: `npx` fetches and runs it.
+### Claude Desktop, one click
 
-### Claude Code
+Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilsont306/visualize-mcp/releases/latest) and double-click it, or drag it onto the Claude Desktop window. No config file to edit.
+
+### With npx
+
+Needs Node 20.6 or newer. `npx` fetches and runs it. The `--allow-git=all` flag is there because npm 12 refuses to install from GitHub without it.
+
+#### Claude Code
 
 ```bash
-claude mcp add --transport stdio visualize -- npx -y visualize-mcp@latest
+claude mcp add --transport stdio visualize -- npx -y --allow-git=all github:wilsont306/visualize-mcp
 ```
 
-### Claude Desktop
+#### Claude Desktop
 
 Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart Claude Desktop:
 
@@ -23,7 +29,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "visualize": {
       "command": "npx",
-      "args": ["-y", "visualize-mcp@latest"]
+      "args": ["-y", "--allow-git=all", "github:wilsont306/visualize-mcp"]
     }
   }
 }
