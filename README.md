@@ -11,7 +11,7 @@ Needs Node 20.6 or newer. Nothing to download by hand: `npx` fetches and runs it
 ### Claude Code
 
 ```bash
-claude mcp add --transport stdio visualize -- npx -y github:bananaa306/visualize-mcp
+claude mcp add --transport stdio visualize -- npx -y github:wilsont306/visualize-mcp
 ```
 
 ### Claude Desktop
@@ -23,7 +23,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "visualize": {
       "command": "npx",
-      "args": ["-y", "github:bananaa306/visualize-mcp"]
+      "args": ["-y", "github:wilsont306/visualize-mcp"]
     }
   }
 }
