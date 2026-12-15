@@ -1,8 +1,9 @@
 {
-  "name": "edtechmcp",
+  "name": "visualize-mcp",
   "version": "0.1.0",
-  "private": true,
-  "description": "MCP server with a visualize tool that shows interactive 3D mechanics simulations",
+  "description": "MCP server: interactive hand-drawn 3D physics lessons a student can argue with",
+  "repository": "github:wilsont306/visualize-mcp",
+  "files": ["src", "assets"],
   "type": "module",
   "bin": {
     "visualize-mcp": "src/server.js"

@@ -6,12 +6,12 @@ An MCP server for teaching mechanics. `visualize` opens an interactive 3D scene 
 
 ## Install
 
-Needs Node 20.6 or newer. Nothing to download by hand: `npx` fetches and runs it. The `--allow-git=all` flag is there because npm 12 refuses to install from GitHub without it.
+Needs Node 20.6 or newer. Nothing to download by hand: `npx` fetches and runs it.
 
 ### Claude Code
 
 ```bash
-claude mcp add --transport stdio visualize -- npx -y --allow-git=all github:wilsont306/visualize-mcp
+claude mcp add --transport stdio visualize -- npx -y visualize-mcp@latest
 ```
 
 ### Claude Desktop
@@ -23,7 +23,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "visualize": {
       "command": "npx",
-      "args": ["-y", "--allow-git=all", "github:wilsont306/visualize-mcp"]
+      "args": ["-y", "visualize-mcp@latest"]
     }
   }
 }
