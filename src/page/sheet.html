@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet</title>
+<style>
+/* The cheat sheet: the scene page's notebook (paper, ink, handwriting, pencil boxes), laid out to read and to print. */
+:root {
+  color-scheme: light;
+  <!--TOKENS-->
+  --font-hand: "Patrick Hand", "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive;
+  --font-math: "STIX Two Math", "Cambria Math", math;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-gutter: clamp(var(--space-3), 3vw, var(--space-8));
+  --text-small: 14px;
+  --text-body: 17px;
+  --text-heading: 24px;
+  --text-title: clamp(27px, 4.6vw, 36px);
+}
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-body)/1.35 var(--font-hand);
+  -webkit-font-smoothing: antialiased;
+}
+#paper { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+[data-sketch] { position: relative; }
+.sketch { position: absolute; left: -8px; top: -8px; overflow: visible; pointer-events: none; }
+.sketch path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.sketch-underline path { stroke: var(--graphite); stroke-width: 1.5px; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: var(--space-3) var(--space-gutter) var(--space-8); }
+h1, h2, h3 { font-weight: 400; margin: 0; overflow-wrap: anywhere; }
+.title { font-size: var(--text-title); line-height: 1.05; padding-bottom: var(--space-2); width: fit-content; }
+.msg { margin: var(--space-4) 0 0; font-size: 18px; }
+.sheets { display: grid; gap: var(--space-8); grid-template-columns: minmax(0, 1fr); margin-top: var(--space-6); }
+@media (min-width: 900px) { .sheets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.card { min-width: 0; overflow-wrap: anywhere; }
+.card h2 { font-size: var(--text-heading); line-height: 1.15; }
+.card h3 { font-size: var(--text-body); color: var(--graphite-text); margin: var(--space-4) 0 var(--space-1); }
+.formula { margin-top: var(--space-3); padding: var(--space-2) var(--space-4); }
+/* Only the maths scrolls, inside its frame, and only when it is wider than the page. */
+.maths { overflow-x: auto; overflow-y: hidden; padding-block: 2px; }
+.maths:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.maths math { font-family: var(--font-math); font-size: 18px; }
+.maths math[display="block"] { margin: 0; }
+.symbols { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: var(--space-1) var(--space-3); margin: 0; }
+.symbols math { font-family: var(--font-math); }
+.symbols dt { font-family: var(--font-math); text-align: right; white-space: nowrap; }
+.symbols dd { margin: 0; }
+.unit { color: var(--graphite-text); }
+sub { font-size: 0.72em; }
+.card ul { margin: 0; padding-left: 1.2em; text-wrap: pretty; }
+.card li + li { margin-top: var(--space-1); }
+.example p { margin: 0 0 var(--space-1); text-wrap: pretty; }
+.example .ask { font-size: 18px; }
+
+@media print {
+  /* 11pt type, 12mm margins and the symbols in two columns: the tallest card (rolling) fits one Letter page */
+  @page { margin: 12mm; }
+  #paper, .sketch { display: none; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .page { max-width: none; padding: 0; }
+  .sheets { grid-template-columns: minmax(0, 1fr); gap: 8mm; }
+  .card { break-inside: avoid; }
+  .card h2, .card h3 { break-after: avoid; }
+  .formula { border: 1px solid #555; }
+  .symbols { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .maths { overflow: visible; }
+  .unit, .card h3 { color: #333; }
+}
+</style>
+</head>
+<body>
+<canvas id="paper" aria-hidden="true"></canvas>
+<main class="page">
+  <h1 class="title" data-sketch="underline">Cheat sheet</h1>
+  <p class="msg" id="msg" role="status">Waiting for the templates…</p>
+  <div class="sheets" id="sheets"></div>
+</main>
+<!--PARAMS-->
+<!--EXT_APPS-->
+<script type="module">
+<!--MODULES-->
+</script>
+</body>
+</html>

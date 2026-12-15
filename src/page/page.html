@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en" data-view="diagram">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mechanics scene</title>
+<style>
+/* Hallmark · macrostructure: notebook page (bespoke) · tone: a careful, warm physicist's notebook · anchor hue: ink 262
+ * theme: custom (vibe: "ink and pencil physics notebook on warm paper" · paper oklch(96.5% 0.014 85) · ink oklch(26% 0.035 262)
+ *   · one hue per physical idea: kinetic 42 · potential 248 · velocity 168 · force 345 · heat 74) · Patrick Hand + STIX Two Math
+ * axes: light paper / handwriting / neutral ink with idea hues · nav: none (single tool view) · footer: none
+ * Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V5
+ * slop test 2026-12-14: 58 / 58 · contrast: pass (40–41) · honest: pass (46) · chrome: pass (47) · tokens: pass (48)
+ *   · responsive: pass (49) · icons: pass (30) · mobile: pass (34, 49, 50–57) · nav/footer/hero: pass (42–45)
+ */
+:root {
+  color-scheme: light;
+  <!--TOKENS-->
+  --font-hand: "Patrick Hand", "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive;
+  --font-math: "STIX Two Math", "Cambria Math", math;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-gutter: clamp(var(--space-3), 3vw, var(--space-8));
+  --control-h: 44px; /* buttons, view choices and sliders share one height, a comfortable touch target */
+  --text-small: 14px;
+  --text-body: 17px;
+  --text-control: 18px;
+  --text-heading: 22px;
+  --text-title: clamp(27px, 4.6vw, 36px);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-quick: 120ms;
+  --line-pencil: 1.5px;
+  --halo: 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper);
+}
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-body)/1.35 var(--font-hand);
+  -webkit-font-smoothing: antialiased;
+}
+#paper { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-gutter) var(--space-8);
+  display: grid;
+  gap: var(--space-4) var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "figure" "controls" "lesson" "given" "energy" "now" "graphs" "notes";
+  align-items: start;
+}
+.head { grid-area: head; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.figure { grid-area: figure; margin: 0; min-width: 0; }
+.controls { grid-area: controls; min-width: 0; }
+.lesson { grid-area: lesson; min-width: 0; }
+.energy-card { grid-area: energy; min-width: 0; }
+.now-card { grid-area: now; min-width: 0; }
+.graphs-card { grid-area: graphs; min-width: 0; }
+.given { grid-area: given; min-width: 0; }
+.notes { grid-area: notes; min-width: 0; }
+/* One column: the two wrappers step aside and their sections take the page's areas, in the order they are written, so
+   Tab follows the eye: the figure, its time controls, the Predict card (whose test plays in the figure), then the
+   sliders. Two columns: each wrapper is a column that stacks on its own, so a tall column never stretches the other's
+   rows, and the lab notes run under both. */
+.col-main, .col-side { display: contents; }
+@media (min-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas: "head head" "main side" "notes notes";
+  }
+  .col-main, .col-side { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+  .col-main { grid-area: main; }
+  .col-side { grid-area: side; }
+}
+
+[data-sketch] { position: relative; }
+.sketch { position: absolute; left: -8px; top: -8px; overflow: visible; pointer-events: none; }
+.sketch path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.sketch-underline path, .sketch-track path { stroke: var(--graphite); stroke-width: var(--line-pencil); }
+.sketch-ring path { stroke-width: 1.6; }
+
+h1, h2, h3 { font-weight: 400; font-style: normal; margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.title { font-size: var(--text-title); line-height: 1.05; padding-bottom: var(--space-2); }
+h2 { font-size: var(--text-heading); line-height: 1.15; margin-bottom: var(--space-2); }
+h3 { font-size: var(--text-body); color: var(--graphite-text); margin: var(--space-3) 0 var(--space-1); }
+.title-block { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
+.formula { padding: var(--space-2) var(--space-4); max-width: 100%; }
+/* Only the maths scrolls, inside its frame, and only when it is wider than the page. */
+#formula { overflow-x: auto; overflow-y: hidden; padding-block: 2px; }
+#formula:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#formula math { font-family: var(--font-math); font-size: 19px; }
+#formula math[display="block"] { margin: 0; }
+
+.stage { position: relative; height: 360px; }
+#scene { display: block; width: 100%; height: 100%; }
+html[data-view="lift"] #scene { cursor: grab; touch-action: pan-y; }
+html[data-view="lift"] #scene:active { cursor: grabbing; }
+#scene:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.label {
+  position: absolute; left: 0; top: 0;
+  font-size: 16px; line-height: 1.1; white-space: nowrap; padding: 0 var(--space-1);
+  color: var(--ink); text-shadow: var(--halo); will-change: transform, opacity;
+}
+.label.small { font-size: var(--text-small); }
+.label sub { font-size: 0.72em; }
+.label[data-tone="pencil"] { color: var(--graphite-text); }
+.label[data-printed] { background: var(--paper); } /* printed on the sheet: the lines under it break */
+<!--IDEAS-->
+.label[data-idea] { color: var(--idea-text); }
+.msg {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-4);
+  text-align: center; font-size: var(--text-control); background: color-mix(in oklch, var(--paper) 94%, transparent);
+}
+/* Quiet: kept in the accessibility tree, so a message put in it later is announced. */
+.msg.quiet { inset: auto; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.views { display: flex; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.choice { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); font-size: var(--text-control); cursor: pointer; }
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.choice .sketch { opacity: 0; transition: opacity var(--dur-quick) var(--ease-out); }
+.choice:has(input:checked) .sketch { opacity: 1; }
+.choice:hover:not(:has(input:checked)) { color: var(--graphite-text); }
+.choice:active { transform: translateY(1px); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 5px; }
+.choice:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+button {
+  font: inherit; font-size: var(--text-control); color: var(--ink);
+  background: none; border: 0; padding: var(--space-1) var(--space-4); min-height: var(--control-h); cursor: pointer; white-space: nowrap;
+}
+button:hover { background: color-mix(in oklch, var(--graphite) 12%, transparent); }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.time { flex: 1 1 180px; display: flex; align-items: center; gap: var(--space-3); min-width: 150px; }
+.time .range { flex: 1 1 auto; }
+#time { flex: none; font-size: var(--text-control); white-space: nowrap; font-variant-numeric: tabular-nums; } /* app.js fixes its width per scene */
+.hint { margin: 0; color: var(--graphite-text); font-size: var(--text-small); flex-basis: 100%; }
+html:not([data-view="lift"]) .hint { visibility: hidden; }
+
+.range { display: block; height: var(--control-h); }
+.range input { position: relative; z-index: 1; display: block; width: 100%; height: var(--control-h); margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.range input::-webkit-slider-runnable-track { height: var(--control-h); background: transparent; }
+.range input::-moz-range-track { height: var(--control-h); background: transparent; }
+.range input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: calc((var(--control-h) - 18px) / 2); border-radius: 50%;
+  background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 1px 2px 0 color-mix(in oklch, var(--ink) 18%, transparent);
+}
+.range input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--paper-light); border: 2px solid var(--ink); }
+.range input:hover::-webkit-slider-thumb { background: color-mix(in oklch, var(--graphite) 22%, var(--paper-light)); }
+.range input:hover::-moz-range-thumb { background: color-mix(in oklch, var(--graphite) 22%, var(--paper-light)); }
+.range input:active::-webkit-slider-thumb { background: color-mix(in oklch, var(--graphite) 40%, var(--paper-light)); }
+.range input:active::-moz-range-thumb { background: color-mix(in oklch, var(--graphite) 40%, var(--paper-light)); }
+.range input:focus-visible { outline: none; }
+.range:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.range input:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.energy { min-width: 0; }
+.energy canvas { display: block; width: 100%; }
+.stores { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.stores li { white-space: nowrap; }
+.stores .value { display: inline-block; font-variant-numeric: tabular-nums; } /* inline-block, so the width wash.js sets holds */
+.swatch { display: inline-block; width: 18px; height: 0; margin-right: var(--space-2); vertical-align: middle; border-top: 3px solid var(--idea, var(--ink)); }
+.swatch[data-dash] { border-top-style: dashed; }
+.stores .swatch, .tip .swatch { width: 14px; height: 11px; border: 1.5px solid var(--idea-text); background: color-mix(in oklch, var(--idea) 70%, transparent); }
+.stores .swatch[data-idea="total"] { background: none; border: 1.5px dashed var(--ink); }
+.stores .swatch[data-hatch] { background: repeating-linear-gradient(-45deg, var(--idea-text) 0 1px, color-mix(in oklch, var(--idea) 70%, transparent) 1px 4px); }
+
+.graphs { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); }
+.graph { margin: 0; min-width: 0; }
+.graph-title { font-size: var(--text-heading); line-height: 1.15; overflow-wrap: anywhere; }
+.legend { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.plot { position: relative; margin-top: var(--space-1); }
+.plot canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+.tip {
+  position: absolute; z-index: 2; padding: var(--space-2) var(--space-3); pointer-events: none; white-space: nowrap;
+  background: var(--paper-light); border: 1.5px solid var(--ink); font-size: 15px; line-height: 1.3;
+  box-shadow: 2px 3px 0 color-mix(in oklch, var(--ink) 12%, transparent);
+}
+.tip[hidden] { display: none; }
+.tip-head { color: var(--graphite-text); }
+.values { margin-top: var(--space-1); }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.values summary { cursor: pointer; color: var(--graphite-text); font-size: 15px; width: fit-content; }
+.values summary:hover { color: var(--ink); }
+.values summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.values table { border-collapse: collapse; font-size: 15px; margin-top: var(--space-1); }
+.values th, .values td { padding: var(--space-1) var(--space-4) var(--space-1) 0; text-align: right; font-weight: 400; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.values th { color: var(--graphite-text); }
+
+.sliders { display: grid; gap: var(--space-2) var(--space-6); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.given-row label { display: flex; justify-content: space-between; gap: var(--space-3); }
+.given-row .value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.given-row .range { margin-top: 2px; }
+.fold > summary { width: fit-content; cursor: pointer; color: var(--graphite-text); margin: var(--space-3) 0 var(--space-1); }
+.fold > summary:hover { color: var(--ink); }
+.fold > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.more-graphs > .graph { margin-top: var(--space-6); }
+button, input, summary, #scene, #formula { scroll-margin-block: var(--space-3); }
+
+.ledger { width: 100%; border-collapse: collapse; }
+.ledger tr { border-bottom: 1px solid var(--rule); }
+.ledger th { text-align: left; font-weight: 400; color: var(--graphite-text); padding: var(--space-1) var(--space-3) var(--space-1) 0; }
+.ledger td { text-align: right; padding: var(--space-1) 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.margin-notes { list-style: none; max-width: 75ch; text-wrap: pretty; margin: var(--space-4) 0 0; padding: 0 0 0 var(--space-3); border-left: 2px solid var(--rule); color: var(--graphite-text); }
+.margin-notes:empty { display: none; }
+.margin-notes li + li { margin-top: var(--space-2); }
+
+/* Predict, then test; and the box for arguing with the tutor. Both fold to one line in one column. */
+.lesson { display: grid; gap: var(--space-1); }
+.lesson[hidden] { display: none; }
+.lesson > details > summary { width: fit-content; cursor: pointer; font-size: var(--text-heading); line-height: 1.15; padding-block: 10px; }
+.lesson > details > summary:hover { color: var(--graphite-text); }
+.lesson > details > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lesson > details > div { display: grid; gap: var(--space-2); padding: 0 0 var(--space-3) var(--space-3); border-left: 2px solid var(--rule); }
+.ticks { display: inline-flex; gap: 6px; margin-left: var(--space-3); vertical-align: middle; }
+.ticks > span { display: inline-block; width: 16px; height: 16px; }
+.sketch-dash path { stroke: var(--graphite); }
+.predict fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.predict fieldset[hidden] { display: none; }
+.predict legend { padding: 0; }
+.predict legend > span { display: block; }
+.predict .change { color: var(--graphite-text); font-variant-numeric: tabular-nums; }
+.predict .about { margin-top: var(--space-2); }
+.options { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
+.options .choice { padding-inline: var(--space-2); }
+/* After a test: a tick by the answer, which stays dark while the other options grey out, and a cross by a wrong pick. */
+.choice .mark { display: inline-block; width: 14px; height: 14px; margin-left: var(--space-2); }
+.choice .mark .sketch { opacity: 1; }
+.choice:has(.mark[data-sketch="tick"]) { opacity: 1; }
+.predict-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.predict .predict-actions { margin-top: var(--space-2); } /* clear of the ring round the chosen option */
+button[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+.verdict { margin: 0; max-width: 75ch; text-wrap: pretty; }
+.verdict:empty { display: none; }
+.tutor label { display: block; margin-bottom: var(--space-1); } /* clear of the box's focus ring */
+.tutor textarea {
+  display: block; width: 100%; min-height: calc(3 * 1.35em + 2 * var(--space-2)); padding: var(--space-2); resize: vertical;
+  font: inherit; color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--ink); border-radius: 2px;
+}
+.tutor textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tutor-note { margin: 0; color: var(--graphite-text); }
+.tutor-note:empty { display: none; }
+#copy[hidden] { display: none; }
+
+/* Forced colours: the drawings, the bar and the graphs keep their own ink on paper; the frames follow the theme. */
+@media (forced-colors: active) {
+  .stage, .energy, .graph { forced-color-adjust: none; background: var(--paper); }
+  .sketch path { stroke: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice .sketch { transition: none; }
+  button:active, .choice:active { transform: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="paper" aria-hidden="true"></canvas>
+<main class="page">
+  <header class="head">
+    <div class="title-block">
+      <h1 class="title" data-sketch="underline"><span id="title">Mechanics scene</span></h1>
+      <button id="full" type="button" hidden data-sketch="box"><span class="label-text">Full page</span></button>
+    </div>
+    <div class="formula" data-sketch="box"><div id="formula" role="group" aria-label="Formula"></div></div>
+  </header>
+
+  <div class="col-main">
+  <figure class="figure">
+    <div class="stage" id="stage">
+      <canvas id="scene" role="img" aria-label="Drawing of the scene"></canvas>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+      <div class="msg" id="msg" role="status">Waiting for a scene…</div>
+    </div>
+    <figcaption class="sr-only" id="describe"></figcaption>
+  </figure>
+
+  <div class="controls">
+    <fieldset class="views">
+      <legend class="sr-only">View</legend>
+      <label class="choice" data-sketch="ring"><input type="radio" name="view" value="diagram" checked><span>Diagram</span></label>
+      <label class="choice" data-sketch="ring"><input type="radio" name="view" value="lift"><span>Lift</span></label>
+    </fieldset>
+    <button id="play" type="button" data-sketch="box"><span class="label-text">Play</span></button>
+    <button id="reset" type="button" data-sketch="box">Reset</button>
+    <div class="time"><label class="sr-only" for="clock">Time</label><span class="range" data-sketch="track"><input id="clock" type="range" min="0" max="1000" step="1" value="0"></span><span id="time" aria-hidden="true"></span></div>
+    <p class="hint">Drag the drawing to turn it, or Tab to it and use the arrow keys. Home turns it back.</p>
+  </div>
+
+  <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
+  <section class="lesson" id="lesson" aria-label="Predict and argue" hidden>
+    <details class="predict fold" id="predict">
+      <summary>Predict, then test<span class="ticks" id="ticks" aria-hidden="true"></span><span class="sr-only" id="tried"></span></summary>
+      <div>
+        <fieldset id="ask">
+          <legend><span class="ask" id="q-ask"></span><span class="change" id="q-change"></span><span class="about" id="q-about"></span></legend>
+          <div class="options" id="options"></div>
+        </fieldset>
+        <div class="predict-actions">
+          <button id="test" type="button" data-sketch="box"><span class="label-text">Test it</span></button>
+          <button id="next" type="button" data-sketch="box">Next question</button>
+          <button id="disagree" type="button" data-sketch="box" hidden>I disagree</button>
+        </div>
+        <p class="verdict" id="verdict"></p>
+      </div>
+    </details>
+    <details class="tutor" id="tutor">
+      <summary>I disagree / ask the tutor</summary>
+      <div>
+        <label for="tutor-text">What do you think happens, and why?</label>
+        <textarea id="tutor-text" maxlength="1000" required></textarea>
+        <div class="predict-actions"><button id="send" type="button" data-sketch="box">Send to the tutor</button></div>
+        <p class="tutor-note" id="tutor-note"></p>
+        <div id="copy" hidden>
+          <label for="copy-text">Copy this into the chat:</label>
+          <textarea id="copy-text" rows="6" readonly></textarea>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="given" aria-labelledby="given-title">
+    <h2 id="given-title">Given</h2>
+    <div class="sliders" id="sliders"></div>
+  </section>
+  </div>
+
+  <div class="col-side">
+  <section class="energy-card" aria-labelledby="energy-title">
+    <h2 id="energy-title">Where the energy is</h2>
+    <div class="energy" id="energy"></div>
+  </section>
+
+  <section class="now-card" aria-labelledby="now-title">
+    <h2 id="now-title">Now</h2>
+    <table class="ledger"><tbody id="live"></tbody></table>
+  </section>
+
+  <section class="graphs-card" aria-label="Graphs">
+    <div class="graphs" id="graphs"></div>
+  </section>
+  </div>
+
+  <section class="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">Lab notes</h2>
+    <details class="fold"><summary>Results</summary><table class="ledger"><tbody id="results"></tbody></table></details>
+    <ul class="margin-notes" id="notes"></ul>
+    <div id="model" hidden>
+      <h3 id="model-title">What the model leaves out</h3>
+      <ul class="margin-notes" id="assumptions" aria-labelledby="model-title"></ul>
+    </div>
+  </section>
+</main>
+<p class="sr-only" id="announce" aria-live="polite"></p>
+<!--PARAMS-->
+<!--THREE-->
+<!--EXT_APPS-->
+<script type="module">
+<!--MODULES-->
+</script>
+</body>
+</html>

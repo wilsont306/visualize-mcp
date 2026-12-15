@@ -1,0 +1,30 @@
+{
+  "name": "edtechmcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server with a visualize tool that shows interactive 3D mechanics simulations",
+  "type": "module",
+  "bin": {
+    "visualize-mcp": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "test:page": "node --test page-tests/smoke.js",
+    "shots": "node scripts/shots.js"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0"
+  },
+  "dependencies": {
+    "@fontsource/patrick-hand": "^5.3.1",
+    "@modelcontextprotocol/core": "^2.5.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  }
+}
