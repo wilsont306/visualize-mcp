@@ -17,7 +17,7 @@ Needs Node 20.6 or newer. `npx` fetches and runs it. The `--allow-git=all` flag 
 #### Claude Code
 
 ```bash
-claude mcp add --transport stdio visualize -- npx -y --allow-git=all github:wilsont306/visualize-mcp
+claude mcp add --scope user --transport stdio visualize -- npx -y --allow-git=all github:wilsont306/visualize-mcp
 ```
 
 #### Claude Desktop
