@@ -1,0 +1,120 @@
+{
+  "topic": "Yo-yo: the sleeper",
+  "level": "beginner",
+  "goal": "Throw a yo-yo so it spins at the end of the string for a few seconds, then bring it back with a tug.",
+  "blocks": [
+    {
+      "type": "diagram",
+      "id": "anatomy",
+      "title": "What is inside a yo-yo",
+      "view": [100, 70],
+      "shapes": [
+        { "id": "finger", "kind": "rect", "at": [44, 0], "size": [12, 6], "corner": 3 },
+        { "id": "loop", "kind": "circle", "at": [50, 42], "r": 5, "style": "dashed" },
+        { "id": "string", "kind": "path", "points": [[50, 6], [55, 42]], "style": "thin" },
+        { "id": "half", "kind": "circle", "at": [50, 42], "r": 22 },
+        { "id": "axle", "kind": "circle", "at": [50, 42], "r": 3, "style": "filled" },
+        { "id": "spin", "kind": "arrow", "points": [[28, 30], [36, 20], [48, 18]], "curve": true }
+      ],
+      "labels": [
+        { "on": "finger", "text": "slip knot on your middle finger", "side": "right" },
+        { "on": "string", "text": "string", "side": "left" },
+        { "on": "loop", "text": "loop around the axle, loose", "side": "right" },
+        { "on": "axle", "text": "axle", "side": "below" },
+        { "on": "half", "text": "one half of the yo-yo", "side": "left" },
+        { "on": "spin", "text": "spin", "side": "left" }
+      ]
+    },
+    {
+      "type": "steps",
+      "id": "how",
+      "title": "Throwing a sleeper",
+      "diagram": "anatomy",
+      "items": [
+        {
+          "text": "Wind the string fully and hold the yo-yo in your palm, palm up, with the string coming over the top towards you.",
+          "highlight": ["finger", "string"]
+        },
+        {
+          "text": "Curl your arm like you are showing your bicep, then throw down hard, flicking your wrist at the end.",
+          "highlight": ["spin"],
+          "tip": "A harder throw means more spin, and more spin means a longer sleep."
+        },
+        {
+          "text": "As the string runs out, let your hand follow the yo-yo down slightly so it does not jerk at the bottom.",
+          "highlight": ["string"],
+          "mistake": "Holding your hand still: the jolt at the bottom makes it come straight back."
+        },
+        {
+          "text": "It now spins at the end of the string: the loop is loose, so the axle turns inside it without winding.",
+          "highlight": ["loop", "axle"]
+        },
+        {
+          "text": "To bring it back, give one short, sharp tug upwards.",
+          "highlight": ["string", "loop"],
+          "why": "The tug gives the string a moment of slack, then snaps it tight; the loop catches on the axle and the spin winds the string back up."
+        }
+      ]
+    },
+    {
+      "type": "flashcards",
+      "id": "cards",
+      "cards": [
+        {
+          "front": "Where does a yo-yo's spin come from?",
+          "back": "From falling: as the string unwinds, the drop turns into rotation."
+        },
+        {
+          "front": "Why does it keep spinning at the bottom instead of climbing?",
+          "back": "The loop around the axle is loose, so the axle turns inside it with too little grip to wind the string.",
+          "diagram": "anatomy",
+          "highlight": ["loop", "axle"]
+        },
+        {
+          "front": "What makes it come back?",
+          "back": "A sharp tug: the loop catches on the axle for a moment and the spin winds the string up."
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "id": "check",
+      "questions": [
+        {
+          "kind": "choice",
+          "q": "You throw the yo-yo more gently. The sleep…",
+          "options": ["gets longer", "gets shorter", "stays the same"],
+          "answer": 1,
+          "why": [
+            "A gentle throw gives less spin, and the spin is what keeps it sleeping.",
+            null,
+            "The sleep lasts until friction uses up the spin, so less spin means less time."
+          ]
+        },
+        {
+          "kind": "predict",
+          "q": "You let the loop around the axle get twisted tight. The yo-yo at the bottom will…",
+          "options": ["sleep longer", "come straight back up", "stop dead"],
+          "answer": 1,
+          "reveal": { "diagram": "anatomy", "highlight": ["loop"] },
+          "why": [
+            "A tighter loop grips the axle more, which is the opposite of sleeping.",
+            null,
+            "It is still spinning, and a gripping loop turns that spin into winding up."
+          ]
+        },
+        {
+          "kind": "order",
+          "q": "Put the throw in order.",
+          "items": ["Palm up, string over the top", "Curl the arm", "Throw down hard", "Let the hand follow", "Tug to return"]
+        },
+        {
+          "kind": "label",
+          "q": "Name the parts.",
+          "diagram": "anatomy",
+          "targets": ["loop", "axle", "string"]
+        }
+      ]
+    }
+  ]
+}
