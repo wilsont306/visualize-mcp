@@ -69,7 +69,7 @@ Everything the student does goes back to the model's context, and an "Ask the tu
 
 **Footage tracking** uses Google's MediaPipe hand and pose landmarkers. The page fetches them from `cdn.jsdelivr.net` and `storage.googleapis.com` the first time a student presses Compare; the page's content security policy allows those two domains and the camera, nothing else. The clips never leave the device. Pro footage on YouTube can't be tracked inside the page, so the student loads a clip of the pro moment (a screen recording, say) next to their own.
 
-Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): a balisong Y2K rollover and quicksort. The full format is in [`docs/lesson-format.md`](docs/lesson-format.md).
+Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): a balisong Y2K rollover, quicksort, and Python first steps. The full format is in [`docs/lesson-format.md`](docs/lesson-format.md).
 
 ## Develop
 

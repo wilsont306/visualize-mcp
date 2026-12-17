@@ -11,6 +11,7 @@ const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
 const QUICK = await load('quicksort');
+const PY = await load('python-basics');
 
 let client;
 let tmp;
@@ -75,7 +76,7 @@ test('research is refused with every problem listed', async () => {
   assert.match(r.text, /safety/);
 });
 
-for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK]]) {
+for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', PY]]) {
   test(`${name}: research, then a lesson built from it, written to a private file`, async () => {
     const saved = await call('save_research', ex.research);
     assert.equal(saved.refused, false, saved.text);
