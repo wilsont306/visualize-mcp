@@ -12,12 +12,12 @@ Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilso
 
 ### With npx
 
-Needs Node 20.6 or newer. `npx` fetches and runs it. The `--allow-git=all` flag is there because npm 12 refuses to install from GitHub without it.
+Needs Node 20.6 or newer. `npx` fetches the package from npm and runs it.
 
 #### Claude Code
 
 ```bash
-claude mcp add --scope user --transport stdio learn -- npx -y --allow-git=all github:wilsont306/visualize-mcp
+claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp
 ```
 
 #### Claude Desktop
@@ -29,7 +29,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "learn": {
       "command": "npx",
-      "args": ["-y", "--allow-git=all", "github:wilsont306/visualize-mcp"]
+      "args": ["-y", "visualize-mcp"]
     }
   }
 }
