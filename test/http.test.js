@@ -1,0 +1,133 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { startHttp } from '../src/http.js';
+import { hostedStore } from '../src/store.js';
+
+const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
+const QUICK = await load('quicksort');
+const PY = await load('python-basics');
+
+let tmp, hosted;
+before(async () => {
+  tmp = await mkdtemp(join(tmpdir(), 'learn-http-'));
+  hosted = await startHttp({ port: 0, store: hostedStore({ dir: join(tmp, 'data') }) });
+});
+after(async () => {
+  await hosted.close();
+  await rm(tmp, { recursive: true, force: true });
+});
+
+async function connect(url = hosted.url) {
+  const client = new Client({ name: 'learn-http-test', version: '0.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+  return client;
+}
+async function call(client, name, args) {
+  const r = await client.callTool({ name, arguments: args });
+  return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
+}
+
+test('over HTTP the server offers the same four tools, the learn prompt and the lesson page with its CSP', async () => {
+  const client = await connect();
+  try {
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
+    assert.equal(tools.find((t) => t.name === 'teach')._meta.ui.resourceUri, 'ui://learn/lesson.html');
+    const { prompts } = await client.listPrompts();
+    assert.deepEqual(prompts.map((p) => p.name), ['learn']);
+    const r = await client.readResource({ uri: 'ui://learn/lesson.html' });
+    assert.match(r.contents[0].text, /<title>Lesson<\/title>/);
+    assert.deepEqual(r.contents[0]._meta.ui.permissions, { camera: {} });
+  } finally {
+    await client.close();
+  }
+});
+
+test('research saved in one connection can be taught from in another, and the result carries no file path', async () => {
+  const a = await connect();
+  const saved = await call(a, 'save_research', PY.research);
+  await a.close();
+  assert.equal(saved.refused, false, saved.text);
+  assert.match(saved.data.research, /^r-[0-9a-f]{24}$/);
+
+  const b = await connect();
+  try {
+    const taught = await call(b, 'teach', { research: saved.data.research, lesson: PY.lesson });
+    assert.equal(taught.refused, false, taught.text);
+    assert.doesNotMatch(taught.text, /^File:/m);
+    assert.equal(taught.data.lesson.topic, PY.lesson.topic);
+    assert.deepEqual(Object.keys(taught.data.brief).sort(), ['kind', 'references', 'safety', 'sources', 'topic']);
+  } finally {
+    await b.close();
+  }
+});
+
+test('teach refuses research it does not have, and a made-up or malformed id finds nothing', async () => {
+  const client = await connect();
+  try {
+    for (const research of ['r-00000000', 'r-0123456789abcdef01234567', '../../etc/passwd', 'r-AAAA']) {
+      const r = await call(client, 'teach', { research, lesson: QUICK.lesson });
+      assert.equal(r.refused, true);
+      assert.match(r.text, /Research comes first/);
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test('with a data directory, saved research survives a restart', async () => {
+  const dir = join(tmp, 'restart');
+  const first = await startHttp({ port: 0, store: hostedStore({ dir }) });
+  let id;
+  try {
+    const c = await connect(first.url);
+    id = (await call(c, 'save_research', QUICK.research)).data.research;
+    await c.close();
+  } finally {
+    await first.close();
+  }
+  assert.deepEqual(await readdir(dir), [`${id}.json`]);
+  const second = await startHttp({ port: 0, store: hostedStore({ dir }) });
+  try {
+    const c = await connect(second.url);
+    const r = await call(c, 'teach', { research: id, lesson: QUICK.lesson });
+    await c.close();
+    assert.equal(r.refused, false, r.text);
+  } finally {
+    await second.close();
+  }
+});
+
+test('the hosted store forgets research after the days it keeps it, and the oldest past its cap', async () => {
+  let clock = 0;
+  const day = 24 * 60 * 60 * 1000;
+  const store = hostedStore({ days: 2, max: 2, now: () => clock });
+  await store.saveBrief('r-aa', { n: 1 });
+  clock = day;
+  await store.saveBrief('r-bb', { n: 2 });
+  assert.deepEqual(await store.loadBrief('r-aa'), { n: 1 });
+  clock = 2 * day + 1;
+  assert.equal(await store.loadBrief('r-aa'), null, 'expired');
+  assert.deepEqual(await store.loadBrief('r-bb'), { n: 2 });
+  await store.saveBrief('r-cc', { n: 3 });
+  await store.saveBrief('r-dd', { n: 4 });
+  assert.equal(await store.loadBrief('r-bb'), null, 'dropped past the cap');
+  assert.deepEqual(await store.loadBrief('r-dd'), { n: 4 });
+});
+
+test('the plain routes: a health check, a page that says how to connect, 404 elsewhere, and a cap on the body', async () => {
+  const base = hosted.url.replace(/\/mcp$/, '');
+  const health = await fetch(`${base}/health`);
+  assert.equal(health.status, 200);
+  assert.equal(await health.text(), 'ok\n');
+  const home = await fetch(`${base}/`, { headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'learn.example.com' } });
+  assert.match(await home.text(), /https:\/\/learn\.example\.com\/mcp/);
+  assert.equal((await fetch(`${base}/nope`)).status, 404);
+  const big = await fetch(hosted.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(5 * 1024 * 1024) });
+  assert.equal(big.status, 413);
+});

@@ -81,7 +81,7 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     const saved = await call('save_research', ex.research);
     assert.equal(saved.refused, false, saved.text);
     const id = saved.data.research;
-    assert.match(id, /^r-[0-9a-f]{8}$/);
+    assert.match(id, /^r-[0-9a-f]{24}$/);
     const r = await call('teach', { research: id, lesson: ex.lesson });
     assert.equal(r.refused, false, r.text);
     const file = r.text.match(/^File: (.+)$/m)[1];

@@ -1,0 +1,6 @@
+node_modules
+.git
+*.mcpb
+page-tests
+test
+docs

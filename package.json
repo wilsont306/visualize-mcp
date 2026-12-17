@@ -14,6 +14,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "start:http": "node src/http.js",
     "test": "node --test",
     "test:host": "node --test page-tests/host.js",
     "bundle": "node scripts/bundle.js"

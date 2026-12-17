@@ -43,11 +43,38 @@ npm test
 node src/server.js
 ```
 
+## Host it (add by URL, nothing to install)
+
+The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: Settings → Connectors → Add custom connector. That works in claude.ai on the web and on phones as well as in Claude Desktop, with no Node and no config file.
+
+```bash
+npm run start:http      # serves http://127.0.0.1:3000/mcp
+```
+
+Or with Docker, on any host that runs containers (Render, Fly.io, Railway, Google Cloud Run, a VPS):
+
+```bash
+docker build -t learn-mcp .
+docker run -p 3000:3000 -v learn-data:/data learn-mcp
+```
+
+Put it behind HTTPS (most hosts do this for you) and give people `https://<your host>/mcp`. The home page at `/` says how to add it, and `/health` answers `ok` for health checks.
+
+| Setting | Default | |
+|---|---|---|
+| `PORT` | 3000 | |
+| `HOST` | 127.0.0.1 (0.0.0.0 in the image) | |
+| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps saved research across restarts; mount a volume there |
+| `LEARN_KEEP_DAYS` | 30 | how long saved research is kept |
+| `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory; the oldest go first |
+
+Hosted, it keeps nothing about the people using it: only the research briefs the model saves, which hold public web sources, under random 96-bit ids. It writes no lesson files; the lesson shows in the chat. There is no sign-in, so anyone with the URL can use it. Each request gets a fresh server instance and nothing is held between requests except the briefs, so it runs on one small machine. If research is lost (no data volume and a restart), `teach` says so and the model saves it again.
+
 ## How it works
 
 1. **`research_plan({ topic, kind })`** says what to look up before writing anything, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs professional footage with the moments to study, the steps as experts teach them, and safety advice. An algorithm needs a standard description, pseudocode and complexities. Every kind needs 3+ sources from 2+ websites, misconceptions, and the exercises the sources use.
 2. **`save_research(brief)`**: the model searches with its own web search (no API key), then saves a brief: sources with URLs, facts and misconceptions each citing source ids, the sources' own exercises, and for a skill, pro footage references and safety advice. The server refuses a brief that doesn't hold together and lists every problem at once. Examples: a fact citing a source that isn't listed, a single website, or a skill with no footage or no safety advice. It returns a research id.
-3. **`teach({ research, lesson })`** builds the lesson from saved research and writes a standalone page (hosts that support MCP Apps show it inline). Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
+3. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
 4. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
 
 The **`learn`** prompt runs the whole flow for a topic.
@@ -74,7 +101,10 @@ Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): 
 ## Develop
 
 ```text
-src/server.js            the tools, the learn prompt and the lesson page resource
+src/learn.js             the tools, the learn prompt and the lesson page resource
+src/server.js            the stdio server (local apps); --http starts http.js instead
+src/http.js              the hosted server over Streamable HTTP
+src/store.js             where research is kept: locally in a private temp folder, hosted in memory and an optional folder
 src/research/brief.js    research plans, the brief's rules, and the copy check for practice
 src/lesson/check.js      the lesson's rules (shared by the server and the page)
 src/lesson/schema.js     the tools' input schemas
@@ -82,7 +112,7 @@ src/engines/             algorithms.js (real runs, predictions, practice), rig.j
                          motion.js (joint angles, time warping, the comparison report)
 src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
 src/page/                lesson.html, lesson.js, doodle.js (2D), rigview.js (3D), algoview.js, footage.js, tracker.js
-test/                    engines, the rules, and the server end to end
+test/                    engines, the rules, and the server end to end over stdio and HTTP
 page-tests/host.js       the lesson inside a stand-in MCP Apps host, in Chromium
 ```
 
