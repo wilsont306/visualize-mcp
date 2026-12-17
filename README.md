@@ -74,10 +74,11 @@ Hosted, it keeps nothing about the people using it: only the research briefs the
 
 The repo is set up for Workers: `worker/index.js` serves the same routes, research is kept in Workers KV (which drops it after `LEARN_KEEP_DAYS`), and the lesson page is built ahead of time, since a Worker can't read files. There's no server to look after and nothing sleeps. You need a free Cloudflare account. On Windows, run each command on its own line.
 
-1. Sign in to Cloudflare: `npx wrangler login`
-2. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
-3. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
-4. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
+1. Install the project's tools, Wrangler included: `npm install`
+2. Sign in to Cloudflare: `npx wrangler login`
+3. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
+4. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
+5. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
 
 `npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 0.9 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
 
