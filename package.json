@@ -15,6 +15,7 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
+    "test:host": "node --test page-tests/host.js",
     "bundle": "node scripts/bundle.js"
   },
   "engines": {

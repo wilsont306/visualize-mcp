@@ -83,8 +83,13 @@ src/engines/             algorithms.js (real runs, predictions, practice), rig.j
 src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
 src/page/                lesson.html, lesson.js, doodle.js (2D), rigview.js (3D), algoview.js, footage.js, tracker.js
 test/                    engines, the rules, and the server end to end
+page-tests/host.js       the lesson inside a stand-in MCP Apps host, in Chromium
 ```
 
-`npm test` runs everything (about 10 seconds).
+`npm test` runs the unit and server tests (about 10 seconds). `npm run test:host` shows real `teach` results in a
+sandboxed iframe under the CSP the resource declares, with the ext-apps `AppBridge` as the host: the lesson opens,
+quiz and practice answers reach the model's context, the tutor box and "More problems" post to the chat, source links
+go through the host, and failed or cancelled calls show a message. It needs Playwright with its Chromium (it looks
+locally, then in the global npm folder); it is not a dependency.
 
 The lettering is Patrick Hand by Patrick Wagesreiter (Copyright (c) 2010-2012, SIL Open Font License 1.1), inlined from `@fontsource/patrick-hand`.
