@@ -70,6 +70,17 @@ Put it behind HTTPS (most hosts do this for you) and give people `https://<your 
 
 Hosted, it keeps nothing about the people using it: only the research briefs the model saves, which hold public web sources, under random 96-bit ids. It writes no lesson files; the lesson shows in the chat. There is no sign-in, so anyone with the URL can use it. Each request gets a fresh server instance and nothing is held between requests except the briefs, so it runs on one small machine. If research is lost (no data volume and a restart), `teach` says so and the model saves it again.
 
+### On Cloudflare Workers
+
+The repo is set up for Workers: `worker/index.js` serves the same routes, research is kept in Workers KV (which drops it after `LEARN_KEEP_DAYS`), and the lesson page is built ahead of time, since a Worker can't read files. There's no server to look after and nothing sleeps. You need a free Cloudflare account. On Windows, run each command on its own line.
+
+1. Sign in to Cloudflare: `npx wrangler login`
+2. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
+3. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
+4. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
+
+`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 0.9 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
+
 ## How it works
 
 1. **`research_plan({ topic, kind })`** says what to look up before writing anything, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs professional footage with the moments to study, the steps as experts teach them, and safety advice. An algorithm needs a standard description, pseudocode and complexities. Every kind needs 3+ sources from 2+ websites, misconceptions, and the exercises the sources use.
@@ -104,7 +115,10 @@ Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): 
 src/learn.js             the tools, the learn prompt and the lesson page resource
 src/server.js            the stdio server (local apps); --http starts http.js instead
 src/http.js              the hosted server over Streamable HTTP
+src/web.js               the hosted routes as a fetch handler, shared by http.js and the Worker
 src/store.js             where research is kept: locally in a private temp folder, hosted in memory and an optional folder
+src/kv-store.js          where research is kept on Cloudflare: Workers KV
+worker/index.js          the Cloudflare Worker; wrangler.toml configures it, scripts/build-worker.js prebuilds the page
 src/research/brief.js    research plans, the brief's rules, and the copy check for practice
 src/lesson/check.js      the lesson's rules (shared by the server and the page)
 src/lesson/schema.js     the tools' input schemas
@@ -114,6 +128,7 @@ src/page.js              builds the one-file page: three.js, the MCP Apps bundle
 src/page/                lesson.html, lesson.js, doodle.js (2D), rigview.js (3D), algoview.js, footage.js, tracker.js
 test/                    engines, the rules, and the server end to end over stdio and HTTP
 page-tests/host.js       the lesson inside a stand-in MCP Apps host, in Chromium
+page-tests/worker.js     the Worker in Cloudflare's runtime (wrangler dev), over HTTP: npm run test:worker
 ```
 
 `npm test` runs the unit and server tests (about 10 seconds). `npm run test:host` shows real `teach` results in a

@@ -7,6 +7,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { startHttp } from '../src/http.js';
 import { hostedStore } from '../src/store.js';
+import { kvStore } from '../src/kv-store.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const QUICK = await load('quicksort');
@@ -130,4 +131,24 @@ test('the plain routes: a health check, a page that says how to connect, 404 els
   assert.equal((await fetch(`${base}/nope`)).status, 404);
   const big = await fetch(hosted.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(5 * 1024 * 1024) });
   assert.equal(big.status, 413);
+});
+
+test('the Workers KV store keeps each brief under its id with an expiry, and returns null for one it lacks', async () => {
+  const puts = [];
+  const data = new Map();
+  const kv = {
+    async put(key, value, options) {
+      puts.push({ key, options });
+      data.set(key, value);
+    },
+    async get(key, type) {
+      assert.equal(type, 'json');
+      return data.has(key) ? JSON.parse(data.get(key)) : null;
+    },
+  };
+  const store = kvStore(kv, { days: 2 });
+  await store.saveBrief('r-abc', { topic: 'x' });
+  assert.deepEqual(puts, [{ key: 'brief:r-abc', options: { expirationTtl: 2 * 24 * 60 * 60 } }]);
+  assert.deepEqual(await store.loadBrief('r-abc'), { topic: 'x' });
+  assert.equal(await store.loadBrief('r-nope'), null);
 });

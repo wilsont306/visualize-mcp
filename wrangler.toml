@@ -1,0 +1,16 @@
+# Cloudflare Workers deployment of the hosted learn MCP server. See README, "Host it on Cloudflare".
+name = "learn-mcp"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+[build]
+command = "node scripts/build-worker.js"
+
+# Research briefs. Create the namespace once with: npx wrangler kv namespace create LEARN_KV
+# and put the id it prints here.
+[[kv_namespaces]]
+binding = "LEARN_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+LEARN_KEEP_DAYS = "30"

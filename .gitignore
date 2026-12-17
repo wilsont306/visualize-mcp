@@ -1,2 +1,4 @@
 node_modules/
 *.mcpb
+worker/lesson-page.js
+.wrangler/

@@ -8,11 +8,9 @@
 //      that tracks the student's hands or body against the pro's. practice sets more problems from the same brief.
 // The model writes the content; the server refuses what does not cite the research, copies its exercises, or does not
 // hold together. Only the algorithm engine and the footage comparison compute anything.
-import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { buildLesson } from './page.js';
 import { checkLesson, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
@@ -22,12 +20,8 @@ import { TRACKER } from './page/tracker.js';
 const UI_URI = 'ui://learn/lesson.html';
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
 
-// The page without a lesson, built once: it is the same for every request.
-let page;
-const lessonPage = () => (page ??= buildLesson().catch((err) => {
-  page = undefined;
-  throw err;
-}));
+// Web crypto, so the same code runs in Node and in a Cloudflare Worker.
+const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const ID = /^r-[0-9a-f]{8,32}$/;
 
@@ -35,8 +29,19 @@ const ID = /^r-[0-9a-f]{8,32}$/;
  * Returns a factory of MCP server instances that share one store.
  * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs; store.saveLesson(name, html), when present,
  * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
+ * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
+ * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
+ * ahead of time.
  */
-export function createLearn(store) {
+export function createLearn(store, { page, bake } = {}) {
+  if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
+  if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
+  let built;
+  const lessonPage = () =>
+    (built ??= Promise.resolve(page()).catch((err) => {
+      built = undefined;
+      throw err;
+    }));
   const findBrief = async (id) => (typeof id === 'string' && ID.test(id) ? (await store.loadBrief(id)) ?? null : null);
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
@@ -58,7 +63,7 @@ export function createLearn(store) {
     const problems = checkBrief(brief);
     if (problems.length > 0) return failure(['Research not saved. Fix these, then send the whole brief again:', ...problems.map((p) => `- ${p}`)].join('\n'));
     // 96 random bits: on a shared server the id is all that keeps one person's research from another's.
-    const id = `r-${randomBytes(12).toString('hex')}`;
+    const id = `r-${randomHex(12)}`;
     try {
       await store.saveBrief(id, brief);
     } catch (err) {
@@ -89,7 +94,7 @@ export function createLearn(store) {
     let file = null;
     if (store.saveLesson) {
       try {
-        file = await store.saveLesson(`lesson-${randomUUID()}.html`, await buildLesson({ brief: shown, lesson }));
+        file = await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ brief: shown, lesson }));
       } catch (err) {
         return failure(`Could not create the lesson file: ${err.message}`);
       }

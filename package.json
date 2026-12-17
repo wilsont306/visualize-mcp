@@ -15,8 +15,12 @@
   "scripts": {
     "start": "node src/server.js",
     "start:http": "node src/http.js",
+    "build:worker": "node scripts/build-worker.js",
+    "dev:worker": "npx wrangler dev",
+    "deploy:worker": "npx wrangler deploy",
     "test": "node --test",
     "test:host": "node --test page-tests/host.js",
+    "test:worker": "node --test page-tests/worker.js",
     "bundle": "node scripts/bundle.js"
   },
   "engines": {
