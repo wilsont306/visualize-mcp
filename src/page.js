@@ -1,18 +1,14 @@
-// Builds the one-file pages: the scene and the cheat sheet. three.js (the scene only) and the MCP Apps browser
-// bundle are inlined from node_modules. The page's own code (every discovered template's physics.js and scene.js,
-// the shared core and the sketch kit) is inlined into one module script, each file as a function returning its
-// exports, in dependency order. The handwriting font is inlined as base64. The pages need no network access.
+// Builds the one-file lesson page. three.js and the MCP Apps browser bundle are inlined from node_modules. The page's
+// own code (the lesson app, the engines it runs, the checks and the sketch kit) is inlined into one module script,
+// each file as a function returning its exports, in dependency order. The handwriting font is inlined as base64. The
+// page needs no network access, except the hand and body tracker for comparing footage, fetched when first used.
 import { readFile } from 'node:fs/promises';
-import { catalog } from './registry.js';
 import { cssTokens, ideaRules } from './page/palette.js';
 
 const SRC = new URL('./', import.meta.url);
 const FONT = '@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2';
-// The two pages: the scene, which draws with three.js, and the printable cheat sheet, which needs no 3D.
-const KINDS = {
-  scene: { html: 'page/page.html', app: 'page/app.js', three: true },
-  sheet: { html: 'page/sheet.html', app: 'page/sheet.js', three: false },
-};
+const HTML = 'page/lesson.html';
+const APP = 'page/lesson.js';
 
 // Splits an ES module into its body and the names in its trailing `export {...}`.
 function splitModule(source) {
@@ -59,7 +55,7 @@ export function bakeParams(scene) {
   return `<script>window.__PARAMS__ = ${json};</script>`;
 }
 
-// The path of a module under src/, which names it in the page: "templates/orbit/scene.js".
+// The path of a module under src/, which names it in the page: "page/doodle.js".
 function keyOf(url) {
   if (!url.href.startsWith(SRC.href)) throw new Error(`${url.href} is outside src/`);
   return url.href.slice(SRC.href.length);
@@ -108,53 +104,42 @@ async function pageModules(roots) {
   return order;
 }
 
-const parts = {};
-async function loadParts(kind) {
-  if (!parts[kind]) {
-    const { html, app, three } = KINDS[kind];
-    const templates = catalog.entries.map((e) => ({
-      name: e.name,
-      physics: keyOf(new URL('physics.js', e.folder)),
-      scene: keyOf(new URL('scene.js', e.folder)),
-    }));
+let parts;
+async function loadParts() {
+  if (!parts) {
     const threeUrl = import.meta.resolve('three');
     const extUrl = import.meta.resolve('@modelcontextprotocol/ext-apps/app-with-deps');
     const [threeMod, threeCore, ext, page, font, modules] = await Promise.all([
-      three ? readFile(new URL(threeUrl), 'utf8') : null,
-      three ? readFile(new URL('./three.core.js', threeUrl), 'utf8') : null,
+      readFile(new URL(threeUrl), 'utf8'),
+      readFile(new URL('./three.core.js', threeUrl), 'utf8'),
       readFile(new URL(extUrl), 'utf8'),
-      readFile(new URL(html, SRC), 'utf8'),
+      readFile(new URL(HTML, SRC), 'utf8'),
       readFile(new URL(import.meta.resolve(FONT))),
-      pageModules([app, ...templates.flatMap((t) => [t.physics, t.scene])]),
+      pageModules([APP]),
     ]);
-    const entries = templates.map((t) => `{ name: ${JSON.stringify(t.name)}, physics: __m[${JSON.stringify(t.physics)}], scene: __m[${JSON.stringify(t.scene)}] }`);
     const script = [
       '// Font: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org).',
       'const __m = Object.create(null);',
       ...modules,
-      `__m[${JSON.stringify(app)}].start({ entries: [${entries.join(', ')}], font: ${JSON.stringify(font.toString('base64'))} });`,
+      `__m[${JSON.stringify(APP)}].start({ font: ${JSON.stringify(font.toString('base64'))} });`,
     ].join('\n');
-    parts[kind] = {
-      three: three ? inlineThree(threeMod, threeCore) : '',
+    parts = {
+      three: inlineThree(threeMod, threeCore),
       ext: inlineExtApps(ext),
       page: page.replace('<!--TOKENS-->', () => cssTokens()).replace('<!--IDEAS-->', () => ideaRules()),
       script,
     };
   }
-  return parts[kind];
+  return parts;
 }
 
-// baked is the tool's arguments to bake into a standalone copy; omit it for the MCP resource.
-async function build(kind, baked) {
-  const p = await loadParts(kind);
+// baked is { brief, lesson } to bake into a standalone copy; omit it for the MCP resource, which gets them from the
+// tool result.
+export async function buildLesson(baked = null) {
+  const p = await loadParts();
   return p.page
     .replace('<!--PARAMS-->', () => (baked ? bakeParams(baked) : ''))
-    .replace('<!--THREE-->', () => (p.three ? `<script>\n${safe(p.three)}\n</script>` : ''))
+    .replace('<!--THREE-->', () => `<script>\n${safe(p.three)}\n</script>`)
     .replace('<!--EXT_APPS-->', () => `<script>\n${safe(p.ext)}\n</script>`)
     .replace('<!--MODULES-->', () => safe(p.script));
 }
-
-// scene is { template, params }.
-export const buildPage = (scene = null) => build('scene', scene);
-// sheet is { templates }.
-export const buildSheet = (sheet = null) => build('sheet', sheet);

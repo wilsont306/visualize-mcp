@@ -1,5 +1,5 @@
 // The page's colours, defined once, in OKLCH. Most of the page is ink and graphite on paper; the few chromatic
-// colours each stand for one physical idea and mean the same thing in every template, graph and energy bar.
+// colours each stand for one idea (a highlight, a warning, a tip) and mean the same thing everywhere on the page.
 // CSS gets them as custom properties (page.js writes them into the page); WebGL and canvas get sRGB.
 
 // [lightness 0..1, chroma, hue in degrees]
@@ -24,7 +24,7 @@ export const PALETTE = {
   heatText: [0.53, 0.12, 66],
 };
 
-// Each idea a template can name (graph series, energy stores, arrows), the colour it is drawn in and the
+// Each idea the page can name, the colour it is drawn in and the
 // darker colour its text is written in.
 export const IDEAS = {
   position: { colour: 'ink', text: 'ink' },

@@ -1,0 +1,426 @@
+// The rules a lesson for the teach tool must meet. The model in the chat writes the lesson from its saved research
+// brief; nothing here writes or fixes content, it only lists what is wrong, so the model can resend the whole lesson
+// at once. Written blocks must cite the brief's sources, practice must not copy the sources' own exercises, and the
+// computed blocks (algorithm) and drawn ones (diagram, rig) must hold together. The server checks every lesson with
+// this before it draws one, and the page checks again. See docs/lesson-format.md for the format.
+import { ALGORITHMS } from '../engines/algorithms.js';
+import { copiedFrom } from '../research/brief.js';
+
+export const LIMITS = {
+  blocks: 12,
+  title: 120, // a topic, a block's title, a column's name
+  line: 400, // a step, a card's side, a quiz question, an option, an explanation
+  short: 80, // a label, a stage's name, a list item
+  note: 600,
+  view: 200, // a diagram's width and height, in its own units
+  shapes: 40,
+  points: 40, // points in one path, arrow or region
+  steps: 15,
+  stages: 10,
+  columns: 4,
+  rows: 12,
+  cards: 30,
+  questions: 15,
+  options: 5,
+  order: 8,
+  targets: 10,
+  highlight: 10,
+  problems: 12,
+  accept: 8,
+  solution: 8,
+  parts: 20,
+  keyframes: 40,
+  seconds: 60,
+  array: [3, 12],
+  checkpoints: 8,
+};
+
+export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage'];
+// Blocks the model writes from its research: each must cite the brief's sources it came from.
+export const CITED = ['note', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice'];
+export const PROBLEM_KINDS = ['number', 'text', 'choice'];
+export const PART_SHAPES = ['box', 'cylinder', 'sphere'];
+export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper'];
+export const AXES = ['x', 'y', 'z'];
+export const TRACKS = ['hands', 'body'];
+export const SHAPE_KINDS = ['circle', 'ellipse', 'rect', 'path', 'arrow', 'region'];
+export const SHAPE_STYLES = ['thin', 'dashed', 'filled', 'shaded'];
+export const SIDES = ['left', 'right', 'above', 'below'];
+export const LEVELS = ['beginner', 'intermediate', 'advanced'];
+export const QUESTION_KINDS = ['choice', 'predict', 'order', 'label'];
+export const ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+
+const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every(isNum);
+
+// The box a shape covers, in the diagram's units: [x0, y0, x1, y1]. Shapes are checked before this is asked.
+export function shapeBox(s) {
+  if (s.kind === 'circle') return [s.at[0] - s.r, s.at[1] - s.r, s.at[0] + s.r, s.at[1] + s.r];
+  if (s.kind === 'ellipse') return [s.at[0] - s.r[0], s.at[1] - s.r[1], s.at[0] + s.r[0], s.at[1] + s.r[1]];
+  if (s.kind === 'rect') return [s.at[0], s.at[1], s.at[0] + s.size[0], s.at[1] + s.size[1]];
+  const xs = s.points.map((p) => p[0]);
+  const ys = s.points.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
+
+// Returns the problems with a lesson, each naming where it is, such as 'blocks[1].items[2].highlight: ...'. An empty
+// list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
+// blocks cite, its examples what practice must not copy, its references the footage a footage block compares with.
+export function checkLesson(lesson, { brief } = {}) {
+  const problems = [];
+  const bad = (where, what) => problems.push(`${where}: ${what}`);
+
+  // Each returns true when the value is fine, and says what is wrong otherwise.
+  const text = (where, v, max, { optional = false } = {}) => {
+    if (v === undefined && optional) return true;
+    if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
+    if (v.length > max) return bad(where, `must be at most ${max} characters, not ${v.length}`), false;
+    return true;
+  };
+  const list = (where, v, min, max) => {
+    if (!Array.isArray(v)) return bad(where, `must be a list of ${min} to ${max}`), false;
+    if (v.length < min || v.length > max) return bad(where, `must have ${min} to ${max} entries, not ${v.length}`), false;
+    return true;
+  };
+  const table = (where, v, keys) => {
+    if (!isTable(v)) return bad(where, 'must be an object'), false;
+    const extra = Object.keys(v).filter((k) => !keys.includes(k));
+    if (extra.length) bad(where, `has fields it does not take: ${extra.join(', ')} (it takes ${keys.join(', ')})`);
+    return true;
+  };
+  const oneOf = (where, v, options, { optional = false } = {}) => {
+    if (v === undefined && optional) return true;
+    if (!options.includes(v)) return bad(where, `must be one of ${options.join(', ')}`), false;
+    return true;
+  };
+
+  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'blocks'])) return problems;
+  text('topic', lesson.topic, LIMITS.title);
+  text('goal', lesson.goal, LIMITS.line);
+  oneOf('level', lesson.level, LEVELS, { optional: true });
+  if (!list('blocks', lesson.blocks, 1, LIMITS.blocks)) return problems;
+
+  // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
+  const ids = new Set();
+  const diagrams = new Map(); // id -> { shapes: Set, labelled: Set }
+  lesson.blocks.forEach((b, i) => {
+    if (!isTable(b)) return;
+    if (typeof b.id === 'string' && ID.test(b.id)) {
+      if (ids.has(b.id)) bad(`blocks[${i}].id`, `"${b.id}" is used by another block`);
+      ids.add(b.id);
+    }
+    if (b.type === 'diagram') {
+      const shapes = new Set(Array.isArray(b.shapes) ? b.shapes.filter(isTable).map((s) => s.id) : []);
+      const labelled = new Set(Array.isArray(b.labels) ? b.labels.filter(isTable).map((l) => l.on) : []);
+      if (typeof b.id === 'string') diagrams.set(b.id, { shapes, labelled });
+    }
+  });
+
+  // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
+  const pointAt = (where, diagram, highlight) => {
+    const d = diagrams.get(diagram);
+    if (!d) return bad(`${where}.diagram`, `"${diagram}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].join(', ')})` : ''}`), null;
+    if (highlight === undefined) return d;
+    if (!list(`${where}.highlight`, highlight, 1, LIMITS.highlight)) return d;
+    highlight.forEach((h, k) => {
+      if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${diagram}"`);
+    });
+    return d;
+  };
+  const maybePointAt = (where, v) => {
+    if (v.diagram === undefined) {
+      if (v.highlight !== undefined) bad(`${where}.highlight`, 'needs a diagram to highlight shapes on');
+      return;
+    }
+    pointAt(where, v.diagram, v.highlight);
+  };
+
+  const shape = (where, s, [w, h], seen) => {
+    if (!isTable(s)) return bad(where, 'must be an object');
+    const fields = { circle: ['at', 'r'], ellipse: ['at', 'r'], rect: ['at', 'size', 'corner'], path: ['points', 'curve', 'closed'], arrow: ['points', 'curve'], region: ['points'] };
+    if (!oneOf(`${where}.kind`, s.kind, SHAPE_KINDS)) return;
+    table(where, s, ['id', 'kind', 'style', ...fields[s.kind]]);
+    if (typeof s.id !== 'string' || !ID.test(s.id)) bad(`${where}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
+    else if (seen.has(s.id)) bad(`${where}.id`, `"${s.id}" is used by another shape on this diagram`);
+    else seen.add(s.id);
+    oneOf(`${where}.style`, s.style, SHAPE_STYLES, { optional: true });
+    let ok = true;
+    if (s.kind === 'circle' || s.kind === 'ellipse' || s.kind === 'rect') {
+      if (!isPoint(s.at)) ok = bad(`${where}.at`, 'must be [x, y]');
+    }
+    if (s.kind === 'circle' && !(isNum(s.r) && s.r > 0)) ok = bad(`${where}.r`, 'must be a number above 0');
+    if (s.kind === 'ellipse' && !(isPoint(s.r) && s.r[0] > 0 && s.r[1] > 0)) ok = bad(`${where}.r`, 'must be [rx, ry], both above 0');
+    if (s.kind === 'rect') {
+      if (!(isPoint(s.size) && s.size[0] > 0 && s.size[1] > 0)) ok = bad(`${where}.size`, 'must be [width, height], both above 0');
+      if (s.corner !== undefined && !(isNum(s.corner) && s.corner >= 0)) bad(`${where}.corner`, 'must be a number, 0 or more');
+    }
+    if (s.kind === 'path' || s.kind === 'arrow' || s.kind === 'region') {
+      const min = s.kind === 'region' ? 3 : 2;
+      if (!list(`${where}.points`, s.points, min, LIMITS.points)) ok = false;
+      else if (!s.points.every(isPoint)) ok = bad(`${where}.points`, 'must each be [x, y]');
+      for (const flag of ['curve', 'closed']) if (s[flag] !== undefined && typeof s[flag] !== 'boolean') bad(`${where}.${flag}`, 'must be true or false');
+    }
+    if (!ok) return;
+    const [x0, y0, x1, y1] = shapeBox(s);
+    if (x0 < 0 || y0 < 0 || x1 > w || y1 > h) bad(where, `goes outside the diagram's view, 0 to ${w} across and 0 to ${h} down`);
+  };
+
+  const options = (where, q) => {
+    if (!list(`${where}.options`, q.options, 2, LIMITS.options)) return;
+    q.options.forEach((o, k) => text(`${where}.options[${k}]`, o, LIMITS.line));
+    if (new Set(q.options).size !== q.options.length) bad(`${where}.options`, 'must all be different');
+    if (!(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)) return bad(`${where}.answer`, `must be the index of the right option, 0 to ${q.options.length - 1}`);
+    if (!Array.isArray(q.why) || q.why.length !== q.options.length) return bad(`${where}.why`, `must have one entry per option (${q.options.length}): why each wrong option is wrong, and null for the right one`);
+    q.why.forEach((y, k) => {
+      if (k === q.answer) {
+        if (y !== null) bad(`${where}.why[${k}]`, 'must be null: it is the right option');
+      } else text(`${where}.why[${k}]`, y, LIMITS.line);
+    });
+  };
+
+  const question = (where, q) => {
+    if (!isTable(q)) return bad(where, 'must be an object');
+    if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
+    const fields = { choice: ['options', 'answer', 'why'], predict: ['options', 'answer', 'why', 'reveal'], order: ['items'], label: ['diagram', 'targets'] };
+    table(where, q, ['kind', 'q', ...fields[q.kind]]);
+    text(`${where}.q`, q.q, LIMITS.line);
+    if (q.kind === 'choice' || q.kind === 'predict') options(where, q);
+    if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
+    if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
+      q.items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
+      if (new Set(q.items).size !== q.items.length) bad(`${where}.items`, 'must all be different');
+    }
+    if (q.kind === 'label') {
+      const d = pointAt(where, q.diagram);
+      if (list(`${where}.targets`, q.targets, 1, LIMITS.targets)) {
+        if (new Set(q.targets).size !== q.targets.length) bad(`${where}.targets`, 'must all be different');
+        q.targets.forEach((t, k) => {
+          if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${q.diagram}"`);
+          else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${q.diagram}" to name it with`);
+        });
+      }
+    }
+  };
+
+  const FIELDS = {
+    diagram: ['title', 'view', 'shapes', 'labels'],
+    steps: ['title', 'diagram', 'items'],
+    cycle: ['title', 'loop', 'stages'],
+    compare: ['title', 'columns', 'rows'],
+    flashcards: ['title', 'cards'],
+    quiz: ['title', 'questions'],
+    note: ['title', 'text'],
+    practice: ['title', 'problems'],
+    algorithm: ['title', 'algorithm', 'input'],
+    rig: ['title', 'parts', 'keyframes'],
+    footage: ['title', 'track', 'references', 'checkpoints'],
+  };
+  const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
+  const refIds = new Set((brief?.references ?? []).map((r) => r.id));
+  const examples = brief?.examples ?? [];
+  const novel = (where, q) => {
+    const e = typeof q === 'string' ? copiedFrom(q, examples) : null;
+    if (e) bad(where, `copies an exercise from source ${e.source} ("${e.text.slice(0, 60)}${e.text.length > 60 ? '…' : ''}"): change the situation, the numbers and the wording`);
+  };
+  const rigs = new Map(); // id -> { duration }
+  lesson.blocks.forEach((b) => {
+    if (isTable(b) && b.type === 'rig' && Array.isArray(b.keyframes) && isNum(b.keyframes.at(-1)?.t)) rigs.set(b.id, b.keyframes.at(-1).t);
+  });
+
+  lesson.blocks.forEach((b, i) => {
+    const at = `blocks[${i}]`;
+    if (!isTable(b)) return bad(at, 'must be an object');
+    if (!oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
+    table(at, b, ['type', 'id', ...FIELDS[b.type], ...(CITED.includes(b.type) || b.type === 'diagram' ? ['sources'] : [])]);
+    if (CITED.includes(b.type) || (b.type === 'diagram' && b.sources !== undefined)) {
+      if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
+      else b.sources.forEach((id, k) => {
+        if (brief && !sourceIds.has(id)) bad(`${at}.sources[${k}]`, `${JSON.stringify(id)} is not a source in the research brief`);
+      });
+    }
+    if (typeof b.id !== 'string' || !ID.test(b.id)) bad(`${at}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
+    text(`${at}.title`, b.title, LIMITS.title, { optional: true });
+
+    if (b.type === 'diagram') {
+      const view = isPoint(b.view) && b.view.every((v) => v > 0 && v <= LIMITS.view) ? b.view : null;
+      if (!view) bad(`${at}.view`, `must be [width, height], each above 0 and at most ${LIMITS.view}`);
+      const seen = new Set();
+      if (list(`${at}.shapes`, b.shapes, 1, LIMITS.shapes)) b.shapes.forEach((s, k) => shape(`${at}.shapes[${k}]`, s, view ?? [Infinity, Infinity], seen));
+      if (b.labels !== undefined && list(`${at}.labels`, b.labels, 0, LIMITS.shapes)) {
+        const named = new Set();
+        b.labels.forEach((l, k) => {
+          const where = `${at}.labels[${k}]`;
+          if (!table(where, l, ['on', 'text', 'side'])) return;
+          if (!seen.has(l.on)) bad(`${where}.on`, `"${l.on}" is not a shape on this diagram`);
+          else if (named.has(l.on)) bad(`${where}.on`, `"${l.on}" already has a label`);
+          named.add(l.on);
+          text(`${where}.text`, l.text, LIMITS.short);
+          oneOf(`${where}.side`, l.side, SIDES, { optional: true });
+        });
+      }
+    }
+
+    if (b.type === 'steps') {
+      if (b.diagram !== undefined) pointAt(at, b.diagram);
+      if (list(`${at}.items`, b.items, 2, LIMITS.steps)) {
+        b.items.forEach((s, k) => {
+          const where = `${at}.items[${k}]`;
+          if (!table(where, s, ['text', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
+          if (s.rig !== undefined || s.t !== undefined) {
+            if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
+            else if (!(isNum(s.t) && s.t >= 0 && s.t <= rigs.get(s.rig))) bad(`${where}.t`, `must be a time in the rig's move, 0 to ${rigs.get(s.rig)} s`);
+          }
+          text(`${where}.text`, s.text, LIMITS.line);
+          for (const f of ['tip', 'mistake', 'why']) text(`${where}.${f}`, s[f], LIMITS.line, { optional: true });
+          if (s.highlight !== undefined) {
+            if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
+            else pointAt(where, b.diagram, s.highlight);
+          }
+        });
+      }
+    }
+
+    if (b.type === 'cycle') {
+      if (typeof b.loop !== 'boolean') bad(`${at}.loop`, 'must be true (the last stage leads back to the first) or false');
+      if (list(`${at}.stages`, b.stages, 2, LIMITS.stages)) {
+        b.stages.forEach((s, k) => {
+          const where = `${at}.stages[${k}]`;
+          if (!table(where, s, ['name', 'text', 'diagram', 'highlight'])) return;
+          text(`${where}.name`, s.name, LIMITS.short);
+          text(`${where}.text`, s.text, LIMITS.line);
+          maybePointAt(where, s);
+        });
+      }
+    }
+
+    if (b.type === 'compare') {
+      const cols = list(`${at}.columns`, b.columns, 2, LIMITS.columns) ? b.columns : null;
+      cols?.forEach((c, k) => text(`${at}.columns[${k}]`, c, LIMITS.title));
+      if (list(`${at}.rows`, b.rows, 1, LIMITS.rows)) {
+        b.rows.forEach((r, k) => {
+          const where = `${at}.rows[${k}]`;
+          if (!table(where, r, ['aspect', 'cells'])) return;
+          text(`${where}.aspect`, r.aspect, LIMITS.title);
+          if (cols && (!Array.isArray(r.cells) || r.cells.length !== cols.length)) return bad(`${where}.cells`, `must have one entry per column (${cols.length})`);
+          r.cells?.forEach?.((c, n) => text(`${where}.cells[${n}]`, c, LIMITS.line));
+        });
+      }
+    }
+
+    if (b.type === 'flashcards' && list(`${at}.cards`, b.cards, 1, LIMITS.cards)) {
+      b.cards.forEach((c, k) => {
+        const where = `${at}.cards[${k}]`;
+        if (!table(where, c, ['front', 'back', 'diagram', 'highlight'])) return;
+        text(`${where}.front`, c.front, LIMITS.line);
+        text(`${where}.back`, c.back, LIMITS.line);
+        maybePointAt(where, c);
+      });
+    }
+
+    if (b.type === 'quiz' && list(`${at}.questions`, b.questions, 1, LIMITS.questions)) {
+      b.questions.forEach((q, k) => {
+        question(`${at}.questions[${k}]`, q);
+        novel(`${at}.questions[${k}].q`, q?.q);
+      });
+    }
+
+    if (b.type === 'practice' && list(`${at}.problems`, b.problems, 1, LIMITS.problems)) {
+      b.problems.forEach((q, k) => {
+        const where = `${at}.problems[${k}]`;
+        if (!isTable(q)) return bad(where, 'must be an object');
+        if (!oneOf(`${where}.kind`, q.kind, PROBLEM_KINDS)) return;
+        const own = { number: ['answer', 'tolerance', 'unit'], text: ['accept'], choice: ['options', 'answer', 'why'] };
+        table(where, q, ['kind', 'q', 'hint', 'solution', ...own[q.kind]]);
+        if (text(`${where}.q`, q.q, LIMITS.line)) novel(`${where}.q`, q.q);
+        text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+        if (list(`${where}.solution`, q.solution, 1, LIMITS.solution)) q.solution.forEach((line, n) => text(`${where}.solution[${n}]`, line, LIMITS.line));
+        if (q.kind === 'number') {
+          if (!isNum(q.answer)) bad(`${where}.answer`, 'must be a number');
+          if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
+          text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
+        }
+        if (q.kind === 'text' && list(`${where}.accept`, q.accept, 1, LIMITS.accept)) q.accept.forEach((a, n) => text(`${where}.accept[${n}]`, a, LIMITS.short));
+        if (q.kind === 'choice') options(where, q);
+      });
+    }
+
+    if (b.type === 'algorithm') {
+      oneOf(`${at}.algorithm`, b.algorithm, Object.keys(ALGORITHMS));
+      if (b.input !== undefined && list(`${at}.input`, b.input, ...LIMITS.array) && !b.input.every((v) => Number.isInteger(v) && v >= 1 && v <= 99)) bad(`${at}.input`, 'must be whole numbers from 1 to 99');
+    }
+
+    if (b.type === 'rig') {
+      const parts = new Map();
+      if (list(`${at}.parts`, b.parts, 1, LIMITS.parts)) {
+        b.parts.forEach((p, k) => {
+          const where = `${at}.parts[${k}]`;
+          if (!table(where, p, ['id', 'parent', 'shape', 'size', 'at', 'offset', 'axis', 'tone'])) return;
+          if (typeof p.id !== 'string' || !ID.test(p.id)) bad(`${where}.id`, 'must be a short name');
+          else if (parts.has(p.id)) bad(`${where}.id`, `"${p.id}" is used by another part`);
+          else parts.set(p.id, p);
+          oneOf(`${where}.shape`, p.shape, PART_SHAPES);
+          if (!(isTriple(p.size) && p.size.every((v) => v > 0))) bad(`${where}.size`, 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
+          for (const f of ['at', 'offset']) if (p[f] !== undefined && !isTriple(p[f])) bad(`${where}.${f}`, 'must be [x, y, z]');
+          oneOf(`${where}.tone`, p.tone, TONES, { optional: true });
+          if (p.parent === undefined) {
+            if (p.axis !== undefined) bad(`${where}.axis`, 'is for a part with a parent: the hinge it turns on');
+          } else oneOf(`${where}.axis`, p.axis, AXES);
+        });
+        const roots = b.parts.filter((p) => isTable(p) && p.parent === undefined);
+        if (roots.length !== 1) bad(`${at}.parts`, `must have exactly one part with no parent (the root), not ${roots.length}`);
+        b.parts.forEach((p, k) => {
+          if (!isTable(p) || p.parent === undefined) return;
+          if (!parts.has(p.parent)) return bad(`${at}.parts[${k}].parent`, `"${p.parent}" is not a part`);
+          const seen = new Set([p.id]);
+          for (let q = parts.get(p.parent); q; q = parts.get(q.parent)) {
+            if (seen.has(q.id)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
+            seen.add(q.id);
+          }
+        });
+      }
+      if (list(`${at}.keyframes`, b.keyframes, 2, LIMITS.keyframes)) {
+        let last = -1;
+        b.keyframes.forEach((f, k) => {
+          const where = `${at}.keyframes[${k}]`;
+          if (!table(where, f, ['t', 'caption', 'joints', 'turn', 'move'])) return;
+          if (!(isNum(f.t) && f.t > last && f.t <= LIMITS.seconds)) bad(`${where}.t`, k === 0 ? 'must be 0 or more, in seconds' : `must be after the keyframe before (${last} s) and at most ${LIMITS.seconds} s`);
+          if (k === 0 && f.t !== 0) bad(`${where}.t`, 'must be 0: the first keyframe is the start');
+          if (isNum(f.t)) last = f.t;
+          text(`${where}.caption`, f.caption, LIMITS.line, { optional: true });
+          for (const g of ['turn', 'move']) if (f[g] !== undefined && !isTriple(f[g])) bad(`${where}.${g}`, 'must be [x, y, z]');
+          if (f.joints !== undefined) {
+            if (!isTable(f.joints)) bad(`${where}.joints`, 'must map part ids to hinge angles in degrees');
+            else for (const [id, v] of Object.entries(f.joints)) {
+              if (!parts.has(id) || parts.get(id).parent === undefined) bad(`${where}.joints.${id}`, 'is not a part with a hinge (a part with a parent)');
+              else if (!(isNum(v) && Math.abs(v) <= 1080)) bad(`${where}.joints.${id}`, 'must be an angle in degrees, -1080 to 1080');
+            }
+          }
+        });
+      }
+    }
+
+    if (b.type === 'footage') {
+      oneOf(`${at}.track`, b.track, TRACKS);
+      if (brief && brief.kind !== 'skill') bad(at, 'compares footage of a physical skill: the research brief is not for a skill');
+      if (list(`${at}.references`, b.references, 1, 10)) {
+        b.references.forEach((r, k) => {
+          if (brief && !refIds.has(r)) bad(`${at}.references[${k}]`, `"${r}" is not a reference in the research brief${refIds.size ? ` (references: ${[...refIds].join(', ')})` : ''}`);
+        });
+      }
+      if (b.checkpoints !== undefined && list(`${at}.checkpoints`, b.checkpoints, 1, LIMITS.checkpoints)) {
+        b.checkpoints.forEach((c, k) => {
+          if (!table(`${at}.checkpoints[${k}]`, c, ['name', 'what'])) return;
+          text(`${at}.checkpoints[${k}].name`, c.name, LIMITS.short);
+          text(`${at}.checkpoints[${k}].what`, c.what, LIMITS.line);
+        });
+      }
+    }
+
+    if (b.type === 'note') text(`${at}.text`, b.text, LIMITS.note);
+  });
+
+  return problems;
+}
