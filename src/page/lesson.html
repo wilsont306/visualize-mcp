@@ -188,8 +188,80 @@ select {
 }
 select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* Simulation and note */
-.sim-params { color: var(--graphite-text); }
+/* Sources and safety */
+.cites { margin-top: var(--space-3); font-size: var(--text-small); color: var(--graphite-text); }
+a { color: var(--potential-text); }
+a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sources { margin-top: var(--space-8); }
+.sources:empty, .safety:empty { display: none; }
+.sources ol { padding-left: var(--space-6); display: grid; gap: var(--space-2); }
+.sources li:target { background: color-mix(in oklch, var(--lit) 14%, transparent); }
+.safety { margin-top: var(--space-6); padding: var(--space-3) var(--space-4); border-left: 3px solid var(--force); background: color-mix(in oklch, var(--force) 6%, transparent); }
+.safety h2 { font-size: 20px; margin-bottom: var(--space-1); }
+.safety ul { margin: 0; padding-left: var(--space-6); }
+
+/* Practice */
+.answer { font: inherit; font-size: var(--text-control); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--ink); border-radius: 2px; min-height: 40px; padding: 0 var(--space-2); width: min(100%, 260px); }
+.answer:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.question .q { font-size: 20px; margin-bottom: var(--space-2); }
+.solution { margin-top: var(--space-2); }
+.solution[hidden] { display: none; }
+.solution summary { cursor: pointer; width: fit-content; color: var(--graphite-text); }
+.solution ol { margin: var(--space-1) 0 0; padding-left: var(--space-6); }
+.inline { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--graphite-text); }
+.meta { color: var(--graphite-text); font-size: var(--text-small); }
+
+/* Algorithm */
+.algo { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .algo { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.bars { margin-top: var(--space-6); display: flex; align-items: flex-end; gap: 4px; height: 220px; padding: 0 2px; border-bottom: 1.5px solid var(--ink); }
+.bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
+.bars .bar { background: color-mix(in oklch, var(--graphite) 30%, var(--paper-light)); border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 3px 3px 0 0; display: flex; justify-content: center; align-items: flex-start; transition: height 0.15s var(--ease-out), background 0.15s; }
+.bars .bar .v { font-size: 15px; margin-top: 2px; }
+.bars .i { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--graphite-text); }
+.bars .bar.compare { background: color-mix(in oklch, var(--kinetic) 55%, var(--paper-light)); }
+.bars .bar.move { background: color-mix(in oklch, var(--force) 50%, var(--paper-light)); }
+.bars .bar.pivot { background: color-mix(in oklch, var(--potential) 45%, var(--paper-light)); }
+.bars .bar.done { background: color-mix(in oklch, var(--velocity) 45%, var(--paper-light)); }
+.bars .bar.out { opacity: 0.35; }
+.algo-note { margin-top: 30px; min-height: 1.4em; }
+.algo-ask { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-left: 2px solid var(--lit); }
+.algo-ask[hidden] { display: none; }
+.pseudo { margin: 0; padding-left: var(--space-6); font-size: 15px; }
+.pseudo li { padding: 2px var(--space-2); border-radius: 2px; }
+.pseudo li.on { background: color-mix(in oklch, var(--lit) 22%, transparent); }
+.pseudo code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; white-space: pre-wrap; }
+.practice-one .q { font-size: 19px; }
+.right { color: var(--velocity-text); }
+.wrong { color: var(--force-text); }
+
+/* Rig */
+.rig-stage { position: relative; height: 360px; border: 1.5px solid var(--rule); background: color-mix(in oklch, var(--paper-light) 60%, transparent); }
+.rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.rig-canvas:active { cursor: grabbing; }
+.rig-canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rig-caption { margin-top: var(--space-2); min-height: 1.4em; font-size: 20px; }
+.rig-scrub input { width: 100%; }
+
+/* Footage */
+.refs, .checkpoints { padding-left: var(--space-6); display: grid; gap: var(--space-1); }
+.clips { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); margin-top: var(--space-4); }
+@media (min-width: 700px) { .clips { grid-template-columns: 1fr 1fr; } }
+.clip { margin: 0; min-width: 0; }
+.clip figcaption { font-size: 20px; }
+.clip-stage { position: relative; background: #1b1f29; aspect-ratio: 4 / 3; }
+.clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
+.skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.clip .file { display: block; margin-top: var(--space-2); font-size: var(--text-small); }
+.clip .file input { max-width: 100%; font: inherit; font-size: var(--text-small); }
+.range-row { display: flex; gap: var(--space-3); margin-top: var(--space-1); font-size: var(--text-small); }
+.secs { width: 72px; font: inherit; font-size: var(--text-small); }
+.report { margin-top: var(--space-3); }
+.similarity { font-size: 26px; }
+.moments { padding-left: var(--space-6); display: grid; gap: var(--space-2); }
+progress { width: 100%; margin-top: var(--space-2); }
+progress[hidden] { display: none; }
+
 .note { max-width: 70ch; text-wrap: pretty; padding-left: var(--space-3); border-left: 2px solid var(--rule); }
 
 /* The tutor box */
@@ -230,7 +302,9 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     <p class="meta" id="meta"></p>
   </header>
   <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
+  <section class="safety" id="safety" aria-label="Practise safely"></section>
   <div class="blocks" id="blocks"></div>
+  <section class="sources" id="sources" aria-label="Sources"></section>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
   <details class="tutor" id="tutor" hidden>

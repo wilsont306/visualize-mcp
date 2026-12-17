@@ -1,10 +1,14 @@
-// The lesson page for the teach tool: a lesson the model in the chat wrote, on any topic, drawn as a notebook page.
-// Diagrams are drawn by hand (doodle.js); a how-to steps through its diagram; flashcards are dealt until each is
-// learnt; quizzes are marked here, with the model's reason for each wrong option. What the student does is kept in the
-// host's model context, and their questions go to the chat with a snapshot of where they are. ExtApps is the inlined
-// MCP Apps bundle (a classic script before this one).
+// The lesson page: a lesson the model in the chat built from its research, on any topic, drawn as a notebook page.
+// Diagrams are drawn by hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for real
+// (algoview.js); footage of the student is tracked and compared with a pro's (footage.js); flashcards are dealt until
+// each is learnt; quizzes and practice are marked here. Every written block shows the research sources it came from.
+// What the student does is kept in the host's model context, and their questions go to the chat with a snapshot of
+// where they are. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { checkLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
+import { algorithmBlock } from './algoview.js';
+import { rigBlock } from './rigview.js';
+import { footageBlock, atTime } from './footage.js';
 import { PALETTE, srgb } from './palette.js';
 import { createChrome } from './chrome.js';
 import { createPaper } from './paper.js';
@@ -45,6 +49,8 @@ export function start({ font }) {
 
   let host = null;
   let lesson = null;
+  let brief = null;
+  const rigs = new Map(); // rig block id -> { seek }
   let seed = '';
   const diagrams = new Map(); // id -> the diagram block
   // Where the student is, for the model: the block in play and what they last did, and the quiz scores.
@@ -95,6 +101,7 @@ export function start({ font }) {
         it.extra.hidden = k !== i;
       });
       fig?.highlight(b.items[i].highlight ?? []);
+      if (!quiet && b.items[i].rig) rigs.get(b.items[i].rig)?.seek(b.items[i].t);
       fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
       prev.disabled = i === 0;
       next.disabled = i === b.items.length - 1;
@@ -396,33 +403,111 @@ export function start({ font }) {
     return el('fieldset', { className: 'question' }, legend(q), el('div', { className: 'options' }, ...choices), el('div', { className: 'actions' }, check, retry, ask), verdict, reveal);
   }
 
-  function simulationBlock(b) {
-    const params = Object.entries(b.params ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ');
-    const open = button('Show me this simulation');
-    const note = el('p', { className: 'tutor-note' });
-    open.addEventListener('click', () => {
-      const text = `Please open the ${b.template} simulation with visualize${params ? `, with ${params}` : ''}.`;
-      post([{ type: 'text', text }], note);
+  // Practice: problems answered by a number, words or a choice, each with a hint and a worked solution.
+  const normal = (t) => String(t).toLowerCase().replace(/[\s]+/g, ' ').replace(/^[\s.,;:!?'"]+|[\s.,;:!?'"]+$/g, '');
+  function practiceBlock(b) {
+    const results = new Map();
+    const score = el('p', { className: 'quiz-score' });
+    const tally = () => (score.textContent = `${[...results.values()].filter(Boolean).length} of ${b.problems.length} right first time`);
+    tally();
+    const items = b.problems.map((q, i) => {
+      let input;
+      let choices = [];
+      if (q.kind === 'choice') {
+        choices = q.options.map((o, k) => sketched(el('label', { className: 'choice' }, el('input', { type: 'radio', name: `${b.id}-p${i}`, value: String(k) }), el('span', {}, o)), 'ring'));
+        input = el('div', { className: 'options' }, ...choices);
+      } else {
+        input = el('input', { type: 'text', className: 'answer', ariaLabel: 'Your answer', autocomplete: 'off', inputMode: q.kind === 'number' ? 'decimal' : 'text' });
+      }
+      const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
+      const hint = q.hint ? button('Show a hint') : null;
+      const hintText = q.hint ? el('p', { className: 'aside-tip', hidden: true }, `Hint: ${q.hint}`) : null;
+      hint?.addEventListener('click', () => {
+        hintText.hidden = false;
+        hint.hidden = true;
+        tell({ block: b.id, type: 'practice', problem: i + 1, hint: true });
+      });
+      const solution = el('details', { className: 'solution', hidden: true }, el('summary', {}, 'Worked solution'), el('ol', {}, ...q.solution.map((line) => el('li', {}, line))));
+      const check = button('Check');
+      const ask = button('Ask the tutor', { hidden: true });
+      let typed = '';
+      check.addEventListener('click', () => {
+        let right;
+        if (q.kind === 'choice') {
+          const k = choices.findIndex((c) => c.querySelector('input').checked);
+          if (k < 0) return say('Pick an answer first.');
+          typed = q.options[k];
+          right = k === q.answer;
+        } else {
+          typed = input.value.trim();
+          if (!typed) return say('Type an answer first.');
+          if (q.kind === 'number') {
+            const x = Number(typed.replace(/,/g, '').match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
+            right = Number.isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(q.answer));
+          } else right = q.accept.some((a) => normal(a) === normal(typed));
+        }
+        if (!results.has(i)) results.set(i, right);
+        tally();
+        const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.kind === 'text' ? q.accept[0] : q.options[q.answer];
+        verdict.replaceChildren(
+          el('p', {}, el('span', { className: right ? 'right' : 'wrong' }, right ? 'Right. ' : 'Not quite. '), right ? '' : q.kind === 'choice' && q.why[q.options.indexOf(typed)] ? `${q.why[q.options.indexOf(typed)]} ` : '', right ? '' : `The answer is ${answer}.`),
+        );
+        solution.hidden = false;
+        solution.open = !right;
+        ask.hidden = false;
+        say(verdict.textContent);
+        tell({ block: b.id, type: 'practice', problem: i + 1, q: q.q, typed, right, score: score.textContent });
+      });
+      if (q.kind !== 'choice') input.addEventListener('keydown', (e) => e.key === 'Enter' && check.click());
+      ask.addEventListener('click', () => {
+        $('tutor').open = true;
+        $('tutor-text').value = `About the practice problem "${q.q}": I answered "${typed}". Can you explain?`;
+        $('tutor-text').focus();
+      });
+      return el('div', { className: 'question' }, el('p', { className: 'q' }, `${i + 1}. ${q.q}`), input, q.unit && q.kind === 'number' ? el('span', { className: 'count' }, ` ${q.unit}`) : null, el('div', { className: 'actions' }, check, hint, ask), hintText, verdict, solution);
     });
-    return [
-      el('p', {}, `A ${b.template} simulation: its numbers are computed by the physics engine, not written.`),
-      params ? el('p', { className: 'sim-params' }, params) : null,
-      el('div', { className: 'actions' }, open),
-      note,
-    ];
+    const more = button('More problems like these');
+    const note = el('p', { className: 'tutor-note' });
+    more.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${score.textContent}.` }], note));
+    return [score, ...items, el('div', { className: 'actions' }, more), note];
   }
+
+  const ctx = () => ({ say, tell, chrome, brief, post, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const algorithmView = (b) => algorithmBlock(b, ctx());
+  function rigView(b) {
+    const r = rigBlock(b, ctx());
+    rigs.set(b.id, r);
+    return r.nodes;
+  }
+  const footageView = (b) => footageBlock(b, ctx());
 
   const noteBlock = (b) => [el('p', { className: 'note' }, b.text)];
 
-  const BLOCKS = { diagram: diagramBlock, steps: stepsBlock, cycle: cycleBlock, compare: compareBlock, flashcards: flashcardsBlock, quiz: quizBlock, simulation: simulationBlock, note: noteBlock };
-  const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', simulation: 'Simulation', note: '' };
+  const BLOCKS = { diagram: diagramBlock, steps: stepsBlock, cycle: cycleBlock, compare: compareBlock, flashcards: flashcardsBlock, quiz: quizBlock, practice: practiceBlock, algorithm: algorithmView, rig: rigView, footage: footageView, note: noteBlock };
+  const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '' };
+
+  // A source as a link, opened through the host where it can.
+  function sourceLink(s) {
+    const a = el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title);
+    a.addEventListener('click', (e) => {
+      if (!host?.openLink) return;
+      e.preventDefault();
+      host.openLink({ url: s.url }).catch(() => window.open(s.url, '_blank', 'noopener'));
+    });
+    return a;
+  }
+  const cites = (ids) => el('p', { className: 'cites' }, 'Sources: ', ...ids.flatMap((id, k) => [k ? ', ' : '', el('a', { href: `#source-${id}` }, `[${id}]`)]));
 
   // ---- Showing a lesson -----------------------------------------------------------------------------------------
 
   function clear() {
     for (const old of $('blocks').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('blocks').replaceChildren();
+    $('sources').replaceChildren();
+    $('safety').replaceChildren();
+    rigs.clear();
     lesson = null;
+    brief = null;
     focus = null;
     scores.clear();
     diagrams.clear();
@@ -440,32 +525,44 @@ export function start({ font }) {
     tellHost();
   };
 
+  const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   function open(input) {
-    const problems = checkLesson(input);
+    if (!isTable(input) || !isTable(input.brief) || !Array.isArray(input.brief.sources)) return showMessage('This page needs a lesson and the research it was built from.');
+    const problems = checkLesson(input.lesson, { brief: input.brief });
     if (problems.length) return showMessage(`This lesson cannot be shown: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}.`);
     clear();
-    lesson = input;
+    ({ lesson, brief } = input);
     seed = lesson.topic;
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
     $('title').textContent = lesson.topic;
     document.title = lesson.topic;
     $('goal').textContent = lesson.goal;
-    const hasSim = lesson.blocks.some((b) => b.type === 'simulation');
     $('meta').replaceChildren(
       lesson.level ? el('span', { className: 'level' }, `${lesson.level} · `) : '',
-      `Written by the AI in your chat${hasSim ? '; only the simulation is computed' : ', not checked by a computer'}. Ask the tutor if something looks wrong.`,
+      `Built by the AI in your chat from ${brief.sources.length} sources it researched (listed at the end). The algorithm runs and the footage tracking are computed; the rest is written, so ask the tutor if something looks wrong.`,
     );
+    if (brief.safety.length) {
+      $('safety').replaceChildren(el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text, ' ', el('span', { className: 'cites' }, x.sources.map((id) => `[${id}]`).join(' '))))));
+    }
     $('blocks').replaceChildren(
       ...lesson.blocks.map((b) => {
         const heading = b.title ?? DEFAULT_TITLE[b.type];
         const id = `block-${b.id}`;
-        const section = el('section', { className: `block block-${b.type}`, id }, heading ? el('h2', { id: `${id}-title` }, heading) : null, ...BLOCKS[b.type](b));
+        const section = el('section', { className: `block block-${b.type}`, id }, heading ? el('h2', { id: `${id}-title` }, heading) : null, ...BLOCKS[b.type](b), b.sources ? cites(b.sources) : null);
         if (heading) section.setAttribute('aria-labelledby', `${id}-title`);
         else section.setAttribute('aria-label', b.type);
         return section;
       }),
     );
+    $('sources').replaceChildren(
+      el('h2', {}, 'Sources'),
+      el('ol', {}, ...brief.sources.map((s) => {
+        const li = el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'count' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), el('br'), el('span', { className: 'meta' }, s.note));
+        return li;
+      })),
+    );
     chrome.scan($('blocks'));
+    chrome.scan($('safety'));
     $('msg').hidden = true;
     $('tutor').hidden = false;
     document.documentElement.dataset.ready = 'true';
@@ -565,12 +662,15 @@ export function start({ font }) {
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.1.0' });
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.2.0' });
     host = app;
-    app.addEventListener('toolinput', (input) => later(() => open(input?.arguments)));
+    // The lesson comes with the tool's result, which carries the research sources the arguments only name.
+    app.addEventListener('toolinput', () => later(() => {
+      if (!lesson) $('msg').textContent = 'Checking the lesson against the research…';
+    }));
     app.addEventListener('toolresult', (result) => {
-      if (!result?.isError) return;
-      const why = (result.content ?? []).map((c) => c.text ?? '').join(' ').trim();
+      if (!result?.isError && result?.structuredContent) return later(() => open(result.structuredContent));
+      const why = (result?.content ?? []).map((c) => c.text ?? '').join(' ').trim();
       later(() => showMessage(`The tool call failed${why ? `: ${why}` : '.'}`));
     });
     app.addEventListener('toolcancelled', (p) => later(() => showMessage(`The tool call was cancelled${p?.reason ? ` (${p.reason})` : ''}, so there is no lesson to show.`)));

@@ -19,7 +19,7 @@ writeFileSync(
     {
       manifest_version: '0.4',
       name: pkg.name,
-      display_name: 'Visualize: physics lessons',
+      display_name: 'Visualize: learn anything',
       version: pkg.version,
       description: pkg.description,
       author: { name: 'wilsont306' },

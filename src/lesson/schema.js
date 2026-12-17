@@ -1,14 +1,45 @@
-// The teach tool's input schema, for the model: the lesson's shape, each field described. It gives types and names
-// only; counts, lengths, references between blocks and the right answers' bookkeeping are checked by check.js, whose
-// messages name the field to fix. Server only: the page does not load zod.
+// The tools' input schemas, for the model: the research brief's shape and the lesson's, each field described. They
+// give types and names only; counts, lengths, citations, references between blocks, right answers and copying are
+// checked by research/brief.js and lesson/check.js, whose messages name the field to fix. Server only: the page does
+// not load zod.
 import { z } from 'zod';
-import { BLOCK_TYPES, LEVELS, SHAPE_STYLES, SIDES } from './check.js';
+import { BLOCK_TYPES, LEVELS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS } from './check.js';
+import { KINDS, SOURCE_TYPES } from '../research/brief.js';
+import { ALGORITHMS } from '../engines/algorithms.js';
 
-const id = z.string().describe('A name for this, unique among its kind: letters, digits, - and _, starting with a letter');
-const point = z.tuple([z.number(), z.number()]).describe('[x, y] in the diagram\'s units, y down');
+// ---- The research brief -----------------------------------------------------------------------------------------
+
+const cites = z.array(z.number().int()).describe('Ids of the sources this came from');
+const cited = z.strictObject({ text: z.string(), sources: cites });
+
+export const briefSchema = z.strictObject({
+  topic: z.string().describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
+  kind: z.enum(KINDS).describe('skill: something done with the body or hands; algorithm: a procedure a computer runs; concept: anything else to understand'),
+  summary: z.string().describe('What the research found, in two or three sentences'),
+  sources: z
+    .array(z.strictObject({ id: z.number().int().describe('1, 2, 3...'), title: z.string(), url: z.string().describe('The full address you read'), type: z.enum(SOURCE_TYPES), note: z.string().describe('What this source contributed') }))
+    .describe('At least 3 sources from at least 2 websites, found with web search in this conversation'),
+  facts: z.array(cited).describe('What is true about the topic, each citing its sources'),
+  misconceptions: z.array(cited).describe('Mistakes and wrong ideas learners have'),
+  steps: z.array(cited).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
+  examples: z.array(z.strictObject({ text: z.string(), source: z.number().int() })).optional().describe("The exercises and worked examples the sources use. Practice is checked against these and must not copy them"),
+  references: z
+    .array(z.strictObject({ id: z.string().describe('A short name, e.g. "pro-slow"'), source: z.number().int().describe('A video source'), start: z.number().describe('s'), end: z.number().describe('s'), what: z.string().describe('What to watch in this moment') }))
+    .optional()
+    .describe('Skills: moments in professional footage to compare the student with'),
+  safety: z.array(cited).optional().describe('Skills: how to practise safely (gear, a trainer version, where)'),
+  prerequisites: z.array(z.string()).optional(),
+});
+
+// ---- The lesson -------------------------------------------------------------------------------------------------
+
+const id = z.string().describe('A name, unique among its kind: letters, digits, - and _, starting with a letter');
+const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram's units, y down");
+const triple = z.tuple([z.number(), z.number(), z.number()]);
 const title = z.string().optional().describe('A short heading');
 const highlight = z.array(z.string()).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = z.string().optional().describe('The id of a diagram block in this lesson');
+const sources = cites.describe('Ids of the research brief sources this block comes from');
 
 const base = { id: z.string().describe('Unique id of this block'), title };
 const style = z.enum(SHAPE_STYLES).optional().describe('thin: a fine line; dashed; filled: solid ink; shaded: hatched');
@@ -38,43 +69,92 @@ const question = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('label'), q: z.string(), diagram: z.string(), targets: z.array(z.string()).describe('Shape ids whose labels the student must put back; each needs a label on that diagram') }),
 ]);
 
+const solution = z.array(z.string()).describe('The worked solution, a line per step, shown after an attempt');
+const problem = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('number'), q: z.string(), answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: z.string().optional(), hint: z.string().optional(), solution }),
+  z.strictObject({ kind: z.literal('text'), q: z.string(), accept: z.array(z.string()).describe('Answers to accept, case and spacing ignored'), hint: z.string().optional(), solution }),
+  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int(), why, hint: z.string().optional(), solution }),
+]);
+if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
+export const problemsSchema = z.array(problem).describe("New problems, not the sources' own exercises");
+
+const part = z.strictObject({
+  id,
+  parent: z.string().optional().describe('The part this one hangs from; leave out for the one root part'),
+  shape: z.enum(PART_SHAPES),
+  size: triple.describe('[x, y, z] in the rig\'s units; a cylinder is [diameter, length, diameter], its length along y'),
+  at: triple.optional().describe('Where the hinge is, in the parent\'s frame (for the root: where it stands)'),
+  offset: triple.optional().describe("Where the part's centre is from its hinge, in its own frame"),
+  axis: z.enum(AXES).optional().describe('The axis the hinge turns about, in the parent\'s frame (y up, z towards the viewer)'),
+  tone: z.enum(TONES).optional(),
+});
+
 const block = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('note'), ...base, text: z.string(), sources }),
   z.strictObject({
     type: z.literal('diagram'),
     ...base,
     view: point.describe('[width, height] of the drawing area, each at most 200; shapes must fit inside'),
     shapes: z.array(shape).describe('Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG'),
     labels: z.array(z.strictObject({ on: z.string().describe('A shape id'), text: z.string(), side: z.enum(SIDES).optional() })).optional(),
+    sources: sources.optional(),
   }),
   z.strictObject({
     type: z.literal('steps'),
     ...base,
     diagram: diagramRef,
-    items: z.array(z.strictObject({ text: z.string(), highlight, tip: z.string().optional(), mistake: z.string().optional(), why: z.string().optional() })),
+    items: z.array(
+      z.strictObject({
+        text: z.string(),
+        highlight,
+        tip: z.string().optional(),
+        mistake: z.string().optional(),
+        why: z.string().optional(),
+        rig: z.string().optional().describe('A rig block to jump to the moment of this step'),
+        t: z.number().optional().describe('That moment, in seconds'),
+      }),
+    ),
+    sources,
   }),
   z.strictObject({
     type: z.literal('cycle'),
     ...base,
     loop: z.boolean().describe('true when the last stage leads back to the first, as in a life cycle'),
     stages: z.array(z.strictObject({ name: z.string(), text: z.string(), diagram: diagramRef, highlight })),
+    sources,
   }),
   z.strictObject({
     type: z.literal('compare'),
     ...base,
     columns: z.array(z.string()).describe('The things compared, 2 to 4'),
     rows: z.array(z.strictObject({ aspect: z.string(), cells: z.array(z.string()).describe('One per column') })),
+    sources,
   }),
-  z.strictObject({ type: z.literal('flashcards'), ...base, cards: z.array(z.strictObject({ front: z.string(), back: z.string(), diagram: diagramRef, highlight })) }),
-  z.strictObject({ type: z.literal('quiz'), ...base, questions: z.array(question) }),
+  z.strictObject({ type: z.literal('flashcards'), ...base, cards: z.array(z.strictObject({ front: z.string(), back: z.string(), diagram: diagramRef, highlight })), sources }),
+  z.strictObject({ type: z.literal('quiz'), ...base, questions: z.array(question), sources }),
+  z.strictObject({ type: z.literal('practice'), ...base, problems: problemsSchema, sources }),
   z.strictObject({
-    type: z.literal('simulation'),
+    type: z.literal('algorithm'),
     ...base,
-    template: z.string().describe('A visualize template, such as "pendulum": the one block whose numbers are computed, not written'),
-    params: z.record(z.string(), z.number()).optional().describe('Params for that template, as visualize takes them'),
+    algorithm: z.enum(Object.keys(ALGORITHMS)).describe('The engine runs the real algorithm: animation, predict-the-next-step and endless practice on fresh arrays come from the run, not from you'),
+    input: z.array(z.number().int()).optional().describe('3 to 12 whole numbers from 1 to 99 to start with; a random array if left out'),
   }),
-  z.strictObject({ type: z.literal('note'), ...base, text: z.string() }),
+  z.strictObject({
+    type: z.literal('rig'),
+    ...base,
+    parts: z.array(part).describe('A 3D object of simple parts on hinges, e.g. a balisong: a root handle, the blade on the pivot, the other handle on the pivot'),
+    keyframes: z
+      .array(z.strictObject({ t: z.number().describe('s; the first is 0'), caption: z.string().optional(), joints: z.record(z.string(), z.number()).optional().describe('Hinge angles in degrees, by part id; a joint left out keeps its angle'), turn: triple.optional().describe("The root's rotation about x, y, z in degrees"), move: triple.optional().describe("The root's position") }))
+      .describe('The move, keyframe by keyframe; the page eases between them and plays it at any speed'),
+  }),
+  z.strictObject({
+    type: z.literal('footage'),
+    ...base,
+    track: z.enum(TRACKS).describe('What to track: hands (finger and wrist angles) or body (elbows, shoulders, hips, knees)'),
+    references: z.array(z.string()).describe("Ids of the research brief's references: the pro moments to study"),
+    checkpoints: z.array(z.strictObject({ name: z.string(), what: z.string() })).optional().describe('What to look for when comparing'),
+  }),
 ]);
-
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
 
 export const lessonSchema = z.strictObject({
