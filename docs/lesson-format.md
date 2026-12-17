@@ -1,6 +1,6 @@
 # Research and lesson format
 
-The model writes both; the server only checks them. The rules are in `src/research/brief.js` and `src/lesson/check.js`, and the tools' input schemas in `src/lesson/schema.js` describe every field. Worked examples: [`examples/balisong-y2k.json`](examples/balisong-y2k.json) and [`examples/quicksort.json`](examples/quicksort.json), each `{ research, lesson }`.
+The model writes both; the server only checks them. The rules are in `src/research/brief.js` and `src/lesson/check.js`, and the tools' input schemas in `src/lesson/schema.js` describe every field. Worked examples: [`examples/balisong-y2k.json`](examples/balisong-y2k.json) , [`examples/quicksort.json`](examples/quicksort.json) and [`examples/python-basics.json`](examples/python-basics.json), each `{ research, lesson }`.
 
 ## Research brief (`save_research`)
 

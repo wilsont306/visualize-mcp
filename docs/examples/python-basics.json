@@ -1,0 +1,683 @@
+{
+  "research": {
+    "topic": "Python first steps: numbers, strings, lists and for loops",
+    "kind": "concept",
+    "summary": "Python's basic values are numbers and strings, and the most versatile container is the list. Strings and lists are indexed from 0 and sliced with the start included and the end excluded. Lists can change; strings cannot. Assigning a list to a second name does not copy it. A for loop runs its body once for each item of a sequence, and range() makes the sequence of numbers to loop over, never including its end point.",
+    "sources": [
+      {
+        "id": 1,
+        "title": "The Python Tutorial, 3. An Informal Introduction to Python",
+        "url": "https://docs.python.org/3/tutorial/introduction.html",
+        "type": "docs",
+        "note": "Numbers and division, strings (indexing, slicing, immutability), lists (mutability, append, assignment never copies, slices copy)."
+      },
+      {
+        "id": 2,
+        "title": "The Python Tutorial, 4. More Control Flow Tools",
+        "url": "https://docs.python.org/3/tutorial/controlflow.html",
+        "type": "docs",
+        "note": "The for statement, looping over a copy when changing a collection, range() and its end point, start and step."
+      },
+      {
+        "id": 3,
+        "title": "Think Python, 3rd edition, Chapter 9: Lists (Allen Downey)",
+        "url": "https://github.com/AllenDowney/ThinkPython/blob/v3/chapters/chap09.ipynb",
+        "type": "book",
+        "note": "Lists are mutable, list methods (append, extend, pop, remove), equivalent vs identical, aliasing, list methods returning None."
+      }
+    ],
+    "facts": [
+      {
+        "text": "Division with / always returns a float; // does floor division and % gives the remainder.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "Strings and lists are indexed from 0, and negative indices count from the right: -1 is the last item.",
+        "sources": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "A slice includes its start and excludes its end, so s[:i] + s[i:] is always s.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "An index that is too large is an IndexError, but out-of-range slice indexes are handled gracefully.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "Strings are immutable: assigning to an indexed position in a string is a TypeError.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "Lists are mutable: you can replace an item by index, and append adds an item at the end.",
+        "sources": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "Simple assignment never copies data: after b = a, both names refer to the same list, so a change through one is seen through the other.",
+        "sources": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "All slice operations return a new list, so lst[:] is a (shallow) copy.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "A for statement iterates over the items of any sequence, such as a list or a string, in the order they appear.",
+        "sources": [
+          2
+        ]
+      },
+      {
+        "text": "range(n) gives n values starting at 0; the end point is never included. range can also take a start and a step, which may be negative.",
+        "sources": [
+          2
+        ]
+      },
+      {
+        "text": "range() does not build a list; it is an iterable that hands out its numbers when looped over, so list(range(...)) is needed to see them as a list.",
+        "sources": [
+          2
+        ]
+      },
+      {
+        "text": "Most list methods change the list and return None, the opposite of string methods, which return a new string.",
+        "sources": [
+          3
+        ]
+      },
+      {
+        "text": "Two lists with the same elements are equivalent but not identical; the is operator checks whether two names refer to the same object.",
+        "sources": [
+          3
+        ]
+      }
+    ],
+    "misconceptions": [
+      {
+        "text": "b = a makes a copy of the list. It does not: both names refer to one list.",
+        "sources": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "range(1, 10) includes 10. The end point is never part of the sequence.",
+        "sources": [
+          2
+        ]
+      },
+      {
+        "text": "t = t.sort() or t = t.remove(x) gives back the changed list. These methods return None, so t becomes None.",
+        "sources": [
+          3
+        ]
+      },
+      {
+        "text": "The first item is at index 1. Indexing starts at 0.",
+        "sources": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "Dividing two whole numbers with / gives a whole number. / always gives a float; use // for floor division.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "It is fine to add or delete items in a collection while looping over it. It is tricky to get right; loop over a copy or build a new collection.",
+        "sources": [
+          2
+        ]
+      }
+    ],
+    "examples": [
+      {
+        "text": "squares = [1, 4, 9, 16, 25]; squares[-3:] gives [9, 16, 25]",
+        "source": 1
+      },
+      {
+        "text": "word = 'Python'; word[0:2] is 'Py' and word[2:5] is 'tho'",
+        "source": 1
+      },
+      {
+        "text": "rgb = ['Red', 'Green', 'Blue']; rgba = rgb; rgba.append('Alph'); rgb is now ['Red', 'Green', 'Blue', 'Alph']",
+        "source": 1
+      },
+      {
+        "text": "cubes = [1, 8, 27, 65, 125]; cubes[3] = 64 fixes the wrong cube",
+        "source": 1
+      },
+      {
+        "text": "17 / 3 is 5.666666666666667, 17 // 3 is 5 and 17 % 3 is 2",
+        "source": 1
+      },
+      {
+        "text": "words = ['cat', 'window', 'defenestrate']; for w in words: print(w, len(w))",
+        "source": 2
+      },
+      {
+        "text": "list(range(5, 10)) is [5, 6, 7, 8, 9] and list(range(0, 10, 3)) is [0, 3, 6, 9]",
+        "source": 2
+      },
+      {
+        "text": "sum(range(4)) is 6, that is 0 + 1 + 2 + 3",
+        "source": 2
+      },
+      {
+        "text": "Write a function called is_anagram that takes two strings and returns True if they are anagrams.",
+        "source": 3
+      },
+      {
+        "text": "Write a function called is_palindrome that takes a string argument and returns True if it is a palindrome and False otherwise.",
+        "source": 3
+      }
+    ],
+    "prerequisites": [
+      "A way to run Python: the python command in a terminal, or an online Python editor"
+    ]
+  },
+  "lesson": {
+    "topic": "Python first steps: numbers, strings, lists and for loops",
+    "goal": "Read and predict short Python snippets that use division, indexing, slicing, lists and for loops over range().",
+    "level": "beginner",
+    "blocks": [
+      {
+        "type": "note",
+        "id": "intro",
+        "text": "Python works on values: numbers like 7 and 2.5, strings like 'kiwi', and lists like ['fig', 'kiwi', 'lime'] that hold other values in order. A variable is a name for a value. Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.",
+        "sources": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "type": "diagram",
+        "id": "indexes",
+        "title": "A list and its indexes",
+        "view": [
+          120,
+          34
+        ],
+        "shapes": [
+          {
+            "id": "i0",
+            "kind": "rect",
+            "at": [
+              10,
+              10
+            ],
+            "size": [
+              20,
+              12
+            ]
+          },
+          {
+            "id": "i1",
+            "kind": "rect",
+            "at": [
+              30,
+              10
+            ],
+            "size": [
+              20,
+              12
+            ]
+          },
+          {
+            "id": "i2",
+            "kind": "rect",
+            "at": [
+              50,
+              10
+            ],
+            "size": [
+              20,
+              12
+            ],
+            "style": "shaded"
+          },
+          {
+            "id": "i3",
+            "kind": "rect",
+            "at": [
+              70,
+              10
+            ],
+            "size": [
+              20,
+              12
+            ]
+          },
+          {
+            "id": "i4",
+            "kind": "rect",
+            "at": [
+              90,
+              10
+            ],
+            "size": [
+              20,
+              12
+            ]
+          }
+        ],
+        "labels": [
+          {
+            "on": "i0",
+            "text": "[0] fig",
+            "side": "below"
+          },
+          {
+            "on": "i1",
+            "text": "[1] kiwi",
+            "side": "above"
+          },
+          {
+            "on": "i2",
+            "text": "[2] lime",
+            "side": "below"
+          },
+          {
+            "on": "i3",
+            "text": "[3] pear",
+            "side": "above"
+          },
+          {
+            "on": "i4",
+            "text": "[4] or [-1] plum",
+            "side": "below"
+          }
+        ]
+      },
+      {
+        "type": "flashcards",
+        "id": "cards",
+        "sources": [
+          1,
+          2,
+          3
+        ],
+        "cards": [
+          {
+            "front": "What does 9 / 3 give?",
+            "back": "3.0, a float. / always gives a float; 9 // 3 gives 3."
+          },
+          {
+            "front": "fruits[0] in fruits = ['fig', 'kiwi', 'lime']?",
+            "back": "'fig'. Indexes start at 0."
+          },
+          {
+            "front": "fruits[-1]?",
+            "back": "'lime'. Negative indexes count from the right; -1 is the last item."
+          },
+          {
+            "front": "fruits[0:2]?",
+            "back": "['fig', 'kiwi']. The start is included, the end is left out."
+          },
+          {
+            "front": "What numbers does range(3) give?",
+            "back": "0, 1, 2. Three numbers, starting at 0, never reaching 3."
+          },
+          {
+            "front": "After b = a, where a is a list, is b a copy?",
+            "back": "No. Both names point at the same list. Use a[:] to copy it."
+          },
+          {
+            "front": "What does lst.append(x) return?",
+            "back": "None. It changes lst in place."
+          },
+          {
+            "front": "Can you do word[0] = 'J' on a string?",
+            "back": "No: strings cannot be changed, so it is a TypeError. Build a new string instead."
+          }
+        ]
+      },
+      {
+        "type": "diagram",
+        "id": "alias",
+        "title": "Two names, one list",
+        "view": [
+          120,
+          50
+        ],
+        "shapes": [
+          {
+            "id": "a",
+            "kind": "rect",
+            "at": [
+              8,
+              6
+            ],
+            "size": [
+              16,
+              10
+            ]
+          },
+          {
+            "id": "b",
+            "kind": "rect",
+            "at": [
+              8,
+              34
+            ],
+            "size": [
+              16,
+              10
+            ]
+          },
+          {
+            "id": "lst",
+            "kind": "rect",
+            "at": [
+              70,
+              18
+            ],
+            "size": [
+              40,
+              14
+            ],
+            "style": "shaded"
+          },
+          {
+            "id": "pa",
+            "kind": "arrow",
+            "points": [
+              [
+                24,
+                11
+              ],
+              [
+                70,
+                22
+              ]
+            ]
+          },
+          {
+            "id": "pb",
+            "kind": "arrow",
+            "points": [
+              [
+                24,
+                39
+              ],
+              [
+                70,
+                28
+              ]
+            ]
+          }
+        ],
+        "labels": [
+          {
+            "on": "a",
+            "text": "a",
+            "side": "left"
+          },
+          {
+            "on": "b",
+            "text": "b = a",
+            "side": "left"
+          },
+          {
+            "on": "lst",
+            "text": "one list [1, 2]",
+            "side": "below"
+          }
+        ]
+      },
+      {
+        "type": "compare",
+        "id": "strlist",
+        "title": "Strings and lists",
+        "sources": [
+          1,
+          3
+        ],
+        "columns": [
+          "String",
+          "List"
+        ],
+        "rows": [
+          {
+            "aspect": "Holds",
+            "cells": [
+              "characters",
+              "any values, even other lists"
+            ]
+          },
+          {
+            "aspect": "Index and slice",
+            "cells": [
+              "yes, from 0",
+              "yes, from 0"
+            ]
+          },
+          {
+            "aspect": "Can change in place",
+            "cells": [
+              "no (immutable)",
+              "yes (mutable)"
+            ]
+          },
+          {
+            "aspect": "Methods",
+            "cells": [
+              "return a new string",
+              "mostly change the list and return None"
+            ]
+          },
+          {
+            "aspect": "Second name (b = a)",
+            "cells": [
+              "harmless, it cannot change",
+              "both names see every change"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "cycle",
+        "id": "loop",
+        "title": "How a for loop runs",
+        "loop": true,
+        "sources": [
+          2
+        ],
+        "stages": [
+          {
+            "name": "Take the next item",
+            "text": "for n in range(2, 5): Python takes the next value from the sequence and names it n."
+          },
+          {
+            "name": "Run the body",
+            "text": "The indented lines run once with that value of n."
+          },
+          {
+            "name": "Any items left?",
+            "text": "If yes, go round again. If not, the loop ends; range(2, 5) stops after 4, never giving 5."
+          }
+        ]
+      },
+      {
+        "type": "quiz",
+        "id": "check",
+        "sources": [
+          1,
+          2,
+          3
+        ],
+        "questions": [
+          {
+            "kind": "predict",
+            "q": "What does print(len(list(range(4, 9)))) show?",
+            "options": [
+              "4",
+              "5",
+              "6"
+            ],
+            "answer": 1,
+            "why": [
+              "4 would be the count if the start were left out too; only the end, 9, is left out.",
+              null,
+              "6 counts both ends, but range never includes its end point."
+            ]
+          },
+          {
+            "kind": "predict",
+            "q": "x = [5, 6], then y = x[:], then y.append(7). What does print(x) show?",
+            "options": [
+              "[5, 6]",
+              "[5, 6, 7]",
+              "an error"
+            ],
+            "answer": 0,
+            "why": [
+              null,
+              "That would happen with y = x. The slice x[:] made a new list, so x is untouched.",
+              "Appending to a list is allowed; lists are mutable."
+            ]
+          },
+          {
+            "kind": "predict",
+            "q": "t = [3, 1, 2], then t = t.sort(). What does print(t) show?",
+            "options": [
+              "[1, 2, 3]",
+              "[3, 1, 2]",
+              "None"
+            ],
+            "answer": 2,
+            "why": [
+              "sort did sort the list, but it returns None, and that None was assigned back to t.",
+              "The list was sorted in place; but t no longer refers to it at all.",
+              null
+            ]
+          },
+          {
+            "kind": "choice",
+            "q": "What type of value does 7 / 7 give?",
+            "options": [
+              "int: 1",
+              "float: 1.0"
+            ],
+            "answer": 1,
+            "why": [
+              "/ always gives a float, even when it divides evenly. 7 // 7 would give the int 1.",
+              null
+            ]
+          }
+        ]
+      },
+      {
+        "type": "practice",
+        "id": "practice",
+        "sources": [
+          1,
+          2,
+          3
+        ],
+        "problems": [
+          {
+            "kind": "number",
+            "q": "How many items are in list(range(3, 20, 4))?",
+            "answer": 5,
+            "hint": "Start at 3 and keep adding 4 while you stay below 20.",
+            "solution": [
+              "The values are 3, 7, 11, 15, 19.",
+              "The next would be 23, past the end point 20.",
+              "So there are 5 items."
+            ]
+          },
+          {
+            "kind": "number",
+            "q": "total = 0, then for n in range(2, 7): total = total + n. What is total after the loop?",
+            "answer": 20,
+            "hint": "List the values of n first; 7 is not one of them.",
+            "solution": [
+              "n takes 2, 3, 4, 5, 6.",
+              "2 + 3 + 4 + 5 + 6 = 20."
+            ]
+          },
+          {
+            "kind": "text",
+            "q": "fruits = ['fig', 'kiwi', 'lime', 'pear', 'plum']. What is fruits[1:3]?",
+            "accept": [
+              "['kiwi', 'lime']",
+              "[\"kiwi\", \"lime\"]",
+              "['kiwi','lime']",
+              "kiwi, lime",
+              "kiwi lime"
+            ],
+            "hint": "Index 1 is the second item; the slice stops before index 3.",
+            "solution": [
+              "Index 1 is 'kiwi' and index 2 is 'lime'.",
+              "Index 3 ('pear') is the end, which is left out.",
+              "So the slice is ['kiwi', 'lime']."
+            ]
+          },
+          {
+            "kind": "number",
+            "q": "What is 23 % 5 in Python?",
+            "answer": 3,
+            "hint": "% gives what is left over after dividing.",
+            "solution": [
+              "23 // 5 is 4, and 4 * 5 is 20.",
+              "23 - 20 leaves 3."
+            ]
+          },
+          {
+            "kind": "choice",
+            "q": "a = [1, 2], then b = a, then b.append(3). What does print(a) show?",
+            "options": [
+              "[1, 2]",
+              "[1, 2, 3]",
+              "an error"
+            ],
+            "answer": 1,
+            "why": [
+              "b = a did not copy the list; a and b are two names for one list.",
+              null,
+              "Lists can be changed, so append works."
+            ],
+            "solution": [
+              "b = a makes b another name for the same list.",
+              "Appending through b changes that one list, so a shows [1, 2, 3]."
+            ]
+          },
+          {
+            "kind": "text",
+            "q": "colors = ['teal', 'gold', 'navy']. What is colors[-2]?",
+            "accept": [
+              "'gold'",
+              "gold",
+              "\"gold\""
+            ],
+            "solution": [
+              "-1 is the last item, 'navy'.",
+              "-2 is the one before it, 'gold'."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

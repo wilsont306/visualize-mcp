@@ -43,11 +43,49 @@ npm test
 node src/server.js
 ```
 
+## Host it (add by URL, nothing to install)
+
+The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: Settings → Connectors → Add custom connector. That works in claude.ai on the web and on phones as well as in Claude Desktop, with no Node and no config file.
+
+```bash
+npm run start:http      # serves http://127.0.0.1:3000/mcp
+```
+
+Or with Docker, on any host that runs containers (Render, Fly.io, Railway, Google Cloud Run, a VPS):
+
+```bash
+docker build -t learn-mcp .
+docker run -p 3000:3000 -v learn-data:/data learn-mcp
+```
+
+Put it behind HTTPS (most hosts do this for you) and give people `https://<your host>/mcp`. The home page at `/` says how to add it, and `/health` answers `ok` for health checks.
+
+| Setting | Default | |
+|---|---|---|
+| `PORT` | 3000 | |
+| `HOST` | 127.0.0.1 (0.0.0.0 in the image) | |
+| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps saved research across restarts; mount a volume there |
+| `LEARN_KEEP_DAYS` | 30 | how long saved research is kept |
+| `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory; the oldest go first |
+
+Hosted, it keeps nothing about the people using it: only the research briefs the model saves, which hold public web sources, under random 96-bit ids. It writes no lesson files; the lesson shows in the chat. There is no sign-in, so anyone with the URL can use it. Each request gets a fresh server instance and nothing is held between requests except the briefs, so it runs on one small machine. If research is lost (no data volume and a restart), `teach` says so and the model saves it again.
+
+### On Cloudflare Workers
+
+The repo is set up for Workers: `worker/index.js` serves the same routes, research is kept in Workers KV (which drops it after `LEARN_KEEP_DAYS`), and the lesson page is built ahead of time, since a Worker can't read files. There's no server to look after and nothing sleeps. You need a free Cloudflare account. On Windows, run each command on its own line.
+
+1. Sign in to Cloudflare: `npx wrangler login`
+2. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
+3. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
+4. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
+
+`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 0.9 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
+
 ## How it works
 
 1. **`research_plan({ topic, kind })`** says what to look up before writing anything, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs professional footage with the moments to study, the steps as experts teach them, and safety advice. An algorithm needs a standard description, pseudocode and complexities. Every kind needs 3+ sources from 2+ websites, misconceptions, and the exercises the sources use.
 2. **`save_research(brief)`**: the model searches with its own web search (no API key), then saves a brief: sources with URLs, facts and misconceptions each citing source ids, the sources' own exercises, and for a skill, pro footage references and safety advice. The server refuses a brief that doesn't hold together and lists every problem at once. Examples: a fact citing a source that isn't listed, a single website, or a skill with no footage or no safety advice. It returns a research id.
-3. **`teach({ research, lesson })`** builds the lesson from saved research and writes a standalone page (hosts that support MCP Apps show it inline). Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
+3. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
 4. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
 
 The **`learn`** prompt runs the whole flow for a topic.
@@ -69,12 +107,18 @@ Everything the student does goes back to the model's context, and an "Ask the tu
 
 **Footage tracking** uses Google's MediaPipe hand and pose landmarkers. The page fetches them from `cdn.jsdelivr.net` and `storage.googleapis.com` the first time a student presses Compare; the page's content security policy allows those two domains and the camera, nothing else. The clips never leave the device. Pro footage on YouTube can't be tracked inside the page, so the student loads a clip of the pro moment (a screen recording, say) next to their own.
 
-Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): a balisong Y2K rollover and quicksort. The full format is in [`docs/lesson-format.md`](docs/lesson-format.md).
+Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): a balisong Y2K rollover, quicksort, and Python first steps. The full format is in [`docs/lesson-format.md`](docs/lesson-format.md).
 
 ## Develop
 
 ```text
-src/server.js            the tools, the learn prompt and the lesson page resource
+src/learn.js             the tools, the learn prompt and the lesson page resource
+src/server.js            the stdio server (local apps); --http starts http.js instead
+src/http.js              the hosted server over Streamable HTTP
+src/web.js               the hosted routes as a fetch handler, shared by http.js and the Worker
+src/store.js             where research is kept: locally in a private temp folder, hosted in memory and an optional folder
+src/kv-store.js          where research is kept on Cloudflare: Workers KV
+worker/index.js          the Cloudflare Worker; wrangler.toml configures it, scripts/build-worker.js prebuilds the page
 src/research/brief.js    research plans, the brief's rules, and the copy check for practice
 src/lesson/check.js      the lesson's rules (shared by the server and the page)
 src/lesson/schema.js     the tools' input schemas
@@ -82,8 +126,9 @@ src/engines/             algorithms.js (real runs, predictions, practice), rig.j
                          motion.js (joint angles, time warping, the comparison report)
 src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
 src/page/                lesson.html, lesson.js, doodle.js (2D), rigview.js (3D), algoview.js, footage.js, tracker.js
-test/                    engines, the rules, and the server end to end
+test/                    engines, the rules, and the server end to end over stdio and HTTP
 page-tests/host.js       the lesson inside a stand-in MCP Apps host, in Chromium
+page-tests/worker.js     the Worker in Cloudflare's runtime (wrangler dev), over HTTP: npm run test:worker
 ```
 
 `npm test` runs the unit and server tests (about 10 seconds). `npm run test:host` shows real `teach` results in a
