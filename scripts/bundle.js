@@ -8,7 +8,13 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const stage = mkdtempSync(join(tmpdir(), 'visualize-mcpb-'));
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: stage, stdio: 'inherit' });
+// Runs npm. Under `npm run`, npm's own script is in npm_execpath, so Node runs it directly: on Windows npm is a .cmd
+// file, which execFileSync cannot start without a shell. Run any other way, it falls back to that shell on Windows.
+const npmCli = process.env.npm_execpath;
+const npm = (args) =>
+  npmCli && /npm-cli\.js$/.test(npmCli)
+    ? execFileSync(process.execPath, [npmCli, ...args], { cwd: stage, stdio: 'inherit' })
+    : execFileSync('npm', args.map((a) => (process.platform === 'win32' && /\s/.test(a) ? `"${a}"` : a)), { cwd: stage, stdio: 'inherit', shell: process.platform === 'win32' });
 
 for (const name of ['src', 'assets', 'package.json', 'package-lock.json', 'LICENSE', 'README.md']) {
   cpSync(join(root, name), join(stage, name), { recursive: true });
@@ -40,5 +46,5 @@ writeFileSync(
 // The page inlines only three's built module; its examples and sources are 16 MB the server never reads.
 writeFileSync(join(stage, '.mcpbignore'), ['*.test.js', 'node_modules/three/examples', 'node_modules/three/src', ''].join('\n'));
 
-run('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund']);
-run('npx', ['-y', '@anthropic-ai/mcpb@2', 'pack', '.', join(root, `${pkg.name}.mcpb`)]);
+npm(['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund']);
+npm(['exec', '--yes', '--', '@anthropic-ai/mcpb@2', 'pack', '.', join(root, `${pkg.name}.mcpb`)]);
