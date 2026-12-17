@@ -14,10 +14,12 @@ Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilso
 
 Needs Node 20.6 or newer. `npx` fetches and runs it. The `--allow-git=all` flag is there because npm 12 refuses to install from GitHub without it.
 
+This version lives on the `claude/ecstatic-sagan-puq4eh` branch for now, so the commands below name it after `#`. Without it you get `main`, which still has the old physics lessons, and `npx visualize-mcp` gets the npm package, which is 0.1.0, also the old one. Once the branch is merged, drop the `#…` part.
+
 #### Claude Code
 
 ```bash
-claude mcp add --scope user --transport stdio learn -- npx -y --allow-git=all github:wilsont306/visualize-mcp
+claude mcp add --scope user --transport stdio learn -- npx -y --allow-git=all github:wilsont306/visualize-mcp#claude/ecstatic-sagan-puq4eh
 ```
 
 #### Claude Desktop
@@ -29,7 +31,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "learn": {
       "command": "npx",
-      "args": ["-y", "--allow-git=all", "github:wilsont306/visualize-mcp"]
+      "args": ["-y", "--allow-git=all", "github:wilsont306/visualize-mcp#claude/ecstatic-sagan-puq4eh"]
     }
   }
 }
