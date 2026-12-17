@@ -2,7 +2,8 @@
 // MCP server over stdio. `visualize` opens an interactive 3D mechanics scene, `experiment` runs the same physics and
 // returns only numbers, and `cheatsheet` makes a printable page of formulas; the `tutor` prompt says how to argue
 // with a student. Physics runs here from equations in each template's physics.js; the model only picks a template
-// and numbers.
+// and numbers. `teach` is the exception: it takes a lesson on any topic that the model wrote itself (diagrams, steps,
+// flashcards, quizzes), checks it against lesson/check.js and draws it; only its simulation blocks are computed.
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,11 +13,14 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { SPECS, TEMPLATES, checkParams, get, withDefaults, resultRows, liveRows, liveScales, sheet } from './registry.js';
-import { buildPage, buildSheet } from './page.js';
+import { buildPage, buildSheet, buildLesson } from './page.js';
+import { checkLesson } from './lesson/check.js';
+import { lessonSchema } from './lesson/schema.js';
 import { formatNumber } from './core/format.js';
 
 const UI_URI = 'ui://visualize/scene.html';
 const SHEET_URI = 'ui://visualize/cheatsheet.html';
+const LESSON_URI = 'ui://visualize/lesson.html';
 const AT_MAX = 20; // times one experiment reads
 const SWEEP_MAX = 25; // values one sweep runs
 
@@ -252,6 +256,47 @@ async function cheatsheet({ templates }) {
   return { content: [{ type: 'text', text: lines.join('\n') }] };
 }
 
+const TEACH_DESCRIPTION = `Teach a student any topic (a skill such as yo-yo tricks, biology, chemistry, computer science, history...) with an interactive lesson page. You write the lesson; the server checks it and draws it in a hand-drawn notebook style. The student can step through a how-to, flip flashcards and take quizzes that the page marks by itself, and their questions and answers come back to you in the chat.
+
+Blocks, shown in order (1 to 12):
+- diagram: a labelled drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box you choose (view, at most 200 × 200, y down). Describe the picture with a few shapes; leave room for labels, which go beside the shapes.
+- steps: a how-to, 2 to 15 steps; each can highlight shapes on a diagram, and carry a tip, a common mistake, or why it works.
+- cycle: stages in order (a process, a timeline); loop: true when the last leads back to the first (a life cycle).
+- compare: a table of 2 to 4 things side by side.
+- flashcards: front and back, 1 to 30.
+- quiz: choice and predict questions (give "why" for every wrong option: the misconception behind it; null for the right one), order (items written in the right order; the page shuffles them), and label (the student puts a diagram's labels back on its shapes).
+- simulation: a visualize template with params, for mechanics: the only block whose numbers are computed.
+- note: a short paragraph.
+
+Rules: ids are unique; every diagram, highlight, label and target names something that exists; shapes stay inside the view. A lesson that breaks one is refused with a list of what to fix: fix them all and send the whole lesson again. Only simulation blocks are checked by computation; the page marks the rest as written by you, so be accurate, and when the student questions a fact, say how sure you are and how they could check it.`;
+
+const SIM_TEMPLATES = TEMPLATES.join(', ');
+function checkSimulation(template, params) {
+  if (!TEMPLATES.includes(template)) return [`"${template}" is not a visualize template (templates: ${SIM_TEMPLATES})`];
+  return checkParams(template, params);
+}
+
+async function teach(lesson) {
+  const problems = checkLesson(lesson, { checkSimulation });
+  if (problems.length > 0) return failure([`Lesson refused. Fix these, then send the whole lesson again:`, ...problems.map((p) => `- ${p}`)].join('\n'));
+  let file;
+  try {
+    file = await writeScene(`lesson-${randomUUID()}.html`, await buildLesson(lesson));
+  } catch (err) {
+    return failure(`Could not create the lesson file: ${err.message}`);
+  }
+  const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
+  const lines = [
+    `Lesson: ${lesson.topic}`,
+    `File: ${file}`,
+    `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
+    `The page marks ${count('quiz', 'questions')} quiz questions and deals ${count('flashcards', 'cards')} flashcards by itself; the student's answers and questions come back to you in the chat as text followed by a JSON snapshot.`,
+    ...lesson.blocks.filter((b) => b.type === 'simulation').map((b) => `Block "${b.id}" is a ${b.template} simulation: if the student asks for it, call visualize with template "${b.template}"${b.params ? ` and params ${JSON.stringify(b.params)}` : ''}.`),
+    'Everything but the simulation blocks is your own account, and the page says so. When the student questions a fact, say how sure you are; for mechanics, check with the experiment tool.',
+  ];
+  return { content: [{ type: 'text', text: lines.join('\n') }] };
+}
+
 const server = new McpServer({ name: 'visualize-mcp', version: '0.1.0' });
 
 registerAppTool(
@@ -287,6 +332,28 @@ registerAppTool(
     _meta: { ui: { resourceUri: SHEET_URI } },
   },
   cheatsheet,
+);
+
+registerAppTool(
+  server,
+  'teach',
+  {
+    title: 'Teach any topic',
+    description: TEACH_DESCRIPTION,
+    inputSchema: lessonSchema,
+    _meta: { ui: { resourceUri: LESSON_URI } },
+  },
+  teach,
+);
+
+registerAppResource(
+  server,
+  'Lesson',
+  LESSON_URI,
+  { description: 'Interactive lesson: diagrams, steps, flashcards and quizzes' },
+  async () => ({
+    contents: [{ uri: LESSON_URI, mimeType: RESOURCE_MIME_TYPE, text: await buildLesson() }],
+  }),
 );
 
 registerAppResource(

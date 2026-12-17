@@ -1,4 +1,4 @@
-// Builds the one-file pages: the scene and the cheat sheet. three.js (the scene only) and the MCP Apps browser
+// Builds the one-file pages: the scene, the cheat sheet and the lesson. three.js (the scene only) and the MCP Apps browser
 // bundle are inlined from node_modules. The page's own code (every discovered template's physics.js and scene.js,
 // the shared core and the sketch kit) is inlined into one module script, each file as a function returning its
 // exports, in dependency order. The handwriting font is inlined as base64. The pages need no network access.
@@ -8,10 +8,12 @@ import { cssTokens, ideaRules } from './page/palette.js';
 
 const SRC = new URL('./', import.meta.url);
 const FONT = '@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2';
-// The two pages: the scene, which draws with three.js, and the printable cheat sheet, which needs no 3D.
+// The three pages: the scene, which draws with three.js; the printable cheat sheet, which needs no 3D; and the
+// lesson from the teach tool, which needs neither 3D nor the templates' physics.
 const KINDS = {
-  scene: { html: 'page/page.html', app: 'page/app.js', three: true },
-  sheet: { html: 'page/sheet.html', app: 'page/sheet.js', three: false },
+  scene: { html: 'page/page.html', app: 'page/app.js', three: true, templates: true },
+  sheet: { html: 'page/sheet.html', app: 'page/sheet.js', three: false, templates: true },
+  lesson: { html: 'page/lesson.html', app: 'page/lesson.js', three: false, templates: false },
 };
 
 // Splits an ES module into its body and the names in its trailing `export {...}`.
@@ -111,8 +113,8 @@ async function pageModules(roots) {
 const parts = {};
 async function loadParts(kind) {
   if (!parts[kind]) {
-    const { html, app, three } = KINDS[kind];
-    const templates = catalog.entries.map((e) => ({
+    const { html, app, three, templates: withTemplates } = KINDS[kind];
+    const templates = (withTemplates ? catalog.entries : []).map((e) => ({
       name: e.name,
       physics: keyOf(new URL('physics.js', e.folder)),
       scene: keyOf(new URL('scene.js', e.folder)),
@@ -158,3 +160,5 @@ async function build(kind, baked) {
 export const buildPage = (scene = null) => build('scene', scene);
 // sheet is { templates }.
 export const buildSheet = (sheet = null) => build('sheet', sheet);
+// lesson is the teach tool's lesson, as checked by lesson/check.js.
+export const buildLesson = (lesson = null) => build('lesson', lesson);

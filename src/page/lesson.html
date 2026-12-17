@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson</title>
+<style>
+/* The lesson page: the scene page's notebook (paper, ink, handwriting, pencil boxes) for a lesson the model wrote on
+ * any topic. One column of blocks; a step list sits beside its diagram when there is room. */
+:root {
+  color-scheme: light;
+  <!--TOKENS-->
+  --font-hand: "Patrick Hand", "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-gutter: clamp(var(--space-3), 3vw, var(--space-8));
+  --control-h: 44px;
+  --text-small: 15px;
+  --text-body: 18px;
+  --text-control: 18px;
+  --text-heading: 24px;
+  --text-title: clamp(28px, 4.6vw, 38px);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-quick: 120ms;
+  --lit: var(--kinetic);
+  --lit-text: var(--kinetic-text);
+}
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-body)/1.4 var(--font-hand);
+  -webkit-font-smoothing: antialiased;
+}
+#paper { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+[data-sketch] { position: relative; }
+.sketch { position: absolute; left: -8px; top: -8px; overflow: visible; pointer-events: none; }
+.sketch path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.sketch-underline path { stroke: var(--graphite); stroke-width: 1.5px; }
+.sketch-ring path { stroke-width: 1.6; }
+
+.page { max-width: 880px; margin: 0 auto; padding: var(--space-4) var(--space-gutter) var(--space-8); }
+h1, h2, h3 { font-weight: 400; margin: 0; overflow-wrap: anywhere; }
+.title { font-size: var(--text-title); line-height: 1.05; width: fit-content; padding-bottom: var(--space-2); }
+.goal { margin: var(--space-3) 0 0; font-size: 20px; max-width: 60ch; text-wrap: pretty; }
+.meta { margin: var(--space-2) 0 0; color: var(--graphite-text); font-size: var(--text-small); max-width: 70ch; }
+.meta .level { text-transform: capitalize; }
+h2 { font-size: var(--text-heading); line-height: 1.15; margin-bottom: var(--space-3); }
+h3 { font-size: var(--text-body); color: var(--graphite-text); margin: var(--space-3) 0 var(--space-1); }
+p { margin: 0; }
+
+.blocks { display: grid; gap: var(--space-8); margin-top: var(--space-8); }
+.block { min-width: 0; }
+.msg { margin: var(--space-8) 0; font-size: var(--text-control); }
+.msg[hidden] { display: none; }
+
+button {
+  font: inherit; font-size: var(--text-control); color: var(--ink);
+  background: none; border: 0; padding: var(--space-1) var(--space-4); min-height: var(--control-h); cursor: pointer; white-space: nowrap;
+}
+button:hover { background: color-mix(in oklch, var(--graphite) 12%, transparent); }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
+.count { color: var(--graphite-text); font-size: var(--text-small); }
+
+/* Diagrams */
+.doodle { display: block; width: 100%; height: auto; margin: 0 auto; overflow: visible; }
+.doodle .line { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.doodle .line.again { stroke-width: 0.9; opacity: 0.45; }
+.doodle .thin .line { stroke: var(--graphite); stroke-width: 1.1; }
+.doodle .dashed .line { stroke-dasharray: 6 5; }
+.doodle .fill { stroke: none; }
+.doodle .fill.solid { fill: var(--ink); }
+.doodle .hatch-line { stroke: var(--graphite); stroke-width: 1; opacity: 0.7; }
+.doodle .shape, .doodle .label { transition: opacity var(--dur-quick) var(--ease-out); }
+.doodle .lit .line { stroke: var(--lit); stroke-width: 2.6; }
+.doodle .lit .line.again { stroke-width: 1.2; }
+.doodle .lit .fill.solid { fill: var(--lit); }
+.doodle text { font: var(--text-body) var(--font-hand); fill: var(--ink); }
+.doodle .leader { fill: none; stroke: var(--graphite); stroke-width: 1; }
+.doodle .dot { fill: var(--graphite); }
+.doodle .label.lit text { fill: var(--lit-text); }
+.doodle .label.lit .leader { stroke: var(--lit-text); stroke-width: 1.4; }
+.doodle .badge { fill: var(--paper-light); stroke: var(--ink); stroke-width: 1.4; }
+.doodle.dim .shape:not(.lit), .doodle.dim .label:not(.lit) { opacity: 0.55; }
+@media (prefers-reduced-motion: no-preference) {
+  .doodle.fresh .line:not(.again) { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink-in 0.9s var(--ease-out) forwards; }
+  .doodle.fresh .dashed .line:not(.again) { stroke-dasharray: 6 5; stroke-dashoffset: 0; animation: none; }
+  .doodle.fresh .line.again { opacity: 0; animation: fade-in 0.4s 0.7s forwards; }
+}
+@keyframes ink-in { to { stroke-dashoffset: 0; } }
+@keyframes fade-in { to { opacity: 0.45; } }
+
+/* Steps: the diagram, then the list; the step in play lights its parts on the diagram. */
+.steps-body { display: grid; gap: var(--space-4); }
+.step-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); counter-reset: step; }
+.step-list li { counter-increment: step; }
+.step-list button {
+  display: grid; grid-template-columns: 2em 1fr; gap: var(--space-2); width: 100%; text-align: left; white-space: normal;
+  padding: var(--space-2) var(--space-3); line-height: 1.35;
+}
+.step-list button::before { content: counter(step) "."; color: var(--graphite-text); }
+.step-list button[aria-current="step"] { background: color-mix(in oklch, var(--lit) 14%, transparent); }
+.step-list button[aria-current="step"]::before { color: var(--lit-text); }
+.step-extra { margin: var(--space-1) 0 var(--space-2) calc(2em + var(--space-3) + var(--space-2)); display: grid; gap: var(--space-1); font-size: var(--text-small); }
+.step-extra[hidden] { display: none; }
+.aside-tip { color: var(--velocity-text); }
+.aside-mistake { color: var(--force-text); }
+.aside-why { color: var(--potential-text); }
+
+/* Cycle */
+.stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-2); }
+.stages > li { display: flex; align-items: center; gap: var(--space-2); }
+.stage-card { display: block; text-align: left; white-space: normal; max-width: 200px; padding: var(--space-3); min-height: 0; }
+.stage-card .name { display: block; font-size: 20px; }
+.stage-card .text { display: block; font-size: var(--text-small); color: var(--graphite-text); margin-top: var(--space-1); }
+.stage-card[aria-pressed="true"] { background: color-mix(in oklch, var(--lit) 14%, transparent); }
+.arrow { color: var(--graphite-text); font-size: 24px; }
+.loop-note { margin-top: var(--space-2); color: var(--graphite-text); }
+.cycle-figure { margin-top: var(--space-4); }
+
+/* Compare */
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.compare { border-collapse: collapse; width: 100%; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--rule); font-weight: 400; }
+.compare thead th { font-size: 20px; border-bottom: 1.5px solid var(--ink); }
+.compare tbody th { color: var(--graphite-text); }
+
+/* Flashcards */
+.card-face { padding: var(--space-6); min-height: 150px; display: grid; gap: var(--space-3); align-content: center; text-align: center; }
+.card-face .side { color: var(--graphite-text); font-size: var(--text-small); }
+.card-face .front { font-size: 22px; }
+.card-face .back { font-size: 20px; color: var(--potential-text); }
+.card-face .back[hidden] { display: none; }
+.card-face .doodle { max-width: 420px; }
+
+/* Quiz */
+.quiz-score { color: var(--graphite-text); margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+.question { margin: 0 0 var(--space-6); padding: 0 0 0 var(--space-3); border: 0; border-left: 2px solid var(--rule); min-width: 0; }
+.question legend, .question .q { padding: 0; font-size: 20px; margin-bottom: var(--space-2); }
+.question .kind { display: block; color: var(--graphite-text); font-size: var(--text-small); }
+.options { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.choice { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); font-size: var(--text-control); cursor: pointer; }
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.options .choice > span:not(.mark)::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-right: var(--space-3); vertical-align: -1px;
+  border: 1.5px solid var(--graphite); border-radius: 50%;
+}
+.options .choice:has(input:checked) > span:not(.mark)::before { background: var(--ink); border-color: var(--ink); }
+.choice .sketch { opacity: 0; transition: opacity var(--dur-quick) var(--ease-out); }
+.choice:has(input:checked) .sketch { opacity: 1; }
+.choice:hover:not(:has(input:checked)) { color: var(--graphite-text); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 5px; }
+.choice:has(input:disabled) { cursor: default; }
+.mark { display: inline-block; width: 14px; height: 14px; margin-left: var(--space-2); flex: none; }
+.mark .sketch { opacity: 1 !important; }
+.mark[data-sketch="tick"] .sketch path { stroke: var(--velocity-text); stroke-width: 2; }
+.mark[data-sketch="cross"] .sketch path { stroke: var(--force-text); stroke-width: 2; }
+.verdict { margin-top: var(--space-3); max-width: 70ch; text-wrap: pretty; }
+.verdict:empty { display: none; }
+.verdict .right { color: var(--velocity-text); }
+.verdict .wrong { color: var(--force-text); }
+.verdict details { margin-top: var(--space-2); color: var(--graphite-text); }
+.verdict summary { cursor: pointer; width: fit-content; }
+.verdict ul { margin: var(--space-1) 0 0; padding-left: var(--space-6); }
+.reveal { margin-top: var(--space-3); }
+.order-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); max-width: 520px; }
+.order-list li { display: flex; align-items: center; gap: var(--space-1); padding-left: var(--space-3); border-bottom: 1px solid var(--rule); }
+.order-list .item { flex: 1; }
+.order-list button { min-height: 36px; padding: 0 var(--space-2); }
+.label-picks { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.label-picks label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.label-picks .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--paper-light); font-size: 15px; }
+select {
+  font: inherit; font-size: var(--text-control); color: var(--ink); background: var(--paper-light);
+  border: 1.5px solid var(--ink); border-radius: 2px; min-height: 40px; padding: 0 var(--space-2); max-width: 100%;
+}
+select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Simulation and note */
+.sim-params { color: var(--graphite-text); }
+.note { max-width: 70ch; text-wrap: pretty; padding-left: var(--space-3); border-left: 2px solid var(--rule); }
+
+/* The tutor box */
+.tutor { margin-top: var(--space-8); }
+.tutor > summary { width: fit-content; cursor: pointer; font-size: var(--text-heading); padding-block: 10px; }
+.tutor > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tutor > div { padding: 0 0 var(--space-3) var(--space-3); border-left: 2px solid var(--rule); }
+.tutor label { display: block; margin-bottom: var(--space-1); }
+textarea {
+  display: block; width: 100%; min-height: calc(3 * 1.4em + 2 * var(--space-2)); padding: var(--space-2); resize: vertical;
+  font: inherit; color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--ink); border-radius: 2px;
+}
+textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tutor-note { margin-top: var(--space-2); color: var(--graphite-text); }
+.tutor-note:empty { display: none; }
+#copy[hidden] { display: none; }
+#copy { margin-top: var(--space-3); }
+
+@media (forced-colors: active) {
+  .doodle { forced-color-adjust: none; background: var(--paper); }
+  .sketch path { stroke: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice .sketch { transition: none; }
+  button:active { transform: none; }
+}
+@media print {
+  #paper, .tutor, .actions { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="paper" aria-hidden="true"></canvas>
+<main class="page">
+  <header>
+    <h1 class="title" data-sketch="underline"><span id="title">Lesson</span></h1>
+    <p class="goal" id="goal"></p>
+    <p class="meta" id="meta"></p>
+  </header>
+  <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
+  <div class="blocks" id="blocks"></div>
+
+  <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
+  <details class="tutor" id="tutor" hidden>
+    <summary>Ask the tutor</summary>
+    <div>
+      <label for="tutor-text">What would you like to ask, or what do you think is wrong?</label>
+      <textarea id="tutor-text" maxlength="1000"></textarea>
+      <div class="actions"><button id="send" type="button" data-sketch="box">Send to the tutor</button></div>
+      <p class="tutor-note" id="tutor-note"></p>
+      <div id="copy" hidden>
+        <label for="copy-text">Copy this into the chat:</label>
+        <textarea id="copy-text" rows="6" readonly></textarea>
+      </div>
+    </div>
+  </details>
+</main>
+<p class="sr-only" id="announce" aria-live="polite"></p>
+<!--PARAMS-->
+<!--THREE-->
+<!--EXT_APPS-->
+<script type="module">
+<!--MODULES-->
+</script>
+</body>
+</html>

@@ -234,7 +234,7 @@ test('baked params cannot close the script tag', () => {
 test('tools/list has experiment (no page) and cheatsheet (its own page); prompts/list has tutor', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(byName).sort(), ['cheatsheet', 'experiment', 'visualize']);
+  assert.deepEqual(Object.keys(byName).sort(), ['cheatsheet', 'experiment', 'teach', 'visualize']);
   assert.equal(byName.experiment._meta?.ui, undefined, 'experiment shows no page');
   assert.deepEqual(Object.keys(byName.experiment.inputSchema.properties).sort(), ['at', 'params', 'sweep', 'template']);
   assert.equal(byName.experiment.inputSchema.properties.at.maxItems, 20);

@@ -1,6 +1,6 @@
-# Sketch: the lesson format for a `teach` tool
+# The lesson format for the `teach` tool
 
-Status: a proposal, nothing here is built. Worked example: [`examples/yoyo-sleeper.json`](examples/yoyo-sleeper.json).
+Status: built as the `teach` tool (first version). The rules are in `src/lesson/check.js`, the page in `src/page/lesson.js` and `src/page/doodle.js`. Worked example: [`examples/yoyo-sleeper.json`](examples/yoyo-sleeper.json).
 
 ## The idea
 
@@ -141,7 +141,9 @@ so the model can resend it in one go.
 - A `label` question's targets all have a label on that diagram.
 - Shapes stay inside the diagram's `view`; sizes and counts stay within the limits above.
 - A `simulation` passes the same checks as `visualize` for its template and params.
-- Text is plain text: no HTML, no scripts.
+- Fields the format does not have are refused, so a typo is not silently ignored.
+
+Text is always shown as plain text, never read as HTML.
 
 ## Trust
 

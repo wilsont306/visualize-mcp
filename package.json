@@ -1,7 +1,7 @@
 {
   "name": "visualize-mcp",
   "version": "0.1.0",
-  "description": "MCP server: interactive hand-drawn 3D physics lessons a student can argue with",
+  "description": "MCP server: interactive hand-drawn 3D physics lessons a student can argue with, and lessons on any topic the model writes",
   "license": "MIT",
   "repository": "github:wilsont306/visualize-mcp",
   "files": ["src", "assets"],

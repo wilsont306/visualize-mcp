@@ -1,0 +1,586 @@
+// The lesson page for the teach tool: a lesson the model in the chat wrote, on any topic, drawn as a notebook page.
+// Diagrams are drawn by hand (doodle.js); a how-to steps through its diagram; flashcards are dealt until each is
+// learnt; quizzes are marked here, with the model's reason for each wrong option. What the student does is kept in the
+// host's model context, and their questions go to the chat with a snapshot of where they are. ExtApps is the inlined
+// MCP Apps bundle (a classic script before this one).
+import { checkLesson } from '../lesson/check.js';
+import { drawDiagram } from './doodle.js';
+import { PALETTE, srgb } from './palette.js';
+import { createChrome } from './chrome.js';
+import { createPaper } from './paper.js';
+import { loadFont } from './font.js';
+import { rng, hashSeed } from './sketch/random.js';
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const sketched = (node, kind) => {
+  node.dataset.sketch = kind;
+  return node;
+};
+const button = (text, props = {}) => sketched(el('button', { type: 'button', ...props }, text), 'box');
+
+// The items in an order other than the one given (unless there is only one way), the same on every load.
+export function shuffle(items, seed) {
+  const rand = rng(hashSeed(seed));
+  const idx = items.map((_, i) => i);
+  for (let tries = 0; tries < 10; tries++) {
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    if (idx.some((v, i) => v !== i)) break;
+  }
+  return idx;
+}
+
+export function start({ font }) {
+  createPaper($('paper'), Object.fromEntries(Object.keys(PALETTE).map((n) => [n, srgb(n)])));
+  const chrome = createChrome();
+  chrome.scan(document.body);
+
+  let host = null;
+  let lesson = null;
+  let seed = '';
+  const diagrams = new Map(); // id -> the diagram block
+  // Where the student is, for the model: the block in play and what they last did, and the quiz scores.
+  let focus = null;
+  const scores = new Map(); // quiz id -> Map(question index -> first answer right?)
+
+  const say = (text) => {
+    $('announce').textContent = '';
+    requestAnimationFrame(() => ($('announce').textContent = text));
+  };
+
+  const draw = (diagramId, opts = {}) => {
+    const { svg, highlight } = drawDiagram(diagrams.get(diagramId), { seed, ...opts });
+    svg.classList.add('fresh');
+    return { svg, highlight };
+  };
+
+  // ---- Blocks ---------------------------------------------------------------------------------------------------
+
+  function diagramBlock(b) {
+    const { svg } = draw(b.id);
+    return [el('figure', { className: 'figure', style: 'margin:0' }, svg)];
+  }
+
+  function stepsBlock(b) {
+    const fig = b.diagram ? draw(b.diagram) : null;
+    let at = 0;
+    const items = b.items.map((s, i) => {
+      const extra = el(
+        'div',
+        { className: 'step-extra', hidden: true },
+        s.tip && el('p', { className: 'aside-tip' }, `Tip: ${s.tip}`),
+        s.mistake && el('p', { className: 'aside-mistake' }, `Common mistake: ${s.mistake}`),
+        s.why && el('p', { className: 'aside-why' }, `Why: ${s.why}`),
+      );
+      const btn = el('button', { type: 'button' }, el('span', {}, s.text));
+      btn.addEventListener('click', () => go(i));
+      return { li: el('li', {}, btn, extra.childElementCount ? extra : null), btn, extra };
+    });
+    const prev = button('Back');
+    const next = button('Next step');
+    const count = el('span', { className: 'count' });
+    function go(i, { quiet = false } = {}) {
+      at = i;
+      items.forEach((it, k) => {
+        if (k === i) it.btn.setAttribute('aria-current', 'step');
+        else it.btn.removeAttribute('aria-current');
+        it.extra.hidden = k !== i;
+      });
+      fig?.highlight(b.items[i].highlight ?? []);
+      fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
+      prev.disabled = i === 0;
+      next.disabled = i === b.items.length - 1;
+      count.textContent = `Step ${i + 1} of ${b.items.length}`;
+      if (!quiet) {
+        say(`Step ${i + 1}: ${b.items[i].text}`);
+        tell({ block: b.id, type: 'steps', step: i + 1, of: b.items.length, text: b.items[i].text });
+      }
+    }
+    prev.addEventListener('click', () => go(Math.max(0, at - 1)));
+    next.addEventListener('click', () => go(Math.min(b.items.length - 1, at + 1)));
+    const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
+    const body = el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure', style: 'margin:0' }, fig.svg), el('div', {}, list, el('div', { className: 'actions' }, prev, next, count)));
+    go(0, { quiet: true });
+    return [body];
+  }
+
+  function cycleBlock(b) {
+    const withDiagram = b.stages.find((s) => s.diagram)?.diagram;
+    const fig = withDiagram ? draw(withDiagram) : null;
+    const cards = [];
+    const list = el('ol', { className: 'stages' });
+    b.stages.forEach((s, i) => {
+      const card = sketched(el('button', { type: 'button', className: 'stage-card' }, el('span', { className: 'name' }, `${i + 1}. ${s.name}`), el('span', { className: 'text' }, s.text)), 'box');
+      card.setAttribute('aria-pressed', 'false');
+      card.addEventListener('click', () => {
+        cards.forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
+        if (fig && s.diagram === withDiagram) {
+          fig.highlight(s.highlight ?? []);
+          fig.svg.classList.toggle('dim', Boolean(s.highlight?.length));
+        }
+        tell({ block: b.id, type: 'cycle', stage: i + 1, name: s.name });
+      });
+      cards.push(card);
+      list.append(el('li', {}, card, i < b.stages.length - 1 ? el('span', { className: 'arrow', ariaHidden: 'true' }, '→') : null));
+    });
+    return [list, b.loop ? el('p', { className: 'loop-note' }, `↻ After ${b.stages.at(-1).name}, it starts again at ${b.stages[0].name}.`) : null, fig && el('figure', { className: 'cycle-figure', style: 'margin:0' }, fig.svg)];
+  }
+
+  function compareBlock(b) {
+    const table = el(
+      'table',
+      { className: 'compare' },
+      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((c) => el('th', { scope: 'col' }, c)))),
+      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.aspect), ...r.cells.map((c) => el('td', {}, c))))),
+    );
+    return [el('div', { className: 'table-scroll' }, table)];
+  }
+
+  function flashcardsBlock(b) {
+    let queue = b.cards.map((_, i) => i);
+    let learnt = 0;
+    let flipped = false;
+    const side = el('p', { className: 'side' });
+    const front = el('p', { className: 'front' });
+    const back = el('p', { className: 'back', hidden: true });
+    const figSlot = el('div');
+    const face = sketched(el('div', { className: 'card-face', ariaLive: 'polite' }, side, front, back, figSlot), 'box');
+    const flip = button('Show the back');
+    const got = button('Got it');
+    const again = button('Again');
+    const restart = button('Start over');
+    const count = el('span', { className: 'count' });
+    function show() {
+      const done = queue.length === 0;
+      flip.hidden = done || flipped;
+      got.hidden = again.hidden = done || !flipped;
+      restart.hidden = !done;
+      count.textContent = done ? '' : `${queue.length} to go · ${learnt} learnt`;
+      figSlot.replaceChildren();
+      if (done) {
+        side.textContent = '';
+        front.textContent = `All ${b.cards.length} learnt.`;
+        back.hidden = true;
+        return;
+      }
+      const c = b.cards[queue[0]];
+      side.textContent = flipped ? 'Back' : 'Front';
+      front.textContent = c.front;
+      back.textContent = c.back;
+      back.hidden = !flipped;
+      if (flipped && c.diagram) figSlot.append(draw(c.diagram, { lit: c.highlight ?? [] }).svg);
+    }
+    flip.addEventListener('click', () => {
+      flipped = true;
+      show();
+      got.focus();
+    });
+    const answer = (knew) => {
+      const card = queue.shift();
+      if (knew) learnt++;
+      else queue.push(card);
+      flipped = false;
+      tell({ block: b.id, type: 'flashcards', card: b.cards[card].front, knewIt: knew, left: queue.length, learnt });
+      show();
+      (queue.length ? flip : restart).focus();
+    };
+    got.addEventListener('click', () => answer(true));
+    again.addEventListener('click', () => answer(false));
+    restart.addEventListener('click', () => {
+      queue = b.cards.map((_, i) => i);
+      learnt = 0;
+      show();
+      flip.focus();
+    });
+    show();
+    return [face, el('div', { className: 'actions' }, flip, got, again, restart, count)];
+  }
+
+  function quizBlock(b) {
+    const score = el('p', { className: 'quiz-score' });
+    const results = new Map();
+    scores.set(b.id, results);
+    const tally = () => {
+      const right = [...results.values()].filter(Boolean).length;
+      score.textContent = `${right} of ${b.questions.length} right first time${results.size < b.questions.length ? ` · ${b.questions.length - results.size} to go` : ''}`;
+    };
+    const record = (i, q, right, detail) => {
+      if (!results.has(i)) results.set(i, right);
+      tally();
+      tell({ block: b.id, type: 'quiz', question: i + 1, kind: q.kind, q: q.q, right, ...detail, score: score.textContent });
+    };
+    const askAbout = (q, detail) => {
+      $('tutor').open = true;
+      $('tutor-text').value = `About the question "${q.q}": ${detail} Can you explain?`;
+      $('tutor-text').focus();
+    };
+    tally();
+    return [score, ...b.questions.map((q, i) => QUESTIONS[q.kind](b, q, i, (right, detail) => record(i, q, right, detail), askAbout))];
+  }
+
+  const mark = (right) => sketched(el('span', { className: 'mark', ariaHidden: 'true' }), right ? 'tick' : 'cross');
+  const KIND = { choice: '', predict: 'Predict', order: 'Put in order', label: 'Label the diagram' };
+  const legend = (q) => el('legend', {}, KIND[q.kind] ? el('span', { className: 'kind' }, KIND[q.kind]) : null, q.q);
+
+  const QUESTIONS = {
+    choice: optionQuestion,
+    predict: optionQuestion,
+    order(b, q, i, record, askAbout) {
+      const order = shuffle(q.items, `${seed}:${b.id}:${i}`);
+      const list = el('ol', { className: 'order-list' });
+      const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
+      const check = button('Check');
+      const retry = button('Try again', { hidden: true });
+      const ask = button('Ask the tutor', { hidden: true });
+      let locked = false;
+      function render(focusIdx = -1, dir = '') {
+        list.replaceChildren(
+          ...order.map((item, k) => {
+            const up = el('button', { type: 'button', ariaLabel: `Move "${q.items[item]}" up`, disabled: locked || k === 0 }, '↑');
+            const down = el('button', { type: 'button', ariaLabel: `Move "${q.items[item]}" down`, disabled: locked || k === order.length - 1 }, '↓');
+            up.addEventListener('click', () => move(k, -1));
+            down.addEventListener('click', () => move(k, 1));
+            return el('li', {}, el('span', { className: 'item' }, `${k + 1}. ${q.items[item]}`), locked ? mark(item === k) : null, up, down);
+          }),
+        );
+        chrome.scan(list);
+        if (focusIdx >= 0) {
+          const btns = list.children[focusIdx]?.querySelectorAll('button');
+          const target = dir === 'up' ? btns?.[0] : btns?.[1];
+          (target && !target.disabled ? target : btns?.[dir === 'up' ? 1 : 0])?.focus();
+        }
+      }
+      function move(k, by) {
+        [order[k], order[k + by]] = [order[k + by], order[k]];
+        render(k + by, by < 0 ? 'up' : 'down');
+        say(`${q.items[order[k + by]]} moved to place ${k + by + 1}.`);
+      }
+      check.addEventListener('click', () => {
+        locked = true;
+        const right = order.every((item, k) => item === k);
+        render();
+        verdict.replaceChildren(
+          right ? el('p', { className: 'right' }, 'Right: that is the order.') : el('p', {}, el('span', { className: 'wrong' }, 'Not quite. '), `The order is: ${q.items.join(' → ')}.`),
+        );
+        check.hidden = true;
+        retry.hidden = right;
+        ask.hidden = false;
+        record(right, { answered: order.map((k) => q.items[k]) });
+        say(verdict.textContent);
+      });
+      retry.addEventListener('click', () => {
+        locked = false;
+        verdict.replaceChildren();
+        check.hidden = false;
+        retry.hidden = ask.hidden = true;
+        render();
+      });
+      ask.addEventListener('click', () => askAbout(q, `I put them in this order: ${order.map((k) => q.items[k]).join(', ')}.`));
+      render();
+      return el('fieldset', { className: 'question' }, legend(q), list, el('div', { className: 'actions' }, check, retry, ask), verdict);
+    },
+    label(b, q, i, record, askAbout) {
+      const d = diagrams.get(q.diagram);
+      const fig = draw(q.diagram, { numbered: q.targets });
+      const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
+      const offered = shuffle(texts, `${seed}:${b.id}:${i}`).map((k) => texts[k]);
+      const picks = q.targets.map((t, k) => {
+        const select = el('select', {}, el('option', { value: '' }, 'Choose…'), ...offered.map((text) => el('option', { value: text }, text)));
+        const slot = el('span');
+        return { select, slot, row: el('label', {}, el('span', { className: 'num', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), select, slot) };
+      });
+      const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
+      const check = button('Check');
+      const retry = button('Try again', { hidden: true });
+      const ask = button('Ask the tutor', { hidden: true });
+      check.addEventListener('click', () => {
+        if (picks.some((p) => !p.select.value)) {
+          verdict.replaceChildren(el('p', {}, 'Choose a name for every number first.'));
+          say(verdict.textContent);
+          return;
+        }
+        const each = picks.map((p, k) => p.select.value === texts[k]);
+        picks.forEach((p, k) => {
+          p.select.disabled = true;
+          p.slot.replaceChildren(mark(each[k]), each[k] ? '' : el('span', { className: 'wrong' }, ` ${texts[k]}`));
+          chrome.scan(p.slot);
+        });
+        const right = each.every(Boolean);
+        verdict.replaceChildren(el('p', { className: right ? 'right' : '' }, right ? 'All named right.' : `${each.filter(Boolean).length} of ${each.length} right. The right names are shown beside the wrong ones.`));
+        check.hidden = true;
+        retry.hidden = right;
+        ask.hidden = false;
+        record(right, { answered: Object.fromEntries(picks.map((p, k) => [k + 1, p.select.value])) });
+        say(verdict.textContent);
+      });
+      retry.addEventListener('click', () => {
+        picks.forEach((p) => {
+          p.select.disabled = false;
+          p.select.value = '';
+          p.slot.replaceChildren();
+        });
+        verdict.replaceChildren();
+        check.hidden = false;
+        retry.hidden = ask.hidden = true;
+      });
+      ask.addEventListener('click', () => askAbout(q, `I named them: ${picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', ')}.`));
+      return el('fieldset', { className: 'question' }, legend(q), fig.svg, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row)), el('div', { className: 'actions' }, check, retry, ask), verdict);
+    },
+  };
+
+  function optionQuestion(b, q, i, record, askAbout) {
+    const name = `${b.id}-q${i}`;
+    const inputs = [];
+    const choices = q.options.map((text, k) => {
+      const input = el('input', { type: 'radio', name, value: String(k) });
+      inputs.push(input);
+      return sketched(el('label', { className: 'choice' }, input, el('span', {}, text)), 'ring');
+    });
+    const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
+    const reveal = el('div', { className: 'reveal' });
+    const check = button(q.kind === 'predict' ? 'Check my prediction' : 'Check');
+    const retry = button('Try again', { hidden: true });
+    const ask = button('Ask the tutor', { hidden: true });
+    let picked = -1;
+    check.addEventListener('click', () => {
+      picked = inputs.findIndex((x) => x.checked);
+      if (picked < 0) {
+        verdict.replaceChildren(el('p', {}, q.kind === 'predict' ? 'Make a prediction first.' : 'Pick an answer first.'));
+        say(verdict.textContent);
+        return;
+      }
+      const right = picked === q.answer;
+      inputs.forEach((x) => (x.disabled = true));
+      choices[q.answer].append(mark(true));
+      if (!right) choices[picked].append(mark(false));
+      chrome.scan(verdict.parentElement);
+      const others = q.options.map((o, k) => [o, q.why[k]]).filter(([, y]) => y);
+      verdict.replaceChildren(
+        right
+          ? el('p', {}, el('span', { className: 'right' }, 'Right.'))
+          : el('p', {}, el('span', { className: 'wrong' }, 'Not quite. '), q.why[picked], ' ', el('span', {}, `The answer is: ${q.options[q.answer]}.`)),
+        el('details', {}, el('summary', {}, right ? 'Why the others are wrong' : 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, `${o}: ${y}`)))),
+      );
+      if (q.reveal) {
+        const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
+        fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
+        reveal.replaceChildren(fig.svg);
+      }
+      check.hidden = true;
+      retry.hidden = right;
+      ask.hidden = false;
+      record(right, { picked: q.options[picked], answer: q.options[q.answer] });
+      say(verdict.querySelector('p').textContent);
+    });
+    retry.addEventListener('click', () => {
+      inputs.forEach((x) => {
+        x.disabled = false;
+        x.checked = false;
+      });
+      for (const m of verdict.parentElement.querySelectorAll('.choice .mark')) m.remove();
+      verdict.replaceChildren();
+      reveal.replaceChildren();
+      check.hidden = false;
+      retry.hidden = ask.hidden = true;
+      inputs[0].focus();
+    });
+    ask.addEventListener('click', () => askAbout(q, `I picked "${q.options[picked]}".`));
+    return el('fieldset', { className: 'question' }, legend(q), el('div', { className: 'options' }, ...choices), el('div', { className: 'actions' }, check, retry, ask), verdict, reveal);
+  }
+
+  function simulationBlock(b) {
+    const params = Object.entries(b.params ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ');
+    const open = button('Show me this simulation');
+    const note = el('p', { className: 'tutor-note' });
+    open.addEventListener('click', () => {
+      const text = `Please open the ${b.template} simulation with visualize${params ? `, with ${params}` : ''}.`;
+      post([{ type: 'text', text }], note);
+    });
+    return [
+      el('p', {}, `A ${b.template} simulation: its numbers are computed by the physics engine, not written.`),
+      params ? el('p', { className: 'sim-params' }, params) : null,
+      el('div', { className: 'actions' }, open),
+      note,
+    ];
+  }
+
+  const noteBlock = (b) => [el('p', { className: 'note' }, b.text)];
+
+  const BLOCKS = { diagram: diagramBlock, steps: stepsBlock, cycle: cycleBlock, compare: compareBlock, flashcards: flashcardsBlock, quiz: quizBlock, simulation: simulationBlock, note: noteBlock };
+  const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', simulation: 'Simulation', note: '' };
+
+  // ---- Showing a lesson -----------------------------------------------------------------------------------------
+
+  function clear() {
+    for (const old of $('blocks').querySelectorAll('[data-sketch]')) chrome.remove(old);
+    $('blocks').replaceChildren();
+    lesson = null;
+    focus = null;
+    scores.clear();
+    diagrams.clear();
+  }
+
+  const showMessage = (text) => {
+    clear();
+    $('msg').textContent = text;
+    $('msg').hidden = false;
+    $('tutor').hidden = true;
+    $('title').textContent = 'Lesson';
+    $('goal').textContent = $('meta').textContent = '';
+    document.title = 'Lesson';
+    document.documentElement.dataset.ready = 'true';
+    tellHost();
+  };
+
+  function open(input) {
+    const problems = checkLesson(input);
+    if (problems.length) return showMessage(`This lesson cannot be shown: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}.`);
+    clear();
+    lesson = input;
+    seed = lesson.topic;
+    for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
+    $('title').textContent = lesson.topic;
+    document.title = lesson.topic;
+    $('goal').textContent = lesson.goal;
+    const hasSim = lesson.blocks.some((b) => b.type === 'simulation');
+    $('meta').replaceChildren(
+      lesson.level ? el('span', { className: 'level' }, `${lesson.level} · `) : '',
+      `Written by the AI in your chat${hasSim ? '; only the simulation is computed' : ', not checked by a computer'}. Ask the tutor if something looks wrong.`,
+    );
+    $('blocks').replaceChildren(
+      ...lesson.blocks.map((b) => {
+        const heading = b.title ?? DEFAULT_TITLE[b.type];
+        const id = `block-${b.id}`;
+        const section = el('section', { className: `block block-${b.type}`, id }, heading ? el('h2', { id: `${id}-title` }, heading) : null, ...BLOCKS[b.type](b));
+        if (heading) section.setAttribute('aria-labelledby', `${id}-title`);
+        else section.setAttribute('aria-label', b.type);
+        return section;
+      }),
+    );
+    chrome.scan($('blocks'));
+    $('msg').hidden = true;
+    $('tutor').hidden = false;
+    document.documentElement.dataset.ready = 'true';
+    tellHost();
+  }
+
+  // ---- Talking to the chat --------------------------------------------------------------------------------------
+
+  function snapshot() {
+    return {
+      lesson: lesson.topic,
+      blocks: lesson.blocks.map((b) => `${b.type} "${b.id}"`),
+      now: focus,
+      quizzes: Object.fromEntries([...scores].map(([id, r]) => [id, { answered: r.size, rightFirstTime: [...r.values()].filter(Boolean).length }])),
+    };
+  }
+
+  const takesText = (cap) => Boolean(cap) && (Object.keys(cap).length === 0 || Boolean(cap.text));
+
+  let lastTold = null;
+  function tellHost() {
+    if (!takesText(host?.getHostCapabilities()?.updateModelContext)) return;
+    const text = lesson ? `Where the student is in the lesson (JSON): ${JSON.stringify(snapshot())}` : 'No lesson is shown.';
+    if (text === lastTold) return;
+    lastTold = text;
+    host.updateModelContext({ content: [{ type: 'text', text }] }).catch(() => {
+      if (lastTold === text) lastTold = null;
+    });
+  }
+  function tell(now) {
+    focus = now;
+    tellHost();
+  }
+
+  const noteOn = (node, text) => {
+    node.textContent = text;
+    say(text);
+  };
+  // Posts to the chat, or, with no host that takes messages, shows the text to copy in by hand.
+  let sending = false;
+  async function post(content, note) {
+    const offerCopy = (why) => {
+      $('copy-text').value = content.map((c) => c.text).join('\n\n');
+      $('copy').hidden = false;
+      $('tutor').hidden = false;
+      $('tutor').open = true;
+      noteOn(note, `${why} Copy the text in the tutor box into the chat instead.`);
+      $('copy-text').focus();
+      $('copy-text').select();
+      $('copy-text').scrollTop = 0;
+    };
+    if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy('This page cannot post to the chat here.');
+    if (sending) return false;
+    sending = true;
+    noteOn(note, 'Sending…');
+    try {
+      const result = await host.sendMessage({ role: 'user', content });
+      if (result?.isError) throw new Error('the chat turned it down');
+      $('copy').hidden = true;
+      noteOn(note, 'Sent to the chat. The tutor answers there.');
+      return true;
+    } catch (err) {
+      offerCopy(`It could not be sent (${err.message}).`);
+      return false;
+    } finally {
+      sending = false;
+    }
+  }
+
+  $('send').addEventListener('click', async () => {
+    if (!lesson || sending) return;
+    const words = $('tutor-text').value.trim();
+    if (!words) {
+      noteOn($('tutor-note'), 'Write your question first.');
+      $('tutor-text').focus();
+      return;
+    }
+    $('send').setAttribute('aria-disabled', 'true');
+    const sent = await post(
+      [
+        { type: 'text', text: words },
+        { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
+      ],
+      $('tutor-note'),
+    );
+    $('send').removeAttribute('aria-disabled');
+    if (sent && $('tutor-text').value.trim() === words) $('tutor-text').value = '';
+  });
+
+  // ---- Where the lesson comes from ------------------------------------------------------------------------------
+
+  let queue = loadFont(font);
+  const later = (fn) => {
+    queue = queue.then(fn).catch((err) => showMessage(`Could not show this lesson: ${err.message}`));
+  };
+
+  if (window.__PARAMS__) {
+    later(() => open(window.__PARAMS__));
+  } else {
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.1.0' });
+    host = app;
+    app.addEventListener('toolinput', (input) => later(() => open(input?.arguments)));
+    app.addEventListener('toolresult', (result) => {
+      if (!result?.isError) return;
+      const why = (result.content ?? []).map((c) => c.text ?? '').join(' ').trim();
+      later(() => showMessage(`The tool call failed${why ? `: ${why}` : '.'}`));
+    });
+    app.addEventListener('toolcancelled', (p) => later(() => showMessage(`The tool call was cancelled${p?.reason ? ` (${p.reason})` : ''}, so there is no lesson to show.`)));
+    app.onteardown = () => {
+      clear();
+      return {};
+    };
+    app.connect().then(
+      () => tellHost(),
+      (err) => showMessage(`No MCP Apps host answered (${err.message}). Open the lesson file from the teach result instead.`),
+    );
+  }
+}
