@@ -18,7 +18,7 @@
   --ink-2: #4A4F5C;       /* secondary text 7.4:1 */
   --ink-3: #666A73;       /* hints, meta 4.9:1 */
   --line: #DED7C7;
-  --line-strong: #BFB6A3;
+  --line-strong: #938975;
   --accent: #B04A14;      /* the one primary action; white text 5.5:1 */
   --accent-ink: #FFFFFF;
   --accent-soft: #F6E2D3;
@@ -33,7 +33,7 @@
   color-scheme: dark;
   --bg: #1B1D22; --surface: #23262D; --sunk: #16181C;
   --ink: #ECE8DF; --ink-2: #BDB8AD; --ink-3: #A7A296;
-  --line: #353943; --line-strong: #4A4F5C;
+  --line: #353943; --line-strong: #707686;
   --accent: #F0904F; --accent-ink: #1B1D22; --accent-soft: #3A2A20;
   --right: #74D3A4; --right-soft: #1E3329;
   --notyet: #F2BB63; --notyet-soft: #3A3020;
@@ -65,7 +65,7 @@ body { margin: 0; background: #d9d4c8; font: 15px/1.5 var(--font-ui); color: #22
 .tools b { font-weight: 600; margin-right: 4px; }
 .tools button { font: inherit; color: #eee; background: #3a3d44; border: 1px solid #555; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
 .tools button[aria-pressed="true"] { background: #F0904F; color: #1b1d22; border-color: #F0904F; }
-.board { --frame-w: 640px; display: grid; gap: 40px; justify-content: center; padding: 28px 16px 60px; }
+.board { --frame-w: 640px; display: grid; gap: 40px; justify-content: safe center; padding: 28px 16px 60px; }
 .cap { width: var(--frame-w); margin: 0 0 8px; font-size: 14px; color: #3d3a33; }
 body[data-theme="dark"] .cap { color: #bbb; }
 .cap strong { font-weight: 650; }
@@ -137,6 +137,7 @@ sup.src { font: 600 11px var(--font-ui); color: var(--info); margin-left: 2px; }
 .code li { counter-increment: ln; white-space: pre; padding-left: 48px; position: relative; }
 .code li::before { content: counter(ln); position: absolute; left: 0; width: 34px; text-align: right; color: var(--ink-3); opacity: .7; }
 .code .tag { position: absolute; right: 10px; top: 8px; font: 600 11px var(--font-ui); color: var(--ink-3); }
+@container (min-width: 880px) { .split.two .code { padding-top: 30px; } } /* the tag would overlap line 1 in the half-width column */
 .k { color: var(--code-kw); } .s { color: var(--code-str); } .nu { color: var(--code-num); } .f { color: var(--code-fn); }
 
 .field-label { display: block; font: 600 var(--t-sm) var(--font-ui); color: var(--ink-2); margin: var(--s4) 0 6px; }
