@@ -21,7 +21,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 `{ topic, goal, level?, pace?, blocks: [1 to 12] }`. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
 
-`pace` is `steps` (the default) or `page`. With `steps`, the page shows one block at a time with Back and Next. After the last block, the questions and practice problems the student missed or skipped come back for a second try, then a recap shows the scores and asks the student to explain the topic in their own words for the tutor to check. With `page`, every block is on one page; the student can switch either way. Order the blocks as a path: a short idea, then something to do with it.
+`pace` is `steps` (the default) or `page`. With `steps`, the page grows one step at a time: each block opens in its own cell, and a finished one folds to a line that keeps how it went. Quizzes and practice ask one question at a time. After the last block, each question and practice problem the student missed or skipped comes back in its own cell, then a recap asks the student to explain the lesson in their own words for the tutor to check. With `page`, every block is open at once. Order the blocks as a path: a short idea, then something to do with it.
 
 In any text, code written in backticks, like `` `len(x)` ``, is shown as code.
 

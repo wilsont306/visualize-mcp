@@ -17,7 +17,8 @@ async function lessonFile(name) {
   const { research, lesson } = JSON.parse(await readFile(new URL(`docs/examples/${name}.json`, root), 'utf8'));
   const brief = { topic: research.topic, kind: research.kind, sources: research.sources, references: research.references ?? [], safety: research.safety ?? [] };
   const file = join(tmp, `${name}.html`);
-  await writeFile(file, await buildLesson({ brief, lesson }));
+  // Every cell open at once (pace "page"), so each block can be shot where it is.
+  await writeFile(file, await buildLesson({ brief, lesson: { ...lesson, pace: 'page' } }));
   return pathToFileURL(file).href;
 }
 
@@ -36,12 +37,14 @@ const shots = [
     await page.waitForTimeout(1200);
   }],
   ['quicksort', 'check', 'quiz', async (page, s) => {
-    const first = s.locator('fieldset, .question').first();
-    const radio = first.locator('input[type=radio]').nth(1);
-    if (await radio.count()) { await radio.check({ force: true }); const check = first.getByRole('button', { name: /check/i }); if (await check.count()) await check.first().click(); }
+    // A wrong pick, so the shot shows "Not yet" with its reason.
+    await s.locator('.opt').nth(1).click();
+    await s.locator('[data-primary]').click();
   }],
   ['python-basics', 'predict-list', 'code', async (page, s) => {
-    await s.locator('textarea').nth(1).fill('4 pear');
+    await s.locator('.code-guess').fill('4 pear');
+    // Where these shots are made Python may not load; show the step as it looks once Python is ready (no status line).
+    await s.locator('.status').evaluate((n) => n.replaceChildren());
   }],
 ];
 
@@ -51,8 +54,7 @@ for (const [name, block, file, act] of shots) {
   page.on('console', (m) => m.type() === 'error' && console.warn(`[${name}] ${m.text()}`));
   await page.goto(await lessonFile(name));
   await page.waitForSelector('html[data-ready]');
-  await page.click('#step-mode');
-  const s = page.locator(`#block-${block}`);
+  const s = page.locator(`#step-${block}`);
   await s.scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
   if (act) await act(page, s);

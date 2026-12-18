@@ -1,19 +1,19 @@
-// The lesson page: a lesson the model in the chat built from its research, on any topic, drawn as a notebook page.
-// Diagrams are drawn by hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for real
-// (algoview.js); footage of the student is tracked and compared with a pro's (footage.js); flashcards are dealt until
-// each is learnt; quizzes and practice are marked here. Every written block shows the research sources it came from.
-// What the student does is kept in the host's model context, and their questions go to the chat with a snapshot of
-// where they are. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
+// The lesson page: a lesson the model in the chat built from its research, on any topic, as a living notebook. The
+// lesson is one page that grows: each step is a cell, and a finished step folds to one line that keeps how it went
+// ("you said 3 pear · Python said 4 pear"). The one open cell holds its own actions, with one filled button that Enter
+// presses. Diagrams are drawn by hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for
+// real (algoview.js); footage of the student is tracked and compared with a pro's (footage.js); Python runs in the
+// page (codeview.js). Every written block shows the research sources it came from. What the student does is kept in
+// the host's model context, and their questions go to the chat with a snapshot of where they are. ExtApps is the
+// inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { checkLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock } from './algoview.js';
 import { rigBlock } from './rigview.js';
-import { footageBlock, atTime } from './footage.js';
+import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
 import { createRunner } from './python.js';
-import { PALETTE, srgb } from './palette.js';
 import { createChrome } from './chrome.js';
-import { createPaper } from './paper.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
 
@@ -32,11 +32,30 @@ function rich(text) {
     .forEach((part, i) => part && frag.append(i % 2 ? el('code', {}, part) : part));
   return frag;
 }
-const sketched = (node, kind) => {
-  node.dataset.sketch = kind;
-  return node;
+const btn = (text, cls = 'outline', props = {}) => el('button', { type: 'button', className: `btn ${cls}`, ...props }, text);
+
+// Small line icons, drawn on a 16-unit grid.
+const ICONS = {
+  check: '<path d="M3 8.5l3.2 3.2L13 4.5"/>',
+  dot: '<circle class="fill" cx="8" cy="8" r="3.6"/>',
+  chev: '<path d="M4 6l4 4 4-4"/>',
+  ask: '<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',
+  redo: '<path d="M12.6 8.4A4.6 4.6 0 1 1 11.2 4.7"/><path d="M12.3 2.2v3h-3"/>',
+  flag: '<path d="M4 14.5V2.5"/><path d="M4 3h8.5l-2 2.8 2 2.7H4"/>',
+  hint: '<circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4"/><path d="M8 11.5v.1"/>',
+  notyet: '<circle cx="8" cy="8" r="6.5"/><path class="fill" d="M8 1.5a6.5 6.5 0 0 1 0 13z"/>',
+  right: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.3l2 2 4-4.3"/>',
+  pile: '<path d="M3.5 5.5h9v8h-9z"/><path d="M5 3.8h6"/><path d="M6.5 2.2h3"/>',
 };
-const button = (text, props = {}) => sketched(el('button', { type: 'button', ...props }, text), 'box');
+const NS = 'http://www.w3.org/2000/svg';
+function icon(name, cls = '') {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('class', `ic ${cls}`.trim());
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = ICONS[name];
+  return svg;
+}
 
 // The items in an order other than the one given (unless there is only one way), the same on every load.
 export function shuffle(items, seed) {
@@ -52,32 +71,61 @@ export function shuffle(items, seed) {
   return idx;
 }
 
+// How each kind of step is named: the eyebrow over a cell says what to do.
+const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Pick one', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
+const CODE_VERB = { predict: 'Predict', run: 'Run it', modify: 'Change it', make: 'Write it' };
+const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
+// What a finished step's line says when there was nothing to mark.
+const SEEN = { note: 'read', diagram: 'seen', steps: 'seen', cycle: 'seen', compare: 'read', algorithm: 'watched', rig: 'watched', footage: 'seen' };
+const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where you do something: the eyebrow is in blue ink
+const NEXT = Symbol('next'); // a primary that moves to the next step
+const LETTERS = 'ABCDEFGH';
+
 export function start({ font }) {
-  createPaper($('paper'), Object.fromEntries(Object.keys(PALETTE).map((n) => [n, srgb(n)])));
   const chrome = createChrome();
   chrome.scan(document.body);
 
   let host = null;
+  let input = null; // what open() was given, to start over from
   let lesson = null;
   let brief = null;
-  const rigs = new Map(); // rig block id -> { seek }
   let seed = '';
+  const rigs = new Map(); // rig block id -> { seek }
   const diagrams = new Map(); // id -> the diagram block
-  // Where the student is, for the model: the block in play and what they last did, and the quiz scores.
-  let focus = null;
+  let focus = null; // where the student is, for the model: the block in play and what they last did
   const scores = new Map(); // quiz id -> Map(question index -> first answer right?)
-  // Every question, problem and code exercise the student met, by "block:index", with whether they got it right the
-  // first time: for the review at the end of a stepped lesson and the recap.
+  // Every question, problem and code exercise the student met, by "block:index": whether they got it right the first
+  // time, what they gave and what was right. For the lines, the review and the recap.
   const outcomes = new Map();
-  const noteOutcome = (b, i, kind, right) => {
+  const noteOutcome = (b, i, kind, right, { said = null, truth = null } = {}) => {
     const key = `${b.id}:${i}`;
-    if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right });
+    if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right, said, truth });
   };
-  let runPython = null; // made the first time a code block runs
+  const reviewed = new Map(); // "block:index" -> right in the review
+  let runPython = null;
+  let pythonReady = null; // a promise, once a lesson with code opens: Python loads while the student reads
+
+  let paced = true; // step by step (the default); false shows every cell at once
+  let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
+  let at = -1;
+  let reviewAdded = false;
 
   const say = (text) => {
     $('announce').textContent = '';
     requestAnimationFrame(() => ($('announce').textContent = text));
+  };
+
+  // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  let hostTheme = null;
+  const syncTheme = () => (document.documentElement.dataset.theme = hostTheme ?? (darkQuery.matches ? 'dark' : 'light'));
+  darkQuery.addEventListener('change', syncTheme);
+  syncTheme();
+  const takeHostTheme = (ctx) => {
+    if (ctx?.theme === 'dark' || ctx?.theme === 'light') {
+      hostTheme = ctx.theme;
+      syncTheme();
+    }
   };
 
   const draw = (diagramId, opts = {}) => {
@@ -86,16 +134,153 @@ export function start({ font }) {
     return { svg, highlight };
   };
 
-  // ---- Blocks ---------------------------------------------------------------------------------------------------
+  // ---- A step's cell ---------------------------------------------------------------------------------------------
+  // The parts every cell has: a header (what to do, where you are, Ask), the block's body, the output band where every
+  // check answers in the same shape, and the actions row with one primary. c is what a block works its cell with.
 
-  function diagramBlock(b) {
-    const { svg } = draw(b.id);
-    return [el('figure', { className: 'figure', style: 'margin:0' }, svg)];
+  function makeCell(step) {
+    const kind = el('span', { className: `kind${step.acts ? ' try' : ''}`, id: `${step.id}-kind`, tabIndex: -1 });
+    const where = el('span', { className: 'sub narrow-only' });
+    const extra = el('span', { className: 'sub' });
+    const dots = el('span', { className: 'subprog', ariaHidden: 'true' });
+    kind.append(step.verb, ' ', where, ' ', extra, dots);
+    const ask = el('button', { type: 'button', className: 'ask', ariaLabel: 'Ask the tutor about this step' }, icon('ask'), 'Ask');
+    const body = el('div', { className: 'body' });
+    const band = el('div', { className: 'band', role: 'status', hidden: true });
+    const sec = el('span', { className: 'sec' });
+    const why = el('span', { className: 'why-off' });
+    const label = el('span', { className: 'go-label' }, 'Continue');
+    const go = el('button', { type: 'button', className: 'btn btn-go' }, label, el('span', { className: 'kbd', ariaHidden: 'true' }, '↵'));
+    go.dataset.primary = '';
+    const acts = el('div', { className: 'acts' }, sec, why, go);
+    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, acts);
+
+    let onGo = NEXT;
+    let off = '';
+    const c = {
+      step,
+      body,
+      band,
+      // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
+      primary(text, fn = NEXT, offText = '') {
+        label.textContent = text;
+        onGo = fn;
+        acts.classList.toggle('no-go', fn === NEXT && !paced);
+        c.gate(offText);
+      },
+      gate(offText) {
+        off = offText || '';
+        if (off) go.setAttribute('aria-disabled', 'true');
+        else go.removeAttribute('aria-disabled');
+        why.textContent = off;
+      },
+      busy(on) {
+        if (on) go.setAttribute('aria-busy', 'true');
+        else go.removeAttribute('aria-busy');
+      },
+      press: () => go.click(),
+      secondary(...buttons) {
+        sec.replaceChildren(...buttons.filter(Boolean));
+      },
+      // The output band: right, notyet, hint or plain; a heading, then at most a few short lines.
+      tell(kindOf, head, ...rest) {
+        band.className = `band ${kindOf}`;
+        band.hidden = false;
+        const ic = { right: 'right', notyet: 'notyet', hint: 'hint' }[kindOf];
+        band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
+        chrome.scan(band);
+        say(band.textContent);
+      },
+      clear() {
+        band.hidden = true;
+        band.replaceChildren();
+      },
+      where(text) {
+        where.textContent = text ? `· ${text}` : '';
+      },
+      extra(text) {
+        extra.textContent = text ? `· ${text}` : '';
+      },
+      dots(states) {
+        dots.replaceChildren(...states.map((s) => el('i', { className: s })));
+        dots.hidden = states.length < 2;
+      },
+      // What this step's line says once it is done: { text, state: 'ok' | 'miss' }.
+      outcome: null,
+      setOutcome(text, state = 'ok') {
+        c.outcome = () => ({ text, state });
+        drawLine(step);
+      },
+      askText: null, // the question Ask starts with, when the block knows better than the step's title
+      next: () => advance(step),
+    };
+    go.addEventListener('click', () => {
+      if (go.hasAttribute('aria-busy')) return;
+      if (off) {
+        say(off);
+        body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
+        return;
+      }
+      if (onGo === NEXT) advance(step);
+      else onGo?.();
+    });
+    ask.addEventListener('click', () => askTutor(c.askText?.() ?? `About "${step.title}": `, step));
+    return c;
   }
 
-  function stepsBlock(b) {
+  // The line a finished step folds to.
+  function drawLine(step) {
+    const { text, state } = step.c?.outcome?.() ?? { text: '', state: 'ok' };
+    step.line.replaceChildren(
+      el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'dot' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not yet. ' : 'Done. ')),
+      el('span', { className: 't' }, step.title),
+      el('span', { className: 'o' }, rich(text)),
+      icon('chev', 'chev'),
+    );
+    step.state = state;
+  }
+
+  // label: the step's number, or mark: an icon for a step without one (a review, the recap).
+  function makeStep({ kind, id, title, verb, label = '', mark: markIcon = null, acts = false }) {
+    const step = { kind, id, title, verb, acts, built: false };
+    step.row = el('article', { className: 'row step', id: `step-${id}` });
+    step.row.dataset.state = 'future';
+    const mark = () => (markIcon ? icon(markIcon) : label);
+    const cur = el('span', { className: 'cur' }, mark());
+    cur.dataset.sketch = 'ring';
+    step.row.append(el('div', { className: 'mg' }, el('span', { className: 'num' }, mark()), cur));
+    step.line = el('button', { type: 'button', className: 'trail-line', ariaExpanded: 'false' });
+    step.cell = el('div', { className: 'cell', id: `cell-${id}` });
+    step.line.setAttribute('aria-controls', step.cell.id);
+    step.row.append(el('div', { className: 'col' }, step.line, step.cell));
+    step.row.setAttribute('aria-labelledby', `${id}-title`);
+    step.line.addEventListener('click', () => {
+      const open = !step.row.classList.contains('open');
+      step.row.classList.toggle('open', open);
+      step.line.setAttribute('aria-expanded', String(open));
+      if (open) window.dispatchEvent(new Event('resize'));
+    });
+    step.c = makeCell(step);
+    return step;
+  }
+
+  // ---- Blocks ------------------------------------------------------------------------------------------------------
+  // Each takes the block and its cell, fills the body and, if it needs more than Continue, works the primary.
+
+  function noteBlock(b, c) {
+    String(b.text)
+      .split(/\n{2,}/)
+      .forEach((para, k) => c.body.append(el('p', { className: k === 0 ? 'lead' : '' }, rich(para))));
+  }
+
+  function diagramBlock(b, c) {
+    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg));
+  }
+
+  function stepsBlock(b, c) {
     const fig = b.diagram ? draw(b.diagram) : null;
     let at = 0;
+    const seen = new Set();
     const items = b.items.map((s, i) => {
       const extra = el(
         'div',
@@ -104,15 +289,16 @@ export function start({ font }) {
         s.mistake && el('p', { className: 'aside-mistake' }, 'Common mistake: ', rich(s.mistake)),
         s.why && el('p', { className: 'aside-why' }, 'Why: ', rich(s.why)),
       );
-      const btn = el('button', { type: 'button' }, el('span', {}, rich(s.text)));
-      btn.addEventListener('click', () => go(i));
-      return { li: el('li', {}, btn, extra.childElementCount ? extra : null), btn, extra };
+      const b2 = el('button', { type: 'button' }, el('span', {}, rich(s.text)));
+      b2.addEventListener('click', () => show(i));
+      return { li: el('li', {}, b2, extra.childElementCount ? extra : null), btn: b2, extra };
     });
-    const prev = button('Back');
-    const next = button('Next step');
+    const prev = btn('Back');
+    const next = btn('Next step');
     const count = el('span', { className: 'count' });
-    function go(i, { quiet = false } = {}) {
+    function show(i, { quiet = false } = {}) {
       at = i;
+      seen.add(i);
       items.forEach((it, k) => {
         if (k === i) it.btn.setAttribute('aria-current', 'step');
         else it.btn.removeAttribute('aria-current');
@@ -124,29 +310,29 @@ export function start({ font }) {
       prev.disabled = i === 0;
       next.disabled = i === b.items.length - 1;
       count.textContent = `Step ${i + 1} of ${b.items.length}`;
+      c.setOutcome(seen.size === b.items.length ? 'stepped through' : `${seen.size} of ${b.items.length} steps`);
       if (!quiet) {
         say(`Step ${i + 1}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: b.items.length, text: b.items[i].text });
       }
     }
-    prev.addEventListener('click', () => go(Math.max(0, at - 1)));
-    next.addEventListener('click', () => go(Math.min(b.items.length - 1, at + 1)));
+    prev.addEventListener('click', () => show(Math.max(0, at - 1)));
+    next.addEventListener('click', () => show(Math.min(b.items.length - 1, at + 1)));
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const body = el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure', style: 'margin:0' }, fig.svg), el('div', {}, list, el('div', { className: 'actions' }, prev, next, count)));
-    go(0, { quiet: true });
-    return [body];
+    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, el('div', { className: 'inline-acts' }, prev, next, count))));
+    show(0, { quiet: true });
   }
 
-  function cycleBlock(b) {
+  function cycleBlock(b, c) {
     const withDiagram = b.stages.find((s) => s.diagram)?.diagram;
     const fig = withDiagram ? draw(withDiagram) : null;
     const cards = [];
     const list = el('ol', { className: 'stages' });
     b.stages.forEach((s, i) => {
-      const card = sketched(el('button', { type: 'button', className: 'stage-card' }, el('span', { className: 'name' }, `${i + 1}. ${s.name}`), el('span', { className: 'text' }, rich(s.text))), 'box');
+      const card = el('button', { type: 'button', className: 'stage-card' }, el('span', { className: 'name' }, `${i + 1}. ${s.name}`), el('span', { className: 'text' }, rich(s.text)));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
-        cards.forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
+        cards.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
         if (fig && s.diagram === withDiagram) {
           fig.highlight(s.highlight ?? []);
           fig.svg.classList.toggle('dim', Boolean(s.highlight?.length));
@@ -156,20 +342,22 @@ export function start({ font }) {
       cards.push(card);
       list.append(el('li', {}, card, i < b.stages.length - 1 ? el('span', { className: 'arrow', ariaHidden: 'true' }, '→') : null));
     });
-    return [list, b.loop ? el('p', { className: 'loop-note' }, `↻ After ${b.stages.at(-1).name}, it starts again at ${b.stages[0].name}.`) : null, fig && el('figure', { className: 'cycle-figure', style: 'margin:0' }, fig.svg)];
+    c.body.append(list);
+    if (b.loop) c.body.append(el('p', { className: 'loop-note' }, `↻ After ${b.stages.at(-1).name}, it starts again at ${b.stages[0].name}.`));
+    if (fig) c.body.append(el('figure', { className: 'cycle-figure' }, fig.svg));
   }
 
-  function compareBlock(b) {
+  function compareBlock(b, c) {
     const table = el(
       'table',
       { className: 'compare' },
-      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((c) => el('th', { scope: 'col' }, c)))),
-      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.aspect), ...r.cells.map((c) => el('td', {}, rich(c)))))),
+      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((col) => el('th', { scope: 'col' }, col)))),
+      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.aspect), ...r.cells.map((x) => el('td', {}, rich(x)))))),
     );
-    return [el('div', { className: 'table-scroll' }, table)];
+    c.body.append(el('div', { className: 'table-scroll' }, table));
   }
 
-  function flashcardsBlock(b) {
+  function flashcardsBlock(b, c) {
     let queue = b.cards.map((_, i) => i);
     let learnt = 0;
     let flipped = false;
@@ -177,37 +365,42 @@ export function start({ font }) {
     const front = el('p', { className: 'front' });
     const back = el('p', { className: 'back', hidden: true });
     const figSlot = el('div');
-    const face = sketched(el('div', { className: 'card-face', ariaLive: 'polite' }, side, front, back, figSlot), 'box');
-    const flip = button('Show the back');
-    const got = button('Got it');
-    const again = button('Again');
-    const restart = button('Start over');
-    const count = el('span', { className: 'count' });
+    const face = el('div', { className: 'card-face', ariaLive: 'polite' }, side, front, back, figSlot);
+    const count = el('p', { className: 'small-note' });
+    c.body.append(face, count);
+    const again = btn('Not yet');
+    const skip = btn('Skip the cards', 'quiet');
+    const restart = btn('Start over', 'quiet');
     function show() {
       const done = queue.length === 0;
-      flip.hidden = done || flipped;
-      got.hidden = again.hidden = done || !flipped;
-      restart.hidden = !done;
-      count.textContent = done ? '' : `${queue.length} to go · ${learnt} learnt`;
       figSlot.replaceChildren();
+      count.textContent = done ? '' : `${queue.length} to go · ${learnt} learnt`;
+      c.setOutcome(done ? `all ${b.cards.length} learnt` : learnt ? `${learnt} of ${b.cards.length} learnt` : 'skipped', done ? 'ok' : 'miss');
       if (done) {
         side.textContent = '';
         front.textContent = `All ${b.cards.length} learnt.`;
         back.hidden = true;
+        c.secondary(restart);
+        c.primary('Continue');
         return;
       }
-      const c = b.cards[queue[0]];
+      const card = b.cards[queue[0]];
       side.textContent = flipped ? 'Back' : 'Front';
-      front.replaceChildren(rich(c.front));
-      back.replaceChildren(rich(c.back));
+      front.replaceChildren(rich(card.front));
+      back.replaceChildren(rich(card.back));
       back.hidden = !flipped;
-      if (flipped && c.diagram) figSlot.append(draw(c.diagram, { lit: c.highlight ?? [] }).svg);
+      if (flipped && card.diagram) figSlot.append(draw(card.diagram, { lit: card.highlight ?? [] }).svg);
+      if (flipped) {
+        c.secondary(again);
+        c.primary('Knew it', () => answer(true));
+      } else {
+        c.secondary(skip);
+        c.primary('Show the back', () => {
+          flipped = true;
+          show();
+        });
+      }
     }
-    flip.addEventListener('click', () => {
-      flipped = true;
-      show();
-      got.focus();
-    });
     const answer = (knew) => {
       const card = queue.shift();
       if (knew) learnt++;
@@ -215,326 +408,408 @@ export function start({ font }) {
       flipped = false;
       tell({ block: b.id, type: 'flashcards', card: b.cards[card].front, knewIt: knew, left: queue.length, learnt });
       show();
-      (queue.length ? flip : restart).focus();
     };
-    got.addEventListener('click', () => answer(true));
     again.addEventListener('click', () => answer(false));
+    skip.addEventListener('click', () => c.next());
     restart.addEventListener('click', () => {
       queue = b.cards.map((_, i) => i);
       learnt = 0;
+      flipped = false;
       show();
-      flip.focus();
     });
     show();
-    return [face, el('div', { className: 'actions' }, flip, got, again, restart, count)];
   }
 
-  function quizBlock(b) {
-    const score = el('p', { className: 'quiz-score' });
-    const results = new Map();
-    scores.set(b.id, results);
-    const tally = () => {
-      const right = [...results.values()].filter(Boolean).length;
-      score.textContent = `${right} of ${b.questions.length} right first time${results.size < b.questions.length ? ` · ${b.questions.length - results.size} to go` : ''}`;
-    };
-    const record = (i, q, right, detail) => {
-      if (!results.has(i)) results.set(i, right);
-      noteOutcome(b, i, 'quiz', right);
-      tally();
-      tell({ block: b.id, type: 'quiz', question: i + 1, kind: q.kind, q: q.q, right, ...detail, score: score.textContent });
-    };
-    const askAbout = (q, detail) => {
-      $('tutor').open = true;
-      $('tutor-text').value = `About the question "${q.q}": ${detail} Can you help me see why? A hint first, please.`;
-      $('tutor-text').focus();
-    };
-    tally();
-    return [score, ...b.questions.map((q, i) => QUESTIONS[q.kind](b, q, i, (right, detail) => record(i, q, right, detail), askAbout))];
-  }
+  // ---- Questions -------------------------------------------------------------------------------------------------
+  // One question at a time. A view knows how to ask and mark its kind; ask() runs the same steps for every kind: a
+  // guess before Check, "Not yet" with the reason, one more try, then the answer. Practice has a hint before the
+  // worked solution, which opens after the hint or two tries.
 
-  const mark = (right) => sketched(el('span', { className: 'mark', ariaHidden: 'true' }), right ? 'tick' : 'cross');
-  const KIND = { choice: '', predict: 'Predict', order: 'Put in order', label: 'Label the diagram' };
-  const legend = (q) => el('legend', {}, KIND[q.kind] ? el('span', { className: 'kind' }, KIND[q.kind]) : null, rich(q.q));
+  const optionLabel = (text, k, name, mono) => {
+    const radio = el('input', { type: 'radio', name, value: String(k) });
+    const tag = el('span', { className: 'tag' });
+    const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, el('span', { className: 'key', ariaHidden: 'true' }, LETTERS[k]), el('span', {}, rich(text)), tag);
+    return { row, radio, tag };
+  };
+  const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /[[\](){}'"=]|\d/.test(t));
 
-  const QUESTIONS = {
-    choice: optionQuestion,
-    predict: optionQuestion,
-    order(b, q, i, record, askAbout) {
-      const order = shuffle(q.items, `${seed}:${b.id}:${i}`);
-      const list = el('ol', { className: 'order-list' });
-      const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
-      const check = button('Check');
-      const retry = button('Try again', { hidden: true });
-      const ask = button('Ask the tutor', { hidden: true });
-      let locked = false;
-      function render(focusIdx = -1, dir = '') {
-        list.replaceChildren(
-          ...order.map((item, k) => {
-            const up = el('button', { type: 'button', ariaLabel: `Move "${q.items[item]}" up`, disabled: locked || k === 0 }, '↑');
-            const down = el('button', { type: 'button', ariaLabel: `Move "${q.items[item]}" down`, disabled: locked || k === order.length - 1 }, '↓');
-            up.addEventListener('click', () => move(k, -1));
-            down.addEventListener('click', () => move(k, 1));
-            return el('li', {}, el('span', { className: 'item' }, `${k + 1}. ${q.items[item]}`), locked ? mark(item === k) : null, up, down);
-          }),
-        );
-        chrome.scan(list);
-        if (focusIdx >= 0) {
-          const btns = list.children[focusIdx]?.querySelectorAll('button');
-          const target = dir === 'up' ? btns?.[0] : btns?.[1];
-          (target && !target.disabled ? target : btns?.[dir === 'up' ? 1 : 0])?.focus();
+  // A choice between options: a quiz choice or predict question, or a practice problem answered by a choice.
+  // order: the order the options are shown in (indexes into q.options).
+  function optionView(q, name, order = q.options.map((_, i) => i)) {
+    const mono = looksLikeCode(q.options);
+    const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
+    const group = el('div', { className: 'opts', role: 'radiogroup', ariaLabel: 'Answers' }, ...shown.map((o) => o.row));
+    const v = {
+      node: el('div', {}, el('p', { className: 'q' }, q.kind === 'predict' ? el('span', { className: 'kind-of' }, 'Predict') : null, rich(q.q)), group),
+      needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
+      ready: () => shown.some((o) => o.radio.checked),
+      picked: () => shown.find((o) => o.radio.checked)?.k ?? -1,
+      grade() {
+        const k = v.picked();
+        return { right: k === q.answer, said: q.options[k], truth: q.options[q.answer], why: k === q.answer ? '' : q.why?.[k] ?? '' };
+      },
+      mark(r) {
+        const k = v.picked();
+        const o = shown.find((x) => x.k === k);
+        o.row.classList.add(r.right ? 'good' : 'pick');
+        o.tag.replaceChildren(icon(r.right ? 'check' : 'dot'), r.right ? 'right' : 'your pick');
+      },
+      reveal() {
+        const o = shown.find((x) => x.k === q.answer);
+        o.row.classList.add('good');
+        o.tag.replaceChildren(icon('check'), 'the answer');
+      },
+      reset() {
+        for (const o of shown) {
+          o.row.classList.remove('pick', 'good');
+          o.tag.replaceChildren();
+          o.radio.checked = false;
         }
-      }
-      function move(k, by) {
-        [order[k], order[k + by]] = [order[k + by], order[k]];
-        render(k + by, by < 0 ? 'up' : 'down');
-        say(`${q.items[order[k + by]]} moved to place ${k + by + 1}.`);
-      }
-      check.addEventListener('click', () => {
-        locked = true;
+      },
+      lock() {
+        for (const o of shown) {
+          o.radio.disabled = true;
+          o.row.classList.add('locked');
+        }
+      },
+      focus: () => (shown.find((o) => o.radio.checked) ?? shown[0]).radio.focus(),
+      // After the last check: why each wrong answer is wrong, and the diagram the question reveals.
+      extras() {
+        const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
+        const out = [];
+        if (others.length) out.push(el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(o), ': ', rich(y))))));
+        if (q.reveal) {
+          const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
+          fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
+          out.push(fig.svg);
+        }
+        return out;
+      },
+      onChange: null,
+    };
+    group.addEventListener('change', () => v.onChange?.());
+    return v;
+  }
+
+  function orderView(q, name, start) {
+    const order = start.slice();
+    const list = el('ol', { className: 'order-list' });
+    let locked = false;
+    let marks = null; // per place: 'good' | 'pick'
+    const v = {
+      node: el('div', {}, el('p', { className: 'q' }, el('span', { className: 'kind-of' }, 'Put in order'), rich(q.q)), list),
+      needs: '',
+      ready: () => true,
+      grade: () => {
         const right = order.every((item, k) => item === k);
+        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.' };
+      },
+      mark: () => {
+        marks = order.map((item, k) => (item === k ? 'good' : 'pick'));
         render();
-        verdict.replaceChildren(
-          right ? el('p', { className: 'right' }, 'Right: that is the order.') : el('p', {}, el('span', { className: 'wrong' }, 'Not quite. '), `The order is: ${q.items.join(' → ')}.`),
-        );
-        check.hidden = true;
-        retry.hidden = right;
-        ask.hidden = false;
-        record(right, { answered: order.map((k) => q.items[k]) });
-        say(verdict.textContent);
-      });
-      retry.addEventListener('click', () => {
-        locked = false;
-        verdict.replaceChildren();
-        check.hidden = false;
-        retry.hidden = ask.hidden = true;
+      },
+      // The learner's order stays, with the misplaced ones marked; the band gives the right order.
+      reveal: () => {},
+      reset: () => {
+        marks = null;
         render();
-      });
-      ask.addEventListener('click', () => askAbout(q, `I put them in this order: ${order.map((k) => q.items[k]).join(', ')}.`));
-      render();
-      return el('fieldset', { className: 'question' }, legend(q), list, el('div', { className: 'actions' }, check, retry, ask), verdict);
-    },
-    label(b, q, i, record, askAbout) {
-      const d = diagrams.get(q.diagram);
-      const fig = draw(q.diagram, { numbered: q.targets });
-      const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
-      const offered = shuffle(texts, `${seed}:${b.id}:${i}`).map((k) => texts[k]);
-      const picks = q.targets.map((t, k) => {
-        const select = el('select', {}, el('option', { value: '' }, 'Choose…'), ...offered.map((text) => el('option', { value: text }, text)));
-        const slot = el('span');
-        return { select, slot, row: el('label', {}, el('span', { className: 'num', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), select, slot) };
-      });
-      const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
-      const check = button('Check');
-      const retry = button('Try again', { hidden: true });
-      const ask = button('Ask the tutor', { hidden: true });
-      check.addEventListener('click', () => {
-        if (picks.some((p) => !p.select.value)) {
-          verdict.replaceChildren(el('p', {}, 'Choose a name for every number first.'));
-          say(verdict.textContent);
-          return;
-        }
+      },
+      lock: () => {
+        locked = true;
+        render();
+      },
+      focus: () => list.querySelector('button:not(:disabled)')?.focus(),
+      extras: () => [],
+      onChange: null,
+    };
+    function render(focusIdx = -1, dir = '') {
+      list.replaceChildren(
+        ...order.map((item, k) => {
+          const up = el('button', { type: 'button', ariaLabel: `Move "${q.items[item]}" up`, disabled: locked || k === 0 }, '↑');
+          const down = el('button', { type: 'button', ariaLabel: `Move "${q.items[item]}" down`, disabled: locked || k === order.length - 1 }, '↓');
+          up.addEventListener('click', () => move(k, -1));
+          down.addEventListener('click', () => move(k, 1));
+          return el('li', { className: marks?.[k] ?? '' }, el('span', { className: 'item' }, `${k + 1}. `, rich(q.items[item])), up, down);
+        }),
+      );
+      if (focusIdx >= 0) {
+        const btns = list.children[focusIdx]?.querySelectorAll('button');
+        const target = dir === 'up' ? btns?.[0] : btns?.[1];
+        (target && !target.disabled ? target : btns?.[dir === 'up' ? 1 : 0])?.focus();
+      }
+    }
+    function move(k, by) {
+      [order[k], order[k + by]] = [order[k + by], order[k]];
+      marks = null;
+      render(k + by, by < 0 ? 'up' : 'down');
+      say(`${q.items[order[k + by]]} moved to place ${k + by + 1}.`);
+    }
+    render();
+    return v;
+  }
+
+  function labelView(q, name, offerSeed) {
+    const d = diagrams.get(q.diagram);
+    const fig = draw(q.diagram, { numbered: q.targets });
+    const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
+    const offered = shuffle(texts, offerSeed).map((k) => texts[k]);
+    const picks = q.targets.map((t, k) => {
+      const select = el('select', {}, el('option', { value: '' }, 'Choose…'), ...offered.map((text) => el('option', { value: text }, text)));
+      const slot = el('span');
+      return { select, slot, row: el('label', {}, el('span', { className: 'n', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), select, slot) };
+    });
+    const v = {
+      node: el('div', {}, el('p', { className: 'q' }, el('span', { className: 'kind-of' }, 'Label the diagram'), rich(q.q)), fig.svg, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row))),
+      needs: 'Choose a name for every number first',
+      ready: () => picks.every((p) => p.select.value),
+      grade: () => {
         const each = picks.map((p, k) => p.select.value === texts[k]);
-        picks.forEach((p, k) => {
-          p.select.disabled = true;
-          p.slot.replaceChildren(mark(each[k]), each[k] ? '' : el('span', { className: 'wrong' }, ` ${texts[k]}`));
-          chrome.scan(p.slot);
-        });
         const right = each.every(Boolean);
-        verdict.replaceChildren(el('p', { className: right ? 'right' : '' }, right ? 'All named right.' : `${each.filter(Boolean).length} of ${each.length} right. The right names are shown beside the wrong ones.`));
-        check.hidden = true;
-        retry.hidden = right;
-        ask.hidden = false;
-        record(right, { answered: Object.fromEntries(picks.map((p, k) => [k + 1, p.select.value])) });
-        say(verdict.textContent);
-      });
-      retry.addEventListener('click', () => {
+        return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.` };
+      },
+      mark: () =>
+        picks.forEach((p, k) => {
+          const ok = p.select.value === texts[k];
+          p.slot.replaceChildren(el('span', { className: ok ? 'good' : 'pick' }, icon(ok ? 'check' : 'dot'), el('span', { className: 'sr-only' }, ok ? 'right' : 'not yet')));
+        }),
+      reveal: () =>
+        picks.forEach((p, k) => {
+          if (p.select.value !== texts[k]) p.slot.append(` ${texts[k]}`);
+        }),
+      reset: () =>
         picks.forEach((p) => {
-          p.select.disabled = false;
           p.select.value = '';
           p.slot.replaceChildren();
-        });
-        verdict.replaceChildren();
-        check.hidden = false;
-        retry.hidden = ask.hidden = true;
-      });
-      ask.addEventListener('click', () => askAbout(q, `I named them: ${picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', ')}.`));
-      return el('fieldset', { className: 'question' }, legend(q), fig.svg, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row)), el('div', { className: 'actions' }, check, retry, ask), verdict);
-    },
-  };
-
-  function optionQuestion(b, q, i, record, askAbout) {
-    const name = `${b.id}-q${i}`;
-    const inputs = [];
-    const choices = q.options.map((text, k) => {
-      const input = el('input', { type: 'radio', name, value: String(k) });
-      inputs.push(input);
-      return sketched(el('label', { className: 'choice' }, input, el('span', {}, rich(text))), 'ring');
-    });
-    const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
-    const reveal = el('div', { className: 'reveal' });
-    const check = button(q.kind === 'predict' ? 'Check my prediction' : 'Check');
-    const retry = button('Try again', { hidden: true });
-    const ask = button('Ask the tutor', { hidden: true });
-    let picked = -1;
-    check.addEventListener('click', () => {
-      picked = inputs.findIndex((x) => x.checked);
-      if (picked < 0) {
-        verdict.replaceChildren(el('p', {}, q.kind === 'predict' ? 'Make a prediction first.' : 'Pick an answer first.'));
-        say(verdict.textContent);
-        return;
-      }
-      const right = picked === q.answer;
-      inputs.forEach((x) => (x.disabled = true));
-      choices[q.answer].append(mark(true));
-      if (!right) choices[picked].append(mark(false));
-      chrome.scan(verdict.parentElement);
-      const others = q.options.map((o, k) => [o, q.why[k]]).filter(([, y]) => y);
-      verdict.replaceChildren(
-        right
-          ? el('p', {}, el('span', { className: 'right' }, 'Right.'))
-          : el('p', {}, el('span', { className: 'wrong' }, 'Not quite. '), q.why[picked], ' ', el('span', {}, `The answer is: ${q.options[q.answer]}.`)),
-        el('details', {}, el('summary', {}, right ? 'Why the others are wrong' : 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, `${o}: ${y}`)))),
-      );
-      if (q.reveal) {
-        const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
-        fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
-        reveal.replaceChildren(fig.svg);
-      }
-      check.hidden = true;
-      retry.hidden = right;
-      ask.hidden = false;
-      record(right, { picked: q.options[picked], answer: q.options[q.answer] });
-      say(verdict.querySelector('p').textContent);
-    });
-    retry.addEventListener('click', () => {
-      inputs.forEach((x) => {
-        x.disabled = false;
-        x.checked = false;
-      });
-      for (const m of verdict.parentElement.querySelectorAll('.choice .mark')) m.remove();
-      verdict.replaceChildren();
-      reveal.replaceChildren();
-      check.hidden = false;
-      retry.hidden = ask.hidden = true;
-      inputs[0].focus();
-    });
-    ask.addEventListener('click', () => askAbout(q, `I picked "${q.options[picked]}".`));
-    return el('fieldset', { className: 'question' }, legend(q), el('div', { className: 'options' }, ...choices), el('div', { className: 'actions' }, check, retry, ask), verdict, reveal);
+        }),
+      lock: () => picks.forEach((p) => (p.select.disabled = true)),
+      focus: () => picks[0].select.focus(),
+      extras: () => [],
+      onChange: null,
+    };
+    for (const p of picks) p.select.addEventListener('change', () => v.onChange?.());
+    return v;
   }
 
-  // Practice: problems answered by a number, words or a choice, each with a hint and a worked solution.
   const normal = (t) => String(t).toLowerCase().replace(/[\s]+/g, ' ').replace(/^[\s.,;:!?'"]+|[\s.,;:!?'"]+$/g, '');
-  // One practice problem: answered by a number, words or a choice, with a hint and a worked solution. onResult(right)
-  // hears each check; score is the block's score line, when there is one, for what the page tells the model.
-  function practiceItem(b, q, i, { onResult, score = null }) {
-    let input;
-    let choices = [];
-    if (q.kind === 'choice') {
-      choices = q.options.map((o, k) => sketched(el('label', { className: 'choice' }, el('input', { type: 'radio', name: `${b.id}-p${i}`, value: String(k) }), el('span', {}, rich(o))), 'ring'));
-      input = el('div', { className: 'options' }, ...choices);
-    } else {
-      input = el('input', { type: 'text', className: 'answer', ariaLabel: 'Your answer', autocomplete: 'off', inputMode: q.kind === 'number' ? 'decimal' : 'text' });
-    }
-    const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
-    const hint = q.hint ? button('Show a hint') : null;
-    const hintText = q.hint ? el('p', { className: 'aside-tip', hidden: true }, 'Hint: ', rich(q.hint)) : null;
-    hint?.addEventListener('click', () => {
-      hintText.hidden = false;
-      hint.hidden = true;
-      tell({ block: b.id, type: 'practice', problem: i + 1, hint: true });
-    });
-    const solution = el('details', { className: 'solution', hidden: true }, el('summary', {}, 'Worked solution'), el('ol', {}, ...q.solution.map((line) => el('li', {}, rich(line)))));
-    const check = button('Check');
-    const ask = button('Ask the tutor', { hidden: true });
-    let typed = '';
-    check.addEventListener('click', () => {
-      let right;
-      if (q.kind === 'choice') {
-        const k = choices.findIndex((c) => c.querySelector('input').checked);
-        if (k < 0) return say('Pick an answer first.');
-        typed = q.options[k];
-        right = k === q.answer;
-      } else {
-        typed = input.value.trim();
-        if (!typed) return say('Type an answer first.');
+  // A practice problem answered by a number or words (a choice uses optionView).
+  function typedView(q) {
+    const field = el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: q.kind === 'number' ? 'decimal' : 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` });
+    const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
+    const v = {
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), el('div', { className: 'answer-row' }, field, q.unit && q.kind === 'number' ? el('span', { className: 'unit' }, q.unit) : null)),
+      needs: 'Type an answer first',
+      ready: () => Boolean(field.value.trim()),
+      grade() {
+        const typed = field.value.trim();
+        let right;
         if (q.kind === 'number') {
           const x = Number(typed.replace(/,/g, '').match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
           right = Number.isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(q.answer));
         } else right = q.accept.some((a) => normal(a) === normal(typed));
-      }
-      onResult(right);
-      const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.kind === 'text' ? q.accept[0] : q.options[q.answer];
-      verdict.replaceChildren(
-        el('p', {}, el('span', { className: right ? 'right' : 'wrong' }, right ? 'Right. ' : 'Not quite. '), right ? '' : q.kind === 'choice' && q.why[q.options.indexOf(typed)] ? `${q.why[q.options.indexOf(typed)]} ` : '', right ? '' : `The answer is ${answer}.`),
-      );
-      solution.hidden = false;
-      solution.open = !right;
-      ask.hidden = false;
-      say(verdict.textContent);
-      tell({ block: b.id, type: 'practice', problem: i + 1, q: q.q, typed, right, ...(score ? { score: score.textContent } : {}) });
-    });
-    if (q.kind !== 'choice') input.addEventListener('keydown', (e) => e.key === 'Enter' && check.click());
-    ask.addEventListener('click', () => {
-      $('tutor').open = true;
-      $('tutor-text').value = `About the practice problem "${q.q}": I answered "${typed}". Can you help me find where I went wrong? A hint first, please.`;
-      $('tutor-text').focus();
-    });
-    return el('div', { className: 'question' }, el('p', { className: 'q' }, `${i + 1}. `, rich(q.q)), input, q.unit && q.kind === 'number' ? el('span', { className: 'count' }, ` ${q.unit}`) : null, el('div', { className: 'actions' }, check, hint, ask), hintText, verdict, solution);
+        return { right, said: typed, truth: answer, why: '' };
+      },
+      mark: () => {},
+      reveal: () => {},
+      reset: () => field.select(),
+      lock: () => (field.readOnly = true),
+      focus: () => field.focus(),
+      extras: () => [],
+      onChange: null,
+    };
+    field.addEventListener('input', () => v.onChange?.());
+    return v;
   }
 
-  function practiceBlock(b) {
+  // Runs one question in a cell. hooks: first(result) on the first check, done(state) when it is over ('right',
+  // 'miss' after a second miss or the answer shown, 'shown' for a worked solution); hint and solution for practice;
+  // later: say a miss comes back in Review.
+  function ask(c, v, { first, done, hint = null, solution = null, practice = false, later = false, onHint = () => {} }) {
+    let tries = 0;
+    let hinted = false;
+    let over = false;
+    let last = null;
+    const hintBtn = hint ? btn('Need a hint?', 'quiet') : null;
+    const solBtn = solution ? btn('Show solution', 'quiet') : null;
+    const showBtn = btn('Show answer', 'quiet');
+    // A practice problem can be skipped: it comes back in the review.
+    const skipBtn = practice ? btn('Skip', 'quiet') : null;
+    const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), ' This one comes back in Review.') : null);
+    const gate = () => c.gate(v.ready() ? '' : v.needs);
+    v.onChange = () => !over && gate();
+    const secondaries = () =>
+      c.secondary(!over && hintBtn && !hinted ? hintBtn : null, !over && solBtn && (hinted || tries >= 2) ? solBtn : null, !over && !practice && tries >= 1 ? showBtn : null, !over && !tries ? skipBtn : null);
+    const askAgain = () => {
+      c.primary('Check', check);
+      gate();
+      secondaries();
+    };
+    function finish(state) {
+      over = true;
+      v.lock();
+      secondaries();
+      done(state, last);
+    }
+    function check() {
+      const r = v.grade();
+      last = r;
+      tries += 1;
+      if (tries === 1) first(r);
+      v.mark(r);
+      if (r.right) {
+        c.tell('right', 'Right', r.why, ...v.extras(true));
+        return finish('right');
+      }
+      if (!practice && tries >= 2) {
+        v.reveal();
+        c.tell('notyet', 'Not yet', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
+        return finish('miss');
+      }
+      c.tell('notyet', 'Not yet', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
+      if (practice) {
+        c.primary('Check', check);
+        gate();
+        v.focus();
+      } else {
+        c.primary('Try again', () => {
+          v.reset();
+          c.clear();
+          askAgain();
+          v.focus();
+        });
+      }
+      secondaries();
+    }
+    hintBtn?.addEventListener('click', () => {
+      hinted = true;
+      c.tell('hint', 'Hint', hint);
+      secondaries();
+      onHint();
+    });
+    solBtn?.addEventListener('click', () => {
+      c.tell('hint', 'Worked solution', el('ol', {}, ...solution.map((line) => el('li', {}, rich(line)))), last ? `The answer is ${last.truth}.` : null);
+      if (!tries) first({ right: false, said: null, truth: null });
+      finish('shown');
+    });
+    skipBtn?.addEventListener('click', () => {
+      c.clear();
+      finish('skipped');
+    });
+    showBtn.addEventListener('click', () => {
+      v.reveal();
+      c.tell('notyet', 'The answer', `${last?.truth ?? ''}`, ...v.extras(false));
+      finish('miss');
+    });
+    askAgain();
+  }
+
+  // The view for a quiz question or a practice problem. again: a copy for the review, with the options in a new order.
+  function viewFor(b, q, i, { again = false } = {}) {
+    const name = `${b.id}-${i}${again ? '-again' : ''}`;
+    const offerSeed = `${seed}:${b.id}:${i}${again ? ':again' : ''}`;
+    if (q.kind === 'order') return orderView(q, name, shuffle(q.items, offerSeed));
+    if (q.kind === 'label') return labelView(q, name, offerSeed);
+    if (q.kind === 'number' || q.kind === 'text') return typedView(q);
+    return optionView(q, name, again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
+  }
+
+  // Questions and practice problems, one at a time, with a dot for each.
+  function questionsBlock(b, c, kind) {
+    const list = kind === 'quiz' ? b.questions : b.problems;
     const results = new Map();
-    const score = el('p', { className: 'quiz-score' });
-    const tally = () => (score.textContent = `${[...results.values()].filter(Boolean).length} of ${b.problems.length} right first time`);
-    tally();
-    const items = b.problems.map((q, i) =>
-      practiceItem(b, q, i, {
-        score,
-        onResult: (right) => {
-          if (!results.has(i)) results.set(i, right);
-          noteOutcome(b, i, 'practice', right);
-          tally();
+    if (kind === 'quiz') scores.set(b.id, results);
+    const states = list.map(() => '');
+    const holder = el('div');
+    c.body.append(holder);
+    let k = 0;
+    const tally = () => `${[...results.values()].filter(Boolean).length} of ${list.length} right first time`;
+    const pending = () => list.filter((_, i) => !outcomes.get(`${b.id}:${i}`)?.right && !reviewed.get(`${b.id}:${i}`)).length;
+    c.outcome = () => {
+      const skipped = list.length - results.size;
+      const fixed = list.filter((_, i) => !outcomes.get(`${b.id}:${i}`)?.right && reviewed.get(`${b.id}:${i}`)).length;
+      const waiting = pending();
+      return { text: `${tally()}${skipped ? ` · ${skipped} skipped` : ''}${waiting ? ` · ${waiting} back in Review` : fixed ? ` · ${fixed} fixed in review` : ''}`, state: waiting ? 'miss' : 'ok' };
+    };
+    const more = kind === 'practice' ? btn('More problems like these', 'quiet') : null;
+    const note = el('p', { className: 'small-note' });
+    more?.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], note));
+    function show(j) {
+      k = j;
+      const q = list[j];
+      const v = viewFor(b, q, j);
+      holder.replaceChildren(v.node);
+      chrome.scan(holder);
+      c.clear();
+      c.extra(list.length > 1 ? `${kind === 'quiz' ? 'question' : 'problem'} ${j + 1} of ${list.length}` : '');
+      c.dots(states.map((s, i) => (i === j && !s ? 'n' : s)));
+      c.askText = () => `About the ${kind === 'quiz' ? 'question' : 'practice problem'} "${q.q}"${v.ready() && v.grade ? `: I answered "${v.grade().said}"` : ''}. Can you help me see why? A hint first, please.`;
+      ask(c, v, {
+        practice: kind === 'practice',
+        hint: kind === 'practice' ? q.hint ?? null : null,
+        solution: kind === 'practice' ? q.solution : null,
+        later: true,
+        onHint: () => tell({ block: b.id, type: kind, problem: j + 1, hint: true }),
+        first: (r) => {
+          results.set(j, r.right);
+          noteOutcome(b, j, kind, r.right, r);
+          tell({ block: b.id, type: kind, [kind === 'quiz' ? 'question' : 'problem']: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, score: tally() });
         },
-      }),
-    );
-    const more = button('More problems like these');
-    const note = el('p', { className: 'tutor-note' });
-    more.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${score.textContent}.` }], note));
-    return [score, ...items, el('div', { className: 'actions' }, more), note];
+        done: (state) => {
+          states[j] = state === 'right' && results.get(j) ? 'r' : 'm';
+          c.dots(states);
+          const last = j === list.length - 1;
+          // A skip shows nothing to read, so it moves straight on.
+          if (state === 'skipped') return last ? c.next() : show(j + 1);
+          c.secondary(last ? more : null);
+          c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
+          drawLine(c.step);
+        },
+      });
+      if (j > 0) v.focus();
+    }
+    c.body.append(note);
+    show(0);
   }
 
   const ctx = () => ({ say, tell, chrome, brief, post, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
-  const algorithmView = (b) => algorithmBlock(b, ctx());
-  function rigView(b) {
+  const algorithmView = (b, c) => c.body.append(...algorithmBlock(b, ctx()));
+  function rigView(b, c) {
     const r = rigBlock(b, ctx());
     rigs.set(b.id, r);
-    return r.nodes;
+    c.body.append(...r.nodes);
   }
-  const footageView = (b) => footageBlock(b, ctx());
-  const askTutor = (text) => {
-    $('tutor').hidden = false;
-    $('tutor').open = true;
-    $('tutor-text').value = text;
-    $('tutor-text').focus();
-  };
-  const codeView = (b) =>
+  const footageView = (b, c) => c.body.append(...footageBlock(b, ctx()));
+  const codeView = (b, c) =>
     codeBlock(b, {
       ...ctx(),
+      c,
       rich,
-      askTutor,
+      icon,
+      ready: pythonReady,
+      next: NEXT,
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
-      run: (code) => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}))(code),
-      record: (right) => noteOutcome(b, 0, 'code', right),
+      run: (code) => python()(code),
+      record: (right, detail) => noteOutcome(b, 0, 'code', right, detail),
     });
+  const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
 
-  const noteBlock = (b) => [el('p', { className: 'note' }, rich(b.text))];
-
-  const BLOCKS = { diagram: diagramBlock, steps: stepsBlock, cycle: cycleBlock, compare: compareBlock, flashcards: flashcardsBlock, quiz: quizBlock, practice: practiceBlock, algorithm: algorithmView, rig: rigView, footage: footageView, note: noteBlock, code: codeView };
-  const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
+  const BLOCKS = {
+    diagram: diagramBlock,
+    steps: stepsBlock,
+    cycle: cycleBlock,
+    compare: compareBlock,
+    flashcards: flashcardsBlock,
+    quiz: (b, c) => questionsBlock(b, c, 'quiz'),
+    practice: (b, c) => questionsBlock(b, c, 'practice'),
+    algorithm: algorithmView,
+    rig: rigView,
+    footage: footageView,
+    note: noteBlock,
+    code: codeView,
+  };
 
   // A source as a link, opened through the host where it can.
-  function sourceLink(s) {
-    const a = el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title);
+  function sourceLink(s, text = s.title) {
+    const a = el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, text);
     a.addEventListener('click', (e) => {
       if (!host?.openLink) return;
       e.preventDefault();
@@ -542,175 +817,309 @@ export function start({ font }) {
     });
     return a;
   }
-  const cites = (ids) => el('p', { className: 'cites' }, 'Sources: ', ...ids.flatMap((id, k) => [k ? ', ' : '', el('a', { href: `#source-${id}` }, `[${id}]`)]));
+  const sourceOf = (id) => brief.sources.find((s) => s.id === id);
+  // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
+  const margins = (ids) => ids.map((id) => sourceOf(id) && el('aside', { className: 'sn src' }, el('span', { className: 'n' }, String(id)), sourceLink(sourceOf(id))));
+  const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
-  // ---- Step by step --------------------------------------------------------------------------------------------
-  // A stepped lesson (the default) shows one block at a time, with one clear way on. After the last block, the
-  // questions and problems missed or skipped come back for a second try (retrieval after a gap is what makes them
-  // stick), then a recap: the scores, and a box to explain the topic in your own words for the tutor to check.
-
-  let paced = true;
-  let steps = []; // { section, kind: 'block' | 'review' | 'recap', title }
-  let at = 0;
-  let review = null; // the review's items, made the first time it is reached: null, or [] when nothing was missed
-  const reviewed = new Map(); // "block:index" -> right in the review
-
-  const stepLabel = (text) => ($('step-next').querySelector('.label-text').textContent = text);
-  const blockSteps = () => steps.filter((s) => s.kind === 'block').length;
-
-  function setUpSteps() {
-    const sections = [...$('blocks').children];
-    steps = sections.map((section, k) => ({ section, kind: 'block', title: lesson.blocks[k].title ?? DEFAULT_TITLE[lesson.blocks[k].type] ?? '' }));
-    const reviewSection = el('section', { className: 'block block-review', id: 'step-review' });
-    const recapSection = el('section', { className: 'block block-recap recap', id: 'step-recap' });
-    reviewSection.setAttribute('aria-labelledby', 'step-review-title');
-    recapSection.setAttribute('aria-labelledby', 'step-recap-title');
-    $('blocks').append(reviewSection, recapSection);
-    steps.push({ section: reviewSection, kind: 'review', title: 'Review' }, { section: recapSection, kind: 'recap', title: 'Recap' });
-    $('step-dots').replaceChildren(...steps.filter((s) => s.kind === 'block').map(() => el('li')));
-    at = 0;
-    paced = (lesson.pace ?? 'steps') === 'steps';
-    showPace();
+  // What a block's line is called: its title, else its kind's, else the start of its text.
+  function titleOf(b) {
+    if (b.title) return b.title;
+    if (DEFAULT_TITLE[b.type]) return DEFAULT_TITLE[b.type];
+    const text = String(b.text ?? b.alt ?? b.type).replace(/`/g, '');
+    const first = text.split(/(?<=[.!?])\s|:\s/)[0].replace(/[.:;,]$/, '');
+    return first.length > 48 ? `${first.slice(0, 46).trimEnd()}…` : first;
   }
 
-  function showPace() {
-    $('stepnav').hidden = false;
-    $('step-mode').querySelector('.label-text').textContent = paced ? 'Show the whole lesson' : 'Go step by step';
-    $('stepper').hidden = !paced;
-    $('step-back').hidden = $('step-next').hidden = !paced;
-    if (paced) return go(at, { quiet: true });
-    for (const s of steps) s.section.hidden = s.kind !== 'block';
-    window.dispatchEvent(new Event('resize'));
+  function blockStep(b, k) {
+    const verb = b.type === 'code' ? CODE_VERB[b.task] : !b.title && (b.type === 'quiz' || b.type === 'practice') ? DEFAULT_TITLE[b.type] : VERB[b.type];
+    const step = makeStep({ kind: 'block', id: b.id, title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
+    step.block = b;
+    step.build = () => {
+      const c = step.c;
+      // An h2 only for a title the lesson gave, or a kind whose default title names it; quiz and practice say what
+      // they are in the eyebrow.
+      const heading = b.title ?? (b.type === 'quiz' || b.type === 'practice' || b.type === 'code' ? null : DEFAULT_TITLE[b.type] || null);
+      if (heading) {
+        const h2 = el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(heading));
+        h2.dataset.sketch = 'underline';
+        c.body.append(h2);
+      } else c.step.row.setAttribute('aria-labelledby', `${b.id}-kind`);
+      if (b.sources) c.body.append(...margins(b.sources).filter(Boolean));
+      if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
+      c.primary('Continue');
+      BLOCKS[b.type](b, c);
+      if (b.sources) c.body.append(cites(b.sources));
+    };
+    return step;
   }
 
-  // The missed and skipped questions and problems, asked again. Each is drawn afresh (as a copy of its block with
-  // its own id, so its inputs do not share names with the first go). Returns whether there was anything to review.
-  function buildReview(section) {
+  // ---- The page grows ----------------------------------------------------------------------------------------------
+  // advance() folds the open step to its line and opens the next. After the last block, the questions and problems
+  // missed or skipped come back one per cell (retrieval after a gap is what makes them stick), then the recap.
+
+  const blockSteps = () => steps.filter((s) => s.kind === 'block');
+  const missedItems = () => {
     const items = [];
-    const again = (b, i) => {
-      const o = outcomes.get(`${b.id}:${i}`);
-      return !o || !o.right;
-    };
-    const mark = (b, i, kind) => (right) => {
-      reviewed.set(`${b.id}:${i}`, right);
-      tell({ type: 'review', block: b.id, item: i + 1, kind, right });
-    };
     for (const b of lesson.blocks) {
-      const copy = { ...b, id: `${b.id}-again` };
-      if (b.type === 'quiz') {
-        b.questions.forEach((q, i) => {
-          if (again(b, i)) items.push(QUESTIONS[q.kind](copy, q, i, mark(b, i, 'quiz'), (qq, detail) => askTutor(`About the question "${qq.q}": ${detail} Can you help me see why? A hint first, please.`)));
-        });
-      }
-      if (b.type === 'practice') {
-        b.problems.forEach((q, i) => {
-          if (again(b, i)) items.push(practiceItem(copy, q, i, { onResult: mark(b, i, 'practice') }));
-        });
-      }
+      const list = b.type === 'quiz' ? b.questions : b.type === 'practice' ? b.problems : [];
+      list.forEach((q, i) => {
+        const o = outcomes.get(`${b.id}:${i}`);
+        if (!o || !o.right) items.push({ b, q, i, kind: b.type, o });
+      });
     }
-    if (!items.length) return false;
-    section.replaceChildren(
-      el('h2', { id: 'step-review-title', tabIndex: -1 }, 'Review'),
-      el('p', { className: 'count' }, `${items.length === 1 ? 'One you missed or skipped' : `${items.length} you missed or skipped`}. Try again from memory before you look back: coming back to them after a gap is what makes them stick.`),
-      ...items,
-    );
-    chrome.scan(section);
-    return true;
-  }
+    return items;
+  };
 
-  function buildRecap(section) {
-    const count = (kind) => {
-      const total = kind === 'quiz' ? lesson.blocks.filter((b) => b.type === 'quiz').reduce((n, b) => n + b.questions.length, 0)
-        : kind === 'practice' ? lesson.blocks.filter((b) => b.type === 'practice').reduce((n, b) => n + b.problems.length, 0)
-        : lesson.blocks.filter((b) => b.type === 'code' && b.task !== 'run').length;
-      const met = [...outcomes.values()].filter((o) => o.kind === kind);
-      return { total, answered: met.length, right: met.filter((o) => o.right).length };
+  function reviewStep(item, n, of) {
+    const { b, q, i, kind, o } = item;
+    const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)} · ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}`, verb: 'Review', mark: 'redo', acts: true });
+    step.build = () => {
+      const c = step.c;
+      c.extra(`${n} of ${of}`);
+      c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
+      c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.said ? ['Earlier you answered ', el('code', {}, o.said), '. Try it fresh:'] : ['You skipped this one earlier. Try it now:'])));
+      const v = viewFor(b, q, i, { again: true });
+      c.body.append(v.node);
+      c.setOutcome('not tried', 'miss');
+      c.askText = () => `About the ${kind === 'quiz' ? 'question' : 'practice problem'} "${q.q}", in the review: can you help me see it? A hint first, please.`;
+      ask(c, v, {
+        practice: kind === 'practice',
+        hint: kind === 'practice' ? q.hint ?? null : null,
+        solution: kind === 'practice' ? q.solution : null,
+        first: (r) => {
+          reviewed.set(`${b.id}:${i}`, r.right);
+          tell({ type: 'review', block: b.id, item: i + 1, kind, right: r.right });
+        },
+        done: (state) => {
+          const right = reviewed.get(`${b.id}:${i}`);
+          c.setOutcome(right ? 'right this time' : state === 'shown' ? 'solution seen' : state === 'skipped' ? 'skipped' : 'not yet', right ? 'ok' : 'miss');
+          c.primary('Continue');
+          if (state === 'skipped') c.next();
+          const original = steps.find((s) => s.block === b);
+          if (original) drawLine(original);
+        },
+      });
     };
-    const LABEL = { quiz: 'Questions', practice: 'Practice problems', code: 'Code exercises' };
-    const lines = Object.keys(LABEL)
-      .map((kind) => [kind, count(kind)])
-      .filter(([, c]) => c.total)
-      .map(([kind, c]) => el('li', {}, `${LABEL[kind]}: ${c.right} of ${c.total} right first time${c.answered < c.total ? ` (${c.total - c.answered} skipped)` : ''}`));
-    if (reviewed.size) lines.push(el('li', {}, `In the review: ${[...reviewed.values()].filter(Boolean).length} of ${reviewed.size} right`));
-    const words = el('textarea', { id: 'explain-text', rows: 4, ariaLabel: 'Your explanation' });
-    const note = el('p', { className: 'tutor-note' });
-    const send = button('Check my explanation');
-    send.addEventListener('click', () => {
-      const text = words.value.trim();
-      if (!text) return noteOn(note, 'Write a few sentences first: it is fine if they are rough.');
-      post(
-        [
-          { type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` },
-          { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
-        ],
-        note,
-      );
-    });
-    const more = button('More practice');
-    more.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${lesson.topic} (use the practice tool), aimed at what I got wrong. My results: ${lines.map((l) => l.textContent).join('; ') || 'none yet'}.` }], note));
-    const restart = button('Go through it again');
-    restart.addEventListener('click', () => go(0));
-    section.replaceChildren(
-      el('h2', { id: 'step-recap-title', tabIndex: -1 }, 'Recap'),
-      lines.length ? el('ul', {}, ...lines) : el('p', {}, 'Nothing was marked this time: the questions and exercises are there whenever you want them.'),
-      el('div', { className: 'explain' },
-        el('label', { htmlFor: 'explain-text' }, `Explain ${lesson.topic} in your own words, as if to a friend. Writing it out shows you what you really understood.`),
-        words,
-        el('div', { className: 'actions' }, send, more, restart),
-        note,
-      ),
-    );
-    chrome.scan(section);
+    return step;
   }
 
-  function go(k, { quiet = false } = {}) {
-    if (!steps.length) return;
-    k = Math.max(0, Math.min(steps.length - 1, k));
-    const forward = k >= at;
-    if (steps[k].kind === 'review') {
-      if (review === null) review = buildReview(steps[k].section) ? [true] : [];
-      if (!review.length) k = forward ? k + 1 : k - 1;
+  function recapStep() {
+    const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', verb: 'Recap', mark: 'flag', acts: true });
+    step.build = () => {
+      const c = step.c;
+      const met = [...outcomes.values()];
+      const right = met.filter((o) => o.right).length;
+      const fixed = [...reviewed.values()].filter(Boolean).length;
+      const h2 = el('h2', { id: 'recap-title', tabIndex: -1 }, 'You worked through it');
+      h2.dataset.sketch = 'underline';
+      const marked = met.length || reviewed.size;
+      c.body.append(
+        h2,
+        marked
+          ? el('p', { className: 'tally' }, el('span', {}, el('b', {}, String(blockSteps().length)), 'steps'), el('span', {}, el('b', {}, String(right)), 'right first time'), reviewed.size ? el('span', {}, el('b', {}, String(fixed)), 'fixed in review') : null)
+          : el('p', {}, 'Nothing was marked this time: the questions and exercises are there whenever you want them.'),
+      );
+      const words = el('textarea', { id: 'explain-text', rows: 4 });
+      c.body.append(
+        el('p', { className: 'prompt' }, 'In your own words: what are the main ideas of this lesson? Explain them as if to a friend.'),
+        el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'Two or three sentences is plenty'),
+        words,
+        el('p', { className: 'small-note' }, 'The tutor in your chat will read it and reply.'),
+      );
+      const note = el('p', { className: 'small-note', ariaLive: 'polite' });
+      c.body.append(
+        note,
+        el(
+          'details',
+          { className: 'srcs' },
+          el('summary', {}, `Built from ${brief.sources.length} sources`),
+          el(
+            'ol',
+            { id: 'sources' },
+            ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, s.note) : null)),
+          ),
+        ),
+      );
+      const results = () => {
+        const count = (kind) => met.filter((o) => o.kind === kind);
+        return ['quiz', 'practice', 'code']
+          .map((kind) => [kind, count(kind)])
+          .filter(([, list]) => list.length)
+          .map(([kind, list]) => `${{ quiz: 'questions', practice: 'practice problems', code: 'code exercises' }[kind]}: ${list.filter((o) => o.right).length} of ${list.length} right first time`)
+          .concat(reviewed.size ? [`in the review: ${fixed} of ${reviewed.size} right`] : [])
+          .join('; ');
+      };
+      const more = btn('More practice', 'quiet');
+      more.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${lesson.topic} (use the practice tool), aimed at what I got wrong. My results: ${results() || 'none yet'}.` }], note));
+      const again = btn('Start over', 'quiet');
+      again.addEventListener('click', () => open(input));
+      c.secondary(again, more);
+      const gate = () => c.gate(words.value.trim() ? '' : 'Write a few sentences first');
+      words.addEventListener('input', gate);
+      c.primary('Send to tutor', () =>
+        post(
+          [
+            { type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${words.value.trim()}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` },
+            { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
+          ],
+          note,
+        ),
+      );
+      gate();
+      c.setOutcome(results() || 'done');
+    };
+    return step;
+  }
+
+  function advance(step) {
+    if (!paced || steps.indexOf(step) !== at) return;
+    const last = blockSteps().at(-1);
+    if (step === last && !reviewAdded) {
+      reviewAdded = true;
+      const items = missedItems();
+      for (const [n, item] of items.entries()) addStep(reviewStep(item, n + 1, items.length));
+      addStep(recapStep());
     }
-    if (steps[k].kind === 'recap') buildRecap(steps[k].section);
+    if (at + 1 < steps.length) go(at + 1);
+  }
+
+  function addStep(step) {
+    steps.push(step);
+    $('steps').append(step.row);
+  }
+
+  function build(step) {
+    if (step.built) return;
+    step.built = true;
+    step.build();
+    chrome.scan(step.row);
+    drawLine(step);
+  }
+
+  // Marks every step done, open or waiting; lays out the trail (the fold, the joined lines) and the head.
+  function go(k, { quiet = false } = {}) {
     at = k;
-    steps.forEach((s, j) => (s.section.hidden = j !== k));
     const step = steps[k];
-    const n = blockSteps();
-    const last = steps.findLastIndex((s) => s.kind === 'block');
-    const missed = lesson.blocks.some((b) =>
-      b.type === 'quiz' ? b.questions.some((_, i) => !outcomes.get(`${b.id}:${i}`)?.right) : b.type === 'practice' ? b.problems.some((_, i) => !outcomes.get(`${b.id}:${i}`)?.right) : false,
-    );
-    $('step-count').textContent = step.kind === 'block' ? `Step ${k + 1} of ${n}${step.title ? ` · ${step.title}` : ''}` : step.kind === 'review' ? 'Review' : 'Recap';
-    [...$('step-dots').children].forEach((dot, j) => {
-      dot.classList.toggle('done', j < k);
-      if (j === k) dot.setAttribute('aria-current', 'step');
-      else dot.removeAttribute('aria-current');
+    build(step);
+    steps.forEach((s, j) => {
+      s.row.dataset.state = j < k ? 'done' : j === k ? 'now' : 'future';
+      if (j < k) drawLine(s);
+      else {
+        s.row.classList.remove('open');
+        s.line.setAttribute('aria-expanded', 'false');
+      }
     });
-    $('step-back').disabled = k === 0;
-    $('step-next').hidden = step.kind === 'recap';
-    stepLabel(k === last ? (missed && review === null ? 'Review what you missed' : 'Finish') : step.kind === 'review' ? 'Finish' : 'Next');
+    layout();
+    // The tutor box stays with the step it was opened from only while that step is open.
+    const box = $('tutor');
+    if (box.closest('.step') && box.closest('.step') !== step.row) {
+      box.open = false;
+      box.hidden = true;
+      $('nb').append(box);
+    }
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
-      if ($('stepper').getBoundingClientRect().top < 0) $('stepper').scrollIntoView({ block: 'start' });
-      (step.section.querySelector('h2') ?? step.section).focus?.({ preventScroll: true });
-      say($('step-count').textContent);
-      tell({ type: 'step', step: step.kind === 'block' ? `${k + 1} of ${n}` : step.kind, block: step.kind === 'block' ? lesson.blocks[k].id : null });
+      const r = step.row.getBoundingClientRect();
+      if (r.top < 0 || r.top > innerHeight - 120) step.row.scrollIntoView({ block: 'start' });
+      (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
+      say($('count').textContent + (step.title ? `, ${step.title}` : ''));
+      tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
     }
   }
 
-  $('step-next').addEventListener('click', () => go(at + 1));
-  $('step-back').addEventListener('click', () => go(at - 1));
-  $('step-mode').addEventListener('click', () => {
-    paced = !paced;
-    showPace();
+  function stepName() {
+    const step = steps[at];
+    if (!step) return null;
+    const n = blockSteps().length;
+    if (step.kind === 'block') return `${blockSteps().indexOf(step) + 1} of ${n}`;
+    if (step.kind === 'review') {
+      const reviews = steps.filter((s) => s.kind === 'review');
+      return `review ${reviews.indexOf(step) + 1} of ${reviews.length}`;
+    }
+    return 'recap';
+  }
+
+  function layout() {
+    const done = steps.filter((s) => s.row.dataset.state === 'done');
+    done.forEach((s, i) => {
+      s.row.classList.toggle('top', i === 0);
+      s.row.classList.toggle('bot', i === done.length - 1);
+      s.row.classList.toggle('folded', i < done.length - 1);
+    });
+    const nb = $('nb');
+    nb.classList.toggle('has-fold', paced && done.length > 0);
+    if (!done.length) nb.classList.remove('unfolded');
+    const folded = done.slice(0, -1);
+    const foldedBlocks = folded.filter((s) => s.kind === 'block').length;
+    // Missed so far (not the ones still ahead), and not yet redone in the review.
+    const waiting = [...outcomes.entries()].filter(([key, o]) => !o.right && o.kind !== 'code' && !reviewed.has(key)).length;
+    $('fold-num').textContent = foldedBlocks ? (foldedBlocks === 1 ? '1' : `1–${foldedBlocks}`) : '';
+    $('fold-line').replaceChildren(
+      el('span', { className: 'mk' }, icon('pile')),
+      el('span', { className: 't' }, el('span', { className: 'lesson-in' }, lesson.topic), el('span', { className: 'sr-only' }, folded.length ? `, ${folded.length} earlier ${folded.length === 1 ? 'step' : 'steps'}, folded.` : ', the lesson’s title, folded.')),
+      el('span', { className: 'o' }, el('span', { className: 'marks', ariaHidden: 'true' }, ...folded.map((s) => el('i', { className: s.state === 'miss' ? 'miss' : 'ok' }, icon(s.state === 'miss' ? 'dot' : 'check')))), waiting && reviewAdded === false ? `${waiting} back in Review` : ''),
+      icon('chev', 'chev'),
+    );
+    // Where you are: in the head when wide, in the cell's header when narrow.
+    const step = steps[at];
+    const name = stepName();
+    $('count').textContent = step.kind === 'block' ? `Step ${name}${waiting && step.kind === 'block' ? ` · ${waiting} to review` : ''}` : step.kind === 'review' ? name.replace(/^r/, 'R') : 'Done';
+    step.c.where(step.kind === 'block' ? name : '');
+    // What comes next (wide): the next step's name, and how many more.
+    const after = steps.slice(at + 1);
+    const nextBlock = after[0];
+    $('next').hidden = !paced || (!nextBlock && step.kind === 'recap');
+    if (!$('next').hidden) {
+      const rest = nextBlock ? after.length - 1 : 0;
+      const title = nextBlock?.title ?? (reviewAdded ? 'Recap' : missedItems().length ? 'Review' : 'Recap');
+      $('next-num').textContent = nextBlock?.kind === 'block' ? String(blockSteps().indexOf(nextBlock) + 1) : '';
+      $('next-text').replaceChildren('Next: ', el('b', {}, title), rest > 0 ? ` · then ${rest} more` : '');
+      if (step === blockSteps().at(-1) && !reviewAdded) $('next-text').replaceChildren('Next: ', el('b', {}, missedItems().length ? 'Review what you missed' : 'Recap'));
+    }
+  }
+
+  $('fold-line').addEventListener('click', () => {
+    const open = !$('nb').classList.contains('unfolded');
+    $('nb').classList.toggle('unfolded', open);
+    $('fold-line').setAttribute('aria-expanded', String(open));
   });
 
-  // ---- Showing a lesson -----------------------------------------------------------------------------------------
+  // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || !lesson) return;
+    const t = e.target;
+    const cell = t.closest?.('.cell') ?? steps[at]?.cell;
+    if (!cell || cell.closest('.step')?.dataset.state === 'done') return;
+    if (e.key === 'Enter') {
+      if (e.altKey || e.shiftKey) return;
+      if (t.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return;
+      if (/^(BUTTON|A|SUMMARY|SELECT)$/.test(t.tagName)) return;
+      if (t.closest?.('.tutor')) return;
+      const go = cell.querySelector('[data-primary]');
+      if (!go || go.offsetParent === null) return;
+      e.preventDefault();
+      go.click();
+      return;
+    }
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.type === 'radio' && e.key.length === 1)) {
+      const k = LETTERS.indexOf(e.key.toUpperCase());
+      if (k < 0) return;
+      const radios = [...cell.querySelectorAll('.opt input[type="radio"]:not(:disabled)')];
+      if (!radios[k]) return;
+      e.preventDefault();
+      radios[k].checked = true;
+      radios[k].focus();
+      radios[k].dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+
+  // ---- Showing a lesson --------------------------------------------------------------------------------------------
 
   function clear() {
-    for (const old of $('blocks').querySelectorAll('[data-sketch]')) chrome.remove(old);
-    $('blocks').replaceChildren();
-    $('sources').replaceChildren();
+    for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
+    $('nb').append($('tutor'));
+    $('steps').replaceChildren();
     $('safety').replaceChildren();
     rigs.clear();
     lesson = null;
@@ -718,11 +1127,14 @@ export function start({ font }) {
     focus = null;
     scores.clear();
     outcomes.clear();
+    reviewed.clear();
     diagrams.clear();
     steps = [];
-    review = null;
-    reviewed.clear();
-    $('stepper').hidden = $('stepnav').hidden = true;
+    at = -1;
+    reviewAdded = false;
+    $('nb').classList.remove('has-fold', 'unfolded');
+    $('next').hidden = true;
+    $('count').textContent = '';
   }
 
   const showMessage = (text) => {
@@ -730,7 +1142,7 @@ export function start({ font }) {
     $('msg').textContent = text;
     $('msg').hidden = false;
     $('tutor').hidden = true;
-    $('title').textContent = 'Lesson';
+    $('title').textContent = $('head-title').textContent = 'Lesson';
     $('goal').textContent = $('meta').textContent = '';
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
@@ -738,51 +1150,57 @@ export function start({ font }) {
   };
 
   const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-  function open(input) {
-    if (!isTable(input) || !isTable(input.brief) || !Array.isArray(input.brief.sources)) return showMessage('This page needs a lesson and the research it was built from.');
-    const problems = checkLesson(input.lesson, { brief: input.brief });
+  function open(given) {
+    if (!isTable(given) || !isTable(given.brief) || !Array.isArray(given.brief.sources)) return showMessage('This page needs a lesson and the research it was built from.');
+    const problems = checkLesson(given.lesson, { brief: given.brief });
     if (problems.length) return showMessage(`This lesson cannot be shown: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}.`);
     clear();
-    ({ lesson, brief } = input);
+    input = given;
+    ({ lesson, brief } = given);
     seed = lesson.topic;
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
-    $('title').textContent = lesson.topic;
+    $('title').textContent = $('head-title').textContent = lesson.topic;
     document.title = lesson.topic;
     $('goal').textContent = lesson.goal;
     $('meta').replaceChildren(
       lesson.level ? el('span', { className: 'level' }, `${lesson.level} · `) : '',
-      `Built by the AI in your chat from ${brief.sources.length} sources it researched (listed at the end). The algorithm runs and the footage tracking are computed; the rest is written, so ask the tutor if something looks wrong.`,
+      `${lesson.blocks.length} steps · built by the AI in your chat from ${brief.sources.length} sources it researched (listed at the end). The algorithm runs and the footage tracking are computed; the rest is written, so ask the tutor if something looks wrong.`,
     );
     if (brief.safety.length) {
       $('safety').replaceChildren(el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text, ' ', el('span', { className: 'cites' }, x.sources.map((id) => `[${id}]`).join(' '))))));
     }
-    $('blocks').replaceChildren(
-      ...lesson.blocks.map((b) => {
-        const heading = b.title ?? DEFAULT_TITLE[b.type];
-        const id = `block-${b.id}`;
-        const section = el('section', { className: `block block-${b.type}`, id }, heading ? el('h2', { id: `${id}-title`, tabIndex: -1 }, heading) : null, ...BLOCKS[b.type](b), b.sources ? cites(b.sources) : null);
-        if (heading) section.setAttribute('aria-labelledby', `${id}-title`);
-        else section.setAttribute('aria-label', b.type);
-        return section;
-      }),
-    );
-    $('sources').replaceChildren(
-      el('h2', {}, 'Sources'),
-      el('ol', {}, ...brief.sources.map((s) => {
-        const li = el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'count' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), el('br'), el('span', { className: 'meta' }, s.note));
-        return li;
-      })),
-    );
-    setUpSteps();
-    chrome.scan($('blocks'));
-    chrome.scan($('safety'));
+    // Python loads while the student reads, so it is ready by the first code step.
+    pythonReady = lesson.blocks.some((b) => b.type === 'code') ? python()('').then(() => true) : null;
+    pythonReady?.catch(() => {});
+    paced = (lesson.pace ?? 'steps') === 'steps';
+    lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
+    if (paced) go(0, { quiet: true });
+    else {
+      for (const s of steps) {
+        build(s);
+        s.row.dataset.state = 'now';
+        s.c.where('');
+      }
+      $('count').textContent = `${steps.length} steps`;
+      $('tutor').hidden = false;
+    }
     $('msg').hidden = true;
-    $('tutor').hidden = false;
     document.documentElement.dataset.ready = 'true';
     tellHost();
   }
 
-  // ---- Talking to the chat --------------------------------------------------------------------------------------
+  // ---- Talking to the chat -----------------------------------------------------------------------------------------
+
+  // Opens the tutor box inside the step's cell, ready to write in.
+  function askTutor(text, step = steps[at]) {
+    const box = $('tutor');
+    if (step?.cell && box.parentElement !== step.cell) step.cell.append(box);
+    box.hidden = false;
+    box.open = true;
+    $('tutor-text').value = text;
+    $('tutor-text').focus();
+    $('tutor-text').setSelectionRange(text.length, text.length);
+  }
 
   function snapshot() {
     return {
@@ -790,7 +1208,7 @@ export function start({ font }) {
       blocks: lesson.blocks.map((b) => `${b.type} "${b.id}"`),
       now: focus,
       quizzes: Object.fromEntries([...scores].map(([id, r]) => [id, { answered: r.size, rightFirstTime: [...r.values()].filter(Boolean).length }])),
-      step: !paced ? 'whole lesson on one page' : steps[at] ? (steps[at].kind === 'block' ? `${at + 1} of ${blockSteps()}` : steps[at].kind) : null,
+      step: !paced ? 'whole lesson on one page' : stepName(),
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
     };
   }
@@ -822,8 +1240,10 @@ export function start({ font }) {
     const offerCopy = (why) => {
       $('copy-text').value = content.map((c) => c.text).join('\n\n');
       $('copy').hidden = false;
-      $('tutor').hidden = false;
-      $('tutor').open = true;
+      const box = $('tutor');
+      if (note?.closest('.cell') && box.parentElement !== note.closest('.cell')) note.closest('.cell').append(box);
+      box.hidden = false;
+      box.open = true;
       noteOn(note, `${why} Copy the text in the tutor box into the chat instead.`);
       $('copy-text').focus();
       $('copy-text').select();
@@ -867,7 +1287,7 @@ export function start({ font }) {
     if (sent && $('tutor-text').value.trim() === words) $('tutor-text').value = '';
   });
 
-  // ---- Where the lesson comes from ------------------------------------------------------------------------------
+  // ---- Where the lesson comes from ---------------------------------------------------------------------------------
 
   let queue = loadFont(font);
   const later = (fn) => {
@@ -889,12 +1309,16 @@ export function start({ font }) {
       later(() => showMessage(`The tool call failed${why ? `: ${why}` : '.'}`));
     });
     app.addEventListener('toolcancelled', (p) => later(() => showMessage(`The tool call was cancelled${p?.reason ? ` (${p.reason})` : ''}, so there is no lesson to show.`)));
+    app.addEventListener('hostcontextchanged', takeHostTheme);
     app.onteardown = () => {
       clear();
       return {};
     };
     app.connect().then(
-      () => tellHost(),
+      () => {
+        takeHostTheme(app.getHostContext());
+        tellHost();
+      },
       (err) => showMessage(`No MCP Apps host answered (${err.message}). Open the lesson file from the teach result instead.`),
     );
   }
