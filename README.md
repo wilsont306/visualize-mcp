@@ -6,6 +6,16 @@ An MCP server that teaches anything: a skill like a balisong Y2K rollover, an al
 
 ## Install
 
+### Add by URL, nothing to install
+
+A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude (on the web, on a phone or in Claude Desktop), open Settings → Connectors → Add custom connector and paste that address. In Claude Code:
+
+```bash
+claude mcp add --transport http learn https://learn-mcp.wilstang306.workers.dev/mcp
+```
+
+It has no sign-in and keeps only the research briefs the model saves, for 30 days (see [Host it](#host-it-add-by-url-nothing-to-install)). The project's website is at https://visualize-mcp.wilstang306.workers.dev.
+
 ### Claude Desktop, one click
 
 Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilsont306/visualize-mcp/releases/latest) and double-click it, or drag it onto the Claude Desktop window. No config file to edit.

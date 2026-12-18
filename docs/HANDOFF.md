@@ -49,13 +49,13 @@ Gotchas found along the way:
 
 | What | State |
 |---|---|
-| `main` | Everything above (pull requests #1 to #6 merged) |
-| npm | **0.2.0**, published before hosting, step mode, Python, the label fix and the server instructions. `npx visualize-mcp` gives that older version |
-| GitHub release | Only **v0.1.0** (the old physics version). The README's one-click `.mcpb` link gives the old version |
-| Hosted (Cloudflare) | **Not deployed.** `wrangler.toml` still has `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`. The owner's first try on Windows failed on a broken npx cache; wrangler is now a pinned dev dependency, so run `npm install`, then `npx wrangler login`, then `npx wrangler kv namespace create LEARN_KV`, then put the id in `wrangler.toml`, then `npm run deploy:worker`. Whether this worked hasn't been confirmed |
-| Website | Built in `site/`, not deployed. When a hosted URL exists, set `HOSTED_MCP_URL` in `site/main.js` |
+| `main` | Everything above (pull requests #1 to #9 merged): the five design options, the notebook page, and version 0.3.0 |
+| npm | **0.2.0**. 0.3.0 is ready on `main` but not published: the owner runs `npm publish` from a clone of `main`, with their npm login. Until then `npx visualize-mcp` gives the older version |
+| GitHub release | **v0.3.0**, with `visualize-mcp.mcpb` attached, so the README's one-click link gives the current version |
+| Hosted (Cloudflare) | **Live** at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
+| Website | **Live** at `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`, static files). Redeploy with `npm run deploy:site` from a machine logged in with `npx wrangler login`. The first deploy was made from a cloud session whose proxy cannot pass Cloudflare's asset upload, so it went up as a Worker with the files inside its script; the next `npm run deploy:site` replaces it with the normal static-files Worker |
 
-**To ship what's on `main`:** bump `package.json` to 0.3.0, run `npm publish` (the owner does this, with their npm login), then run `npm run bundle` and create a GitHub release `v0.3.0` with `visualize-mcp.mcpb` attached. On Windows PowerShell 5, run each command separately (`&&` doesn't work there).
+Both Workers were deployed with an API token from the "Edit Cloudflare Workers" template plus Cloudflare Pages edit. `wrangler` 4.176 turns `wrangler pages ...` commands into Worker deploys, so use `npm run deploy:site` for the website, not `wrangler pages`. On Windows PowerShell 5, run each command separately (`&&` doesn't work there).
 
 ## Not verified yet
 
@@ -68,7 +68,7 @@ Gotchas found along the way:
 
 ## Lesson page design
 
-The owner chose the **living notebook** from five options (all in `docs/design/`; `docs/design/README.md` compares them, and `docs/design/variants/notebook/design.md` is the chosen one's notes). It is built into `src/page/` on the branch `claude/notebook-page`:
+The owner chose the **living notebook** from five options (all in `docs/design/`; `docs/design/README.md` compares them, and `docs/design/variants/notebook/design.md` is the chosen one's notes). It is built into `src/page/` (pull request #8, merged):
 
 - **A page that grows.** Each block is a step in its own cell. A finished step folds to one line that keeps how it went, and it can be opened again. In a chat (narrow), the older lines fold under the title. In a browser tab (880 px and up), every line stays and sources sit in the margin.
 - **One action at a time.** The open cell has one filled button, and Enter presses it. Check and Run stay off until there is a guess.
@@ -85,12 +85,11 @@ Not done yet: line numbers in code, review variants of code exercises (the schem
 
 ## Suggested next steps, in order
 
-1. Merge the design options (pull request #7) and the notebook page (branch `claude/notebook-page`).
-2. Ship 0.3.0: npm publish, then the `.mcpb` release.
-3. Deploy the Worker. Then set the URL in the website and README, and deploy `site/` (GitHub Pages or Cloudflare Pages).
-4. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
-5. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
-6. Ideas borrowed from similar tools (see the research below):
+1. Done: the design options (#7) and the notebook page (#8) are merged.
+2. Publish 0.3.0 to npm (the owner, with their npm login). The GitHub release, the hosted server and the website are done.
+3. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
+4. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
+5. Ideas borrowed from similar tools (see the research below):
    - spaced repetition across sessions, as in Memora;
    - hints chosen from the student's actual wrong answer;
    - per-body-part scores and "jump to my weakest moment" for footage.

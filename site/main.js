@@ -2,7 +2,7 @@
 
 // The public hosted server's address, ending in /mcp. Empty until one exists: the Hosted tab then shows a
 // placeholder marked "Coming soon". Fill it in, e.g. 'https://learn-mcp.example.workers.dev/mcp', and the tab updates.
-const HOSTED_MCP_URL = '';
+const HOSTED_MCP_URL = 'https://learn-mcp.wilstang306.workers.dev/mcp';
 
 (function () {
   'use strict';
