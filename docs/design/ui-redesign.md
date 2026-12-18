@@ -114,7 +114,7 @@ Body text is never set in the hand face.
 | `--ink` | `#1F2430` | `#ECE8DF` | 14:1 / 13.8:1 |
 | `--ink-2` | `#4A4F5C` | `#BDB8AD` | 7.4:1 / 7.7:1 |
 | `--ink-3` | `#666A73` | `#A7A296` | 4.9:1 / 6.6:1 |
-| `--line` / `--line-strong` | `#DED7C7` / `#BFB6A3` | `#353943` / `#4A4F5C` | 3:1+ for input borders (strong) |
+| `--line` / `--line-strong` | `#DED7C7` / `#938975` | `#353943` / `#707686` | strong: 3.4:1 / 3.3:1 on `--surface`, for input borders |
 | `--accent` (primary) | `#B04A14`, white text | `#F0904F`, `#1B1D22` text | 5.5:1 / 7.1:1 |
 | `--right` / soft | `#1A6E4C` / `#E3F2E9` | `#74D3A4` / `#1E3329` | 4.6:1+ |
 | `--notyet` / soft | `#8A5200` / `#FBF0DC` | `#F2BB63` / `#3A3020` | 5.7:1 / 8.7:1 |
