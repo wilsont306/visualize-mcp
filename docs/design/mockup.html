@@ -137,6 +137,7 @@ sup.src { font: 600 11px var(--font-ui); color: var(--info); margin-left: 2px; }
 .code li { counter-increment: ln; white-space: pre; padding-left: 48px; position: relative; }
 .code li::before { content: counter(ln); position: absolute; left: 0; width: 34px; text-align: right; color: var(--ink-3); opacity: .7; }
 .code .tag { position: absolute; right: 10px; top: 8px; font: 600 11px var(--font-ui); color: var(--ink-3); }
+@container (min-width: 880px) { .split.two .code { padding-top: 30px; } } /* the tag would overlap line 1 in the half-width column */
 .k { color: var(--code-kw); } .s { color: var(--code-str); } .nu { color: var(--code-num); } .f { color: var(--code-fn); }
 
 .field-label { display: block; font: 600 var(--t-sm) var(--font-ui); color: var(--ink-2); margin: var(--s4) 0 6px; }

@@ -24,7 +24,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `docs/lesson-format.md` | The research and lesson format |
 | `docs/examples/` | Worked examples: balisong Y2K, quicksort, Python first steps (with code exercises) |
 | `site/` | Static install website (not deployed) |
-| `docs/design/` | UI redesign proposal "calm focus", plus `variants/` (see Open decisions) |
+| `docs/design/` | Five UI redesign options and a comparison (`README.md`): calm focus here, the other four in `variants/`, with tools to check and screenshot them (see Open decisions) |
 | `docs/business/plan.md` | Positioning, business model, pricing, launch plan and risks |
 
 ## How to run and test
@@ -67,14 +67,17 @@ Gotchas found along the way:
 
 ## Open decisions (for the owner)
 
-1. **UI direction.** There are five options, each with the same Python lesson content and the same 7 screens (`mockup.html`, `design.md`, screenshots at 640 and 1000 px, light and dark):
-   - `docs/design/` (calm focus);
-   - `docs/design/variants/editorial` (quiet editorial);
-   - `variants/notebook` (living notebook);
-   - `variants/playful` (playful path);
-   - `variants/studio` (developer studio).
+1. **UI direction.** There are five options. Each shows the same Python lesson in the same eight frames, as a self-contained `mockup.html` with design notes and screenshots (640 and 1000 px in light, 640 px in dark):
+   - calm focus: `docs/design/` (notes in `ui-redesign.md`);
+   - quiet editorial: `docs/design/variants/editorial`;
+   - living notebook: `docs/design/variants/notebook`;
+   - playful path: `docs/design/variants/playful`;
+   - developer studio: `docs/design/variants/studio`.
 
-   At the time of writing, editorial was finished and the others were still being produced by helper agents. Their files may be incomplete or uncommitted, so check `git status` and each folder for `design.md` and three `.webp` screenshots.
+   Start with `docs/design/README.md`. It has them side by side, what each is good and bad at, measured heights, sizes and contrast, and a note on choosing. All five pass `docs/design/variants/check.mjs`.
+
+   The four variants were rebuilt in a later session, because the first versions were never pushed. They follow the same brief.
+
 2. **Name.** The business plan says "learn" is too generic to search for or protect. Pick a distinctive name and domain, without "Claude" in it.
 3. **Business model.** The plan recommends open source plus sponsors first, then a hosted tier with sign-in, then a paid tier (about $5/month) with spaced review across sessions, a lesson library and progress. None of those paid features exist.
 
