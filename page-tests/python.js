@@ -73,75 +73,96 @@ before(async () => {
   await page.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
   await page.goto(`${base}lesson.html`);
   await page.waitForSelector('html[data-ready]');
-  await page.click('#step-mode'); // the whole lesson at once: these tests go straight to the code blocks
 });
 after(async () => {
   await browser?.close();
   server?.close();
 });
 
-const block = (id) => page.locator(`#block-${id}`);
-const out = (id) => block(id).locator('.code-out');
-const answered = async (id, ms = 60000) => {
-  await block(id).locator('.code-out:not([hidden])').waitFor({ timeout: ms });
-  await page.waitForFunction((sel) => !document.querySelector(sel).textContent, `#block-${id} .code-status`, { timeout: ms });
+// The open step, its primary, and moving on to a step by pressing Continue until it opens.
+const now = () => page.locator('.step[data-state="now"]');
+const primary = () => now().locator('[data-primary]');
+const label = async () => (await primary().locator('.go-label').textContent()).trim();
+const reach = async (id) => {
+  for (let k = 0; k < 20 && (await now().getAttribute('id')) !== `step-${id}`; k++) await primary().click();
+  assert.equal(await now().getAttribute('id'), `step-${id}`);
 };
+const band = () => now().locator('.band');
+const out = () => now().locator('.code-out');
+// Waits for a run to finish: the primary is no longer busy and the status line is clear.
+const settled = (ms = 60000) => page.waitForFunction(() => {
+  const step = document.querySelector('.step[data-state="now"]');
+  return !step.querySelector('[data-primary]').hasAttribute('aria-busy') && !step.querySelector('.status').textContent;
+}, null, { timeout: ms });
 
-test('a prediction is marked against what the code really prints, then the code opens up to change', { timeout: 120000 }, async () => {
-  const b = block('predict-list');
-  assert.equal(await b.locator('.code-edit').getAttribute('readonly'), '', 'read before you change');
-  await b.locator('.code-guess').fill('4  pear');
-  await b.getByRole('button', { name: 'Run it to check' }).click();
-  await answered('predict-list', 90000);
-  assert.equal(await out('predict-list').textContent(), '4 pear\n');
-  assert.match(await b.locator('.verdict').textContent(), /^Right/);
-  assert.equal(await b.locator('.code-edit').getAttribute('readonly'), null);
-  await b.locator('.code-edit').fill("print(['fig'] * 2)");
-  await b.getByRole('button', { name: 'Run again' }).click();
-  await answered('predict-list');
-  assert.equal(await out('predict-list').textContent(), "['fig', 'fig']\n");
+test('Python starts loading when the lesson opens, and a guess can be typed meanwhile', { timeout: 120000 }, async () => {
+  await reach('predict-list');
+  assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'no Run before a guess');
+  assert.equal(await now().locator('.why-off').textContent(), 'Type a guess first');
+  await page.waitForFunction(() => !document.querySelector('#step-predict-list .status').textContent, null, { timeout: 90000 });
 });
 
-test('a wrong prediction is marked wrong, and the real output is shown', { timeout: 60000 }, async () => {
-  const b = block('predict-copy');
-  await b.locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
-  await b.getByRole('button', { name: 'Run it to check' }).click();
-  await answered('predict-copy');
-  assert.equal(await out('predict-copy').textContent(), '[70, 85] [70, 85, 90]\n');
-  assert.match(await b.locator('.verdict').textContent(), /^Not quite/);
+test('a prediction is marked against what the code really prints, then the code opens up to change', { timeout: 120000 }, async () => {
+  assert.equal(await now().locator('.code-edit').getAttribute('readonly'), '', 'read before you change');
+  await now().locator('.code-guess').fill('4  pear');
+  assert.equal(await primary().getAttribute('aria-disabled'), null);
+  await page.keyboard.press('Enter'); // Enter in the guess runs it
+  await band().waitFor({ timeout: 90000 });
+  assert.match(await band().textContent(), /^Your prediction matched/);
+  assert.match(await band().textContent(), /4 pear/);
+  assert.equal(await label(), 'Continue');
+  assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
+  await now().locator('.code-edit').fill("print(['fig'] * 2)");
+  await now().getByRole('button', { name: 'Edit and run' }).click();
+  await settled();
+  assert.equal(await out().textContent(), "['fig', 'fig']\n");
+});
+
+test('a wrong prediction is "not yet", with your guess and what Python printed side by side', { timeout: 60000 }, async () => {
+  await reach('predict-copy');
+  await now().locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
+  await primary().click();
+  await band().waitFor();
+  const text = await band().textContent();
+  assert.match(text, /^Not yet/);
+  assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
+  assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
+  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said/);
 });
 
 test("a change-it exercise is marked against its solution's output, with a hint, then the solution, as misses add up", { timeout: 60000 }, async () => {
-  const b = block('squares');
-  const check = () => b.getByRole('button', { name: 'Check' }).click();
-  await b.locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
-  await check();
-  await b.locator('.verdict p').first().waitFor();
-  assert.match(await b.locator('.verdict').textContent(), /Not yet.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
-  assert.equal(await out('squares').textContent(), '1\n4\n9\n16\n');
-  assert.ok(await b.getByRole('button', { name: 'Show a hint' }).isVisible(), 'a hint after the first miss');
-  assert.ok(!(await b.locator('details.solution').isVisible()), 'not the solution yet');
-  await check();
-  await page.waitForFunction(() => document.querySelector('#block-squares details.solution') && !document.querySelector('#block-squares details.solution').hidden);
-  await b.locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
-  await check();
-  await page.waitForFunction(() => /^Right/.test(document.querySelector('#block-squares .verdict').textContent));
+  await reach('squares');
+  assert.equal(await label(), 'Check');
+  await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
+  await primary().click();
+  await settled();
+  assert.match(await band().textContent(), /Not yet.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
+  assert.equal(await out().textContent(), '1\n4\n9\n16\n');
+  assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
+  assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
+  await primary().click();
+  await settled();
+  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution after two misses');
+  await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
+  await primary().click();
+  await settled();
+  assert.match(await band().textContent(), /^Right/);
+  assert.equal(await label(), 'Continue');
 });
 
 test('a loop that never ends is stopped after 5 seconds without freezing the page, and Python restarts', { timeout: 90000 }, async () => {
-  const b = block('squares');
-  await b.locator('.code-edit').fill('while True:\n    pass');
-  await b.getByRole('button', { name: 'Run', exact: true }).click();
+  await now().locator('.code-edit').fill('while True:\n    pass');
+  await now().getByRole('button', { name: 'Run', exact: true }).click();
   await page.waitForTimeout(2000);
   const alive = await Promise.race([page.evaluate(() => 'answering'), new Promise((r) => setTimeout(() => r('frozen'), 2000))]);
   assert.equal(alive, 'answering', 'the page answers while the loop runs');
-  await answered('squares');
-  assert.match(await out('squares').textContent(), /Stopped after 5 seconds/);
-  await b.locator('.code-edit').fill('nums = [1, 2]\nprint(nums[5])');
-  await b.getByRole('button', { name: 'Run', exact: true }).click();
-  await answered('squares', 60000);
-  assert.equal(await out('squares').textContent(), 'Traceback (most recent call last):\n  File "<exec>", line 2, in <module>\nIndexError: list index out of range');
-  assert.doesNotMatch(await out('squares').textContent(), /_pyodide|\/lib\/python/, 'no Pyodide frames in the traceback');
+  await settled();
+  assert.match(await out().textContent(), /Stopped after 5 seconds/);
+  await now().locator('.code-edit').fill('nums = [1, 2]\nprint(nums[5])');
+  await now().getByRole('button', { name: 'Run', exact: true }).click();
+  await settled();
+  assert.equal(await out().textContent(), 'Traceback (most recent call last):\n  File "<exec>", line 2, in <module>\nIndexError: list index out of range');
+  assert.doesNotMatch(await out().textContent(), /_pyodide|\/lib\/python/, 'no Pyodide frames in the traceback');
 });
 
 test('nothing went wrong on the page', () => {

@@ -20,7 +20,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `src/research/brief.js` | Research plans, the brief's rules, and the copy check |
 | `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (shared by server and page) and the input schemas |
 | `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
-| `src/page.js`, `src/page/` | The one-file lesson page: `lesson.js` (blocks and step player), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
+| `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
 | `docs/lesson-format.md` | The research and lesson format |
 | `docs/examples/` | Worked examples: balisong Y2K, quicksort, Python first steps (with code exercises) |
 | `site/` | Static install website (not deployed) |
@@ -33,7 +33,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 npm install
 npm test                 # 73 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
 npm run test:host        # 4: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
-npm run test:python      # 5: the code exercises run with real Python (downloads Pyodide once)
+npm run test:python      # 6: the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
 ```
@@ -64,26 +64,28 @@ Gotchas found along the way:
 - **Real hand and body tracking.** Only tested on synthetic clips, because no real footage was available.
 - **Balisong example:** the pro clip timestamps are placeholders (0–20 s, 0–30 s), and the rig keyframes are an illustrative guess.
 - **Claude Code** shows no inline page; it prints a `File:` path to open in a browser. With the new server instructions it should use the tools without being asked, but that hasn't been tried.
+- **The notebook page in real hosts.** The fold, the host's light or dark theme (read from the MCP Apps host context) and the iframe growing as cells open were tested only in the stand-in host and in Chromium. The margin notes use a float trick that was not tried in Safari or Firefox.
+
+## Lesson page design
+
+The owner chose the **living notebook** from five options (all in `docs/design/`; `docs/design/README.md` compares them, and `docs/design/variants/notebook/design.md` is the chosen one's notes). It is built into `src/page/` on the branch `claude/notebook-page`:
+
+- **A page that grows.** Each block is a step in its own cell. A finished step folds to one line that keeps how it went, and it can be opened again. In a chat (narrow), the older lines fold under the title. In a browser tab (880 px and up), every line stays and sources sit in the margin.
+- **One action at a time.** The open cell has one filled button, and Enter presses it. Check and Run stay off until there is a guess.
+- **Questions.** Quizzes and practice ask one question at a time. "Not yet" is in amber with one more try, then the answer. Practice has a hint before the worked solution, and Skip.
+- **Review and recap.** Misses come back one per cell, then the recap asks for an explanation in the student's own words.
+- **Python and theme.** Python starts loading when a lesson with code opens. The page follows the host's light or dark theme.
+
+Not done yet: line numbers in code, review variants of code exercises (the schema has none), and a dark stage for the 3D rig.
 
 ## Open decisions (for the owner)
 
-1. **UI direction.** There are five options. Each shows the same Python lesson in the same eight frames, as a self-contained `mockup.html` with design notes and screenshots (640 and 1000 px in light, 640 px in dark):
-   - calm focus: `docs/design/` (notes in `ui-redesign.md`);
-   - quiet editorial: `docs/design/variants/editorial`;
-   - living notebook: `docs/design/variants/notebook`;
-   - playful path: `docs/design/variants/playful`;
-   - developer studio: `docs/design/variants/studio`.
-
-   Start with `docs/design/README.md`. It has them side by side, what each is good and bad at, measured heights, sizes and contrast, and a note on choosing. All five pass `docs/design/variants/check.mjs`.
-
-   The four variants were rebuilt in a later session, because the first versions were never pushed. They follow the same brief.
-
-2. **Name.** The business plan says "learn" is too generic to search for or protect. Pick a distinctive name and domain, without "Claude" in it.
-3. **Business model.** The plan recommends open source plus sponsors first, then a hosted tier with sign-in, then a paid tier (about $5/month) with spaced review across sessions, a lesson library and progress. None of those paid features exist.
+1. **Name.** The business plan says "learn" is too generic to search for or protect. Pick a distinctive name and domain, without "Claude" in it.
+2. **Business model.** The plan recommends open source plus sponsors first, then a hosted tier with sign-in, then a paid tier (about $5/month) with spaced review across sessions, a lesson library and progress. None of those paid features exist.
 
 ## Suggested next steps, in order
 
-1. Choose the UI direction, then build it into `src/page/`. The host and Python tests cover the step player and code blocks, so they will catch regressions.
+1. Merge the design options (pull request #7) and the notebook page (branch `claude/notebook-page`).
 2. Ship 0.3.0: npm publish, then the `.mcpb` release.
 3. Deploy the Worker. Then set the URL in the website and README, and deploy `site/` (GitHub Pages or Cloudflare Pages).
 4. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
