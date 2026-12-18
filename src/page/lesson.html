@@ -280,6 +280,36 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 #copy[hidden] { display: none; }
 #copy { margin-top: var(--space-3); }
 
+/* Step by step: where you are, one block, the way on. */
+.stepper { margin: var(--space-6) 0 var(--space-2); }
+.step-count { color: var(--graphite-text); font-size: var(--text-small); margin: 0 0 var(--space-1); }
+.step-dots { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; flex-wrap: wrap; }
+.step-dots li { width: 22px; height: 6px; border-radius: 3px; background: color-mix(in oklch, var(--graphite) 25%, transparent); }
+.step-dots li.done { background: var(--graphite); }
+.step-dots li[aria-current="step"] { background: var(--lit); }
+.stepnav { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: var(--space-4) 0 var(--space-6); }
+.stepnav[hidden], .stepper[hidden] { display: none; }
+.stepnav .primary { font-weight: 600; min-width: 8em; }
+.linklike { border: 0; background: none; padding: 0 var(--space-1); text-decoration: underline; color: var(--graphite-text); min-height: var(--control-h); }
+.linklike:hover { background: none; color: var(--ink); }
+.block[hidden] { display: none; }
+h2[tabindex="-1"]:focus { outline: none; }
+.recap ul { margin: var(--space-2) 0; }
+.recap .explain { margin-top: var(--space-4); }
+
+/* Code: set in a typewriter face, never the hand. */
+code, .code-edit, .code-out, .code-show, .code-guess { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+code { font-size: 0.86em; padding: 0 0.25em; border-radius: 3px; background: color-mix(in oklch, var(--graphite) 12%, transparent); }
+.code-edit, .code-guess { font-size: 15px; line-height: 1.5; white-space: pre; overflow-x: auto; tab-size: 4; }
+.code-edit[readonly] { background: color-mix(in oklch, var(--graphite) 8%, var(--paper-light)); }
+.code-guess { margin-top: var(--space-2); white-space: pre-wrap; }
+.code-out, .code-show { font-size: 15px; line-height: 1.5; white-space: pre-wrap; padding: var(--space-2) var(--space-3); margin: var(--space-2) 0; border-left: 3px solid var(--graphite); background: var(--paper-light); }
+.code-out[hidden] { display: none; }
+.code-out::before { content: 'Output'; display: block; font: var(--text-small)/1.4 var(--font-hand); color: var(--graphite-text); }
+.code-out.has-error { border-left-color: var(--force-text); }
+.code-status:empty { display: none; }
+.block-code .q .kind { color: var(--graphite-text); font-size: var(--text-small); margin-right: var(--space-1); }
+
 @media (forced-colors: active) {
   .doodle { forced-color-adjust: none; background: var(--paper); }
   .sketch path { stroke: CanvasText; }
@@ -303,7 +333,17 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   </header>
   <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
   <section class="safety" id="safety" aria-label="Practise safely"></section>
+  <!-- A stepped lesson shows one block at a time: where you are above it, and the way on below it. -->
+  <nav class="stepper" id="stepper" aria-label="Lesson progress" hidden>
+    <p class="step-count" id="step-count"></p>
+    <ol class="step-dots" id="step-dots"></ol>
+  </nav>
   <div class="blocks" id="blocks"></div>
+  <div class="stepnav" id="stepnav" hidden>
+    <button id="step-back" type="button" data-sketch="box"><span class="label-text">Back</span></button>
+    <button id="step-next" type="button" data-sketch="box" class="primary"><span class="label-text">Next</span></button>
+    <button id="step-mode" type="button" class="linklike"><span class="label-text">Show the whole lesson</span></button>
+  </div>
   <section class="sources" id="sources" aria-label="Sources"></section>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->

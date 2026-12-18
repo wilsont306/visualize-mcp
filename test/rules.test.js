@@ -96,3 +96,40 @@ test('anything that is not a lesson is refused, not thrown on', () => {
   }
   for (const bad of [null, 'x', { topic: 'x' }, { ...copy(BALI.research), sources: [null, 1] }]) assert.ok(checkBrief(bad).length > 0);
 });
+
+// ---- Code blocks and pace ----------------------------------------------------------------------------------------
+
+const PY = await load('python-basics');
+const codeAt = (lesson, id) => lesson.blocks.find((b) => b.id === id);
+const CODE_CASES = [
+  ['a modify block with no solution to mark against', (l) => delete codeAt(l, 'squares').solution, /solution: is needed for modify/],
+  ['a predict block with a solution', (l) => (codeAt(l, 'predict-list').solution = 'print(1)'), /solution: is only for modify and make/],
+  ['code that waits for input()', (l) => (codeAt(l, 'predict-list').code = "name = input('Name? ')\nprint(name)"), /uses input\(\)/],
+  ['a solution that is just the starting code', (l) => (codeAt(l, 'squares').solution = codeAt(l, 'squares').code), /same as the starting code/],
+  ['a predict block with nothing to read', (l) => (codeAt(l, 'predict-list').code = '   '), /code: must not be empty/],
+  ['code too long to read', (l) => (codeAt(l, 'predict-list').code = Array.from({ length: 70 }, (_, i) => `print(${i})`).join('\n')), /at most 60 lines/],
+  ['a language the page cannot run', (l) => (codeAt(l, 'predict-list').language = 'ruby'), /language: must be one of python/],
+  ['an unknown pace', (l) => (l.pace = 'fast'), /pace: must be one of steps, page/],
+  ['a code block citing nothing', (l) => delete codeAt(l, 'total').sources, /sources: must list/],
+];
+for (const [name, breakIt, re] of CODE_CASES) {
+  test(`lesson refused: ${name}`, () => {
+    const l = copy(PY.lesson);
+    breakIt(l);
+    has(checkLesson(l, { brief: PY.research }), re);
+  });
+}
+
+test('the Python example passes, a make block may start empty, and the page may be asked to show everything at once', () => {
+  assert.deepEqual(checkLesson(PY.lesson, { brief: PY.research }), []);
+  const l = copy(PY.lesson);
+  codeAt(l, 'total').code = '';
+  l.pace = 'page';
+  assert.deepEqual(checkLesson(l, { brief: PY.research }), []);
+});
+
+test('a write-it prompt that copies a source exercise is refused like copied practice', () => {
+  const l = copy(PY.lesson);
+  codeAt(l, 'total').prompt = 'Write a function called is_palindrome that takes a string argument and returns True if it is a palindrome and False otherwise.';
+  has(checkLesson(l, { brief: PY.research }), /prompt: copies an exercise from source 3/);
+});

@@ -146,7 +146,7 @@ test('the quicksort lesson arrives through the bridge and talks back to the host
     await until(() => frame.evaluate(() => document.getElementById('msg').hidden), Boolean, 'the lesson to open');
     const shown = await frame.evaluate(() => ({
       title: document.getElementById('title').textContent,
-      blocks: [...document.querySelectorAll('#blocks > section')].map((s) => s.className),
+      blocks: [...document.querySelectorAll('#blocks > section:not(#step-review):not(#step-recap)')].map((s) => s.className),
       sources: document.querySelectorAll('#sources li').length,
       bars: document.querySelectorAll('.block-algorithm .bars > *').length,
       tutor: !document.getElementById('tutor').hidden,
@@ -156,6 +156,21 @@ test('the quicksort lesson arrives through the bridge and talks back to the host
     assert.equal(shown.sources, result.structuredContent.brief.sources.length);
     assert.ok(shown.bars >= 3, 'the algorithm draws its bars');
     assert.ok(shown.tutor);
+
+    // It opens one step at a time, and says where the student is.
+    const visible = () => frame.evaluate(() => [...document.querySelectorAll('#blocks > section')].filter((s) => !s.hidden).map((s) => s.id));
+    const n = result.structuredContent.lesson.blocks.length;
+    assert.equal(await frame.locator('#step-count').textContent(), `Step 1 of ${n}`);
+    assert.deepEqual(await visible(), [`block-${result.structuredContent.lesson.blocks[0].id}`]);
+    await frame.locator('#step-next').click();
+    assert.match(await frame.locator('#step-count').textContent(), new RegExp(`^Step 2 of ${n}`));
+    assert.deepEqual(await visible(), [`block-${result.structuredContent.lesson.blocks[1].id}`]);
+    await until(() => seen.context, (c) => c.some((t) => /"step":"2 of/.test(t)), 'the step in the context');
+    await frame.locator('#step-back').click();
+    assert.equal(await frame.locator('#step-count').textContent(), `Step 1 of ${n}`);
+    // The rest of this test works on the whole lesson at once.
+    await frame.locator('#step-mode').click();
+    assert.equal((await visible()).length, n);
     await until(() => seen.context, (c) => c.some((t) => /Where the student is/.test(t)), 'the first context update');
 
     // A quiz answer reaches the model's context.
@@ -215,6 +230,11 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await until(() => frame.evaluate(() => document.getElementById('msg').hidden), Boolean, 'the lesson to open');
+    // In step mode the rig is hidden until its step; shown, its canvas takes the page's width.
+    const blocks = result.structuredContent.lesson.blocks;
+    for (let k = 0; k < blocks.findIndex((b) => b.type === 'rig'); k++) await frame.locator('#step-next').click();
+    await until(() => frame.evaluate(() => document.querySelector('.block-rig canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
+    await frame.locator('#step-mode').click();
     const shown = await frame.evaluate(() => ({
       safety: document.querySelectorAll('#safety li').length,
       canvas: !!document.querySelector('.block-rig canvas'),
@@ -249,6 +269,56 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     assert.match(await frame.locator('#copy-text').inputValue(), /^Help\?/);
     assert.deepEqual(seen.messages, []);
     assert.deepEqual(seen.context, [], 'no context updates to a host that does not take them');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('step by step: a missed question comes back in the review, and the recap sends an explanation to the tutor', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ message: { text: {} }, updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await until(() => frame.evaluate(() => document.getElementById('msg').hidden), Boolean, 'the lesson to open');
+    const next = () => frame.locator('#step-next').click();
+
+    // Walk to the quiz and get its question wrong.
+    for (let k = 0; k < blocks.findIndex((b) => b.type === 'quiz'); k++) await next();
+    const quiz = frame.locator('section.block-quiz');
+    const q = blocks.find((b) => b.type === 'quiz').questions[0];
+    await quiz.locator('label.choice').nth(q.answer === 0 ? 1 : 0).click();
+    await quiz.getByRole('button', { name: /Check/ }).click();
+    await until(() => quiz.locator('.wrong').count(), (c) => c > 0, 'the quiz marked wrong');
+
+    // On to the end: the last step offers the review, which asks the missed question (and the skipped practice) again.
+    for (let k = blocks.findIndex((b) => b.type === 'quiz'); k < blocks.length - 1; k++) await next();
+    assert.equal(await frame.locator('#step-next .label-text').textContent(), 'Review what you missed');
+    await next();
+    assert.equal(await frame.locator('#step-count').textContent(), 'Review');
+    const review = frame.locator('#step-review');
+    assert.ok(await review.isVisible());
+    const practice = blocks.find((b) => b.type === 'practice');
+    assert.equal(await review.locator('.question').count(), 1 + practice.problems.length, 'the missed question and every skipped problem');
+    await review.locator('fieldset label.choice').nth(q.answer).click();
+    await review.locator('fieldset').getByRole('button', { name: /Check/ }).click();
+    await until(() => seen.context, (c) => c.some((t) => /"type":"review"/.test(t) && /"right":true/.test(t)), 'the review answer in the context');
+
+    // The recap: scores, then an explanation in the student's own words goes to the chat.
+    assert.equal(await frame.locator('#step-next .label-text').textContent(), 'Finish');
+    await next();
+    const recap = frame.locator('#step-recap');
+    const text = await recap.textContent();
+    assert.match(text, /Questions: 0 of \d+ right first time/);
+    assert.match(text, /In the review: 1 of 1 right/);
+    await recap.locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
+    await recap.getByRole('button', { name: 'Check my explanation' }).click();
+    await until(() => seen.messages, (m) => m.length === 1, 'the explanation sent');
+    assert.match(seen.messages[0], /in my own words/);
+    assert.match(seen.messages[0], /Quicksort picks a pivot/);
+    assert.match(seen.messages[0], /Don't rewrite it for me/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

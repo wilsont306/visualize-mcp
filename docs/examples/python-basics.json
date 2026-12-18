@@ -197,13 +197,13 @@
   },
   "lesson": {
     "topic": "Python first steps: numbers, strings, lists and for loops",
-    "goal": "Read and predict short Python snippets that use division, indexing, slicing, lists and for loops over range().",
+    "goal": "Read, predict and write short Python that uses indexing, slicing, lists and for loops over range().",
     "level": "beginner",
     "blocks": [
       {
         "type": "note",
         "id": "intro",
-        "text": "Python works on values: numbers like 7 and 2.5, strings like 'kiwi', and lists like ['fig', 'kiwi', 'lime'] that hold other values in order. A variable is a name for a value. Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.",
+        "text": "Python works on values: numbers like `7` and `2.5`, strings like `'kiwi'`, and lists like `['fig', 'kiwi', 'lime']` that hold other values in order. A variable is a name for a value. Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.",
         "sources": [
           1,
           2,
@@ -310,46 +310,16 @@
         ]
       },
       {
-        "type": "flashcards",
-        "id": "cards",
+        "type": "code",
+        "id": "predict-list",
+        "title": "Predict, then run",
+        "language": "python",
+        "task": "predict",
+        "prompt": "What does this print? Type the output exactly as you think Python shows it.",
+        "code": "fruits = ['fig', 'kiwi', 'lime']\nfruits.append('pear')\nprint(len(fruits), fruits[-1])",
         "sources": [
           1,
-          2,
           3
-        ],
-        "cards": [
-          {
-            "front": "What does 9 / 3 give?",
-            "back": "3.0, a float. / always gives a float; 9 // 3 gives 3."
-          },
-          {
-            "front": "fruits[0] in fruits = ['fig', 'kiwi', 'lime']?",
-            "back": "'fig'. Indexes start at 0."
-          },
-          {
-            "front": "fruits[-1]?",
-            "back": "'lime'. Negative indexes count from the right; -1 is the last item."
-          },
-          {
-            "front": "fruits[0:2]?",
-            "back": "['fig', 'kiwi']. The start is included, the end is left out."
-          },
-          {
-            "front": "What numbers does range(3) give?",
-            "back": "0, 1, 2. Three numbers, starting at 0, never reaching 3."
-          },
-          {
-            "front": "After b = a, where a is a list, is b a copy?",
-            "back": "No. Both names point at the same list. Use a[:] to copy it."
-          },
-          {
-            "front": "What does lst.append(x) return?",
-            "back": "None. It changes lst in place."
-          },
-          {
-            "front": "Can you do word[0] = 'J' on a string?",
-            "back": "No: strings cannot be changed, so it is a TypeError. Build a new string instead."
-          }
         ]
       },
       {
@@ -446,6 +416,18 @@
         ]
       },
       {
+        "type": "code",
+        "id": "predict-copy",
+        "title": "Does the copy change?",
+        "language": "python",
+        "task": "predict",
+        "prompt": "`backup` is made with a slice. What does the last line print?",
+        "code": "scores = [70, 85]\nbackup = scores[:]\nscores.append(90)\nprint(backup, scores)",
+        "sources": [
+          1
+        ]
+      },
+      {
         "type": "compare",
         "id": "strlist",
         "title": "Strings and lists",
@@ -517,6 +499,20 @@
             "text": "If yes, go round again. If not, the loop ends; range(2, 5) stops after 4, never giving 5."
           }
         ]
+      },
+      {
+        "type": "code",
+        "id": "squares",
+        "title": "Change the loop",
+        "language": "python",
+        "task": "modify",
+        "prompt": "Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25.",
+        "code": "for n in range(1, 4):\n    print(n)",
+        "sources": [
+          2
+        ],
+        "solution": "for n in range(1, 6):\n    print(n * n)",
+        "hint": "`range` leaves out its end, so to reach 5 the end must be 6. Then print `n * n` instead of `n`."
       },
       {
         "type": "quiz",
@@ -675,6 +671,64 @@
               "-1 is the last item, 'navy'.",
               "-2 is the one before it, 'gold'."
             ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "id": "total",
+        "title": "Write it",
+        "language": "python",
+        "task": "make",
+        "prompt": "Add up the prices with a `for` loop and print the total.",
+        "code": "prices = [3, 8, 5]\ntotal = 0\n",
+        "sources": [
+          2,
+          3
+        ],
+        "solution": "prices = [3, 8, 5]\ntotal = 0\nfor p in prices:\n    total = total + p\nprint(total)",
+        "hint": "Inside the loop, add each price to `total`. Print once, after the loop (not indented)."
+      },
+      {
+        "type": "flashcards",
+        "id": "cards",
+        "sources": [
+          1,
+          2,
+          3
+        ],
+        "cards": [
+          {
+            "front": "What does 9 / 3 give?",
+            "back": "3.0, a float. / always gives a float; 9 // 3 gives 3."
+          },
+          {
+            "front": "fruits[0] in fruits = ['fig', 'kiwi', 'lime']?",
+            "back": "'fig'. Indexes start at 0."
+          },
+          {
+            "front": "fruits[-1]?",
+            "back": "'lime'. Negative indexes count from the right; -1 is the last item."
+          },
+          {
+            "front": "fruits[0:2]?",
+            "back": "['fig', 'kiwi']. The start is included, the end is left out."
+          },
+          {
+            "front": "What numbers does range(3) give?",
+            "back": "0, 1, 2. Three numbers, starting at 0, never reaching 3."
+          },
+          {
+            "front": "After b = a, where a is a list, is b a copy?",
+            "back": "No. Both names point at the same list. Use a[:] to copy it."
+          },
+          {
+            "front": "What does lst.append(x) return?",
+            "back": "None. It changes lst in place."
+          },
+          {
+            "front": "Can you do word[0] = 'J' on a string?",
+            "back": "No: strings cannot be changed, so it is a TypeError. Build a new string instead."
           }
         ]
       }

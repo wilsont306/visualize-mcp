@@ -41,6 +41,8 @@ test('the tools are research_plan, save_research, teach and practice; teach and 
   assert.equal(byName.teach._meta.ui.resourceUri, 'ui://learn/lesson.html');
   assert.equal(byName.practice._meta.ui.resourceUri, 'ui://learn/lesson.html');
   assert.equal(byName.research_plan._meta?.ui, undefined);
+  assert.match(client.getInstructions(), /Ask before you tell/);
+  assert.match(client.getInstructions(), /research_plan, then your own web search/);
   const { prompts } = await client.listPrompts();
   assert.deepEqual(prompts.map((p) => p.name), ['learn']);
 });

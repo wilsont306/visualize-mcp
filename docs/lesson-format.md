@@ -19,7 +19,11 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Lesson (`teach`)
 
-`{ topic, goal, level?, blocks: [1 to 12] }`. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`) need `sources: [ids]` from the brief; `diagram` may have them.
+`{ topic, goal, level?, pace?, blocks: [1 to 12] }`. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
+
+`pace` is `steps` (the default) or `page`. With `steps`, the page shows one block at a time with Back and Next. After the last block, the questions and practice problems the student missed or skipped come back for a second try, then a recap shows the scores and asks the student to explain the topic in their own words for the tutor to check. With `page`, every block is on one page; the student can switch either way. Order the blocks as a path: a short idea, then something to do with it.
+
+In any text, code written in backticks, like `` `len(x)` ``, is shown as code.
 
 - **note** `{ text }`
 - **diagram** `{ view: [w, h], shapes, labels? }`. Shapes are `circle {at, r}`, `ellipse {at, r: [rx, ry]}`, `rect {at, size, corner?}`, `path {points, curve?, closed?}`, `arrow {points, curve?}` and `region {points}`, each with an `id` and an optional `style` (thin, dashed, filled, shaded); they must fit in the view. Labels are `{ on: shapeId, text, side? }`.
@@ -31,8 +35,9 @@ The model writes both; the server only checks them. The rules are in `src/resear
 - **compare** `{ columns: [2 to 4], rows: [{ aspect, cells }] }`
 - **flashcards** `{ cards: [{ front, back, diagram?, highlight? }] }`
 - **quiz** `{ questions }`. Questions are `choice {q, options, answer, why}`, `predict {..., reveal?}`, `order {q, items}` (in the right order) and `label {q, diagram, targets}`. `why` has one entry per option: the misconception for each wrong one, and `null` for the right one.
+- **code** `{ language: python, task: predict | run | modify | make, prompt, code, solution?, hint? }`. The page runs the Python in the browser. `predict`: the student types what the code prints, then runs it to check, and can then change it and run it again. `run`: they run it and experiment. `modify`: they change the code to do what the prompt asks. `make`: they write it (`code` may be empty, or a start). `modify` and `make` need a `solution`: the attempt is marked against what the solution prints, so no expected output is written by hand. A hint shows after the first miss and the solution after the second. Code is at most 60 lines and may not use `input()`. A `modify` or `make` prompt must not copy a source exercise.
 - **practice** `{ problems }`. Problems are `number {q, answer, tolerance?, unit?}`, `text {q, accept}` and `choice {q, options, answer, why}`, each with `solution: [lines]` and an optional `hint`.
 
 ## What is computed
 
-Only the `algorithm` block (the engine runs the algorithm, so the animation, predictions and practice answers come from the run) and the `footage` comparison (joint angles from tracked landmarks, aligned with dynamic time warping). Everything else comes from the model's research, and the page says so.
+Only the `algorithm` block (the engine runs the algorithm, so the animation, predictions and practice answers come from the run), the `code` block (the student's prediction and attempt are marked against what Python really prints) and the `footage` comparison (joint angles from tracked landmarks, aligned with dynamic time warping). Everything else comes from the model's research, and the page says so.

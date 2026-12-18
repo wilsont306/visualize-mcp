@@ -21,6 +21,7 @@
     "test": "node --test",
     "test:host": "node --test page-tests/host.js",
     "test:worker": "node --test page-tests/worker.js",
+    "test:python": "node --test page-tests/python.js",
     "bundle": "node scripts/bundle.js"
   },
   "engines": {
