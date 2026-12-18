@@ -1,6 +1,6 @@
 {
   "name": "visualize-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server that teaches anything: researches first, then builds lessons with 2D and 3D visuals, algorithms it really runs, quizzes, original practice and footage comparison with a pro",
   "license": "MIT",
   "repository": "github:wilsont306/visualize-mcp",
@@ -18,6 +18,7 @@
     "build:worker": "node scripts/build-worker.js",
     "dev:worker": "wrangler dev",
     "deploy:worker": "wrangler deploy",
+    "deploy:site": "wrangler deploy --config site/wrangler.jsonc",
     "test": "node --test",
     "test:host": "node --test page-tests/host.js",
     "test:worker": "node --test page-tests/worker.js",

@@ -1,0 +1,7 @@
+// The website, served by Cloudflare as static files: npm run deploy:site
+// (The MCP server itself is the Worker in ../wrangler.toml.)
+{
+  "name": "visualize-mcp",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." }
+}

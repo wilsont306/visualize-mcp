@@ -6,11 +6,11 @@ compatibility_date = "2026-12-01"
 [build]
 command = "node scripts/build-worker.js"
 
-# Research briefs. Create the namespace once with: npx wrangler kv namespace create LEARN_KV
-# and put the id it prints here.
+# Research briefs. The namespace was made once with: npx wrangler kv namespace create LEARN_KV
+# To deploy your own copy, make yours the same way and put the id it prints here.
 [[kv_namespaces]]
 binding = "LEARN_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "9d95af8c11fb40438f06806a0981ab4f"
 
 [vars]
 LEARN_KEEP_DAYS = "30"
