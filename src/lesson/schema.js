@@ -3,7 +3,7 @@
 // checked by research/brief.js and lesson/check.js, whose messages name the field to fix. Server only: the page does
 // not load zod.
 import { z } from 'zod';
-import { BLOCK_TYPES, LEVELS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS } from './check.js';
+import { BLOCK_TYPES, LEVELS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
 import { KINDS, SOURCE_TYPES } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
@@ -154,12 +154,26 @@ const block = z.discriminatedUnion('type', [
     references: z.array(z.string()).describe("Ids of the research brief's references: the pro moments to study"),
     checkpoints: z.array(z.strictObject({ name: z.string(), what: z.string() })).optional().describe('What to look for when comparing'),
   }),
+  z.strictObject({
+    type: z.literal('code'),
+    ...base,
+    language: z.enum(LANGUAGES),
+    task: z
+      .enum(CODE_TASKS)
+      .describe('predict: the student guesses what the code prints, then runs it to check; run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it'),
+    prompt: z.string().describe('What to do, e.g. "What does this print?" or "Change it so it prints the squares from 1 to 5"'),
+    code: z.string().describe('The code shown (for make, a starting point; may be empty). Up to 60 lines; no input()'),
+    solution: z.string().optional().describe('modify and make only: code that does what the prompt asks. The page runs it and marks the attempt against its output, so you never write the expected output yourself'),
+    hint: z.string().optional(),
+    sources,
+  }),
 ]);
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
 
 export const lessonSchema = z.strictObject({
   topic: z.string().describe('What the lesson teaches, as a title'),
   level: z.enum(LEVELS).optional(),
+  pace: z.enum(PACES).optional().describe('steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page'),
   goal: z.string().describe('One sentence: what the student can do afterwards'),
   blocks: z.array(block).describe('1 to 12 blocks, shown in order'),
 });

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>learn: an MCP server that teaches anything</title>
+<meta name="description" content="learn (visualize-mcp) is an open-source MCP server. Your chat model researches a topic on the web, then builds an interactive lesson in the chat: diagrams, a 3D model, algorithms that really run, quizzes, Python you run, and practice.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b2130" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/patrick-hand-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#top" aria-label="learn, home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7c4-1 8-1 11 2 3-3 7-3 11-2v18c-4-1-8-1-11 2-3-3-7-3-11-2z"/><path d="M16 9v18"/></svg>
+      <span>learn</span>
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#lesson">A lesson</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="https://github.com/wilsont306/visualize-mcp">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top" aria-labelledby="hero-title">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <p class="kicker">Open-source MCP server &middot; MIT</p>
+        <h1 id="hero-title">Ask your chat to teach you anything. It researches first, then builds a lesson you can play with, right in the chat.</h1>
+        <p class="lede">Hand-drawn diagrams, a 3D model of a move played slowly, sorting algorithms that actually run, quizzes, Python you run in the page, and practice that can&rsquo;t copy its sources. Every lesson cites the web pages it came from.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#install">Install</a>
+          <a class="btn" href="https://github.com/wilsont306/visualize-mcp">View on GitHub</a>
+        </div>
+        <p class="small">Free. No API key. Works with Claude Desktop and Claude Code today.</p>
+      </div>
+      <figure class="hero-shot shot">
+        <img src="img/algorithm.webp" width="1200" height="921" alt="A lesson's quicksort block: bars for the array with two highlighted as they are compared, the pseudocode line in play highlighted beside them, and Back, Step, Play, Start again and New array buttons." fetchpriority="high">
+        <figcaption>From a real lesson on quicksort: the engine runs the sort, step by step.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title">How it works</h2>
+      <ol class="steps3">
+        <li>
+          <span class="num" aria-hidden="true">1</span>
+          <h3>Research</h3>
+          <p>You ask to learn something. The model in your chat searches the web with its own web search and saves a brief: at least three sources from two or more sites, facts and common misconceptions each tied to a source, and for a physical skill, pro footage and safety advice. The server refuses research that doesn&rsquo;t hold together.</p>
+        </li>
+        <li>
+          <span class="num" aria-hidden="true">2</span>
+          <h3>Lesson</h3>
+          <p>From that research only, the model builds an interactive lesson that shows inside the chat. Every written part cites its sources, and the sources are listed with links at the end.</p>
+        </li>
+        <li>
+          <span class="num" aria-hidden="true">3</span>
+          <h3>Practise</h3>
+          <p>You go step by step, answering as you go. Then the questions you missed come back for another try, and a recap asks you to explain the topic in your own words for the tutor to check. Ask for more problems any time.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="lesson" aria-labelledby="lesson-title">
+    <div class="wrap">
+      <h2 id="lesson-title">What a lesson contains</h2>
+      <p class="section-lede">The model picks the pieces that suit the topic. These screenshots are real lessons, rendered from the worked examples in the repo.</p>
+
+      <div class="gallery">
+        <figure class="shot card">
+          <img src="img/diagram.webp" width="1200" height="276" loading="lazy" alt="A hand-drawn labelled diagram of a balisong: blade, safe handle, bite handle, pivots and latch.">
+          <figcaption><strong>Hand-drawn diagrams.</strong> Labelled drawings built from simple shapes. Steps light up the parts they talk about.</figcaption>
+        </figure>
+        <figure class="shot card">
+          <img src="img/rig.webp" width="1200" height="753" loading="lazy" alt="A 3D model of a balisong mid-rollover, with Play, previous and next keyframe buttons, a speed menu set to half speed and a time slider.">
+          <figcaption><strong>A 3D model, played slowly.</strong> A physical move at 1&times;, &frac12;&times; or &frac14;&times;. Scrub it, step through keyframes, drag to turn it. It&rsquo;s an illustration, and the page says so.</figcaption>
+        </figure>
+        <figure class="shot card">
+          <img src="img/quiz.webp" width="1200" height="744" loading="lazy" alt="A quiz question about quicksort on an already sorted array, with a wrong answer circled, the right one ticked and an explanation of why.">
+          <figcaption><strong>Quizzes that explain.</strong> Choice, predict, order and label questions, marked on the page, with the reason each wrong answer is wrong.</figcaption>
+        </figure>
+        <figure class="shot card">
+          <img src="img/code.webp" width="1200" height="890" loading="lazy" alt="A Python exercise: a short program that appends to a list and prints its length and last item. The prediction 4 pear was typed in, the code was run, and the output 4 pear is shown, marked right.">
+          <figcaption><strong>Python you run in the page.</strong> Predict what code prints, then run it; change code; or write it from scratch. Answers are marked against what Python really prints.</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="sub">Also in the toolbox</h3>
+      <ul class="features">
+        <li><strong>Sorting algorithms, really run.</strong> Bubble, insertion, selection, merge, quick and heap sort. Predict each comparison, then practise on fresh arrays that never run out.</li>
+        <li><strong>You vs. a pro.</strong> Load a clip of a pro and film or load your own. Hand or body tracking lines the attempts up move for move and shows where your timing and joint angles differ most. Your footage stays on your device.</li>
+        <li><strong>Practice that can&rsquo;t copy.</strong> Number, text and choice problems with hints and worked solutions. A problem that copies an exercise from the research is refused.</li>
+        <li><strong>Step-by-step how-tos</strong>, with tips, common mistakes and why each step works.</li>
+        <li><strong>Flashcards, comparisons and cycles:</strong> cards dealt until learnt, side-by-side tables, processes in order.</li>
+        <li><strong>Ask the tutor.</strong> A box that sends your question back to the chat with where you are in the lesson.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 id="install-title">Install</h2>
+      <p class="section-lede">Pick where you chat. Each takes under a minute.</p>
+
+      <div class="tabs" data-tabs>
+        <div role="tablist" aria-label="Where to install">
+          <button role="tab" type="button" id="tab-oneclick" aria-controls="panel-oneclick" aria-selected="true">Claude Desktop<span class="tab-sub">one click</span></button>
+          <button role="tab" type="button" id="tab-npx" aria-controls="panel-npx" aria-selected="false" tabindex="-1">Claude Desktop<span class="tab-sub">npx config</span></button>
+          <button role="tab" type="button" id="tab-code" aria-controls="panel-code" aria-selected="false" tabindex="-1">Claude Code<span class="tab-sub">terminal</span></button>
+          <button role="tab" type="button" id="tab-hosted" aria-controls="panel-hosted" aria-selected="false" tabindex="-1">Hosted<span class="tab-sub">web &amp; mobile</span></button>
+        </div>
+
+        <div role="tabpanel" id="panel-oneclick" aria-labelledby="tab-oneclick" tabindex="0">
+          <ol class="howto">
+            <li>Download <code>visualize-mcp.mcpb</code> from the latest release.
+              <p><a class="btn btn-primary" href="https://github.com/wilsont306/visualize-mcp/releases/latest">Download from GitHub Releases</a></p>
+            </li>
+            <li>Double-click the file (or drag it onto the Claude Desktop window) and confirm. No config file to edit.</li>
+          </ol>
+        </div>
+
+        <div role="tabpanel" id="panel-npx" aria-labelledby="tab-npx" tabindex="0" hidden>
+          <ol class="howto">
+            <li>In Claude Desktop, open <strong>Settings &rarr; Developer &rarr; Edit Config</strong>.</li>
+            <li>Add this to <code>claude_desktop_config.json</code> (merge it into <code>mcpServers</code> if you already have one):
+              <div class="code" data-copy-block>
+<pre><code>{
+  "mcpServers": {
+    "learn": {
+      "command": "npx",
+      "args": ["-y", "visualize-mcp"]
+    }
+  }
+}</code></pre>
+                <button type="button" class="copy" data-copy>Copy</button>
+              </div>
+            </li>
+            <li>Fully quit Claude Desktop and open it again.</li>
+          </ol>
+          <p class="note">Needs <a href="https://nodejs.org/">Node.js</a> 20.6 or newer. <code>npx</code> fetches the package from npm and runs it.</p>
+        </div>
+
+        <div role="tabpanel" id="panel-code" aria-labelledby="tab-code" tabindex="0" hidden>
+          <ol class="howto">
+            <li>Run this in a terminal:
+              <div class="code" data-copy-block>
+<pre><code>claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp</code></pre>
+                <button type="button" class="copy" data-copy>Copy</button>
+              </div>
+            </li>
+            <li>Start a new Claude Code session. <code>--scope user</code> makes it available in every project.</li>
+          </ol>
+          <p class="note">Needs Node.js 20.6 or newer. In a terminal the lesson is also saved as a page you can open in your browser.</p>
+        </div>
+
+        <div role="tabpanel" id="panel-hosted" aria-labelledby="tab-hosted" tabindex="0" hidden>
+          <p class="badge" id="hosted-soon">Coming soon</p>
+          <p>Nothing to install, and it works in claude.ai on the web and on phones as well as Claude Desktop. <span id="hosted-status">There is no public server yet; the address below is a placeholder.</span></p>
+          <ol class="howto">
+            <li>In Claude, open <strong>Settings &rarr; Connectors &rarr; Add custom connector</strong>.</li>
+            <li>Paste the server address:
+              <div class="code" data-copy-block>
+<pre><code id="hosted-url">https://learn-mcp.&lt;your-subdomain&gt;.workers.dev/mcp</code></pre>
+                <button type="button" class="copy" data-copy>Copy</button>
+              </div>
+            </li>
+          </ol>
+          <p class="note">You can host your own today on Cloudflare Workers or any machine that runs Docker: see <a href="https://github.com/wilsont306/visualize-mcp#host-it-add-by-url-nothing-to-install">Host it</a> in the README.</p>
+        </div>
+      </div>
+
+      <div class="then">
+        <h3>Then</h3>
+        <p>Turn on <strong>web search</strong> in the chat and ask:</p>
+        <div class="code code-prompt" data-copy-block>
+<pre><code>Teach me quicksort</code></pre>
+          <button type="button" class="copy" data-copy>Copy</button>
+        </div>
+        <p class="small">Or anything else: a balisong rollover, Python lists, how tides work.</p>
+      </div>
+      <p class="sr-only" role="status" aria-live="polite" id="copy-status"></p>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-title">
+    <div class="wrap narrow">
+      <h2 id="faq-title">Questions</h2>
+      <details>
+        <summary>Does it need an API key?</summary>
+        <p>No. The research is done by the chat model you&rsquo;re already using, with its own web search. The server only checks that research, keeps it, and builds the lesson from it. Turn on web search in your chat so the model can look things up.</p>
+      </details>
+      <details>
+        <summary>Where does my footage go?</summary>
+        <p>Nowhere. The video comparison runs in the lesson page on your device; your clips never leave it. The first time you press Compare, the page downloads Google&rsquo;s MediaPipe hand and pose models (from <code>cdn.jsdelivr.net</code> and <code>storage.googleapis.com</code>), and the first time you run Python it downloads Pyodide from <code>cdn.jsdelivr.net</code>. Those downloads carry no footage.</p>
+      </details>
+      <details>
+        <summary>Which apps show the lesson inside the chat?</summary>
+        <p>Apps that support MCP Apps, the MCP extension for interactive views, show the lesson inline, such as Claude on desktop and the web. Run locally, the server also saves each lesson as a standalone page you can open in a browser, so you still get it in apps that can&rsquo;t show it inline, like Claude Code in a terminal.</p>
+      </details>
+      <details>
+        <summary>Can I trust what it teaches?</summary>
+        <p>Lessons are built only from the saved research, and every written part cites its sources, linked at the end. The sorting runs, the Python output and the footage comparison are computed, not written by the model. Diagrams, steps and the 3D model come from the model&rsquo;s reading of the sources, and the page says so. Check the sources for anything that matters.</p>
+      </details>
+      <details>
+        <summary>What does it cost?</summary>
+        <p>Nothing. It&rsquo;s open source under the MIT licence. You use your existing chat app and plan.</p>
+      </details>
+      <details>
+        <summary>Can I run my own hosted server?</summary>
+        <p>Yes. The same server runs over HTTP, on Cloudflare Workers or anywhere Docker runs. It keeps only the research briefs the model saves (public web sources) and has no sign-in. The <a href="https://github.com/wilsont306/visualize-mcp#host-it-add-by-url-nothing-to-install">README</a> has the steps.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p><strong>learn</strong> (npm: <code>visualize-mcp</code>)</p>
+    <ul>
+      <li><a href="https://github.com/wilsont306/visualize-mcp">GitHub</a></li>
+      <li><a href="https://www.npmjs.com/package/visualize-mcp">npm</a></li>
+      <li><a href="https://github.com/wilsont306/visualize-mcp/blob/main/LICENSE">MIT licence</a></li>
+    </ul>
+    <p class="small">Lettering: Patrick Hand by Patrick Wagesreiter, <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

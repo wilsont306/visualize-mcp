@@ -146,6 +146,86 @@ function nearest(pts, p) {
   return best;
 }
 
+// ---- Keeping labels off the drawing -------------------------------------------------------------------------------
+
+// The width of a line of label text in px, measured with the real font when there is a canvas to measure with.
+// Otherwise an estimate: Patrick Hand averages about 0.37 of its size per character in ordinary text, so 0.42 errs a
+// little wide (all capitals run to 0.6).
+let ctx2d;
+function textWidth(line) {
+  try {
+    ctx2d ??= document.createElement('canvas').getContext('2d');
+    if (ctx2d) {
+      ctx2d.font = `${FONT}px "Patrick Hand", "Comic Sans MS", cursive`;
+      const w = ctx2d.measureText(line).width;
+      if (w > 0) return w;
+    }
+  } catch {}
+  return line.length * FONT * 0.42;
+}
+
+// Does the segment a-b pass through the box [x0, y0, x1, y1]? (Liang-Barsky clipping.)
+function segmentHitsBox([ax, ay], [bx, by], [x0, y0, x1, y1]) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dy = by - ay;
+  for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]]) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+
+const boxesMeet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+// Where an above or below label's text would sit, in the art's px: centred on its shape, just outside it, or lifted
+// off further by off px (then a leader line reaches back to the shape).
+function topBox(l, side, lines, off = 0) {
+  const tw = Math.max(...lines.map(textWidth));
+  const cx = (l.box[0] + l.box[2]) / 2;
+  const hh = lines.length * LINE;
+  if (side === 'above') return [cx - tw / 2 - 2, l.box[1] - 6 - hh - off, cx + tw / 2 + 2, l.box[1] - 2 - off];
+  return [cx - tw / 2 - 2, l.box[3] + 2 + off, cx + tw / 2 + 2, l.box[3] + 6 + hh + off];
+}
+
+const LIFT = 6; // px a blocked label is lifted per try
+const LIFTS = 30; // tries before it goes to a side margin
+
+// Picks a place for each label so its text crosses no shape's outline and no other label. A label asked for above or
+// below keeps its place when that is clear; else it is lifted away from its shape, a little at a time, until it is
+// clear (and gets a leader line back to the shape); else the same on the other side; else it goes to a side margin,
+// where labels are spread apart with leader lines. Side labels stay where asked. Each label left above or below gets
+// place: { box, off }, so the margins can make room for it.
+function placeLabels(labels, paths, w, S) {
+  const placed = [];
+  const clear = (box) => !placed.some((b) => boxesMeet(b, box)) && ![...paths.values()].some((pts) => pts.some((p, i) => i > 0 && segmentHitsBox(pts[i - 1], p, box)));
+  for (const l of labels) {
+    if (l.side !== 'above' && l.side !== 'below') continue;
+    const lines = wrap(l.text, WRAP_TOP);
+    let found = null;
+    for (const side of [l.side, l.side === 'above' ? 'below' : 'above']) {
+      for (let k = 0; k <= LIFTS && !found; k++) {
+        const box = topBox(l, side, lines, k * LIFT);
+        if (clear(box)) found = { side, box, off: k * LIFT };
+      }
+      if (found) break;
+    }
+    if (found) {
+      l.side = found.side;
+      l.place = found;
+      placed.push(found.box);
+    } else l.side = (l.box[0] + l.box[2]) / 2 <= (w * S) / 2 ? 'left' : 'right';
+  }
+  return placed;
+}
+
 // Spreads labels that want to sit at y so they do not overlap, keeping them within [top, bottom].
 function spread(items, top, bottom) {
   items.sort((a, b) => a.want - b.want);
@@ -165,7 +245,10 @@ function spread(items, top, bottom) {
 
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
 // that order (a label quiz). Returns the svg and highlight(ids), which lights other shapes without redrawing.
-export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) {
+// Where a diagram's labels go: its scale S (px per unit), the labels with their sides (and, above or below, their
+// place), every shape's ideal outline in px, and the boxes of the labels above or below. No DOM needed (the text is
+// measured with the real font when there is a canvas), so it can be tested on its own.
+export function layoutLabels(block) {
   const [w, h] = block.view;
   const S = Math.min(480 / w, 340 / h, 8);
   const labels = (block.labels ?? []).map((l) => {
@@ -174,13 +257,23 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
     const side = l.side ?? ((x0 + x1) / 2 <= w / 2 ? 'left' : 'right');
     return { ...l, side, box: [x0 * S, y0 * S, x1 * S, y1 * S] };
   });
+  // Every shape's ideal outline, so above and below labels can be kept off them.
+  const ideal = new Map(block.shapes.map((s) => {
+    const o = outline(s, S);
+    return [s.id, o.closed ? [...o.pts, o.pts[0]] : o.pts];
+  }));
+  const tops = placeLabels(labels, ideal, w, S);
+  return { S, labels, ideal, tops };
+}
+
+export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) {
+  const [w, h] = block.view;
+  const { S, labels, tops } = layoutLabels(block);
   const has = (side) => labels.some((l) => l.side === side);
-  const ML = has('left') ? MARGIN : 14;
-  const MR = has('right') ? MARGIN : 14;
-  const topLines = Math.max(0, ...labels.filter((l) => l.side === 'above').map((l) => wrap(l.text, WRAP_TOP).length));
-  const bottomLines = Math.max(0, ...labels.filter((l) => l.side === 'below').map((l) => wrap(l.text, WRAP_TOP).length));
-  const MT = 14 + topLines * LINE;
-  const MB = 14 + bottomLines * LINE;
+  const ML = Math.max(has('left') ? MARGIN : 14, 8 - Math.min(0, ...tops.map((b) => b[0])));
+  const MR = Math.max(has('right') ? MARGIN : 14, 8 + Math.max(w * S, ...tops.map((b) => b[2])) - w * S);
+  const MT = Math.max(14, 8 - Math.min(0, ...tops.map((b) => b[1])));
+  const MB = Math.max(14, 8 + Math.max(h * S, ...tops.map((b) => b[3])) - h * S);
   const W = ML + w * S + MR;
   const H = MT + h * S + MB;
 
@@ -270,11 +363,20 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
   }
   for (const l of labels.filter((x) => x.side === 'above' || x.side === 'below')) {
     const lines = number(l.on) ? [String(number(l.on))] : wrap(l.text, WRAP_TOP);
-    const cx = ML + (l.box[0] + l.box[2]) / 2;
-    const y = l.side === 'above' ? MT + l.box[1] - 8 - (lines.length - 1) * LINE : MT + l.box[3] + FONT + 4;
+    const { box, off } = l.place;
+    const cx = ML + (box[0] + box[2]) / 2;
+    const top = MT + box[1] + (number(l.on) ? (box[3] - box[1] - LINE) / 2 : 0);
     const g = svgEl('g', { class: `label${number(l.on) ? ' numbered' : ''}`, 'data-label': l.on });
-    if (number(l.on)) g.append(svgEl('circle', { cx, cy: y - 5, r: 11, class: 'badge' }));
-    g.append(textNode(lines, cx, y, 'middle'));
+    if (off > 0) {
+      // Lifted clear of other shapes: a leader line from the label's near edge back to its shape.
+      const from = [cx, l.side === 'above' ? MT + box[3] : MT + box[1]];
+      const target = nearest(outlines.get(l.on), [from[0] - ML, from[1] - MT]).map((v, i) => v + (i ? MT : ML));
+      const rand = rng(hashSeed(`${seed}:label:${l.on}`));
+      g.append(svgEl('path', { d: d(stroke([from, target], false, rand, 0.5)), class: 'leader' }));
+      g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 1.8, class: 'dot' }));
+    }
+    if (number(l.on)) g.append(svgEl('circle', { cx, cy: top + FONT - 6, r: 11, class: 'badge' }));
+    g.append(textNode(lines, cx, top + FONT + 1, 'middle'));
     svg.append(g);
     marks.set(l.on, g);
   }

@@ -16,6 +16,7 @@ import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
+import { PYTHON } from './page/python.js';
 
 const UI_URI = 'ui://learn/lesson.html';
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
@@ -24,6 +25,19 @@ const failure = (text) => ({ content: [{ type: 'text', text }], isError: true })
 const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const ID = /^r-[0-9a-f]{8,32}$/;
+
+// What the page may fetch: the hand and body tracker for footage, and Python for code blocks.
+const DOMAINS = [...new Set([...TRACKER.domains, ...PYTHON.domains])];
+
+// Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
+// practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
+export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
+
+While the student works through a lesson, tutor them; don't lecture:
+- Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
+- Keep replies short: one idea at a time, ending with something for them to do or answer.
+- When they get something wrong, say which part was right, then point at the step where it went wrong.
+- When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.`;
 
 /**
  * Returns a factory of MCP server instances that share one store.
@@ -105,7 +119,8 @@ export function createLearn(store, { page, bake } = {}) {
       ...(file ? [`File: ${file}`] : []),
       `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
       `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions, answers and footage comparisons come back to you in the chat as text followed by a JSON snapshot.`,
-      'When the student questions a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.',
+      'The page shows the lesson one step at a time, then asks again what the student missed or skipped, then a recap where they explain the topic in their own words.',
+      "Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson } };
   }
@@ -134,16 +149,19 @@ Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cyc
 - rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. Use it to show a physical move, e.g. a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
+- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. No input().
 - cycle, compare, flashcards.
 - quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
+
+The page shows one block at a time (pace "steps", the default; "page" shows them all). So order the blocks as a path: a short idea, then something to do with it, then the next idea; keep notes to a few sentences. Questions and problems the student misses come back at the end, then a recap. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
 A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store.
   function buildServer() {
-    const server = new McpServer({ name: 'learn-mcp', version: '0.2.0' });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.2.0' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
@@ -207,7 +225,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
             uri: UI_URI,
             mimeType: RESOURCE_MIME_TYPE,
             text: await lessonPage(),
-            _meta: { ui: { csp: { connectDomains: TRACKER.domains, resourceDomains: TRACKER.domains }, permissions: { camera: {} } } },
+            _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: DOMAINS }, permissions: { camera: {} } } },
           },
         ],
       }),
@@ -218,8 +236,8 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       'Call research_plan with the topic and its kind (skill, algorithm or concept).',
       'Search the web as it says. Read the sources; do not write from memory.',
       'Call save_research with the brief. If it is refused, fix every problem it lists and send it again.',
-      'Call teach with the research id and a lesson that mixes ways to learn: something to see (diagram, rig or algorithm), something to do (steps, footage), and something to check (quiz, practice).',
-      'Stay with the student: answer their questions from the sources, and when they finish the practice, call practice for new problems.',
+      'Call teach with the research id and a lesson that is a path: a short idea, then something to do with it (predict, run, try a step, answer), then the next idea. Mix something to see (diagram, rig, algorithm), something to do (code, steps, footage) and something to check (quiz, practice).',
+      'Stay with the student as a tutor: when they ask for help, ask what they think or give a hint before the answer; answer from the sources; and when they finish the practice, call practice for new problems aimed at what they missed.',
     ];
 
     server.registerPrompt(

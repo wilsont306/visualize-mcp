@@ -102,9 +102,14 @@ The **`learn`** prompt runs the whole flow for a topic.
 | `footage` | The pro moments from the research, with links. The student loads the pro clip and films or loads their own. **Track and compare** follows hands (finger bends, tilt, spread) or body (elbows, shoulders, hips, knees) in both, lines the attempts up move for move with dynamic time warping, and reports timing per part of the move and the moments where joint angles differ most. Each comes with a "Show me" button, and both clips play in sync | Computed from the footage |
 | `quiz` | Choice, predict, order and label questions, marked on the page, with the reason each wrong option is wrong | The model, cited |
 | `practice` | Number (with tolerance and unit), text or choice problems, with hints and worked solutions. **Refused if a problem copies an exercise from the research** (more than half its wording, or the same numbers in similar wording) | The model, cited |
+| `code` | Python **run in the page**. Predict what code prints, then run it to check; run and experiment; change it to do something new; or write it. Attempts are marked against what Python really prints (for change and write, against the block's solution), with a hint after the first miss and the worked solution after the second. A loop that never ends is stopped after 5 seconds | Computed |
 | `note`, `cycle`, `compare`, `flashcards` | Text, a process in order, a side-by-side table, cards dealt until learnt | The model, cited |
 
+**Step by step.** A lesson opens one block at a time, with Back, Next and a progress bar, so there's always one clear next thing to do. After the last block, the questions and problems the student missed or skipped come back for a second try (coming back after a gap is what makes them stick). Then a recap shows the scores and asks the student to explain the topic in their own words, which goes to the tutor to check. "Show the whole lesson" puts every block on one page. Code written in backticks in any text shows as code. The server also tells the chat model to tutor rather than lecture: ask before telling, and hint before giving the answer.
+
 Everything the student does goes back to the model's context, and an "Ask the tutor" box sends questions to the chat with a snapshot of where the student is.
+
+**Python** runs with Pyodide, which the page fetches from `cdn.jsdelivr.net` the first time a student runs code (about 13 MB). It runs in a worker with a 5-second limit per run; where a host doesn't allow workers, it runs on the page without that limit.
 
 **Footage tracking** uses Google's MediaPipe hand and pose landmarkers. The page fetches them from `cdn.jsdelivr.net` and `storage.googleapis.com` the first time a student presses Compare; the page's content security policy allows those two domains and the camera, nothing else. The clips never leave the device. Pro footage on YouTube can't be tracked inside the page, so the student loads a clip of the pro moment (a screen recording, say) next to their own.
 
@@ -126,10 +131,12 @@ src/lesson/schema.js     the tools' input schemas
 src/engines/             algorithms.js (real runs, predictions, practice), rig.js (poses over time),
                          motion.js (joint angles, time warping, the comparison report)
 src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
-src/page/                lesson.html, lesson.js, doodle.js (2D), rigview.js (3D), algoview.js, footage.js, tracker.js
+src/page/                lesson.html, lesson.js (blocks and the step player), doodle.js (2D), rigview.js (3D), algoview.js,
+                         codeview.js and python.js (Python in the page), footage.js, tracker.js
 test/                    engines, the rules, and the server end to end over stdio and HTTP
 page-tests/host.js       the lesson inside a stand-in MCP Apps host, in Chromium
 page-tests/worker.js     the Worker in Cloudflare's runtime (wrangler dev), over HTTP: npm run test:worker
+page-tests/python.js     the Python example's code exercises run with real Python in Chromium: npm run test:python
 ```
 
 `npm test` runs the unit and server tests (about 10 seconds). `npm run test:host` shows real `teach` results in a

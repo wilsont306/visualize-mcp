@@ -33,11 +33,20 @@ export const LIMITS = {
   seconds: 60,
   array: [3, 12],
   checkpoints: 8,
+  code: 3000, // characters in a code block's code or solution
+  codeLines: 60,
 };
 
-export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage'];
+export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage', 'code'];
 // Blocks the model writes from its research: each must cite the brief's sources it came from.
-export const CITED = ['note', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice'];
+export const CITED = ['note', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'code'];
+// A code block: predict what code prints, then run it; run and play with it; change it to do something new; or write
+// it. The page runs it (Python, in the browser), so predictions and attempts are marked against real output: for
+// modify and make, against what the block's solution prints.
+export const CODE_TASKS = ['predict', 'run', 'modify', 'make'];
+export const LANGUAGES = ['python'];
+// steps: one block at a time, with review and a recap at the end (the default); page: every block on one page.
+export const PACES = ['steps', 'page'];
 export const PROBLEM_KINDS = ['number', 'text', 'choice'];
 export const PART_SHAPES = ['box', 'cylinder', 'sphere'];
 export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper'];
@@ -97,10 +106,11 @@ export function checkLesson(lesson, { brief } = {}) {
     return true;
   };
 
-  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'blocks'])) return problems;
+  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'pace', 'blocks'])) return problems;
   text('topic', lesson.topic, LIMITS.title);
   text('goal', lesson.goal, LIMITS.line);
   oneOf('level', lesson.level, LEVELS, { optional: true });
+  oneOf('pace', lesson.pace, PACES, { optional: true });
   if (!list('blocks', lesson.blocks, 1, LIMITS.blocks)) return problems;
 
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
@@ -217,6 +227,7 @@ export function checkLesson(lesson, { brief } = {}) {
     algorithm: ['title', 'algorithm', 'input'],
     rig: ['title', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
+    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint'],
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
   const refIds = new Set((brief?.references ?? []).map((r) => r.id));
@@ -420,6 +431,28 @@ export function checkLesson(lesson, { brief } = {}) {
     }
 
     if (b.type === 'note') text(`${at}.text`, b.text, LIMITS.note);
+
+    if (b.type === 'code') {
+      oneOf(`${at}.language`, b.language, LANGUAGES);
+      const task = oneOf(`${at}.task`, b.task, CODE_TASKS) ? b.task : null;
+      if (text(`${at}.prompt`, b.prompt, LIMITS.line) && (task === 'modify' || task === 'make')) novel(`${at}.prompt`, b.prompt);
+      text(`${at}.hint`, b.hint, LIMITS.line, { optional: true });
+      const program = (where, v, { empty = false } = {}) => {
+        if (typeof v !== 'string') return bad(where, 'must be Python code, as text');
+        if (!empty && !v.trim()) return bad(where, 'must not be empty');
+        if (v.length > LIMITS.code) bad(where, `must be at most ${LIMITS.code} characters, not ${v.length}`);
+        const lines = v.split('\n').length;
+        if (lines > LIMITS.codeLines) bad(where, `must be at most ${LIMITS.codeLines} lines, not ${lines}`);
+        if (/\binput\s*\(/.test(v)) bad(where, 'uses input(), which cannot work on the page: put the values in the code');
+      };
+      // make may start from an empty editor; the others show code to read, run or change.
+      program(`${at}.code`, b.code, { empty: task === 'make' });
+      if (task === 'modify' || task === 'make') {
+        if (b.solution === undefined) bad(`${at}.solution`, `is needed for ${task}: code that does what the prompt asks; the page marks the student's attempt against what it prints`);
+        else program(`${at}.solution`, b.solution);
+        if (typeof b.solution === 'string' && typeof b.code === 'string' && b.solution.trim() === b.code.trim()) bad(`${at}.solution`, 'is the same as the starting code: there is nothing to change');
+      } else if (task && b.solution !== undefined) bad(`${at}.solution`, `is only for modify and make: a ${task} block is marked against what its own code prints`);
+    }
   });
 
   return problems;
