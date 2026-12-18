@@ -302,7 +302,8 @@ code, .code-edit, .code-out, .code-show, .code-guess { font-family: ui-monospace
 code { font-size: 0.86em; padding: 0 0.25em; border-radius: 3px; background: color-mix(in oklch, var(--graphite) 12%, transparent); }
 .code-edit, .code-guess { font-size: 15px; line-height: 1.5; white-space: pre; overflow-x: auto; tab-size: 4; }
 .code-edit[readonly] { background: color-mix(in oklch, var(--graphite) 8%, var(--paper-light)); }
-.code-guess { margin-top: var(--space-2); white-space: pre-wrap; }
+.code-guess { white-space: pre-wrap; }
+.code-guess-label { display: block; margin: var(--space-3) 0 var(--space-1); }
 .code-out, .code-show { font-size: 15px; line-height: 1.5; white-space: pre-wrap; padding: var(--space-2) var(--space-3); margin: var(--space-2) 0; border-left: 3px solid var(--graphite); background: var(--paper-light); }
 .code-out[hidden] { display: none; }
 .code-out::before { content: 'Output'; display: block; font: var(--text-small)/1.4 var(--font-hand); color: var(--graphite-text); }

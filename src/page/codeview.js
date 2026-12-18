@@ -61,13 +61,16 @@ function editor(code, { readOnly = false, onRun, label }) {
 // ctx: say, tell, chrome, rich (text with `code` spans), run (code -> { out, error }), record(right, detail) for the
 // lesson's scores and review, askTutor(text).
 export function codeBlock(b, ctx) {
-  const prompt = el('p', { className: 'q' }, el('span', { className: 'kind' }, KIND[b.task]), ' ', ctx.rich(b.prompt));
+  // The kind of task, unless the block's title already says it.
+  const prompt = el('p', { className: 'q' }, b.title === KIND[b.task] ? null : el('span', { className: 'kind' }, KIND[b.task]), ' ', ctx.rich(b.prompt));
   const predicting = b.task === 'predict';
   const ed = editor(b.code, { readOnly: predicting, onRun: () => (predicting && !revealed ? check.click() : runBtn.click()), label: 'Python code' });
   const out = el('pre', { className: 'code-out', ariaLive: 'polite', hidden: true });
   const status = el('p', { className: 'count code-status' });
   const verdict = el('div', { className: 'verdict', ariaLive: 'polite' });
-  const guess = predicting ? el('textarea', { className: 'code-guess', rows: 2, ariaLabel: 'What will it print?', placeholder: 'What will it print? Type the output.' }) : null;
+  const guessId = `guess-${b.id}`;
+  const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 2, placeholder: 'Type the output here' }) : null;
+  const guessLabel = predicting ? el('label', { className: 'code-guess-label', htmlFor: guessId }, 'Your prediction: what will it print?') : null;
   const runBtn = button(predicting ? 'Run again' : 'Run', { hidden: predicting });
   const check = predicting ? button('Run it to check') : b.task === 'modify' || b.task === 'make' ? button('Check') : null;
   const reset = button('Start over', { hidden: true });
@@ -203,5 +206,5 @@ export function codeBlock(b, ctx) {
   );
 
   const actions = el('div', { className: 'actions' }, check, runBtn, reset, hintBtn, ask);
-  return [prompt, ed, guess, actions, status, out, verdict, hintText, solution];
+  return [prompt, ed, guessLabel, guess, actions, status, out, verdict, hintText, solution];
 }
