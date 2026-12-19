@@ -108,7 +108,7 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.equal(await primary().getAttribute('aria-disabled'), null);
   await page.keyboard.press('Enter'); // Enter in the guess runs it
   await band().waitFor({ timeout: 90000 });
-  assert.match(await band().textContent(), /^Your prediction matched/);
+  assert.match(await band().textContent(), /^Right/);
   assert.match(await band().textContent(), /4 pear/);
   assert.equal(await label(), 'Continue');
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);

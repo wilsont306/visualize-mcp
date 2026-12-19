@@ -30,6 +30,8 @@ const { chromium } = playwright();
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const HOST = 'https://host.test/';
+// A 1×1 PNG, to answer image requests with.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64');
 const FRAME = 'https://sandbox.test/lesson.html';
 
 // The host page: one sandboxed frame. What the frame posts goes to Node; Node's messages go in with postMessage.
@@ -159,9 +161,17 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
       steps: [...document.querySelectorAll('#steps > .step')].map((s) => [s.id, s.dataset.state]),
     }));
     assert.equal(shown.title, result.structuredContent.lesson.topic);
-    assert.deepEqual(shown.steps, blocks.map((b, k) => [`step-${b.id}`, k === 0 ? 'now' : 'future']), 'one open cell, the rest waiting');
-    assert.equal(await frame.locator('#count').textContent(), `Step 1 of ${n}`);
+    assert.deepEqual(shown.steps, [['step-goal', 'now'], ...blocks.map((b) => [`step-${b.id}`, 'future'])], 'the goal first, the rest waiting');
+    assert.equal(await frame.locator('#count').textContent(), 'Goal');
     assert.equal(await now(frame).locator('[data-primary]').count(), 1, 'one primary in the open cell');
+
+    // It opens on the goal and the list of steps.
+    assert.equal(await now(frame).locator('.goal-text').textContent(), result.structuredContent.lesson.goal);
+    assert.equal(await now(frame).locator('.plan li').count(), n);
+    assert.equal(await label(frame), 'Start');
+    await press(frame);
+    assert.equal(await at(frame), `step-${blocks[0].id}`);
+    assert.equal(await frame.locator('#count').textContent(), `Step 1 of ${n}`);
 
     // Continue folds the step to its line and opens the next; Enter does the same.
     await press(frame);
@@ -253,10 +263,20 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
   const { tab, frame, bridge, seen } = await openHost({ openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } });
   try {
     const { args, result } = results['balisong-y2k'];
+    // A goal photo from Wikimedia Commons, as teach sends it. The image host is answered here with a small picture.
+    const media = { lesson: { file: 'Balisong trainer.jpg', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Balisong_trainer.jpg/960px-Balisong_trainer.jpg', page: 'https://commons.wikimedia.org/wiki/File:Balisong_trainer.jpg', width: 960, height: 640, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: 'A closed balisong trainer', caption: 'Start with a trainer' } };
+    await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
     await bridge.sendToolInput({ arguments: args });
-    await bridge.sendToolResult(result);
+    await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, media } });
     await opened(frame);
     assert.ok((await frame.locator('#safety li').count()) > 0, 'the safety box shows');
+    // The goal card shows the photo, under the page's declared CSP, with its credit linking to Commons.
+    const img = now(frame).locator('figure.photo img');
+    await until(() => img.evaluate((i) => i.complete && i.naturalWidth), Boolean, 'the goal photo to load');
+    assert.equal(await img.getAttribute('alt'), 'A closed balisong trainer');
+    assert.match(await now(frame).locator('figure.photo figcaption').textContent(), /Start with a trainer\s*Photo: Jane Doe, CC BY-SA 4\.0, Wikimedia Commons/);
+    await now(frame).locator('figure.photo a').click();
+    await until(() => seen.links, (l) => l.includes(media.lesson.page), 'the credit link to go through the host');
     // The rig's cell is made when its step opens; shown, its canvas takes the cell's width.
     while ((await at(frame)) !== 'step-move') await press(frame);
     await until(() => frame.evaluate(() => document.querySelector('#step-move canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
@@ -313,7 +333,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not yet/);
-    assert.match(await now(frame).locator('.band').textContent(), /comes back in Review/);
+    assert.match(await now(frame).locator('.band').textContent(), /again at the end/);
     assert.equal(await label(frame), 'Try again');
     assert.ok(await now(frame).getByRole('button', { name: 'Show answer' }).isVisible());
     assert.equal(await now(frame).locator('.opt.pick').count(), 1, 'the wrong pick is marked');
@@ -334,7 +354,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.deepEqual(reviews, ['step-check-0-review', ...practice.problems.map((_, i) => `step-practice-${i}-review`)]);
     assert.equal(await at(frame), 'step-check-0-review');
     assert.match(await frame.locator('#count').textContent(), /^Review 1 of 3/);
-    assert.match(await now(frame).locator('.was').textContent(), /Earlier you answered/);
+    assert.match(await now(frame).locator('.was').textContent(), /^You answered .* before/);
     await now(frame).getByText(q.options[q.answer], { exact: true }).click();
     await press(frame);
     await until(() => seen.context, (c) => c.some((t) => /"type":"review"/.test(t) && /"right":true/.test(t)), 'the review answer in the context');

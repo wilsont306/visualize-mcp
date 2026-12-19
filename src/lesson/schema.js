@@ -89,8 +89,19 @@ const part = z.strictObject({
   tone: z.enum(TONES).optional(),
 });
 
+// A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
+const image = z
+  .strictObject({
+    file: z.string().optional().describe('The exact name of a Wikimedia Commons file you found, the part after "File:", e.g. "Rubik\'s cube.svg". Preferred'),
+    search: z.string().optional().describe('Or a few words to search Commons with, e.g. "solved Rubik\'s cube"; the server picks the best match'),
+    alt: z.string().describe('What the photo shows, for people who cannot see it'),
+    caption: z.string().optional().describe('A few words under the photo'),
+  })
+  .optional()
+  .describe('A photo: "file" or "search", one of the two');
+
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('note'), ...base, text: z.string(), sources }),
+  z.strictObject({ type: z.literal('note'), ...base, text: z.string().describe('At most 360 characters: a few short, direct sentences'), image, sources }),
   z.strictObject({
     type: z.literal('diagram'),
     ...base,
@@ -105,7 +116,8 @@ const block = z.discriminatedUnion('type', [
     diagram: diagramRef,
     items: z.array(
       z.strictObject({
-        text: z.string(),
+        text: z.string().describe('One action, starting with a verb, at most 200 characters'),
+        image: image.describe('A photo of this step, when one shows it better than words'),
         highlight,
         tip: z.string().optional(),
         mistake: z.string().optional(),
@@ -174,6 +186,7 @@ export const lessonSchema = z.strictObject({
   topic: z.string().describe('What the lesson teaches, as a title'),
   level: z.enum(LEVELS).optional(),
   pace: z.enum(PACES).optional().describe('steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page'),
-  goal: z.string().describe('One sentence: what the student can do afterwards'),
+  goal: z.string().describe('One sentence, at most 160 characters: what the student will be able to do. The page opens on it'),
+  image: image.describe('A photo of the goal: what the result looks like when it is done right. The page shows it first'),
   blocks: z.array(block).describe('1 to 12 blocks, shown in order'),
 });

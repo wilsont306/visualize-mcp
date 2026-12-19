@@ -17,6 +17,7 @@ import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
+import { COMMONS, findPhotos } from './media/commons.js';
 
 const UI_URI = 'ui://learn/lesson.html';
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
@@ -26,8 +27,10 @@ const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(by
 
 const ID = /^r-[0-9a-f]{8,32}$/;
 
-// What the page may fetch: the hand and body tracker for footage, and Python for code blocks.
+// What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
+// Wikimedia Commons, which the page only loads as images.
 const DOMAINS = [...new Set([...TRACKER.domains, ...PYTHON.domains])];
+const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains])];
 
 // Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
@@ -45,9 +48,9 @@ While the student works through a lesson, tutor them; don't lecture:
  * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
  * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
- * ahead of time.
+ * ahead of time. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
  */
-export function createLearn(store, { page, bake } = {}) {
+export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.fetch } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   let built;
@@ -101,14 +104,19 @@ export function createLearn(store, { page, bake } = {}) {
   const MISSING = (id) => `There is no saved research "${id}". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.`;
 
   async function render(id, brief, lesson) {
+    const refused = (problems) => failure(['Lesson refused. Fix these, then send the whole lesson again:', ...problems.map((p) => `- ${p}`)].join('\n'));
     const problems = checkLesson(lesson, { brief });
-    if (problems.length > 0) return failure(['Lesson refused. Fix these, then send the whole lesson again:', ...problems.map((p) => `- ${p}`)].join('\n'));
+    if (problems.length > 0) return refused(problems);
+    // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
+    const photos = await findPhotos(lesson, { fetch: fetchImpl });
+    if (photos.problems.length > 0) return refused(photos.problems);
+    const media = photos.media;
     // The page gets only what it shows from the brief: the sources to link, the footage references and the safety notes.
     const shown = { topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] };
     let file = null;
     if (store.saveLesson) {
       try {
-        file = await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ brief: shown, lesson }));
+        file = await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ brief: shown, lesson, media }));
       } catch (err) {
         return failure(`Could not create the lesson file: ${err.message}`);
       }
@@ -118,11 +126,13 @@ export function createLearn(store, { page, bake } = {}) {
       `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
       `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
+      Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
+      ...photos.notes,
       `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions, answers and footage comparisons come back to you in the chat as text followed by a JSON snapshot.`,
-      'The page shows the lesson one step at a time, then asks again what the student missed or skipped, then a recap where they explain the topic in their own words.',
+      'The page opens on the goal and its photo with the list of steps, then shows one step at a time, then asks again what the student missed or skipped, then a recap where they explain it back.',
       "Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
     ];
-    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson } };
+    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
   }
 
   async function teach({ research, lesson }) {
@@ -142,10 +152,16 @@ export function createLearn(store, { page, bake } = {}) {
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
+The page opens on the goal: "goal" (one sentence: what they will be able to do), its photo ("image") and the list of steps. Then it shows one block at a time.
+
+Write for someone who wants to learn this now. Short, direct sentences, like a coach standing next to them. Start each step with a verb, one action per step. No filler: no "let's", no "in this lesson", no "grab your…", no recap of what was just said. A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}.
+
+Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Always add "alt": what the photo shows. A file that does not exist is refused.
+
 Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
-- note: a short paragraph.
+- note: a few short sentences, with an optional photo.
 - diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand. Labels go in the margins.
-- steps: a how-to; each step can highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
+- steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
 - rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. Use it to show a physical move, e.g. a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
@@ -154,7 +170,7 @@ Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cyc
 - quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
 
-The page shows one block at a time (pace "steps", the default; "page" shows them all). So order the blocks as a path: a short idea, then something to do with it, then the next idea; keep notes to a few sentences. Questions and problems the student misses come back at the end, then a recap. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
+The page shows one block at a time (pace "steps", the default; "page" shows them all). So order the blocks as a path: get them doing something early, then the next idea, then something to do with it. Questions and problems the student misses come back at the end, then a recap. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
 A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
@@ -225,7 +241,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
             uri: UI_URI,
             mimeType: RESOURCE_MIME_TYPE,
             text: await lessonPage(),
-            _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: DOMAINS }, permissions: { camera: {} } } },
+            _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} } } },
           },
         ],
       }),

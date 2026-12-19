@@ -105,7 +105,7 @@ export function codeBlock(b, ctx) {
 
   // While Python loads (it starts when the lesson opens), say so; a guess can be typed meanwhile.
   if (ctx.ready) {
-    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), predicting ? 'Getting Python ready… you can type your guess meanwhile.' : 'Getting Python ready…');
+    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), predicting ? 'Loading Python… type your guess meanwhile.' : 'Loading Python…');
     ctx.ready.then(
       () => {
         loading = false;
@@ -130,7 +130,7 @@ export function codeBlock(b, ctx) {
     busy = true;
     c.busy(true);
     if (!keep) out.hidden = true;
-    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Getting Python ready, then running…' : 'Running…');
+    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Loading Python, then running…' : 'Running…');
     try {
       const res = await ctx.run(code);
       status.replaceChildren();
@@ -197,9 +197,9 @@ export function codeBlock(b, ctx) {
     if (right) {
       for (const m of python.querySelectorAll('mark')) m.replaceWith(m.textContent);
       python.replaceChildren(el('mark', { className: 'ok' }, python.textContent));
-      c.tell('right', 'Your prediction matched', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
+      c.tell('right', 'Right', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
     } else {
-      c.tell('notyet', "Not yet, and that's a useful miss", el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python), 'Change the code and run it again to see why: Edit and run.');
+      c.tell('notyet', 'Not yet', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
     }
     revealed = true;
     guess.readOnly = true;
@@ -225,7 +225,7 @@ export function codeBlock(b, ctx) {
     const right = !mine.error && sameOutput(mine.out, target.out);
     once(right, { said: mine.error ? 'an error' : mine.out.trim(), truth: target.out.trim() });
     if (right) {
-      c.tell('right', 'Right: it prints what was asked', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
+      c.tell('right', 'Right', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
       c.setOutcome(misses ? `output matched after ${misses + 1} tries` : 'output matched', misses ? 'miss' : 'ok');
       finish();
     } else {
@@ -255,7 +255,7 @@ export function codeBlock(b, ctx) {
     ctx.tell({ block: b.id, type: 'code', hint: true });
   });
   solBtn?.addEventListener('click', () => {
-    c.tell('hint', 'Worked solution', el('pre', { className: 'code-show' }, b.solution), 'Read it, then try writing it yourself without looking.');
+    c.tell('hint', 'Worked solution', el('pre', { className: 'code-show' }, b.solution), 'Read it, then write it yourself without looking.');
     once(false, { said: null, truth: null });
     if (!misses) c.setOutcome('solution seen', 'miss');
     finish();
