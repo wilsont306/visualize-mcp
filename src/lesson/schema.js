@@ -163,7 +163,7 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('algorithm'),
     ...base,
-    algorithm: z.enum(Object.keys(ALGORITHMS)).describe('The engine runs the real algorithm: animation, predict-the-next-step and endless practice on fresh arrays come from the run, not from you'),
+    algorithm: z.enum(Object.keys(ALGORITHMS)).describe('The engine runs the real algorithm: animation, predict-the-next-step and endless practice on fresh arrays come from the run, not from you. Under More controls, In order and Reversed run the same numbers sorted and largest first, with the comparisons of each side by side: point the student there for best and worst cases'),
     input: z.array(z.number().int()).optional().describe('3 to 12 whole numbers from 1 to 99 to start with; a random array if left out'),
   }),
   z.strictObject({
