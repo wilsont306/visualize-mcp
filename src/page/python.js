@@ -1,8 +1,9 @@
 // Runs Python in the page, for code blocks: Pyodide (CPython compiled to WebAssembly), fetched from a CDN the first
 // time a student runs code (about 13 MB, too big to inline). The server lists its domain in the page's content security
 // policy. Code runs in a worker, so a loop that never ends can be stopped after a few seconds without freezing the
-// lesson. Where a worker cannot be made, it runs on the page itself, where a trace function stops it between lines once
-// the time is up: that stops the plain loops beginners write, though not a loop inside one call into C.
+// lesson. Where a worker cannot be made, it runs on the page itself, and is stopped at its next line or jump once the
+// time is up, even if it catches the stop; a loop outside the student's own code, such as sum(itertools.count()) in C,
+// runs on.
 
 const VERSION = '314.0.8';
 export const PYTHON = {
@@ -31,27 +32,44 @@ function pyTidy(message) {
   const from = lines.findIndex((l) => l.includes('File "<exec>"'));
   return (from >= 0 ? ['Traceback (most recent call last):', ...lines.slice(from)] : lines.slice(-1)).join('\n');
 }
-// Runs the code with a time limit, where there is no worker to stop: a trace function, called between lines, stops it
-// once limit seconds have passed. Returns true if it was stopped. Its own frames are in "<limit>", so a traceback
-// still starts at the student's code.
+// Runs the code with a time limit, where there is no worker to stop: a sys.monitoring callback, called at each new line
+// and each jump in the student's code, stops it once limit seconds have passed. Unlike a trace function, which Python
+// drops the first time it raises, the callback stays: a loop that catches the stop (a bare except) is stopped again at
+// its next line or jump. Returns true if it was stopped. Its own code is in "<limit>", so a traceback still starts at
+// the student's code.
 function pyTimed(p, state) {
   state.timed ??= p.runPython(
     `import sys, time
 class Stopped(BaseException):
     pass
 def timed(src, g, limit):
+    m = sys.monitoring
     end = time.monotonic() + limit
-    def tracer(frame, event, arg):
+    def check(code, *where):
+        if code.co_filename != '<exec>':
+            return m.DISABLE  # not the student's code: not called here again
         if time.monotonic() > end:
             raise Stopped()
-        return tracer
-    sys.settrace(tracer)
+    tool = m.PROFILER_ID
+    m.use_tool_id(tool, 'time limit')
     try:
+        m.register_callback(tool, m.events.LINE, check)
+        m.register_callback(tool, m.events.JUMP, check)
+        m.set_events(tool, m.events.LINE | m.events.JUMP)
         exec(compile(src, '<exec>', 'exec'), g)
-    except Stopped:
+    except Stopped as stop:
+        # Code that kept catching the stop and raising again leaves a chain of exceptions, each the context of the
+        # next. Freed in one go, a long chain overflows the browser's stack and ends Pyodide: free it link by link.
+        while stop is not None:
+            older = stop.__context__
+            stop.__context__ = None
+            stop = older
         return True
     finally:
-        sys.settrace(None)
+        m.set_events(tool, 0)
+        m.register_callback(tool, m.events.LINE, None)
+        m.register_callback(tool, m.events.JUMP, None)
+        m.free_tool_id(tool)
     return False
 timed`,
     { globals: p.globals.get('dict')(), filename: '<limit>' },

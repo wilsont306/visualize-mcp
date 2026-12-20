@@ -2,9 +2,10 @@
 //
 // Runs the Python example's code exercises in Chromium with real Python (Pyodide) in a worker: a prediction marked
 // against what the code really prints, a change-it exercise marked against what its solution prints, a loop that never
-// ends stopped after 5 seconds with the page still answering, and a readable error after that. Pyodide is fetched once
-// from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as a file, or
-// a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
+// ends stopped after 5 seconds with the page still answering, and a readable error after that. Where no worker can be
+// made, Python runs on the page, and the same 5 seconds stop a loop there, even one that catches the stop. Pyodide is
+// fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as
+// a file, or a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -304,7 +305,7 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
   }
 });
 
-test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds', { timeout: 120000 }, async () => {
+test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds, even one that catches the stop', { timeout: 180000 }, async () => {
   const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
@@ -318,8 +319,14 @@ test('where no worker can be made, Python runs on the page, and a loop that neve
       await settled(90000, tab);
       return out(tab).textContent();
     };
+    const stopped = 'Stopped after 5 seconds: the code may loop forever.';
     assert.equal(await runIt('import js\nprint(js.globalThis.constructor.name)'), 'Window\n', 'on the page');
-    assert.match(await runIt('while True:\n    pass'), /^Stopped after 5 seconds/);
+    assert.equal(await runIt('while True:\n    pass'), stopped);
+    // A bare except catches the stop too; the stop comes again at the next line or jump.
+    assert.equal(await runIt('n = 0\nwhile True:\n    try:\n        n += 1\n        n -= 1\n        n += 1\n    except:\n        pass'), stopped);
+    // Recursion that calls itself again from its except piles up exceptions, each the context of the next. They are
+    // freed without ending Python.
+    assert.equal(await runIt('def f(n):\n    try:\n        return f(n + 1)\n    except:\n        return f(n + 1)\nf(0)'), stopped);
     assert.equal(await runIt('print(6 * 7)'), '42\n', 'and the page still runs code');
   } finally {
     await tab.close();
