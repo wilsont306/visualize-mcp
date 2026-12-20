@@ -1017,7 +1017,8 @@ export function start({ font }) {
   }
 
   const ctx = () => ({ say, tell, chrome, brief, post, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
-  const algorithmView = (b, c) => c.body.append(...algorithmBlock(b, ctx()));
+  // The run, then practice in the cell: its first result is the step's, like a code exercise's.
+  const algorithmView = (b, c) => c.body.append(...algorithmBlock(b, { ...ctx(), c, next: NEXT, record: (right, detail) => noteOutcome(b, 0, 'algorithm', right, detail) }));
   function rigView(b, c) {
     const r = rigBlock(b, ctx());
     rigs.set(b.id, r);
@@ -1386,8 +1387,9 @@ export function start({ font }) {
     if (!done.length) nb.classList.remove('unfolded');
     const folded = done.slice(0, -1);
     const foldedBlocks = folded.filter((s) => s.kind === 'block').length;
-    // Missed so far (not the ones still ahead), and not yet redone in the review.
-    const waiting = [...outcomes.entries()].filter(([key, o]) => !o.right && o.kind !== 'code' && !reviewed.has(key)).length;
+    // Missed so far (not the ones still ahead), and not yet redone in the review. Code and algorithm practice do not
+    // come back in the review, so they are not counted.
+    const waiting = [...outcomes.entries()].filter(([key, o]) => !o.right && o.kind !== 'code' && o.kind !== 'algorithm' && !reviewed.has(key)).length;
     $('fold-num').textContent = foldedBlocks ? (foldedBlocks === 1 ? '1' : `1–${foldedBlocks}`) : '';
     $('fold-line').replaceChildren(
       el('span', { className: 'mk' }, icon('pile')),
