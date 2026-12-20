@@ -177,6 +177,21 @@ const block = z.discriminatedUnion('type', [
     code: z.string().describe('The code shown (for make, a starting point; may be empty). Up to 60 lines; no input()'),
     solution: z.string().optional().describe('modify and make only: code that does what the prompt asks. The page runs it and marks the attempt against its output, so you never write the expected output yourself'),
     hint: z.string().optional(),
+    notes: z
+      .array(z.strictObject({ line: z.number().int(), text: z.string() }))
+      .optional()
+      .describe('Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open only after the guess, but still never give away what it prints. At most 8, 200 characters each'),
+    also: z
+      .array(
+        z.strictObject({
+          language: z.string().describe('The language, e.g. JavaScript, Java or C'),
+          code: z.string().describe('The same program in that language, line for line where it can be'),
+          match: z.array(z.strictObject({ python: z.number().int(), line: z.number().int() })).optional().describe('Lines that do the same job: a Python line and the line here'),
+          differs: z.array(z.strictObject({ line: z.number().int(), text: z.string() })).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "7 / 2 is 3 here (whole numbers); in Python it is 3.5"}'),
+        }),
+      )
+      .optional()
+      .describe('The same program in up to 3 other languages, in tabs beside the Python to compare. They are shown, not run'),
     sources,
   }),
 ]);

@@ -19,7 +19,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Lesson (`teach`)
 
-`{ topic, goal, image?, level?, pace?, blocks: [1 to 12] }`. The page opens on the goal (one sentence, at most 160 characters: what the student will be able to do), its photo and the list of steps, then a Start button. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
+`{ topic, goal, image?, level?, pace?, blocks: [1 to 12] }`. The page opens on the goal (one sentence, at most 160 characters: what the student will be able to do) and its photo, with **Show me step 1** and **I can already: test me**, which goes to the first quiz, practice or code block. The list of steps is folded under it. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
 
 Write for someone who wants to learn this now: short, direct sentences, one action per step, starting with a verb, and no filler. A note is at most 360 characters and a step at most 200.
 
@@ -38,8 +38,11 @@ In any text, code written in backticks, like `` `len(x)` ``, is shown as code.
 - **cycle** `{ loop, stages: [{ name, text, diagram?, highlight? }] }`
 - **compare** `{ columns: [2 to 4], rows: [{ aspect, cells }] }`
 - **flashcards** `{ cards: [{ front, back, diagram?, highlight? }] }`
-- **quiz** `{ questions }`. Questions are `choice {q, options, answer, why}`, `predict {..., reveal?}`, `order {q, items}` (in the right order) and `label {q, diagram, targets}`. `why` has one entry per option: the misconception for each wrong one, and `null` for the right one.
+- **quiz** `{ questions }`. Questions are `choice {q, options, answer, why}`, `predict {..., reveal?}`, `order {q, items}` (in the right order) and `label {q, diagram, targets}`. `why` has one entry per option: the misconception for each wrong one, and `null` for the right one. The first check asks how sure the student is (**Guess**, **Think so**, **Sure**): a wrong answer they were sure of shows its `why` as a surprise, and a right guess comes back in the review. So write each `why` to name the misconception and say what is true instead.
 - **code** `{ language: python, task: predict | run | modify | make, prompt, code, solution?, hint? }`. The page runs the Python in the browser. `predict`: the student types what the code prints, then runs it to check, and can then change it and run it again. `run`: they run it and experiment. `modify`: they change the code to do what the prompt asks. `make`: they write it (`code` may be empty, or a start). `modify` and `make` need a `solution`: the attempt is marked against what the solution prints, so no expected output is written by hand. A hint shows after the first miss and the solution after the second. Code is at most 60 lines and may not use `input()`. A `modify` or `make` prompt must not copy a source exercise.
+  - `notes?: [{ line, text }]`: at most 8 notes on lines of `code` (200 characters each), read by tapping the line number. A `predict` block's notes open after the guess, and must not give away what the code prints.
+  - `also?: [{ language, code, match?: [{ python, line }], differs?: [{ line, text }] }]`: the same program in up to 3 other languages, in tabs beside the Python. `match` pairs the lines that do the same job; `differs` marks lines that look alike but behave differently (at most 8). They are shown, not run.
+  - When the code stops with an error, the page explains the common ones in plain words and marks the line.
 - **practice** `{ problems }`. Problems are `number {q, answer, tolerance?, unit?}`, `text {q, accept}` and `choice {q, options, answer, why}`, each with `solution: [lines]` and an optional `hint`.
 
 ## What is computed

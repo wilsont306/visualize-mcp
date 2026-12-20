@@ -102,6 +102,21 @@ test('Python starts loading when the lesson opens, and a guess can be typed mean
   await page.waitForFunction(() => !document.querySelector('#step-predict-list .status').textContent, null, { timeout: 90000 });
 });
 
+test('a line number opens its note (after the guess), and the same program shows in other languages', { timeout: 60000 }, async () => {
+  const card = () => now().locator('.line-card');
+  const lines = () => now().locator('.lang-panel:not([hidden]) .code-gutter .ln');
+  assert.equal(await lines().count(), 3, 'a number for each line');
+  await lines().nth(1).click();
+  assert.match(await card().textContent(), /Python line 2\s*fruits\.append\('pear'\).*Its note opens after your guess/s);
+  await now().getByRole('tab', { name: 'JavaScript' }).click();
+  assert.match(await now().locator('.lang-panel:not([hidden]) .code-alt').textContent(), /fruits\.push\('pear'\)/);
+  assert.ok(await card().isHidden(), 'a new tab closes the card');
+  await lines().nth(2).click();
+  assert.match(await card().textContent(), /JavaScript line 3.*Not like Python: There are no negative indexes.*Does the job of Python line 3/s);
+  await now().getByRole('tab', { name: 'Python' }).click();
+  assert.ok(await now().locator('.code-edit').isVisible(), 'back to the Python');
+});
+
 test('a prediction is marked against what the code really prints, then the code opens up to change', { timeout: 120000 }, async () => {
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), '', 'read before you change');
   await now().locator('.code-guess').fill('4  pear');
@@ -112,6 +127,9 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.match(await band().textContent(), /4 pear/);
   assert.equal(await label(), 'Continue');
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
+  // The notes open once the guess is in.
+  await now().locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(1).click();
+  assert.match(await now().locator('.line-card').textContent(), /adds one item to the end of the list/);
   await now().locator('.code-edit').fill("print(['fig'] * 2)");
   await now().getByRole('button', { name: 'Edit and run' }).click();
   await settled();
@@ -163,6 +181,9 @@ test('a loop that never ends is stopped after 5 seconds without freezing the pag
   await settled();
   assert.equal(await out().textContent(), 'Traceback (most recent call last):\n  File "<exec>", line 2, in <module>\nIndexError: list index out of range');
   assert.doesNotMatch(await out().textContent(), /_pyodide|\/lib\/python/, 'no Pyodide frames in the traceback');
+  // The error in plain words, with its line marked.
+  assert.match(await now().locator('.err-card').textContent(), /What went wrong on line 2.*past the end of the list/s);
+  assert.equal(await now().locator('.code-gutter .ln.err').textContent(), '2');
 });
 
 test('nothing went wrong on the page', () => {

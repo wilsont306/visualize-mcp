@@ -46,8 +46,10 @@ const ICONS = {
   notyet: '<circle cx="8" cy="8" r="6.5"/><path class="fill" d="M8 1.5a6.5 6.5 0 0 1 0 13z"/>',
   right: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.3l2 2 4-4.3"/>',
   pile: '<path d="M3.5 5.5h9v8h-9z"/><path d="M5 3.8h6"/><path d="M6.5 2.2h3"/>',
+  expand: '<path d="M2.5 6V2.5H6"/><path d="M10 2.5h3.5V6"/><path d="M13.5 10v3.5H10"/><path d="M6 13.5H2.5V10"/>',
+  shrink: '<path d="M6 2.5V6H2.5"/><path d="M13.5 6H10V2.5"/><path d="M10 13.5V10h3.5"/><path d="M2.5 10H6v3.5"/>',
   left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
-  right: '<path d="M6 3.5L10.5 8 6 12.5"/>',
+  onward: '<path d="M6 3.5L10.5 8 6 12.5"/>', // not "right", the tick in a circle that marks a right answer
   sliders: '<path d="M2.5 4.5h11"/><path d="M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.8" class="fill"/><circle cx="10.5" cy="11.5" r="1.8" class="fill"/>',
   ring: '<circle cx="8" cy="8" r="3.6"/>',
 };
@@ -102,17 +104,19 @@ export function start({ font }) {
   // Every question, problem and code exercise the student met, by "block:index": whether they got it right the first
   // time, what they gave and what was right. For the lines, the review and the recap.
   const outcomes = new Map();
-  const noteOutcome = (b, i, kind, right, { said = null, truth = null } = {}) => {
+  // sure: how sure the student said they were ('sure', 'think' or 'guess'), when the question asked.
+  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null } = {}) => {
     const key = `${b.id}:${i}`;
-    if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right, said, truth });
+    if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure });
   };
   const reviewed = new Map(); // "block:index" -> right in the review
   // Questions and problems skipped on purpose ("block:index"). With those answered wrong, they come back in the review;
   // ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
+  // A lucky guess comes back too: right, but not yet known.
   const toReview = (key) => {
     const o = outcomes.get(key);
-    return (o ? !o.right : skippedKeys.has(key)) && !reviewed.has(key);
+    return (o ? !o.right || o.sure === 'guess' : skippedKeys.has(key)) && !reviewed.has(key);
   };
   let runPython = null;
   let pythonReady = null; // a promise, once a lesson with code opens: Python loads while the student reads
@@ -121,6 +125,7 @@ export function start({ font }) {
   let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
   let at = -1;
   let reviewAdded = false;
+  let started = false; // the step bar and settings appear once the student leaves the opening card
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -128,16 +133,18 @@ export function start({ font }) {
   };
 
   // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
-  // Settings: one step at a time or the whole lesson; light, dark or the chat's own; and the style, the paper (the page
-  // colour in light mode), the text size and the font. The first choice of each is the default. Kept between lessons
-  // where the frame may store them.
+  // Settings: one step at a time or the whole lesson; the chat's own mode, light or dark; and the style, the paper (none,
+  // so the chat shows through, or a page colour in light mode), the text size, the font, and whether questions ask how
+  // sure you are. The first choice of each is the default. Kept where the frame may store them (Claude gives each
+  // conversation a fresh frame, so mostly for this lesson).
   const CHOICES = {
     view: ['steps', 'whole'],
-    look: ['paper', 'dark', 'auto'],
+    look: ['auto', 'paper', 'dark'],
     style: ['bold', 'clean'],
-    paper: ['yellow', 'cream', 'white', 'blue'],
+    paper: ['chat', 'yellow', 'cream', 'white', 'blue'],
     text: ['normal', 'large', 'larger'],
     font: ['plain', 'wide', 'book'],
+    sure: ['on', 'off'],
   };
   const settings = { ...Object.fromEntries(Object.entries(CHOICES).map(([k, v]) => [k, v[0]])), view: null };
   try {
@@ -155,21 +162,57 @@ export function start({ font }) {
   };
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   let hostTheme = null;
+  let hostColors = false; // the host gave its colour variables
   const syncTheme = () => {
     const look = settings.look === 'auto' ? hostTheme ?? (darkQuery.matches ? 'dark' : 'light') : settings.look === 'dark' ? 'dark' : 'light';
     const root = document.documentElement;
     root.dataset.theme = look;
     for (const k of ['style', 'paper', 'text', 'font']) root.dataset[k] = settings[k];
-    for (const k of ['look', 'style', 'paper', 'text', 'font']) {
+    // The chat's colours only while the page follows the chat; a mode the chat is not in gets a page of its own.
+    const followsChat = settings.paper === 'chat' && (settings.look === 'auto' || look === (hostTheme ?? (darkQuery.matches ? 'dark' : 'light')));
+    root.dataset.hostColors = hostColors && settings.look === 'auto' && settings.paper === 'chat' ? 'on' : 'off';
+    root.dataset.paint = followsChat ? 'none' : 'solid';
+    for (const k of ['look', 'style', 'paper', 'text', 'font', 'sure']) {
       for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === settings[k];
     }
   };
   darkQuery.addEventListener('change', syncTheme);
   syncTheme();
+  // The host's theme, colours, font and display mode. Called with the full context on connect and on each change.
+  let fontsTaken = false;
   const takeHostTheme = (ctx) => {
-    if (ctx?.theme === 'dark' || ctx?.theme === 'light') {
-      hostTheme = ctx.theme;
-      syncTheme();
+    if (ctx?.theme === 'dark' || ctx?.theme === 'light') hostTheme = ctx.theme;
+    const vars = ctx?.styles?.variables;
+    if (vars && Object.keys(vars).length && globalThis.ExtApps?.applyHostStyleVariables) {
+      ExtApps.applyHostStyleVariables(vars);
+      hostColors = true;
+    }
+    if (!fontsTaken && ctx?.styles?.css?.fonts && globalThis.ExtApps?.applyHostFonts) {
+      ExtApps.applyHostFonts(ctx.styles.css.fonts);
+      fontsTaken = true;
+    }
+    takeDisplay(ctx);
+    syncTheme();
+  };
+  // Fullscreen, where the host offers it: a button in the step bar, pressed by the student (Claude refuses a request
+  // that does not come from a click).
+  let display = 'inline';
+  const takeDisplay = (ctx) => {
+    if (ctx?.displayMode) display = ctx.displayMode;
+    const can = Array.isArray(ctx?.availableDisplayModes) ? ctx.availableDisplayModes.includes('fullscreen') : null;
+    if (can !== null) $('full-btn').hidden = !can;
+    document.documentElement.dataset.display = display;
+    $('full-btn').replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
+    $('full-btn').setAttribute('aria-label', display === 'fullscreen' ? 'Back to the chat' : 'Fullscreen');
+    $('full-btn').title = display === 'fullscreen' ? 'Back to the chat' : 'Fullscreen';
+  };
+  const toggleFull = async () => {
+    if (!host) return;
+    try {
+      const r = await host.requestDisplayMode({ mode: display === 'fullscreen' ? 'inline' : 'fullscreen' });
+      takeDisplay({ displayMode: r?.mode ?? display });
+    } catch {
+      say('Fullscreen is not available here.');
     }
   };
 
@@ -210,7 +253,16 @@ export function start({ font }) {
     const label = el('span', { className: 'go-label' }, 'Continue');
     const go = el('button', { type: 'button', className: 'btn btn-go' }, label, el('span', { className: 'kbd', ariaHidden: 'true' }, '↵'));
     go.dataset.primary = '';
-    const acts = el('div', { className: 'acts' }, sec, why, go);
+    // How sure: the first check of a question, as three buttons (Enter presses Think so).
+    const SURE = [['guess', 'Guess'], ['think', 'Think so'], ['sure', 'Sure']];
+    const sureBtns = SURE.map(([value, text]) => {
+      const b = el('button', { type: 'button', className: 'btn-sure' }, text, value === 'think' ? el('span', { className: 'kbd', ariaHidden: 'true' }, '↵') : null);
+      b.dataset.sure = value;
+      return b;
+    });
+    const sureBox = el('span', { className: 'sure', role: 'group', ariaLabel: 'Check: how sure are you?', hidden: true }, el('span', { className: 'sure-q' }, 'How sure?'), ...sureBtns);
+    let onSure = null;
+    const acts = el('div', { className: 'acts' }, sec, why, sureBox, go);
     step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, acts);
 
     let onGo = NEXT;
@@ -221,22 +273,41 @@ export function start({ font }) {
       band,
       // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
       primary(text, fn = NEXT, offText = '') {
+        if (onSure) {
+          onSure = null;
+          sureBox.hidden = true;
+          go.hidden = false;
+          go.dataset.primary = '';
+          delete sureBtns[1].dataset.primary;
+        }
         label.textContent = text;
         onGo = fn;
         acts.classList.toggle('is-next', fn === NEXT);
         c.gate(offText);
       },
+      // The first check, as Guess / Think so / Sure; fn gets which.
+      confident(fn, offText = '') {
+        onSure = fn;
+        sureBox.hidden = false;
+        go.hidden = true;
+        delete go.dataset.primary;
+        sureBtns[1].dataset.primary = '';
+        acts.classList.remove('is-next');
+        c.gate(offText);
+      },
       gate(offText) {
         off = offText || '';
-        if (off) go.setAttribute('aria-disabled', 'true');
-        else go.removeAttribute('aria-disabled');
+        for (const b of [go, ...sureBtns]) {
+          if (off) b.setAttribute('aria-disabled', 'true');
+          else b.removeAttribute('aria-disabled');
+        }
         why.textContent = off;
       },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
         else go.removeAttribute('aria-busy');
       },
-      press: () => go.click(),
+      press: () => (onSure ? sureBtns[1] : go).click(),
       secondary(...buttons) {
         sec.replaceChildren(...buttons.filter(Boolean));
       },
@@ -282,6 +353,16 @@ export function start({ font }) {
       if (onGo === NEXT) advance(step);
       else onGo?.();
     });
+    for (const b of sureBtns) {
+      b.addEventListener('click', () => {
+        if (off) {
+          say(off);
+          body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
+          return;
+        }
+        onSure?.(b.dataset.sure);
+      });
+    }
     ask.addEventListener('click', () => askTutor(c.askText?.() ?? `About "${step.title}": `, step));
     return c;
   }
@@ -700,10 +781,19 @@ export function start({ font }) {
     const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), " You'll get this one again at the end.") : null);
     const gate = () => c.gate(v.ready() ? '' : v.needs);
     v.onChange = () => !over && gate();
+    // How sure, on the first check of a question (not practice, which has its own hints): a lucky guess comes back
+    // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best.
+    const asksSure = !practice && settings.sure === 'on';
+    let sure = null;
     const secondaries = () =>
       c.secondary(!over && hintBtn && !hinted ? hintBtn : null, !over && solBtn && (hinted || tries >= 2) ? solBtn : null, !over && !practice && tries >= 1 ? showBtn : null, !over && !tries ? skipBtn : null);
     const askAgain = () => {
-      c.primary('Check', check);
+      if (asksSure && tries === 0) {
+        c.confident((level) => {
+          sure = level;
+          check();
+        });
+      } else c.primary('Check', check);
       gate();
       secondaries();
     };
@@ -717,11 +807,23 @@ export function start({ font }) {
       const r = v.grade();
       last = r;
       tries += 1;
+      r.sure = tries === 1 ? sure : null;
       if (tries === 1) first(r);
       v.mark(r);
       if (r.right) {
-        c.tell('right', 'Right', r.why, ...v.extras(true));
+        if (r.sure === 'guess') c.tell('right', 'Right, but you guessed', r.why, later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, so you know it next time.') : null, ...v.extras(true));
+        else c.tell('right', 'Right', r.why, ...v.extras(true));
         return finish('right');
+      }
+      if (r.sure === 'sure') {
+        c.tell('notyet', 'Surprise: not this one', r.why || 'Plenty of people are sure of this one. Look again.', 'You were sure, so this is a good one to fix now: it will stick.', laterNote());
+        c.primary('Try again', () => {
+          v.reset();
+          c.clear();
+          askAgain();
+          v.focus();
+        });
+        return secondaries();
       }
       if (!practice && tries >= 2) {
         v.reveal();
@@ -815,7 +917,7 @@ export function start({ font }) {
         first: (r) => {
           results.set(j, r.right);
           noteOutcome(b, j, kind, r.right, r);
-          tell({ block: b.id, type: kind, [kind === 'quiz' ? 'question' : 'problem']: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, score: tally() });
+          tell({ block: b.id, type: kind, [kind === 'quiz' ? 'question' : 'problem']: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: r.sure } : {}), score: tally() });
         },
         done: (state) => {
           states[j] = state === 'right' && results.get(j) ? 'r' : 'm';
@@ -856,6 +958,7 @@ export function start({ font }) {
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
       run: (code) => python()(code),
       record: (right, detail) => noteOutcome(b, 0, 'code', right, detail),
+      askTutor: (text) => askTutor(text, c.step),
     });
   const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
 
@@ -918,9 +1021,11 @@ export function start({ font }) {
     return step;
   }
 
-  // The first card: the goal, its photo, how to stay safe, and the steps ahead, so the student knows where this is
-  // going before they start.
+  // The first card is the result: the goal, its photo, how long it takes and how to stay safe, with one button to the
+  // first step. The list of steps folds away (the step bar shows them once started), and someone who already knows it
+  // can go straight to the questions.
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
+  const TESTS = new Set(['quiz', 'practice', 'code']);
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
   function introStep() {
     const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', verb: 'Goal', mark: 'flag', acts: false });
@@ -930,14 +1035,16 @@ export function start({ font }) {
       c.body.append(el('p', { className: 'goal-text', id: 'goal-title', tabIndex: -1 }, rich(lesson.goal)));
       const p = photo(media.lesson);
       if (p) c.body.append(p);
-      if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
-      c.body.append(
-        el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`),
-        el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b)))))),
-      );
+      c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
+      if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
+      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b))))))));
       c.setOutcome(lesson.goal);
-      c.primary('Start');
+      const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
+      const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
+      test?.addEventListener('click', () => go(firstTest));
+      c.secondary(test);
+      c.primary('Show me step 1');
     };
     return step;
   }
@@ -967,7 +1074,7 @@ export function start({ font }) {
       const c = step.c;
       c.extra(`${n} of ${of}`);
       c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
-      c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.said ? ['You answered ', el('code', {}, o.said), ' before. Try it again:'] : ['You skipped this. Try it now:'])));
+      c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.right && o.sure === 'guess' ? ['You guessed this one right before. Now show you know it:'] : o?.said ? ['You answered ', el('code', {}, o.said), ' before. Try it again:'] : ['You skipped this. Try it now:'])));
       const v = viewFor(b, q, i, { again: true });
       c.body.append(v.node);
       c.setOutcome('not tried', 'miss');
@@ -1009,6 +1116,10 @@ export function start({ font }) {
             el('span', {}, el('b', {}, `${visited}/${blockSteps().length}`), 'steps'),
             met.length ? el('span', {}, el('b', {}, String(met.filter((o) => o.right).length)), 'right first time') : null,
             reviewed.size ? el('span', {}, el('b', {}, String(fixed)), 'fixed in review') : null,
+            ...(() => {
+              const sureOnes = met.filter((o) => o.sure === 'sure');
+              return sureOnes.length ? [el('span', {}, el('b', {}, `${sureOnes.filter((o) => o.right).length}/${sureOnes.length}`), 'right when sure')] : [];
+            })(),
           ].filter(Boolean),
         );
         c.setOutcome(results() || 'done');
@@ -1110,6 +1221,7 @@ export function start({ font }) {
       k = steps.findIndex((s) => s.kind === 'recap');
     }
     at = k;
+    if (k > 0) started = true;
     const step = steps[k];
     build(step);
     step.refresh?.();
@@ -1160,7 +1272,7 @@ export function start({ font }) {
       s.row.classList.toggle('folded', i < done.length - 1);
     });
     const nb = $('nb');
-    nb.classList.toggle('has-fold', paced && done.length > 0);
+    nb.classList.toggle('has-fold', false); // one step shows at a time: nothing to fold
     if (!done.length) nb.classList.remove('unfolded');
     const folded = done.slice(0, -1);
     const foldedBlocks = folded.filter((s) => s.kind === 'block').length;
@@ -1195,7 +1307,7 @@ export function start({ font }) {
   // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
   const CHIP = { intro: 'flag', review: 'redo' };
   function layoutBar() {
-    $('bar').hidden = !lesson;
+    $('bar').hidden = !lesson || (paced && !started);
     if (!lesson) return;
     let current = null;
     $('chips').replaceChildren(
@@ -1235,8 +1347,10 @@ export function start({ font }) {
     tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
   }
   $('prev').append(icon('left'));
-  $('onward').append(icon('right'));
+  $('onward').append(icon('onward'));
   $('settings-btn').append(icon('sliders'));
+  $('full-btn').append(icon('expand'));
+  $('full-btn').addEventListener('click', toggleFull);
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
   $('settings-btn').addEventListener('click', () => {
@@ -1251,7 +1365,7 @@ export function start({ font }) {
       setView(r.value === 'steps');
     });
   }
-  for (const r of document.querySelectorAll('input[name="look"], input[name="style"], input[name="paper"], input[name="text"], input[name="font"]')) {
+  for (const r of document.querySelectorAll('input[name="look"], input[name="style"], input[name="paper"], input[name="text"], input[name="font"], input[name="sure"]')) {
     r.addEventListener('change', () => {
       settings[r.name] = r.value;
       keepSettings();
@@ -1339,6 +1453,7 @@ export function start({ font }) {
     steps = [];
     at = -1;
     reviewAdded = false;
+    started = false;
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
@@ -1404,6 +1519,8 @@ export function start({ font }) {
       quizzes: Object.fromEntries([...scores].map(([id, r]) => [id, { answered: r.size, rightFirstTime: [...r.values()].filter(Boolean).length }])),
       step: !paced ? 'whole lesson on one page' : stepName(),
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
+      sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
+      luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
     };
   }
 
@@ -1491,7 +1608,7 @@ export function start({ font }) {
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.3.2' });
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.3.2' }, { availableDisplayModes: ['inline', 'fullscreen'] });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name.
     app.addEventListener('toolinput', () => later(() => {
@@ -1503,7 +1620,7 @@ export function start({ font }) {
       later(() => showMessage(`The tool call failed${why ? `: ${why}` : '.'}`));
     });
     app.addEventListener('toolcancelled', (p) => later(() => showMessage(`The tool call was cancelled${p?.reason ? ` (${p.reason})` : ''}, so there is no lesson to show.`)));
-    app.addEventListener('hostcontextchanged', takeHostTheme);
+    app.addEventListener('hostcontextchanged', () => takeHostTheme(app.getHostContext()));
     app.onteardown = () => {
       clear();
       return {};
