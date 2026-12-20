@@ -384,7 +384,7 @@ test('each step lights the parts it is about in the 3D model and dims the rest, 
     await walkTo(frame, how.id);
     await settled(tab, frame);
     // The key: each part's colour and its name, from the parts diagram's labels (their asides in brackets left out).
-    const key = now(frame).locator('.steps-rig .rig-key li');
+    const key = now(frame).locator('.steps-rig .rig-key li:not(.rig-also)');
     assert.deepEqual(await key.allInnerTexts(), ['safe handle', 'blade', 'bite handle']);
     const named = Object.fromEntries(rig.parts.map((p, k) => [p.id, k]));
     for (const p of rig.parts) assert.ok(diagram.labels.find((l) => l.on === p.id).text.startsWith((await key.allInnerTexts())[named[p.id]]));
@@ -398,6 +398,11 @@ test('each step lights the parts it is about in the 3D model and dims the rest, 
       const lit = how.items[i].highlight.filter((id) => id in named);
       assert.deepEqual((await now(frame).locator('.steps-rig .rig-stage').getAttribute('data-lit')).split(' ').filter(Boolean), lit, `step ${i + 1} lights ${lit}`);
       assert.deepEqual(await key.evaluateAll((ls) => ls.filter((l) => l.classList.contains('lit')).map((l) => l.innerText)), lit.map((id) => ['safe handle', 'blade', 'bite handle'][named[id]]), `the key names step ${i + 1}'s parts`);
+      // A part the model doesn't have is named under the key, by its label in the diagram, so the step still shows it.
+      const rest = how.items[i].highlight.filter((id) => !(id in named)).map((id) => diagram.labels.find((l) => l.on === id).text.replace(/\s*\([^)]*\)\s*$/, ''));
+      const also = now(frame).locator('.steps-rig .rig-also');
+      if (rest.length) assert.equal(await also.textContent(), `Also: ${rest.join(', ')}`, `step ${i + 1} names the parts the model lacks`);
+      else assert.ok(await also.isHidden(), `step ${i + 1} has no part the model lacks`);
       assert.equal(await now(frame).locator('.steps-rig .rig-key li.dim').count(), rig.parts.length - lit.length, 'and dims the rest');
       // Dimmed, a name is fainter than a lit one, and still readable.
       const read = await keyContrast(key);

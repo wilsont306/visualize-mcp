@@ -248,8 +248,9 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
       return await ask({ code }, timeout);
     } catch (err) {
       if (err.timedOut) return { out: '', error: `Stopped after ${timeout / 1000} seconds: the code may loop forever. Python restarts on the next run.`, timedOut: true };
-      // The worker stopped while the code ran: the next run starts a new one.
-      return { out: '', error: `Python stopped: ${err.message}. It starts again on the next run.` };
+      // The worker stopped while the code ran, through no fault of the code: nothing to mark. The next run starts a new
+      // one.
+      throw Object.assign(new Error(`Python stopped: ${err.message}. Run it again to start Python afresh.`), { crashed: true });
     }
   };
 }

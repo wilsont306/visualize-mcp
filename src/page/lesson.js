@@ -541,6 +541,14 @@ export function start({ font }) {
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
     const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId), b.diagram);
     const fig = !model && b.diagram ? draw(b.diagram) : null;
+    // A step's parts that the model doesn't have (the diagram's pivot, say) are named under its key, so they still show.
+    const rigParts = new Set(model ? lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId).parts.map((p) => p.id) : []);
+    const also = model ? el('li', { className: 'rig-also', hidden: true }) : null;
+    if (also) model.view.find((n) => n.classList?.contains('rig-key'))?.append(also);
+    const nameOf = (id) => {
+      const text = diagrams.get(b.diagram)?.labels?.find((l) => l.on === id)?.text;
+      return text ? text.replace(/\s*\([^)]*\)\s*$/, '') || text : id.replace(/[-_]+/g, ' ');
+    };
     const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     let shown = 0;
     const seen = new Set();
@@ -593,6 +601,11 @@ export function start({ font }) {
     // The parts a step is about, lit on the model or the diagram; none lights none.
     function light(ids) {
       model?.highlight(ids);
+      if (also) {
+        const rest = ids.filter((id) => !rigParts.has(id)).map(nameOf);
+        also.textContent = rest.length ? `Also: ${rest.join(', ')}` : '';
+        also.hidden = !rest.length;
+      }
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
     }
