@@ -180,6 +180,92 @@ test("the run's columns pass under the step bar, which stays on top: its buttons
   }
 });
 
+test('under the cap, How sure and the answer after a check come into view, and the "needs more room" line moves nothing', { timeout: 120000 }, async () => {
+  const q = blockOf('quicksort', 'quiz').questions[0];
+  const wrong = q.answer === 0 ? 1 : 0;
+  for (const [width, context] of SIZES) {
+    const host = await show('quicksort', { context, width });
+    const { tab, frame, seen } = host;
+    try {
+      await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+      assert.equal(await at(frame), 'step-check');
+      await settled(host);
+      const option = `.opts > .opt:nth-child(${wrong + 1})`;
+      const before = await where(frame, { option });
+      await now(frame).locator(option).click();
+      await settled(host);
+      // How sure comes into view, whole; what was just picked is not pushed down (at 760 the line comes now).
+      const sure = await where(frame, { option, sure: '.sure' });
+      inSight(sure, 'sure');
+      assert.ok(sure.option.top <= before.option.top + 1, `${width}px: the option picked stays put or moves up, not down: ${before.option.top} then ${sure.option.top}`);
+      if (width === 760) assert.ok(await frame.locator('#room').isVisible(), 'the step now needs more room, and says so');
+      // Think so: the answer and the button after it come into view.
+      await now(frame).getByRole('button', { name: 'Think so' }).click();
+      assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+      await settled(host);
+      inSight(await where(frame, { band: '.band', go: '[data-primary]' }), 'band', 'go');
+      assert.equal(await label(frame), 'Try again');
+      assert.deepEqual(errors(seen), []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('under the cap, a code step shows what its check says, and Check, without scrolling', { timeout: 180000 }, async () => {
+  for (const [width, context] of SIZES) {
+    const host = await show('python', { context, width, python: true });
+    const { tab, frame, seen } = host;
+    try {
+      await press(frame); // Show me step 1
+      // To the change-it exercise: by its chip, or on a phone from the Steps list.
+      if (width < 560) {
+        await frame.locator('#segs').click();
+        await frame.locator('#map-list .map-row').nth(n('python', 'squares')).click();
+      } else await chip(frame, n('python', 'squares')).click();
+      assert.equal(await at(frame), 'step-squares');
+      await settled(host);
+      await now(frame).locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
+      await press(frame); // Check
+      await until(() => now(frame).locator('.band').isVisible(), Boolean, 'the band', 120000);
+      assert.match(await now(frame).locator('.band').textContent(), /Not quite.*It should print/s);
+      await settled(host);
+      inSight(await where(frame, { band: '.band', go: '[data-primary]' }), 'band', 'go');
+      if (width === 760) await shootView(tab, 'walk-page-band');
+      assert.deepEqual(errors(seen), []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('under the cap, an answer taller than the view shows from its top, just under the step bar', { timeout: 90000 }, async () => {
+  const lesson = structuredClone(lessonOf('quicksort'));
+  const problem = lesson.blocks.find((b) => b.type === 'practice').problems[1];
+  delete problem.hint;
+  problem.solution = Array.from({ length: 8 }, (_, k) => `Step ${k + 1}: in a range that is already in order, the last number is the largest, so it is the pivot. Every other number is smaller and stays on its left, none goes to its right, and the split removes only the pivot.`);
+  const host = await show('quicksort', { lesson, context: PHONE, width: 390 });
+  const { tab, frame, seen } = host;
+  try {
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // problem 1
+    for (const said of ['all of them', 'most of them']) {
+      await now(frame).locator('.answer').fill(said);
+      await now(frame).locator('.answer').press('Enter');
+    }
+    await now(frame).getByRole('button', { name: 'Show solution' }).click();
+    assert.match(await now(frame).locator('.band').textContent(), /^Worked solution/);
+    await settled(host);
+    const w = await where(frame, { band: '.band' });
+    assert.ok(w.band.bottom - w.band.top > w.seen.foot - w.seen.top, `the band is taller than the view: ${JSON.stringify(w)}`);
+    assert.ok(w.band.top >= w.seen.top && w.band.top <= w.seen.top + 16, `its top is just under the step bar: ${JSON.stringify(w)}`);
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a practice problem offers its worked solution after two misses, hint or not, and after one when it has no hint; the band says so only then', { timeout: 90000 }, async () => {
   const solution = 'The worked solution is there when you want it.';
   const quick = await show('quicksort');

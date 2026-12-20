@@ -353,7 +353,6 @@ export function start({ font }) {
       // The first check, as Guess / Think so / Sure; fn gets which.
       confident(fn, offText = '') {
         onSure = fn;
-        sureBox.hidden = false;
         go.hidden = true;
         delete go.dataset.primary;
         sureBtns[1].dataset.primary = '';
@@ -370,8 +369,13 @@ export function start({ font }) {
           else b.removeAttribute('aria-disabled');
         }
         why.textContent = off;
-        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay.
-        if (onSure) sureBox.hidden = Boolean(off);
+        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay. When it
+        // shows, it comes into view.
+        if (onSure) {
+          const shows = sureBox.hidden && !off;
+          sureBox.hidden = Boolean(off);
+          if (shows) inView(() => showPart(sureBox, acts));
+        }
       },
       // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
       // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
@@ -397,6 +401,8 @@ export function start({ font }) {
         band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         chrome.scan(band);
         say(band.textContent);
+        // It comes into view, with the main button after it where both fit: inline, the chat caps the view.
+        inView(() => showPart(band, acts));
       },
       clear() {
         band.hidden = true;
@@ -1066,10 +1072,13 @@ export function start({ font }) {
     };
     const askAgain = () => {
       if (asksSure && tries === 0) {
-        c.confident((level) => {
-          sure = level;
-          check();
-        });
+        c.confident(
+          (level) => {
+            sure = level;
+            check();
+          },
+          v.ready() ? '' : v.needs,
+        );
       } else c.primary('Check', check);
       gate();
       secondaries();
@@ -2151,6 +2160,7 @@ export function start({ font }) {
   // .past-goal); and in the chat, a step taller than Claude lets the view be gets a line at its top with a button to
   // full screen. Claude gives that height as containerDimensions.maxHeight. Without it, the steps that are tall at any
   // width get the line: the algorithm, the 3D model and the footage (TALL).
+  let roomFor = null; // the step the line was last fitted to
   function fit() {
     $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
     $('nb').classList.toggle('past-goal', Boolean(lesson) && paced && at > 0);
@@ -2164,7 +2174,15 @@ export function start({ font }) {
       const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
       tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line > cap : TALL.has(step.block?.type);
     }
-    if (room.hidden === tooTall) room.hidden = !tooTall;
+    if (room.hidden === tooTall) {
+      // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
+      // is reading: the page scrolls by as much as the line moved the step.
+      const kept = step && step === roomFor ? step.row : null;
+      const top = kept?.getBoundingClientRect().top;
+      room.hidden = !tooTall;
+      if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
+    }
+    roomFor = step ?? null;
   }
   // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the step
   // bar or the settings come or go, the text size, font or style changes, or the frame changes size. The host's
@@ -2190,6 +2208,24 @@ export function start({ font }) {
     show();
   });
   for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, () => (showAgain = null), { capture: true, passive: true });
+  // How tall the view is once the chat has fitted the frame to the page: inline, where the chat caps the view
+  // (containerDimensions.maxHeight), the page's height up to the cap, though the frame may not have grown yet; else the
+  // frame as it is. A scroll worked out for the frame as it will be does not come undone when it grows.
+  function viewHeight() {
+    const cap = inlineInChat() && host ? host.getHostContext()?.containerDimensions?.maxHeight : 0;
+    return cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight;
+  }
+  // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
+  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar.
+  function showPart(first, last = first) {
+    const bar = $('bar');
+    const under = (bar.hidden ? 0 : parseFloat(getComputedStyle(bar).top) + bar.offsetHeight) + 8;
+    const view = viewHeight();
+    const top = first.getBoundingClientRect().top;
+    const bottom = [last, first].map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
+    const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
+    if (by) scrollBy(0, by);
+  }
 
   $('fold-line').addEventListener('click', () => {
     const open = !$('nb').classList.contains('unfolded');
