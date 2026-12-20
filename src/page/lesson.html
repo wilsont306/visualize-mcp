@@ -166,7 +166,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .bar[hidden] { display: none; }
 .chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 7px 5px; scroll-padding-inline: 5px; overflow-x: auto; scrollbar-width: thin; }
 .chip { position: relative; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
-  color: var(--ink-2); font: 600 14px/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+  color: var(--ink-2); font: 600 calc(14px * var(--k) * var(--kf))/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
 .chip::after, .nav-btn::after, .segs::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 44px; margin-top: -22px; }
 .chip .ic { width: 15px; height: 15px; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
@@ -318,8 +318,9 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 
 /* ---- The open cell: the one place you act ----------------------------------------------------------------------- */
 
+/* A long link or name breaks to fit the card. break-word, not anywhere: a table keeps its words whole and scrolls. */
 .cell { position: relative; display: flow-root; min-width: 0; background: var(--surface); border: 1px solid var(--line);
-  border-radius: 12px; box-shadow: var(--lift); padding: 12px var(--px) 0; }
+  border-radius: 12px; box-shadow: var(--lift); padding: 12px var(--px) 0; overflow-wrap: break-word; }
 .cell-h { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 4px; }
 .kind { font: 600 calc(12.5px * var(--k) * var(--kf))/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -376,7 +377,7 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .band ul, .band ol { margin: 4px 0 0; padding-left: 22px; }
 .later { color: var(--notyet); font: 500 var(--t-sm)/1.4 var(--font-ui); }
 .later .ic { width: 15px; height: 15px; vertical-align: -2px; }
-.diff { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; font: 16px/1.6 var(--font-mono); align-items: baseline; }
+.diff { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; font: calc(16px * var(--k))/1.6 var(--font-mono); align-items: baseline; }
 .diff > span:nth-child(even) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff .lab { font: 600 var(--t-xs) var(--font-ui); color: var(--ink-2); }
 .diff mark { background: color-mix(in srgb, var(--notyet) 20%, transparent); color: inherit; border-radius: 3px; padding: 0 3px;
@@ -398,11 +399,11 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .sure[hidden] { display: none; }
 .sure-q { font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--ink-2); margin-right: 2px; }
 .btn-sure { min-height: var(--control-h); padding: 0 14px; border-radius: 10px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent);
-  font: 650 16px/1 var(--font-ui); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  font: 650 calc(16px * var(--k) * var(--kf))/1 var(--font-ui); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .btn-sure:hover { background: var(--accent); color: var(--accent-ink); }
 .btn-sure[aria-disabled="true"] { border-style: dashed; border-color: var(--line-strong); color: var(--ink-3); background: transparent; cursor: not-allowed; }
 .btn-sure { justify-content: center; }
-@media (max-width: 420px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } .btn-sure { padding: 0 6px; } }
+@media (max-width: 420px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } .btn-sure { padding: 0 6px; white-space: normal; line-height: 1.1; } }
 
 /* Buttons: one filled primary; outlined or quiet secondaries. */
 button { font: inherit; color: var(--ink); }
@@ -428,7 +429,7 @@ button { font: inherit; color: var(--ink); }
 .field-label { display: block; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 16px 0 6px; }
 .field, .answer, select, textarea {
   display: block; width: 100%; min-height: 46px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface);
-  color: var(--accent); padding: 0 12px; font: 16px var(--font-mono);
+  color: var(--accent); padding: 0 12px; font: calc(16px * var(--k)) var(--font-mono);
 }
 .answer { max-width: 260px; }
 select { color: var(--ink); font-family: var(--font-ui); width: auto; max-width: 100%; display: inline-block; min-height: 40px; }
@@ -448,7 +449,7 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 .opts { display: grid; gap: 6px; }
 .opt { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 48px;
   padding: 6px 14px 6px 11px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px;
-  font: 16px/1.4 var(--font-ui); color: var(--ink); text-align: left; cursor: pointer; }
+  font: calc(16px * var(--k) * var(--kf))/1.4 var(--font-ui); color: var(--ink); text-align: left; cursor: pointer; }
 .opt.mono { font-family: var(--font-mono); }
 .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .opt:hover:not(.locked) { border-color: var(--line-strong); }
@@ -495,7 +496,8 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 .doodle .lit .line { stroke: var(--lit); stroke-width: 2.6; }
 .doodle .lit .line.again { stroke-width: 1.2; }
 .doodle .lit .fill.solid { fill: var(--lit); }
-.doodle text { font: 18px var(--font-hand); fill: var(--ink); }
+/* In a narrow column doodle.js draws labels --dz times bigger, so they stay readable. */
+.doodle text { font: calc(18px * var(--dz, 1)) var(--font-hand); fill: var(--ink); }
 .doodle .leader { fill: none; stroke: var(--graphite); stroke-width: 1; }
 .doodle .dot { fill: var(--graphite); }
 .doodle .label.lit text { fill: var(--lit-text); }
@@ -543,7 +545,7 @@ figure { margin: 0; }
 .stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .stages > li { display: flex; align-items: center; gap: 8px; }
 .cell .stage-card { display: block; text-align: left; white-space: normal; max-width: 210px; padding: 10px 12px; min-height: 0; font-weight: 400; }
-.stage-card .name { display: block; font: 19px/1.2 var(--font-ui); }
+.stage-card .name { display: block; font: calc(19px * var(--k) * var(--kf))/1.2 var(--font-ui); }
 .stage-card .text { display: block; font-size: var(--t-sm); color: var(--ink-2); margin-top: 4px; }
 .cell .stage-card[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .arrow { color: var(--ink-3); font-size: 22px; }
@@ -552,41 +554,53 @@ figure { margin: 0; }
 
 /* Compare */
 .table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
-.compare { border-collapse: collapse; width: 100%; font-size: 15px; }
+.compare { border-collapse: collapse; width: 100%; font-size: calc(15px * var(--k) * var(--kf)); }
 .compare th, .compare td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); font-weight: 400; }
 .compare tr:last-child > * { border-bottom: 0; }
-.compare thead th { font: 19px/1.2 var(--font-ui); border-bottom: 1.5px solid var(--line-strong); }
+.compare thead th { font: calc(19px * var(--k) * var(--kf))/1.2 var(--font-ui); border-bottom: 1.5px solid var(--line-strong); }
 .compare tbody th { color: var(--ink-2); font-weight: 600; position: sticky; left: 0; background: var(--surface); }
 
 /* Flashcards */
 .card-face { padding: 24px; min-height: 160px; display: grid; gap: 12px; align-content: center; text-align: center;
   border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
 .card-face .side { color: var(--ink-3); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; margin: 0 auto; }
-.card-face .front { font: 600 20px/1.35 var(--font-ui); margin: 0 auto; }
-.card-face .back { font-size: 18px; color: var(--accent); margin: 0 auto; }
+.card-face .front { font: 600 calc(20px * var(--k) * var(--kf))/1.35 var(--font-ui); margin: 0 auto; }
+.card-face .back { font-size: calc(18px * var(--k) * var(--kf)); color: var(--accent); margin: 0 auto; }
 .card-face .doodle { max-width: 420px; }
 
-/* Code: always in a typewriter face, never the hand. */
-.code-edit, .code-show, .code-out { font: 15px/1.7 var(--font-mono); }
+/* Code: always in a typewriter face, never the hand. Its size follows the Text setting. On a phone the code is
+ * smaller but a row keeps its height, so the line numbers stay level with the lines. */
+:root { --code-size: calc(15px * var(--k)); --code-row: calc(15px * 1.7 * var(--k)); }
+.code-edit, .code-show, .code-out { font: var(--code-size)/var(--code-row) var(--font-mono); }
 /* The code itself sits on a dark surface in every style and mode, as in most coding products. */
 :root { --code-bg: #14171E; --code-ink: #E7EAF0; --code-dim: #9AA3B2; --code-line: #2C3240; --code-edge: #5B6B8C; --code-note: #8AB4FF; --code-err: #FFB4B4; --code-err-bg: #4A2020; --code-differs: #F0B95C; }
 .code-edit { display: block; width: 100%; min-height: 0; padding: 10px 14px; background: var(--code-bg); color: var(--code-ink); caret-color: var(--code-ink); border: 1px solid var(--code-line); border-radius: 8px;
   white-space: pre; overflow-x: auto; tab-size: 4; resize: vertical; }
 .code-edit:not([readonly]) { background: var(--code-bg); border: 1.5px solid var(--code-edge); color: var(--code-ink); }
-.code-guess { font: 16px/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
+.code-guess { font: calc(16px * var(--k))/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
 .code-out, .code-show { white-space: pre-wrap; padding: 8px 12px; margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); border-left: 3px solid var(--code-edge); border-radius: 0 6px 6px 0; }
 .code-out::before { content: 'Output'; display: block; font: 600 var(--t-xs) var(--font-ui); color: var(--code-dim); letter-spacing: .04em; }
 .code-out.has-error { border-left-color: var(--code-err); }
 /* Code with its line numbers: one bordered box, so the numbers line up with the rows. Tap a number to read about it. */
-.code-wrap { display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.code-wrap { position: relative; display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
 .code-wrap.edit { border: 1.5px solid var(--code-edge); background: var(--code-bg); }
 .code-wrap .code-edit, .code-wrap .code-alt { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; margin: 0; }
 .code-wrap .code-edit:focus-visible, .code-wrap .code-alt:focus-visible { outline: none; }
 .code-wrap:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.code-alt { font: 15px/1.7 var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+/* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. */
+.code-wrap.more::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 40px; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--code-bg) 85%); }
+/* While the editor has focus, how to leave it (Tab indents there) and run it. Its line is kept while hidden, so nothing
+ * below moves when focus leaves for a button. Read-only code lets Tab through, and touch screens have no Tab key. */
+.code-keys { margin: 4px 0 0; font-size: var(--t-xs); color: var(--ink-3); visibility: hidden; }
+.code-wrap:has(.code-edit:focus) ~ .code-keys { visibility: visible; }
+.code-wrap:has(.code-edit[readonly]) ~ .code-keys { display: none; }
+@media (pointer: coarse) { .code-keys { display: none; } }
+.code-alt { font: var(--code-size)/var(--code-row) var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+@media (max-width: 420px) { .code-edit, .code-alt { font-size: calc(13px * var(--k)); padding-inline: 10px; } }
 .code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--code-line); overflow: hidden; }
-.code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: calc(15px * 1.7); min-width: 34px; padding: 0 8px 0 6px;
-  font: 12.5px/calc(15px * 1.7) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
+.code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: var(--code-row); min-width: 34px; padding: 0 8px 0 6px;
+  font: calc(12.5px * var(--k))/var(--code-row) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
 .code-gutter .ln:hover { background: rgba(138, 180, 255, 0.16); color: var(--code-note); }
 /* The focus ring in the code's own light blue: the host's ring can be as dark as the code is. */
 .code-gutter .ln:focus-visible { outline: 2px solid var(--code-note); outline-offset: -2px; }
@@ -601,16 +615,24 @@ figure { margin: 0; }
 .err-card { background: var(--notyet-soft); }
 .line-card p, .err-card p { margin: 0; }
 .lc-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); }
-.lc-h code, .line-card .small-note code { font: 14px/1.4 var(--font-mono); background: var(--surface); color: var(--ink); padding: 1px 6px; border-radius: 4px; }
+.lc-h code, .line-card .small-note code { font: calc(14px * var(--k))/1.4 var(--font-mono); background: var(--surface); color: var(--ink); padding: 1px 6px; border-radius: 4px; }
 .lc-x { all: unset; margin-left: auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; font-size: 20px; color: var(--ink-2); cursor: pointer; }
 .lc-x:hover { background: var(--surface); }
 .lc-x:focus-visible { outline: 2px solid var(--focus); }
 .err-h { font: 650 var(--t-sm)/1.3 var(--font-ui); color: var(--notyet); }
 .lc-acts { display: flex; gap: 8px; }
 .lc-acts .btn { margin-left: -12px; }
+/* When Python doesn't load: one plain line, Try again and Ask Claude, and what the browser said folded under it. */
+.py-down { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--notyet-soft); display: grid; gap: 2px; }
+.py-down p { margin: 0; }
+.py-down-h { font-weight: 600; }
+.py-down-acts { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -12px; }
+.py-down .small-note:empty { display: none; }
+.py-down details { font-size: var(--t-sm); color: var(--ink-2); }
+.py-down summary { cursor: pointer; width: fit-content; padding: 4px 0; }
 .lang-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
 .lang-tabs [role="tab"] { all: unset; box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); color: var(--ink-2);
-  font: 600 14px/33px var(--font-ui); cursor: pointer; }
+  font: 600 calc(14px * var(--k) * var(--kf))/33px var(--font-ui); cursor: pointer; }
 .lang-tabs [role="tab"][aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .lang-tabs [role="tab"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .alt-note { margin: 6px 0 0; font-size: var(--t-sm); color: var(--ink-3); }

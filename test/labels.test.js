@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { layoutLabels } from '../src/page/doodle.js';
+import { layoutLabels, fitLabels, shownAt } from '../src/page/doodle.js';
 
 // Points every px along each outline; a label is on the drawing if any of them falls inside its text box.
 function crossings(ideal, box) {
@@ -92,4 +92,52 @@ test('labels asked for the same spot are stacked apart, and a label boxed in on 
   };
   const [trapped] = layoutLabels(caged).labels;
   assert.ok(trapped.side === 'left' || trapped.side === 'right' || trapped.place, 'placed somewhere');
+});
+
+// Does the segment a-b pass through box? Sampled every px, like crossings().
+function segmentCrosses([a, b], box) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+  for (let k = 0; k <= n; k++) {
+    const [x, y] = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+    if (x > box[0] && x < box[2] && y > box[1] && y < box[3]) return true;
+  }
+  return false;
+}
+
+test('in a column a phone wide, labels go above and below their shapes, drawn big enough to read, and stay clear', async () => {
+  for (const name of ['balisong-y2k', 'python-basics']) {
+    const ex = JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
+    for (const b of ex.lesson.blocks.filter((x) => x.type === 'diagram')) {
+      // 316px: the column of a lesson in a 390px frame. 365px: a diagram beside its steps on a wide screen.
+      for (const width of [316, 365]) {
+        const L = fitLabels(b, width);
+        const full = layoutLabels(b);
+        if (shownAt(full, width) >= 13) {
+          assert.equal(L.narrow, false, `${b.id} at ${width}px keeps its full layout`);
+          continue;
+        }
+        assert.equal(L.narrow, true, `${b.id} at ${width}px`);
+        assert.ok(shownAt(L, width) >= 13, `${b.id} at ${width}px: labels show at ${shownAt(L, width).toFixed(1)}px`);
+        for (const l of L.labels) {
+          assert.ok(l.side === 'above' || l.side === 'below', `${b.id}: "${l.on}" is ${l.side}`);
+          assert.deepEqual(crossings(L.ideal, l.place.box), [], `${b.id} at ${width}px: label on "${l.on}" crosses the drawing`);
+          for (const o of L.labels.filter((x) => x !== l)) {
+            assert.ok(!meet(l.place.box, o.place.box), `${b.id} at ${width}px: "${l.on}" and "${o.on}" overlap`);
+            assert.ok(!segmentCrosses(l.place.leader, o.place.box), `${b.id} at ${width}px: the leader line of "${l.on}" crosses "${o.on}"`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('a wide column, or one not yet measured, gets the full layout', async () => {
+  const ex = JSON.parse(await readFile(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
+  const parts = ex.lesson.blocks.find((b) => b.id === 'parts');
+  for (const width of [0, 780, 1200]) {
+    const L = fitLabels(parts, width);
+    assert.equal(L.narrow, false, `${width}px`);
+    assert.deepEqual(L.labels.map((l) => l.side), layoutLabels(parts).labels.map((l) => l.side));
+  }
+  assert.equal(fitLabels(parts, 316).narrow, true);
 });
