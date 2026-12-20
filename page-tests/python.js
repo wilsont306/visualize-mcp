@@ -233,11 +233,15 @@ test('Esc, then Tab or Shift+Tab, leaves the code editor, a note says so while i
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Tab');
   assert.equal(await focused(), 'code-edit');
-  // Ctrl+Enter runs the code from the editor.
+  // Ctrl+Enter, or Cmd+Enter on a Mac, runs the code from the editor.
   await code.fill("print('ran from the keyboard')");
   await page.keyboard.press('Control+Enter');
   await settled();
   assert.equal(await out().textContent(), 'ran from the keyboard\n');
+  await code.fill("print('and with Cmd')");
+  await page.keyboard.press('Meta+Enter');
+  await settled();
+  assert.equal(await out().textContent(), 'and with Cmd\n');
 });
 
 test('a quiz hint rules out one more wrong option, with why, before the answer is shown', { timeout: 60000 }, async () => {
