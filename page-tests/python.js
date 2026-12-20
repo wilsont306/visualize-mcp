@@ -2,9 +2,11 @@
 //
 // Runs the Python example's code exercises in Chromium with real Python (Pyodide) in a worker: a prediction marked
 // against what the code really prints, a change-it exercise marked against what its solution prints, a loop that never
-// ends stopped after 5 seconds with the page still answering, and a readable error after that. Pyodide is fetched once
-// from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as a file, or
-// a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
+// ends stopped after 5 seconds with the page still answering, a readable error after that, and each run showing all it
+// printed and nothing from the run before. Where no worker can be made, Python runs on the page, and the same 5 seconds
+// stop a loop there, even one that catches the stop. Pyodide is
+// fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as
+// a file, or a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -46,6 +48,10 @@ function pyodide() {
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
 let server, browser, page, base;
 const errors = [];
+// Python under flaky/ is out of reach while flaky.down: a network blip, or a CDN a school blocks.
+const flaky = { down: false };
+// A host that allows no workers: Python runs on the page itself.
+const STRICT = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; worker-src 'none'";
 
 before(async () => {
   const ex = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8'));
@@ -53,11 +59,17 @@ before(async () => {
   const html = await buildLesson({ brief: { topic: b.topic, kind: b.kind, sources: b.sources, references: [], safety: [] }, lesson: ex.lesson });
   const files = pyodide();
   server = http.createServer((req, res) => {
-    const name = decodeURIComponent(req.url.split('?')[0].slice(1));
+    let name = decodeURIComponent(req.url.split('?')[0].slice(1));
+    const headers = {};
     try {
       if (name.includes('..')) throw new Error('no');
-      const body = name === 'lesson.html' ? html : readFileSync(join(files, name));
-      res.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] ?? 'application/octet-stream', 'access-control-allow-origin': '*' });
+      if (name.startsWith('flaky/')) {
+        if (flaky.down) throw new Error('down');
+        name = name.slice('flaky/'.length);
+      }
+      if (name === 'strict/lesson.html') headers['content-security-policy'] = STRICT;
+      const body = name.endsWith('lesson.html') ? html : name === 'blank.html' ? '<!doctype html><title>blank</title>' : name === 'python.js' ? readFileSync(join(ROOT, 'src/page/python.js')) : readFileSync(join(files, name));
+      res.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] ?? 'application/octet-stream', 'access-control-allow-origin': '*', ...headers });
       res.end(body);
     } catch {
       res.writeHead(404);
@@ -79,18 +91,26 @@ after(async () => {
   server?.close();
 });
 
-// The open step, its primary, and moving on to a step by pressing Continue until it opens.
-const now = () => page.locator('.step[data-state="now"]');
-const primary = () => now().locator('[data-primary]');
+// The open step, its primary, and moving on to a step by pressing Continue until it opens (p: a tab other than the
+// shared one).
+const now = (p = page) => p.locator('.step[data-state="now"]');
+const primary = (p = page) => now(p).locator('[data-primary]');
 const label = async () => (await primary().locator('.go-label').textContent()).trim();
 const reach = async (id) => {
   for (let k = 0; k < 20 && (await now().getAttribute('id')) !== `step-${id}`; k++) await primary().click();
   assert.equal(await now().getAttribute('id'), `step-${id}`);
 };
+// Straight to a step by its chip in the step bar, which shows once past the opening card.
+const jump = async (id, p = page) => {
+  if (await p.locator('#bar').isHidden()) await primary(p).click();
+  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
+  await p.locator('.chip').nth(ids.indexOf(`step-${id}`)).click();
+  assert.equal(await now(p).getAttribute('id'), `step-${id}`);
+};
 const band = () => now().locator('.band');
-const out = () => now().locator('.code-out');
+const out = (p = page) => now(p).locator('.code-out');
 // Waits for a run to finish: the primary is no longer busy and the status line is clear.
-const settled = (ms = 60000) => page.waitForFunction(() => {
+const settled = (ms = 60000, p = page) => p.waitForFunction(() => {
   const step = document.querySelector('.step[data-state="now"]');
   return !step.querySelector('[data-primary]').hasAttribute('aria-busy') && !step.querySelector('.status').textContent;
 }, null, { timeout: ms });
@@ -186,6 +206,60 @@ test('a loop that never ends is stopped after 5 seconds without freezing the pag
   assert.equal(await now().locator('.code-gutter .ln.err').textContent(), '2');
 });
 
+test('Esc, then Tab or Shift+Tab, leaves the code editor, a note says so while it has focus, and Ctrl+Enter still runs', { timeout: 60000 }, async () => {
+  const code = now().locator('.code-edit');
+  const keys = now().locator('.code-keys');
+  const focused = () => page.evaluate(() => document.activeElement.className);
+  assert.ok(await keys.isHidden(), 'no note until the editor has focus');
+  await code.fill('total = 0');
+  await code.press('End');
+  assert.ok(await keys.isVisible());
+  assert.equal(await keys.textContent(), 'Esc, then Tab, leaves the code. Ctrl+Enter runs it.');
+  assert.equal(await code.getAttribute('aria-describedby'), await keys.getAttribute('id'));
+  // Tab indents in the editor; Esc, then Tab, moves on to the next control.
+  await page.keyboard.press('Tab');
+  assert.equal(await code.inputValue(), 'total = 0    ');
+  assert.equal(await focused(), 'code-edit');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  assert.notEqual(await focused(), 'code-edit', 'Tab left the editor');
+  assert.ok(await keys.isHidden(), 'the note goes with the focus');
+  // Shift+Tab goes back, to the line numbers.
+  await code.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  assert.match(await focused(), /\bln\b/);
+  // Any other key after Esc keeps Tab for indenting.
+  await code.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Tab');
+  assert.equal(await focused(), 'code-edit');
+  // Ctrl+Enter, or Cmd+Enter on a Mac, runs the code from the editor.
+  await code.fill("print('ran from the keyboard')");
+  await page.keyboard.press('Control+Enter');
+  await settled();
+  assert.equal(await out().textContent(), 'ran from the keyboard\n');
+  await code.fill("print('and with Cmd')");
+  await page.keyboard.press('Meta+Enter');
+  await settled();
+  assert.equal(await out().textContent(), 'and with Cmd\n');
+});
+
+test('a run shows all it printed, a last line without its newline too, and leaves nothing behind for the next run', { timeout: 60000 }, async () => {
+  const runIt = async (src) => {
+    await now().locator('.code-edit').fill(src);
+    await now().getByRole('button', { name: 'Run', exact: true }).click();
+    await settled();
+    return out().textContent();
+  };
+  assert.equal(await runIt("for i in range(3):\n    print(i, end=' ')"), '0 1 2 \n');
+  assert.equal(await runIt("print('a', end='')\nprint(x)"), 'a\n\nTraceback (most recent call last):\n  File "<exec>", line 2, in <module>\nNameError: name \'x\' is not defined');
+  // Code that sends print somewhere else does so for its own run only.
+  assert.equal(await runIt('import sys, io\nsys.stdout = io.StringIO()\nprint(6 * 7)'), '(it printed nothing)');
+  assert.equal(await runIt('print(6 * 7)'), '42\n');
+});
+
 test('a quiz hint rules out one more wrong option, with why, before the answer is shown', { timeout: 60000 }, async () => {
   await reach('check');
   const q = now();
@@ -197,6 +271,163 @@ test('a quiz hint rules out one more wrong option, with why, before the answer i
   assert.match(await band().textContent(), /^Hint\s*It isn't [A-D] either:/);
   assert.equal(await q.locator('.opt.out input').isDisabled(), true);
   assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
+});
+
+test('a wrong prediction comes back in the review as "why did it print that?", and a missed change-it exercise as itself', { timeout: 120000 }, async () => {
+  // The recap: what was missed goes in before it. The prediction, the change-it exercise and the quiz question.
+  await page.locator('#chips .chip').last().click();
+  assert.equal(await now().getAttribute('id'), 'step-recap');
+  assert.equal(await label(), 'Review the 3 I missed');
+  await primary().click();
+  assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
+  // Python's output was shown, so the same guess again would test memory: the review asks why instead.
+  assert.match(await now().locator('.was').textContent(), /You predicted\s*\[70, 85, 90\] \[70, 85, 90\]\. Python printed\s*\[70, 85\] \[70, 85, 90\]\./);
+  assert.equal(await now().locator('.q').textContent(), 'Why did it print that?');
+  assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'a reason first');
+  await now().locator('textarea.reason').fill('backup was copied before the append, so it keeps two items');
+  await primary().click();
+  // The lesson's note on the line that explains it, under the student's reason; the student says if they had it.
+  assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
+  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] slices the whole list/);
+  assert.equal(await label(), 'I had it');
+  await primary().click();
+
+  // The change-it exercise comes back as itself, from its starting code, marked against its solution.
+  assert.equal(await now().getAttribute('id'), 'step-squares-0-review');
+  assert.equal(await now().locator('.code-edit').inputValue(), 'for n in range(1, 4):\n    print(n)');
+  await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n * n)');
+  await primary().click();
+  await settled();
+  assert.match(await band().textContent(), /^Correct/);
+  await primary().click();
+
+  // The quiz question, then the recap: two put right in the review, and the prediction explained ("I had it" is the
+  // student's own word, so it is not counted as put right); each step's line says so.
+  assert.equal(await now().getAttribute('id'), 'step-check-0-review');
+  await now().getByText('5', { exact: true }).click();
+  await now().getByRole('button', { name: 'Think so' }).click();
+  await primary().click();
+  assert.equal(await now().getAttribute('id'), 'step-recap');
+  assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
+  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said .* · 1 explained in review/);
+  assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 put right in review/);
+});
+
+test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
+  const tab = await browser.newPage();
+  try {
+    await tab.goto(`${base}blank.html`);
+    flaky.down = true;
+    const first = await tab.evaluate(async (from) => {
+      const { createRunner } = await import('/python.js');
+      window.run = createRunner({ base: from });
+      return window.run('').then(() => 'loaded', (err) => `failed: ${err.message}`);
+    }, `${base}flaky/`);
+    assert.match(first, /^failed: /);
+    flaky.down = false;
+    const res = await tab.evaluate(() => window.run('import js\nprint(js.globalThis.constructor.name)'));
+    assert.equal(res.out, 'DedicatedWorkerGlobalScope\n', 'back in the worker, where a loop can be stopped');
+  } finally {
+    flaky.down = false;
+    await tab.close();
+  }
+});
+
+test("when Python doesn't load, Try again loads it once it can, and the guess is checked", { timeout: 120000 }, async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    flaky.down = true;
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(`${base}flaky/`)};`);
+    await tab.goto(`${base}lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump('predict-list', tab);
+    const down = now(tab).locator('.py-down');
+    await down.waitFor({ timeout: 60000 });
+    await now(tab).locator('.code-guess').fill('4 pear');
+    assert.equal(await primary(tab).getAttribute('aria-disabled'), 'true', 'no Run to check while Python is not loaded');
+    flaky.down = false;
+    await down.getByRole('button', { name: 'Try again' }).click();
+    assert.ok(await down.isHidden(), 'the notice goes while Python loads again');
+    await tab.waitForFunction(() => !document.querySelector('.step[data-state="now"] .status').textContent, null, { timeout: 90000 });
+    assert.ok(await down.isHidden());
+    assert.equal(await primary(tab).getAttribute('aria-disabled'), null, 'Run to check is on');
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 30000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+  } finally {
+    flaky.down = false;
+    await tab.close();
+  }
+});
+
+test('when Python breaks under the code, Check marks nothing, says so, and the next Check runs in a fresh Python', { timeout: 180000 }, async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+    await tab.goto(`${base}lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump('squares', tab);
+    const edit = now(tab).locator('.code-edit');
+    const status = now(tab).locator('.status');
+    const line = () => tab.locator('#step-squares .trail-line').textContent();
+    // Run (not marked) breaks Pyodide itself, as a fatal error inside it would: every later call into it throws.
+    await edit.fill('import pyodide_js\npyodide_js.setStdout = None');
+    await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+    await settled(90000, tab);
+    // Check on the right code: Python stops under it, which is not the student's doing. Nothing is marked.
+    await edit.fill('for n in range(1, 6):\n    print(n * n)');
+    await primary(tab).click();
+    await tab.waitForFunction(() => /^Python stopped/.test(document.querySelector('.step[data-state="now"] .status').textContent), null, { timeout: 30000 });
+    assert.doesNotMatch(await status.textContent(), /\.\./, 'one full stop');
+    assert.ok(await now(tab).locator('.band').isHidden(), 'no verdict');
+    assert.match(await line(), /not tried/, 'nothing recorded');
+    // The next Check starts Python afresh and marks the code.
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds, even one that catches the stop', { timeout: 180000 }, async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+    await tab.goto(`${base}strict/lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump('squares', tab);
+    const code = now(tab).locator('.code-edit');
+    const runIt = async (src) => {
+      await code.fill(src);
+      await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+      await settled(90000, tab);
+      return out(tab).textContent();
+    };
+    const stopped = 'Stopped after 5 seconds: the code may loop forever.';
+    assert.equal(await runIt('import js\nprint(js.globalThis.constructor.name)'), 'Window\n', 'on the page');
+    assert.equal(await runIt("for i in range(3):\n    print(i, end=' ')"), '0 1 2 \n', 'a line without its newline shows');
+    // Python's own sys.stdout comes back after the run, and the code's is not flushed: here, with no time limit, that
+    // would never end.
+    const quiet = 'import sys\nclass Quiet:\n    def write(self, s):\n        return len(s)\n    def flush(self):\n        while True:\n            pass\nsys.stdout = Quiet()\nprint(1)';
+    assert.equal(await runIt(quiet), '(it printed nothing)');
+    assert.equal(await runIt('while True:\n    pass'), stopped);
+    // A bare except catches the stop too; the stop comes again at the next line or jump.
+    assert.equal(await runIt('n = 0\nwhile True:\n    try:\n        n += 1\n        n -= 1\n        n += 1\n    except:\n        pass'), stopped);
+    // The usual retry loop, where input() fails every time here. Of all it printed, the first lines are kept, with the
+    // stop just below them.
+    const retry = "while True:\n    try:\n        n = int(input('Number: '))\n        break\n    except:\n        print('Try again')";
+    assert.equal(await runIt(retry), `${'Number: Try again\n'.repeat(20)}…\n\n${stopped}`);
+    // Recursion that calls itself again from its except piles up exceptions, each the context of the next. They are
+    // freed without ending Python.
+    assert.equal(await runIt('def f(n):\n    try:\n        return f(n + 1)\n    except:\n        return f(n + 1)\nf(0)'), stopped);
+    // A loop that never ends, printing all on one line: its first 400 characters show, and none of it is left for the
+    // next run.
+    assert.equal(await runIt('n = 1\nwhile n < 6:\n    print(n * n, end=" ")'), `${'1 '.repeat(200)}…\n\n${stopped}`);
+    assert.equal(await runIt('print(6 * 7)'), '42\n', 'only what this run printed, and the page still runs code');
+  } finally {
+    await tab.close();
+  }
 });
 
 test('nothing went wrong on the page', () => {

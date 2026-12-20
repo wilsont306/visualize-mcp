@@ -1,0 +1,377 @@
+// npm run test:host (with the other page-tests/host*.js files)
+//
+// The algorithm step, watch first and then try: the bars, the key and the note, with Back / Next move / Play right
+// under them; the pivot and i in view and in the note; the pseudocode line in play marked in every style; More
+// controls and the facts folded away; practice once the run ends (or on "Try one yourself"), with one Try again
+// before the answer, and its result in the step's mark, its line and the recap.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at } from './harness.js';
+import { trace } from '../src/engines/algorithms.js';
+
+useHost();
+
+// The array the lesson gives its algorithm block.
+const lessonInput = () => results.quicksort.args.lesson.blocks.find((b) => b.type === 'algorithm').input;
+
+// The quicksort lesson, open at its algorithm step.
+async function atRun(hostContext) {
+  const opened_ = await openHost({ openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } }, hostContext);
+  const { frame, bridge } = opened_;
+  const { args, result } = results.quicksort;
+  await bridge.sendToolInput({ arguments: args });
+  await bridge.sendToolResult(result);
+  await opened(frame);
+  await press(frame); // Show me step 1
+  await press(frame); // past the idea, to Watch it run
+  assert.equal(await at(frame), 'step-run');
+  return opened_;
+}
+const card = (frame) => now(frame);
+const runTitle = () => results.quicksort.result.structuredContent.lesson.blocks.find((b) => b.type === 'algorithm').title;
+const next = (frame) => card(frame).getByRole('button', { name: 'Next move' });
+const note = async (frame) => (await card(frame).locator('.algo-note').textContent()).trim();
+const count = async (frame) => (await card(frame).locator('.algo-controls .count').textContent()).trim();
+// What the bars show: each bar's value, role and tag, and the pointers under them.
+const bars = (frame) =>
+  card(frame).evaluate((c) =>
+    [...c.querySelectorAll('.bars .slot')].map((s) => ({
+      v: Number(s.querySelector('.v').textContent),
+      cls: s.querySelector('.bar').className,
+      tag: s.querySelector('.tag')?.textContent ?? null,
+      ptr: [...s.querySelectorAll('.ptr')].map((p) => p.textContent).join(''),
+    })),
+  );
+const practiceArray = async (frame) => (await card(frame).locator('.algo-practice .q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
+
+test('watch first: bars, key, note, then Back / Next move / Play; the pivot and i stay in view and in the note', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await atRun();
+  try {
+    const run = trace('quick', lessonInput());
+    const c = card(frame);
+
+    // The card reads bars, the key, the note, then the controls, with the pseudocode after them.
+    const box = async (sel) => (await c.locator(sel).first().boundingBox()) ?? assert.fail(`${sel} is not shown`);
+    const order = [await box('.bars'), await box('.algo-key'), await box('.algo-note'), await box('.algo-controls'), await box('.pseudo')];
+    for (let k = 1; k < order.length; k++) assert.ok(order[k].y >= order[k - 1].y + order[k - 1].height - 1, `part ${k} comes after part ${k - 1}`);
+    assert.ok((await box('.algo-controls')).y - ((await box('.bars')).y + (await box('.bars')).height) < 200, 'the controls sit just under the bars');
+    assert.deepEqual(await c.locator('.algo-controls button').allTextContents(), ['Back', 'Next move', 'Play']);
+    assert.ok(await c.getByRole('button', { name: 'Back' }).isDisabled(), 'nothing to go back to yet');
+    assert.match(await count(frame), new RegExp(`^Move 0 of ${run.steps.length}\\b`));
+    assert.match(await note(frame), /Next move/);
+    assert.equal(await c.locator('.algo-practice').isVisible(), false, 'no test before watching');
+    assert.deepEqual(await c.locator('.acts .sec button').allTextContents(), ['Try one yourself']);
+    assert.equal(await label(frame), 'Continue');
+
+    // The key names what the colours and the marks mean.
+    const key = await c.locator('.algo-key').textContent();
+    for (const word of ['pivot', 'checked against the pivot', 'swapped', 'in place', 'where the next smaller number goes']) assert.ok(key.includes(word), `the key names "${word}": ${key}`);
+    assert.equal(await c.locator('.algo-key .ptr').textContent(), 'i');
+
+    // The facts and the extra controls are folded away.
+    const facts = c.locator('details.algo-facts');
+    assert.equal(await facts.getAttribute('open'), null, 'the facts start closed');
+    assert.match(await facts.textContent(), /O\(n log n\).*O\(n²\)/s);
+    assert.equal(await c.locator('.meta').count(), 0, 'no facts line above the bars');
+    const more = c.locator('details.algo-more');
+    assert.equal((await more.locator('summary').textContent()).trim(), 'More controls');
+    assert.equal(await more.getAttribute('open'), null);
+    // It holds the controls the run needs less often, out of view until opened.
+    for (const name of ['Start again', 'New array']) assert.equal(await more.getByRole('button', { name, includeHidden: true }).count(), 1, name);
+    assert.equal(await more.getByRole('combobox', { name: 'Speed', includeHidden: true }).count(), 1);
+    assert.equal(await more.getByRole('checkbox', { name: 'Predict where each pivot lands', includeHidden: true }).count(), 1);
+    assert.equal(await more.getByRole('button', { name: 'Start again', includeHidden: true }).isVisible(), false, 'folded until opened');
+
+    // Step through the first partition: the pivot is tagged on every move of it, and i is drawn and named.
+    const first = run.steps.findIndex((s) => s.op === 'done');
+    for (let k = 0; k <= first; k++) {
+      await next(frame).click();
+      const s = run.steps[k];
+      assert.match(await count(frame), new RegExp(`^Move ${k + 1} of ${run.steps.length}\\b`));
+      assert.equal(await note(frame), s.note);
+      const shown = await bars(frame);
+      assert.deepEqual(shown.map((x) => x.v), s.array);
+      if (s.op === 'range') continue;
+      const tagged = shown.filter((x) => x.tag);
+      assert.equal(tagged.length, 1, `one tag on move ${k + 1}`);
+      assert.deepEqual([tagged[0].tag, tagged[0].v], ['pivot', 14], `the pivot is tagged on move ${k + 1}: ${s.note}`);
+      assert.equal(shown.findIndex((x) => x.ptr === 'i'), s.ptr.i, `i is drawn under position ${s.ptr.i} on move ${k + 1}`);
+      if (s.op !== 'done') assert.match(await note(frame), new RegExp(`i = ${s.ptr.i}|i moves to ${s.ptr.i}`), 'the note names i');
+      if (s.op === 'compare') {
+        const compared = shown.flatMap((x, i) => (x.cls.includes('compare') ? [i] : []));
+        assert.deepEqual(compared, [s.i], 'only the number checked against the pivot is in the compare colour');
+      }
+      // The line in play is marked with a bar and bold type, not only a pale fill.
+      const lit = await c.locator('.pseudo li.on').evaluate((li) => ({ n: [...li.parentNode.children].indexOf(li), shadow: getComputedStyle(li).boxShadow, weight: Number(getComputedStyle(li.querySelector('code')).fontWeight) }));
+      assert.equal(lit.n, s.line);
+      assert.match(lit.shadow, /inset/);
+      assert.ok(lit.weight >= 600, `bold: ${lit.weight}`);
+      if (k === 5) await shoot(tab, frame, 'algorithm');
+    }
+    // The compare note in plain words.
+    const at48 = run.steps.findIndex((s) => s.op === 'compare' && s.array[s.i] === 48);
+    assert.match(run.steps[at48].note, /^Is 48 smaller than the pivot 14\? No: it stays/);
+
+    // Back goes one move back; the pivot keeps its tag.
+    await card(frame).getByRole('button', { name: 'Back' }).click();
+    assert.equal(await note(frame), run.steps[first - 1].note);
+    assert.ok(!(await card(frame).getByRole('button', { name: 'Back' }).isDisabled()));
+
+    // Play runs on to the end, where practice opens by itself.
+    await more.locator('summary').click();
+    await more.getByLabel('Speed').selectOption({ label: 'Fast' });
+    await card(frame).getByRole('button', { name: 'Play' }).click();
+    assert.equal((await card(frame).locator('.algo-controls button').nth(2).textContent()).trim(), 'Pause');
+    await until(() => count(frame), (t) => t.startsWith(`Move ${run.steps.length} of ${run.steps.length}`), 'the run to reach its end');
+    assert.match(await note(frame), new RegExp(`Sorted, in ${run.comparisons} comparisons and ${run.writes} writes\\.$`));
+    assert.ok(await card(frame).locator('.algo-practice').isVisible(), 'practice opens once the run reaches its end');
+    assert.ok(await next(frame).isDisabled());
+    assert.equal(await label(frame), 'Check');
+    // Focus goes on from the run's buttons to the practice, whose question comes into view under the run's last note.
+    assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Try one yourself');
+    for (const sel of ['.algo-note', '.algo-practice .q']) {
+      const r = await card(frame).locator(sel).boundingBox();
+      assert.ok(r.y >= 0 && r.y + r.height <= tab.viewportSize().height, `${sel} is in view at the end: ${Math.round(r.y)} to ${Math.round(r.y + r.height)}`);
+    }
+
+    // Skip moves on; the step says the practice was skipped, in amber.
+    assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Skip']);
+    await card(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), 'step-check'); // the quiz comes next
+    assert.match(await frame.locator('#step-run .trail-line').textContent(), /watched to the end · practice skipped/);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not sure`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('try one yourself: a first miss gets Try again before the answer shows, the result is the step\'s, and a miss comes back as a new list', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await atRun();
+  try {
+    // Practice opens on demand, before the run ends, with the first partition of a fresh array to trace.
+    await card(frame).getByRole('button', { name: 'Try one yourself' }).click();
+    const practice = card(frame).locator('.algo-practice');
+    assert.ok(await practice.isVisible());
+    assert.match(await practice.locator('.q').textContent(), /^Partition \[[\d, ]+\] once, with the last number, \d+, as the pivot\. What is the array after it\?$/);
+    const problem = await practiceArray(frame);
+    const answer = trace('quick', problem).rounds[0];
+    assert.equal(await label(frame), 'Check');
+    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'nothing to check yet');
+    const field = practice.getByLabel('Your answer');
+    await field.fill('1, 2, 3');
+    assert.equal(await card(frame).locator('.why-off').textContent(), 'Type 6 numbers', 'the shape is checked before marking');
+
+    // A first miss: Not quite, without the answer, and Try again.
+    const wrong = [...answer].reverse();
+    await field.fill(wrong.join(', '));
+    await press(frame);
+    const band = card(frame).locator('.band');
+    assert.match(await band.textContent(), /^Not quite/);
+    assert.ok(!(await band.textContent()).includes(answer.join(', ')), 'the answer is not shown after one miss');
+    assert.equal(await label(frame), 'Try again');
+    assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
+    await card(frame).getByRole('button', { name: 'Need a hint?' }).click();
+    assert.match(await band.textContent(), /^Hint.*smaller than \d+ swaps to position i/s);
+    await press(frame); // Try again
+    assert.equal(await label(frame), 'Check');
+    assert.equal(await field.evaluate((f) => f.readOnly), false, 'the answer can be changed');
+
+    assert.equal(await card(frame).locator('.why-off').textContent(), 'Change your answer first', 'the same answer again does not spend the try');
+    // A second miss shows the answer, with why and a way to watch it on this array.
+    await field.fill([...answer.slice(1), answer[0]].join(', '));
+    await press(frame);
+    assert.match(await band.textContent(), /^Not quite/);
+    assert.ok((await band.textContent()).includes(`The answer is ${answer.join(', ')}.`));
+    assert.match(await band.textContent(), /lands at position \d/);
+    assert.equal(await label(frame), 'Continue');
+    assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['New problem']);
+    await until(() => seen.context, (c) => c.some((t) => /"type":"algorithm practice"/.test(t) && /"right":false/.test(t)), 'the miss in the context');
+
+    await shoot(tab, frame, 'algorithm-practice');
+
+    // Watch it on this array: the bars take the practice array, ready to step through.
+    await band.getByRole('button', { name: 'Watch it on this array' }).click();
+    assert.deepEqual((await bars(frame)).map((x) => x.v), problem);
+    assert.match(await count(frame), /^Move 0 of /);
+
+    // The first answer is what the step records: a miss marks it "not quite", and it comes back in the review.
+    await press(frame);
+    assert.equal(await at(frame), 'step-check'); // the quiz comes next
+    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: not quite · 1 back in Review/);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not quite`);
+    assert.match(await frame.locator('#count').textContent(), /1 to review/);
+    await frame.locator('.chip').last().click();
+    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
+
+    // In the review: the same kind of problem on a new list, marked against its own answer.
+    assert.equal(await label(frame), 'Review the 1 I missed');
+    await press(frame);
+    assert.equal(await at(frame), 'step-run-0-review');
+    assert.match(await card(frame).locator('.was').textContent(), /^You answered .* before\. Try the same idea on a new case:$/);
+    const again = (await card(frame).locator('.q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
+    assert.notDeepEqual(again, problem, 'a new list');
+    await card(frame).getByLabel('Your answer').fill(trace('quick', again).rounds[0].join(', '));
+    await press(frame);
+    assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
+    await press(frame);
+    assert.equal(await at(frame), 'step-recap');
+    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*put right in the review/);
+    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: not quite · 1 put right in review/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The question, its answer box, the band and Check read together, as any question in the page does: each key in the
+// box answers right under it and in view, inline at 760px and on a 390px phone with its keyboard up. More controls is
+// open, as after a change of speed, so its Speed box comes before the answer box.
+for (const [width, view] of [[760, { width: 800, height: 600 }], [390, { width: 420, height: 450 }]]) {
+  test(`practice answers right under its box at ${width}px wide in a ${view.width}x${view.height} view`, { timeout: 60000 }, async () => {
+    const { tab, frame } = await atRun();
+    try {
+      await tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), width);
+      await tab.setViewportSize(view);
+      await card(frame).locator('details.algo-more summary').click();
+      await card(frame).getByRole('button', { name: 'Try one yourself' }).click();
+      const field = card(frame).locator('.algo-practice').getByLabel('Your answer');
+      const answer = trace('quick', await practiceArray(frame)).rounds[0];
+      // A part of the cell wholly in view, in the host and in the frame, and (unless it comes after the band) less
+      // than 150px under the answer box.
+      // Measured once the frame has grown to the page's height: the chat grows it after the page asks, and the page
+      // scrolls again then.
+      const near = async (sel, what, { after = false } = {}) => {
+        await until(() => frame.evaluate(() => innerHeight >= document.documentElement.scrollHeight), Boolean, 'the frame to fit the page');
+        const [box, part, f] = [await field.boundingBox(), await card(frame).locator(sel).first().boundingBox(), await tab.locator('#f').boundingBox()];
+        assert.ok(part, `${what} is shown`);
+        const gap = Math.round(part.y - (box.y + box.height));
+        assert.ok(gap >= 0 && (after || gap < 150), `${what} sits right under the answer box, not ${gap}px below it`);
+        const top = Math.max(0, f.y);
+        const bottom = Math.min(view.height, f.y + f.height);
+        assert.ok(part.y >= top && part.y + part.height <= bottom, `${what} is in view: ${Math.round(part.y)} to ${Math.round(part.y + part.height)}, in ${top} to ${bottom}`);
+      };
+
+      // Enter with too few numbers: what to type shows by the box, which keeps the focus.
+      const focused = () => field.evaluate((f) => document.activeElement === f);
+      await field.pressSequentially('1, 2');
+      await field.press('Enter');
+      assert.equal(await card(frame).locator('.why-off').textContent(), 'Type 6 numbers');
+      await near('.why-off', 'what to type');
+      assert.ok(await focused(), 'Enter leaves the focus in the answer box');
+      await primary(frame).click({ force: true }); // Check, while it is off
+      assert.ok(await focused(), 'Check while it is off goes back to the answer box, not to the Speed box');
+
+      // A miss: Not quite and Try again, under the box.
+      await field.fill([...answer].reverse().join(', '));
+      await field.press('Enter');
+      assert.match(await card(frame).locator('.band').textContent(), /^Not quite/);
+      assert.equal(await label(frame), 'Try again');
+      await near('.band', 'the band');
+      await near('[data-primary]', 'Try again', { after: true });
+
+      // Try again, then Enter on the same answer: why it cannot be checked shows by the box.
+      await field.press('Enter');
+      assert.equal(await label(frame), 'Check');
+      await field.press('Enter');
+      assert.equal(await card(frame).locator('.why-off').textContent(), 'Change your answer first');
+      await near('.why-off', 'the reason it cannot be checked');
+
+      // A second miss: the answer and why, under the box.
+      await field.fill([...answer.slice(1), answer[0]].join(', '));
+      await field.press('Enter');
+      assert.ok((await card(frame).locator('.band').textContent()).includes(`The answer is ${answer.join(', ')}.`));
+      await near('.band', 'the answer');
+      await near('[data-primary]', 'Continue', { after: true });
+    } finally {
+      await tab.close();
+    }
+  });
+}
+
+test('a right first answer marks the step right; a later problem is a new kind on a new array', { timeout: 60000 }, async () => {
+  const { tab, frame } = await atRun();
+  try {
+    await card(frame).getByRole('button', { name: 'Try one yourself' }).click();
+    const practice = card(frame).locator('.algo-practice');
+    const answer = trace('quick', await practiceArray(frame)).rounds[0];
+    await practice.getByLabel('Your answer').fill(answer.join(' '));
+    await press(frame);
+    assert.match(await card(frame).locator('.band').textContent(), /^Correct.*lands at position \d/s);
+    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: right first time/);
+
+    // New problem: where the pivot lands, on a fresh array. A miss there gets Try again; the step keeps the first result.
+    await card(frame).getByRole('button', { name: 'New problem' }).click();
+    assert.match(await practice.locator('.q').textContent(), /^Partition \[[\d, ]+\] with the last number, \d+, as the pivot\. At which position \(counting from 0\) does \d+ land\?$/);
+    assert.equal(await practice.getByLabel('Your answer').inputValue(), '', 'a fresh answer box');
+    const second = await practiceArray(frame);
+    const lands = second.filter((v) => v < second.at(-1)).length;
+    await practice.getByLabel('Your answer').fill(String((lands + 1) % 6));
+    await press(frame);
+    assert.match(await card(frame).locator('.band').textContent(), /^Not quite/);
+    assert.equal(await label(frame), 'Try again');
+    await press(frame);
+    await practice.getByLabel('Your answer').fill(String(lands));
+    await press(frame);
+    assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
+    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: right first time/);
+    await press(frame);
+    assert.equal(await at(frame), 'step-check'); // the quiz comes next
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, done`);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('with Predict on, each partition after the first asks where its pivot lands; the pseudocode line is marked in every style', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await atRun();
+  try {
+    const run = trace('quick', lessonInput());
+    const more = card(frame).locator('details.algo-more');
+    await more.locator('summary').click();
+    const predict = more.getByRole('checkbox', { name: /^Predict/ });
+    await predict.press('Enter');
+    assert.equal(await at(frame), 'step-run', 'Enter on Predict stays on the step');
+    assert.ok(await predict.isChecked(), 'Enter switches Predict on');
+    const asked = [];
+    for (let k = 0; k < run.steps.length; k++) {
+      await next(frame).click();
+      const ask = card(frame).locator('.algo-ask');
+      if (!(await ask.isVisible())) continue;
+      const q = (await ask.locator('p').first().textContent()).trim();
+      asked.push([k, q]);
+      const x = run.asks.find((a) => a.at === k);
+      assert.ok(x, `a question only where a round starts: move ${k + 1}`);
+      assert.equal(q, x.q);
+      assert.deepEqual(await ask.locator('button').allTextContents(), x.options.map((o) => o.text));
+      await ask.getByRole('button', { name: x.options.find((o) => o.value === x.answer).text, exact: true }).click();
+      assert.match(await ask.textContent(), new RegExp(`^Right: ${x.why.replace(/[.+?()]/g, '\\$&')}`));
+    }
+    assert.deepEqual(asked.map(([k]) => k), run.asks.map((x) => x.at), 'one question per partition after the first');
+    assert.equal(asked.length, run.steps.filter((s) => s.op === 'pivot').length - 1);
+    for (const [, q] of asked) assert.match(q, /^Where will the pivot \d+ land\?$/);
+    assert.match(await count(frame), new RegExp(`predictions ${asked.length} of ${asked.length} right`));
+    await until(() => seen.context, (c) => c.some((t) => /"type":"algorithm"/.test(t) && /"predicted"/.test(t)), 'a prediction in the context');
+
+    // The line in play: a bar and bold type in every style, not only a pale fill.
+    const styles = await frame.evaluate(() => [...document.querySelectorAll('#style-pick option')].map((o) => o.value));
+    assert.ok(styles.length >= 16);
+    for (const style of ['native', ...styles]) {
+      for (const theme of ['light', 'dark']) {
+        const lit = await frame.evaluate(([s, t]) => {
+          document.documentElement.dataset.style = s;
+          document.documentElement.dataset.theme = t;
+          const li = document.querySelector('.step[data-state="now"] .pseudo li');
+          li.classList.add('on');
+          const cs = getComputedStyle(li);
+          return { shadow: cs.boxShadow, weight: Number(getComputedStyle(li.querySelector('code')).fontWeight) };
+        }, [style, theme]);
+        assert.match(lit.shadow, /inset/, `${style} ${theme}`);
+        assert.ok(lit.weight >= 600, `${style} ${theme}: ${lit.weight}`);
+      }
+    }
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});

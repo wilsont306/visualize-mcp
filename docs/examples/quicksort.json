@@ -81,12 +81,13 @@
   "lesson": {
     "topic": "Quicksort, with a last-item pivot",
     "level": "intermediate",
-    "goal": "Trace a Lomuto partition by hand and explain why a sorted array is quicksort's worst case.",
+    "goal": "Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.",
     "blocks": [
       {
         "type": "note",
         "id": "idea",
-        "text": "Pick a pivot (here, the last item), move everything smaller than it to its left, put the pivot just after them, and it is in its final place. Then do the same to each side.",
+        "title": "Partition around a pivot",
+        "text": "Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, and put the pivot just after them. The pivot is now in its final place. Then partition each side the same way. Taking the last item as the pivot is called Lomuto partitioning.",
         "sources": [
           1,
           4
@@ -95,6 +96,7 @@
       {
         "type": "algorithm",
         "id": "run",
+        "title": "Watch each pivot land in place",
         "algorithm": "quick",
         "input": [
           38,
@@ -108,8 +110,53 @@
         ]
       },
       {
+        "type": "quiz",
+        "id": "check",
+        "title": "Sorted input: faster or slower?",
+        "questions": [
+          {
+            "kind": "predict",
+            "q": "You run Lomuto quicksort on a list that is already in order. Compared with a shuffled list of the same size, it takes…",
+            "options": [
+              "far more comparisons",
+              "about the same",
+              "fewer comparisons"
+            ],
+            "answer": 0,
+            "why": [
+              null,
+              "The pivot is always the largest item, so each partition only peels off one item.",
+              "Being sorted does not help: every partition still compares every item with the pivot."
+            ],
+            "because": "With the largest item as the pivot every time, each partition removes only one item, so it makes about n²/2 comparisons instead of about n log n. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+            "hint": "Think about where the pivot lands when the array is already in order, and how many items each split removes.",
+            "again": {
+              "q": "You run Lomuto quicksort on a list in reverse order, largest first. Compared with a shuffled list of the same size, it takes…",
+              "options": [
+                "far more comparisons",
+                "about the same",
+                "fewer comparisons"
+              ],
+              "answer": 0,
+              "why": [
+                null,
+                "Each pivot is the smallest or the largest item left, so each partition only peels off one item.",
+                "Order does not help here: one side of every split is empty, so the other side shrinks by only one item."
+              ],
+              "because": "Each pivot is the smallest or the largest item left, so one side of every split is empty and each partition removes only one item: about n²/2 comparisons, as for a list in order. To watch it, press Reversed under More controls in step 2.",
+              "hint": "Look at where each pivot lands in a list in reverse order: in the middle of its range, or at one end?"
+            }
+          }
+        ],
+        "sources": [
+          2,
+          4
+        ]
+      },
+      {
         "type": "compare",
         "id": "vs",
+        "title": "A random pivot avoids the slow case",
         "columns": [
           "Quicksort (last-item pivot)",
           "Quicksort (random pivot)"
@@ -137,35 +184,9 @@
         ]
       },
       {
-        "type": "quiz",
-        "id": "check",
-        "questions": [
-          {
-            "kind": "predict",
-            "q": "You run Lomuto quicksort on an array that is already in order. Compared with a shuffled array of the same size, it takes…",
-            "options": [
-              "far more comparisons",
-              "about the same",
-              "fewer comparisons"
-            ],
-            "answer": 0,
-            "why": [
-              null,
-              "The pivot is always the largest item, so each partition only peels off one item.",
-              "Being sorted does not help: every partition still compares every item with the pivot."
-            ],
-            "because": "With the largest item as the pivot every time, each partition removes only one item, so it makes about n²/2 comparisons instead of about n log n.",
-            "hint": "Think about where the pivot lands when the array is already in order, and how many items each split removes."
-          }
-        ],
-        "sources": [
-          2,
-          4
-        ]
-      },
-      {
         "type": "practice",
         "id": "practice",
+        "title": "Count the cost of a sorted list",
         "problems": [
           {
             "kind": "number",
@@ -176,20 +197,35 @@
               "Partition of 6 items: 5 comparisons; the pivot 12 stays at the end.",
               "Then 5 items: 4; then 4: 3; then 3: 2; then 2: 1.",
               "5 + 4 + 3 + 2 + 1 = 15."
-            ]
+            ],
+            "again": {
+              "q": "Lomuto quicksort sorts [5, 10, 15, 20, 25, 30, 35], which is already in order. How many comparisons with a pivot does it make?",
+              "answer": 21,
+              "hint": "Each partition compares every other item in its range with the pivot, and peels off only the pivot.",
+              "solution": [
+                "Partition of 7 items: 6 comparisons; the pivot 35 stays at the end.",
+                "Then 6 items: 5; then 4, 3, 2 and 1.",
+                "6 + 5 + 4 + 3 + 2 + 1 = 21."
+              ]
+            }
           },
           {
             "kind": "text",
-            "q": "Name one way to choose the pivot that avoids the sorted-input worst case.",
+            "q": "Lomuto quicksort sorts 1,000 numbers that are already in order. At each split, how many numbers end up to the right of the pivot?",
             "accept": [
-              "random pivot",
-              "random",
-              "median of three",
-              "median-of-three",
-              "a random pivot"
+              "none",
+              "0",
+              "zero",
+              "no numbers",
+              "0 numbers",
+              "nothing",
+              "none of them"
             ],
+            "hint": "In a range that is already in order, which number is the last one?",
             "solution": [
-              "Pick the pivot at random, or take the median of the first, middle and last items."
+              "In a range already in order, the last number is the largest.",
+              "No number is bigger than the pivot, so none goes to its right.",
+              "Each split removes only the pivot: that is why a sorted list is the slowest case."
             ]
           }
         ],

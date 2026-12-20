@@ -36,7 +36,7 @@ export const briefSchema = z.strictObject({
 const id = z.string().describe('A name, unique among its kind: letters, digits, - and _, starting with a letter');
 const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram's units, y down");
 const triple = z.tuple([z.number(), z.number(), z.number()]);
-const title = z.string().optional().describe('A short heading');
+const title = z.string().optional().describe('A few words that name this block\'s idea, not its kind: "Partition around a pivot", not "Quiz". The page shows it as the step\'s heading and in the list of steps');
 const highlight = z.array(z.string()).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = z.string().optional().describe('The id of a diagram block in this lesson');
 const sources = cites.describe('Ids of the research brief sources this block comes from');
@@ -55,28 +55,30 @@ const shape = z.discriminatedUnion('kind', [
 
 const why = z.array(z.string().nullable()).describe('One per option: why that option is wrong (the misconception behind it), and null for the right one');
 const qhint = z.string().optional().describe('A nudge shown when the student asks for a hint after a miss, without giving the answer away. Without one, a question with four or more options rules out one more wrong option');
-const because = z.string().optional().describe('Why the right option is right, in a sentence. A student who picks it but was not sure explains why first, then sees this beside their reason');
+const because = z.string().optional().describe('Why the right option is right, in a sentence. The page shows it with the answer');
+// A new case of a question or problem, for the review to ask in its place. fields are its own, and without names what
+// they leave out: kind, and a predict's reveal.
+const again = (fields, without = 'kind') =>
+  z
+    .strictObject(fields)
+    .optional()
+    .describe(`The same idea on a new case (new numbers or a new situation), in the same fields without ${without}. The review asks it in place of this one, so the student cannot answer from memory`);
 
+const choiceFields = { q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why, because, hint: qhint };
+const predictFields = { ...choiceFields, q: z.string().describe('A change or situation; the student predicts what happens') };
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why, because, hint: qhint }),
-  z.strictObject({
-    kind: z.literal('predict'),
-    q: z.string().describe('A change or situation; the student predicts what happens'),
-    options: z.array(z.string()),
-    answer: z.number().int().describe('Index of the right option'),
-    why,
-    because,
-    hint: qhint,
-    reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'),
-  }),
-  z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them') }),
-  z.strictObject({ kind: z.literal('label'), q: z.string(), diagram: z.string(), targets: z.array(z.string()).describe('Shape ids whose labels the student must put back; each needs a label on that diagram') }),
+  z.strictObject({ kind: z.literal('choice'), ...choiceFields, again: again(choiceFields) }),
+  z.strictObject({ kind: z.literal('predict'), ...predictFields, reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'), again: again(predictFields, 'kind or reveal') }),
+  z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them'), because: z.string().optional().describe('Why this is the order, in a sentence, e.g. what has to happen before what. The page shows it with the answer') }),
+  z.strictObject({ kind: z.literal('label'), q: z.string(), diagram: z.string(), targets: z.array(z.string()).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: z.string().optional().describe('What tells the parts apart, in a sentence. The page shows it with the answer') }),
 ]);
 
 const solution = z.array(z.string()).describe('The worked solution, a line per step, shown after an attempt');
+const numberFields = { q: z.string(), answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: z.string().optional(), hint: z.string().optional(), solution };
+const textFields = { q: z.string(), accept: z.array(z.string()).describe('Answers to accept, case and spacing ignored'), hint: z.string().optional(), solution };
 const problem = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('number'), q: z.string(), answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: z.string().optional(), hint: z.string().optional(), solution }),
-  z.strictObject({ kind: z.literal('text'), q: z.string(), accept: z.array(z.string()).describe('Answers to accept, case and spacing ignored'), hint: z.string().optional(), solution }),
+  z.strictObject({ kind: z.literal('number'), ...numberFields, again: again(numberFields) }),
+  z.strictObject({ kind: z.literal('text'), ...textFields, again: again(textFields) }),
   z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int(), why, hint: z.string().optional(), solution }),
 ]);
 if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
@@ -105,13 +107,14 @@ const image = z
   .describe('A photo: "file" or "search", one of the two');
 
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('note'), ...base, text: z.string().describe('At most 360 characters: a few short, direct sentences'), image, sources }),
+  z.strictObject({ type: z.literal('note'), ...base, text: z.string().describe('At most 360 characters: one idea, in a few short, direct sentences'), image, sources }),
   z.strictObject({
     type: z.literal('diagram'),
     ...base,
     view: point.describe('[width, height] of the drawing area, each at most 200; shapes must fit inside'),
     shapes: z.array(shape).describe('Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG'),
     labels: z.array(z.strictObject({ on: z.string().describe('A shape id'), text: z.string(), side: z.enum(SIDES).optional() })).optional(),
+    text: z.string().optional().describe('One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it'),
     sources: sources.optional(),
   }),
   z.strictObject({
@@ -130,6 +133,14 @@ const block = z.discriminatedUnion('type', [
         t: z.number().optional().describe('That moment, in seconds'),
       }),
     ),
+    tries: z
+      .strictObject({
+        count: z.number().int().describe('How many times to do the whole move, 2 to 30, e.g. 10'),
+        target: z.number().int().describe('How many of them should work: the goal, e.g. 8 for "8 times out of 10"'),
+        what: z.string().optional().describe('What counts as a try that worked, e.g. "The handle lands back in your grip, fingers clear"'),
+      })
+      .optional()
+      .describe('Skills: after the last step, "Try it" asks the student to do the whole move count times and say how many worked, against the target. Below it, they pick the step that went wrong and go over it'),
     sources,
   }),
   z.strictObject({
@@ -152,7 +163,7 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('algorithm'),
     ...base,
-    algorithm: z.enum(Object.keys(ALGORITHMS)).describe('The engine runs the real algorithm: animation, predict-the-next-step and endless practice on fresh arrays come from the run, not from you'),
+    algorithm: z.enum(Object.keys(ALGORITHMS)).describe('The engine runs the real algorithm: animation, predict-the-next-step and endless practice on fresh arrays come from the run, not from you. Under More controls, In order and Reversed run the same numbers sorted and largest first, with the comparisons of each side by side: point the student there for best and worst cases'),
     input: z.array(z.number().int()).optional().describe('3 to 12 whole numbers from 1 to 99 to start with; a random array if left out'),
   }),
   z.strictObject({
@@ -203,9 +214,9 @@ if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and 
 
 export const lessonSchema = z.strictObject({
   topic: z.string().describe('What the lesson teaches, as a title'),
-  level: z.enum(LEVELS).optional(),
+  level: z.enum(LEVELS).optional().describe('Where the lesson really starts: beginner assumes nothing; if it builds on a skill, the first block says so'),
   pace: z.enum(PACES).optional().describe('steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page'),
-  goal: z.string().describe('One sentence, at most 160 characters: what the student will be able to do. The page opens on it'),
+  goal: z.string().describe('One sentence, at most 160 characters, in words a newcomer knows: what the student will be able to do. The page opens on it, and the last question or problem asks for it on a new case'),
   image: image.describe('A photo of the goal: what the result looks like when it is done right. The page shows it first'),
-  blocks: z.array(block).describe('1 to 12 blocks, shown in order'),
+  blocks: z.array(block).describe('4 to 8 blocks, about ten minutes in all (at most 12), shown in order'),
 });

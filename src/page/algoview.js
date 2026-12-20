@@ -1,7 +1,10 @@
-// The algorithm block: the engine's real run, shown as bars that the student steps through or plays, with the
-// pseudocode line in play, counts of comparisons and writes, questions that ask them to predict each comparison's
-// outcome before they see it, and practice on fresh arrays that never runs out.
-import { ALGORITHMS, trace, freshArray, practiceProblem, checkAnswer } from '../engines/algorithms.js';
+// The algorithm block, watch first and then try: the engine's real run as bars the student steps through or plays,
+// with the state that matters in view (the pivot, the boundary i, a key to the colours), each move in plain words and
+// the pseudocode line in play. Practice on a fresh array opens once the run reaches its end, or on "Try one
+// yourself", last in the cell like any question, so the band and Check answer right under its box: one Try again
+// before the answer shows, and the first result is the step's (ctx.record). More controls can run the same numbers in
+// order or largest first, and the comparisons each order took show side by side: the best and worst cases, seen.
+import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, answerShape } from '../engines/algorithms.js';
 import { rng } from './sketch/random.js';
 
 function el(tag, props = {}, ...children) {
@@ -14,76 +17,176 @@ const button = (text, props = {}) => {
   b.dataset.sketch = 'box';
   return b;
 };
+// A button beside the cell's main one; one in its output band keeps its outline, so it reads as a button.
+const quiet = (text) => el('button', { type: 'button', className: 'btn quiet' }, text);
+const outlined = (text) => el('button', { type: 'button', className: 'btn' }, text);
 
-// The question a comparison asks, its two options, and which is right, all read from the run.
-export function predictionFor(name, steps, k) {
-  const s = steps[k];
-  if (s?.op !== 'compare') return null;
-  const a = s.array;
-  const next = steps[k + 1];
-  const [x, y] = [a[s.i], a[s.j]];
-  switch (name) {
-    case 'bubble':
-      return { q: `Comparing ${x} and ${y}. What happens?`, options: ['They swap', 'They stay'], answer: x > y ? 0 : 1 };
-    case 'insertion':
-      return { q: `Is ${x} bigger than the key?`, options: [`Yes: shift ${x} right`, 'No: the key goes after it'], answer: next?.line === 3 ? 0 : 1 };
-    case 'selection':
-      return { q: `Is ${x} smaller than the smallest so far, ${y}?`, options: ['Yes: a new smallest', 'No'], answer: x < y ? 0 : 1 };
-    case 'quick':
-      return { q: `Is ${x} smaller than the pivot, ${y}?`, options: ['Yes: it goes to the left part', 'No: it stays'], answer: x < y ? 0 : 1 };
-    case 'heap':
-      return { q: `Is the child ${x} bigger than ${y}?`, options: ['Yes', 'No'], answer: x > y ? 0 : 1 };
-    case 'merge':
-      return { q: `Merging: ${x} (left half) or ${y} (right half) — which goes next?`, options: [`${x}`, `${y}`], answer: x <= y ? 0 : 1 };
-    default:
-      return null;
+// What the colours on the bars mean, named for each algorithm: [the bar's role, its words].
+const KEY = {
+  bubble: [['compare', 'compared'], ['move', 'swapped'], ['done', 'in place']],
+  insertion: [['pivot', 'the key'], ['compare', 'compared with the key'], ['move', 'shifted or placed'], ['done', 'in place']],
+  selection: [['pivot', 'smallest so far'], ['compare', 'compared with it'], ['move', 'swapped'], ['done', 'in place']],
+  merge: [['compare', 'compared'], ['move', 'copied back'], ['out', 'not in this merge'], ['done', 'in place']],
+  quick: [['pivot', 'pivot'], ['compare', 'checked against the pivot'], ['move', 'swapped'], ['done', 'in place'], ['out', 'not in this part']],
+  heap: [['compare', 'compared'], ['move', 'swapped'], ['done', 'in place']],
+};
+// The pseudocode's index variables, drawn under the bars, and what each one marks.
+const POINTERS = { quick: [['i', 'where the next smaller number goes']] };
+// The orders of the same numbers a run can show, in the order the comparisons line lists them: as they came (named
+// for what they are), smallest first, largest first.
+const ORDERS = ['shuffled', 'in order', 'reversed'];
+const ascending = (a) => [...a].sort((x, y) => x - y);
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const orderOf = (a) => (same(a, ascending(a)) ? 'in order' : same(a, ascending(a).reverse()) ? 'reversed' : 'shuffled');
+// What Predict asks, once per round after the first.
+const PREDICT = {
+  bubble: 'Predict what each pass carries to the end',
+  insertion: 'Predict where each key goes',
+  selection: 'Predict what each pass puts in place',
+  merge: 'Predict where each merge puts its first number',
+  quick: 'Predict where each pivot lands',
+  heap: 'Predict what each round moves to the end',
+};
+
+// What is right about a wrong answer, without giving it away: how many numbers are in place, or which way to go.
+function nudge(problem, typed) {
+  const nums = String(typed).match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  if (Array.isArray(problem.answer)) {
+    const placed = problem.answer.filter((v, i) => nums[i] === v).length;
+    return placed ? `${placed} of ${problem.answer.length} numbers ${placed === 1 ? 'is' : 'are'} in the right place.` : 'None of the numbers is in the right place yet.';
   }
+  const [x] = nums;
+  if (problem.kind === 'lands') return `Not position ${x}: it lands further ${x < problem.answer ? 'right' : 'left'}.`;
+  return `Not ${x}: it is ${x < problem.answer ? 'more' : 'fewer'} than that.`;
 }
 
-export function algorithmBlock(b, { say, tell, chrome }) {
+// One practice problem as a view, in the shape lesson.js asks its questions with (see typedView there): the question,
+// an answer box, and grade() against the engine's answer. A missed problem can come back in the review as a fresh one
+// of the same kind: practiceView(practiceProblem(name, rand, { kind })), asked with its hint and solution.
+export function practiceView(problem) {
+  const id = `algo-answer-${Math.random().toString(36).slice(2, 8)}`;
+  const list = Array.isArray(problem.answer);
+  const field = el('input', { type: 'text', className: 'answer', id, autocomplete: 'off', spellcheck: false, inputMode: list ? 'text' : 'numeric' });
+  const truth = list ? problem.answer.join(', ') : String(problem.answer);
+  const v = {
+    q: problem.q,
+    node: el('div', {}, el('p', { className: 'q' }, problem.q), el('label', { className: 'field-label', htmlFor: id }, 'Your answer'), field, el('p', { className: 'small-note' }, `Answer with ${problem.format}.`)),
+    box: field,
+    // What to type before it can be checked: the right count of numbers.
+    get needs() {
+      return answerShape(problem, field.value) || 'Type an answer first';
+    },
+    ready: () => !answerShape(problem, field.value),
+    grade() {
+      const said = field.value.trim();
+      const right = checkAnswer(problem, said);
+      return { right, said, truth, why: right ? '' : nudge(problem, said), because: problem.why };
+    },
+    mark: () => {},
+    reveal: () => {},
+    reset: () => field.select(),
+    lock: () => (field.readOnly = true),
+    unlock: () => (field.readOnly = false),
+    focus: () => field.focus(),
+    extras: () => [],
+    onChange: null,
+  };
+  field.addEventListener('input', () => v.onChange?.());
+  return v;
+}
+
+// ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, askText), next (the primary that moves on),
+// record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
+// problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown), say, tell,
+// chrome. It sets c.onTest, which the page calls when the test path opens the step.
+export function algorithmBlock(b, ctx) {
+  const { c, say, tell, chrome } = ctx;
+  const inView = ctx.inView ?? ((show) => show());
   const info = ALGORITHMS[b.algorithm];
   const rand = rng((Math.random() * 2 ** 32) >>> 0);
   let run = trace(b.algorithm, b.input ?? freshArray(8, rand));
-  let k = -1; // the step shown; -1 is the input
+  // The numbers as they came (the lesson's, a new array's or a practice problem's), which In order and Reversed sort,
+  // and how many comparisons each order of them took: the order they came in from the start, as the one to compare
+  // with, and the others once their run reaches its end.
+  let given = run.input;
+  const took = new Map([[orderOf(given), run.comparisons]]);
+  const counted = () => ORDERS.filter((o) => took.has(o)).map((o) => [o, took.get(o)]);
+  const reordered = () => orderOf(run.input) !== orderOf(given); // the bars show them in another order
+  let k = -1; // the move shown; -1 is the input
   let timer = null;
-  let predicting = false;
-  let tally = { right: 0, asked: 0 };
+  let moved = false; // the student has made a move, on any array
+  let reachedEnd = false;
+  const answered = new Set(); // the moves whose round question was answered, in this run
+  let predictions = { right: 0, asked: 0 };
 
   const bars = el('div', { className: 'bars', role: 'img' });
-  const note = el('p', { className: 'algo-note', ariaLive: 'polite' });
-  const code = el('ol', { className: 'pseudo' }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, line))));
-  const counts = el('p', { className: 'count' });
+  const pointers = POINTERS[b.algorithm] ?? [];
+  const key = el(
+    'ul',
+    { className: 'algo-key', ariaLabel: 'What the colours mean' },
+    ...KEY[b.algorithm].map(([role, words]) => el('li', {}, el('i', { className: `sw ${role}`, ariaHidden: 'true' }), words)),
+    ...pointers.map(([name, words]) => el('li', {}, el('b', { className: 'ptr' }, name), ` ${words}`)),
+  );
+  const note = el('p', { className: 'algo-note' });
+  const ask = el('div', { className: 'algo-ask', hidden: true });
   const back = button('Back');
-  const stepBtn = button('Step');
+  const nextBtn = button('Next move');
   const play = button('Play');
+  const count = el('span', { className: 'count' });
+  const controls = el('div', { className: 'algo-controls actions', role: 'group', ariaLabel: 'The run' }, back, nextBtn, play, count);
+  // The comparisons each order of these numbers took, side by side, once they have been put in another order.
+  const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
+  const code = el('ol', { className: 'pseudo' }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, line))));
   const reset = button('Start again');
   const fresh = button('New array');
+  const inOrder = button('In order');
+  const reversed = button('Reversed');
+  const sameId = `algo-same-${Math.random().toString(36).slice(2, 8)}`;
+  const sameNumbers = el('span', { className: 'same-numbers', role: 'group' }, el('span', { id: sameId }, 'Same numbers:'), el('span', { className: 'pair' }, inOrder, reversed));
+  sameNumbers.setAttribute('aria-labelledby', sameId);
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['700', 'Slow'], ['300', 'Normal'], ['90', 'Fast']].map(([v, t]) => el('option', { value: v, selected: v === '300' }, t)));
   const predictBox = el('input', { type: 'checkbox' });
-  const ask = el('div', { className: 'algo-ask', hidden: true });
+  // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step.
+  predictBox.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    predictBox.click();
+  });
+  const practice = el('section', { className: 'algo-practice', hidden: true, ariaLabel: 'Try one yourself' });
 
   function draw() {
     const s = run.steps[k];
     const a = s ? s.array : run.input;
     const max = Math.max(...a);
-    const done = new Set(run.steps.slice(0, k + 1).filter((x) => x.op === 'done').map((x) => x.i));
-    const range = [...run.steps.slice(0, k + 1)].reverse().find((x) => x.op === 'range');
+    const sofar = run.steps.slice(0, k + 1);
+    const done = new Set(sofar.flatMap((x) => (x.op === 'done' ? x.all ?? [x.i] : [])));
+    const range = [...sofar].reverse().find((x) => x.op === 'range');
+    const end = k === run.steps.length - 1;
     bars.replaceChildren(
       ...a.map((v, i) => {
-        const role = !s ? '' : (s.op === 'compare' && (i === s.i || i === s.j)) ? 'compare' : (s.op === 'swap' && (i === s.i || i === s.j)) || (s.op === 'write' && i === s.i) ? 'move' : s.op === 'pivot' && i === s.i ? 'pivot' : '';
-        const bar = el('div', { className: `bar ${role}${done.has(i) ? ' done' : ''}${range && (i < range.i || i > range.j) && k < run.steps.length - 1 ? ' out' : ''}` }, el('span', { className: 'v' }, String(v)));
+        // The pivot keeps its own colour and its tag while it is compared; the number checked against it is lit.
+        const tagged = s?.tag?.at === i;
+        const moving = s && ((s.op === 'swap' && (i === s.i || i === s.j)) || (s.op === 'write' && i === s.i));
+        const role = moving ? 'move' : s?.op === 'compare' && (i === s.i || i === s.j) && !tagged ? 'compare' : tagged || (s?.op === 'pivot' && i === s.i) ? 'pivot' : '';
+        const out = range && !end && (i < range.i || i > range.j);
+        const bar = el('div', { className: ['bar', role, done.has(i) && 'done', out && 'out'].filter(Boolean).join(' ') }, el('span', { className: 'v' }, String(v)), tagged ? el('span', { className: 'tag' }, s.tag.text) : null);
         bar.style.height = `${12 + (88 * v) / max}%`;
-        return el('div', { className: 'slot' }, bar, el('span', { className: 'i' }, String(i)));
+        const here = Object.entries(s?.ptr ?? {}).filter(([, at]) => at === i);
+        return el('div', { className: 'slot' }, bar, el('span', { className: 'i' }, String(i)), here.length ? el('span', { className: 'ptrs' }, ...here.map(([name]) => el('b', { className: 'ptr' }, name))) : null);
       }),
     );
-    bars.setAttribute('aria-label', `Array: ${a.join(', ')}`);
+    const tag = s?.tag ? ` The ${s.tag.text}, ${a[s.tag.at]}, is at position ${s.tag.at}.` : '';
+    const ptr = s?.ptr ? ` ${Object.entries(s.ptr).map(([name, at]) => `${name} = ${at}`).join(', ')}.` : '';
+    bars.setAttribute('aria-label', `Numbers: ${a.join(', ')}.${tag}${ptr}`);
     [...code.children].forEach((li, i) => li.classList.toggle('on', s?.line === i));
-    const sofar = run.steps.slice(0, k + 1);
-    counts.textContent = `Step ${k + 1} of ${run.steps.length} · ${sofar.filter((x) => x.op === 'compare').length} comparisons · ${sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0)} writes${tally.asked ? ` · predictions ${tally.right}/${tally.asked}` : ''}`;
-    note.textContent = s ? s.note : `Input: [${run.input.join(', ')}]. Press Step or Play.`;
+    const writes = sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0);
+    const compares = sofar.filter((x) => x.op === 'compare').length;
+    count.textContent = `Move ${k + 1} of ${run.steps.length} · ${compares} ${compares === 1 ? 'comparison' : 'comparisons'} · ${writes} ${writes === 1 ? 'write' : 'writes'}${predictions.asked ? ` · predictions ${predictions.right} of ${predictions.asked} right` : ''}`;
+    note.textContent = !s ? 'Press Next move to see the first move, or Play to watch them all.' : end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note;
     back.disabled = k < 0;
-    stepBtn.disabled = play.disabled = k >= run.steps.length - 1;
-    if (k === run.steps.length - 1) note.textContent = `Sorted: [${run.output.join(', ')}] in ${run.comparisons} comparisons and ${run.writes} writes.`;
+    nextBtn.disabled = play.disabled = end;
+    runs.hidden = took.size < 2 && !reordered();
+    runs.replaceChildren('Comparisons: ', ...counted().flatMap(([o, n], i) => [i ? ' · ' : '', `${o} `, el('b', {}, String(n))]));
   }
 
   function stop() {
@@ -91,36 +194,87 @@ export function algorithmBlock(b, { say, tell, chrome }) {
     timer = null;
     play.querySelector('.label-text').textContent = 'Play';
   }
-  // Moves one step on. With predicting on, a comparison waits for the student's prediction first.
+  // One move on. With Predict on, a round after the first stops for its question; the last move opens practice.
   function forward() {
     if (k >= run.steps.length - 1) return stop();
-    const p = predicting ? predictionFor(b.algorithm, run.steps, k + 1) : null;
+    const leaving = document.activeElement;
     k++;
-    draw();
-    if (p) {
-      stop();
-      ask.hidden = false;
-      const opts = p.options.map((o, n) => {
-        const btn = button(o);
-        btn.addEventListener('click', () => {
-          const right = n === p.answer;
-          tally = { right: tally.right + (right ? 1 : 0), asked: tally.asked + 1 };
-          ask.replaceChildren(el('p', { className: right ? 'right' : 'wrong' }, right ? 'Right.' : `Not this time: ${p.options[p.answer]}.`));
-          tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, predicted: o, right, predictions: tally });
-          k++;
-          draw();
-          say(ask.textContent);
-          stepBtn.focus();
-        });
-        return btn;
-      });
-      ask.replaceChildren(el('p', {}, p.q), el('div', { className: 'actions' }, ...opts));
-      chrome.scan(ask);
-      say(p.q);
-      return;
-    }
+    moved = true;
     ask.hidden = true;
-    if (timer) timer = setTimeout(forward, Number(speed.value));
+    const end = k === run.steps.length - 1;
+    if (end) took.set(orderOf(run.input), run.comparisons);
+    draw();
+    const x = predictBox.checked ? run.asks.find((q) => q.at === k && !answered.has(k)) : null;
+    if (x) {
+      stop();
+      question(x);
+    } else if (end) {
+      stop();
+      reachedEnd = true;
+      openPractice();
+      // The run's buttons switch off at the end. Focus goes on to the practice they lead to, and its question comes into
+      // view under the run, which stays in view as far as it can. On the numbers put in another order, it goes to the
+      // comparisons instead, which say how this order went against the others.
+      if (reordered()) {
+        tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, watched: orderOf(run.input), comparisons: Object.fromEntries(counted()) });
+        if (leaving === nextBtn || leaving === play) {
+          runs.focus({ preventScroll: true });
+          inView(() => runs.scrollIntoView({ block: 'nearest' }));
+        }
+      } else if (leaving === nextBtn || leaving === play) {
+        heading.focus({ preventScroll: true });
+        inView(() => practice.querySelector('.q').scrollIntoView({ block: 'nearest' }));
+      }
+    } else if (timer) timer = setTimeout(forward, Number(speed.value));
+    outcome();
+  }
+
+  // The question for the round about to run: pick one, and the answer says why.
+  function question(x) {
+    ask.hidden = false;
+    const options = x.options.map((o) => {
+      const pick = button(o.text);
+      pick.addEventListener('click', () => {
+        const right = o.value === x.answer;
+        answered.add(x.at);
+        predictions = { right: predictions.right + (right ? 1 : 0), asked: predictions.asked + 1 };
+        ask.replaceChildren(el('p', { className: right ? 'right' : 'wrong' }, `${right ? 'Right' : 'Not quite'}: ${x.why}`));
+        tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, q: x.q, predicted: o.text, right, predictions: `${predictions.right} of ${predictions.asked}` });
+        draw();
+        say(ask.textContent);
+        nextBtn.focus();
+      });
+      return pick;
+    });
+    ask.replaceChildren(el('p', {}, x.q), el('div', { className: 'actions', role: 'group', ariaLabel: x.q }, ...options));
+    chrome.scan(ask);
+    say(x.q);
+  }
+
+  // Another array in the bars, from its start: the same numbers, or (fresh) new ones, whose comparisons count afresh.
+  function load(input, { fresh = false } = {}) {
+    stop();
+    ask.hidden = true;
+    run = trace(b.algorithm, input);
+    if (fresh) {
+      given = run.input;
+      took.clear();
+      took.set(orderOf(given), run.comparisons);
+    }
+    k = -1;
+    answered.clear();
+    draw();
+  }
+  // The same numbers in order, or largest first (the best and worst cases of many sorts), from the start, with Next move
+  // ready. Where the run is out of view, it comes into view from the bars down to the comparisons.
+  function rerun(input, words) {
+    load(input);
+    say(`${words}: ${input.join(', ')}. Press Next move.`);
+    nextBtn.focus({ preventScroll: true });
+    inView(() => {
+      const last = runs.hidden ? controls : runs;
+      if (bars.getBoundingClientRect().top < 0 || last.getBoundingClientRect().bottom > innerHeight) last.scrollIntoView({ block: 'end' });
+    });
   }
 
   back.addEventListener('click', () => {
@@ -128,85 +282,201 @@ export function algorithmBlock(b, { say, tell, chrome }) {
     ask.hidden = true;
     k = Math.max(-1, k - 1);
     draw();
+    say(note.textContent);
   });
-  stepBtn.addEventListener('click', () => {
+  nextBtn.addEventListener('click', () => {
     stop();
     forward();
-    say(note.textContent);
+    if (ask.hidden) say(note.textContent);
   });
   play.addEventListener('click', () => {
     if (timer) return stop();
     play.querySelector('.label-text').textContent = 'Pause';
     timer = setTimeout(forward, 0);
   });
-  reset.addEventListener('click', () => {
-    stop();
-    ask.hidden = true;
-    k = -1;
-    draw();
-  });
+  reset.addEventListener('click', () => load(run.input));
   fresh.addEventListener('click', () => {
-    stop();
-    ask.hidden = true;
-    run = trace(b.algorithm, freshArray(run.input.length, rand));
-    k = -1;
-    draw();
-    say(`New array: ${run.input.join(', ')}`);
+    load(freshArray(run.input.length, rand), { fresh: true });
+    say(`New array: ${run.input.join(', ')}.`);
   });
-  predictBox.addEventListener('change', () => (predicting = predictBox.checked));
+  inOrder.addEventListener('click', () => rerun(ascending(given), 'In order'));
+  reversed.addEventListener('click', () => rerun(ascending(given).reverse(), 'Reversed'));
 
-  // Practice on fresh arrays, answers from the engine.
-  const pq = el('p', { className: 'q' });
-  const pin = el('input', { type: 'text', className: 'answer', ariaLabel: 'Your answer', autocomplete: 'off' });
-  const pfmt = el('span', { className: 'count' });
-  const pcheck = button('Check');
-  const pnext = button('New problem');
-  const pverdict = el('div', { className: 'verdict', ariaLive: 'polite' });
-  let problem;
-  let solved = 0;
-  let tried = 0;
-  function newProblem() {
-    problem = practiceProblem(b.algorithm, rand);
-    pq.textContent = problem.q;
-    pfmt.textContent = `Answer as ${problem.format}.`;
-    pin.value = '';
-    pverdict.replaceChildren();
+  // ---- Practice: a fresh array, the answer from the engine -------------------------------------------------------
+  let problem = null;
+  let view = null;
+  let made = 0; // problems made so far: the next one is the next kind
+  let tries = 0;
+  let hinted = false;
+  let first = null; // the first problem checked: its result is the step's
+  let result = ''; // how the first problem went: 'right first time', 'right on the second try', 'not quite'
+  let skipped = false;
+  let missed = null; // the answer just marked wrong: another try needs another answer
+  const tryOne = quiet('Try one yourself');
+  const skip = quiet('Skip');
+  const hint = quiet('Need a hint?');
+  const another = quiet('New problem');
+  const heading = el('h3', { tabIndex: -1 }, 'Try one yourself');
+
+  function openPractice() {
+    if (!practice.hidden) return;
+    practice.hidden = false;
+    pose();
   }
-  pcheck.addEventListener('click', () => {
-    if (!pin.value.trim()) return say('Type an answer first.');
-    const right = checkAnswer(problem, pin.value);
-    tried++;
-    if (right) solved++;
-    const answer = Array.isArray(problem.answer) ? problem.answer.join(', ') : String(problem.answer);
-    const watch = button('Watch it run');
-    watch.addEventListener('click', () => {
-      stop();
-      run = trace(b.algorithm, problem.input);
-      k = -1;
-      draw();
-      bars.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // The answer box focused, with the problem in view from its heading down to Check.
+  function begin() {
+    view.box.focus({ preventScroll: true });
+    reveal(heading);
+  }
+  // The cell in view from top down to its primary, scrolling as little as it can (from top down, where that does not
+  // all fit): the band a check shows, and the button after it, come into view under the answer box.
+  function reveal(top) {
+    inView(() => {
+      c.step.cell.querySelector(':scope > .acts')?.scrollIntoView({ block: 'nearest' });
+      top.scrollIntoView({ block: 'nearest' });
     });
-    pverdict.replaceChildren(el('p', {}, el('span', { className: right ? 'right' : 'wrong' }, right ? 'Right. ' : 'Not quite. '), `The answer is ${answer}. (${solved} of ${tried} right)`), el('div', { className: 'actions' }, watch));
-    chrome.scan(pverdict);
-    say(pverdict.querySelector('p').textContent);
-    tell({ block: b.id, type: 'algorithm practice', q: problem.q, typed: pin.value, right, score: `${solved}/${tried}` });
+  }
+  function pose() {
+    const kinds = PRACTICE[b.algorithm];
+    problem = practiceProblem(b.algorithm, rand, { kind: kinds[made++ % kinds.length] });
+    view = practiceView(problem);
+    view.onChange = gate;
+    tries = 0;
+    hinted = false;
+    missed = null;
+    practice.replaceChildren(heading, view.node);
+    c.clear();
+    c.primary('Check', check);
+    gate();
+    c.secondary(skip);
+  }
+  const gate = () => c.gate(!view.ready() ? view.needs : view.grade().said === missed ? 'Change your answer first' : '', view.box);
+  function check() {
+    const r = view.grade();
+    tries++;
+    if (!first) {
+      first = problem;
+      ctx.record(r.right, { said: r.said, truth: r.truth, problem: problem.kind });
+    }
+    tell({ block: b.id, type: 'algorithm practice', q: problem.q, answered: r.said, right: r.right, try: tries });
+    view.lock();
+    if (r.right) {
+      c.tell('right', 'Correct', problem.why);
+      return finish(tries === 1 ? 'right first time' : 'right on the second try');
+    }
+    if (tries === 1) {
+      missed = r.said;
+      c.tell('wrong', 'Not quite', r.why);
+      c.primary('Try again', again);
+      c.secondary(hint);
+      if (problem === first) result = 'not quite';
+      reveal(view.box);
+      return outcome();
+    }
+    const moves = problem.solution.length ? el('details', {}, el('summary', {}, 'See each move'), el('ol', {}, ...problem.solution.map((line) => el('li', {}, line)))) : null;
+    const watch = outlined('Watch it on this array');
+    const input = problem.input;
+    watch.addEventListener('click', () => {
+      load(input, { fresh: true });
+      bars.scrollIntoView({ block: 'nearest' });
+      say(`The bars show ${input.join(', ')}. Press Next move.`);
+      nextBtn.focus();
+    });
+    c.tell('wrong', 'Not quite', `The answer is ${r.truth}.`, problem.why, moves, watch);
+    finish('not quite');
+  }
+  // One more try: the answer box opens again, with the hint still in view if it was asked for.
+  function again() {
+    view.unlock();
+    if (hinted) c.tell('hint', 'Hint', problem.hint);
+    else c.clear();
+    c.primary('Check', check);
+    gate();
+    c.secondary(hinted ? null : hint);
+    view.reset();
+    view.box.focus({ preventScroll: true });
+    reveal(view.box);
+  }
+  function finish(how) {
+    if (problem === first) result = how;
+    c.primary('Continue', ctx.next);
+    c.secondary(another);
+    reveal(view.box);
+    outcome();
+  }
+  hint.addEventListener('click', () => {
+    hinted = true;
+    c.tell('hint', 'Hint', problem.hint);
+    c.secondary();
+    reveal(view.box);
+    tell({ block: b.id, type: 'algorithm practice', q: problem.q, hint: true });
   });
-  pin.addEventListener('keydown', (e) => e.key === 'Enter' && pcheck.click());
-  pnext.addEventListener('click', newProblem);
-  newProblem();
+  another.addEventListener('click', () => {
+    pose();
+    begin();
+  });
+  skip.addEventListener('click', () => {
+    if (!first) {
+      skipped = true;
+      ctx.skip?.(); // it comes back in the review, as a skipped question does
+    }
+    tell({ block: b.id, type: 'algorithm practice', q: problem.q, skipped: true });
+    outcome();
+    c.next();
+  });
+  tryOne.addEventListener('click', () => {
+    openPractice();
+    begin();
+  });
+
+  // The step's line and mark: the first practice problem when there was one, else how much of the run was watched.
+  function outcome() {
+    if (result) return c.setOutcome(`practice: ${result}`, result === 'right first time' ? 'ok' : 'miss');
+    const watched = reachedEnd ? 'watched to the end' : moved ? 'watched part of the run' : 'not run yet';
+    if (skipped) return c.setOutcome(`${watched} · practice skipped`, 'unsure');
+    c.setOutcome(watched, moved ? 'ok' : 'todo');
+  }
+  // What Ask sends: the practice problem, or the move on screen, as a whole question (nothing left for the student to
+  // finish). Before the run starts, the step's own question.
+  c.askText = () => {
+    if (!practice.hidden && problem) return `The practice problem: “${problem.q}” ${tries ? `I answered “${view.grade().said}”. ` : ''}Can you help me see it? A hint first, please.`;
+    return k >= 0 ? `In the ${info.short} run, move ${k + 1}: “${run.steps[k].note}” Can you help me see why it does that?` : null;
+  };
+  c.secondary(tryOne);
+  outcome();
   draw();
+  // On the test path ("I can already: test me") the step is its practice: each time the path opens it, the problem
+  // opens and comes into view, its answer box ready (the run stays above it).
+  c.onTest = () => {
+    openPractice();
+    // A practice waiting on Try again, or over, keeps the keyboard on the step's heading.
+    if (view.box.readOnly) reveal(heading);
+    else begin();
+  };
 
   const facts = el(
-    'p',
-    { className: 'meta' },
-    `${info.title}: time ${info.time.best} at best, ${info.time.average} on average, ${info.time.worst} at worst; extra space ${info.space}; ${info.stable ? 'stable' : 'not stable'}; ${info.inPlace ? 'in place' : 'not in place'}.`,
+    'details',
+    { className: 'algo-facts' },
+    el('summary', {}, 'Time and memory'),
+    el(
+      'ul',
+      {},
+      el('li', {}, `${info.title}.`),
+      el('li', {}, `Time: ${info.time.best} at best, ${info.time.average} on average, ${info.time.worst} at worst.`),
+      el('li', {}, `Extra memory: ${info.space}. ${info.inPlace ? 'It sorts in place.' : 'It needs a second array.'}`),
+      el('li', {}, info.stable ? 'Stable: equal numbers keep their order.' : 'Not stable: equal numbers can change order.'),
+    ),
   );
+  const more = el(
+    'details',
+    { className: 'algo-more' },
+    el('summary', {}, 'More controls'),
+    el('div', { className: 'actions' }, reset, fresh, sameNumbers, el('label', { className: 'inline' }, 'Speed ', speed), el('label', { className: 'inline' }, predictBox, ` ${PREDICT[b.algorithm]}`)),
+  );
+  // Practice comes last, so the band and the cell's primary answer right under its answer box.
   return [
-    facts,
-    el('div', { className: 'algo' }, el('div', { className: 'algo-main' }, bars, note, ask), el('div', { className: 'algo-code' }, el('h3', {}, 'Pseudocode'), code)),
-    el('div', { className: 'actions' }, back, stepBtn, play, reset, fresh, el('label', { className: 'inline' }, 'Speed ', speed), el('label', { className: 'inline' }, predictBox, ' Predict each comparison')),
-    counts,
-    el('h3', {}, 'Practice on a fresh array'),
-    el('div', { className: 'practice-one' }, pq, el('div', { className: 'actions' }, pin, pcheck, pnext), pfmt, pverdict),
+    el('div', { className: `algo${pointers.length ? ' has-ptr' : ''}` }, el('div', { className: 'algo-main' }, bars, key, note, ask, controls, runs), el('div', { className: 'algo-code' }, el('h3', {}, 'Pseudocode'), code)),
+    el('div', { className: 'algo-folds' }, more, facts),
+    practice,
   ];
 }

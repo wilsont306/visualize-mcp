@@ -72,6 +72,12 @@
         "sources": [
           2
         ]
+      },
+      {
+        "text": "A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade on pivots.",
+        "sources": [
+          1
+        ]
       }
     ],
     "misconceptions": [
@@ -115,14 +121,14 @@
         "source": 5,
         "start": 0,
         "end": 20,
-        "what": "The rollover shown at full speed: watch the thumb stay still as the handle goes round it. (Example timings: check them against the video.)"
+        "what": "The rollover shown at full speed: watch the thumb stay still as the handle goes round it. The times are a guess: find the move in the video."
       },
       {
         "id": "pro-slow",
         "source": 6,
         "start": 0,
         "end": 30,
-        "what": "The walkthrough: watch where the fingers are as the handle comes back to the palm. (Example timings: check them against the video.)"
+        "what": "The walkthrough: watch where the fingers are as the handle comes back to the palm. The times are a guess: find the move in the video."
       }
     ],
     "safety": [
@@ -152,12 +158,13 @@
   "lesson": {
     "topic": "Balisong: the Y2K rollover",
     "level": "beginner",
-    "goal": "Land the Y2K rollover on a trainer 8 times out of 10, with your fingers clear of the handles.",
+    "goal": "Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.",
     "blocks": [
       {
         "type": "note",
         "id": "intro",
-        "text": "The Y2K rollover, also called the thumb or zen rollover, is the next step after the basic openings: during the opening, a handle rolls around your thumb and over your hand, and you catch it back in a normal grip.",
+        "title": "What the Y2K rollover is",
+        "text": "A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade. The Y2K rollover (also called the thumb or zen rollover) is an opening where one handle rolls around your thumb and over your hand before you catch it. It builds on the basic opening, so learn that first if it is new to you.",
         "sources": [
           1,
           2
@@ -404,11 +411,11 @@
       {
         "type": "steps",
         "id": "how",
-        "title": "Step by step",
+        "title": "Roll the handle around your thumb",
         "diagram": "parts",
         "items": [
           {
-            "text": "On a trainer, start with the basic opening you already know.",
+            "text": "On a trainer, start from a basic opening.",
             "highlight": [
               "safe"
             ],
@@ -445,6 +452,11 @@
             "why": "Landing it in a standard grip lets you chain it into the next move."
           }
         ],
+        "tries": {
+          "count": 10,
+          "target": 8,
+          "what": "the handle lands back in your normal grip, with no finger pinched."
+        },
         "sources": [
           1,
           2,
@@ -455,7 +467,7 @@
       {
         "type": "footage",
         "id": "you-vs-pro",
-        "title": "Film yourself and compare",
+        "title": "Your try beside a pro's",
         "track": "hands",
         "references": [
           "pro-demo",
@@ -479,6 +491,7 @@
       {
         "type": "quiz",
         "id": "check",
+        "title": "Fingers, order and parts",
         "questions": [
           {
             "kind": "choice",
@@ -493,16 +506,34 @@
               null,
               "Slow is how teachers say to learn it; pinches come from where the fingers are.",
               "A trainer has no edge, but its handles still pinch."
-            ]
+            ],
+            "because": "The closing handles are pinch points: a fingertip in their path gets caught, so keep your fingertips clear of it.",
+            "again": {
+              "q": "A friend grips the trainer hard so it can't slip, and keeps getting pinched. What should they change?",
+              "options": [
+                "Hold it looser, so the handles have room to swing",
+                "Grip harder still",
+                "Go faster, so the handle clears their fingers"
+              ],
+              "answer": 0,
+              "why": [
+                null,
+                "A tight grip puts the fingertips in the handles' path: that is where pinches come from.",
+                "Speed doesn't clear the path: teachers say to learn it slowly first."
+              ],
+              "because": "The handles need room to swing; a tight grip puts fingertips in their path, where they get pinched."
+            }
           },
           {
             "kind": "order",
-            "q": "Put the learning path in order.",
+            "q": "Put the rollover in order.",
             "items": [
-              "Basic openings",
-              "Y2K rollover",
-              "Chaplin"
-            ]
+              "Start a basic opening",
+              "Let the bite handle swing out",
+              "Let it roll around your thumb",
+              "Catch it in your normal grip"
+            ],
+            "because": "The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move."
           },
           {
             "kind": "label",
@@ -512,7 +543,8 @@
               "safe",
               "bite",
               "pivot"
-            ]
+            ],
+            "because": "The bite handle sits on the edge side, where a real blade can bite you; the safe handle sits on the blunt back. Both handles swing on the pivots."
           }
         ],
         "sources": [

@@ -4,11 +4,12 @@
 // presses. Diagrams are drawn by hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for
 // real (algoview.js); footage of the student is tracked and compared with a pro's (footage.js); Python runs in the
 // page (codeview.js). Every written block shows the research sources it came from. What the student does is kept in
-// the host's model context, and their questions go to the chat with a snapshot of where they are. ExtApps is the
-// inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
+// the host's model context, and their questions go to the chat in one press, in plain words. ExtApps is the inlined
+// MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
-import { algorithmBlock } from './algoview.js';
+import { algorithmBlock, practiceView } from './algoview.js';
+import { PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
@@ -57,6 +58,7 @@ const ICONS = {
   onward: '<path d="M6 3.5L10.5 8 6 12.5"/>', // not "right", the tick in a circle that marks a right answer
   sliders: '<path d="M2.5 4.5h11"/><path d="M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.8" class="fill"/><circle cx="10.5" cy="11.5" r="1.8" class="fill"/>',
   ring: '<circle cx="8" cy="8" r="3.6"/>',
+  list: '<path d="M6.2 4h7.3M6.2 8h7.3M6.2 12h7.3"/><circle class="fill" cx="2.9" cy="4" r="1.2"/><circle class="fill" cx="2.9" cy="8" r="1.2"/><circle class="fill" cx="2.9" cy="12" r="1.2"/>',
 };
 const NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls = '') {
@@ -82,13 +84,15 @@ export function shuffle(items, seed) {
   return idx;
 }
 
-// How each kind of step is named: the eyebrow over a cell says what to do.
-const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Pick one', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
+// How each kind of step is named: the eyebrow over a cell says what to do, and the heading under it what the step is.
+const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Check yourself', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
 const CODE_VERB = { predict: 'Predict', run: 'Run it', modify: 'Change it', make: 'Write it' };
-const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
+// A step without a title is named after its kind; a note after the start of its text.
+const DEFAULT_TITLE = { diagram: 'Diagram', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Quiz', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
 // What a finished step's line says when there was nothing to mark.
 const SEEN = { note: 'read', diagram: 'seen', steps: 'seen', cycle: 'seen', compare: 'read', algorithm: 'watched', rig: 'watched', footage: 'seen' };
 const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where you do something: the eyebrow is in blue ink
+const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a chat shows inline, at any width
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
 
@@ -105,27 +109,58 @@ export function start({ font }) {
   let notShown = []; // why: the problems the page found, for the model
   let unshown = null; // when no lesson is shown, what the page found, for the model
   let seed = '';
-  const rigs = new Map(); // rig block id -> { seek }
   const diagrams = new Map(); // id -> the diagram block
   let focus = null; // where the student is, for the model: the block in play and what they last did
   const scores = new Map(); // quiz id -> Map(question index -> first answer right?)
   // Every question, problem and code exercise the student met, by "block:index": whether they got it right the first
   // time, what they gave and what was right. For the lines, the review and the recap.
   const outcomes = new Map();
-  // sure: how sure the student said they were ('sure', 'think' or 'guess'), when the question asked.
-  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null } = {}) => {
+  // sure: how sure the student said they were ('sure', 'think' or 'guess'), when the question asked. problem: the kind
+  // of algorithm problem it was, to ask the same kind again in the review.
+  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null, problem = null } = {}) => {
     const key = `${b.id}:${i}`;
-    if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure });
+    if (outcomes.has(key)) return;
+    outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure, problem });
+    progress();
   };
-  const reviewed = new Map(); // "block:index" -> right in the review
-  // Questions and problems skipped on purpose ("block:index"). With those answered wrong, they come back in the review;
-  // ones never opened (the student jumped past them) do not.
+  // How each went in the review, by "block:index": { right, variant }. right is null for a reason the student wrote that
+  // the page has nothing to check against; variant, when the review asked the same idea on a new case.
+  const reviewed = new Map();
+  const noteReview = (key, right, { variant = false } = {}) => {
+    reviewed.set(key, { right, variant });
+    progress();
+  };
+  // Questions, problems and code exercises skipped on purpose ("block:index"). With those answered wrong, they come back
+  // in the review; ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
-  // A lucky guess comes back too: right, but not yet known.
-  const toReview = (key) => {
+  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
+  const needsReview = (key) => {
     const o = outcomes.get(key);
-    return (o ? !o.right || o.sure === 'guess' : skippedKeys.has(key)) && !reviewed.has(key);
+    return o ? !o.right || o.sure === 'guess' : skippedKeys.has(key);
   };
+  const toReview = (key) => needsReview(key) && !reviewed.has(key);
+  // How many review cards each has had ("block:index"): a try again from the recap is another, on a new problem where
+  // the page makes one.
+  const cardsMade = new Map();
+  // Still to put right: the review has not put it right yet, nor had it explained (not reached yet, skipped there, or
+  // missed there again).
+  const owed = (key) => needsReview(key) && (!reviewed.has(key) || reviewed.get(key).right === false);
+  // The questions, problems, code exercise and algorithm practice in a block, by "block:index": what can be answered,
+  // skipped and reviewed.
+  const itemKeys = (b) => (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
+  // What became of one, as its mark: 'todo' not answered yet; 'miss' answered wrong and not put right in the review;
+  // 'unsure' skipped, guessed, or put right in the review; 'ok' right first time (or a guess the review showed known).
+  const itemState = (key) => {
+    const o = outcomes.get(key);
+    const r = reviewed.get(key);
+    if (r) return r.right === false ? 'miss' : o?.right && r.right ? 'ok' : 'unsure';
+    if (o) return !o.right ? 'miss' : o.sure === 'guess' ? 'unsure' : 'ok';
+    return skippedKeys.has(key) ? 'unsure' : 'todo';
+  };
+  // A step with several takes the most telling: red if one is wrong, then amber, then grey; green when all were right.
+  const blockState = (keys) => ['miss', 'unsure', 'todo'].find((state) => keys.some((key) => itemState(key) === state)) ?? 'ok';
+  // Not answered and not skipped: what "Answer the N you left" offers, in steps the student opened.
+  const isLeft = (key) => !outcomes.has(key) && !skippedKeys.has(key);
   let runPython = null;
   let pythonReady = null; // a promise, once a lesson with code opens: Python loads while the student reads
 
@@ -134,6 +169,9 @@ export function start({ font }) {
   let at = -1;
   let reviewAdded = false;
   let started = false; // the step bar and settings appear once the student leaves the opening card
+  let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
+  let listing = false; // the Steps list shows in place of the open card
+  let showAgain = null; // a scroll to redo once the frame has grown (see inView)
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -177,7 +215,8 @@ export function start({ font }) {
   // Inline in the chat, the page wears Claude's own look ("native"), as the chat platforms' guidelines ask; the chosen
   // style shows in fullscreen, and when the page is open on its own. __DISPLAY__: tests and screenshots set the mode.
   let display = globalThis.__DISPLAY__ ?? 'inline';
-  const shownStyle = () => ((host || globalThis.__DISPLAY__) && display === 'inline' ? 'native' : settings.style);
+  const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__) && display === 'inline';
+  const shownStyle = () => (inlineInChat() ? 'native' : settings.style);
   const syncTheme = () => {
     const style = shownStyle();
     const chat = hostTheme ?? (darkQuery.matches ? 'dark' : 'light');
@@ -213,27 +252,37 @@ export function start({ font }) {
     takeDisplay(ctx);
     syncTheme();
   };
-  // Fullscreen, where the host offers it: a button in the step bar, pressed by the student (Claude refuses a request
-  // that does not come from a click).
+  // Full screen, where the host offers it: a button in the step bar, and in the title row while the opening card shows
+  // (the step bar comes once the student starts). The host's safe area pads the page.
+  let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
-    const can = Array.isArray(ctx?.availableDisplayModes) ? ctx.availableDisplayModes.includes('fullscreen') : null;
-    if (can !== null) $('full-btn').hidden = !can;
-    document.documentElement.dataset.display = display;
-    $('full-btn').replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
-    $('full-btn').setAttribute('aria-label', display === 'fullscreen' ? 'Back to the chat' : 'Fullscreen');
-    $('full-btn').title = display === 'fullscreen' ? 'Back to the chat' : 'Fullscreen';
-  };
-  const toggleFull = async () => {
-    if (!host) return;
-    try {
-      const r = await host.requestDisplayMode({ mode: display === 'fullscreen' ? 'inline' : 'fullscreen' });
-      takeDisplay({ displayMode: r?.mode ?? display });
-      syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
-    } catch {
-      say('Fullscreen is not available here.');
+    if (Array.isArray(ctx?.availableDisplayModes)) canFull = ctx.availableDisplayModes.includes('fullscreen');
+    $('full-btn').hidden = !canFull;
+    const root = document.documentElement;
+    root.dataset.display = display;
+    const name = display === 'fullscreen' ? 'Back to the chat' : 'Full screen';
+    for (const b of [$('full-btn'), $('full-top')]) {
+      b.replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
+      b.setAttribute('aria-label', name);
+      b.title = name;
     }
+    const inset = ctx?.safeAreaInsets;
+    if (inset) for (const side of ['top', 'right', 'bottom', 'left']) root.style.setProperty(`--safe-${side}`, `${Math.max(0, Number(inset[side]) || 0)}px`);
+    if (lesson && paced === showsWhole()) setView(!showsWhole());
+    fit();
   };
+  // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
+  // page is now shown that way; a request the host turns down or fails leaves the mode as it was.
+  const askMode = async (mode) => {
+    if (!host) return false;
+    const r = await host.requestDisplayMode({ mode }).catch(() => null);
+    takeDisplay({ displayMode: r?.mode ?? display });
+    syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
+    if (display !== mode && mode === 'fullscreen') say('Full screen is not available here.');
+    return display === mode;
+  };
+  const toggleFull = () => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen');
 
   const draw = (diagramId, opts = {}) => {
     const { svg, highlight } = drawDiagram(diagrams.get(diagramId), { seed, ...opts });
@@ -256,7 +305,8 @@ export function start({ font }) {
 
   // ---- A step's cell ---------------------------------------------------------------------------------------------
   // The parts every cell has: a header (what to do, where you are, Ask), the block's body, the output band where every
-  // check answers in the same shape, and the actions row with one primary. c is what a block works its cell with.
+  // check answers in the same shape (straight under the body, so the reason sits right under the options), the foot
+  // with the block's sources, and the actions row with one primary. c is what a block works its cell with.
 
   function makeCell(step) {
     const kind = el('span', { className: `kind${step.acts ? ' try' : ''}`, id: `${step.id}-kind`, tabIndex: -1 });
@@ -267,6 +317,7 @@ export function start({ font }) {
     const ask = el('button', { type: 'button', className: 'ask', ariaLabel: 'Ask the tutor about this step' }, icon('ask'), 'Ask');
     const body = el('div', { className: 'body' });
     const band = el('div', { className: 'band', role: 'status', hidden: true });
+    const foot = el('div', { className: 'foot' });
     const sec = el('span', { className: 'sec' });
     const why = el('span', { className: 'why-off' });
     const label = el('span', { className: 'go-label' }, 'Continue');
@@ -282,14 +333,16 @@ export function start({ font }) {
     const sureBox = el('span', { className: 'sure', role: 'group', ariaLabel: 'Check: how sure are you?', hidden: true }, el('span', { className: 'sure-q' }, 'How sure?'), ...sureBtns);
     let onSure = null;
     const acts = el('div', { className: 'acts' }, sec, why, sureBox, go);
-    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, acts);
+    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, foot, acts);
 
     let onGo = NEXT;
     let off = '';
+    let offField = null; // where a press of the primary while it is off goes, if not the body's first field
     const c = {
       step,
       body,
       band,
+      foot,
       // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
       primary(text, fn = NEXT, offText = '') {
         if (onSure) {
@@ -314,13 +367,31 @@ export function start({ font }) {
         acts.classList.remove('is-next');
         c.gate(offText);
       },
-      gate(offText) {
+      // Why the primary is off, if it is, and the field that puts it right: a press while it is off goes there (to the
+      // body's first field when none is named).
+      gate(offText, field = null) {
         off = offText || '';
+        offField = field;
         for (const b of [go, ...sureBtns]) {
           if (off) b.setAttribute('aria-disabled', 'true');
           else b.removeAttribute('aria-disabled');
         }
         why.textContent = off;
+        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay. When an
+        // answer brings it, it comes into view.
+        if (onSure) {
+          const shows = sureBox.hidden && !off;
+          sureBox.hidden = Boolean(off);
+          if (shows) inView(() => showPart(sureBox, acts));
+        }
+      },
+      // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
+      // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
+      refocus() {
+        const a = document.activeElement;
+        const kept = a && a !== document.body && !a.disabled && a.getAttribute('aria-disabled') !== 'true' && a.getClientRects().length > 0;
+        const main = onSure ? sureBtns[1] : go;
+        if (!kept && main.getClientRects().length) main.focus({ preventScroll: true });
       },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
@@ -338,6 +409,8 @@ export function start({ font }) {
         band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         chrome.scan(band);
         say(band.textContent);
+        // It comes into view, with the main button after it where both fit: inline, the chat caps the view.
+        inView(() => showPart(band, acts));
       },
       clear() {
         band.hidden = true;
@@ -353,48 +426,66 @@ export function start({ font }) {
         dots.replaceChildren(...states.map((s) => el('i', { className: s })));
         dots.hidden = states.length < 2;
       },
-      // What this step's line says once it is done: { text, state: 'ok' | 'miss' }.
+      // What this step's line says: { text, state: 'ok' | 'miss' | 'unsure' | 'todo' } (see lineOf).
       outcome: null,
       setOutcome(text, state = 'ok') {
         c.outcome = () => ({ text, state });
-        drawLine(step);
+        progress();
       },
-      askText: null, // the question Ask starts with, when the block knows better than the step's title
+      redraw: null, // redraws what the block shows of its results (a quiz's dots) when any result changes
+      askText: null, // what Ask sends, when the block knows what the student is on better than the step's title does
       next: () => advance(step),
+    };
+    // A press while the primary is off says why and goes to the field that puts it right.
+    const whyOff = () => {
+      say(off);
+      (offField ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
     };
     go.addEventListener('click', () => {
       if (go.hasAttribute('aria-busy')) return;
-      if (off) {
-        say(off);
-        body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
-        return;
-      }
+      if (off) return whyOff();
       if (onGo === NEXT) advance(step);
       else onGo?.();
     });
-    for (const b of sureBtns) {
-      b.addEventListener('click', () => {
-        if (off) {
-          say(off);
-          body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
-          return;
-        }
-        onSure?.(b.dataset.sure);
-      });
-    }
-    ask.addEventListener('click', () => askTutor(c.askText?.() ?? `About "${step.title}": `, step));
+    for (const b of sureBtns) b.addEventListener('click', () => (off ? whyOff() : onSure?.(b.dataset.sure)));
+    ask.addEventListener('click', () => askTutor(c.askText?.() ?? null, step));
     return c;
+  }
+
+  // What a step's line says, and its mark. A step with questions, problems or a code exercise takes its mark from what
+  // became of them (itemState), and its line adds how the review went; any other step shows its own outcome.
+  function lineOf(step) {
+    if (!step.built) return { text: 'not started', state: 'todo' };
+    const own = step.c?.outcome?.() ?? { text: '', state: 'ok' };
+    const keys = step.kind === 'block' ? itemKeys(step.block) : [];
+    if (!keys.length) return own;
+    return { text: [own.text, reviewNote(keys)].filter(Boolean).join(' · '), state: blockState(keys) };
+  }
+  // How the review went for these: still to come, put right there (on a new case or the same question), explained there,
+  // or still to put right (missed there again, or skipped there).
+  function reviewNote(keys) {
+    const said = (key) => reviewed.get(key)?.right;
+    const count = (n, words) => (n ? `${n} ${words}` : '');
+    return [
+      count(keys.filter(comingBack).length, 'back in Review'),
+      count(keys.filter((key) => said(key) === true).length, 'put right in review'),
+      count(keys.filter((key) => said(key) === null).length, 'explained in review'),
+      count(keys.filter((key) => owed(key) && !comingBack(key)).length, 'still to put right'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  // A step's mark: an icon, and what it means for a screen reader.
+  const MARKS = { miss: ['x', 'Not quite. '], unsure: ['dot', 'Not sure. '], todo: ['ring', 'Not tried. '], ok: ['check', 'Done. '] };
+  function markOf(step, state) {
+    const [ic, said] = MARKS[state] ?? MARKS.ok;
+    return el('span', { className: `mk ${state}` }, icon(ic), el('span', { className: 'sr-only' }, step.built ? said : 'Not started. '));
   }
 
   // The line a finished step folds to.
   function drawLine(step) {
-    const { text, state } = !step.built ? { text: 'not started', state: 'todo' } : step.c?.outcome?.() ?? { text: '', state: 'ok' };
-    step.line.replaceChildren(
-      el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'x' : state === 'unsure' ? 'dot' : state === 'todo' ? 'ring' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not quite. ' : state === 'unsure' ? 'Not sure. ' : state === 'todo' ? 'Not started. ' : 'Done. ')),
-      el('span', { className: 't' }, step.title),
-      el('span', { className: 'o' }, rich(text)),
-      icon('chev', 'chev'),
-    );
+    const { text, state } = lineOf(step);
+    step.line.replaceChildren(markOf(step, state), el('span', { className: 't' }, step.title), el('span', { className: 'o' }, rich(text)), icon('chev', 'chev'));
     step.state = state;
   }
 
@@ -434,13 +525,32 @@ export function start({ font }) {
       .forEach((para, k) => c.body.append(el('p', { className: k === 0 ? 'lead' : '' }, rich(para))));
   }
 
+  // The drawing, and under it what to notice in it.
   function diagramBlock(b, c) {
-    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg));
+    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg, b.text ? el('figcaption', {}, rich(b.text)) : null));
   }
 
+  // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
+  // goes back, so every step's photo, tip, common mistake and why are on the way through. Tapping a step goes straight
+  // to it. The step in play lights its parts. When the steps name moments of a rig, the 3D model takes the flat
+  // diagram's place (the diagram has a card of its own), with a key that names its parts, and each step plays its moment
+  // there, from the step before. On a phone the model stays in view under the step bar while the list and Next scroll,
+  // and each step is brought into view under it. With tries, the walk ends with Try it.
   function stepsBlock(b, c) {
-    const fig = b.diagram ? draw(b.diagram) : null;
-    let at = 0;
+    const n = b.items.length;
+    const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
+    const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId), b.diagram);
+    const fig = !model && b.diagram ? draw(b.diagram) : null;
+    // A step's parts that the model doesn't have (the diagram's pivot, say) are named under its key, so they still show.
+    const rigParts = new Set(model ? lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId).parts.map((p) => p.id) : []);
+    const also = model ? el('li', { className: 'rig-also', hidden: true }) : null;
+    if (also) model.view.find((n) => n.classList?.contains('rig-key'))?.append(also);
+    const nameOf = (id) => {
+      const text = diagrams.get(b.diagram)?.labels?.find((l) => l.on === id)?.text;
+      return text ? text.replace(/\s*\([^)]*\)\s*$/, '') || text : id.replace(/[-_]+/g, ' ');
+    };
+    const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let shown = 0;
     const seen = new Set();
     const items = b.items.map((s, i) => {
       const extra = el(
@@ -449,42 +559,209 @@ export function start({ font }) {
         s.tip && el('p', { className: 'aside-tip' }, 'Tip: ', rich(s.tip)),
         s.mistake && el('p', { className: 'aside-mistake' }, 'Common mistake: ', rich(s.mistake)),
         s.why && el('p', { className: 'aside-why' }, 'Why: ', rich(s.why)),
+        photo(media[`${b.id}:${i}`]),
       );
-      const b2 = el('button', { type: 'button' }, el('span', {}, rich(s.text)));
-      b2.addEventListener('click', () => show(i));
-      return { li: el('li', {}, b2, extra.childElementCount ? extra : null), btn: b2, extra };
+      const open = el('button', { type: 'button' }, el('span', {}, rich(s.text)));
+      open.addEventListener('click', () => show(i));
+      return { li: el('li', {}, open, extra.childElementCount ? extra : null), open, extra };
     });
-    const prev = btn('Back');
-    const next = btn('Next step');
+    const prev = btn('Previous', 'quiet');
     const count = el('span', { className: 'count' });
-    const photoSlot = el('div', { className: 'step-photo', ariaLive: 'polite' });
+    prev.addEventListener('click', () => {
+      show(shown - 1);
+      // show puts Previous back in its row, which loses the keyboard's place: it goes back to Previous, so Enter goes
+      // back again, or on to Next on the first step, where Previous goes. On a phone the page stays where show put it,
+      // with the step's words under the model.
+      if (prev.isConnected) prev.focus({ preventScroll: true });
+      else c.step.cell.querySelector('[data-primary]')?.focus({ preventScroll: stuck() });
+    });
     function show(i, { quiet = false } = {}) {
-      at = i;
-      const p = photo(media[`${b.id}:${i}`]);
-      photoSlot.replaceChildren(...(p ? [p] : []));
+      shown = i;
       seen.add(i);
-      items.forEach((it, k) => {
-        if (k === i) it.btn.setAttribute('aria-current', 'step');
-        else it.btn.removeAttribute('aria-current');
-        it.extra.hidden = k !== i;
-      });
-      fig?.highlight(b.items[i].highlight ?? []);
-      if (!quiet && b.items[i].rig) rigs.get(b.items[i].rig)?.seek(b.items[i].t);
-      fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
-      prev.disabled = i === 0;
-      next.disabled = i === b.items.length - 1;
-      count.textContent = `Step ${i + 1} of ${b.items.length}`;
-      c.setOutcome(seen.size === b.items.length ? 'stepped through' : `${seen.size} of ${b.items.length} steps`);
+      trial?.close();
+      mark(i);
+      const s = b.items[i];
+      light(s.highlight ?? []);
+      if (model && s.rig === rigId && typeof s.t === 'number') {
+        const before = b.items.slice(0, i).findLast((x) => x.rig === rigId && typeof x.t === 'number');
+        model.go(before?.t ?? s.t, s.t, { animate: !quiet && !still() });
+      }
+      count.textContent = `${i + 1} of ${n}`;
+      c.secondary(i > 0 ? prev : null, count);
+      if (i < n - 1) c.primary('Next', () => show(i + 1));
+      else if (trial) c.primary('Try it', trial.open);
+      else c.primary('Continue');
+      c.setOutcome(...outcome());
       if (!quiet) {
-        say(`Step ${i + 1}: ${b.items[i].text}`);
-        tell({ block: b.id, type: 'steps', step: i + 1, of: b.items.length, text: b.items[i].text });
+        say(`${i + 1} of ${n}: ${b.items[i].text}`);
+        tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
+        if (stuck()) inView(() => reveal(items[i].open));
       }
     }
-    prev.addEventListener('click', () => show(Math.max(0, at - 1)));
-    next.addEventListener('click', () => show(Math.min(b.items.length - 1, at + 1)));
+    // The parts a step is about, lit on the model or the diagram; none lights none.
+    function light(ids) {
+      model?.highlight(ids);
+      if (also) {
+        const rest = ids.filter((id) => !rigParts.has(id)).map(nameOf);
+        also.textContent = rest.length ? `Also: ${rest.join(', ')}` : '';
+        also.hidden = !rest.length;
+      }
+      fig?.highlight(ids);
+      fig?.svg.classList.toggle('dim', ids.length > 0);
+    }
+    // On a phone the model sticks under the step bar (CSS), so the list and Next scroll under it. The step in play, or
+    // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
+    // step comes first.
+    const stuck = () => Boolean(model) && getComputedStyle(figure).position === 'sticky';
+    function reveal(first) {
+      const top = figure.getBoundingClientRect().bottom;
+      const foot = innerHeight - 8;
+      const step = first.getBoundingClientRect();
+      const go = c.step.cell.querySelector('[data-primary]')?.getBoundingClientRect() ?? step;
+      const least = go.bottom - foot; // down at least this far, to see Next
+      const most = step.top - top; // and at most this far, to keep the step's first line
+      const by = least <= most ? Math.min(Math.max(0, least), most) : most;
+      if (Math.abs(by) >= 1) scrollBy(0, by);
+    }
+    // The step in play opens; k = -1 closes them all.
+    function mark(k) {
+      items.forEach((it, j) => {
+        if (j === k) it.open.setAttribute('aria-current', 'step');
+        else it.open.removeAttribute('aria-current');
+        it.extra.hidden = j !== k;
+      });
+    }
+    const seenText = () => (seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`);
+    const outcome = () => trial?.outcome() ?? [seenText()];
+
+    // Try it, after the last step: the student does the whole thing a number of times and says how many worked, against
+    // a target. Below it, they pick the step where it went wrong and go over it again; then they can count again.
+    function tryIt() {
+      const { count: times, target, what } = b.tries;
+      const rounds = []; // how many worked, each time they counted
+      let skipped = false;
+      c.step.tries = { count: times, target, rounds }; // for the recap and the tutor
+      const id = `${b.id}-tries`;
+      const field = el('input', { type: 'text', className: 'answer', id, inputMode: 'numeric', autocomplete: 'off' });
+      field.setAttribute('aria-describedby', `${id}-how`);
+      const box = el(
+        'section',
+        { className: 'try-it', hidden: true, ariaLabel: 'Try it' },
+        el('h3', {}, 'Try it'),
+        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if: ', rich(what)) : null, el('p', {}, `Your target: ${target} of ${times}.`)),
+        el('label', { className: 'field-label', htmlFor: id }, 'How many worked?'),
+        el('div', { className: 'answer-row' }, field, el('span', { className: 'unit' }, `of ${times}`)),
+      );
+      const gate = () => {
+        const v = field.value.trim();
+        c.gate(!v ? 'Type how many first' : /^\d+$/.test(v) && Number(v) <= times ? '' : `Type a number from 0 to ${times}`, field);
+      };
+      field.addEventListener('input', () => !field.readOnly && gate());
+      const again = btn('Count again', 'quiet');
+      const skip = btn('Skip', 'quiet');
+      function open() {
+        mark(-1);
+        light([]);
+        box.hidden = false;
+        field.readOnly = false;
+        field.value = '';
+        c.clear();
+        c.secondary(skip);
+        c.primary('Check', check);
+        gate();
+        // The whole move once more, start to finish, before doing it.
+        model?.go(0, model.duration, { animate: !still() });
+        field.focus({ preventScroll: stuck() });
+        if (stuck()) inView(() => reveal(box));
+      }
+      function check() {
+        const worked = Number(field.value.trim());
+        rounds.push(worked);
+        field.readOnly = true;
+        if (worked >= target) c.tell('right', `${worked} of ${times} worked`, `That meets your target of ${target}.`);
+        else {
+          // Where it went wrong: a button per step, in the step's words, which opens that step again. The buttons go
+          // with the band, so the keyboard goes on from the step picked, in the list (on a phone, show brings it into
+          // view under the model).
+          const where = el('div', { className: 'went-wrong' }, ...b.items.map((s, i) => {
+            const pick = el('button', { type: 'button', className: 'btn outline' }, el('span', { className: 'n' }, `${i + 1}.`), ' ', el('span', {}, rich(s.text)));
+            pick.addEventListener('click', () => {
+              tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
+              show(i);
+              items[i].open.focus({ preventScroll: stuck() });
+            });
+            return pick;
+          }));
+          c.tell('notyet', `${worked} of ${times} worked`, `Not yet at your target of ${target}. Where did it go wrong?`, where);
+        }
+        c.secondary(again);
+        c.primary('Continue');
+        c.setOutcome(...outcome());
+        tell({ block: b.id, type: 'tries', worked, of: times, target, counts: [...rounds] });
+      }
+      again.addEventListener('click', open);
+      skip.addEventListener('click', () => {
+        skipped = !rounds.length;
+        close();
+        c.secondary();
+        c.primary('Continue');
+        c.setOutcome(...outcome());
+        tell({ block: b.id, type: 'tries', skipped: true });
+        // Skip goes with Try it: the keyboard goes back to the last step, and on to the next card when the lesson moves on.
+        items[n - 1].open.focus();
+        c.next();
+      });
+      function close() {
+        if (box.hidden) return;
+        box.hidden = true;
+        c.clear();
+      }
+      const counted = () => (rounds.length ? [`${rounds.join(' → ')} of ${times} worked · target ${target}`, rounds.at(-1) >= target ? 'ok' : 'unsure'] : skipped ? [`${seenText()} · Try it skipped`, 'unsure'] : null);
+      return { node: box, open, close, outcome: counted };
+    }
+    const trial = b.tries ? tryIt() : null;
+
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    c.body.append(photoSlot, el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, el('div', { className: 'inline-acts' }, prev, next, count))));
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
+    const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
+    c.body.append(body);
+    // Where the model sticks on a phone, and what scrolls into view under it: the step bar's height and the model's.
+    if (model) {
+      const sizes = new ResizeObserver(() => {
+        body.style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
+        body.style.setProperty('--rig-h', `${figure.offsetHeight}px`);
+      });
+      sizes.observe($('bar'));
+      sizes.observe(figure);
+    }
     show(0, { quiet: true });
+  }
+  // What Try it found: for the recap, each steps block's last count against its target; for the tutor, every count.
+  const tried = () => steps.filter((s) => s.tries?.rounds.length);
+  const triesTally = () => tried().map(({ tries: { rounds, count, target } }) => el('span', { className: `got ${rounds.at(-1) >= target ? 'yes' : 'maybe'}` }, icon(rounds.at(-1) >= target ? 'yes' : 'notyet'), el('b', {}, `${rounds.at(-1)}/${count}`), `worked, target ${target}`));
+  const triesSaid = () => (tried().length ? { tries: tried().map((s) => `"${s.block.id}": ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked (target ${s.tries.target})`) } : {});
+  // A steps card's rig, drawn small; null where it can't be drawn, and then the card keeps its flat diagram. The steps
+  // are the lesson: a 3D model that fails here costs only the model.
+  function rigHere(rb, diagramId) {
+    if (!rb) return null;
+    try {
+      const r = rigBlock(rb, ctx(), { compact: true, names: partNames(rb, diagramId) });
+      return r.drawn ? r : null;
+    } catch (err) {
+      console.error(err);
+      return null;
+    }
+  }
+  // What a rig's parts are called, for its key: the label on the shape of the same id in a diagram, the steps' own
+  // diagram first, without an aside in brackets ("safe handle (on the back of the blade)" is the safe handle).
+  function partNames(rb, diagramId) {
+    const labels = [diagrams.get(diagramId), ...diagrams.values()].flatMap((d) => d?.labels ?? []);
+    const names = {};
+    for (const p of rb.parts) {
+      const text = labels.find((l) => l.on === p.id)?.text;
+      if (text) names[p.id] = text.replace(/\s*\([^)]*\)\s*$/, '') || text;
+    }
+    return names;
   }
 
   function cycleBlock(b, c) {
@@ -524,7 +801,19 @@ export function start({ font }) {
   function flashcardsBlock(b, c) {
     let queue = b.cards.map((_, i) => i);
     let learnt = 0;
+    let notYet = 0; // cards the student did not know yet
+    let skipped = false;
+    let allLearnt = false;
     let flipped = false;
+    // Its mark: grey until a card is answered; amber when skipped, or while a card was not known yet; green once every
+    // card is learnt (going through them again keeps that).
+    function outcome() {
+      const n = b.cards.length;
+      if (allLearnt) return c.setOutcome(`all ${n} learnt`, 'ok');
+      if (skipped) return c.setOutcome(learnt ? `${learnt} of ${n} learnt · skipped the rest` : 'skipped', 'unsure');
+      if (learnt || notYet) return c.setOutcome(`${learnt} of ${n} learnt`, notYet ? 'unsure' : 'todo');
+      c.setOutcome('not tried', 'todo');
+    }
     const side = el('p', { className: 'side' });
     const front = el('p', { className: 'front' });
     const back = el('p', { className: 'back', hidden: true });
@@ -539,7 +828,8 @@ export function start({ font }) {
       const done = queue.length === 0;
       figSlot.replaceChildren();
       count.textContent = done ? '' : `${queue.length} to go · ${learnt} learnt`;
-      c.setOutcome(done ? `all ${b.cards.length} learnt` : learnt ? `${learnt} of ${b.cards.length} learnt` : 'skipped', done ? 'ok' : 'miss');
+      allLearnt ||= done;
+      outcome();
       if (done) {
         side.textContent = '';
         front.textContent = `All ${b.cards.length} learnt.`;
@@ -568,13 +858,20 @@ export function start({ font }) {
     const answer = (knew) => {
       const card = queue.shift();
       if (knew) learnt++;
-      else queue.push(card);
+      else {
+        notYet++;
+        queue.push(card);
+      }
       flipped = false;
       tell({ block: b.id, type: 'flashcards', card: b.cards[card].front, knewIt: knew, left: queue.length, learnt });
       show();
     };
     again.addEventListener('click', () => answer(false));
-    skip.addEventListener('click', () => c.next());
+    skip.addEventListener('click', () => {
+      skipped = true;
+      outcome();
+      c.next();
+    });
     restart.addEventListener('click', () => {
       queue = b.cards.map((_, i) => i);
       learnt = 0;
@@ -604,10 +901,12 @@ export function start({ font }) {
     const mono = looksLikeCode(q.options);
     let lastWrong = -1;
     const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
-    const group = el('div', { className: 'opts', role: 'radiogroup', ariaLabel: 'Answers' }, ...shown.map((o) => o.row));
+    // The options are named by their question, so tabbing into them says what they answer.
+    const group = el('div', { className: 'opts', role: 'radiogroup' }, ...shown.map((o) => o.row));
+    group.setAttribute('aria-labelledby', `${name}-q`);
     const v = {
       q: q.q,
-      node: el('div', {}, el('p', { className: 'q' }, q.kind === 'predict' ? el('span', { className: 'kind-of' }, 'Predict') : null, rich(q.q)), group),
+      node: el('div', {}, el('p', { className: 'q', id: `${name}-q` }, q.kind === 'predict' ? el('span', { className: 'kind-of' }, 'Predict') : null, rich(q.q)), group),
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
       picked: () => shown.find((o) => o.radio.checked)?.k ?? -1,
@@ -688,7 +987,7 @@ export function start({ font }) {
       ready: () => true,
       grade: () => {
         const right = order.every((item, k) => item === k);
-        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.' };
+        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.', because: q.because ?? null };
       },
       mark: () => {
         marks = order.map((item, k) => (item === k ? 'good' : 'pick'));
@@ -751,7 +1050,7 @@ export function start({ font }) {
       grade: () => {
         const each = picks.map((p, k) => p.select.value === texts[k]);
         const right = each.every(Boolean);
-        return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.` };
+        return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.`, because: q.because ?? null };
       },
       mark: () =>
         picks.forEach((p, k) => {
@@ -820,20 +1119,26 @@ export function start({ font }) {
     // Any question can be skipped: it comes back in the review.
     const skipBtn = btn('Skip', 'quiet');
     const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), " You'll get this one again at the end.") : null);
+    // Why the right answer is right (the question's because), first wherever the answer is confirmed or shown: the
+    // reason is what the student keeps. Not after a first miss, where it would give the answer away.
+    const whyRight = (r) => (r?.because ? el('p', {}, el('b', {}, 'Why: '), rich(r.because)) : null);
+    const workedSteps = () => el('ol', {}, ...solution.map((line) => el('li', {}, rich(line))));
     const gate = () => c.gate(v.ready() ? '' : v.needs);
     v.onChange = () => !over && gate();
     // How sure, on the first check of a question (not practice, which has its own hints): a lucky guess comes back
     // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best.
     const asksSure = !practice && settings.sure === 'on';
     let sure = null;
-    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer (or
-    // the worked solution, for practice).
+    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer. For
+    // practice, the worked solution once the hint is open, after a second miss (hint or not), or after the first when
+    // there is no hint to give.
+    const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !hintBtn);
     const secondaries = () => {
       if (over) return c.secondary();
       if (!tries) return c.secondary(skipBtn);
+      if (offersSolution()) return c.secondary(solBtn);
       if (hintBtn && !hinted) return c.secondary(hintBtn);
-      if (practice) return c.secondary(solBtn && (hinted || tries >= 2) ? solBtn : null);
-      return c.secondary(showBtn);
+      return c.secondary(practice ? null : showBtn);
     };
     const askAgain = () => {
       if (asksSure && tries === 0) {
@@ -850,6 +1155,7 @@ export function start({ font }) {
       v.lock();
       secondaries();
       done(state, last);
+      c.refocus();
     }
     function check() {
       const r = v.grade();
@@ -860,25 +1166,27 @@ export function start({ font }) {
       v.mark(r);
       if (r.right) {
         if (r.sure === 'guess') return explain(r);
-        c.tell('right', 'Correct', r.why, ...v.extras(true));
+        // Practice: the worked solution, folded, to compare the way there.
+        c.tell('right', 'Correct', whyRight(r), r.why, ...v.extras(true), practice && solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), workedSteps()) : null);
         return finish('right');
       }
       if (r.sure === 'sure') {
-        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', 'Being sure makes this a good one to fix now: it will stick.', laterNote());
+        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', laterNote());
         c.primary('Try again', () => {
           v.reset();
           c.clear();
           askAgain();
           v.focus();
         });
-        return secondaries();
+        secondaries();
+        return c.refocus();
       }
       if (!practice && tries >= 2) {
         v.reveal();
-        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
+        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, whyRight(r), ...v.extras(false));
         return finish('miss');
       }
-      c.tell('wrong', 'Not quite', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
+      c.tell('wrong', 'Not quite', r.why, offersSolution() ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
       if (practice) {
         c.primary('Check', check);
         gate();
@@ -892,6 +1200,7 @@ export function start({ font }) {
         });
       }
       secondaries();
+      c.refocus();
     }
     hintBtn?.addEventListener('click', () => {
       hinted = true;
@@ -899,9 +1208,10 @@ export function start({ font }) {
       if (text) c.tell('hint', 'Hint', text);
       secondaries();
       onHint();
+      c.refocus();
     });
     solBtn?.addEventListener('click', () => {
-      c.tell('hint', 'Worked solution', el('ol', {}, ...solution.map((line) => el('li', {}, rich(line)))), last ? `The answer is ${last.truth}.` : null);
+      c.tell('hint', 'Worked solution', workedSteps(), last ? `The answer is ${last.truth}.` : null);
       if (!tries) first({ right: false, said: null, truth: null });
       finish('shown');
     });
@@ -911,7 +1221,7 @@ export function start({ font }) {
     });
     showBtn.addEventListener('click', () => {
       v.reveal();
-      c.tell('right', 'The answer', `${last?.truth ?? ''}`, ...v.extras(false));
+      c.tell('right', 'The answer', `${last?.truth ?? ''}`, whyRight(last), ...v.extras(false));
       finish('miss');
     });
     // Correct but not sure: a question mark, and the student says why it is right before moving on (explaining it is
@@ -928,13 +1238,13 @@ export function start({ font }) {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask the tutor to check it', 'quiet');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${words}`, c.step));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${words}`, c.step, ask));
         c.tell('unsure', 'Your reason', el('blockquote', { className: 'said' }, words), r.because ? el('p', {}, el('b', {}, 'Why it is right: '), rich(r.because)) : null, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
         c.secondary(ask);
       }, off());
       skipWhy.addEventListener('click', () => {
-        c.tell('unsure', 'Correct, but you weren’t sure', r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
+        c.tell('unsure', 'Correct, but you weren’t sure', whyRight(r), r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
       });
       c.secondary(skipWhy);
@@ -956,21 +1266,28 @@ export function start({ font }) {
   // Questions and practice problems, one at a time, with a dot for each.
   function questionsBlock(b, c, kind) {
     const list = kind === 'quiz' ? b.questions : b.problems;
+    const keys = itemKeys(b);
     const results = new Map();
     if (kind === 'quiz') scores.set(b.id, results);
-    const states = list.map(() => '');
+    const finished = new Set(); // the ones whose turn is over: answered, shown or skipped
     const holder = el('div');
     c.body.append(holder);
     let k = 0;
-    const tally = () => `${[...results.values()].filter(Boolean).length} of ${list.length} right first time`;
-    const pending = () => list.filter((_, i) => toReview(`${b.id}:${i}`)).length;
+    const right = () => [...results.values()].filter(Boolean).length;
+    const tally = () => `${right()} of ${list.length} right first time`;
+    // A dot for each, marked as a step is; the one in play, while it is still open, in blue.
+    const DOT = { ok: 'r', miss: 'm', unsure: 'u', todo: '' };
+    c.redraw = () => c.dots(keys.map((key, i) => (i === k && !finished.has(i) ? 'n' : DOT[itemState(key)])));
+    // Its line: how many were tried and right first time, and how many skipped (how the review went is added to it).
     c.outcome = () => {
-      const skipped = list.length - results.size;
-      const fixed = list.filter((_, i) => !outcomes.get(`${b.id}:${i}`)?.right && reviewed.get(`${b.id}:${i}`)).length;
-      const waiting = pending();
-      // Red if one was not quite right and is still to come back; amber for guesses and skips still to come back.
-      const wrong = list.some((_, i) => toReview(`${b.id}:${i}`) && outcomes.get(`${b.id}:${i}`) && !outcomes.get(`${b.id}:${i}`).right);
-      return { text: `${tally()}${skipped ? ` · ${skipped} skipped` : ''}${waiting ? ` · ${waiting} back in Review` : fixed ? ` · ${fixed} fixed in review` : ''}`, state: !waiting ? 'ok' : wrong ? 'miss' : 'unsure' };
+      const answered = keys.filter((key) => outcomes.has(key)).length;
+      const skipped = keys.filter((key) => !outcomes.has(key) && skippedKeys.has(key)).length;
+      const untried = list.length - answered - skipped;
+      const parts = [];
+      if (answered) parts.push(answered === list.length ? tally() : `${answered} of ${list.length} tried · ${right()} right first time`);
+      if (skipped) parts.push(`${skipped} skipped`);
+      if (untried && !answered) parts.push(skipped ? `${untried} not tried` : 'not tried');
+      return { text: parts.join(' · '), state: blockState(keys) };
     };
     const more = kind === 'practice' ? btn('More problems like these', 'quiet') : null;
     const note = el('p', { className: 'small-note' });
@@ -983,8 +1300,16 @@ export function start({ font }) {
       chrome.scan(holder);
       c.clear();
       c.extra(list.length > 1 ? `${kind === 'quiz' ? 'question' : 'problem'} ${j + 1} of ${list.length}` : '');
-      c.dots(states.map((s, i) => (i === j && !s ? 'n' : s)));
-      c.askText = () => `About the ${kind === 'quiz' ? 'question' : 'practice problem'} "${q.q}"${v.ready() && v.grade ? `: I answered "${v.grade().said}"` : ''}. Can you help me see why? A hint first, please.`;
+      c.redraw();
+      // Ask sends the question, and how the first answer went, in the student's words.
+      c.askText = () => {
+        const o = outcomes.get(`${b.id}:${j}`);
+        const said = o?.said == null ? null : `I ${o.sure === 'guess' ? 'guessed' : 'answered'} “${o.said}”`;
+        return [
+          `${list.length > 1 ? `${kind === 'quiz' ? 'Question' : 'Problem'} ${j + 1} of ${list.length}` : `The ${kind === 'quiz' ? 'question' : 'problem'}`}: “${q.q}”`,
+          !said ? 'Can you help me with it? A hint first, please.' : o.right ? `${said} and it was right. Can you help me see why?` : `${said}${o.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right. Can you help me see why? A hint first, please.`,
+        ].join(' ');
+      };
       ask(c, v, {
         practice: kind === 'practice',
         hint: kind === 'practice' ? q.hint ?? null : null,
@@ -997,17 +1322,14 @@ export function start({ font }) {
           tell({ block: b.id, type: kind, [kind === 'quiz' ? 'question' : 'problem']: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: r.sure } : {}), score: tally() });
         },
         done: (state) => {
-          states[j] = state === 'right' && results.get(j) ? (outcomes.get(`${b.id}:${j}`)?.sure === 'guess' ? 'u' : 'r') : 'm';
-          c.dots(states);
+          finished.add(j);
+          if (state === 'skipped') skippedKeys.add(keys[j]);
+          progress();
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
-          if (state === 'skipped') {
-            skippedKeys.add(`${b.id}:${j}`);
-            return last ? c.next() : show(j + 1);
-          }
+          if (state === 'skipped') return last ? c.next() : show(j + 1);
           c.secondary(last ? more : null);
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
-          drawLine(c.step);
         },
       });
       if (j > 0) v.focus();
@@ -1016,28 +1338,61 @@ export function start({ font }) {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, chrome, brief, post, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
-  const algorithmView = (b, c) => c.body.append(...algorithmBlock(b, ctx()));
-  function rigView(b, c) {
-    const r = rigBlock(b, ctx());
-    rigs.set(b.id, r);
-    c.body.append(...r.nodes);
-  }
-  const footageView = (b, c) => c.body.append(...footageBlock(b, ctx()));
-  const codeView = (b, c) =>
-    codeBlock(b, {
+  const ctx = () => ({ say, tell, chrome, brief, post, inView, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  // The run, then practice in the cell: its first result is the step's, like a code exercise's.
+  const algorithmView = (b, c) =>
+    c.body.append(
+      ...algorithmBlock(b, {
+        ...ctx(),
+        c,
+        next: NEXT,
+        record: (right, detail) => noteOutcome(b, 0, 'algorithm', right, detail),
+        skip: () => {
+          skippedKeys.add(`${b.id}:0`);
+          progress();
+        },
+      }),
+    );
+  const rigView = (b, c) => c.body.append(...rigBlock(b, ctx(), { names: partNames(b) }).nodes);
+  // On a phone or tablet (the host says so, or the screen is touched, not pointed at), Load my clip can film: the device
+  // offers its camera there.
+  const handheld = () => {
+    const h = host?.getHostContext?.() ?? {};
+    return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
+  };
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), handheld: handheld() }));
+  // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under its
+  // own ids, and the first try there is how the review went.
+  const codeView = (b, c, { review = null } = {}) => {
+    const key = `${b.id}:0`;
+    codeBlock(review ? { ...b, id: `${b.id}-again` } : b, {
       ...ctx(),
       c,
       rich,
       icon,
       ready: pythonReady,
+      // Python didn't load: a new runner tries again from the start, unless another code step has already started one.
+      reload: (failed) => (failed === pythonReady ? reloadPython() : pythonReady),
       next: NEXT,
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
       run: (code) => python()(code),
-      record: (right, detail) => noteOutcome(b, 0, 'code', right, detail),
-      askTutor: (text) => askTutor(text, c.step),
+      record: review
+        ? (right) => {
+            noteReview(key, right);
+            tell({ type: 'review', block: b.id, kind: 'code', right });
+          }
+        : (right, detail) => noteOutcome(b, 0, 'code', right, detail),
+      skip: review ? () => (review.skipped = true) : () => skippedKeys.add(key),
+      askTutor: (text, from) => askTutor(text, c.step, from),
     });
+  };
   const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
+  function reloadPython() {
+    runPython = null;
+    pythonReady = python()('').then(() => true);
+    pythonReady.catch(() => {});
+    return pythonReady;
+  }
 
   const BLOCKS = {
     diagram: diagramBlock,
@@ -1066,36 +1421,73 @@ export function start({ font }) {
   }
   const sourceLink = (s, text = s.title) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
-  // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
+  // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on.
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
-  // What a block's line is called: its title, else its kind's, else the start of its text.
+  // A step's text without its code marks (plain), and the same text with its code and the inside of its brackets
+  // blanked out (prose). A name is only cut in the prose, so "range(0, 10)" or "[3, 1, 2]" stays whole.
+  function readText(text) {
+    let plain = '';
+    let prose = '';
+    let depth = 0;
+    for (const [i, part] of String(text).split(/`([^`\n]+)`/).entries()) {
+      const bare = part.replace(/`/g, '');
+      plain += bare;
+      if (i % 2) prose += 'x'.repeat(bare.length);
+      else {
+        for (const ch of bare) {
+          if ('([{'.includes(ch)) prose += depth++ ? 'x' : ch;
+          else if (')]}'.includes(ch) && depth) prose += --depth ? 'x' : ch;
+          else prose += depth ? 'x'.repeat(ch.length) : ch;
+        }
+      }
+    }
+    return { plain, prose };
+  }
+  // A word a name does not end on: it leaves the name open ("The pivot is", "Move it to").
+  const OPEN_END = /\s(?:a|an|the|to|of|in|on|at|by|for|with|from|into|like|as|and|or|but|is|are|was|be)$/i;
+
+  // What a step is called, in its heading, the step bar and the lists of steps: its title, else its kind's, else the
+  // start of its text. That is its first sentence. Of a long one, it is the part before a bracket, a dash, a semicolon
+  // or a comma that starts a new clause (", then", ", which", ", also called"), else the first words and "…". A hyphen
+  // is a minus there ("-1", "x - 1"), not a dash, and "e.g." does not end a sentence.
   function titleOf(b) {
     if (b.title) return b.title;
     if (DEFAULT_TITLE[b.type]) return DEFAULT_TITLE[b.type];
-    const text = String(b.text ?? b.alt ?? b.type).replace(/`/g, '');
-    const first = text.split(/(?<=[.!?])\s|:\s/)[0].replace(/[.:;,]$/, '');
-    return first.length > 48 ? `${first.slice(0, 46).trimEnd()}…` : first;
+    const { plain, prose } = readText(b.text ?? b.alt ?? b.type);
+    const upTo = (re, end = plain.length) => {
+      const i = prose.slice(0, end).search(re);
+      return plain.slice(0, i < 0 ? end : i);
+    };
+    // A colon ends it only after two words or more ("Key idea: …", not "Remember: …").
+    const first = upTo(/(?<=[.!?])(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)\s|(?<=\s\S+):\s/i).replace(/[.:;,]$/, '');
+    if (first.length <= 48) return first;
+    const part = upTo(/\s\(|;\s|\s[–—]\s|—|,\s(?=(?:and|but|or|so|then|which|while|yet|because|also)\s)/, first.length);
+    if (/\S\s+\S/.test(part) && part.length <= 48 && !prose.slice(0, part.length).includes(', ') && !OPEN_END.test(part)) return part;
+    const at = [prose, plain].map((t) => t.lastIndexOf(' ', 46)).find((i) => i > 24) ?? 46;
+    return `${plain.slice(0, at).replace(/[\s,;:(–—-]+$/, '')}…`;
   }
+  // The same words, whatever the case or punctuation: a heading that says what the eyebrow says is left out.
+  const words = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const sameWords = (a, b) => words(a) === words(b);
+  const plain = (t) => String(t).replace(/`/g, ''); // text with its code marks taken out, for a label
 
   function blockStep(b, k) {
-    const verb = b.type === 'code' ? CODE_VERB[b.task] : !b.title && (b.type === 'quiz' || b.type === 'practice') ? DEFAULT_TITLE[b.type] : VERB[b.type];
+    const verb = b.type === 'code' ? CODE_VERB[b.task] : VERB[b.type];
     const step = makeStep({ kind: 'block', id: b.id, title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
     step.block = b;
     step.build = () => {
       const c = step.c;
       const note = leftOutNote(k);
       if (note) c.body.append(note);
-      // An h2 only for a title the lesson gave, or a kind whose default title names it; quiz and practice say what
-      // they are in the eyebrow.
-      const heading = b.title ?? (b.type === 'quiz' || b.type === 'practice' || b.type === 'code' ? null : DEFAULT_TITLE[b.type] || null);
-      if (heading) {
-        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(heading)));
+      // The heading names the step (its title, or its kind's), unless the eyebrow above it already says the same.
+      if (!sameWords(step.title, verb)) {
+        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(step.title)));
       } else c.step.row.setAttribute('aria-labelledby', `${b.id}-kind`);
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
       BLOCKS[b.type](b, c);
-      if (b.sources) c.body.append(cites(b.sources));
+      if (b.sources) c.foot.append(cites(b.sources));
     };
     return step;
   }
@@ -1114,10 +1506,10 @@ export function start({ font }) {
   }
 
   // The first card is the result: the goal, its photo, how long it takes and how to stay safe, with one button to the
-  // first step. The list of steps folds away (the step bar shows them once started), and someone who already knows it
-  // can go straight to the questions.
+  // first step. The list of steps folds away, each a button to its step (layoutBar fills it), and someone who already
+  // knows it can go straight to the questions.
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
-  const TESTS = new Set(['quiz', 'practice', 'code']);
+  const TESTS = new Set(['quiz', 'practice', 'code', 'algorithm']); // the checks; an algorithm's is its practice
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
   function introStep() {
     const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', verb: 'Goal', mark: 'flag', acts: false });
@@ -1131,11 +1523,14 @@ export function start({ font }) {
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
-      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b))))))));
+      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
-      test?.addEventListener('click', () => go(firstTest));
+      test?.addEventListener('click', () => {
+        testPath = true;
+        go(firstTest);
+      });
       c.secondary(test);
       c.primary('Show me step 1');
     };
@@ -1143,147 +1538,355 @@ export function start({ font }) {
   }
 
   // ---- The page grows ----------------------------------------------------------------------------------------------
-  // advance() folds the open step to its line and opens the next. After the last block, the questions and problems
-  // missed or skipped come back one per cell (retrieval after a gap is what makes them stick), then the recap.
+  // advance() folds the open step to its line and opens the next. After the last block, the questions, problems and code
+  // exercises missed, skipped or guessed come back one per cell (retrieval after a gap is what makes them stick), then
+  // the recap.
 
   const blockSteps = () => steps.filter((s) => s.kind === 'block');
-  const missedItems = () => {
-    const items = [];
-    for (const b of lesson.blocks) {
-      const list = b.type === 'quiz' ? b.questions : b.type === 'practice' ? b.problems : [];
-      list.forEach((q, i) => {
-        const key = `${b.id}:${i}`;
-        if (toReview(key)) items.push({ b, q, i, kind: b.type, o: outcomes.get(key) });
-      });
+  // Every question, problem, code exercise and algorithm practice, in lesson order, as the review asks it: its key, its
+  // block, the question and how it was first answered.
+  const items = () => lesson.blocks.flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })));
+  // The ones to come back in the review: missed, skipped on purpose or guessed.
+  const missedItems = () => items().filter((item) => toReview(item.key));
+  // Still to come in the review: not answered there yet, and not skipped there either (a skip is the student's choice).
+  const comingBack = (key) => toReview(key) && !steps.some((s) => s.kind === 'review' && s.key === key && s.skipped);
+  const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
+
+  // The same idea on a new case, for the review: a question's or problem's `again`, read leniently. What the page needs
+  // to ask and mark it must be there (a practice problem's worked solution too), and what it cannot use is left out.
+  // null when there is none to ask: the question itself comes back instead.
+  const isText = (v) => typeof v === 'string' && v.trim() !== '';
+  function variantOf(q, { practice }) {
+    for (const given of [q?.again].flat()) {
+      if (!isTable(given) || (given.kind ?? q.kind) !== q.kind || !isText(given.q)) continue;
+      const v = { kind: q.kind, q: given.q };
+      if (q.kind === 'number') {
+        if (!Number.isFinite(given.answer)) continue;
+        v.answer = given.answer;
+        if (Number.isFinite(given.tolerance) && given.tolerance >= 0) v.tolerance = given.tolerance;
+        if (isText(given.unit)) v.unit = given.unit;
+      } else if (q.kind === 'text') {
+        v.accept = Array.isArray(given.accept) ? given.accept.filter(isText) : [];
+        if (!v.accept.length) continue;
+      } else if (q.kind === 'choice' || q.kind === 'predict') {
+        const { options, answer } = given;
+        if (!(Array.isArray(options) && options.length >= 2 && options.every(isText) && new Set(options).size === options.length && Number.isInteger(answer) && answer >= 0 && answer < options.length)) continue;
+        Object.assign(v, { options, answer });
+        if (Array.isArray(given.why) && given.why.length === options.length) v.why = given.why.map((y) => (isText(y) ? y : null));
+        if (isText(given.because)) v.because = given.because;
+      } else continue; // order and label questions have no new case
+      if (isText(given.hint)) v.hint = given.hint;
+      if (Array.isArray(given.solution) && given.solution.length && given.solution.every(isText)) v.solution = given.solution;
+      if (practice && !v.solution) continue;
+      return v;
     }
-    return items;
-  };
+    return null;
+  }
 
+  // What a review card says first: what happened last time, and what to do now.
+  function wasLine(o, variant) {
+    const now = variant ? 'Try the same idea on a new case:' : null;
+    if (o?.right && o.sure === 'guess') return [`You guessed this one right before. ${now ?? 'Now show you know it:'}`];
+    if (o?.said) return ['You answered ', el('code', {}, o.said), ` before. ${now ?? 'Try it again:'}`];
+    return [`You skipped this. ${now ?? 'Try it now:'}`];
+  }
 
-  function reviewStep(item, n, of) {
-    const { b, q, i, kind, o } = item;
-    const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)} · ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}`, verb: 'Review', mark: 'redo', acts: true });
-    step.key = `${b.id}:${i}`;
+  // One that comes back, in its own cell: a question or problem as a new case where the lesson gives one, else as itself;
+  // a code exercise to do again, or, for a wrong prediction, why it printed what it did.
+  function reviewStep(item) {
+    const { key, b, q, i, kind, o } = item;
+    const round = (cardsMade.get(key) ?? 0) + 1;
+    cardsMade.set(key, round);
+    const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
+    const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
+    step.key = key;
     step.build = () => {
       const c = step.c;
-      c.extra(`${n} of ${of}`);
+      const reviews = steps.filter((s) => s.kind === 'review');
+      // The step the question came from, to tie the retry back to its idea.
+      const from = blockSteps().findIndex((s) => s.block === b);
+      c.extra(`${reviews.indexOf(step) + 1} of ${reviews.length} · from step ${from + 1} · ${plain(titleOf(b))}`);
       c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
-      c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.right && o.sure === 'guess' ? ['You guessed this one right before. Now show you know it:'] : o?.said ? ['You answered ', el('code', {}, o.said), ' before. Try it again:'] : ['You skipped this. Try it now:'])));
-      const v = viewFor(b, q, i, { again: true });
+      c.setOutcome('not tried', 'todo');
+      if (kind === 'code') {
+        if (b.task === 'predict' && o && !o.right) return whyItPrinted(c, step, item);
+        c.body.append(el('p', { className: 'was' }, icon('redo'), o ? 'Your first try didn’t match. Try it again:' : 'You skipped this. Try it now:'));
+        return codeView(b, c, { review: step });
+      }
+      // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
+      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q, { practice: kind === 'practice' });
+      const asked = variant ?? q;
+      c.body.append(el('p', { className: 'was' }, icon('redo'), ...wasLine(o, Boolean(variant))));
+      const v = kind === 'algorithm' ? practiceView(asked) : viewFor(b, asked, i, { again: true });
       c.body.append(v.node);
-      c.setOutcome('not tried', 'miss');
-      c.askText = () => `About the ${kind === 'quiz' ? 'question' : 'practice problem'} "${q.q}", in the review: can you help me see it? A hint first, please.`;
+      const noun = kind === 'quiz' ? 'question' : 'problem';
+      c.askText = () => `I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: “${asked.q}” Can you help me with it? A hint first, please.`;
       ask(c, v, {
-        practice: kind === 'practice',
-        hint: kind === 'practice' ? q.hint ?? null : null,
-        solution: kind === 'practice' ? q.solution : null,
+        practice: kind !== 'quiz',
+        hint: kind !== 'quiz' ? asked.hint ?? null : null,
+        solution: kind === 'practice' ? asked.solution : kind === 'algorithm' && asked.solution.length ? asked.solution : null,
         first: (r) => {
-          reviewed.set(`${b.id}:${i}`, r.right);
-          tell({ type: 'review', block: b.id, item: i + 1, kind, right: r.right });
+          noteReview(key, r.right, { variant: Boolean(variant) });
+          tell({ type: 'review', block: b.id, item: i + 1, kind, right: r.right, ...(variant ? { variant: true } : {}) });
         },
         done: (state) => {
-          const right = reviewed.get(`${b.id}:${i}`);
-          c.setOutcome(right ? 'right this time' : state === 'shown' ? 'solution seen' : state === 'skipped' ? 'skipped' : 'not yet', right ? 'ok' : 'miss');
+          const right = reviewed.get(key)?.right;
+          if (state === 'skipped') step.skipped = true;
+          c.setOutcome(right ? 'right this time' : state === 'shown' ? 'solution seen' : state === 'skipped' ? 'skipped' : 'not yet', right ? 'ok' : state === 'skipped' ? 'unsure' : 'miss');
           c.primary('Continue');
           if (state === 'skipped') c.next();
-          const original = steps.find((s) => s.block === b);
-          if (original) drawLine(original);
         },
       });
     };
     return step;
   }
 
+  const algorithmAgain = (b, key, o, round) => {
+    const kinds = PRACTICE[b.algorithm];
+    return practiceProblem(b.algorithm, rng(hashSeed(`${seed}:${key}:review${round > 1 ? `:${round}` : ''}`)), { kind: kinds.includes(o?.problem) ? o.problem : kinds[0] });
+  };
+
+  // A wrong prediction, back in the review. Python's output was shown, so guessing it again would test memory: the
+  // student says why it printed that, sees the lesson's notes on its lines (or its hint) beside their reason, and says
+  // whether they had it. With nothing on the page to compare, the tutor can check the reason in the chat.
+  function whyItPrinted(c, step, { key, b, o }) {
+    const lines = String(b.code).split('\n');
+    const notes = (b.notes ?? []).map((n) => el('li', {}, `Line ${n.line}, `, el('code', {}, (lines[n.line - 1] ?? '').trim()), ': ', rich(n.text)));
+    const reasons = notes.length ? el('ul', { className: 'reasons' }, ...notes) : b.hint ? el('p', {}, rich(b.hint)) : null;
+    const id = `${b.id}-reason`;
+    const box = el('textarea', { className: 'reason', id, rows: 2, placeholder: 'It printed that because…' });
+    c.body.append(
+      el('p', { className: 'was' }, icon('redo'), 'You predicted ', el('code', {}, o.said || '(nothing)'), '. Python printed ', el('code', {}, o.truth || '(nothing)'), '.'),
+      el('p', { className: 'q' }, 'Why did it print that?'),
+      el('pre', { className: 'code-show' }, b.code),
+      el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
+      box,
+    );
+    c.askText = () => `The code exercise: “${b.prompt}” I predicted:\n${o.said}\nIt printed:\n${o.truth}\nCan you help me see why? A hint first, please.`;
+    const skip = btn('Skip', 'quiet');
+    const notYet = btn('Not yet', 'quiet');
+    const check = btn('Ask the tutor to check it', 'quiet');
+    const off = () => (box.value.trim() ? '' : 'Write why first');
+    box.addEventListener('input', () => c.gate(off()));
+    // How the review went: false for Not yet, else null, explained, since the page has no check of a reason (I had it
+    // is the student's own word, after reading the notes). hadIt: what they said, for the tutor.
+    const rate = (right, text, state, hadIt = null) => {
+      noteReview(key, right);
+      tell({ type: 'review', block: b.id, kind: 'code', ...(hadIt === null ? {} : { hadIt }) });
+      c.setOutcome(text, state);
+      c.primary('Continue');
+    };
+    c.primary(
+      'Explain',
+      () => {
+        const words = box.value.trim();
+        box.readOnly = true;
+        tell({ type: 'review', block: b.id, kind: 'code', explained: words });
+        check.addEventListener('click', () => askTutor(`Is my reason right? The code exercise: “${b.prompt}” It printed:\n${o.truth}\nMy reason: ${words}`, step, check));
+        if (!reasons) {
+          c.tell('hint', 'Check it with the tutor', 'The lesson has no notes on this code to compare your reason with.');
+          rate(null, 'explained', 'unsure');
+          return c.secondary(check);
+        }
+        // Their reason stays in its box just above, to compare.
+        c.tell('hint', 'Why it printed that', reasons, 'Did you have it?');
+        c.primary('I had it', () => {
+          rate(null, 'had it', 'ok', true);
+          c.secondary();
+          c.next();
+        });
+        c.secondary(notYet);
+      },
+      off(),
+    );
+    notYet.addEventListener('click', () => {
+      rate(false, 'not yet', 'miss', false);
+      c.secondary(check);
+    });
+    skip.addEventListener('click', () => {
+      step.skipped = true;
+      c.setOutcome('skipped', 'unsure');
+      c.next();
+    });
+    c.secondary(skip);
+  }
+
+  // The lesson's main ideas in a line each, for the recap: the first sentence of each note, and why each question's answer
+  // is right (its `because`). At most four, in lesson order.
+  function keyPoints() {
+    return lesson.blocks
+      .flatMap((b) => {
+        if (b.type === 'note') return [String(b.text).split(/\n{2,}/)[0].split(/(?<=[.!?])\s+(?=[A-Z`'"(])/)[0]];
+        if (b.type === 'quiz') return b.questions.map((q) => q.because).filter(isText);
+        return [];
+      })
+      .slice(0, 4);
+  }
+
+  // The recap: the goal, with a box to show it in your own words, what was answered, and what needs another look with
+  // a way to each. Its main button is the one thing most worth doing next: the review, the questions left, or more
+  // practice. The box is there to open (folded, the recap stays short in the chat), and the key points open once the
+  // student has explained it, so they recall before they read. Start over asks first.
   function recapStep() {
-    const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', verb: 'Recap', mark: 'flag', acts: true });
+    const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', verb: 'Look back', mark: 'flag', acts: true });
     step.build = () => {
       const c = step.c;
-      const tally = el('p', { className: 'tally' });
-      // The ones still to review, when the student came here before them (the step bar goes anywhere).
-      const reviewGo = el('button', { type: 'button', className: 'btn review-go', hidden: true });
-      reviewGo.addEventListener('click', () => {
-        const next = steps.findIndex((s) => s.kind === 'review' && !reviewed.has(s.key));
-        if (next >= 0) go(next);
-      });
-      const again = btn('Start over', 'quiet');
-      again.addEventListener('click', () => open(input));
       const gap = leftOutNote(lesson.blocks.length);
       if (gap) c.body.append(gap);
-      c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done'), tally, el('div', { className: 'recap-acts' }, reviewGo, again));
-      // Counted afresh each time the recap opens: steps can be done in any order, and come back to.
-      step.refresh = () => {
-        const met = [...outcomes.values()];
-        const fixed = [...reviewed.values()].filter(Boolean).length;
-        const visited = steps.filter((s) => s.kind === 'block' && s.built).length;
-        const correct = met.filter((o) => o.right && o.sure !== 'guess').length;
-        const unsure = met.filter((o) => o.right && o.sure === 'guess').length;
-        const notQuite = met.filter((o) => !o.right).length;
-        const left = steps.filter((s) => s.kind === 'review' && !reviewed.has(s.key)).length;
-        reviewGo.hidden = !left;
-        reviewGo.textContent = `Review the ${left} I missed`;
-        tally.replaceChildren(
-          ...[
-            el('span', {}, el('b', {}, `${visited}/${blockSteps().length}`), 'steps'),
-            met.length ? el('span', { className: 'got yes' }, icon('yes'), el('b', {}, String(correct)), 'correct') : null,
-            met.length ? el('span', { className: 'got no' }, icon('no'), el('b', {}, String(notQuite)), 'not quite') : null,
-            unsure ? el('span', { className: 'got maybe' }, icon('maybe'), el('b', {}, String(unsure)), 'not sure') : null,
-            reviewed.size ? el('span', {}, el('b', {}, String(fixed)), 'fixed in review') : null,
-            ...(() => {
-              const sureOnes = met.filter((o) => o.sure === 'sure');
-              return sureOnes.length ? [el('span', {}, el('b', {}, `${sureOnes.filter((o) => o.right).length}/${sureOnes.length}`), 'right when sure')] : [];
-            })(),
-          ].filter(Boolean),
-        );
-        c.setOutcome(results() || 'done');
+      c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Recap'));
+      const tally = el('p', { className: 'tally' });
+      const look = el('div', { className: 'look-again' });
+
+      // Explaining it back, for the tutor to check against the sources; then the key points. With a goal, the box asks
+      // for the goal itself, just under it: explaining it is the one check of the goal.
+      const words = el('textarea', { id: 'explain-text', rows: 3 });
+      const send = btn('Send to tutor');
+      const sent = el('p', { className: 'small-note', ariaLive: 'polite' });
+      const points = keyPoints();
+      const keys = points.length ? el('details', { className: 'key-points' }, el('summary', {}, 'Key points'), el('ul', {}, ...points.map((p) => el('li', {}, rich(p))))) : null;
+      const sendIt = async () => {
+        const text = words.value.trim();
+        if (!text) {
+          noteOn(sent, 'Write a few sentences first.');
+          return words.focus();
+        }
+        if (keys) keys.open = true; // recalled: now the key points
+        const what = lesson.goal ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:` : `Here is my explanation of ${lesson.topic}, in my own words:`;
+        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
       };
-      const words = el('textarea', { id: 'explain-text', rows: 4 });
-      c.body.append(
-        el('p', { className: 'prompt' }, 'Explain it back in two or three sentences.'),
-        el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'Your explanation'),
-        words,
-        el('p', { className: 'small-note' }, 'The tutor replies in the chat.'),
-      );
-      const note = el('p', { className: 'small-note', ariaLive: 'polite' });
-      c.body.append(
-        note,
+      send.addEventListener('click', sendIt);
+      // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button.
+      words.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        sendIt();
+      });
+      const ask = lesson.goal
+        ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
+        : [el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works')];
+      const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?') : null;
+      const explain = el('details', { className: 'explain-back' }, ...ask, words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
+      c.body.append(...[goal, explain, tally, look, keys].filter(Boolean));
+      const sources = el(
+        'details',
+        { className: 'srcs' },
+        el('summary', {}, `Sources (${brief.sources.length})`),
+        el('p', { className: 'small-note' }, 'Written by the AI from these sources. Ask if something looks wrong.'),
         el(
-          'details',
-          { className: 'srcs' },
-          el('summary', {}, `Sources (${brief.sources.length})`),
-          el('p', { className: 'small-note' }, 'Written by the AI from these sources. Ask if something looks wrong.'),
-          el(
-            'ol',
-            { id: 'sources' },
-            ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, s.note) : null)),
-          ),
+          'ol',
+          { id: 'sources' },
+          ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, s.note) : null)),
         ),
       );
+
+      // Start over clears every answer, so it asks first; keeping them is the default.
+      const restart = btn('Start over', 'quiet');
+      const clearAll = btn('Clear and start again');
+      const keep = btn('Keep my answers', 'quiet');
+      const confirm = el('div', { className: 'confirm', hidden: true, role: 'group', ariaLabel: 'Start over' }, el('p', {}, 'Clear your answers and start again?'), clearAll, keep);
+      restart.addEventListener('click', () => {
+        restart.hidden = true;
+        confirm.hidden = false;
+        keep.focus();
+      });
+      keep.addEventListener('click', () => {
+        confirm.hidden = true;
+        restart.hidden = false;
+        restart.focus();
+      });
+      clearAll.addEventListener('click', () => open(input));
+      const note = el('p', { className: 'small-note', ariaLive: 'polite' });
+      c.body.append(el('div', { className: 'recap-foot' }, sources, el('div', { className: 'restart' }, restart, confirm)), note);
+
       const results = () => {
         const met = [...outcomes.values()];
-        const fixed = [...reviewed.values()].filter(Boolean).length;
+        const r = [...reviewed.values()];
         const count = (kind) => met.filter((o) => o.kind === kind);
         return ['quiz', 'practice', 'code']
           .map((kind) => [kind, count(kind)])
           .filter(([, list]) => list.length)
           .map(([kind, list]) => `${{ quiz: 'questions', practice: 'practice problems', code: 'code exercises' }[kind]}: ${list.filter((o) => o.right).length} of ${list.length} right first time`)
-          .concat(reviewed.size ? [`in the review: ${fixed} of ${reviewed.size} right`] : [])
+          .concat(r.length ? [`in the review: ${r.filter((x) => x.right).length} of ${r.length} right`] : [])
           .join('; ');
       };
-      const more = btn('More practice', 'quiet');
-      more.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${lesson.topic} (use the practice tool), aimed at what I got wrong. My results: ${results() || 'none yet'}.` }], note));
-      c.secondary(more);
-      const gate = () => c.gate(words.value.trim() ? '' : 'Write a few sentences first');
-      words.addEventListener('input', gate);
-      c.primary('Send to tutor', () =>
-        post(
-          [
-            { type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${words.value.trim()}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` },
-            { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
-          ],
-          note,
-        ),
-      );
-      gate();
+      c.outcome = () => ({ text: results() || 'nothing answered yet', state: 'ok' });
+
+      // What it offers, most useful first: the first is the main button (Enter), the next beside it.
+      const review = () => {
+        addReviews();
+        progress();
+        const k = steps.findIndex(waitingCard);
+        if (k >= 0) jump(k);
+      };
+      const answerLeft = () => {
+        const s = blockSteps().find((x) => x.built && itemKeys(x.block).some(isLeft));
+        if (s) jump(steps.indexOf(s));
+      };
+      const practise = () => post([{ type: 'text', text: `Please give me more practice on ${lesson.topic} (use the practice tool), aimed at what I got wrong. My results: ${results() || 'none yet'}.` }], note);
+      const beside = { review: btn('', 'quiet'), left: btn('', 'quiet'), more: btn('More practice', 'quiet') };
+      beside.review.addEventListener('click', review);
+      beside.left.addEventListener('click', answerLeft);
+      beside.more.addEventListener('click', practise);
+      let shownBeside = null;
+
+      // A row for a step that needs another look: its mark, title and line, and a way back. A step with some still to
+      // put right gives them again, fresh (Try again); any other opens the step.
+      const row = (s) => {
+        const { text, state } = lineOf(s);
+        const again = itemKeys(s.block).some(owed);
+        const title = el('span', { className: 't', id: `again-${s.id}` }, rich(s.title));
+        const to = btn(again ? 'Try again' : `Go to step ${blockSteps().indexOf(s) + 1}`, 'quiet');
+        if (again) to.setAttribute('aria-describedby', title.id);
+        to.addEventListener('click', () => (again ? retry(s) : jump(steps.indexOf(s))));
+        return el('li', {}, markOf(s, state), title, el('span', { className: 'o' }, rich(text)), to);
+      };
+      const rows = (title, list) => {
+        if (!list.length) return [];
+        const shown = list.slice(0, 3);
+        return [el('h3', {}, title), el('ul', {}, ...shown.map(row), list.length > shown.length ? el('li', { className: 'more' }, `and ${list.length - shown.length} more`) : null)];
+      };
+
+      // Counted afresh whenever a result changes: steps can be done in any order, and come back to.
+      step.refresh = () => {
+        // The questions, problems and code exercises: how many were right first time (a lucky guess was not), put right
+        // in the review, explained there, and still to put right. Before any is tried, how many there are.
+        const all = lesson.blocks.flatMap(itemKeys);
+        const firstTime = all.filter((key) => outcomes.get(key)?.right && outcomes.get(key).sure !== 'guess').length;
+        const said = (right) => all.filter((key) => needsReview(key) && reviewed.get(key)?.right === right).length;
+        const still = all.filter(owed).length;
+        const tried = all.some((key) => outcomes.has(key) || skippedKeys.has(key));
+        // Each count with its words, spaced in the text too, so a screen reader does not run the numbers together.
+        const part = (n, words, kind = null) => (n ? el('span', { className: kind ? `got ${kind}` : '' }, kind ? icon(kind) : null, el('b', {}, String(n)), ` ${words} `) : null);
+        tally.replaceChildren(
+          ...[
+            all.length && !tried ? el('span', {}, 'Answered ', el('b', {}, `0 of ${all.length}`), ' ') : null,
+            tried ? part(`${firstTime} of ${all.length}`, 'right first time', 'yes') : null,
+            part(said(true), 'put right in the review'),
+            part(said(null), 'explained in the review'),
+            part(still, 'still to put right', 'no'),
+            ...triesTally(),
+          ].filter(Boolean),
+        );
+        // Still to put right (or, for a step without questions, missed or not sure); then what was not tried, the
+        // checks first.
+        const marked = blockSteps().map((s) => [s, lineOf(s).state]);
+        const again = marked.filter(([s, state]) => (itemKeys(s.block).length ? itemKeys(s.block).some(owed) : state === 'miss' || state === 'unsure'));
+        const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
+        const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
+        look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]));
+
+        const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
+        const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
+        beside.review.textContent = `Review the ${waiting} I missed`;
+        beside.left.textContent = `Answer the ${left} you left`;
+        const offer = [waiting ? 'review' : null, left ? 'left' : null, 'more'].filter(Boolean);
+        const does = { review, left: answerLeft, more: practise };
+        c.primary(beside[offer[0]].textContent, does[offer[0]]);
+        if (shownBeside !== (offer[1] ?? null)) {
+          shownBeside = offer[1] ?? null;
+          c.secondary(shownBeside ? beside[shownBeside] : null);
+        }
+      };
       step.refresh();
     };
     return step;
@@ -1293,21 +1896,81 @@ export function start({ font }) {
     if (!paced || steps.indexOf(step) !== at) return;
     onward();
   }
-  // On to the next step. Past the last block, a review card goes in for each question and problem missed or skipped.
+  // The steps Continue goes through after step k: the rest in order, or on the test path only the checks, then the
+  // review cards still waiting (not ones over, as after a retry from the recap) and the recap.
+  const pathFrom = (k) => steps.slice(k + 1).filter((s) => (s.kind === 'block' ? !testPath || TESTS.has(s.block.type) : s.kind !== 'review' || waitingCard(s)));
+  // On to the next step on the path. Past the last block (or check), a review card goes in for each one missed, skipped
+  // or guessed, before the recap.
   function onward() {
-    if (steps[at] === blockSteps().at(-1)) addReviews();
-    if (at + 1 < steps.length) go(at + 1);
+    if (steps[at]?.kind === 'intro') testPath = false; // Show me step 1: every step, in order
+    if (pathFrom(at)[0]?.kind === 'recap') addReviews();
+    const next = pathFrom(at)[0];
+    if (next) go(steps.indexOf(next));
   }
+  // A review card, before the recap, for each one missed, skipped or guessed that has none yet: at the end of the lesson,
+  // and again for any missed since. In the whole lesson they show at once.
   function addReviews() {
-    if (reviewAdded) return;
     reviewAdded = true;
     const recap = steps.find((s) => s.kind === 'recap');
-    const items = missedItems();
-    for (const [n, item] of items.entries()) {
-      const step = reviewStep(item, n + 1, items.length);
-      steps.splice(steps.indexOf(recap), 0, step);
-      $('steps').insertBefore(step.row, recap.row);
+    const here = steps[at];
+    const carded = new Set(steps.filter((s) => s.kind === 'review').map((s) => s.key));
+    const added = missedItems()
+      .filter((item) => !carded.has(item.key))
+      .map((item) => {
+        const step = reviewStep(item);
+        steps.splice(steps.indexOf(recap), 0, step);
+        $('steps').insertBefore(step.row, recap.row);
+        return step;
+      });
+    if (here) at = steps.indexOf(here); // the cards go in before the recap: the student stays where they are
+    if (paced) return;
+    for (const step of added) {
+      build(step);
+      step.row.dataset.state = 'now';
     }
+  }
+  // Another go, from the recap, at a step's questions still to put right: a fresh review card for each, in place of one
+  // that is over (answered or skipped there), and the first of them opens. Answering it counts as any review does.
+  function retry(s) {
+    const keys = itemKeys(s.block).filter(owed);
+    for (const key of keys) {
+      const old = steps.find((x) => x.kind === 'review' && x.key === key);
+      const over = old && (reviewed.has(key) || old.skipped);
+      reviewed.delete(key);
+      if (over) swapStep(old, reviewStep(items().find((item) => item.key === key)));
+    }
+    addReviews(); // a card for any that has none yet
+    progress();
+    jump(steps.findIndex((x) => x.kind === 'review' && keys.includes(x.key)));
+  }
+  // A step gives its place to a new one: in the list of steps, and on the page.
+  function swapStep(old, fresh) {
+    steps[steps.indexOf(old)] = fresh;
+    const box = $('tutor'); // a message's note stays on the page
+    if (old.row.contains(box)) {
+      box.hidden = true;
+      $('nb').append(box);
+    }
+    for (const node of old.row.querySelectorAll('[data-sketch]')) chrome.remove(node);
+    old.row.replaceWith(fresh.row);
+    if (paced) return;
+    build(fresh);
+    fresh.row.dataset.state = 'now';
+  }
+
+  // After anything that changes a result: every step's line and mark, the step bar and the recap follow, wherever the
+  // student is and whichever view is on.
+  function progress() {
+    for (const s of steps) {
+      if (!s.built) continue;
+      drawLine(s);
+      s.c.redraw?.();
+    }
+    if (lesson) {
+      layoutBar();
+      showNext(); // a miss or a skip can put the review next
+    }
+    steps.find((s) => s.kind === 'recap' && s.built)?.refresh();
   }
 
   function addStep(step) {
@@ -1318,20 +1981,40 @@ export function start({ font }) {
   function build(step) {
     if (step.built) return;
     step.built = true;
-    step.build();
+    try {
+      step.build();
+    } catch (err) {
+      cannotShow(step, err);
+    }
     chrome.scan(step.row);
     drawLine(step);
+  }
+  // A step that throws while it is drawn keeps its heading and says it couldn't be shown; Continue still moves on, and
+  // the model hears what was left out and why, so the tutor can teach it in the chat.
+  function cannotShow(step, err) {
+    console.error(err);
+    const c = step.c;
+    const kept = [c.body.querySelector(':scope > .left-out'), c.body.querySelector(':scope > h2')]; // blocks left out before it; its heading
+    c.body.replaceChildren(...kept.filter(Boolean), el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask the tutor about it.')));
+    c.clear();
+    c.secondary();
+    c.primary('Continue');
+    c.askText = () => `About "${step.title}": it couldn’t be shown on my screen. Can you walk me through it?`;
+    c.setOutcome('couldn’t be shown', 'unsure');
+    notShown.push(`${step.block ? `block "${step.block.id}" (${step.block.type})` : `the ${step.kind} card`}: couldn’t be shown on this page: ${err?.message ?? err}`);
+    tellHost();
   }
 
   // Marks every step done, open or waiting; lays out the trail (the fold, the joined lines) and the head.
   function go(k, { quiet = false } = {}) {
     // Reaching the recap, however, puts the review cards in first (the recap then counts them).
-    if (steps[k]?.kind === 'recap' && !reviewAdded) {
+    if (steps[k]?.kind === 'recap') {
       addReviews();
       k = steps.findIndex((s) => s.kind === 'recap');
     }
     at = k;
     if (k > 0) started = true;
+    if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
     const step = steps[k];
     build(step);
     step.refresh?.();
@@ -1344,13 +2027,13 @@ export function start({ font }) {
       }
     });
     layout();
-    // The tutor box stays with the step it was opened from only while that step is open.
+    // What happened to a message for the tutor stays with the step it came from only while that step is open.
     const box = $('tutor');
     if (box.closest('.step') && box.closest('.step') !== step.row) {
-      box.open = false;
       box.hidden = true;
       $('nb').append(box);
     }
+    showAgain = null; // a scroll still to redo was for the step left
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
       const r = step.row.getBoundingClientRect();
@@ -1358,6 +2041,7 @@ export function start({ font }) {
       (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
       say($('count').textContent + (step.title ? `, ${step.title}` : ''));
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
+      if (testPath) step.c?.onTest?.(); // a check that opens on its question there (a run, on its practice)
     }
   }
 
@@ -1387,7 +2071,7 @@ export function start({ font }) {
     const folded = done.slice(0, -1);
     const foldedBlocks = folded.filter((s) => s.kind === 'block').length;
     // Missed so far (not the ones still ahead), and not yet redone in the review.
-    const waiting = [...outcomes.entries()].filter(([key, o]) => !o.right && o.kind !== 'code' && !reviewed.has(key)).length;
+    const waiting = [...outcomes.entries()].filter(([key, o]) => !o.right && !reviewed.has(key)).length;
     $('fold-num').textContent = foldedBlocks ? (foldedBlocks === 1 ? '1' : `1–${foldedBlocks}`) : '';
     $('fold-line').replaceChildren(
       el('span', { className: 'mk' }, icon('pile')),
@@ -1400,33 +2084,39 @@ export function start({ font }) {
     const name = stepName();
     $('count').textContent = step.kind === 'block' ? `Step ${name}${waiting ? ` · ${waiting} to review` : ''}` : step.kind === 'review' ? name.replace(/^r/, 'R') : step.kind === 'intro' ? 'Goal' : 'Done';
     step.c.where(step.kind === 'block' ? name : '');
-    // What comes next (wide): the next step's name, and how many more.
-    const after = steps.slice(at + 1);
-    const nextBlock = after[0];
-    $('next').hidden = !paced || (!nextBlock && step.kind === 'recap');
-    if (!$('next').hidden) {
-      const rest = nextBlock ? after.length - 1 : 0;
-      const title = nextBlock?.title ?? (reviewAdded ? 'Recap' : missedItems().length ? 'Review' : 'Recap');
-      $('next-num').textContent = nextBlock?.kind === 'block' ? String(blockSteps().indexOf(nextBlock) + 1) : '';
-      $('next-text').replaceChildren('Next: ', el('b', {}, title), rest > 0 ? ` · then ${rest} more` : '');
-      if (step === blockSteps().at(-1) && !reviewAdded) $('next-text').replaceChildren('Next: ', el('b', {}, missedItems().length ? 'Review what you missed' : 'Recap'));
-    }
+    showNext();
     layoutBar();
   }
 
+  // What comes next, under the open card: where Continue goes and how many steps follow it. Past the last block (or
+  // check) that is the review, while something is waiting for it, else the recap. The opening card lists every step.
+  function showNext() {
+    const ahead = lesson && at >= 0 ? pathFrom(at) : [];
+    const next = ahead[0];
+    $('next').hidden = !paced || !next || steps[at].kind === 'intro';
+    if ($('next').hidden) return;
+    const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    $('next-num').textContent = next.kind === 'block' ? String(blockSteps().indexOf(next) + 1) : '';
+    $('next-text').replaceChildren('Next: ', el('b', {}, review ? 'Review what you missed' : rich(next.title)), !review && ahead.length > 1 ? ` · then ${ahead.length - 1} more` : '');
+  }
+
   // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
+  // On a phone the chips give way to a bar of segments, one per step, that opens the Steps list.
   const CHIP = { intro: 'flag', review: 'redo' };
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
     if (!lesson) return;
     let current = null;
+    const marks = []; // each step's state as its chip shows it ('now' for the open one), for the segments and the lists
     $('chips').replaceChildren(
       ...steps.map((s, j) => {
-        const state = !s.built ? 'todo' : j === at ? '' : !paced || s.row.dataset.state === 'done' ? s.state ?? 'ok' : 'todo';
+        const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
         const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
+        marks[j] = state || 'now';
         const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
-        const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: 'not started' }[state];
-        chip.setAttribute('aria-label', `${n ? `Step ${n}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? 'Review' : 'Recap'}: ${s.title}${said ? `, ${said}` : ''}`);
+        const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
+        // The name starts with what the chip shows: its number, the goal's flag or Done.
+        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? `Review: ${s.title}` : 'Done: recap'}${said ? `, ${said}` : ''}`);
         if (j === at) {
           chip.setAttribute('aria-current', 'step');
           current = chip;
@@ -1435,6 +2125,11 @@ export function start({ font }) {
         return el('li', {}, chip);
       }),
     );
+    $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
+    $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
+    $('map-list').replaceChildren(...steps.map((s, j) => stepRow(s, j, marks[j])));
+    // The opening card's list: what each step asks of you, and once the lesson has started, how it went.
+    $('plan')?.replaceChildren(...blockSteps().map((s) => stepRow(s, steps.indexOf(s), started ? marks[steps.indexOf(s)] : null)));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
     // Keep the chip in play in view, scrolling only the bar (not the page around it).
@@ -1444,11 +2139,58 @@ export function start({ font }) {
       if (left < box.scrollLeft || left + current.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left - box.clientWidth / 2 + current.offsetWidth / 2;
     }
   }
+
+  // ---- The Steps list: every step to jump from ---------------------------------------------------------------------
+  // In place of the open card, from the bar's Steps button (the segments on a phone): each step's mark, its number, its
+  // name and how it went. A row opens its step; the same button or Esc closes the list.
+  const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
+  // mark: the step's state, or null on the opening card before the lesson starts, where the row says what you do there.
+  function stepRow(s, j, mark) {
+    const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
+    const said = mark === 'now' ? 'you are here' : mark ? lineOf(s).text : sameWords(s.verb, s.title) ? '' : s.verb;
+    const row = el(
+      'button',
+      { type: 'button', className: 'map-row' },
+      mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
+      el('span', { className: 'n' }, n || (CHIP[s.kind] ? icon(CHIP[s.kind]) : '')),
+      el('span', { className: 'what' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, rich(said)) : null),
+    );
+    const state = mark && MARK[mark][1];
+    row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
+    if (mark === 'now') row.setAttribute('aria-current', 'step');
+    row.addEventListener('click', () => jump(j));
+    return el('li', {}, row);
+  }
+  // Shows or hides the list. Opened, it is drawn afresh and takes the focus; closed with Esc, the focus goes back to
+  // the button that opened it (the Steps button, or the segments on a phone).
+  const toggles = [$('map-btn'), $('segs')];
+  function showList(open, { refocus = false } = {}) {
+    const was = listing;
+    listing = open;
+    $('nb').classList.toggle('listing', open);
+    $('step-map').hidden = !open;
+    for (const b of toggles) b.setAttribute('aria-expanded', String(open));
+    if (open && !was) {
+      $('settings').hidden = true; // one panel under the bar at a time
+      $('settings-btn').setAttribute('aria-expanded', 'false');
+      layoutBar();
+      $('map-list').querySelector('[aria-current="step"]')?.focus();
+    }
+    if (!open && was && refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+  }
+  for (const b of toggles) {
+    b.prepend(icon('list'));
+    b.addEventListener('click', () => showList(!listing));
+  }
+
   // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
   function jump(k) {
     if (k < 0 || k >= steps.length) return;
+    showList(false);
     if (paced) {
-      if (k === at + 1) return onward();
+      // The bar's arrows go to the step beside this one, whatever the path; past the last block, the reviews go in
+      // first, as Continue puts them.
+      if (k === at + 1 && steps[at] === blockSteps().at(-1)) addReviews();
       return go(k);
     }
     at = k;
@@ -1461,6 +2203,10 @@ export function start({ font }) {
   $('settings-btn').append(icon('sliders'));
   $('full-btn').append(icon('expand'));
   $('full-btn').addEventListener('click', toggleFull);
+  $('full-top').append(icon('expand'));
+  $('full-top').addEventListener('click', toggleFull);
+  $('room-btn').prepend(icon('expand'));
+  $('room-btn').addEventListener('click', () => askMode('fullscreen'));
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
   $('settings-btn').addEventListener('click', () => {
@@ -1469,10 +2215,13 @@ export function start({ font }) {
     $('settings-btn').setAttribute('aria-expanded', String(open));
   });
   for (const r of document.querySelectorAll('input[name="view"]')) {
-    r.addEventListener('change', () => {
+    r.addEventListener('change', async () => {
+      const was = settings.view;
       settings.view = r.value;
+      // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone.
+      if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen'))) settings.view = was;
       keepSettings();
-      setView(r.value === 'steps');
+      setView(!showsWhole());
     });
   }
   $('style-pick').addEventListener('change', () => {
@@ -1504,9 +2253,92 @@ export function start({ font }) {
     }
     $('nb').classList.remove('has-fold', 'unfolded');
     $('next').hidden = true;
-    $('tutor').hidden = false;
-    layoutBar();
+    progress();
     window.dispatchEvent(new Event('resize'));
+  }
+  // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
+  // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
+  // lesson in the chat.
+  function wholeFits() {
+    return !(inlineInChat() && canFull);
+  }
+  function showsWhole() {
+    return (settings.view ?? (lesson?.pace === 'page' ? 'whole' : 'steps')) === 'whole' && wholeFits();
+  }
+
+  // ---- The page in its frame ---------------------------------------------------------------------------------------
+  // On the opening card the full screen button is in the title row; past it, a narrow page lets the title go (CSS:
+  // .past-goal); and in the chat, a step taller than Claude lets the view be gets a line at its top with a button to
+  // full screen. Claude gives that height as containerDimensions.maxHeight. Without it, the steps that are tall at any
+  // width get the line: the algorithm, the 3D model and the footage (TALL).
+  let roomFor = null; // the step the line was last fitted to
+  function fit() {
+    $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
+    $('nb').classList.toggle('past-goal', Boolean(lesson) && paced && at > 0);
+    const room = $('room');
+    const step = steps[at];
+    let tooTall = false;
+    if (lesson && paced && step && canFull && inlineInChat() && host) {
+      const box = host.getHostContext()?.containerDimensions ?? {};
+      const cap = box.maxHeight ?? box.height;
+      // Where the step ends, without the line (which sits above it).
+      const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
+      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line > cap : TALL.has(step.block?.type);
+    }
+    if (room.hidden === tooTall) {
+      // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
+      // is reading: the page scrolls by as much as the line moved the step.
+      const kept = step && step === roomFor ? step.row : null;
+      const top = kept?.getBoundingClientRect().top;
+      room.hidden = !tooTall;
+      if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
+    }
+    roomFor = step ?? null;
+  }
+  // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the step
+  // bar or the settings come or go, the text size, font or style changes, or the frame changes size. The host's
+  // context changes go through takeDisplay.
+  const refit = new MutationObserver(fit);
+  refit.observe($('steps'), { subtree: true, childList: true, attributes: true, characterData: true });
+  for (const id of ['bar', 'settings']) refit.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
+  refit.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-font', 'data-style'] });
+  addEventListener('resize', fit);
+
+  // Brings part of the page into view: show() scrolls it there. Inline in the chat the host grows the frame to fit the
+  // page only once it hears the new height, and a scroll made before that can come undone (the page scrolled inside the
+  // frame, which then fits it). So when the frame next grows, show() runs again, unless the student has scrolled,
+  // tapped or gone to another step since.
+  function inView(show) {
+    show();
+    showAgain = { show, height: innerHeight };
+  }
+  addEventListener('resize', () => {
+    if (!showAgain || innerHeight <= showAgain.height) return;
+    const { show } = showAgain;
+    showAgain = null;
+    show();
+  });
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, () => (showAgain = null), { capture: true, passive: true });
+  // How tall the view is once the chat has fitted the frame to the page: inline, where the chat caps the view
+  // (containerDimensions.maxHeight), the page's height up to the cap, though the frame may not have grown yet; else the
+  // frame as it is. A scroll worked out for the frame as it will be does not come undone when it grows.
+  function viewHeight() {
+    const cap = inlineInChat() && host ? host.getHostContext()?.containerDimensions?.maxHeight : 0;
+    return cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight;
+  }
+  // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
+  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
+  // not shown (a row of actions with nothing in it) is left out.
+  function showPart(first, last = first) {
+    const shown = [last, first].filter((part) => part.getClientRects().length);
+    if (!shown.includes(first)) return;
+    const bar = $('bar');
+    const under = (bar.hidden ? 0 : parseFloat(getComputedStyle(bar).top) + bar.offsetHeight) + 8;
+    const view = viewHeight();
+    const top = first.getBoundingClientRect().top;
+    const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
+    const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
+    if (by) scrollBy(0, by);
   }
 
   $('fold-line').addEventListener('click', () => {
@@ -1518,6 +2350,14 @@ export function start({ font }) {
   // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !lesson) return;
+    // The Steps list is in place of the card: Esc closes it, and the card's keys wait until then.
+    if (listing) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        showList(false, { refocus: true });
+      }
+      return;
+    }
     const t = e.target;
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
       e.preventDefault();
@@ -1537,6 +2377,9 @@ export function start({ font }) {
       go.click();
       return;
     }
+    // Letters only from inside a card or from the page itself, never from the step bar or the settings, so a key
+    // pressed there can't change an answer.
+    if (!t.closest?.('.cell') && t !== document.body) return;
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.type === 'radio' && e.key.length === 1)) {
       const k = LETTERS.indexOf(e.key.toUpperCase());
       if (k < 0) return;
@@ -1554,9 +2397,9 @@ export function start({ font }) {
   function clear() {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
+    $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
     $('steps').replaceChildren();
     media = {};
-    rigs.clear();
     lesson = null;
     brief = null;
     leftOut = [];
@@ -1567,11 +2410,14 @@ export function start({ font }) {
     outcomes.clear();
     reviewed.clear();
     skippedKeys.clear();
+    cardsMade.clear();
     diagrams.clear();
     steps = [];
     at = -1;
     reviewAdded = false;
     started = false;
+    testPath = false;
+    showList(false);
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
@@ -1579,26 +2425,36 @@ export function start({ font }) {
     $('settings-btn').setAttribute('aria-expanded', 'false');
   }
 
-  // What shows in place of a lesson: a short heading and what to do. What went wrong, as the checks or the error put
-  // it, is folded under Details; when the page found it (not the tool, which told the model already), the model
-  // hears it too.
+  const showHeading = (text) => {
+    $('title').textContent = $('head-title').textContent = text;
+    $('title-h').hidden = false;
+  };
+
+  // What shows in place of a lesson: a short heading and what to do. A lesson that didn't arrive, couldn't be read or
+  // was stopped has a button that asks Claude to make it again (the third entry: what the request says happened); a
+  // failed call has none, since Claude has the error and usually tries again by itself. What went wrong, as the checks
+  // or the error put it, is folded under Details; when the page found it (not the tool, which told the model already),
+  // the model hears it too.
   const SCREENS = {
-    missing: ['No lesson to show', 'The lesson didn’t reach this page. Ask Claude to make the lesson again.'],
-    unreadable: ['This lesson can’t be shown', 'Ask Claude to make the lesson again. If you see this again, start a new chat.'],
+    missing: ['No lesson to show', 'The lesson didn’t reach this page. Claude can make it again.', 'It didn’t reach the lesson page.'],
+    unreadable: ['This lesson can’t be shown', 'Claude can make it again. If you see this again, start a new chat.', 'The lesson page couldn’t show it.'],
     failed: ['The lesson isn’t ready', 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.'],
-    cancelled: ['The lesson was stopped', 'Ask Claude to make it again when you’re ready.'],
+    cancelled: ['The lesson was stopped', 'Claude can make it again when you’re ready.', 'It was stopped before it was ready.'],
     nohost: ['No lesson here', 'This page shows lessons in a chat. To open one on its own, use the lesson file named in Claude’s reply.'],
   };
+  let retryText = '';
   const showMessage = (screen, details = '', { tellModel = true } = {}) => {
     clear();
-    const [heading, text] = SCREENS[screen];
-    $('title').textContent = $('head-title').textContent = heading;
+    const [heading, text, happened] = SCREENS[screen];
+    showHeading(heading);
     $('msg').textContent = text;
     $('msg').hidden = false;
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
-    $('tutor').hidden = true;
+    // The request, then the first thing the page or the tool found, for Claude to go on.
+    retryText = [`Can you make the lesson again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
+    $('retry-row').hidden = !happened;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
     if (tellModel && details) unshown = `The student sees "${heading}". What the page found:\n${details}`;
@@ -1617,7 +2473,7 @@ export function start({ font }) {
     brief = given.brief;
     seed = lesson.topic;
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
-    $('title').textContent = $('head-title').textContent = lesson.topic;
+    showHeading(lesson.topic);
     document.title = lesson.topic;
     media = isTable(given.media) ? given.media : {};
     // Python loads while the student reads, so it is ready by the first code step.
@@ -1627,35 +2483,65 @@ export function start({ font }) {
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     addStep(recapStep());
     at = 0;
-    setView((settings.view ?? (lesson.pace === 'page' ? 'whole' : 'steps')) === 'steps');
+    setView(!showsWhole());
     $('msg').hidden = $('msg-more').hidden = true;
     document.documentElement.dataset.ready = 'true';
     tellHost();
   }
 
   // ---- Talking to the chat -----------------------------------------------------------------------------------------
+  // The student's questions go to the chat as their own message, in plain words. Where they are in the lesson goes to
+  // the model's context (tellHost), not into the message.
 
-  // Opens the tutor box inside the step's cell, ready to write in.
-  function askTutor(text, step = steps[at]) {
+  // Ask, in one press: what the block says the student is on (text), or a request for the step, sent from them.
+  // What happened to it shows by the button that sent it (from), where the student is looking: just below the part of
+  // the card that holds the button (its actions row, a line's card), or under the card's header, by Ask. A part, not
+  // the row inside it: a part stays in place while what is inside it is drawn again.
+  function askTutor(text, step = steps[at], from = null) {
+    if (sending) return false;
+    const where = step.kind === 'block' ? `I’m on step ${blockSteps().indexOf(step) + 1} of ${blockSteps().length}. ` : '';
+    const request =
+      text ??
+      (step.kind === 'intro'
+        ? `Can you explain this lesson’s goal in plain words? “${lesson.goal ?? lesson.topic}”`
+        : step.kind === 'recap'
+          ? `I’ve finished the lesson on ${lesson.topic}. Can you ask me a question to check what I learned?`
+          : `Can you help me with “${step.title}”?${step.acts ? ' A hint first, please.' : ''}`);
+    return post([{ type: 'text', text: where + request }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector('.cell-h')));
+  }
+
+  // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box
+  // for its text closed.
+  function tutorNote(after) {
     const box = $('tutor');
-    if (step?.cell && box.parentElement !== step.cell) step.cell.append(box);
+    if (box.previousElementSibling !== after) after.after(box);
     box.hidden = false;
-    box.open = true;
-    $('tutor-text').value = text;
-    $('tutor-text').focus();
-    $('tutor-text').setSelectionRange(text.length, text.length);
+    $('copy').hidden = true;
+    return $('tutor-note');
   }
 
   function snapshot() {
+    const all = lesson.blocks.flatMap((b) => itemKeys(b).map((key, i) => [key, `${b.type} in "${b.id}" #${i + 1}`]));
+    const opened = new Set(blockSteps().filter((s) => s.built).map((s) => s.block.id));
     return {
       lesson: lesson.topic,
       blocks: lesson.blocks.map((b) => `${b.type} "${b.id}"`),
       now: focus,
       quizzes: Object.fromEntries([...scores].map(([id, r]) => [id, { answered: r.size, rightFirstTime: [...r.values()].filter(Boolean).length }])),
       step: !paced ? 'whole lesson on one page' : stepName(),
+      // Of every question, problem and code exercise: how many were answered, which were skipped on purpose, and which
+      // were left unanswered in steps the student opened.
+      answered: `${all.filter(([key]) => outcomes.has(key)).length} of ${all.length}`,
+      skipped: all.filter(([key]) => !outcomes.has(key) && skippedKeys.has(key)).map(([, name]) => name),
+      notAnswered: all.filter(([key]) => opened.has(key.slice(0, key.lastIndexOf(':'))) && isLeft(key)).map(([, name]) => name),
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
+      review: all.filter(([key]) => reviewed.has(key)).map(([key, name]) => {
+        const r = reviewed.get(key);
+        return `${name}: ${r.right === null ? 'explained' : r.right ? 'right' : 'not yet'}${r.variant ? ', on a new case' : ''}`;
+      }),
       sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
       luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
+      ...triesSaid(),
       // What the page could not show, and why: the tutor can teach it in the chat.
       ...(notShown.length ? { leftOut: notShown } : {}),
     };
@@ -1682,58 +2568,51 @@ export function start({ font }) {
     node.textContent = text;
     say(text);
   };
-  // Posts to the chat, or, with no host that takes messages, shows the text to copy in by hand.
+  // Posts to the chat as the student's message, and says on note what happened to it. The chat may put a message in
+  // the student's own message box, or ask them to allow it, before it is sent: so a message the host took says to check
+  // the chat, and one it turned down or didn't answer in time may still be there, so it is offered to copy rather than
+  // called a failure. With no host that takes messages, it is offered to copy straight away. The buttons that post stay
+  // usable throughout.
   let sending = false;
   async function post(content, note) {
-    const offerCopy = (why) => {
-      $('copy-text').value = content.map((c) => c.text).join('\n\n');
-      $('copy').hidden = false;
-      const box = $('tutor');
-      if (note?.closest('.cell') && box.parentElement !== note.closest('.cell')) note.closest('.cell').append(box);
-      box.hidden = false;
-      box.open = true;
-      noteOn(note, `${why} Copy the text in the tutor box into the chat instead.`);
-      $('copy-text').focus();
-      $('copy-text').select();
-      $('copy-text').scrollTop = 0;
-    };
-    if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy('This page cannot post to the chat here.');
+    const text = content.map((c) => c.text).join('\n\n');
+    if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
     if (sending) return false;
     sending = true;
-    noteOn(note, 'Sending…');
+    // A box left open by an earlier message belongs to that one.
+    if (!$('tutor').contains(note)) $('tutor').hidden = true;
+    noteOn(note, 'Sending to the chat…');
     try {
       const result = await host.sendMessage({ role: 'user', content });
-      if (result?.isError) throw new Error('the chat turned it down');
-      $('copy').hidden = true;
-      noteOn(note, 'Sent to the chat. The tutor answers there.');
+      if (result?.isError) return offerCopy(text, note);
+      noteOn(note, 'Check the chat: send it there if Claude asks.');
       return true;
-    } catch (err) {
-      offerCopy(`It could not be sent (${err.message}).`);
-      return false;
+    } catch {
+      return offerCopy(text, note);
     } finally {
       sending = false;
     }
   }
+  // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
+  // asked from while it was on its way, or closed the part of it the box was under, it shows under the header of the
+  // card they are on (the message says which step it was).
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
+    const box = $('tutor');
+    if (!box.contains(note)) {
+      $('tutor-note').textContent = '';
+      note.after(box);
+    } else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector('.cell-h') ?? $('retry-row')).after(box);
+    box.hidden = false;
+    $('copy-text').value = text;
+    $('copy').hidden = false;
+    noteOn(note, why);
+    $('copy-text').focus();
+    $('copy-text').select();
+    $('copy-text').scrollTop = 0;
+    return false;
+  }
 
-  $('send').addEventListener('click', async () => {
-    if (!lesson || sending) return;
-    const words = $('tutor-text').value.trim();
-    if (!words) {
-      noteOn($('tutor-note'), 'Write your question first.');
-      $('tutor-text').focus();
-      return;
-    }
-    $('send').setAttribute('aria-disabled', 'true');
-    const sent = await post(
-      [
-        { type: 'text', text: words },
-        { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
-      ],
-      $('tutor-note'),
-    );
-    $('send').removeAttribute('aria-disabled');
-    if (sent && $('tutor-text').value.trim() === words) $('tutor-text').value = '';
-  });
+  $('retry').addEventListener('click', () => !sending && post([{ type: 'text', text: retryText }], tutorNote($('retry-row'))));
 
   // ---- Where the lesson comes from ---------------------------------------------------------------------------------
 
@@ -1742,17 +2621,37 @@ export function start({ font }) {
     queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson: ${err.message}`));
   };
 
+  // While the lesson is on its way: its topic and goal, read as leniently as the lesson will be (arguments that aren't
+  // checked yet, or not all there), and what is happening now.
+  function waiting(args, now) {
+    if (lesson) return;
+    const { lesson: coming } = readLesson(args?.lesson);
+    if (coming) showHeading(coming.topic);
+    else $('title-h').hidden = true;
+    $('wait-goal').replaceChildren(coming?.goal ? rich(coming.goal) : '');
+    $('wait-goal').hidden = !coming?.goal;
+    $('retry-row').hidden = $('msg-more').hidden = $('tutor').hidden = true;
+    $('msg').hidden = false;
+    if ($('msg').textContent !== now) $('msg').textContent = now;
+  }
+
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.4.1' }, { availableDisplayModes: ['inline', 'fullscreen'] });
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.5.0' }, { availableDisplayModes: ['inline', 'fullscreen'] });
     host = app;
-    // The lesson comes with the tool's result, which carries the research sources the arguments only name.
-    app.addEventListener('toolinput', () => later(() => {
-      if (!lesson) $('msg').textContent = 'Checking the lesson against the research…';
-    }));
+    // The lesson comes with the tool's result, which carries the research sources the arguments only name. Until then,
+    // the arguments give its topic and goal: as they stream in, where the host sends them, then whole.
+    let whole = false;
+    app.addEventListener('toolinputpartial', (p) => later(() => !whole && waiting(p?.arguments, 'Claude is writing your lesson…')));
+    app.addEventListener('toolinput', (p) => {
+      whole = true;
+      later(() => waiting(p?.arguments, 'Getting photos and sources…'));
+    });
     app.addEventListener('toolresult', (result) => {
       if (!result?.isError && result?.structuredContent) return later(() => open(result.structuredContent));
+      // Neither a lesson nor an error: its text is for the model (the file, the tutoring notes), not the student.
+      if (!result?.isError) return later(() => showMessage('missing', '', { tellModel: false }));
       const why = (result?.content ?? []).map((c) => c.text ?? '').join(' ').trim();
       later(() => showMessage('failed', why, { tellModel: false }));
     });

@@ -149,47 +149,90 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .sketch-ring path { stroke: var(--accent); stroke-width: 1.7; }
 
 /* ---- One column -------------------------------------------------------------------------------------------- */
-.nb { --px: 20px; position: relative; max-width: 760px; margin: 0 auto; min-height: 100vh; padding: 0 16px 24px; }
+/* The host's safe area (a phone's notch, or the chat's box over the page) pads the column: lesson.js sets --safe-*. */
+.nb { --px: 20px; position: relative; max-width: 760px; margin: 0 auto;
+  padding: var(--safe-top, 0px) calc(16px + var(--safe-right, 0px)) calc(24px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px)); }
+/* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
+ * frame would hold the frame at its tallest, so only fullscreen fills it. */
+:root[data-display="fullscreen"] .nb { min-height: 100vh; }
 .row { display: block; }
 .mg { display: none; }
 
-/* The step bar: a chip for every step, to go anywhere; back and on; settings. */
-.bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 6px;
+/* The step bar: a chip for every step, to go anywhere; back and on; settings. The row of chips has 7px above and
+ * below each chip, inside the bar's height, so a chip's focus ring is not cut off and a tap 5px off a chip still
+ * lands on it: every button in the bar answers a tap across 44px of height (::after). Scoped to its id: the run's
+ * columns are .bar too (algoview.js), and so took its place on top. */
+#bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); backdrop-filter: blur(6px); }
-.bar[hidden] { display: none; }
-.chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: thin; }
-.chip { flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
-  color: var(--ink-2); font: 600 14px/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+#bar[hidden] { display: none; }
+.chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 7px 5px; scroll-padding-inline: 5px; overflow-x: auto; scrollbar-width: thin; }
+.chip { position: relative; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
+  color: var(--ink-2); font: 600 calc(14px * var(--k) * var(--kf))/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip::after, .nav-btn::after, .segs::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 44px; margin-top: -22px; }
 .chip .ic { width: 15px; height: 15px; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 .chip.ok { border-color: color-mix(in srgb, var(--right) 55%, transparent); color: var(--right); background: var(--right-soft); }
 .chip.miss { border-color: color-mix(in srgb, var(--wrong) 60%, transparent); color: var(--wrong); background: var(--wrong-soft); }
 .chip.unsure { border-color: color-mix(in srgb, var(--notyet) 60%, transparent); color: var(--notyet); background: var(--notyet-soft); }
 .chip[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.nav-btn { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--ink-2);
+.nav-btn { position: relative; flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--ink-2);
   display: inline-grid; place-items: center; cursor: pointer; }
 .nav-btn:hover { background: var(--accent-soft); color: var(--accent); }
 .nav-btn:disabled { opacity: .35; cursor: default; background: transparent; }
 .nav-btn .ic { width: 18px; height: 18px; }
 .nav-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+/* The Steps button opens the list of steps. On a phone a bar of segments stands in for the chips and opens it: one
+ * segment per step, coloured by how it went, the open one taller, and a dot at each end for the goal and the recap.
+ * Open or under the pointer, both keep ink for their text and icon: the accent is too light to read in some styles. */
+.map-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 9px; font: 600 var(--t-sm)/1 var(--font-ui); }
+.map-btn:hover, .map-btn[aria-expanded="true"] { color: var(--ink); }
+.segs { position: relative; display: none; flex: 1; min-width: 0; height: 36px; padding: 0 10px; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: var(--ink-2); cursor: pointer; }
+.segs:hover, .segs[aria-expanded="true"] { background: var(--accent-soft); color: var(--ink); }
+.segs > .ic { width: 18px; height: 18px; }
+/* The gaps shrink with the room each step gets (layoutBar sets --n, the number of steps), so the bar holds any number
+ * of steps; the open one keeps a width you can see. */
+.seg-track { flex: 1; min-width: 0; display: flex; align-items: center; column-gap: min(3px, 100% / var(--n, 1) / 3); }
+.seg-step { flex: 1 1 0; min-width: 0; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink-3) 30%, transparent); }
+.seg-step.end { flex: 0 1 8px; }
+.seg-step.ok { background: var(--right); }
+.seg-step.miss { background: var(--wrong); }
+.seg-step.unsure { background: var(--notyet); }
+.seg-step.now { min-width: 4px; height: 16px; background: var(--accent); }
+.seg-step.now.end { height: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media (max-width: 560px) {
+  .chips, .map-btn { display: none; }
+  .segs { display: flex; }
+}
 .settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
 .settings[hidden] { display: none; }
+/* The Steps list shows in place of the open card (and the Next line under it). */
+.cell.step-map { margin-top: 12px; padding: 6px; }
+.nb.listing .steps, .nb.listing .next, .nb.listing > .tutor { display: none; }
 .sw { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong); margin-right: 7px; flex: none; }
 .sw.chat { background: linear-gradient(135deg, var(--surface) 50%, var(--ink-3) 50%); } .sw.yellow { background: #FFF2C2; } .sw.cream { background: #FBFAF6; } .sw.white { background: #FFFFFF; } .sw.blue { background: #E6EEFF; }
 [data-theme="dark"] .paper-row { display: none; }
 .settings fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #style-pick { width: auto; min-height: 36px; padding: 0 10px; font: 500 var(--t-sm) var(--font-ui); color: var(--ink); border-radius: 8px; }
 .style-row .small-note { flex-basis: 100%; margin: 2px 0 0 70px; }
+/* In the chat the page wears Claude's own look, so the style can only be picked where it shows: in fullscreen. */
+:root[data-style="native"] .style-row { display: none; }
 .settings legend { float: left; width: 64px; font: 600 var(--t-sm)/34px var(--font-ui); color: var(--ink-2); }
 .seg { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line-strong);
   font: 500 var(--t-sm)/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .seg:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* A step taller than the chat lets the view be: one line at its top, with a button to full screen (lesson.js, fit). */
+.room { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 6px 6px 6px 12px; border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0; background: var(--sunk); font-size: var(--t-sm); line-height: 1.35; color: var(--ink-2); }
+.room span { flex: 1; min-width: 0; text-wrap: balance; }
+.room .btn { position: relative; flex: none; min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
+.room .btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; margin-top: -22px; }
 /* One step at a time: only the open step shows, and the step bar is the way around. Claude caps the height of a view
  * in the chat and clips the rest, so the page must not keep growing. */
 .nb:not(.whole) .step:not([data-state="now"]) { display: none; }
-.nb:not(.whole) .fold, .nb:not(.whole) .next { display: none !important; }
+.nb:not(.whole) .fold { display: none !important; }
 /* The whole lesson at once: every card open, nothing to press to move on. */
 .nb.whole .acts.is-next .btn-go { display: none; }
 .nb.whole .acts.is-next:has(.sec:empty) { display: none; }
@@ -203,10 +246,22 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* Title block: the top of the page. Once a step is done it folds into the trail's first line (narrow). */
 .title-block .main { padding: 20px 0 0; min-width: 0; }
 h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spacing: -.01em; margin: 0 0 4px; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
+/* The title row holds the full screen button while the opening card shows, before the step bar does. The button is
+ * centred on the title's first line and no taller than it. */
+.title-row { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; }
+.title-row h1 { flex: 1; min-width: 0; margin: 0; }
+.title-row .nav-btn { margin: -3px 0; }
+/* On a phone the step gets the room: past the opening card, the title gives way (the step bar and the card's own
+ * heading say where you are). */
+@media (max-width: 600px) { .nb.past-goal .title-block { display: none; } }
 .goal { font-size: 17px; line-height: 1.5; margin: 0 0 4px; max-width: var(--measure); text-wrap: pretty; }
 .meta { font-size: var(--t-sm); color: var(--ink-3); margin: 0; max-width: var(--measure); }
 .meta .level { text-transform: capitalize; }
 .msg { margin: 16px 0; font-size: var(--t-body); max-width: var(--measure); }
+/* While the lesson is on its way, its goal under the topic; on a screen in place of a lesson, the button that asks
+   Claude to make it again. */
+.goal:not([hidden]) + .msg { margin-top: 8px; color: var(--ink-2); }
+.msg-acts { margin: 0 0 16px; }
 /* In place of a lesson the page cannot show: what went wrong, folded under the plain words above it. */
 .msg-more { margin: -8px 0 16px; font-size: var(--t-sm); color: var(--ink-3); max-width: var(--measure); }
 .msg-more > summary { cursor: pointer; width: fit-content; padding: 8px 0; color: var(--ink-2); }
@@ -264,8 +319,9 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 
 /* ---- The open cell: the one place you act ----------------------------------------------------------------------- */
 
+/* A long link or name breaks to fit the card. break-word, not anywhere: a table keeps its words whole and scrolls. */
 .cell { position: relative; display: flow-root; min-width: 0; background: var(--surface); border: 1px solid var(--line);
-  border-radius: 12px; box-shadow: var(--lift); padding: 12px var(--px) 0; }
+  border-radius: 12px; box-shadow: var(--lift); padding: 12px var(--px) 0; overflow-wrap: break-word; }
 .cell-h { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 4px; }
 .kind { font: 600 calc(12.5px * var(--k) * var(--kf))/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -316,11 +372,13 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .band .explain + * { margin-top: 8px; }
 .band code { background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .band details { color: var(--ink-2); font-size: var(--t-sm); }
-.band summary { cursor: pointer; width: fit-content; min-height: 32px; display: flex; align-items: center; }
+.band details p + p { margin-top: 6px; }
+/* The summary keeps its disclosure marker, so a fold reads as one. */
+.band summary { cursor: pointer; width: fit-content; min-height: 32px; padding-block: 6px; }
 .band ul, .band ol { margin: 4px 0 0; padding-left: 22px; }
 .later { color: var(--notyet); font: 500 var(--t-sm)/1.4 var(--font-ui); }
 .later .ic { width: 15px; height: 15px; vertical-align: -2px; }
-.diff { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; font: 16px/1.6 var(--font-mono); align-items: baseline; }
+.diff { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; font: calc(16px * var(--k))/1.6 var(--font-mono); align-items: baseline; }
 .diff > span:nth-child(even) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff .lab { font: 600 var(--t-xs) var(--font-ui); color: var(--ink-2); }
 .diff mark { background: color-mix(in srgb, var(--notyet) 20%, transparent); color: inherit; border-radius: 3px; padding: 0 3px;
@@ -329,7 +387,7 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 
 /* Actions live inside the cell, at its foot: secondary on the left, the one filled button on the right. */
 .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px calc(-1 * var(--px)) 0; padding: 12px var(--px) 14px; border-top: 1px dashed var(--line); }
-.band + .acts { margin-top: 0; border-top: 0; }
+.foot + .acts { margin-top: 0; border-top: 0; }
 .acts .sec { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
 .acts .sec:empty { display: none; }
 .why-off { margin-left: auto; font-size: var(--t-sm); color: var(--ink-3); white-space: nowrap; }
@@ -342,11 +400,11 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .sure[hidden] { display: none; }
 .sure-q { font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--ink-2); margin-right: 2px; }
 .btn-sure { min-height: var(--control-h); padding: 0 14px; border-radius: 10px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent);
-  font: 650 16px/1 var(--font-ui); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  font: 650 calc(16px * var(--k) * var(--kf))/1 var(--font-ui); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .btn-sure:hover { background: var(--accent); color: var(--accent-ink); }
 .btn-sure[aria-disabled="true"] { border-style: dashed; border-color: var(--line-strong); color: var(--ink-3); background: transparent; cursor: not-allowed; }
 .btn-sure { justify-content: center; }
-@media (max-width: 420px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } .btn-sure { padding: 0 6px; } }
+@media (max-width: 420px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } .btn-sure { padding: 0 6px; white-space: normal; line-height: 1.1; } }
 
 /* Buttons: one filled primary; outlined or quiet secondaries. */
 button { font: inherit; color: var(--ink); }
@@ -364,13 +422,15 @@ button { font: inherit; color: var(--ink); }
 .btn-go[aria-disabled="true"] { background: var(--sunk) !important; color: var(--ink-3) !important; border: 1.5px dashed var(--line-strong) !important; box-shadow: none; cursor: not-allowed; filter: none; }
 .btn-go[aria-busy="true"] { cursor: progress; }
 .kbd { font: 600 11px var(--font-ui); opacity: .8; border: 1px solid currentColor; border-radius: 4px; padding: 1px 4px; }
-.cell button[aria-disabled="true"]:not(.btn-go) { opacity: .6; cursor: progress; }
+/* A touch screen has no Enter key to hint at. */
+@media (pointer: coarse) { .kbd { display: none; } }
+.cell button[aria-disabled="true"]:not(.btn-go):not(.btn-sure) { opacity: .6; cursor: progress; }
 
 /* What you type is in blue ink. */
 .field-label { display: block; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 16px 0 6px; }
 .field, .answer, select, textarea {
   display: block; width: 100%; min-height: 46px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface);
-  color: var(--accent); padding: 0 12px; font: 16px var(--font-mono);
+  color: var(--accent); padding: 0 12px; font: calc(16px * var(--k)) var(--font-mono);
 }
 .answer { max-width: 260px; }
 select { color: var(--ink); font-family: var(--font-ui); width: auto; max-width: 100%; display: inline-block; min-height: 40px; }
@@ -390,7 +450,7 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 .opts { display: grid; gap: 6px; }
 .opt { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 48px;
   padding: 6px 14px 6px 11px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px;
-  font: 16px/1.4 var(--font-ui); color: var(--ink); text-align: left; cursor: pointer; }
+  font: calc(16px * var(--k) * var(--kf))/1.4 var(--font-ui); color: var(--ink); text-align: left; cursor: pointer; }
 .opt.mono { font-family: var(--font-mono); }
 .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .opt:hover:not(.locked) { border-color: var(--line-strong); }
@@ -437,7 +497,8 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 .doodle .lit .line { stroke: var(--lit); stroke-width: 2.6; }
 .doodle .lit .line.again { stroke-width: 1.2; }
 .doodle .lit .fill.solid { fill: var(--lit); }
-.doodle text { font: 18px var(--font-hand); fill: var(--ink); }
+/* In a narrow column doodle.js draws labels --dz times bigger, so they stay readable. */
+.doodle text { font: calc(18px * var(--dz, 1)) var(--font-hand); fill: var(--ink); }
 .doodle .leader { fill: none; stroke: var(--graphite); stroke-width: 1; }
 .doodle .dot { fill: var(--graphite); }
 .doodle .label.lit text { fill: var(--lit-text); }
@@ -452,12 +513,14 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 @keyframes ink-in { to { stroke-dashoffset: 0; } }
 @keyframes fade-in { to { opacity: 0.45; } }
 figure { margin: 0; }
+/* A diagram step's text: what to notice in the drawing, under it, read as the lesson's own text. */
+.figure figcaption { margin-top: 12px; max-width: var(--measure); }
 
 /* Steps (how to do it): the diagram, then the list; the step in play lights its parts. */
 .steps-body { display: grid; gap: 16px; }
 .step-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: s; }
 .step-list li { counter-increment: s; }
-.cell .step-list button { display: grid; grid-template-columns: 2em 1fr; gap: 8px; width: 100%; text-align: left; white-space: normal; justify-content: stretch;
+.cell .step-list button { display: grid; grid-template-columns: 2em 1fr; align-items: baseline; gap: 8px; width: 100%; text-align: left; white-space: normal; justify-content: stretch;
   padding: 8px 12px; line-height: 1.4; font-weight: 400; border-color: transparent; }
 .step-list button::before { content: counter(s) "."; color: var(--ink-3); font-weight: 600; }
 .cell .step-list button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent); }
@@ -465,13 +528,43 @@ figure { margin: 0; }
 .aside-tip { color: var(--right); }
 .aside-mistake { color: var(--notyet); }
 .aside-why { color: var(--info); }
-.inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+/* The steps' 3D model and its key, with Play this step under them: beside the list where there is room (inline in a
+   chat too), so each step and its moment are seen together. On a phone the model sits above the list and stays in view
+   under the step bar while the list and Next scroll (lesson.js sets --bar-h and --rig-h, the bar's height and the
+   model's); Play this step scrolls with the list. The model is solid in every style, so the steps don't show through
+   it: a see-through card colour (Glass) goes over the page's colour. */
+.steps-body > .rig-acts { margin-top: 0; }
+@media (max-width: 599px) {
+  .steps-body:has(> .steps-rig) { display: block; }
+  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; padding: 6px 0 8px;
+    background: linear-gradient(var(--surface), var(--surface)), var(--bg); border-bottom: 1px solid var(--line); }
+  .steps-rig .rig-stage { height: 140px; }
+  .steps-body > .rig-acts { margin-bottom: 12px; }
+  .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + 8px); }
+}
+@media (min-width: 600px) {
+  .steps-body:has(> .steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; row-gap: 8px; align-items: start; }
+  .steps-body > .steps-rig, .steps-body > .rig-acts { grid-column: 1; }
+  .steps-body:has(> .steps-rig) > .steps-walk { grid-column: 2; grid-row: 1 / span 2; }
+  .steps-rig .rig-stage { height: 300px; }
+}
+/* Try it: after the last step, do it start to finish and count the tries that worked. */
+.try-it { margin-top: 12px; padding: 4px 14px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.try-it h3 { color: var(--ink); }
+.try-it p { margin: 0 0 4px; }
+.try-it .field-label { margin-top: 10px; }
+.try-it .unit { white-space: nowrap; }
+/* Where it went wrong: a button per step, in the step's words, one under another, numbered as in the list. */
+.went-wrong { display: grid; gap: 6px; margin-top: 8px; }
+.cell .went-wrong .btn { display: grid; grid-template-columns: 1.6em 1fr; align-items: baseline; gap: 4px; min-height: 44px; padding: 9px 12px; text-align: left;
+  white-space: normal; line-height: 1.35; font-weight: 500; }
+.went-wrong .n { color: var(--ink-3); font-weight: 600; }
 
 /* Cycle */
 .stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .stages > li { display: flex; align-items: center; gap: 8px; }
 .cell .stage-card { display: block; text-align: left; white-space: normal; max-width: 210px; padding: 10px 12px; min-height: 0; font-weight: 400; }
-.stage-card .name { display: block; font: 19px/1.2 var(--font-ui); }
+.stage-card .name { display: block; font: calc(19px * var(--k) * var(--kf))/1.2 var(--font-ui); }
 .stage-card .text { display: block; font-size: var(--t-sm); color: var(--ink-2); margin-top: 4px; }
 .cell .stage-card[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .arrow { color: var(--ink-3); font-size: 22px; }
@@ -480,43 +573,57 @@ figure { margin: 0; }
 
 /* Compare */
 .table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
-.compare { border-collapse: collapse; width: 100%; font-size: 15px; }
+.compare { border-collapse: collapse; width: 100%; font-size: calc(15px * var(--k) * var(--kf)); }
 .compare th, .compare td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); font-weight: 400; }
 .compare tr:last-child > * { border-bottom: 0; }
-.compare thead th { font: 19px/1.2 var(--font-ui); border-bottom: 1.5px solid var(--line-strong); }
+.compare thead th { font: calc(19px * var(--k) * var(--kf))/1.2 var(--font-ui); border-bottom: 1.5px solid var(--line-strong); }
 .compare tbody th { color: var(--ink-2); font-weight: 600; position: sticky; left: 0; background: var(--surface); }
 
 /* Flashcards */
 .card-face { padding: 24px; min-height: 160px; display: grid; gap: 12px; align-content: center; text-align: center;
   border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
 .card-face .side { color: var(--ink-3); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; margin: 0 auto; }
-.card-face .front { font: 600 20px/1.35 var(--font-ui); margin: 0 auto; }
-.card-face .back { font-size: 18px; color: var(--accent); margin: 0 auto; }
+.card-face .front { font: 600 calc(20px * var(--k) * var(--kf))/1.35 var(--font-ui); margin: 0 auto; }
+.card-face .back { font-size: calc(18px * var(--k) * var(--kf)); color: var(--accent); margin: 0 auto; }
 .card-face .doodle { max-width: 420px; }
 
-/* Code: always in a typewriter face, never the hand. */
-.code-edit, .code-show, .code-out { font: 15px/1.7 var(--font-mono); }
+/* Code: always in a typewriter face, never the hand. Its size follows the Text setting. On a phone the code is
+ * smaller but a row keeps its height, so the line numbers stay level with the lines. */
+:root { --code-size: calc(15px * var(--k)); --code-row: calc(15px * 1.7 * var(--k)); }
+.code-edit, .code-show, .code-out { font: var(--code-size)/var(--code-row) var(--font-mono); }
 /* The code itself sits on a dark surface in every style and mode, as in most coding products. */
 :root { --code-bg: #14171E; --code-ink: #E7EAF0; --code-dim: #9AA3B2; --code-line: #2C3240; --code-edge: #5B6B8C; --code-note: #8AB4FF; --code-err: #FFB4B4; --code-err-bg: #4A2020; --code-differs: #F0B95C; }
 .code-edit { display: block; width: 100%; min-height: 0; padding: 10px 14px; background: var(--code-bg); color: var(--code-ink); caret-color: var(--code-ink); border: 1px solid var(--code-line); border-radius: 8px;
   white-space: pre; overflow-x: auto; tab-size: 4; resize: vertical; }
 .code-edit:not([readonly]) { background: var(--code-bg); border: 1.5px solid var(--code-edge); color: var(--code-ink); }
-.code-guess { font: 16px/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
+.code-guess { font: calc(16px * var(--k))/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
 .code-out, .code-show { white-space: pre-wrap; padding: 8px 12px; margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); border-left: 3px solid var(--code-edge); border-radius: 0 6px 6px 0; }
 .code-out::before { content: 'Output'; display: block; font: 600 var(--t-xs) var(--font-ui); color: var(--code-dim); letter-spacing: .04em; }
 .code-out.has-error { border-left-color: var(--code-err); }
 /* Code with its line numbers: one bordered box, so the numbers line up with the rows. Tap a number to read about it. */
-.code-wrap { display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.code-wrap { position: relative; display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
 .code-wrap.edit { border: 1.5px solid var(--code-edge); background: var(--code-bg); }
 .code-wrap .code-edit, .code-wrap .code-alt { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; margin: 0; }
 .code-wrap .code-edit:focus-visible, .code-wrap .code-alt:focus-visible { outline: none; }
 .code-wrap:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.code-alt { font: 15px/1.7 var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+/* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. */
+.code-wrap.more::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 40px; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--code-bg) 85%); }
+/* While the editor has focus, how to leave it (Tab indents there) and run it. Its line is kept while hidden, so nothing
+ * below moves when focus leaves for a button. Read-only code lets Tab through, and touch screens have no Tab key. */
+.code-keys { margin: 4px 0 0; font-size: var(--t-xs); color: var(--ink-3); visibility: hidden; }
+.code-wrap:has(.code-edit:focus) ~ .code-keys { visibility: visible; }
+.code-wrap:has(.code-edit[readonly]) ~ .code-keys { display: none; }
+@media (pointer: coarse) { .code-keys { display: none; } }
+.code-alt { font: var(--code-size)/var(--code-row) var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+@media (max-width: 420px) { .code-edit, .code-alt { font-size: calc(13px * var(--k)); padding-inline: 10px; } }
 .code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--code-line); overflow: hidden; }
-.code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: calc(15px * 1.7); min-width: 34px; padding: 0 8px 0 6px;
-  font: 12.5px/calc(15px * 1.7) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
+.code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: var(--code-row); min-width: 34px; padding: 0 8px 0 6px;
+  font: calc(12.5px * var(--k))/var(--code-row) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
 .code-gutter .ln:hover { background: rgba(138, 180, 255, 0.16); color: var(--code-note); }
-.code-gutter .ln:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* The focus ring in the code's own light blue: the host's ring can be as dark as the code is. */
+.code-gutter .ln:focus-visible { outline: 2px solid var(--code-note); outline-offset: -2px; }
+.code-gutter .ln.on:focus-visible { outline-color: var(--code-bg); }
 .code-gutter .ln.noted { color: var(--code-note); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 3px; }
 .code-gutter .ln.differs { color: var(--code-differs); font-weight: 800; }
 .code-gutter .ln.differs::before { content: '≠ '; }
@@ -527,65 +634,122 @@ figure { margin: 0; }
 .err-card { background: var(--notyet-soft); }
 .line-card p, .err-card p { margin: 0; }
 .lc-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); }
-.lc-h code, .line-card .small-note code { font: 14px/1.4 var(--font-mono); background: var(--surface); color: var(--ink); padding: 1px 6px; border-radius: 4px; }
+.lc-h code, .line-card .small-note code { font: calc(14px * var(--k))/1.4 var(--font-mono); background: var(--surface); color: var(--ink); padding: 1px 6px; border-radius: 4px; }
 .lc-x { all: unset; margin-left: auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; font-size: 20px; color: var(--ink-2); cursor: pointer; }
 .lc-x:hover { background: var(--surface); }
 .lc-x:focus-visible { outline: 2px solid var(--focus); }
 .err-h { font: 650 var(--t-sm)/1.3 var(--font-ui); color: var(--notyet); }
 .lc-acts { display: flex; gap: 8px; }
 .lc-acts .btn { margin-left: -12px; }
+/* When Python doesn't load: one plain line, Try again and Ask Claude, and what the browser said folded under it. */
+.py-down { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--notyet-soft); display: grid; gap: 2px; }
+.py-down p { margin: 0; }
+.py-down-h { font-weight: 600; }
+.py-down-acts { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -12px; }
+.py-down .small-note:empty { display: none; }
+.py-down details { font-size: var(--t-sm); color: var(--ink-2); }
+.py-down summary { cursor: pointer; width: fit-content; padding: 4px 0; }
 .lang-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
 .lang-tabs [role="tab"] { all: unset; box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); color: var(--ink-2);
-  font: 600 14px/33px var(--font-ui); cursor: pointer; }
+  font: 600 calc(14px * var(--k) * var(--kf))/33px var(--font-ui); cursor: pointer; }
 .lang-tabs [role="tab"][aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .lang-tabs [role="tab"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .alt-note { margin: 6px 0 0; font-size: var(--t-sm); color: var(--ink-3); }
 
-/* Algorithm */
+/* Algorithm: the bars and their key, the note, then the run's controls right under them, with the pseudocode beside
+ * (wide) or below; practice comes last, right above the band and the cell's primary, as any question does. The pivot
+ * wears a tag over its bar, and i sits under the bars. */
 .algo { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.bars { margin-top: 24px; display: flex; align-items: flex-end; gap: 4px; height: 220px; padding: 0 2px; border-bottom: 1.5px solid var(--ink); }
+.bars { margin-top: 28px; display: flex; align-items: flex-end; gap: 4px; height: 180px; padding: 0 2px; border-bottom: 1.5px solid var(--ink); }
 .bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
-.bars .bar { background: color-mix(in oklch, var(--graphite) 30%, var(--surface)); border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 3px 3px 0 0; display: flex; justify-content: center; align-items: flex-start; transition: height 0.15s var(--ease), background 0.15s; }
+.bars .bar { position: relative; background: color-mix(in oklch, var(--graphite) 30%, var(--surface)); border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 3px 3px 0 0; display: flex; justify-content: center; align-items: flex-start; transition: height 0.15s var(--ease), background 0.15s; }
 .bars .bar .v { font-size: 15px; margin-top: 2px; }
+.bars .bar .tag { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px; padding: 0 5px; border: 1.5px solid var(--ink); border-radius: 5px;
+  background: var(--surface); color: var(--ink); font: 650 12px/1.45 var(--font-ui); white-space: nowrap; }
 .bars .i { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--ink-3); }
-.bars .bar.compare { background: color-mix(in oklch, var(--kinetic) 55%, var(--surface)); }
-.bars .bar.move { background: color-mix(in oklch, var(--force) 50%, var(--surface)); }
-.bars .bar.pivot { background: color-mix(in oklch, var(--potential) 45%, var(--surface)); }
-.bars .bar.done { background: color-mix(in oklch, var(--velocity) 45%, var(--surface)); }
-.bars .bar.out { opacity: 0.35; }
-.algo-note { margin-top: 30px; min-height: 1.4em; }
-.algo-ask { margin-top: 8px; padding: 8px 12px; border-left: 2px solid var(--accent); }
+/* A pointer: a small arrow up at the slot, with the variable's name under it. */
+.bars .ptrs { position: absolute; top: calc(100% + 22px); left: 0; right: 0; display: flex; justify-content: center; gap: 4px; }
+.ptr { display: inline-flex; flex-direction: column; align-items: center; color: var(--accent); font: 700 15px/1 var(--font-mono); }
+.ptr::before { content: ""; border: 6px solid transparent; border-top: 0; border-bottom: 7px solid currentColor; margin-bottom: 2px; }
+.bars .bar.compare, .algo-key .sw.compare { background: color-mix(in oklch, var(--kinetic) 55%, var(--surface)); }
+.bars .bar.move, .algo-key .sw.move { background: color-mix(in oklch, var(--force) 50%, var(--surface)); }
+.bars .bar.pivot, .algo-key .sw.pivot { background: color-mix(in oklch, var(--potential) 45%, var(--surface)); }
+.bars .bar.done, .algo-key .sw.done { background: color-mix(in oklch, var(--velocity) 45%, var(--surface)); }
+.bars .bar.out, .algo-key .sw.out { opacity: 0.35; }
+.algo-key { list-style: none; margin: 32px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--t-sm); color: var(--ink-2); max-width: none; }
+.algo.has-ptr .algo-key { margin-top: 56px; }
+.algo-key li { display: inline-flex; align-items: center; gap: 6px; }
+.algo-key .sw { width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 3px; background: color-mix(in oklch, var(--graphite) 30%, var(--surface)); }
+.algo-key .ptr { flex-direction: row; gap: 3px; font-size: 14px; }
+.algo-key .ptr::before { margin: 0; }
+/* Two lines kept for the note (three on a phone), so the controls under it stay put as the notes change length. */
+.algo-note { margin: 10px 0 0; min-height: calc(2em * 1.55); }
+@media (max-width: 520px) { .algo-note { min-height: calc(3em * 1.55); } }
+.algo-ask { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--accent); }
+.algo-ask p { margin: 0; }
+.cell .algo-ask .actions button { min-width: 48px; padding: 0 12px; }
+.algo-controls .count { margin-left: 4px; white-space: normal; }
+/* The comparisons each order of the same numbers took, side by side under the run's buttons. */
+.algo-runs { margin: 8px 0 0; font-size: var(--t-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.algo-runs b { color: var(--ink); }
 .pseudo { margin: 0; padding-left: 24px; font-size: 15px; }
 .pseudo li { padding: 2px 8px; border-radius: 4px; }
-.pseudo li.on { background: var(--accent-soft); }
+/* The line in play: a bar down its side and bold type, so it shows in every style, not only by a pale fill. */
+.pseudo li.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.pseudo li.on code { font-weight: 700; }
 .pseudo code { white-space: pre-wrap; background: none; }
-.practice-one .q { font-size: calc(18px * var(--k) * var(--kf)); }
+.algo-folds { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
+.algo-folds details { min-width: 0; }
+.algo-folds details[open] { flex-basis: 100%; }
+.algo-folds summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 10px 0; width: fit-content; }
+.same-numbers, .same-numbers .pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.same-numbers .pair { flex-wrap: nowrap; }
+.algo-folds ul { margin: 0 0 8px; padding-left: 22px; font-size: var(--t-sm); color: var(--ink-2); }
+.algo-practice { margin-top: 18px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.algo-practice h3 { margin-top: 12px; }
+.algo-practice .q { margin-bottom: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-/* The algorithm's own verdicts (not the answer bands, which share the class names). */
+/* The algorithm's own verdicts on a prediction (not the answer bands, which share the class names). */
 .right:not(.band) { color: var(--right); }
 .wrong:not(.band) { color: var(--wrong); }
-.verdict { margin-top: 10px; }
-.verdict:empty { display: none; }
 .options { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .choice { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 12px; cursor: pointer; }
 
-/* Rig */
+/* Rig: in its own card the caption and Play come above the drawing, so the first screen shows what to look at and
+   what to press; in the chat the drawing is kept short for that. Under it, a key to the parts' colours (a step that
+   lights some parts dims the rest there too), the scrubber, and a pose back or on with the time. */
 .rig-stage { position: relative; height: 360px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #F7F4EC; }
+:root[data-display="inline"] .body > .rig-stage { height: 220px; }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.rig-caption { margin-top: 8px; min-height: 1.4em; font: 20px/1.3 var(--font-ui); }
+.rig-caption { display: grid; margin: 0; font: var(--t-lead)/1.4 var(--font-ui); }
+.rig-caption > * { grid-area: 1 / 1; }
+.rig-caption .sizer { visibility: hidden; }
+.body > .rig-acts { margin: 8px 0 12px; }
+.rig-key { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--t-sm); color: var(--ink-2); max-width: none; }
+.rig-key li { display: inline-flex; align-items: center; gap: 6px; }
+.rig-key .sw { width: 14px; height: 14px; margin: 0; border: 1.5px solid var(--ink); border-radius: 3px; }
+.rig-key .lit { color: var(--ink); font-weight: 600; }
+.rig-key .dim { color: var(--ink-3); }
+.rig-key .rig-also { color: var(--ink); font-weight: 600; }
+.rig-key .dim .sw { opacity: .45; }
+.rig-scrub { margin-top: 6px; }
 .rig-scrub input { width: 100%; }
+.rig-poses-acts { margin-top: 4px; }
+.rig-poses { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
 
-/* Footage */
+/* Footage: what to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A
+   player shows only once its clip is there. */
 .refs, .checkpoints { padding-left: 24px; display: grid; gap: 4px; }
-.clips { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
-.clip { margin: 0; min-width: 0; }
+.clip-slot:empty, .try-note:empty, .off-why:empty { display: none; }
+.clip { margin: 12px 0 0; min-width: 0; max-width: 560px; }
 .clip figcaption { font: 19px/1.3 var(--font-ui); }
 .clip-stage { position: relative; background: #1b1f29; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; }
 .clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.clip .file { display: block; margin-top: 8px; font-size: var(--t-sm); }
-.clip .file input { max-width: 100%; font: inherit; font-size: var(--t-sm); }
+.pro-compare { margin-top: 16px; border-top: 1px solid var(--line); }
+.pro-compare > summary { cursor: pointer; font: 600 var(--t-body)/1.3 var(--font-ui); padding: 12px 0 4px; width: fit-content; }
+.off-why { font-size: var(--t-sm); color: var(--ink-3); }
 .range-row { display: flex; gap: 12px; margin-top: 4px; font-size: var(--t-sm); }
 .secs { width: 72px; font: inherit; font-size: var(--t-sm); }
 .report { margin-top: 12px; }
@@ -594,17 +758,44 @@ figure { margin: 0; }
 progress { width: 100%; margin-top: 8px; }
 
 /* Review and recap */
-.tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 0 0 10px; max-width: none; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 4px 0 10px; max-width: none; }
 .tally .got { display: inline-flex; align-items: center; gap: 5px; }
 .tally .got .ic { width: 20px; height: 20px; }
 .tally .got.yes { color: var(--right); } .tally .got.no { color: var(--wrong); } .tally .got.maybe { color: var(--notyet); }
-.recap-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 0; }
-.recap-acts .btn.quiet { margin-left: -4px; }
+/* The recap: the goal, the box to answer it in, then what needs another look, a row a step with a way to it. A row's
+ * words wrap, so what is still to put right shows whole. */
+.recap-goal { color: var(--ink-2); margin-bottom: 0; }
+.recap-goal b { color: var(--ink); }
+.look-again h3 { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 12px 0 2px; }
+.look-again ul { list-style: none; margin: 0; padding: 0; max-width: var(--measure); }
+.look-again li { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 36px; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+.look-again li .t { font-weight: 600; max-width: 26ch; }
+.look-again li .o { color: var(--ink-3); }
+.look-again li .o code { font-size: .92em; padding: 0 3px; }
+.look-again li .btn { min-height: 36px; padding: 0 8px; font-size: var(--t-sm); color: var(--accent); }
+.look-again li.more { display: block; min-height: 0; padding: 6px 0 0 28px; border: 0; color: var(--ink-3); }
+/* On a phone the title runs across the row, with its line and its button under it. */
+@media (max-width: 560px) {
+  .look-again li { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 4px 0; }
+  .look-again li .t { grid-column: 2 / span 2; max-width: none; }
+  .look-again li .o { grid-column: 2; grid-row: 2; }
+  .look-again li .btn { grid-column: 3; grid-row: 2; }
+}
+.explain-back, .key-points { margin-top: 6px; font-size: var(--t-sm); color: var(--ink-2); }
+.explain-back > summary, .key-points > summary { cursor: pointer; width: fit-content; padding-block: 8px; font: 600 calc(16px * var(--k) * var(--kf))/1.3 var(--font-ui); color: var(--ink); }
+.explain-back .field-label { margin-top: 4px; }
+.explain-back .inline-acts { margin-top: 10px; }
+.key-points ul { margin: 2px 0 4px; padding-left: 22px; display: grid; gap: 6px; max-width: var(--measure); color: var(--ink); font-size: var(--t-body); }
+.recap-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 12px; margin-top: 4px; }
+.recap-foot .srcs { flex: 1 1 240px; margin-top: 0; }
+.restart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px -12px 0 0; }
+.restart .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.restart .confirm p { margin: 0; font-weight: 600; }
+/* A wrong prediction in the review: the lesson's notes on its lines, under the student's reason. */
+.band .reasons { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; }
 .opt.out { opacity: .5; text-decoration: line-through; }
 .opt.out .tag { text-decoration: none; }
 .tally b { font: 700 24px/1 var(--font-ui); color: var(--ink); margin-right: 4px; vertical-align: -2px; }
-.prompt { font: 600 calc(18px * var(--k) * var(--kf))/1.4 var(--font-ui); margin: 14px 0 0; }
-.prompt code { font-size: .7em; }
 .small-note { font-size: var(--t-xs); color: var(--ink-3); margin: 6px 0 0; }
 .srcs { margin-top: 12px; font-size: var(--t-sm); color: var(--ink-2); }
 .srcs summary { cursor: pointer; color: var(--ink-2); padding-block: 12px; width: fit-content; }
@@ -612,27 +803,29 @@ progress { width: 100%; margin-top: 8px; }
 .srcs li:target { background: var(--accent-soft); }
 .srcs .host, .srcs .note { color: var(--ink-3); }
 
-/* What comes next (wide): an empty cell, dashed, waiting. */
-.next { margin-top: 12px; display: none; }
-.ghost { margin: 0; max-width: none; min-height: 38px; padding: 8px 14px; line-height: 1.4; border: 1.5px dashed var(--line); border-radius: 10px; font-size: var(--t-sm); color: var(--ink-3); }
+/* What comes next, under the open card: a dashed box, like an empty card waiting. It has a card's colour behind it,
+ * since on the page's own colour its grey text is too faint in some styles (Comic, Retro). */
+.next { margin-top: 12px; }
+.ghost { margin: 0; max-width: none; min-height: 38px; padding: 8px 14px; line-height: 1.4; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--surface); font-size: var(--t-sm); color: var(--ink-3); }
 .ghost b { font-weight: 600; color: var(--ink-2); }
 .next .num { font-size: 16px; }
 
 /* Margin notes: sources, beside their block when wide. */
 .sn { display: none; }
 
-/* The tutor box: opened from a cell's Ask, it moves into that cell. */
-.tutor { margin: 16px 0 0; }
-.nb > .tutor { margin-left: calc(var(--g) + var(--gap)); }
-.tutor > summary { width: fit-content; cursor: pointer; font: 600 16px/1.3 var(--font-ui); color: var(--info); padding-block: 12px; }
-.tutor > div { padding: 0 0 12px 12px; border-left: 2px solid var(--info); }
-.tutor label { display: block; margin-bottom: 6px; font-size: var(--t-sm); color: var(--ink-2); }
-.tutor .actions { margin-top: 10px; }
-.tutor button { font: 600 16px/1 var(--font-ui); min-height: var(--control-h); padding: 0 16px; border-radius: 9px; border: 1.5px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+/* What happened to a message for the tutor: a line by the button that sent it (under the card's header for Ask, just
+   below the actions row or line card for a button there), and the text to copy when the page can't be sure it
+   reached the chat. It closes with the line or error card it is under. */
+.tutor { margin: 0 0 12px; max-width: var(--measure); }
 .tutor-note { margin-top: 8px; color: var(--ink-3); font-size: var(--t-sm); }
+.tutor .tutor-note { margin: 0; color: var(--info); }
 .tutor-note:empty { display: none; }
-#copy { margin-top: 12px; }
-.cell .tutor { margin: 16px calc(-1 * var(--px)) 0; padding: 0 var(--px); border-top: 1px dashed var(--line); }
+#copy { margin-top: 6px; }
+#copy-text { min-height: 0; color: var(--ink-2); }
+.msg-acts + .tutor { margin-top: -6px; }
+.acts + .tutor { margin: -6px 0 14px; }
+.line-card + .tutor, .err-card + .tutor { margin-top: 8px; }
+.line-card[hidden] + .tutor, .err-card[hidden] + .tutor { display: none; }
 
 /* ---- Narrow: the trail folds -------------------------------------------------------------------------------------- */
 @media (max-width: 879px) {
@@ -648,15 +841,15 @@ progress { width: 100%; margin-top: 8px; }
 
 /* ---- Wide: 880px and up (a browser tab): the same column, roomier ---------------------------------------------- */
 @media (min-width: 880px) {
-  .nb { --px: 28px; max-width: 820px; padding: 0 32px 40px; }
+  .nb { --px: 28px; max-width: 820px; padding: var(--safe-top, 0px) calc(32px + var(--safe-right, 0px)) calc(40px + var(--safe-bottom, 0px)) calc(32px + var(--safe-left, 0px)); }
   .title-block .main { padding-top: 32px; }
   h1 { font-size: calc(30px * var(--k) * var(--kf)); }
+  .title-row .nav-btn { margin: 1px 0 0; }
   .cell { padding-top: 18px; }
   .steps { margin-top: 16px; }
-  .next { display: block; }
   .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
   .algo { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .clips { grid-template-columns: 1fr 1fr; }
+  .bars { height: 220px; }
   .step.top .trail-line { border-top-width: 1px; border-radius: 10px 10px 0 0; }
   .step.top.bot .trail-line { border-radius: 10px; }
 }
@@ -664,7 +857,8 @@ progress { width: 100%; margin-top: 8px; }
 /* ---- Photos ---------------------------------------------------------------------------------------------------- */
 .photo { margin: 4px 0 14px; }
 .photo img { display: block; width: 100%; height: auto; max-height: 360px; object-fit: contain; border-radius: 10px; background: var(--sunk); }
-.step-photo .photo img { max-height: 300px; }
+.step-extra .photo { margin: 4px 0 6px; }
+.step-extra .photo img { max-height: 260px; }
 .photo figcaption { margin-top: 6px; font-size: var(--t-sm); color: var(--ink-2); }
 .photo .credit { display: block; font-size: var(--t-xs); color: var(--ink-3); }
 .photo .credit a { color: inherit; }
@@ -675,11 +869,23 @@ progress { width: 100%; margin-top: 8px; }
 .plan-more { margin: 4px 0 0; }
 .plan-more > summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 8px 0; width: fit-content; }
 .plan-more[open] > summary { margin-bottom: 4px; }
-.plan { margin: 0; padding: 0; list-style: none; counter-reset: p; display: grid; gap: 2px; }
-.plan li { counter-increment: p; display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
-.plan li:last-child { border-bottom: 1px solid var(--line); }
-.plan li::before { content: counter(p); font-weight: 650; color: var(--accent); text-align: right; }
-.plan .kind-of { color: var(--ink-3); font-size: var(--t-xs); margin-left: 6px; }
+/* A list of steps to jump from: the opening card's, and the Steps list. A row is the step's mark, its number, its name
+ * and how it went; before the lesson starts, what you do there. */
+.plan, .map-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.plan { margin: 0 -10px; } /* the rows' own padding lines their text up with the card's */
+.map-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--ink); font: 500 var(--t-sm)/1.35 var(--font-ui); text-align: left; white-space: normal; cursor: pointer; }
+.map-row:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.map-row[aria-current="step"] { background: var(--accent-soft); }
+.map-row .mk { flex: none; width: 18px; }
+.mk.now { color: var(--ink); }
+.map-row .n { flex: none; min-width: 1.4em; display: grid; justify-items: end; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.map-row .n .ic { width: 15px; height: 15px; color: var(--ink-3); }
+.map-row .what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+.map-row .t { flex: 0 1 auto; min-width: 0; font: 600 calc(16px * var(--k) * var(--kf))/1.35 var(--font-ui); overflow-wrap: anywhere; }
+.map-row .o { flex: 1 0 auto; max-width: 55%; margin-left: auto; text-align: right; color: var(--ink-3); font-size: var(--t-xs); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.map-row .o code { font-size: 12px; padding: 0 4px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: spin .9s linear infinite; }
@@ -878,16 +1084,20 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row title-block" id="title-block">
     <div class="mg"></div>
     <div class="main">
-      <h1 class="title"><span id="title">Lesson</span></h1>
-      <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
+      <div class="title-row"><h1 class="title" id="title-h" hidden><span id="title">Lesson</span></h1><button class="nav-btn" id="full-top" type="button" aria-label="Full screen" hidden></button></div>
+      <p class="goal" id="wait-goal" hidden></p>
+      <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
+      <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
       <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
   </div>
   <nav class="bar" id="bar" aria-label="Steps" hidden>
     <button class="nav-btn" id="prev" type="button" aria-label="Previous step"></button>
     <ol class="chips" id="chips"></ol>
+    <button class="segs" id="segs" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"><span class="seg-track" id="seg-track" aria-hidden="true"></span></button>
     <button class="nav-btn" id="onward" type="button" aria-label="Next step"></button>
-    <button class="nav-btn" id="full-btn" type="button" aria-label="Fullscreen" hidden></button>
+    <button class="nav-btn map-btn" id="map-btn" type="button" aria-expanded="false" aria-controls="step-map">Steps</button>
+    <button class="nav-btn" id="full-btn" type="button" aria-label="Full screen" hidden></button>
     <button class="nav-btn" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
   </nav>
   <div class="settings" id="settings" hidden>
@@ -896,7 +1106,7 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
     </fieldset>
     <fieldset class="style-row"><legend>Style</legend>
-      <select id="style-pick" name="style" aria-describedby="style-note">
+      <select id="style-pick" name="style" aria-label="Style" aria-describedby="style-note">
         <optgroup label="Calm">
           <option value="playful">Playful</option><option value="soft">Soft</option><option value="clean">Clean</option><option value="sage">Sage</option><option value="glass">Glass</option>
         </optgroup>
@@ -939,6 +1149,9 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="font" value="book">Book</label>
     </fieldset>
   </div>
+  <div class="room" id="room" hidden><span>This step needs more room.</span><button class="btn" id="room-btn" type="button">Open full screen</button></div>
+  <!-- The Steps list, in place of the open card (a card itself, so it takes each style's look). -->
+  <section class="cell step-map" id="step-map" aria-label="All steps" hidden><ol class="map-list" id="map-list"></ol></section>
   <!-- Narrow: the title and the older steps fold under this line. -->
   <div class="row fold" id="fold"><div class="mg"><span class="num range" id="fold-num"></span></div>
     <button class="trail-line" id="fold-line" type="button" aria-expanded="false"></button>
@@ -947,19 +1160,12 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row next" id="next" hidden><div class="mg"><span class="num" id="next-num"></span></div><p class="ghost" id="next-text"></p></div>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
-  <details class="tutor" id="tutor" hidden>
-    <summary>Ask the tutor</summary>
-    <div>
-      <label for="tutor-text">What would you like to ask, or what do you think is wrong?</label>
-      <textarea id="tutor-text" maxlength="1000"></textarea>
-      <div class="actions"><button id="send" type="button">Send to the tutor</button></div>
-      <p class="tutor-note" id="tutor-note"></p>
-      <div id="copy" hidden>
-        <label for="copy-text">Copy this into the chat:</label>
-        <textarea id="copy-text" rows="6" readonly></textarea>
-      </div>
-    </div>
-  </details>
+  <!-- What happened to a message for the tutor, put by the button it came from (under the card's header for Ask), and
+       the text to copy when the page can't post it or can't be sure it reached the chat. -->
+  <div class="tutor" id="tutor" hidden>
+    <p class="tutor-note" id="tutor-note"></p>
+    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>
+  </div>
 </main>
 <p class="sr-only" id="announce" aria-live="polite"></p>
 <!--PARAMS-->

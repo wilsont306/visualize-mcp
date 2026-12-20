@@ -1,177 +1,22 @@
 // npm run test:host
 //
-// Shows the lesson inside a stand-in MCP Apps host, as a chat app would: the real server (over stdio) gives the UI
-// resource and the teach result, the resource runs in a sandboxed iframe (scripts only, no same origin), and the
-// ext-apps AppBridge here in Node is the host on the other end of postMessage. Needs Playwright and its Chromium,
-// which are not dependencies of the package: it looks for them locally, then in the global npm folder.
-import { test, before, after } from 'node:test';
+// The lesson in a stand-in MCP Apps host (see harness.js): the bridge, the step bar, the review, the recap, the
+// chat look and the screens for lessons that can't be shown. Other page-tests/host-*.js files cover one feature each.
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { AppBridge } from '@modelcontextprotocol/ext-apps/app-bridge';
+import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, HOST, FRAME, PIXEL, toQuestions } from './harness.js';
 
-function playwright() {
-  const require = createRequire(import.meta.url);
-  try {
-    return require('playwright');
-  } catch {
-    const global = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
-    return createRequire(join(global, 'noop.js'))('playwright');
-  }
-}
-const { chromium } = playwright();
-
-const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
-const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
-const HOST = 'https://host.test/';
-// A 1×1 PNG, to answer image requests with.
-const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64');
-const FRAME = 'https://sandbox.test/lesson.html';
-// SHOTS=docs/screenshots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
-const SHOTS = process.env.SHOTS;
-
-// The host page: one sandboxed frame. What the frame posts goes to Node; Node's messages go in with postMessage.
-const HOST_PAGE = `<!doctype html><html><body style="margin:0">
-<iframe id="f" src="${FRAME}" sandbox="allow-scripts" style="display:block;width:760px;height:1600px;border:0"></iframe>
-<script>
-const f = document.getElementById('f');
-window.addEventListener('message', (e) => { if (e.source === f.contentWindow) __toNode(JSON.stringify(e.data)); });
-window.__send = (m) => f.contentWindow.postMessage(m, '*');
-</script></body></html>`;
-
-let client, tmp, browser, resource, csp;
-const results = {};
-
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
-  client = new Client({ name: 'learn-host-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
-  // The page at the address the tools name, as a host reads it.
-  const { tools } = await client.listTools();
-  const r = await client.readResource({ uri: tools.find((t) => t.name === 'teach')._meta.ui.resourceUri });
-  resource = r.contents[0].text;
-  csp = r.contents[0]._meta.ui.csp;
-  for (const name of ['quicksort', 'balisong-y2k']) {
-    const ex = await load(name);
-    const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
-    assert.notEqual(saved.isError, true, saved.content?.[0]?.text);
-    const taught = await client.callTool({ name: 'teach', arguments: { research: saved.structuredContent.research, lesson: ex.lesson } });
-    assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
-    results[name] = { args: { research: saved.structuredContent.research, lesson: ex.lesson }, result: taught };
-  }
-  browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-});
-
-after(async () => {
-  await browser?.close();
-  await client?.close();
-  await rm(tmp, { recursive: true, force: true });
-});
-
-// A CSP header built from what the resource declares, as a host would serve the frame: inline code (the page is one
-// file), plus only the declared domains for fetches and media.
-function cspHeader() {
-  const extra = (list) => (list ?? []).join(' ');
-  return [
-    "default-src 'none'",
-    `script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: ${extra(csp.resourceDomains)}`,
-    "style-src 'unsafe-inline'",
-    `font-src data: ${extra(csp.resourceDomains)}`,
-    `img-src data: blob: ${extra(csp.resourceDomains)}`,
-    `media-src blob: data: ${extra(csp.resourceDomains)}`,
-    `connect-src ${extra(csp.connectDomains)}`,
-    "worker-src blob:",
-  ].join('; ');
-}
-
-// Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
-// what the page told the host.
-async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }) {
-  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce' });
-  const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [] };
-  tab.on('pageerror', (e) => seen.errors.push(String(e)));
-  tab.on('console', (m) => {
-    if (m.type() === 'error') seen.errors.push(m.text());
-    if (/Content Security Policy/.test(m.text())) seen.violations.push(m.text());
-  });
-  tab.on('request', (req) => seen.requests.push(req.url()));
-  await tab.route(HOST, (route) => route.fulfill({ contentType: 'text/html', body: HOST_PAGE }));
-  await tab.route(FRAME, (route) => route.fulfill({ contentType: 'text/html', body: resource, headers: { 'content-security-policy': cspHeader() } }));
-
-  const transport = { async start() {}, async send(m) { await tab.evaluate((msg) => window.__send(msg), m); }, async close() {} };
-  await tab.exposeBinding('__toNode', (_src, json) => transport.onmessage?.(JSON.parse(json)));
-  const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext });
-  seen.modes = [];
-  bridge.onrequestdisplaymode = async ({ mode }) => {
-    seen.modes.push(mode);
-    return { mode };
-  };
-  bridge.onupdatemodelcontext = async (p) => {
-    seen.context.push(p.content.map((c) => c.text).join(''));
-    return {};
-  };
-  bridge.onmessage = async (p) => {
-    seen.messages.push(p.content.map((c) => c.text).join('\n'));
-    return {};
-  };
-  bridge.onopenlink = async (p) => {
-    seen.links.push(p.url);
-    return {};
-  };
-  const initialized = new Promise((resolve) => (bridge.oninitialized = resolve));
-  await bridge.connect(transport);
-  await tab.goto(HOST);
-  const quiet = new Promise((_, reject) => setTimeout(() => reject(new Error(`the lesson never finished the MCP Apps handshake: ${seen.errors.concat(seen.violations).join(' | ') || 'no error shown'}`)), 15000));
-  await Promise.race([initialized, quiet]);
-  const frame = tab.frames().find((f) => f.url() === FRAME);
-  return { tab, frame, bridge, seen };
-}
-
-
-const msg = (frame) => frame.evaluate(() => (document.getElementById('msg').hidden ? '' : document.getElementById('msg').textContent));
-const until = async (fn, ok, what, ms = 10000) => {
-  const end = Date.now() + ms;
-  let last;
-  while (Date.now() < end) {
-    last = await fn();
-    if (ok(last)) return last;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`timed out waiting for ${what}; last: ${JSON.stringify(last)}`);
-};
-// The open step, its one primary button, and the button's label.
-const now = (frame) => frame.locator('.step[data-state="now"]');
-const primary = (frame) => now(frame).locator('[data-primary]');
-const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
-const press = (frame) => primary(frame).click();
-const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
-// The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.
-async function shoot(tab, frame, name) {
-  if (!SHOTS) return;
-  // Clicks scroll the host to reach a button; the shot starts at the top of the frame.
-  await tab.evaluate(() => scrollTo(0, 0));
-  await frame.evaluate(() => scrollTo(0, 0));
-  const box = await tab.locator('#f').boundingBox();
-  const bottom = await frame.evaluate(() => Math.max(...[...document.querySelectorAll('#nb > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom)));
-  await tab.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true, clip: { ...box, height: Math.min(box.height, Math.ceil(bottom) + 24) } });
-}
-const at = (frame) => now(frame).getAttribute('id');
+useHost();
 
 test('the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } });
   try {
-    assert.equal(await msg(frame), 'Waiting for a lesson…');
+    assert.equal(await msg(frame), 'Claude is writing your lesson…');
     const { args, result } = results.quicksort;
     const blocks = result.structuredContent.lesson.blocks;
     const n = blocks.length;
     await bridge.sendToolInput({ arguments: args });
-    await until(() => msg(frame), (m) => /Checking the lesson/.test(m), 'the checking message');
+    await until(() => msg(frame), (m) => /Getting photos and sources/.test(m), 'the fetching message');
 
     await bridge.sendToolResult(result);
     await opened(frame);
@@ -212,8 +57,8 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.ok(await frame.locator(`#step-${blocks[0].id}`).isHidden(), 'only the open step shows');
     assert.match(await frame.locator('.chip').nth(1).getAttribute('aria-label'), /, done$/);
 
-    // The quiz: Check waits for a pick, then the answer reaches the model's context.
-    await press(frame);
+    // The quiz, which comes before the table that answers it: Check waits for a pick, then the answer reaches the
+    // model's context.
     assert.equal(await at(frame), 'step-check');
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'no Check before a guess');
     assert.equal(await now(frame).locator('.why-off').textContent(), 'Make a prediction first');
@@ -230,8 +75,11 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await now(frame).locator('.opt.good .key').textContent(), '✓', 'a tick on the right answer');
     assert.equal(await label(frame), 'Continue');
 
-    // Practice: 15 comparisons for the sorted input, then the second problem in words.
+    // The table that answers it, then practice: 15 comparisons for the sorted input, then the second problem in words.
     await press(frame);
+    assert.equal(await at(frame), `step-${blocks[3].id}`);
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice');
     const practice = blocks.find((b) => b.type === 'practice');
     await now(frame).locator('.answer').fill('15');
     await press(frame);
@@ -242,16 +90,11 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
-    // Ask opens the tutor box in this cell; it posts to the chat with where the student is.
+    // Ask posts a request for this problem to the chat in one press (host-tutor.js covers every kind of step).
     await now(frame).locator('.ask').click();
-    assert.ok(await now(frame).locator('#tutor').isVisible(), 'the tutor box opens in the cell');
-    assert.match(await frame.locator('#tutor-text').inputValue(), /^About the practice problem/);
-    await frame.locator('#tutor-text').fill('Why is a sorted input the worst case here?');
-    await frame.locator('#send').click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.match(seen.messages[0], /^Why is a sorted input the worst case here\?/);
-    assert.match(seen.messages[0], /Where I am in the lesson/);
-    await until(() => frame.locator('#tutor-note').textContent(), (t) => /Sent to the chat/.test(t), 'the sent note');
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
+    await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');
 
     // "More problems" posts too.
     await now(frame).getByRole('button', { name: /More problems/ }).click();
@@ -310,13 +153,14 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     await until(() => frame.evaluate(() => document.querySelector('#step-move canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
     const readout = () => frame.locator('#step-move').textContent();
     assert.match(await readout(), /0\.00 s of/);
-    // The steps block's last step names a later rig time: clicking it moves the 3D model there, though its cell is folded.
+    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there.
     await press(frame);
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
-    await until(readout, (t) => !/0\.00 s of/.test(t), 'the rig to jump to the step');
-    await press(frame);
-    assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'both clip pickers show');
+    await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
+    // On past Try it, with the step bar's arrow, to the footage.
+    await frame.locator('#onward').click();
+    assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'a clip picker for each side, behind its Load button');
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
   } finally {
@@ -332,10 +176,8 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     await bridge.sendToolResult(result);
     await opened(frame);
     await now(frame).locator('.ask').click();
-    await frame.locator('#tutor-text').fill('Help?');
-    await frame.locator('#send').click();
     await until(() => frame.evaluate(() => !document.getElementById('copy').hidden), Boolean, 'the copy box');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^Help\?/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^Can you explain this lesson’s goal/);
     assert.deepEqual(seen.messages, []);
     assert.deepEqual(seen.context, [], 'no context updates to a host that does not take them');
     assert.deepEqual(seen.errors, []);
@@ -376,7 +218,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.match(await now(frame).locator('.band').textContent(), new RegExp(`The answer is: ${q.options[q.answer]}`));
     assert.equal(await now(frame).locator('.opt.good').count(), 1, 'the answer is marked');
     assert.equal(await label(frame), 'Continue');
-    await press(frame);
+    while ((await at(frame)) !== 'step-practice') await press(frame);
 
     // Skip both practice problems: each skip moves straight on, and the last one to the review.
     for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
@@ -388,7 +230,8 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.equal(await at(frame), 'step-check-0-review');
     assert.match(await frame.locator('#count').textContent(), /^Review 1 of 3/);
     assert.match(await now(frame).locator('.was').textContent(), /^You answered .* before/);
-    await now(frame).getByText(q.options[q.answer], { exact: true }).click();
+    // It comes back as its new case.
+    await now(frame).getByText(q.again.options[q.again.answer], { exact: true }).click();
     await press(frame);
     await until(() => seen.context, (c) => c.some((t) => /"type":"review"/.test(t) && /"right":true/.test(t)), 'the review answer in the context');
     await press(frame);
@@ -397,13 +240,15 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    // ✓ / ✗ / ? counts: the quiz was not quite right, and was fixed in the review.
-    assert.match(text, /\D0\s*correct/);
-    assert.match(text, /\D1\s*not quite/);
-    assert.match(text, /\D1\s*fixed in review/);
-    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'nothing to send before writing');
+    // The counts: none right first time; the quiz put right when it came back; the problems, skipped in the lesson and
+    // in the review, still to put right.
+    assert.match(text, /0 of 4\s*right first time/);
+    assert.match(text, /\D1\s*put right in the review/);
+    assert.match(text, /\D2\s*still to put right/);
+    // Explaining it back is there to open, beside the recap's main button rather than in its place.
+    await now(frame).locator('details.explain-back summary').click();
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
-    await press(frame);
+    await now(frame).getByRole('button', { name: 'Send to tutor' }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the explanation sent');
     assert.match(seen.messages[0], /in my own words/);
     assert.match(seen.messages[0], /Quicksort picks a pivot/);
@@ -458,15 +303,14 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
 
     // Style, paper, text size and font: Bold on yellow by default, and each change shows at once.
     const look = () => frame.evaluate(() => { const d = document.documentElement.dataset; return [d.style, d.paper, d.text, d.font]; });
-    // In the chat, Claude's own look; the chosen style (Playful by default) is for fullscreen.
+    // In the chat, Claude's own look; the chosen style (Playful by default) is for fullscreen, and picked there.
     assert.deepEqual(await look(), ['native', 'chat', 'normal', 'plain']);
     assert.equal(await frame.locator('#style-pick').inputValue(), 'playful');
+    assert.ok(await frame.locator('.style-row').isHidden(), 'no style to pick in the chat');
     const body = () => frame.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.step[data-state="now"] .cell')).fontSize));
     const before = await body();
-    await frame.locator('#style-pick').selectOption('clean');
     for (const choice of ['Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
     assert.deepEqual(await look(), ['native', 'blue', 'larger', 'book'], 'inline keeps Claude\'s look; the rest change at once');
-    assert.equal(await frame.locator('#style-pick').inputValue(), 'clean');
     assert.ok(await body() > before * 1.2, 'Larger text is larger');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -506,12 +350,14 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
     await full.click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
-    assert.equal(await full.getAttribute('aria-label'), 'Back to the chat');
+    // The host records the request before it answers; the page changes once the answer arrives.
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Back to the chat', 'the button to offer the way back');
     // Fullscreen shows the chosen style; back in the chat, Claude's look again.
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'playful');
     await full.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Full screen', 'the button to offer fullscreen again');
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -519,7 +365,7 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
   }
 });
 
-test('how sure: a confident mistake is a surprise, a lucky guess comes back in the review, and the recap counts right when sure', { timeout: 60000 }, async () => {
+test('how sure: a confident mistake is a surprise the tutor hears of, and a lucky guess comes back in the review', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -542,7 +388,7 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     };
 
     // Sure, and wrong: a surprise, with why that answer is wrong, then one more try.
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     const wrong = q.answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
@@ -557,13 +403,14 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await toRecap();
-    assert.match(await now(frame).textContent(), /0\/1\s*right when sure/);
+    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
     await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
 
-    // Start over; a right guess says so and comes back in the review.
+    // Start over (it asks first); a right guess says so and comes back in the review.
     await now(frame).getByRole('button', { name: 'Start over' }).click();
+    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).locator('.opt').nth(q.answer).click();
     await sure('Not sure');
     // Correct but not sure: a question mark, and a reason to write before moving on; then the lesson's reason beside it.
@@ -578,7 +425,7 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     assert.ok(reason.includes(q.because), "the lesson's reason beside it");
     assert.match(reason, /comes back at the end/);
     await until(() => seen.context, (c) => c.some((t) => /"explained":"A sorted array/.test(t)), 'the reason in the context');
-    await press(frame); // Continue
+    while ((await at(frame)) !== 'step-practice') await press(frame); // Continue, then on past the table
     await now(frame).getByRole('button', { name: /Skip/ }).first().click();
     await frame.locator('.chip').last().click();
     const review = frame.locator('.step[data-state="now"]');
@@ -610,7 +457,7 @@ test('a lesson written for a newer page opens: fields the page does not know are
     assert.deepEqual(await stepIds(frame), ['step-goal', ...lesson.blocks.map((b) => `step-${b.id}`), 'step-recap']);
     assert.equal(await now(frame).locator('.goal-text').textContent(), lesson.goal);
     // The question with new fields asks as before.
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     assert.equal(await at(frame), `step-${quiz.id}`);
     assert.equal(await now(frame).locator('.opt').count(), quiz.questions[0].options.length);
     assert.equal(await frame.locator('.left-out').count(), 0, 'nothing left out');
@@ -661,7 +508,7 @@ test('a block or a question the page cannot show is left out with a short note w
     const told = await until(() => seen.context, (c) => c.some((t) => /"leftOut"/.test(t)), 'what was left out, in the context');
     const last = told.findLast((t) => /"leftOut"/.test(t));
     assert.match(last, /blocks\[2\]\.type: must be one of/);
-    assert.match(last, /blocks\[4\]\.questions\[0\]\.kind: must be one of/);
+    assert.match(last, new RegExp(`blocks\\[${lesson.blocks.indexOf(quiz)}\\]\\.questions\\[0\\]\\.kind: must be one of`));
     assert.match(last, /blocks\[6\]\.type: must be one of/);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -684,7 +531,7 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
     await bridge.sendToolResult(withLesson(lesson));
     const s = await until(screen, (x) => x.heading !== 'Lesson', 'a screen in place of the lesson');
     assert.equal(s.heading, 'This lesson can’t be shown');
-    assert.match(s.shown, /Ask Claude to make the lesson again/);
+    assert.match(s.shown, /Ask Claude to make it again/);
     assert.doesNotMatch(s.shown, /blocks\[|must be|does not take/, 'no validator text in view');
     assert.equal(s.folded, true, 'the details are folded');
     assert.match(s.details, /blocks\[0\]\.type: must be one of/);
@@ -695,7 +542,7 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
     await bridge.sendToolResult({ content: [{ type: 'text', text: 'Lesson' }], structuredContent: { lesson: results.quicksort.args.lesson } });
     const n = await until(screen, (x) => x.heading !== s.heading, 'the next screen');
     assert.equal(n.heading, 'No lesson to show');
-    assert.match(n.shown, /Ask Claude to make the lesson again/);
+    assert.match(n.shown, /Ask Claude to make it again/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

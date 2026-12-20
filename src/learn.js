@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { checkLesson, LIMITS } from './lesson/check.js';
+import { checkLesson, lessonNotes, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
@@ -51,7 +51,8 @@ While the student works through a lesson, tutor them; don't lecture:
 - Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
 - Keep replies short: one idea at a time, ending with something for them to do or answer.
 - When they get something wrong, say which part was right, then point at the step where it went wrong.
-- When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.`;
+- When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.
+- When they come back later, start with a few new questions on what they missed last time (call practice with the same research).`;
 
 /**
  * Returns a factory of MCP server instances that share one store. The factory is async: the first instance builds the
@@ -105,7 +106,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${brief.sources.length} sources, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
       ...{
-        skill: ['- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment', '- a diagram of the parts and grip', '- footage: the student films their attempt and compares it with the pro references', '- a quiz on the misconceptions, and a note on safety'],
+        skill: ['- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment, and tries: the student does the whole move a number of times and counts how many worked, against the goal\'s target', '- a diagram of the parts and grip', '- footage: the student films their attempt and compares it with the pro references', '- a quiz on the misconceptions, and a note on safety'],
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
@@ -143,7 +144,8 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
       Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
       ...photos.notes,
-      `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions, answers and footage comparisons come back to you in the chat as text followed by a JSON snapshot.`,
+      ...lessonNotes(lesson),
+      `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.`,
       'The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.',
       "Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
     ];
@@ -167,13 +169,27 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal: "goal" (one sentence: what they will be able to do) and its photo ("image"), with "Show me step 1" and "I can already: test me" (which goes to the first question). Then it shows one block at a time. When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why, and see the question's "because" beside it). Give choice and predict questions a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
+The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
 
-Write for someone who wants to learn this now. Short, direct sentences, like a coach standing next to them. Start each step with a verb, one action per step. No filler: no "let's", no "in this lesson", no "grab your…", no recap of what was just said. A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}.
+Make a lesson someone can learn from now:
+- One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
+- Write "goal" as one sentence: what they will be able to do.
+- Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
+- Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
+- Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
+- One idea per note, and one action per step, starting with a verb.
+- Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
+- Ask a predict question before the block that shows its answer, not after.
+- Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
+- Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
+- Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
+- Add "again" to choice and predict questions and number and text problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
 
-Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Always add "alt": what the photo shows. A file that does not exist is refused.
+Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
-Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
+Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Add "alt": what the photo shows. A file that does not exist is refused.
+
+Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
 - note: a few short sentences, with an optional photo.
 - diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand. Labels go in the margins.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
@@ -185,15 +201,13 @@ Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cyc
 - quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
 
-The page shows one block at a time (pace "steps", the default; "page" shows them all). So order the blocks as a path: get them doing something early, then the next idea, then something to do with it. Questions and problems the student misses come back at the end, then a recap. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
-
 A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store and the same page.
   async function buildServer() {
     const { html, uri } = await lessonPage();
-    const server = new McpServer({ name: 'learn-mcp', version: '0.4.1' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.5.0' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
