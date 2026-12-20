@@ -69,8 +69,8 @@ const predictFields = { ...choiceFields, q: z.string().describe('A change or sit
 const question = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('choice'), ...choiceFields, again: again(choiceFields) }),
   z.strictObject({ kind: z.literal('predict'), ...predictFields, reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'), again: again(predictFields, 'kind or reveal') }),
-  z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them') }),
-  z.strictObject({ kind: z.literal('label'), q: z.string(), diagram: z.string(), targets: z.array(z.string()).describe('Shape ids whose labels the student must put back; each needs a label on that diagram') }),
+  z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them'), because: z.string().optional().describe('Why this is the order, in a sentence, e.g. what has to happen before what. The page shows it with the answer') }),
+  z.strictObject({ kind: z.literal('label'), q: z.string(), diagram: z.string(), targets: z.array(z.string()).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: z.string().optional().describe('What tells the parts apart, in a sentence. The page shows it with the answer') }),
 ]);
 
 const solution = z.array(z.string()).describe('The worked solution, a line per step, shown after an attempt');
@@ -114,6 +114,7 @@ const block = z.discriminatedUnion('type', [
     view: point.describe('[width, height] of the drawing area, each at most 200; shapes must fit inside'),
     shapes: z.array(shape).describe('Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG'),
     labels: z.array(z.strictObject({ on: z.string().describe('A shape id'), text: z.string(), side: z.enum(SIDES).optional() })).optional(),
+    text: z.string().optional().describe('One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it'),
     sources: sources.optional(),
   }),
   z.strictObject({

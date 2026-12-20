@@ -527,7 +527,8 @@
               "Let the bite handle swing out",
               "Let it roll around your thumb",
               "Catch it in your normal grip"
-            ]
+            ],
+            "because": "The bite handle sits on the edge side, where a real blade can bite you; the safe handle sits on the blunt back. Both handles swing on the pivots."
           },
           {
             "kind": "label",
@@ -537,7 +538,8 @@
               "safe",
               "bite",
               "pivot"
-            ]
+            ],
+            "because": "The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move."
           }
         ],
         "sources": [
