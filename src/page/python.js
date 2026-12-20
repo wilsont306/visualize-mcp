@@ -76,6 +76,34 @@ timed`,
   );
   return state.timed;
 }
+// Ends a run's output. Sends on what waits for a newline, in Python's buffers and in Pyodide's: without it, the last line
+// of print(n, end=' ') shows at the start of the next run instead of this one. Then puts back sys.stdout and sys.stderr
+// if the code replaced them, so the next run prints as usual. A replacement is not flushed: its flush would be the
+// code's own, run here with no time limit.
+function pyFlush(p, state) {
+  try {
+    state.flush ??= p.runPython(
+      `import sys, os
+def flush():
+    for f in (sys.__stdout__, sys.__stderr__):
+        try:
+            f.flush()
+        except Exception:  # closed by the code
+            pass
+    for fd in (1, 2):
+        try:
+            os.fsync(fd)
+        except Exception:
+            pass
+    sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
+flush`,
+      { globals: p.globals.get('dict')(), filename: '<flush>' },
+    );
+    state.flush();
+  } catch {
+    // Python itself has failed: the run already says so.
+  }
+}
 // limit: seconds to stop the code after, on the page (in a worker, the worker is stopped instead).
 async function pyRun(state, base, code, limit = 0) {
   const p = await pyReady(state, base);
@@ -83,19 +111,22 @@ async function pyRun(state, base, code, limit = 0) {
   p.setStdout({ batched: (s) => (out += s + '\n') });
   p.setStderr({ batched: (s) => (out += s + '\n') });
   const globals = p.globals.get('dict')();
+  let end = {};
   try {
     if (!limit) await p.runPythonAsync(code, { globals });
-    else if (pyTimed(p, state)(code, globals, limit)) {
-      // It may have printed all that time, megabytes of it: keep the first lines, so the stop shows just below them.
-      const keep = out.split('\n', 20).join('\n').length + 1;
-      return { out: out.length > keep ? `${out.slice(0, keep)}…\n` : out, error: `Stopped after ${limit} seconds: the code may loop forever.`, timedOut: true };
-    }
-    return { out };
+    else if (pyTimed(p, state)(code, globals, limit)) end = { error: `Stopped after ${limit} seconds: the code may loop forever.`, timedOut: true };
   } catch (err) {
-    return { out, error: pyTidy(err.message) };
+    end = { error: pyTidy(err.message) };
   } finally {
     globals.destroy();
   }
+  pyFlush(p, state);
+  if (end.timedOut) {
+    // It may have printed all that time, megabytes of it: keep the first lines, so the stop shows just below them.
+    const keep = out.split('\n', 20).join('\n').length + 1;
+    if (out.length > keep) out = `${out.slice(0, keep)}…\n`;
+  }
+  return { out, ...end };
 }
 
 // The worker says it is up as soon as it starts, so a worker that cannot start at all (a strict sandbox, say) can be
@@ -103,6 +134,7 @@ async function pyRun(state, base, code, limit = 0) {
 const WORKER = `${pyReady}
 ${pyTidy}
 ${pyTimed}
+${pyFlush}
 ${pyRun}
 const state = {};
 postMessage({ up: true });

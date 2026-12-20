@@ -2,8 +2,9 @@
 //
 // Runs the Python example's code exercises in Chromium with real Python (Pyodide) in a worker: a prediction marked
 // against what the code really prints, a change-it exercise marked against what its solution prints, a loop that never
-// ends stopped after 5 seconds with the page still answering, and a readable error after that. Where no worker can be
-// made, Python runs on the page, and the same 5 seconds stop a loop there, even one that catches the stop. Pyodide is
+// ends stopped after 5 seconds with the page still answering, a readable error after that, and each run showing all it
+// printed and nothing from the run before. Where no worker can be made, Python runs on the page, and the same 5 seconds
+// stop a loop there, even one that catches the stop. Pyodide is
 // fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as
 // a file, or a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
@@ -245,6 +246,20 @@ test('Esc, then Tab or Shift+Tab, leaves the code editor, a note says so while i
   assert.equal(await out().textContent(), 'and with Cmd\n');
 });
 
+test('a run shows all it printed, a last line without its newline too, and leaves nothing behind for the next run', { timeout: 60000 }, async () => {
+  const runIt = async (src) => {
+    await now().locator('.code-edit').fill(src);
+    await now().getByRole('button', { name: 'Run', exact: true }).click();
+    await settled();
+    return out().textContent();
+  };
+  assert.equal(await runIt("for i in range(3):\n    print(i, end=' ')"), '0 1 2 \n');
+  assert.equal(await runIt("print('a', end='')\nprint(x)"), 'a\n\nTraceback (most recent call last):\n  File "<exec>", line 2, in <module>\nNameError: name \'x\' is not defined');
+  // Code that sends print somewhere else does so for its own run only.
+  assert.equal(await runIt('import sys, io\nsys.stdout = io.StringIO()\nprint(6 * 7)'), '(it printed nothing)');
+  assert.equal(await runIt('print(6 * 7)'), '42\n');
+});
+
 test('a quiz hint rules out one more wrong option, with why, before the answer is shown', { timeout: 60000 }, async () => {
   await reach('check');
   const q = now();
@@ -321,6 +336,11 @@ test('where no worker can be made, Python runs on the page, and a loop that neve
     };
     const stopped = 'Stopped after 5 seconds: the code may loop forever.';
     assert.equal(await runIt('import js\nprint(js.globalThis.constructor.name)'), 'Window\n', 'on the page');
+    assert.equal(await runIt("for i in range(3):\n    print(i, end=' ')"), '0 1 2 \n', 'a line without its newline shows');
+    // Python's own sys.stdout comes back after the run, and the code's is not flushed: here, with no time limit, that
+    // would never end.
+    const quiet = 'import sys\nclass Quiet:\n    def write(self, s):\n        return len(s)\n    def flush(self):\n        while True:\n            pass\nsys.stdout = Quiet()\nprint(1)';
+    assert.equal(await runIt(quiet), '(it printed nothing)');
     assert.equal(await runIt('while True:\n    pass'), stopped);
     // A bare except catches the stop too; the stop comes again at the next line or jump.
     assert.equal(await runIt('n = 0\nwhile True:\n    try:\n        n += 1\n        n -= 1\n        n += 1\n    except:\n        pass'), stopped);
