@@ -441,12 +441,13 @@ export function start({ font }) {
   // goes back, so every step's photo, tip, common mistake and why are on the way through. Tapping a step goes straight
   // to it. When the steps name moments of a rig, the 3D model takes the flat diagram's place (the diagram has a card of
   // its own) and each step plays its moment there, from the step before; otherwise the step in play lights its parts on
-  // the diagram.
+  // the diagram. With tries, the walk ends with Try it.
   function stepsBlock(b, c) {
     const n = b.items.length;
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
     const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId));
     const fig = !model && b.diagram ? draw(b.diagram) : null;
+    const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     let shown = 0;
     const seen = new Set();
     const items = b.items.map((s, i) => {
@@ -471,33 +472,127 @@ export function start({ font }) {
     function show(i, { quiet = false } = {}) {
       shown = i;
       seen.add(i);
-      items.forEach((it, k) => {
-        if (k === i) it.open.setAttribute('aria-current', 'step');
-        else it.open.removeAttribute('aria-current');
-        it.extra.hidden = k !== i;
-      });
+      trial?.close();
+      mark(i);
       fig?.highlight(b.items[i].highlight ?? []);
       fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
       const s = b.items[i];
       if (model && s.rig === rigId && typeof s.t === 'number') {
         const before = b.items.slice(0, i).findLast((x) => x.rig === rigId && typeof x.t === 'number');
-        model.go(before?.t ?? s.t, s.t, { animate: !quiet && !matchMedia('(prefers-reduced-motion: reduce)').matches });
+        model.go(before?.t ?? s.t, s.t, { animate: !quiet && !still() });
       }
       count.textContent = `${i + 1} of ${n}`;
       c.secondary(i > 0 ? prev : null, count);
       if (i < n - 1) c.primary('Next', () => show(i + 1));
+      else if (trial) c.primary('Try it', trial.open);
       else c.primary('Continue');
-      c.setOutcome(seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`);
+      c.setOutcome(...outcome());
       if (!quiet) {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
       }
     }
+    // The step in play opens; k = -1 closes them all.
+    function mark(k) {
+      items.forEach((it, j) => {
+        if (j === k) it.open.setAttribute('aria-current', 'step');
+        else it.open.removeAttribute('aria-current');
+        it.extra.hidden = j !== k;
+      });
+    }
+    const outcome = () => trial?.outcome() ?? [seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`];
+
+    // Try it, after the last step: the student does the whole thing a number of times and says how many worked, against
+    // a target. Below it, they pick the step where it went wrong and go over it again; then they can count again.
+    function tryIt() {
+      const { count: times, target, what } = b.tries;
+      const rounds = []; // how many worked, each time they counted
+      let skipped = false;
+      c.step.tries = { count: times, target, rounds }; // for the recap and the tutor
+      const id = `${b.id}-tries`;
+      const field = el('input', { type: 'text', className: 'answer', id, inputMode: 'numeric', autocomplete: 'off' });
+      field.setAttribute('aria-describedby', `${id}-how`);
+      const box = el(
+        'section',
+        { className: 'try-it', hidden: true, ariaLabel: 'Try it' },
+        el('h3', {}, 'Try it'),
+        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if: ', rich(what)) : null, el('p', {}, `Your target: ${target} of ${times}.`)),
+        el('label', { className: 'field-label', htmlFor: id }, 'How many worked?'),
+        el('div', { className: 'answer-row' }, field, el('span', { className: 'unit' }, `of ${times}`)),
+      );
+      const gate = () => {
+        const v = field.value.trim();
+        c.gate(!v ? 'Type how many first' : /^\d+$/.test(v) && Number(v) <= times ? '' : `Type a number from 0 to ${times}`);
+      };
+      field.addEventListener('input', () => !field.readOnly && gate());
+      const again = btn('Count again', 'quiet');
+      const skip = btn('Skip', 'quiet');
+      function open() {
+        mark(-1);
+        box.hidden = false;
+        field.readOnly = false;
+        field.value = '';
+        c.clear();
+        c.secondary(skip);
+        c.primary('Check', check);
+        gate();
+        // The whole move once more, start to finish, before doing it.
+        model?.go(0, model.duration, { animate: !still() });
+        field.focus();
+      }
+      function check() {
+        const worked = Number(field.value.trim());
+        rounds.push(worked);
+        field.readOnly = true;
+        if (worked >= target) c.tell('right', `${worked} of ${times} worked`, `That meets your target of ${target}.`);
+        else {
+          // Where it went wrong: a button per step, which opens that step again.
+          const where = el('div', { className: 'went-wrong' }, ...b.items.map((s, i) => {
+            const pick = btn(String(i + 1), 'outline', { title: s.text });
+            pick.setAttribute('aria-label', `${i + 1}: ${s.text}`);
+            pick.addEventListener('click', () => {
+              tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
+              show(i);
+            });
+            return pick;
+          }));
+          c.tell('notyet', `${worked} of ${times} worked`, `Not yet at your target of ${target}. Where did it go wrong?`, where);
+        }
+        c.secondary(again);
+        c.primary('Continue');
+        c.setOutcome(...outcome());
+        tell({ block: b.id, type: 'tries', worked, of: times, target, counts: [...rounds] });
+      }
+      again.addEventListener('click', open);
+      skip.addEventListener('click', () => {
+        skipped = !rounds.length;
+        close();
+        c.secondary();
+        c.primary('Continue');
+        c.setOutcome(...outcome());
+        tell({ block: b.id, type: 'tries', skipped: true });
+        c.next();
+      });
+      function close() {
+        if (box.hidden) return;
+        box.hidden = true;
+        c.clear();
+      }
+      const counted = () => (rounds.length ? [`${rounds.join(' → ')} of ${times} worked · target ${target}`, rounds.at(-1) >= target ? 'ok' : 'unsure'] : skipped ? [`all ${n} seen · Try it skipped`, 'unsure'] : null);
+      return { node: box, open, close, outcome: counted };
+    }
+    const trial = b.tries ? tryIt() : null;
+
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
     const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.nodes) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
-    c.body.append(el('div', { className: 'steps-body' }, figure, list));
+    c.body.append(el('div', { className: 'steps-body' }, figure, el('div', {}, list, trial?.node)));
     show(0, { quiet: true });
   }
+  // What Try it found, for the recap: each steps block's last count against its target.
+  const triesTally = () =>
+    steps
+      .filter((s) => s.tries?.rounds.length)
+      .map(({ tries: { rounds, count, target } }) => el('span', { className: `got ${rounds.at(-1) >= target ? 'yes' : 'maybe'}` }, icon(rounds.at(-1) >= target ? 'yes' : 'notyet'), el('b', {}, `${rounds.at(-1)}/${count}`), `worked, target ${target}`));
   // A steps card's rig, drawn small; null where it can't be drawn, and then the card keeps its flat diagram. The steps
   // are the lesson: a 3D model that fails here costs only the model.
   function rigHere(rb) {
@@ -1252,6 +1347,7 @@ export function start({ font }) {
               const sureOnes = met.filter((o) => o.sure === 'sure');
               return sureOnes.length ? [el('span', {}, el('b', {}, `${sureOnes.filter((o) => o.right).length}/${sureOnes.length}`), 'right when sure')] : [];
             })(),
+            ...triesTally(),
           ].filter(Boolean),
         );
         c.setOutcome(results() || 'done');
@@ -1694,6 +1790,7 @@ export function start({ font }) {
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
       sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
       luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
+      ...(steps.some((s) => s.tries?.rounds.length) ? { tries: steps.filter((s) => s.tries?.rounds.length).map((s) => `"${s.block.id}": ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked (target ${s.tries.target})`) } : {}),
       // What the page could not show, and why: the tutor can teach it in the chat.
       ...(notShown.length ? { leftOut: notShown } : {}),
     };

@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, press, opened, at, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, press, opened, at, shoot, client, PIXEL } from './harness.js';
 
 useHost();
 
@@ -80,6 +80,104 @@ test('the steps card walks the steps with its one button, and each step shows it
     await press(frame);
     assert.equal(await at(frame), 'step-you-vs-pro', 'Continue on the last step moves on');
     assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /all 4 seen/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The balisong lesson with Try it on its steps, taught by the server (which checks the field strictly).
+async function withTries(tries) {
+  const { args } = balisong();
+  const lesson = structuredClone(args.lesson);
+  lesson.blocks.find((b) => b.type === 'steps').tries = tries;
+  const taught = await client.callTool({ name: 'teach', arguments: { research: args.research, lesson } });
+  assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
+  return { args: { ...args, lesson }, result: taught };
+}
+const band = (frame) => now(frame).locator('.band');
+
+test('Try it: the student counts how many tries worked, against the target, goes over the step that went wrong, and the recap shows it', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    const tries = { count: 10, target: 8, what: 'The handle lands back in your grip, fingers clear.' };
+    const { args, result } = await withTries(tries);
+    const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await walkTo(frame, how.id);
+    // The walk ends with Try it: the last step's button says where it goes.
+    for (let i = 0; i < how.items.length - 1; i++) await press(frame);
+    assert.equal(await label(frame), 'Try it');
+    await press(frame);
+    const box = now(frame).locator('.try-it');
+    assert.ok(await box.isVisible());
+    assert.match(await box.textContent(), /Do it 10 times, start to finish\./);
+    assert.match(await box.textContent(), /It worked if: The handle lands back in your grip, fingers clear\./);
+    assert.match(await box.textContent(), /Your target: 8 of 10/);
+    assert.equal((await items(frame)).some((s) => s.current), false, 'no step in play while trying');
+    // Check stays off until there is a count from 0 to 10, and says why.
+    assert.equal(await label(frame), 'Check');
+    assert.equal(await now(frame).locator('[data-primary]').getAttribute('aria-disabled'), 'true');
+    assert.match(await now(frame).locator('.why-off').textContent(), /Type how many first/);
+    const field = box.getByLabel('How many worked?');
+    await field.fill('12');
+    assert.match(await now(frame).locator('.why-off').textContent(), /Type a number from 0 to 10/);
+    await field.fill('6');
+    await field.press('Enter');
+    // Below the target: not yet, and where did it go wrong?
+    await until(() => band(frame).textContent(), (t) => /^6 of 10 worked/.test(t), 'the count marked');
+    assert.match(await band(frame).textContent(), /Not yet at your target of 8\. Where did it go wrong\?/);
+    assert.equal(await band(frame).locator('.went-wrong button').count(), how.items.length);
+    await until(() => seen.context, (c) => c.some((t) => /"type":"tries","worked":6,"of":10,"target":8/.test(t)), 'the count, for the tutor');
+    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /6 of 10 worked · target 8/);
+    await shoot(tab, frame, 'skill-tries');
+    // Going over step 3: it opens again with its common mistake, and the tutor hears which.
+    await band(frame).locator('.went-wrong button').nth(2).click();
+    assert.equal((await items(frame))[2].current, true);
+    assert.match((await items(frame))[2].extras, /Common mistake/);
+    assert.equal(await box.isVisible(), false);
+    await until(() => seen.context, (c) => c.some((t) => /"type":"tries"[^}]*"wentWrong":3/.test(t)), 'which step went wrong, for the tutor');
+    // On through the last step to Try it again: a fresh count, this time on target.
+    await press(frame);
+    assert.equal(await label(frame), 'Try it');
+    await press(frame);
+    assert.equal(await field.inputValue(), '');
+    await field.fill('8');
+    await press(frame);
+    await until(() => band(frame).textContent(), (t) => /^8 of 10 worked/.test(t), 'the second count marked');
+    assert.match(await band(frame).textContent(), /That meets your target of 8\./);
+    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /6 → 8 of 10 worked · target 8/);
+    assert.equal(await label(frame), 'Continue');
+    await press(frame);
+    assert.equal(await at(frame), 'step-you-vs-pro');
+    // The recap shows the last count against the target, and the tutor has every count.
+    await frame.locator('.chip').last().click();
+    assert.equal(await at(frame), 'step-recap');
+    assert.match(await now(frame).locator('.tally').textContent(), /8\/10\s*worked, target 8/);
+    await until(() => seen.context, (c) => /"tries":\[\\?"\\?"how\\?": 6, then 8 of 10 worked \(target 8\)/.test(c.at(-1) ?? ''), 'every count in the snapshot');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('Try it can be skipped, which moves on', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    const { args, result } = await withTries({ count: 5, target: 4 });
+    const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await walkTo(frame, how.id);
+    await now(frame).locator('.step-list button').last().click();
+    await press(frame);
+    assert.match(await now(frame).locator('.try-it').textContent(), /Do it 5 times, start to finish, and count the ones that worked\./, 'without what, a plain count');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), 'step-you-vs-pro', 'Skip moves on');
+    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /Try it skipped/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

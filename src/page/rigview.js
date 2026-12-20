@@ -149,7 +149,8 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
     }
     draw();
   }
-  const playText = () => (playing ? 'Pause' : !compact ? 'Play' : moment ? 'Play this step' : 'Play the move');
+  // compact: a step's own part of the move, or (for none, or all of it) the whole move.
+  const playText = () => (playing ? 'Pause' : !compact ? 'Play' : moment && (moment[0] > 0 || moment[1] < T) ? 'Play this step' : 'Play the move');
   let last = 0;
   function tick(now) {
     if (!playing) return;
@@ -226,7 +227,7 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
       else show(to, { quiet: true });
       play.querySelector('.label-text').textContent = playText();
     };
-    return { nodes: [stage, el('div', { className: 'actions' }, play, el('label', { className: 'inline' }, 'Speed ', speed))], drawn: true, go };
+    return { nodes: [stage, el('div', { className: 'actions' }, play, el('label', { className: 'inline' }, 'Speed ', speed))], drawn: true, go, duration: T };
   }
   const nodes = [
     stage,
