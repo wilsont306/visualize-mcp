@@ -60,6 +60,17 @@ test('a rig eases between keyframes and carries joints forward', () => {
   assert.deepEqual(partOrder({ parts: [...knife.parts].reverse() }).map((p) => p.id), ['safe', 'blade', 'bite']);
 });
 
+test('at a keyframe a rig shows that keyframe: its caption and number, as Next pose lands there', () => {
+  const rig = { ...knife, keyframes: knife.keyframes.map((k, i) => ({ ...k, caption: `pose ${i + 1}` })) };
+  for (const [i, k] of rig.keyframes.entries()) {
+    const f = poseAt(rig, k.t);
+    assert.equal(f.index, i, `at ${k.t} s`);
+    assert.equal(f.caption, `pose ${i + 1}`, `at ${k.t} s`);
+  }
+  assert.equal(poseAt(rig, 1.5).caption, 'pose 1', 'between two, the caption of the one passed');
+  assert.equal(poseAt(rig, 2).joints.blade, 180);
+});
+
 // A hand whose fingers all bend by `bend` degrees at the middle joint.
 function hand(bend) {
   const p = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0 }));

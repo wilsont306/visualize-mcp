@@ -7,15 +7,15 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const lerp3 = (a = [0, 0, 0], b = [0, 0, 0], k) => [0, 1, 2].map((i) => lerp(a[i], b[i], k));
 
 // The rig's joints (every part with a parent) and their angles at time t, in degrees, with the root's turn and move
-// and the caption of the keyframe last passed. A joint a keyframe leaves out keeps its angle from the keyframe before
-// (or 0 at the start).
+// and the caption of the keyframe last passed (at a keyframe's time, that keyframe). A joint a keyframe leaves out
+// keeps its angle from the keyframe before (or 0 at the start).
 export function poseAt(rig, t) {
   const frames = filled(rig);
   const last = frames.length - 1;
   if (t <= frames[0].t) return { ...frames[0], index: 0 };
   if (t >= frames[last].t) return { ...frames[last], index: last };
   let k = 0;
-  while (frames[k + 1].t < t) k++;
+  while (frames[k + 1].t <= t) k++;
   const [a, b] = [frames[k], frames[k + 1]];
   const f = ease((t - a.t) / (b.t - a.t));
   const joints = {};

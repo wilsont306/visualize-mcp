@@ -54,7 +54,7 @@ export function atTime(url, seconds) {
   }
 }
 
-export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
+export function footageBlock(b, { brief, say, tell, post, openLink, chrome, handheld = false }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
@@ -108,13 +108,15 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
   const pro = side('Pro');
   const ready = (s) => Boolean(s.video?.src) && Number.isFinite(s.video.duration);
 
-  // Your try: filmed with the camera, where the page may use it, or loaded from the device.
-  const PHONE = 'Film your try on your phone, then press Load my clip.';
+  // Your try: filmed with the camera, where the page may use it, or loaded from the device. Where the page may not film,
+  // on a phone or tablet Load my clip can film it, since the device offers its camera there; on a computer, the student
+  // films on their phone.
+  const ELSEWHERE = handheld ? 'Load my clip can film your try: press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
   const tryNote = el('p', { className: 'small-note try-note', ariaLive: 'polite' });
   const film = button('Film my try');
   if (!canFilm()) {
     film.disabled = true;
-    tryNote.textContent = `This chat can’t use your camera. ${PHONE}`;
+    tryNote.textContent = `This chat can’t use your camera. ${ELSEWHERE}`;
   }
   const load = button('Load my clip');
   load.addEventListener('click', () => you.file.click());
@@ -150,7 +152,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       recorder = null;
-      tryNote.textContent = `The camera can’t be used here. ${PHONE}`;
+      tryNote.textContent = `The camera can’t be used here. ${ELSEWHERE}`;
       say(tryNote.textContent);
     }
   });

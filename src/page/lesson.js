@@ -532,13 +532,14 @@ export function start({ font }) {
 
   // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
   // goes back, so every step's photo, tip, common mistake and why are on the way through. Tapping a step goes straight
-  // to it. When the steps name moments of a rig, the 3D model takes the flat diagram's place (the diagram has a card of
-  // its own) and each step plays its moment there, from the step before; otherwise the step in play lights its parts on
-  // the diagram. With tries, the walk ends with Try it.
+  // to it. The step in play lights its parts. When the steps name moments of a rig, the 3D model takes the flat
+  // diagram's place (the diagram has a card of its own), with a key that names its parts, and each step plays its moment
+  // there, from the step before. On a phone the model stays in view under the step bar while the list and Next scroll,
+  // and each step is brought into view under it. With tries, the walk ends with Try it.
   function stepsBlock(b, c) {
     const n = b.items.length;
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
-    const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId));
+    const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId), b.diagram);
     const fig = !model && b.diagram ? draw(b.diagram) : null;
     const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     let shown = 0;
@@ -560,16 +561,19 @@ export function start({ font }) {
     const count = el('span', { className: 'count' });
     prev.addEventListener('click', () => {
       show(shown - 1);
-      if (!prev.isConnected) c.step.cell.querySelector('[data-primary]')?.focus(); // back on the first step, Previous goes
+      // show puts Previous back in its row, which loses the keyboard's place: it goes back to Previous, so Enter goes
+      // back again, or on to Next on the first step, where Previous goes. On a phone the page stays where show put it,
+      // with the step's words under the model.
+      if (prev.isConnected) prev.focus({ preventScroll: true });
+      else c.step.cell.querySelector('[data-primary]')?.focus({ preventScroll: stuck() });
     });
     function show(i, { quiet = false } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
       mark(i);
-      fig?.highlight(b.items[i].highlight ?? []);
-      fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
       const s = b.items[i];
+      light(s.highlight ?? []);
       if (model && s.rig === rigId && typeof s.t === 'number') {
         const before = b.items.slice(0, i).findLast((x) => x.rig === rigId && typeof x.t === 'number');
         model.go(before?.t ?? s.t, s.t, { animate: !quiet && !still() });
@@ -583,7 +587,28 @@ export function start({ font }) {
       if (!quiet) {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
+        if (stuck()) inView(() => reveal(items[i].open));
       }
+    }
+    // The parts a step is about, lit on the model or the diagram; none lights none.
+    function light(ids) {
+      model?.highlight(ids);
+      fig?.highlight(ids);
+      fig?.svg.classList.toggle('dim', ids.length > 0);
+    }
+    // On a phone the model sticks under the step bar (CSS), so the list and Next scroll under it. The step in play, or
+    // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
+    // step comes first.
+    const stuck = () => Boolean(model) && getComputedStyle(figure).position === 'sticky';
+    function reveal(first) {
+      const top = figure.getBoundingClientRect().bottom;
+      const foot = innerHeight - 8;
+      const step = first.getBoundingClientRect();
+      const go = c.step.cell.querySelector('[data-primary]')?.getBoundingClientRect() ?? step;
+      const least = go.bottom - foot; // down at least this far, to see Next
+      const most = step.top - top; // and at most this far, to keep the step's first line
+      const by = least <= most ? Math.min(Math.max(0, least), most) : most;
+      if (Math.abs(by) >= 1) scrollBy(0, by);
     }
     // The step in play opens; k = -1 closes them all.
     function mark(k) {
@@ -623,6 +648,7 @@ export function start({ font }) {
       const skip = btn('Skip', 'quiet');
       function open() {
         mark(-1);
+        light([]);
         box.hidden = false;
         field.readOnly = false;
         field.value = '';
@@ -632,7 +658,8 @@ export function start({ font }) {
         gate();
         // The whole move once more, start to finish, before doing it.
         model?.go(0, model.duration, { animate: !still() });
-        field.focus();
+        field.focus({ preventScroll: stuck() });
+        if (stuck()) inView(() => reveal(box));
       }
       function check() {
         const worked = Number(field.value.trim());
@@ -640,15 +667,15 @@ export function start({ font }) {
         field.readOnly = true;
         if (worked >= target) c.tell('right', `${worked} of ${times} worked`, `That meets your target of ${target}.`);
         else {
-          // Where it went wrong: a button per step, which opens that step again. The buttons go with the band, so the
-          // keyboard goes on from the step picked, in the list.
+          // Where it went wrong: a button per step, in the step's words, which opens that step again. The buttons go
+          // with the band, so the keyboard goes on from the step picked, in the list (on a phone, show brings it into
+          // view under the model).
           const where = el('div', { className: 'went-wrong' }, ...b.items.map((s, i) => {
-            const pick = btn(String(i + 1), 'outline', { title: s.text });
-            pick.setAttribute('aria-label', `${i + 1}: ${s.text}`);
+            const pick = el('button', { type: 'button', className: 'btn outline' }, el('span', { className: 'n' }, `${i + 1}.`), ' ', el('span', {}, rich(s.text)));
             pick.addEventListener('click', () => {
               tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
               show(i);
-              items[i].open.focus();
+              items[i].open.focus({ preventScroll: stuck() });
             });
             return pick;
           }));
@@ -682,8 +709,18 @@ export function start({ font }) {
     const trial = b.tries ? tryIt() : null;
 
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.nodes) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
-    c.body.append(el('div', { className: 'steps-body' }, figure, el('div', {}, list, trial?.node)));
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
+    const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
+    c.body.append(body);
+    // Where the model sticks on a phone, and what scrolls into view under it: the step bar's height and the model's.
+    if (model) {
+      const sizes = new ResizeObserver(() => {
+        body.style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
+        body.style.setProperty('--rig-h', `${figure.offsetHeight}px`);
+      });
+      sizes.observe($('bar'));
+      sizes.observe(figure);
+    }
     show(0, { quiet: true });
   }
   // What Try it found: for the recap, each steps block's last count against its target; for the tutor, every count.
@@ -692,15 +729,26 @@ export function start({ font }) {
   const triesSaid = () => (tried().length ? { tries: tried().map((s) => `"${s.block.id}": ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked (target ${s.tries.target})`) } : {});
   // A steps card's rig, drawn small; null where it can't be drawn, and then the card keeps its flat diagram. The steps
   // are the lesson: a 3D model that fails here costs only the model.
-  function rigHere(rb) {
+  function rigHere(rb, diagramId) {
     if (!rb) return null;
     try {
-      const r = rigBlock(rb, ctx(), { compact: true });
+      const r = rigBlock(rb, ctx(), { compact: true, names: partNames(rb, diagramId) });
       return r.drawn ? r : null;
     } catch (err) {
       console.error(err);
       return null;
     }
+  }
+  // What a rig's parts are called, for its key: the label on the shape of the same id in a diagram, the steps' own
+  // diagram first, without an aside in brackets ("safe handle (on the back of the blade)" is the safe handle).
+  function partNames(rb, diagramId) {
+    const labels = [diagrams.get(diagramId), ...diagrams.values()].flatMap((d) => d?.labels ?? []);
+    const names = {};
+    for (const p of rb.parts) {
+      const text = labels.find((l) => l.on === p.id)?.text;
+      if (text) names[p.id] = text.replace(/\s*\([^)]*\)\s*$/, '') || text;
+    }
+    return names;
   }
 
   function cycleBlock(b, c) {
@@ -1292,8 +1340,14 @@ export function start({ font }) {
         },
       }),
     );
-  const rigView = (b, c) => c.body.append(...rigBlock(b, ctx()).nodes);
-  const footageView = (b, c) => c.body.append(...footageBlock(b, ctx()));
+  const rigView = (b, c) => c.body.append(...rigBlock(b, ctx(), { names: partNames(b) }).nodes);
+  // On a phone or tablet (the host says so, or the screen is touched, not pointed at), Load my clip can film: the device
+  // offers its camera there.
+  const handheld = () => {
+    const h = host?.getHostContext?.() ?? {};
+    return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
+  };
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), handheld: handheld() }));
   // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under its
   // own ids, and the first try there is how the review went.
   const codeView = (b, c, { review = null } = {}) => {

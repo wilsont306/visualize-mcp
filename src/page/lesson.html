@@ -528,12 +528,24 @@ figure { margin: 0; }
 .aside-tip { color: var(--right); }
 .aside-mistake { color: var(--notyet); }
 .aside-why { color: var(--info); }
-/* The steps' 3D model: beside the list where there is room (inline in a chat too), so each step and its moment are seen
-   together; above it on a phone. */
-.steps-rig .rig-stage { height: 240px; }
-.steps-rig .actions { margin-top: 8px; }
+/* The steps' 3D model and its key, with Play this step under them: beside the list where there is room (inline in a
+   chat too), so each step and its moment are seen together. On a phone the model sits above the list and stays in view
+   under the step bar while the list and Next scroll (lesson.js sets --bar-h and --rig-h, the bar's height and the
+   model's); Play this step scrolls with the list. The model is solid in every style, so the steps don't show through
+   it: a see-through card colour (Glass) goes over the page's colour. */
+.steps-body > .rig-acts { margin-top: 0; }
+@media (max-width: 599px) {
+  .steps-body:has(> .steps-rig) { display: block; }
+  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; padding: 6px 0 8px;
+    background: linear-gradient(var(--surface), var(--surface)), var(--bg); border-bottom: 1px solid var(--line); }
+  .steps-rig .rig-stage { height: 160px; }
+  .steps-body > .rig-acts { margin-bottom: 12px; }
+  .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + 8px); }
+}
 @media (min-width: 600px) {
-  .steps-body:has(.steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .steps-body:has(> .steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; row-gap: 8px; align-items: start; }
+  .steps-body > .steps-rig, .steps-body > .rig-acts { grid-column: 1; }
+  .steps-body:has(> .steps-rig) > .steps-walk { grid-column: 2; grid-row: 1 / span 2; }
   .steps-rig .rig-stage { height: 300px; }
 }
 /* Try it: after the last step, do it start to finish and count the tries that worked. */
@@ -541,8 +553,12 @@ figure { margin: 0; }
 .try-it h3 { color: var(--ink); }
 .try-it p { margin: 0 0 4px; }
 .try-it .field-label { margin-top: 10px; }
-.went-wrong { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.cell .went-wrong .btn { min-width: 44px; padding: 0 12px; }
+.try-it .unit { white-space: nowrap; }
+/* Where it went wrong: a button per step, in the step's words, one under another, numbered as in the list. */
+.went-wrong { display: grid; gap: 6px; margin-top: 8px; }
+.cell .went-wrong .btn { display: grid; grid-template-columns: 1.6em 1fr; align-items: baseline; gap: 4px; min-height: 44px; padding: 9px 12px; text-align: left;
+  white-space: normal; line-height: 1.35; font-weight: 500; }
+.went-wrong .n { color: var(--ink-3); font-weight: 600; }
 
 /* Cycle */
 .stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
@@ -699,12 +715,26 @@ figure { margin: 0; }
 .options { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .choice { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 12px; cursor: pointer; }
 
-/* Rig */
+/* Rig: in its own card the caption and Play come above the drawing, so the first screen shows what to look at and
+   what to press; in the chat the drawing is kept short for that. Under it, a key to the parts' colours (a step that
+   lights some parts dims the rest there too), the scrubber, and a pose back or on with the time. */
 .rig-stage { position: relative; height: 360px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #F7F4EC; }
+:root[data-display="inline"] .body > .rig-stage { height: 220px; }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.rig-caption { margin-top: 8px; min-height: 1.4em; font: 20px/1.3 var(--font-ui); }
+.rig-caption { display: grid; margin: 0; font: var(--t-lead)/1.4 var(--font-ui); }
+.rig-caption > * { grid-area: 1 / 1; }
+.rig-caption .sizer { visibility: hidden; }
+.body > .rig-acts { margin: 8px 0 12px; }
+.rig-key { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--t-sm); color: var(--ink-2); max-width: none; }
+.rig-key li { display: inline-flex; align-items: center; gap: 6px; }
+.rig-key .sw { width: 14px; height: 14px; margin: 0; border: 1.5px solid var(--ink); border-radius: 3px; }
+.rig-key .lit { color: var(--ink); font-weight: 600; }
+.rig-key .dim { color: var(--ink-3); }
+.rig-key .dim .sw { opacity: .45; }
+.rig-scrub { margin-top: 6px; }
 .rig-scrub input { width: 100%; }
+.rig-poses-acts { margin-top: 4px; }
 .rig-poses { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
 
 /* Footage: what to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A
