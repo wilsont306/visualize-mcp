@@ -334,7 +334,9 @@ export function codeBlock(b, ctx) {
   const secondaries = () => {
     if (predicting) return c.secondary(revealed ? runBtn : skip, revealed ? reset : null);
     if (b.task === 'run') return c.secondary(over ? runBtn : null, reset);
-    c.secondary(runBtn, reset, !over && hintBtn && !hinted ? hintBtn : null, !over && solBtn && (hinted || misses >= 2) ? solBtn : null, !over ? skip : null);
+    // Run, and one kind of help at a time: Skip before a check, then a hint, then the worked solution.
+    const help = over ? null : solBtn && (hinted || misses >= 2) ? solBtn : misses && hintBtn && !hinted ? hintBtn : skip;
+    c.secondary(runBtn, help, reset);
   };
   const finish = (label = 'Continue') => {
     over = true;
@@ -370,7 +372,7 @@ export function codeBlock(b, ctx) {
       python.replaceChildren(el('mark', { className: 'ok' }, python.textContent));
       c.tell('right', 'Correct', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
     } else {
-      c.tell('wrong', 'Wrong', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
+      c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
     }
     revealed = true;
     guess.readOnly = true;
@@ -404,7 +406,7 @@ export function codeBlock(b, ctx) {
       misses += 1;
       c.tell(
         'wrong',
-        'Wrong',
+        'Not quite',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
         mine.error ? null : el('pre', { className: 'code-show' }, target.out || '(nothing)'),
         misses === 1 ? (hintBtn ? 'Try once more, or take a hint.' : 'Try once more.') : solBtn ? 'The worked solution is there when you want it.' : null,

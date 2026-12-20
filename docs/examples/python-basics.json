@@ -609,14 +609,17 @@
             "options": [
               "4",
               "5",
-              "6"
+              "6",
+              "9"
             ],
             "answer": 1,
             "why": [
               "4 would be the count if the start were left out too; only the end, 9, is left out.",
               null,
-              "6 counts both ends, but range never includes its end point."
-            ]
+              "6 counts both ends, but range never includes its end point.",
+              "9 is where the range stops; len() counts the numbers in it, not its end."
+            ],
+            "because": "range(4, 9) gives 4, 5, 6, 7 and 8: it stops before 9, so there are 9 − 4 = 5 numbers."
           },
           {
             "kind": "predict",

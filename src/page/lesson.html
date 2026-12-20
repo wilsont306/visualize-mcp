@@ -163,7 +163,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .chip .ic { width: 15px; height: 15px; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 .chip.ok { border-color: color-mix(in srgb, var(--right) 55%, transparent); color: var(--right); background: var(--right-soft); }
-.chip.miss { border-color: color-mix(in srgb, var(--notyet) 60%, transparent); color: var(--notyet); background: var(--notyet-soft); }
+.chip.miss { border-color: color-mix(in srgb, var(--wrong) 60%, transparent); color: var(--wrong); background: var(--wrong-soft); }
+.chip.unsure { border-color: color-mix(in srgb, var(--notyet) 60%, transparent); color: var(--notyet); background: var(--notyet-soft); }
 .chip[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .nav-btn { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--ink-2);
   display: inline-grid; place-items: center; cursor: pointer; }
@@ -177,6 +178,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .sw.chat { background: linear-gradient(135deg, var(--surface) 50%, var(--ink-3) 50%); } .sw.yellow { background: #FFF2C2; } .sw.cream { background: #FBFAF6; } .sw.white { background: #FFFFFF; } .sw.blue { background: #E6EEFF; }
 [data-theme="dark"] .paper-row { display: none; }
 .settings fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#style-pick { width: auto; min-height: 36px; padding: 0 10px; font: 500 var(--t-sm) var(--font-ui); color: var(--ink); border-radius: 8px; }
+.style-row .small-note { flex-basis: 100%; margin: 2px 0 0 70px; }
 .settings legend { float: left; width: 64px; font: 600 var(--t-sm)/34px var(--font-ui); color: var(--ink-2); }
 .seg { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line-strong);
   font: 500 var(--t-sm)/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }
@@ -233,7 +236,8 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .step.bot .trail-line, .step.solo .trail-line { border-radius: 0 0 10px 10px; }
 .mk { display: grid; place-items: center; color: var(--ink-3); }
 .mk.ok { color: var(--right); }
-.mk.miss { color: var(--notyet); }
+.mk.miss { color: var(--wrong); }
+.mk.unsure { color: var(--notyet); }
 .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic .fill, .ic.dot { fill: currentColor; stroke: none; }
 .chev { width: 16px; height: 16px; color: var(--ink-3); transition: transform var(--dur) var(--ease); }
@@ -247,7 +251,8 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .marks { display: inline-flex; gap: 1px; vertical-align: -2px; margin-right: 6px; }
 .marks i { display: grid; place-items: center; width: 13px; color: var(--ink-3); }
 .marks .ic { width: 12px; height: 12px; stroke-width: 2.2; }
-.marks .miss { color: var(--notyet); }
+.marks .miss { color: var(--wrong); }
+.marks .unsure { color: var(--notyet); }
 
 /* ---- The open cell: the one place you act ----------------------------------------------------------------------- */
 
@@ -261,7 +266,8 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .subprog { display: inline-flex; gap: 5px; align-items: center; margin-left: 2px; }
 .subprog i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
 .subprog i.r { background: var(--right); border-color: var(--right); }
-.subprog i.m { background: var(--notyet); border-color: var(--notyet); }
+.subprog i.m { background: var(--wrong); border-color: var(--wrong); }
+.subprog i.u { background: var(--notyet); border-color: var(--notyet); }
 .subprog i.n { background: var(--accent); border-color: var(--accent); }
 .ask { margin-left: auto; position: relative; font: 600 var(--t-sm)/1 var(--font-ui); color: var(--info); background: var(--surface);
   border: 1px solid var(--line-strong); border-radius: 999px; height: 34px; padding: 0 13px 0 10px;
@@ -482,30 +488,32 @@ figure { margin: 0; }
 
 /* Code: always in a typewriter face, never the hand. */
 .code-edit, .code-show, .code-out { font: 15px/1.7 var(--font-mono); }
-.code-edit { display: block; width: 100%; min-height: 0; padding: 10px 14px; background: var(--sunk); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+/* The code itself sits on a dark surface in every style and mode, as in most coding products. */
+:root { --code-bg: #14171E; --code-ink: #E7EAF0; --code-dim: #9AA3B2; --code-line: #2C3240; --code-edge: #5B6B8C; --code-note: #8AB4FF; --code-err: #FFB4B4; --code-err-bg: #4A2020; --code-differs: #F0B95C; }
+.code-edit { display: block; width: 100%; min-height: 0; padding: 10px 14px; background: var(--code-bg); color: var(--code-ink); caret-color: var(--code-ink); border: 1px solid var(--code-line); border-radius: 8px;
   white-space: pre; overflow-x: auto; tab-size: 4; resize: vertical; }
-.code-edit:not([readonly]) { background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--accent); }
+.code-edit:not([readonly]) { background: var(--code-bg); border: 1.5px solid var(--code-edge); color: var(--code-ink); }
 .code-guess { font: 16px/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
-.code-out, .code-show { white-space: pre-wrap; padding: 8px 12px; margin: 10px 0 0; background: var(--sunk); border-left: 3px solid var(--line-strong); border-radius: 0 6px 6px 0; }
-.code-out::before { content: 'Output'; display: block; font: 600 var(--t-xs) var(--font-ui); color: var(--ink-3); letter-spacing: .04em; }
-.code-out.has-error { border-left-color: var(--notyet); }
+.code-out, .code-show { white-space: pre-wrap; padding: 8px 12px; margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); border-left: 3px solid var(--code-edge); border-radius: 0 6px 6px 0; }
+.code-out::before { content: 'Output'; display: block; font: 600 var(--t-xs) var(--font-ui); color: var(--code-dim); letter-spacing: .04em; }
+.code-out.has-error { border-left-color: var(--code-err); }
 /* Code with its line numbers: one bordered box, so the numbers line up with the rows. Tap a number to read about it. */
-.code-wrap { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); overflow: hidden; }
-.code-wrap.edit { border: 1.5px solid var(--line-strong); background: var(--surface); }
+.code-wrap { display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.code-wrap.edit { border: 1.5px solid var(--code-edge); background: var(--code-bg); }
 .code-wrap .code-edit, .code-wrap .code-alt { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; margin: 0; }
 .code-wrap .code-edit:focus-visible, .code-wrap .code-alt:focus-visible { outline: none; }
 .code-wrap:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.code-alt { font: 15px/1.7 var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--ink); }
-.code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); overflow: hidden; }
+.code-alt { font: 15px/1.7 var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+.code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--code-line); overflow: hidden; }
 .code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: calc(15px * 1.7); min-width: 34px; padding: 0 8px 0 6px;
-  font: 12.5px/calc(15px * 1.7) var(--font-mono); text-align: right; color: var(--ink-3); cursor: pointer; }
-.code-gutter .ln:hover { background: var(--accent-soft); color: var(--accent); }
+  font: 12.5px/calc(15px * 1.7) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
+.code-gutter .ln:hover { background: rgba(138, 180, 255, 0.16); color: var(--code-note); }
 .code-gutter .ln:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.code-gutter .ln.noted { color: var(--accent); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 3px; }
-.code-gutter .ln.differs { color: var(--notyet); font-weight: 800; }
+.code-gutter .ln.noted { color: var(--code-note); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 3px; }
+.code-gutter .ln.differs { color: var(--code-differs); font-weight: 800; }
 .code-gutter .ln.differs::before { content: '≠ '; }
-.code-gutter .ln.err { background: var(--notyet-soft); color: var(--notyet); font-weight: 800; }
-.code-gutter .ln.on { background: var(--accent); color: var(--accent-ink); }
+.code-gutter .ln.err { background: var(--code-err-bg); color: var(--code-err); font-weight: 800; }
+.code-gutter .ln.on { background: var(--code-note); color: #0B1220; }
 .line-card, .err-card { margin: 8px 0 0; padding: 10px 14px; border-radius: 10px; display: grid; gap: 6px; font-size: var(--t-body); }
 .line-card { background: var(--accent-soft); }
 .err-card { background: var(--notyet-soft); }
@@ -579,6 +587,13 @@ progress { width: 100%; margin-top: 8px; }
 
 /* Review and recap */
 .tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 0 0 10px; max-width: none; }
+.tally .got { display: inline-flex; align-items: center; gap: 5px; }
+.tally .got .ic { width: 20px; height: 20px; }
+.tally .got.yes { color: var(--right); } .tally .got.no { color: var(--wrong); } .tally .got.maybe { color: var(--notyet); }
+.recap-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 0; }
+.recap-acts .btn.quiet { margin-left: -4px; }
+.opt.out { opacity: .5; text-decoration: line-through; }
+.opt.out .tag { text-decoration: none; }
 .tally b { font: 700 24px/1 var(--font-ui); color: var(--ink); margin-right: 4px; vertical-align: -2px; }
 .prompt { font: 600 calc(18px * var(--k) * var(--kf))/1.4 var(--font-ui); margin: 14px 0 0; }
 .prompt code { font-size: .7em; }
@@ -708,6 +723,139 @@ progress { width: 100%; margin-top: 8px; }
 :where([data-style="playful"]) .ask { border-radius: 12px; border-width: 2px; }
 :where([data-style="playful"]) .photo img { border-radius: 14px; }
 :where([data-style="playful"]) h1, :where([data-style="playful"]) h2, :where([data-style="playful"]) .goal-text { font-weight: 800; }
+/* Native: the page inside the chat, in Claude's own look (Claude's MCP Apps guidelines: the host's colours and font for
+ * everything structural, the brand only on the main button, corners of 4 to 12 px, thin borders, no shadows). The
+ * chosen style shows in fullscreen. */
+:root[data-style="native"] { --lift: none; --go-shadow: none;
+  --accent: var(--color-text-primary, #1F1E1D); --accent-ink: var(--color-background-primary, #FFFFFF); --accent-soft: var(--color-background-secondary, #F0EEE6);
+  --line: var(--color-border-tertiary, rgba(31, 30, 29, 0.15)); --line-strong: var(--color-border-primary, rgba(31, 30, 29, 0.45)); --focus: var(--color-ring-primary, #2453D3); }
+:root[data-style="native"][data-theme="dark"] {
+  --accent: var(--color-text-primary, #F5F4EE); --accent-ink: var(--color-background-primary, #1F1E1D); --accent-soft: var(--color-background-secondary, #2B2A27);
+  --line: var(--color-border-tertiary, rgba(245, 244, 238, 0.15)); --line-strong: var(--color-border-primary, rgba(245, 244, 238, 0.45)); }
+:where([data-style="native"]) .cell { border: 1px solid var(--line); border-radius: 12px; }
+:where([data-style="native"]) #bar, :where([data-style="native"]) .settings { border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
+:where([data-style="native"]) .btn-go { border-radius: 8px !important; }
+:where([data-style="native"]) .opt { border-radius: 10px; }
+:where([data-style="native"]) .ask, :where([data-style="native"]) .btn-sure, :where([data-style="native"]) .seg { border-radius: 8px; }
+:where([data-style="native"]) .photo img { border-radius: 10px; }
+
+/* The fullscreen styles from docs/design/styles/, each scoped to its name. They bring their own light or dark colours
+ * (lesson.js sets the mode to match). */
+/* Pop: loud and confident. Bright yellow page, thick black outlines with hard shadows, pink buttons, a cyan bar. */
+:root[data-style="pop"] { --bg: #FFE45C; --surface: #FFFFFF; --sunk: #FFF6CC; --ink: #111111; --ink-2: #222222; --ink-3: #3D3D3D; --line: #111111; --line-strong: #111111; --accent: #FF4FA3; --accent-ink: #111111; --accent-soft: #FFE0F0; --focus: #1D4ED8; --right: #0B6E35; --right-soft: #C8F7D8; --wrong: #B0111A; --wrong-soft: #FFD6D3; --notyet: #7A4F00; --notyet-soft: #FFEFB3; --lift: 5px 5px 0 #111111; }
+:root[data-style="pop"] body { background: #FFE45C !important; }
+:where([data-style="pop"]) .cell { border: 3px solid #111; border-radius: 14px; }
+:where([data-style="pop"]) #bar { border: 3px solid #111; background: #7CE0FF; box-shadow: 4px 4px 0 #111; border-radius: 14px; }
+:where([data-style="pop"]) .btn-go { border: 3px solid #111 !important; box-shadow: 3px 3px 0 #111; border-radius: 12px !important; font-weight: 800; }
+:where([data-style="pop"]) .opt, :where([data-style="pop"]) .btn-sure { border: 3px solid #111; border-radius: 12px; }
+:where([data-style="pop"]) .chip { border: 2.5px solid #111; color: #111; }
+:where([data-style="pop"]) h1, :where([data-style="pop"]) h2, :where([data-style="pop"]) .goal-text { font-weight: 900; }
+:where([data-style="pop"]) .photo img { border: 3px solid #111; border-radius: 12px; }
+:where([data-style="pop"]) .kind.try { color: #A3125E; }
+
+/* Glass: frosted cards floating over a soft lilac-to-peach wash. */
+:root[data-style="glass"] { --surface: rgba(255, 255, 255, 0.66); --sunk: rgba(255, 255, 255, 0.5); --ink: #1C1B33; --ink-2: #3A3858; --ink-3: #565473; --line: rgba(80, 80, 160, 0.18); --line-strong: #6E6C99; --accent: #4B4BD8; --accent-ink: #FFFFFF; --accent-soft: rgba(75, 75, 216, 0.12); --lift: 0 10px 34px rgba(60, 60, 130, 0.16); }
+:root[data-style="glass"] body { background: linear-gradient(135deg, #C9D6FF 0%, #E4E1FF 45%, #FFE1EC 100%) fixed !important; }
+:where([data-style="glass"]) .cell, :where([data-style="glass"]) #bar, :where([data-style="glass"]) .settings { background: rgba(255, 255, 255, 0.62); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 24px; }
+:where([data-style="glass"]) .btn-go { border-radius: 999px !important; }
+:where([data-style="glass"]) .opt { background: rgba(255, 255, 255, 0.72); border-radius: 16px; }
+:where([data-style="glass"]) .ask, :where([data-style="glass"]) .seg, :where([data-style="glass"]) .btn-sure { border-radius: 999px; }
+:where([data-style="glass"]) .photo img { border-radius: 18px; }
+
+/* Terminal: a dark screen, green type, everything in monospace. Made for code lessons. */
+:root[data-style="terminal"] { color-scheme: dark; --bg: #0B0F0C; --surface: #0F1511; --sunk: #08100B; --ink: #C8F7C5; --ink-2: #A3DCA4; --ink-3: #86BE89; --line: #1F3A26; --line-strong: #3E7250; --accent: #39FF88; --accent-ink: #04130A; --accent-soft: #10301C; --focus: #39FF88; --right: #39FF88; --right-soft: #0F2C18; --wrong: #FF7070; --wrong-soft: #351414; --notyet: #FFD166; --notyet-soft: #30260E; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; --font-ui: "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root[data-style="terminal"] body { background: #0B0F0C !important; }
+:where([data-style="terminal"]) .cell, :where([data-style="terminal"]) #bar, :where([data-style="terminal"]) .settings { border: 1px solid #1F3A26; border-radius: 4px; }
+:where([data-style="terminal"]) .btn-go, :where([data-style="terminal"]) .opt, :where([data-style="terminal"]) .ask, :where([data-style="terminal"]) .btn-sure, :where([data-style="terminal"]) .chip, :where([data-style="terminal"]) .seg { border-radius: 4px !important; }
+:where([data-style="terminal"]) h1::before { content: '> '; color: #39FF88; }
+:where([data-style="terminal"]) .kind { color: #39FF88; }
+
+/* Editorial: like a good magazine. Serif type, white space, thin black rules, one red accent. */
+:root[data-style="editorial"] { --bg: #FFFFFF; --surface: #FFFFFF; --sunk: #F6F4F0; --ink: #111111; --ink-2: #333333; --ink-3: #555555; --line: #DDDDDD; --line-strong: #111111; --accent: #C81E1E; --accent-ink: #FFFFFF; --accent-soft: #FBE9E8; --lift: none; --font-ui: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif; }
+:root[data-style="editorial"] body { background: #FFFFFF !important; }
+:where([data-style="editorial"]) .cell { border: 0; border-top: 3px solid #111; border-radius: 0; }
+:where([data-style="editorial"]) #bar { border: 0; border-bottom: 1px solid #111; border-radius: 0; box-shadow: none; background: #FFFFFF; }
+:where([data-style="editorial"]) .kind { letter-spacing: 0.18em; color: #C81E1E; }
+:where([data-style="editorial"]) h1 { font-size: 34px; letter-spacing: -0.01em; }
+:where([data-style="editorial"]) .btn-go { border-radius: 0 !important; text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+:where([data-style="editorial"]) .opt { border-radius: 0; border-width: 0 0 1px; }
+:where([data-style="editorial"]) .ask, :where([data-style="editorial"]) .btn-sure, :where([data-style="editorial"]) .chip { border-radius: 0; }
+
+/* Pastel: soft and friendly, like an aesthetic study page. Lavender, mint and peach, very round. */
+:root[data-style="pastel"] { --bg: #F6F0FF; --surface: #FFFFFF; --sunk: #F7F3FF; --ink: #2D2540; --ink-2: #4A4060; --ink-3: #62577A; --line: #E7DDF7; --line-strong: #9187AE; --accent: #7C5CE0; --accent-ink: #FFFFFF; --accent-soft: #EEE7FF; --right: #1C7F53; --right-soft: #DDF7EA; --wrong: #B23452; --wrong-soft: #FFE4EA; --notyet: #8F5400; --notyet-soft: #FFF0D9; --lift: 0 6px 20px rgba(124, 92, 224, 0.12); }
+:root[data-style="pastel"] body { background: radial-gradient(#E6DAFF 1.2px, transparent 1.4px) 0 0 / 22px 22px, #F6F0FF !important; }
+:where([data-style="pastel"]) .cell { border: 0; border-radius: 28px; }
+:where([data-style="pastel"]) #bar { border: 0; border-radius: 999px; }
+:where([data-style="pastel"]) .btn-go { border-radius: 999px !important; }
+:where([data-style="pastel"]) .opt { border-radius: 20px; }
+:where([data-style="pastel"]) .ask, :where([data-style="pastel"]) .btn-sure, :where([data-style="pastel"]) .seg { border-radius: 999px; }
+:where([data-style="pastel"]) .chip { border-color: #D8CCF2; }
+:where([data-style="pastel"]) .photo img { border-radius: 22px; }
+
+/* Sport: high energy. Charcoal, a bright orange stripe, bold italic capitals. */
+:root[data-style="sport"] { color-scheme: dark; --bg: #16181C; --surface: #1F2228; --sunk: #15171B; --ink: #F5F5F5; --ink-2: #D0D3D8; --ink-3: #A9AEB6; --line: #2E323A; --line-strong: #5F6570; --accent: #FF6A13; --accent-ink: #111111; --accent-soft: #3A2414; --focus: #FF6A13; --right: #3DDC84; --right-soft: #15301F; --wrong: #FF6161; --wrong-soft: #3A1717; --notyet: #FFC24B; --notyet-soft: #3A2E12; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; }
+:root[data-style="sport"] body { background: #16181C !important; }
+:where([data-style="sport"]) h1, :where([data-style="sport"]) h2, :where([data-style="sport"]) .goal-text { font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: -0.01em; }
+:where([data-style="sport"]) .cell { border: 0; border-left: 6px solid #FF6A13; border-radius: 6px; }
+:where([data-style="sport"]) #bar { border: 0; border-radius: 6px; }
+:where([data-style="sport"]) .btn-go { border-radius: 6px !important; text-transform: uppercase; font-weight: 900; font-style: italic; }
+:where([data-style="sport"]) .opt, :where([data-style="sport"]) .btn-sure, :where([data-style="sport"]) .ask { border-radius: 6px; }
+
+/* Comic: bright and bouncy, for younger learners. Sky blue page, white cards with thick round outlines, yellow buttons. */
+:root[data-style="comic"] { --bg: #3DA5FF; --surface: #FFFFFF; --sunk: #F1F8FF; --ink: #1A1A2E; --ink-2: #2B2B44; --ink-3: #45455E; --line: #1A1A2E; --line-strong: #1A1A2E; --accent: #FFD400; --accent-ink: #1A1A2E; --accent-soft: #FFF4B3; --focus: #1A1A2E; --lift: 0 6px 0 #1A1A2E; --t-body: 19px; }
+:root[data-style="comic"] body { background: #3DA5FF !important; }
+:where([data-style="comic"]) h1 { color: #FFFFFF; text-shadow: 2px 2px 0 #1A1A2E; font-weight: 900; }
+:where([data-style="comic"]) .cell { border: 4px solid #1A1A2E; border-radius: 26px; }
+:where([data-style="comic"]) #bar { border: 4px solid #1A1A2E; border-radius: 22px; }
+:where([data-style="comic"]) .btn-go { border: 3px solid #1A1A2E !important; border-radius: 999px !important; font-weight: 900; }
+:where([data-style="comic"]) .opt { border: 3px solid #1A1A2E; border-radius: 18px; font-weight: 700; }
+:where([data-style="comic"]) .btn-sure, :where([data-style="comic"]) .ask { border: 3px solid #1A1A2E; border-radius: 999px; }
+:where([data-style="comic"]) .chip { border: 3px solid #1A1A2E; color: #1A1A2E; }
+:where([data-style="comic"]) .photo img { border: 4px solid #1A1A2E; border-radius: 18px; }
+:where([data-style="comic"]) .kind.try { color: var(--ink-2); }
+
+/* Swiss: strict and minimal. Black on white, square corners, big tight type, one red dot. */
+:root[data-style="swiss"] { --bg: #FFFFFF; --surface: #FFFFFF; --sunk: #F2F2F2; --ink: #000000; --ink-2: #1F1F1F; --ink-3: #4D4D4D; --line: #000000; --line-strong: #000000; --accent: #000000; --accent-ink: #FFFFFF; --accent-soft: #EFEFEF; --lift: none; --font-ui: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; }
+:root[data-style="swiss"] body { background: #FFFFFF !important; }
+:where([data-style="swiss"]) .cell { border: 0; border-top: 1px solid #000; border-radius: 0; }
+:where([data-style="swiss"]) #bar { border: 1px solid #000; border-radius: 0; box-shadow: none; }
+:where([data-style="swiss"]) .chip, :where([data-style="swiss"]) .opt, :where([data-style="swiss"]) .btn-go, :where([data-style="swiss"]) .ask, :where([data-style="swiss"]) .btn-sure, :where([data-style="swiss"]) .seg { border-radius: 0 !important; }
+:where([data-style="swiss"]) .opt { border: 1px solid #000; }
+:where([data-style="swiss"]) h1 { font-size: 40px; letter-spacing: -0.03em; line-height: 1; font-weight: 700; }
+:where([data-style="swiss"]) .kind::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: #E30613; }
+
+/* Sage: calm and natural. Sage green, warm beige, gentle round cards. */
+:root[data-style="sage"] { --bg: #EEF1EA; --surface: #FBFBF7; --sunk: #F1F3EC; --ink: #1F2A22; --ink-2: #3D4A40; --ink-3: #56635A; --line: #D9DFD3; --line-strong: #7B877C; --accent: #3F6E4F; --accent-ink: #FFFFFF; --accent-soft: #E2ECE2; --focus: #3F6E4F; --lift: 0 2px 12px rgba(40, 60, 45, 0.08); }
+:root[data-style="sage"] body { background: #EEF1EA !important; }
+:where([data-style="sage"]) .cell { border: 1px solid #D9DFD3; border-radius: 18px; }
+:where([data-style="sage"]) #bar { border: 1px solid #D9DFD3; border-radius: 16px; }
+:where([data-style="sage"]) .btn-go { border-radius: 12px !important; }
+:where([data-style="sage"]) .opt { border-radius: 14px; }
+:where([data-style="sage"]) .photo img { border-radius: 14px; }
+
+/* Retro: a 1990s desktop. Teal screen, grey bevelled windows with blue title bars, square buttons. */
+:root[data-style="retro"] { --bg: #008080; --surface: #C0C0C0; --sunk: #FFFFFF; --ink: #000000; --ink-2: #000000; --ink-3: #1F1F1F; --line: #808080; --line-strong: #000000; --accent: #000080; --accent-ink: #FFFFFF; --accent-soft: #D6D6EE; --focus: #000080; --right: #006400; --right-soft: #D8F0D8; --wrong: #A00000; --wrong-soft: #F4D6D6; --notyet: #6B4A00; --notyet-soft: #F3E6C0; --lift: none; --font-ui: Tahoma, Verdana, "DejaVu Sans", sans-serif; }
+:root[data-style="retro"] body { background: #008080 !important; }
+:where([data-style="retro"]) h1 { color: #FFFFFF; }
+:where([data-style="retro"]) .cell, :where([data-style="retro"]) #bar { border: 2px solid; border-color: #FFFFFF #000000 #000000 #FFFFFF; border-radius: 0; box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #DFDFDF; }
+:where([data-style="retro"]) .cell-h { background: linear-gradient(90deg, #000080, #1084D0); margin: -12px calc(-1 * var(--px)) 10px; padding: 4px var(--px); }
+:where([data-style="retro"]) .cell-h .kind, :where([data-style="retro"]) .cell-h .kind .sub { color: #FFFFFF; }
+:where([data-style="retro"]) .btn-go, :where([data-style="retro"]) .btn-sure, :where([data-style="retro"]) .ask, :where([data-style="retro"]) .opt, :where([data-style="retro"]) .chip { border-radius: 0 !important; border: 2px solid !important; border-color: #FFFFFF #000000 #000000 #FFFFFF !important; box-shadow: inset -1px -1px 0 #808080; }
+:where([data-style="retro"]) .btn-go { background: #C0C0C0 !important; color: #000000 !important; }
+:where([data-style="retro"]) .opt { background: #FFFFFF; }
+
+/* Blueprint: a technical drawing. Deep blue with a fine white grid, dashed outlines, cyan accents. */
+:root[data-style="blueprint"] { color-scheme: dark; --bg: #0D3B66; --surface: #0F4677; --sunk: #0B3358; --ink: #EAF4FF; --ink-2: #C7DDF5; --ink-3: #A9C6E6; --line: #5D8BBF; --line-strong: #A9C6E6; --accent: #7FDBFF; --accent-ink: #06233F; --accent-soft: #145189; --focus: #7FDBFF; --right: #7CF5B0; --right-soft: #134A3A; --wrong: #FF9F9F; --wrong-soft: #4A2232; --notyet: #FFD98A; --notyet-soft: #4A3F22; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; }
+:root[data-style="blueprint"] body { background-color: #0D3B66 !important; background-image: linear-gradient(rgba(255,255,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.09) 1px, transparent 1px) !important; background-size: 20px 20px !important; }
+:where([data-style="blueprint"]) .cell, :where([data-style="blueprint"]) #bar { border: 1.5px dashed #A9C6E6; border-radius: 2px; }
+:where([data-style="blueprint"]) .btn-go, :where([data-style="blueprint"]) .opt, :where([data-style="blueprint"]) .btn-sure, :where([data-style="blueprint"]) .ask, :where([data-style="blueprint"]) .chip { border-radius: 2px !important; }
+
+/* Chalkboard: a classroom board. Deep green, chalk-white type, soft chalk outlines. */
+:root[data-style="chalkboard"] { color-scheme: dark; --bg: #1E3B2F; --surface: #24473A; --sunk: #1B3529; --ink: #F2F2EA; --ink-2: #DADDD0; --ink-3: #BCC2B2; --line: #4D6B5D; --line-strong: #C9CFBF; --accent: #F2F2EA; --accent-ink: #1E3B2F; --accent-soft: #2F5546; --focus: #FFE08A; --right: #A6F0A0; --right-soft: #2B4E35; --wrong: #FFB4A2; --wrong-soft: #4F332E; --notyet: #FFE08A; --notyet-soft: #4A4630; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; }
+:root[data-style="chalkboard"] body { background: #1E3B2F !important; box-shadow: inset 0 0 0 10px #6B4A2B; }
+:where([data-style="chalkboard"]) .cell, :where([data-style="chalkboard"]) #bar { border: 2px solid rgba(242, 242, 234, 0.55); border-radius: 6px; }
+:where([data-style="chalkboard"]) .btn-go { border-radius: 6px !important; }
+
 @media print {
   .nb::before, .ask, .acts, .tutor, .fold { display: none !important; }
   .step[data-state] { display: grid !important; }
@@ -738,11 +886,22 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="view" value="steps" checked>One step at a time</label>
       <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
     </fieldset>
-    <fieldset><legend>Style</legend>
-      <label class="seg"><input type="radio" name="style" value="bold" checked>Bold</label>
-      <label class="seg"><input type="radio" name="style" value="soft">Soft</label>
-      <label class="seg"><input type="radio" name="style" value="playful">Playful</label>
-      <label class="seg"><input type="radio" name="style" value="clean">Clean</label>
+    <fieldset class="style-row"><legend>Style</legend>
+      <select id="style-pick" name="style" aria-describedby="style-note">
+        <optgroup label="Calm">
+          <option value="playful">Playful</option><option value="soft">Soft</option><option value="clean">Clean</option><option value="sage">Sage</option><option value="glass">Glass</option>
+        </optgroup>
+        <optgroup label="Sharp">
+          <option value="bold">Bold</option><option value="swiss">Swiss</option><option value="editorial">Editorial</option>
+        </optgroup>
+        <optgroup label="Bright">
+          <option value="pop">Pop</option><option value="pastel">Pastel</option><option value="comic">Comic</option><option value="retro">Retro</option>
+        </optgroup>
+        <optgroup label="Dark">
+          <option value="terminal">Terminal</option><option value="sport">Sport</option><option value="blueprint">Blueprint</option><option value="chalkboard">Chalkboard</option>
+        </optgroup>
+      </select>
+      <span class="small-note" id="style-note">In the chat, lessons use Claude's own look. Your style shows in fullscreen.</span>
     </fieldset>
     <fieldset><legend>Mode</legend>
       <label class="seg"><input type="radio" name="look" value="auto" checked>Match the chat</label>

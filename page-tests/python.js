@@ -142,7 +142,7 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   await primary().click();
   await band().waitFor();
   const text = await band().textContent();
-  assert.match(text, /^Wrong/);
+  assert.match(text, /^Not quite/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
   assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said/);
@@ -154,7 +154,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Wrong.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
+  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
@@ -184,6 +184,19 @@ test('a loop that never ends is stopped after 5 seconds without freezing the pag
   // The error in plain words, with its line marked.
   assert.match(await now().locator('.err-card').textContent(), /What went wrong on line 2.*past the end of the list/s);
   assert.equal(await now().locator('.code-gutter .ln.err').textContent(), '2');
+});
+
+test('a quiz hint rules out one more wrong option, with why, before the answer is shown', { timeout: 60000 }, async () => {
+  await reach('check');
+  const q = now();
+  await q.locator('.opt').nth(0).click(); // 4: not quite
+  await q.getByRole('button', { name: 'Think so' }).click();
+  assert.match(await band().textContent(), /^Not quite/);
+  await q.getByRole('button', { name: 'Need a hint?' }).click();
+  assert.equal(await q.locator('.opt.out').count(), 1, 'one more wrong option ruled out');
+  assert.match(await band().textContent(), /^Hint\s*It isn't [A-D] either:/);
+  assert.equal(await q.locator('.opt.out input').isDisabled(), true);
+  assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
 });
 
 test('nothing went wrong on the page', () => {

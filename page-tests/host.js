@@ -336,16 +336,20 @@ test('a missed question and skipped problems come back one per cell, then the re
     await bridge.sendToolResult(result);
     await opened(frame);
 
-    // Get the quiz wrong twice: "Wrong" with a cross and the reason, Try again, then the answer.
+    // Get the quiz wrong twice: "Not quite" with a cross and the reason, a hint, Try again, then the answer.
     while ((await at(frame)) !== 'step-check') await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /^Wrong/);
+    assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
     assert.equal(await now(frame).locator('.opt.pick .key').textContent(), '✗', 'a cross on the wrong pick');
     assert.match(await now(frame).locator('.band').textContent(), /again at the end/);
     assert.equal(await label(frame), 'Try again');
-    assert.ok(await now(frame).getByRole('button', { name: 'Show answer' }).isVisible());
     assert.equal(await now(frame).locator('.opt.pick').count(), 1, 'the wrong pick is marked');
+    // One button beside Try again: the hint first, then Show answer.
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
+    assert.match(await now(frame).locator('.band').textContent(), new RegExp(`^Hint\\s*${q.hint}`));
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show answer']);
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
@@ -373,7 +377,9 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    assert.match(text, /\D0\s*right first time/);
+    // ✓ / ✗ / ? counts: the quiz was not quite right, and was fixed in the review.
+    assert.match(text, /\D0\s*correct/);
+    assert.match(text, /\D1\s*not quite/);
     assert.match(text, /\D1\s*fixed in review/);
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'nothing to send before writing');
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
@@ -432,11 +438,15 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
 
     // Style, paper, text size and font: Bold on yellow by default, and each change shows at once.
     const look = () => frame.evaluate(() => { const d = document.documentElement.dataset; return [d.style, d.paper, d.text, d.font]; });
-    assert.deepEqual(await look(), ['bold', 'chat', 'normal', 'plain']);
+    // In the chat, Claude's own look; the chosen style (Playful by default) is for fullscreen.
+    assert.deepEqual(await look(), ['native', 'chat', 'normal', 'plain']);
+    assert.equal(await frame.locator('#style-pick').inputValue(), 'playful');
     const body = () => frame.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.step[data-state="now"] .cell')).fontSize));
     const before = await body();
-    for (const choice of ['Clean', 'Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
-    assert.deepEqual(await look(), ['clean', 'blue', 'larger', 'book']);
+    await frame.locator('#style-pick').selectOption('clean');
+    for (const choice of ['Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
+    assert.deepEqual(await look(), ['native', 'blue', 'larger', 'book'], 'inline keeps Claude\'s look; the rest change at once');
+    assert.equal(await frame.locator('#style-pick').inputValue(), 'clean');
     assert.ok(await body() > before * 1.2, 'Larger text is larger');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -457,13 +467,13 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
         const cell = getComputedStyle(document.querySelector('.step[data-state="now"] .cell'));
         return { body: getComputedStyle(document.body).backgroundColor, card: cell.backgroundColor, ink: cell.color, font: cell.fontFamily, colors: document.documentElement.dataset.hostColors };
       });
-    // The page paints nothing behind the cards; the cards take the chat's colours and font. Bold keeps its own black
-    // ink; Clean takes the chat's.
-    assert.deepEqual(await look(), { body: 'rgba(0, 0, 0, 0)', card: 'rgb(1, 2, 3)', ink: 'rgb(11, 11, 12)', font: 'Georgia, serif', colors: 'on' });
+    // Inline, the page paints nothing behind the cards and wears the chat's own look: its colours and font (which
+    // arrive with the host's context, a moment after the lesson may have opened).
+    await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', "the chat's colours");
+    assert.deepEqual(await look(), { body: 'rgba(0, 0, 0, 0)', card: 'rgb(1, 2, 3)', ink: 'rgb(4, 5, 6)', font: 'Georgia, serif', colors: 'on' });
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     await press(frame);
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'Clean' }).click();
-    assert.equal((await look()).ink, 'rgb(4, 5, 6)');
     // A mode the chat is not in paints a page of its own, in the page's own colours.
     await frame.locator('label.seg', { hasText: 'Dark' }).click();
     const dark = await look();
@@ -477,9 +487,12 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
     assert.equal(await full.getAttribute('aria-label'), 'Back to the chat');
+    // Fullscreen shows the chosen style; back in the chat, Claude's look again.
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'playful');
     await full.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -515,7 +528,7 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     await now(frame).locator('.opt').nth(wrong).click();
     await sure('Sure');
     const surprise = await now(frame).locator('.band').textContent();
-    assert.match(surprise, /^Wrong, and you were sure/);
+    assert.match(surprise, /^Not quite, and you were sure/);
     assert.ok(surprise.includes(q.why[wrong]), 'it names the misconception');
     await until(() => seen.context, (c) => c.some((t) => /"sure":"sure"/.test(t) && /"right":false/.test(t)), 'the confident miss in the context');
     await press(frame); // Try again

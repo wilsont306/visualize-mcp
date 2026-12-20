@@ -145,7 +145,8 @@ export function start({ font }) {
   const CHOICES = {
     view: ['steps', 'whole'],
     look: ['auto', 'paper', 'dark'],
-    style: ['bold', 'soft', 'playful', 'clean'],
+    // The style shown in fullscreen (inline, the page wears Claude's own look). Playful first: the default.
+    style: ['playful', 'soft', 'clean', 'sage', 'glass', 'bold', 'swiss', 'editorial', 'pop', 'pastel', 'comic', 'retro', 'terminal', 'sport', 'blueprint', 'chalkboard'],
     paper: ['chat', 'yellow', 'cream', 'white', 'blue'],
     text: ['normal', 'large', 'larger'],
     font: ['plain', 'wide', 'book'],
@@ -168,16 +169,26 @@ export function start({ font }) {
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   let hostTheme = null;
   let hostColors = false; // the host gave its colour variables
+  // Styles that bring their own light or dark colours, whatever the mode.
+  const SCHEME = { terminal: 'dark', sport: 'dark', blueprint: 'dark', chalkboard: 'dark', pop: 'light', glass: 'light', editorial: 'light', pastel: 'light', comic: 'light', swiss: 'light', sage: 'light', retro: 'light' };
+  // Inline in the chat, the page wears Claude's own look ("native"), as the chat platforms' guidelines ask; the chosen
+  // style shows in fullscreen, and when the page is open on its own. __DISPLAY__: tests and screenshots set the mode.
+  let display = globalThis.__DISPLAY__ ?? 'inline';
+  const shownStyle = () => ((host || globalThis.__DISPLAY__) && display === 'inline' ? 'native' : settings.style);
   const syncTheme = () => {
-    const look = settings.look === 'auto' ? hostTheme ?? (darkQuery.matches ? 'dark' : 'light') : settings.look === 'dark' ? 'dark' : 'light';
+    const style = shownStyle();
+    const chat = hostTheme ?? (darkQuery.matches ? 'dark' : 'light');
+    const look = SCHEME[style] ?? (settings.look === 'auto' ? chat : settings.look === 'dark' ? 'dark' : 'light');
     const root = document.documentElement;
     root.dataset.theme = look;
-    for (const k of ['style', 'paper', 'text', 'font']) root.dataset[k] = settings[k];
+    root.dataset.style = style;
+    for (const k of ['paper', 'text', 'font']) root.dataset[k] = settings[k];
+    $('style-pick').value = settings.style;
     // The chat's colours only while the page follows the chat; a mode the chat is not in gets a page of its own.
-    const followsChat = settings.paper === 'chat' && (settings.look === 'auto' || look === (hostTheme ?? (darkQuery.matches ? 'dark' : 'light')));
-    root.dataset.hostColors = hostColors && settings.look === 'auto' && settings.paper === 'chat' ? 'on' : 'off';
+    const followsChat = settings.paper === 'chat' && look === chat;
+    root.dataset.hostColors = hostColors && settings.look === 'auto' && settings.paper === 'chat' && !SCHEME[style] ? 'on' : 'off';
     root.dataset.paint = followsChat ? 'none' : 'solid';
-    for (const k of ['look', 'style', 'paper', 'text', 'font', 'sure']) {
+    for (const k of ['look', 'paper', 'text', 'font', 'sure']) {
       for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === settings[k];
     }
   };
@@ -201,9 +212,8 @@ export function start({ font }) {
   };
   // Fullscreen, where the host offers it: a button in the step bar, pressed by the student (Claude refuses a request
   // that does not come from a click).
-  let display = 'inline';
   const takeDisplay = (ctx) => {
-    if (ctx?.displayMode) display = ctx.displayMode;
+    if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
     const can = Array.isArray(ctx?.availableDisplayModes) ? ctx.availableDisplayModes.includes('fullscreen') : null;
     if (can !== null) $('full-btn').hidden = !can;
     document.documentElement.dataset.display = display;
@@ -216,6 +226,7 @@ export function start({ font }) {
     try {
       const r = await host.requestDisplayMode({ mode: display === 'fullscreen' ? 'inline' : 'fullscreen' });
       takeDisplay({ displayMode: r?.mode ?? display });
+      syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
     } catch {
       say('Fullscreen is not available here.');
     }
@@ -376,7 +387,7 @@ export function start({ font }) {
   function drawLine(step) {
     const { text, state } = !step.built ? { text: 'not started', state: 'todo' } : step.c?.outcome?.() ?? { text: '', state: 'ok' };
     step.line.replaceChildren(
-      el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'dot' : state === 'todo' ? 'ring' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not yet. ' : state === 'todo' ? 'Not started. ' : 'Done. ')),
+      el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'x' : state === 'unsure' ? 'dot' : state === 'todo' ? 'ring' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not quite. ' : state === 'unsure' ? 'Not sure. ' : state === 'todo' ? 'Not started. ' : 'Done. ')),
       el('span', { className: 't' }, step.title),
       el('span', { className: 'o' }, rich(text)),
       icon('chev', 'chev'),
@@ -588,6 +599,7 @@ export function start({ font }) {
   // order: the order the options are shown in (indexes into q.options).
   function optionView(q, name, order = q.options.map((_, i) => i)) {
     const mono = looksLikeCode(q.options);
+    let lastWrong = -1;
     const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
     const group = el('div', { className: 'opts', role: 'radiogroup', ariaLabel: 'Answers' }, ...shown.map((o) => o.row));
     const v = {
@@ -607,7 +619,8 @@ export function start({ font }) {
         const unsure = r.right && r.sure === 'guess';
         o.row.classList.add(unsure ? 'unsure' : r.right ? 'good' : 'pick');
         o.key.textContent = unsure ? '?' : r.right ? '✓' : '✗';
-        o.tag.replaceChildren(unsure ? 'not sure' : r.right ? 'correct' : 'wrong');
+        o.tag.replaceChildren(unsure ? 'not sure' : r.right ? 'correct' : 'not quite');
+        if (!r.right) lastWrong = k;
       },
       reveal() {
         const o = shown.find((x) => x.k === q.answer);
@@ -629,7 +642,20 @@ export function start({ font }) {
           o.row.classList.add('locked');
         }
       },
-      focus: () => (shown.find((o) => o.radio.checked) ?? shown[0]).radio.focus(),
+      focus: () => (shown.find((o) => o.radio.checked && !o.radio.disabled) ?? shown.find((o) => !o.radio.disabled)).radio.focus(),
+      // A hint after a miss: the question's own, or else one more wrong option ruled out, with why (only with four or
+      // more options, so the hint never leaves just the answer).
+      canHint: () => Boolean(q.hint) || q.options.length >= 4,
+      hint() {
+        if (q.hint) return q.hint;
+        const out = shown.find((o) => o.k !== q.answer && o.k !== lastWrong && !o.row.classList.contains('out'));
+        if (!out) return null;
+        out.row.classList.add('out');
+        out.radio.checked = false;
+        out.radio.disabled = true;
+        out.tag.replaceChildren('ruled out');
+        return `It isn't ${out.letter} either: ${q.why?.[out.k] ?? q.options[out.k]}`;
+      },
       // After the last check: why each wrong answer is wrong, and the diagram the question reveals.
       extras() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
@@ -727,7 +753,7 @@ export function start({ font }) {
       mark: () =>
         picks.forEach((p, k) => {
           const ok = p.select.value === texts[k];
-          p.slot.replaceChildren(el('span', { className: ok ? 'good' : 'pick' }, icon(ok ? 'check' : 'x'), el('span', { className: 'sr-only' }, ok ? 'correct' : 'wrong')));
+          p.slot.replaceChildren(el('span', { className: ok ? 'good' : 'pick' }, icon(ok ? 'check' : 'x'), el('span', { className: 'sr-only' }, ok ? 'correct' : 'not quite')));
         }),
       reveal: () =>
         picks.forEach((p, k) => {
@@ -785,7 +811,7 @@ export function start({ font }) {
     let hinted = false;
     let over = false;
     let last = null;
-    const hintBtn = hint ? btn('Need a hint?', 'quiet') : null;
+    const hintBtn = hint || v.canHint?.() ? btn('Need a hint?', 'quiet') : null;
     const solBtn = solution ? btn('Show solution', 'quiet') : null;
     const showBtn = btn('Show answer', 'quiet');
     // Any question can be skipped: it comes back in the review.
@@ -797,8 +823,15 @@ export function start({ font }) {
     // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best.
     const asksSure = !practice && settings.sure === 'on';
     let sure = null;
-    const secondaries = () =>
-      c.secondary(!over && hintBtn && !hinted ? hintBtn : null, !over && solBtn && (hinted || tries >= 2) ? solBtn : null, !over && !practice && tries >= 1 ? showBtn : null, !over && !tries ? skipBtn : null);
+    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer (or
+    // the worked solution, for practice).
+    const secondaries = () => {
+      if (over) return c.secondary();
+      if (!tries) return c.secondary(skipBtn);
+      if (hintBtn && !hinted) return c.secondary(hintBtn);
+      if (practice) return c.secondary(solBtn && (hinted || tries >= 2) ? solBtn : null);
+      return c.secondary(showBtn);
+    };
     const askAgain = () => {
       if (asksSure && tries === 0) {
         c.confident((level) => {
@@ -828,7 +861,7 @@ export function start({ font }) {
         return finish('right');
       }
       if (r.sure === 'sure') {
-        c.tell('wrong', 'Wrong, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', 'Being sure makes this a good one to fix now: it will stick.', laterNote());
+        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', 'Being sure makes this a good one to fix now: it will stick.', laterNote());
         c.primary('Try again', () => {
           v.reset();
           c.clear();
@@ -839,10 +872,10 @@ export function start({ font }) {
       }
       if (!practice && tries >= 2) {
         v.reveal();
-        c.tell('wrong', 'Wrong', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
+        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
         return finish('miss');
       }
-      c.tell('wrong', 'Wrong', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
+      c.tell('wrong', 'Not quite', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
       if (practice) {
         c.primary('Check', check);
         gate();
@@ -859,7 +892,8 @@ export function start({ font }) {
     }
     hintBtn?.addEventListener('click', () => {
       hinted = true;
-      c.tell('hint', 'Hint', hint);
+      const text = hint ?? v.hint?.();
+      if (text) c.tell('hint', 'Hint', text);
       secondaries();
       onHint();
     });
@@ -931,7 +965,9 @@ export function start({ font }) {
       const skipped = list.length - results.size;
       const fixed = list.filter((_, i) => !outcomes.get(`${b.id}:${i}`)?.right && reviewed.get(`${b.id}:${i}`)).length;
       const waiting = pending();
-      return { text: `${tally()}${skipped ? ` · ${skipped} skipped` : ''}${waiting ? ` · ${waiting} back in Review` : fixed ? ` · ${fixed} fixed in review` : ''}`, state: waiting ? 'miss' : 'ok' };
+      // Red if one was not quite right and is still to come back; amber for guesses and skips still to come back.
+      const wrong = list.some((_, i) => toReview(`${b.id}:${i}`) && outcomes.get(`${b.id}:${i}`) && !outcomes.get(`${b.id}:${i}`).right);
+      return { text: `${tally()}${skipped ? ` · ${skipped} skipped` : ''}${waiting ? ` · ${waiting} back in Review` : fixed ? ` · ${fixed} fixed in review` : ''}`, state: !waiting ? 'ok' : wrong ? 'miss' : 'unsure' };
     };
     const more = kind === 'practice' ? btn('More problems like these', 'quiet') : null;
     const note = el('p', { className: 'small-note' });
@@ -958,7 +994,7 @@ export function start({ font }) {
           tell({ block: b.id, type: kind, [kind === 'quiz' ? 'question' : 'problem']: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: r.sure } : {}), score: tally() });
         },
         done: (state) => {
-          states[j] = state === 'right' && results.get(j) ? 'r' : 'm';
+          states[j] = state === 'right' && results.get(j) ? (outcomes.get(`${b.id}:${j}`)?.sure === 'guess' ? 'u' : 'r') : 'm';
           c.dots(states);
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
@@ -1108,6 +1144,7 @@ export function start({ font }) {
   function reviewStep(item, n, of) {
     const { b, q, i, kind, o } = item;
     const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)} · ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}`, verb: 'Review', mark: 'redo', acts: true });
+    step.key = `${b.id}:${i}`;
     step.build = () => {
       const c = step.c;
       c.extra(`${n} of ${of}`);
@@ -1143,16 +1180,32 @@ export function start({ font }) {
     step.build = () => {
       const c = step.c;
       const tally = el('p', { className: 'tally' });
-      c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done'), tally);
+      // The ones still to review, when the student came here before them (the step bar goes anywhere).
+      const reviewGo = el('button', { type: 'button', className: 'btn review-go', hidden: true });
+      reviewGo.addEventListener('click', () => {
+        const next = steps.findIndex((s) => s.kind === 'review' && !reviewed.has(s.key));
+        if (next >= 0) go(next);
+      });
+      const again = btn('Start over', 'quiet');
+      again.addEventListener('click', () => open(input));
+      c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done'), tally, el('div', { className: 'recap-acts' }, reviewGo, again));
       // Counted afresh each time the recap opens: steps can be done in any order, and come back to.
       step.refresh = () => {
         const met = [...outcomes.values()];
         const fixed = [...reviewed.values()].filter(Boolean).length;
         const visited = steps.filter((s) => s.kind === 'block' && s.built).length;
+        const correct = met.filter((o) => o.right && o.sure !== 'guess').length;
+        const unsure = met.filter((o) => o.right && o.sure === 'guess').length;
+        const notQuite = met.filter((o) => !o.right).length;
+        const left = steps.filter((s) => s.kind === 'review' && !reviewed.has(s.key)).length;
+        reviewGo.hidden = !left;
+        reviewGo.textContent = `Review the ${left} I missed`;
         tally.replaceChildren(
           ...[
             el('span', {}, el('b', {}, `${visited}/${blockSteps().length}`), 'steps'),
-            met.length ? el('span', {}, el('b', {}, String(met.filter((o) => o.right).length)), 'right first time') : null,
+            met.length ? el('span', { className: 'got yes' }, icon('yes'), el('b', {}, String(correct)), 'correct') : null,
+            met.length ? el('span', { className: 'got no' }, icon('no'), el('b', {}, String(notQuite)), 'not quite') : null,
+            unsure ? el('span', { className: 'got maybe' }, icon('maybe'), el('b', {}, String(unsure)), 'not sure') : null,
             reviewed.size ? el('span', {}, el('b', {}, String(fixed)), 'fixed in review') : null,
             ...(() => {
               const sureOnes = met.filter((o) => o.sure === 'sure');
@@ -1197,9 +1250,7 @@ export function start({ font }) {
       };
       const more = btn('More practice', 'quiet');
       more.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${lesson.topic} (use the practice tool), aimed at what I got wrong. My results: ${results() || 'none yet'}.` }], note));
-      const again = btn('Start over', 'quiet');
-      again.addEventListener('click', () => open(input));
-      c.secondary(again, more);
+      c.secondary(more);
       const gate = () => c.gate(words.value.trim() ? '' : 'Write a few sentences first');
       words.addEventListener('input', gate);
       c.primary('Send to tutor', () =>
@@ -1353,7 +1404,7 @@ export function start({ font }) {
         const state = !s.built ? 'todo' : j === at ? '' : !paced || s.row.dataset.state === 'done' ? s.state ?? 'ok' : 'todo';
         const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
         const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
-        const said = { ok: 'done', miss: 'not yet', todo: 'not started' }[state];
+        const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: 'not started' }[state];
         chip.setAttribute('aria-label', `${n ? `Step ${n}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? 'Review' : 'Recap'}: ${s.title}${said ? `, ${said}` : ''}`);
         if (j === at) {
           chip.setAttribute('aria-current', 'step');
@@ -1403,7 +1454,12 @@ export function start({ font }) {
       setView(r.value === 'steps');
     });
   }
-  for (const r of document.querySelectorAll('input[name="look"], input[name="style"], input[name="paper"], input[name="text"], input[name="font"], input[name="sure"]')) {
+  $('style-pick').addEventListener('change', () => {
+    settings.style = $('style-pick').value;
+    keepSettings();
+    syncTheme();
+  });
+  for (const r of document.querySelectorAll('input[name="look"], input[name="paper"], input[name="text"], input[name="font"], input[name="sure"]')) {
     r.addEventListener('change', () => {
       settings[r.name] = r.value;
       keepSettings();
