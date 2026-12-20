@@ -1,0 +1,23 @@
+/* B · Graph paper: an engineering pad. Cool white with blue squares and a heavier line every fifth, navy text,
+ * flat cards with a thin blue edge and no shadow, square-ish buttons. */
+:root {
+  --bg: #F8FBFF; --grid: #D5E2F2; --grid-major: #A9C1E2;
+  --surface: #FFFFFF; --sunk: #EFF4FB;
+  --ink: #10203A; --ink-2: #2F4260; --ink-3: #4E5F7C;
+  --line: #C9D7EA; --line-strong: #7487A6;
+  --accent: #1F5FD1; --accent-ink: #FFFFFF; --accent-soft: #E4EDFD; --focus: #1F5FD1;
+  --lift: none;
+}
+body { background-image:
+  linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+  linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px; background-position: -1px -1px; }
+.cell { border-radius: 4px; border-color: var(--line); }
+#bar, .settings { border-radius: 4px; }
+.step.open .trail-line, .fold .trail-line, .nb:not(.has-fold) .step.top .trail-line { border-radius: 4px 4px 0 0; }
+.step.bot .trail-line, .step.solo .trail-line { border-radius: 0 0 4px 4px; }
+.btn-go { border-radius: 4px !important; box-shadow: none; }
+.ask, .opt, .chip, .seg { border-radius: 4px; }
+.chip[aria-current="step"] { box-shadow: inset 0 0 0 2px #FFFFFF; }
+.kind { color: var(--accent); }
+.photo img { border-radius: 2px; outline: 1px solid var(--line); }

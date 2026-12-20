@@ -2,6 +2,8 @@
 
 > **Update:** the living notebook was chosen and built, then replaced after a first real test in claude.ai with a **clean and plain** page: no handwriting or squared margin, the goal and its photo first, photos from Wikimedia Commons, and shorter wording. See "Lesson page design" in `docs/HANDOFF.md`. The options below are kept for reference.
 
+> **Light looks:** six light, easy-to-read looks for the clean page, side by side on a real lesson, are in [`light/`](light/README.md).
+
 There are five options for the lesson page's redesign. Each mockup shows the same lesson ("Python first steps") in the same eight frames, so they can be compared frame by frame:
 
 1. a note;

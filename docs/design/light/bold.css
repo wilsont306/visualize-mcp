@@ -1,0 +1,26 @@
+/* E · Bold and clear: the most contrast. White paper with a faint grid, black text, thick outlines with a hard
+ * shadow, black buttons, bigger text. */
+:root {
+  --bg: #FFFFFF; --grid: #ECEEF1;
+  --surface: #FFFFFF; --sunk: #F2F3F5;
+  --ink: #0B0B0C; --ink-2: #222327; --ink-3: #404248;
+  --line: #C9CBD1; --line-strong: #2A2B30;
+  --accent: #111214; --accent-ink: #FFFFFF; --accent-soft: #ECEDF0; --focus: #1F5FD1;
+  --right: #0E6B37; --notyet: #7A4700; --t-body: 18px; --t-h2: 24px;
+  --lift: 4px 4px 0 #1C1D21;
+}
+.cell { border: 2px solid #1C1D21; border-radius: 10px; }
+.cell .band { border-top: 2px solid #1C1D21; }
+body .nb .step .trail-line, body .nb .fold .trail-line { border: 2px solid #1C1D21; border-radius: 10px; box-shadow: none; }
+body .nb .step.open .trail-line { border-radius: 10px 10px 0 0; border-bottom-width: 0; }
+.step + .step { margin-top: 8px; }
+.step.open .cell { border-top-width: 2px; }
+#bar { border: 2px solid #1C1D21; box-shadow: 3px 3px 0 #1C1D21; }
+.settings { border: 2px solid #1C1D21; }
+.chip { border-width: 2px; border-color: #1C1D21; color: #1C1D21; }
+.opt { border-width: 2px; border-color: #BFC2C8; }
+.btn-go { box-shadow: none; }
+h1 { font-weight: 800; } h2 { font-weight: 750; }
+.goal-text { font-weight: 700; }
+.kind { color: #222327; } .kind.try { color: #111214; }
+.photo img { border: 2px solid #1C1D21; }

@@ -1,0 +1,18 @@
+/* F · Book: reading text in a serif, like a printed book; buttons and labels stay in the plain sans. Warm paper
+ * with a faint grid, dark brown ink, a rust accent. */
+:root {
+  --bg: #FBF7EE; --grid: #EDE5D3;
+  --surface: #FFFDF8; --sunk: #F4EEE2;
+  --ink: #2A2420; --ink-2: #4A4038; --ink-3: #6A5F55;
+  --line: #E6DDCB; --line-strong: #8F8477;
+  --accent: #9A3A17; --accent-ink: #FFFFFF; --accent-soft: #F7E8DF; --focus: #9A3A17;
+  --font-read: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --t-body: 19.5px; --t-lead: 20px;
+}
+h1, h2, h3, p, li, .goal-text, .q, .question legend, .opt, .band, .photo figcaption, .lead { font-family: var(--font-read); }
+.kind, .meta, .credit, .cites, .trail-line, .chip, .btn-go, .ask, .seg, .field-label, .tag, .key, code { font-family: var(--font-ui); }
+.cell p, .q, .question legend { font-size: 19.5px; } .opt { font-size: 18.5px; } .cell .cites { font-size: var(--t-sm); } .btn-go { font-size: 17px; }
+.goal-text { font-size: 22px; font-weight: 600; line-height: 1.4; }
+h1 { font-weight: 700; letter-spacing: 0; }
+.cell { border-color: #E4DAC6; }
+.photo img { border-radius: 6px; }
