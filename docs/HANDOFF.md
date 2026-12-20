@@ -50,8 +50,8 @@ Gotchas found along the way:
 | What | State |
 |---|---|
 | `main` | Everything above (pull requests #1 to #17 merged), at version 0.4.0: the page in Claude's own look inline and sixteen styles in fullscreen, one step at a time, the opening card, ✓ / ✗ / ? with Not sure / Think so / Sure and explaining a guess, quiz hints, code you can tap with other languages and plain-words errors, and the research behind it |
-| npm | **0.3.1** (the clean page with photos). 0.3.2 was never published; 0.4.0 is ready on `main`: the owner runs `npm publish` from an up-to-date clone of `main`, logged in to npm as `banana306`, the package's only maintainer |
-| GitHub release | **v0.3.1**, with `visualize-mcp.mcpb`. v0.4.0 is to do: a release with the tag `v0.4.0` on `main` and the bundle from `npm run bundle` attached. Cloud sessions are not allowed to create releases |
+| npm | **0.4.0**, published by the owner on 20 December 2026 from a clone at `~/proj/visualize-mcp` on their Mac, logged in to npm as `banana306`, the package's only maintainer. 0.3.2 was never published |
+| GitHub release | **v0.4.0** on `main`, made by the owner, with the bundle attached as `visualize-mcp.1.mcpb` (the same 5,355,535-byte file `npm run bundle` built). There is no v0.3.2 release. Cloud sessions are not allowed to create releases, so the owner makes them |
 | Hosted (Cloudflare) | **Live, 0.4.0**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
 | Website | **Live** at `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`). Redeploy with `npm run deploy:site` from a machine logged in with `npx wrangler login`. Deploys from a cloud session go up as a Worker with the files inside its script, because the session's proxy cannot pass Cloudflare's asset upload; the next `npm run deploy:site` replaces that with the normal static-files Worker |
 
@@ -105,7 +105,7 @@ Not done yet: line numbers in code, review versions of code exercises, a dark st
 ## Suggested next steps, in order
 
 1. Done: the design options (#7) and the notebook page (#8) are merged.
-2. Publish 0.4.0 (the owner): `npm publish` as `banana306`, and the v0.4.0 GitHub release with the `.mcpb` attached. The hosted server and the website already run it.
+2. Done: 0.4.0 is on npm, in the v0.4.0 GitHub release, on the hosted server and on the website.
 3. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
 4. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
 5. Ideas borrowed from similar tools (see the research below):
