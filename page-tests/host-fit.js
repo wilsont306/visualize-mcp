@@ -75,6 +75,34 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
   }
 });
 
+test('a photo that does not load leaves no blank space: the frame shrinks to the card without it', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
+  try {
+    const { args, result } = results['balisong-y2k'];
+    const media = { lesson: { file: 'Balisong trainer.jpg', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Balisong_trainer.jpg/960px-Balisong_trainer.jpg', page: 'https://commons.wikimedia.org/wiki/File:Balisong_trainer.jpg', width: 960, height: 640, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: 'A closed balisong trainer' } };
+    // The photo's request fails only once the page has asked for the card with the photo's room in it.
+    let fail;
+    const failing = new Promise((resolve) => (fail = resolve));
+    await tab.route(/upload\.wikimedia\.org/, async (route) => {
+      await failing;
+      await route.abort();
+    });
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, media } });
+    await opened(frame);
+    const photo = now(frame).locator('figure.photo');
+    assert.ok(await photo.isVisible());
+    const before = await fitted(frame, seen);
+    fail();
+    await until(() => photo.isHidden(), Boolean, 'the photo to hide itself');
+    const after = await fitted(frame, seen);
+    assert.ok(after.asked < before.asked - 200, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px`);
+    await until(() => frameHeight(tab), (h) => Math.abs(h - after.asked) <= 1, 'the frame to shrink');
+  } finally {
+    await tab.close();
+  }
+});
+
 test('the opening card offers full screen where the host does; once started, the step bar has it', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
   try {
