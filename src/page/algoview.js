@@ -142,7 +142,7 @@ export function algorithmBlock(b, ctx) {
   const inOrder = button('In order');
   const reversed = button('Reversed');
   const sameId = `algo-same-${Math.random().toString(36).slice(2, 8)}`;
-  const sameNumbers = el('span', { className: 'same-numbers', role: 'group' }, el('span', { id: sameId }, 'Same numbers:'), inOrder, reversed);
+  const sameNumbers = el('span', { className: 'same-numbers', role: 'group' }, el('span', { id: sameId }, 'Same numbers:'), el('span', { className: 'pair' }, inOrder, reversed));
   sameNumbers.setAttribute('aria-labelledby', sameId);
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['700', 'Slow'], ['300', 'Normal'], ['90', 'Fast']].map(([v, t]) => el('option', { value: v, selected: v === '300' }, t)));
   const predictBox = el('input', { type: 'checkbox' });
@@ -265,13 +265,16 @@ export function algorithmBlock(b, ctx) {
     answered.clear();
     draw();
   }
-  // The same numbers in order, or largest first (the best and worst cases of many sorts), from the start: the run comes
-  // into view, down to the comparisons, with Next move ready.
+  // The same numbers in order, or largest first (the best and worst cases of many sorts), from the start, with Next move
+  // ready. Where the run is out of view, it comes into view from the bars down to the comparisons.
   function rerun(input, words) {
     load(input);
     say(`${words}: ${input.join(', ')}. Press Next move.`);
     nextBtn.focus({ preventScroll: true });
-    inView(() => (runs.hidden ? controls : runs).scrollIntoView({ block: 'end' }));
+    inView(() => {
+      const last = runs.hidden ? controls : runs;
+      if (bars.getBoundingClientRect().top < 0 || last.getBoundingClientRect().bottom > innerHeight) last.scrollIntoView({ block: 'end' });
+    });
   }
 
   back.addEventListener('click', () => {

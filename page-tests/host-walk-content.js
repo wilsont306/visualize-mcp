@@ -137,6 +137,13 @@ test('in a frame the chat caps, In order brings the run into view, and its end k
   const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: 600 } } });
   try {
     await until(() => frame.evaluate(() => innerHeight), (h) => h === 600, 'the frame to be capped at 600px');
+    // With the run in view, In order leaves the view where it is. (Pressed from the page, so the test's own click does
+    // not scroll to the button first.)
+    await card(frame).locator('.bars').evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 100));
+    const before = await frame.evaluate(() => scrollY);
+    await more(frame).getByRole('button', { name: 'In order' }).evaluate((b) => b.click());
+    assert.ok((await inSight(card(frame).locator('.algo-controls'))) && (await inSight(runs(frame))), 'the run is in view');
+    assert.equal(await frame.evaluate(() => scrollY), before, 'no scroll');
     // More controls at the top of the frame's view: the run's buttons are out of sight above it.
     await more(frame).evaluate((e) => e.scrollIntoView({ block: 'start' }));
     assert.equal(await inSight(card(frame).locator('.algo-controls')), false, 'the run is out of view from More controls');
