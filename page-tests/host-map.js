@@ -5,7 +5,7 @@
 // path that goes from check to check.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost as open, until, now, label, press, opened, shoot, at } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at } from './harness.js';
 
 useHost();
 
@@ -261,6 +261,72 @@ test('on a phone the step bar is a thin bar with a segment for every step, and a
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     assert.ok(await frame.locator('#step-map').isHidden());
     assert.equal(await frame.locator('#segs').getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone the bar holds every step, however many: 20 steps from 360 down to 300px, beside the fullscreen button', { timeout: 60000 }, async () => {
+  // python-basics without its code blocks (they would fetch Python from the internet), its 10 questions and problems
+  // skipped: 8 steps, 10 review cards, the goal and the recap.
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const lesson = { ...ex.lesson, blocks: ex.lesson.blocks.filter((b) => b.type !== 'code') };
+  const args = { research: saved.structuredContent.research, lesson };
+  const taught = await client.callTool({ name: 'teach', arguments: args });
+  assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const blocks = lesson.blocks;
+    const checks = blocks.filter((b) => b.type === 'quiz' || b.type === 'practice');
+    const items = checks.reduce((n, b) => n + (b.questions ?? b.problems).length, 0);
+    assert.equal(blocks.length + 2 + items, 20);
+    await width(tab, 360);
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(taught);
+    await opened(frame);
+    await press(frame);
+    // Every question and problem skipped, and the cards after them: each question and problem comes back on a review
+    // card, before the recap.
+    const openRow = async (row) => {
+      await frame.locator('#segs').click();
+      await row(frame.locator('#step-map button')).click();
+    };
+    for (const b of checks) {
+      if ((await at(frame)) !== `step-${b.id}`) await openRow((all) => all.nth(blocks.indexOf(b) + 1));
+      for (const _ of b.questions ?? b.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    }
+    assert.equal(await at(frame), `step-${blocks.at(-1).id}`, 'on to the last step');
+    await now(frame).getByRole('button', { name: 'Skip the cards' }).click();
+    assert.equal(await at(frame), `step-${checks[0].id}-0-review`);
+
+    // Every segment inside the bar and clear of the › button, and the open one easy to see: on a review card, where it
+    // sits among the others, then on the recap, the dot at the end.
+    const bar = () =>
+      frame.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const segs = box(document.getElementById('segs'));
+        const onward = box(document.getElementById('onward'));
+        const track = [...document.querySelectorAll('#seg-track .seg-step')];
+        const open = box(track.find((s) => s.classList.contains('now')));
+        return {
+          steps: track.length,
+          full: document.getElementById('full-btn').offsetParent !== null,
+          out: track.map(box).filter((s) => !(s.width > 0 && s.left >= segs.left && s.right <= segs.right && s.right <= onward.left)).length,
+          open: open.width >= 4,
+        };
+      });
+    const fits = { steps: 20, full: true, out: 0, open: true };
+    for (const px of [360, 320, 300]) {
+      await width(tab, px);
+      assert.deepEqual(await bar(), fits, `the bar at ${px}px, on a review card`);
+    }
+    await width(tab, 320);
+    await shoot(tab, frame, 'map-phone-20');
+    await openRow((all) => all.last());
+    assert.equal(await at(frame), 'step-recap');
+    assert.deepEqual(await bar(), fits, 'the bar at 320px, on the recap');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

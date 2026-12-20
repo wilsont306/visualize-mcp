@@ -1469,6 +1469,7 @@ export function start({ font }) {
         return el('li', {}, chip);
       }),
     );
+    $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
     $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     $('map-list').replaceChildren(...steps.map((s, j) => stepRow(s, j, marks[j])));
     // The opening card's list: what each step asks of you, and once the lesson has started, how it went.

@@ -179,13 +179,15 @@ a { color: var(--accent); text-underline-offset: 3px; }
   background: transparent; color: var(--ink-2); cursor: pointer; }
 .segs:hover, .segs[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 .segs > .ic { width: 18px; height: 18px; }
-.seg-track { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; }
-.seg-step { flex: 1 1 0; min-width: 2px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink-3) 30%, transparent); }
-.seg-step.end { flex: 0 0 8px; }
+/* The gaps shrink with the room each step gets (layoutBar sets --n, the number of steps), so the bar holds any number
+ * of steps; the open one keeps a width you can see. */
+.seg-track { flex: 1; min-width: 0; display: flex; align-items: center; column-gap: min(3px, 100% / var(--n, 1) / 3); }
+.seg-step { flex: 1 1 0; min-width: 0; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink-3) 30%, transparent); }
+.seg-step.end { flex: 0 1 8px; }
 .seg-step.ok { background: var(--right); }
 .seg-step.miss { background: var(--wrong); }
 .seg-step.unsure { background: var(--notyet); }
-.seg-step.now { height: 16px; background: var(--accent); }
+.seg-step.now { min-width: 4px; height: 16px; background: var(--accent); }
 .seg-step.now.end { height: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 @media (max-width: 560px) {
   .chips, .map-btn { display: none; }
