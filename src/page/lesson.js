@@ -1318,7 +1318,13 @@ export function start({ font }) {
       }),
     );
   const rigView = (b, c) => c.body.append(...rigBlock(b, ctx(), { names: partNames(b) }).nodes);
-  const footageView = (b, c) => c.body.append(...footageBlock(b, ctx()));
+  // On a phone or tablet (the host says so, or the screen is touched, not pointed at), Load my clip can film: the device
+  // offers its camera there.
+  const handheld = () => {
+    const h = host?.getHostContext?.() ?? {};
+    return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
+  };
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), handheld: handheld() }));
   // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under its
   // own ids, and the first try there is how the review went.
   const codeView = (b, c, { review = null } = {}) => {
