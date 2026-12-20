@@ -182,7 +182,7 @@ test('Try it: the student counts how many tries worked, against the target, goes
   }
 });
 
-test('Try it can be skipped, which moves on', { timeout: 60000 }, async () => {
+test('Try it can be skipped, which moves on, and the line says how many steps were seen', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS);
   try {
     const { args, result } = await withTries({ count: 5, target: 4 });
@@ -191,13 +191,18 @@ test('Try it can be skipped, which moves on', { timeout: 60000 }, async () => {
     await bridge.sendToolResult(result);
     await opened(frame);
     await walkTo(frame, how.id);
+    // Straight to the last step, so steps 2 and 3 are not seen.
     await now(frame).locator('.step-list button').last().click();
     await press(frame);
     assert.match(await now(frame).locator('.try-it').textContent(), /Do it 5 times, start to finish, and count the ones that worked\./, 'without what, a plain count');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-you-vs-pro', 'Skip moves on');
     assert.equal(await frame.evaluate(() => document.activeElement.closest('.step')?.id), 'step-you-vs-pro', 'and the keyboard with it');
-    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /Try it skipped/);
+    // The step's line and its chip in the step bar say what was done: 2 of the 4 steps seen, and Try it skipped.
+    const line = frame.locator(`#step-${how.id} .trail-line`);
+    assert.equal(await line.locator('.o').textContent(), `2 of ${how.items.length} seen · Try it skipped`);
+    assert.equal(await line.locator('.mk').getAttribute('class'), 'mk unsure');
+    assert.match(await frame.locator(`.chip[title="${how.title}"]`).getAttribute('aria-label'), /: Step by step, not sure$/);
     // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.
     await frame.locator('#settings-btn').click();
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();

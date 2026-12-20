@@ -496,7 +496,8 @@ export function start({ font }) {
         it.extra.hidden = j !== k;
       });
     }
-    const outcome = () => trial?.outcome() ?? [seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`];
+    const seenText = () => (seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`);
+    const outcome = () => trial?.outcome() ?? [seenText()];
 
     // Try it, after the last step: the student does the whole thing a number of times and says how many worked, against
     // a target. Below it, they pick the step where it went wrong and go over it again; then they can count again.
@@ -578,7 +579,7 @@ export function start({ font }) {
         box.hidden = true;
         c.clear();
       }
-      const counted = () => (rounds.length ? [`${rounds.join(' → ')} of ${times} worked · target ${target}`, rounds.at(-1) >= target ? 'ok' : 'unsure'] : skipped ? [`all ${n} seen · Try it skipped`, 'unsure'] : null);
+      const counted = () => (rounds.length ? [`${rounds.join(' → ')} of ${times} worked · target ${target}`, rounds.at(-1) >= target ? 'ok' : 'unsure'] : skipped ? [`${seenText()} · Try it skipped`, 'unsure'] : null);
       return { node: box, open, close, outcome: counted };
     }
     const trial = b.tries ? tryIt() : null;
