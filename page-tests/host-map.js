@@ -189,6 +189,24 @@ test('every step has a heading that names it, unless the label above it says the
     for (const b of lesson.blocks) delete b.title;
     lesson.blocks.find((b) => b.type === 'note').text = 'Pick a pivot (here, the last item), move everything smaller than it to its left, and put the pivot just after them.';
     lesson.blocks.find((b) => b.type === 'compare').title = 'Compare';
+    // More untitled notes. A long first sentence is named by its first part, up to a bracket, a dash, a semicolon or a
+    // comma that joins two clauses, else by its first words and "…". A hyphen is a minus there, not a dash, and code,
+    // brackets and "e.g." are kept whole.
+    const named = [
+      ['Set i to -1 before the loop, then walk j from lo to hi, swapping as you go.', 'Set i to -1 before the loop'],
+      ['Use x - 1 as the new index each time you go round the loop.', 'Use x - 1 as the new index each time you go…'],
+      ['Python counts from 0 and negative indexes like -1 count back from the end.', 'Python counts from 0 and negative indexes like…'],
+      ['Use hi - lo + 1 as the length of the part you are sorting now.', 'Use hi - lo + 1 as the length of the part you…'],
+      ['Call `range(0, 10)` to get the numbers from 0 up to 9, one at a time.', 'Call range(0, 10) to get the numbers from 0 up…'],
+      ['Sorting [3, 1, 2] gives [1, 2, 3] and leaves the first list as it was.', 'Sorting [3, 1, 2] gives [1, 2, 3] and leaves…'],
+      ['Pick a small item, e.g. the first, as the pivot and move the rest around it.', 'Pick a small item, e.g. the first, as the…'],
+      ['In Python, a list keeps its items in the order you put them in.', 'In Python, a list keeps its items in the order…'],
+      ['A Python list, also called an array, keeps its items in the order you put them in.', 'A Python list'],
+      ['Remember: a list keeps its items in the order you put them in.', 'Remember: a list keeps its items in the order…'],
+      ['Pick a pivot—any item will do—and move the smaller items to its left.', 'Pick a pivot'],
+      ['The pivot is — after one pass — in its final place in the list.', 'The pivot is — after one pass — in its final…'],
+    ];
+    lesson.blocks.push(...named.map(([text], i) => ({ type: 'note', id: `named-${i}`, text, sources: [1] })));
     await bridge.sendToolResult(withLesson(lesson));
     await opened(frame);
     await press(frame);
@@ -205,7 +223,12 @@ test('every step has a heading that names it, unless the label above it says the
       { label: 'Compare', h2: null },
       { label: 'Check yourself', h2: 'Quiz' },
       { label: 'Work it out', h2: 'Practice' },
+      ...named.map(([, h2]) => ({ label: 'Read', h2 })),
     ]);
+    // The Steps list names them the same way.
+    await frame.locator('#map-btn').click();
+    const listed = (await rows(frame, '#step-map')).map((r) => r.name);
+    assert.deepEqual(listed.slice(6, -1), named.map(([, name]) => name));
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -1080,18 +1080,48 @@ export function start({ font }) {
   // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
+  // A step's text without its code marks (plain), and the same text with its code and the inside of its brackets
+  // blanked out (prose). A name is only cut in the prose, so "range(0, 10)" or "[3, 1, 2]" stays whole.
+  function readText(text) {
+    let plain = '';
+    let prose = '';
+    let depth = 0;
+    for (const [i, part] of String(text).split(/`([^`\n]+)`/).entries()) {
+      const bare = part.replace(/`/g, '');
+      plain += bare;
+      if (i % 2) prose += 'x'.repeat(bare.length);
+      else {
+        for (const ch of bare) {
+          if ('([{'.includes(ch)) prose += depth++ ? 'x' : ch;
+          else if (')]}'.includes(ch) && depth) prose += --depth ? 'x' : ch;
+          else prose += depth ? 'x'.repeat(ch.length) : ch;
+        }
+      }
+    }
+    return { plain, prose };
+  }
+  // A word a name does not end on: it leaves the name open ("The pivot is", "Move it to").
+  const OPEN_END = /\s(?:a|an|the|to|of|in|on|at|by|for|with|from|into|like|as|and|or|but|is|are|was|be)$/i;
+
   // What a step is called, in its heading, the step bar and the lists of steps: its title, else its kind's, else the
-  // start of its text (the first sentence, or the first part of a long one: "Pick a pivot").
+  // start of its text. That is its first sentence. Of a long one, it is the part before a bracket, a dash, a semicolon
+  // or a comma that starts a new clause (", then", ", which", ", also called"), else the first words and "…". A hyphen
+  // is a minus there ("-1", "x - 1"), not a dash, and "e.g." does not end a sentence.
   function titleOf(b) {
     if (b.title) return b.title;
     if (DEFAULT_TITLE[b.type]) return DEFAULT_TITLE[b.type];
-    const text = String(b.text ?? b.alt ?? b.type).replace(/`/g, '');
-    const first = text.split(/(?<=[.!?])\s|:\s/)[0].replace(/[.:;,]$/, '');
+    const { plain, prose } = readText(b.text ?? b.alt ?? b.type);
+    const upTo = (re, end = plain.length) => {
+      const i = prose.slice(0, end).search(re);
+      return plain.slice(0, i < 0 ? end : i);
+    };
+    // A colon ends it only after two words or more ("Key idea: …", not "Remember: …").
+    const first = upTo(/(?<=[.!?])(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)\s|(?<=\s\S+):\s/i).replace(/[.:;,]$/, '');
     if (first.length <= 48) return first;
-    const part = first.split(/\s[(–—-]|[,;]\s/)[0];
-    if (/\S\s+\S/.test(part) && part.length <= 48) return part;
-    const cut = first.slice(0, 47);
-    return `${cut.slice(0, cut.lastIndexOf(' ') > 24 ? cut.lastIndexOf(' ') : 46).replace(/[\s,;:(–—-]+$/, '')}…`;
+    const part = upTo(/\s\(|;\s|\s[–—]\s|—|,\s(?=(?:and|but|or|so|then|which|while|yet|because|also)\s)/, first.length);
+    if (/\S\s+\S/.test(part) && part.length <= 48 && !prose.slice(0, part.length).includes(', ') && !OPEN_END.test(part)) return part;
+    const at = [prose, plain].map((t) => t.lastIndexOf(' ', 46)).find((i) => i > 24) ?? 46;
+    return `${plain.slice(0, at).replace(/[\s,;:(–—-]+$/, '')}…`;
   }
   // The same words, whatever the case or punctuation: a heading that says what the eyebrow says is left out.
   const words = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
