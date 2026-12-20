@@ -16,11 +16,14 @@ Without `SHOTS` the tests run the same and save nothing.
 
 Claude is asked for lessons that teach. That means plain words, one small goal, every step named, a guess before the
 explanation, a reason with every answer, and about ten minutes long. teach names the questions that have no reason and
-the steps that have no title. A question or problem can carry a new case (`again`) for the review.
+the steps that have no title. A question or problem can carry a new case (`again`) for the review. Order and label
+questions can say why too, and a diagram can say what to notice.
 
 - Driver: `page-tests/host-guidance.js`, "the worked examples follow the guidance"
-- Also: `test/rules.test.js`, `test/server.test.js` (`npm test`)
-- Screenshot: `docs/screenshots/guidance.png`, the opening card with the goal and every step by name
+- Also: `test/rules.test.js`, `test/server.test.js` (`npm test`); `page-tests/host-walk-content.js`, "a balisong order
+  question missed, then shown, says why" and "a Python diagram step says what to notice"
+- Screenshots: `guidance.png` (the opening card with the goal and every step by name), `walk-content-why.png`,
+  `walk-content-diagram.png`
 
 ## map
 
@@ -43,20 +46,23 @@ Each step's mark shows what was done there:
 - green: right first time.
 
 Going back keeps the marks. Misses, skips and guesses come back in a review, as a new case where the lesson gives one.
-The recap names the goal, counts what was answered, lists what needs another look with a way to each, and asks before
-clearing.
+The recap names the goal and asks you to explain it in your own words. It counts what was right first time and what is
+still to put right, offers "Try again" for each of those, and asks before clearing.
 
 - Driver: `page-tests/host-progress.js`, "the recap names the goal"
-- Screenshots: `progress.png` (the recap), `progress-bar.png` (the marks)
+- Also: `page-tests/host-walk-page.js`, "Try these again gives a fresh try"
+- Screenshots: `progress.png` (the recap), `progress-bar.png` (the marks), `walk-page.png` (Try again)
 
 ## feedback
 
 Every checked answer says why the right answer is right, straight under the options. A first miss keeps the answer
-back so you can try again. A right practice answer offers the worked solution. A wrong code prediction says why, from
-the lesson's line notes, and marks only the words that differ.
+back so you can try again. Practice offers the worked solution after two misses, or after one when there is no hint. A
+wrong code prediction says why, from the lesson's line notes, and marks only the words that differ. Under the chat's
+height cap, what a check says comes into view with the button after it.
 
 - Driver: `page-tests/host-feedback.js`, "a right answer says why it is right"
-- Screenshots: `feedback.png`, `feedback-code.png`
+- Also: `page-tests/host-walk-page.js`, "under the cap, a code step shows what its check says"
+- Screenshots: `feedback.png`, `feedback-code.png`, `walk-page-band.png`
 
 ## fit
 
@@ -73,10 +79,12 @@ The lesson fits the chat.
 
 You watch the run first, with the pivot and the boundary marked and named in the note. Practice comes after the run,
 on a fresh list: a first miss gets Try again before the answer shows. The first answer counts as a check. A miss comes
-back in the review as the same kind of problem on a new list.
+back in the review as the same kind of problem on a new list. In order and Reversed run the same numbers sorted and
+largest first, with the comparisons side by side (17 against 28 in the quicksort example).
 
 - Driver: `page-tests/host-algorithm.js`, "try one yourself"
-- Screenshots: `algorithm.png` (mid-run), `algorithm-practice.png`
+- Also: `page-tests/host-walk-content.js`, "In order and Reversed run the same numbers"
+- Screenshots: `algorithm.png` (mid-run), `algorithm-practice.png`, `walk-content.png` (in order, with the counts)
 
 ## skill
 
