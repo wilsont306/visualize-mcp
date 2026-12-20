@@ -1086,6 +1086,7 @@ export function start({ font }) {
   // The same words, whatever the case or punctuation: a heading that says what the eyebrow says is left out.
   const words = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const sameWords = (a, b) => words(a) === words(b);
+  const plain = (t) => String(t).replace(/`/g, ''); // text with its code marks taken out, for a label
 
   function blockStep(b, k) {
     const verb = b.type === 'code' ? CODE_VERB[b.task] : VERB[b.type];
@@ -1169,11 +1170,13 @@ export function start({ font }) {
 
   function reviewStep(item, n, of) {
     const { b, q, i, kind, o } = item;
-    const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)} · ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}`, verb: 'Review', mark: 'redo', acts: true });
+    const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}, ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = `${b.id}:${i}`;
     step.build = () => {
       const c = step.c;
-      c.extra(`${n} of ${of}`);
+      // The step the question came from, to tie the retry back to its idea.
+      const from = blockSteps().findIndex((s) => s.block === b);
+      c.extra(`${n} of ${of} · from step ${from + 1} · ${plain(titleOf(b))}`);
       c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
       c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.right && o.sure === 'guess' ? ['You guessed this one right before. Now show you know it:'] : o?.said ? ['You answered ', el('code', {}, o.said), ' before. Try it again:'] : ['You skipped this. Try it now:'])));
       const v = viewFor(b, q, i, { again: true });
@@ -1433,7 +1436,8 @@ export function start({ font }) {
         const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
         const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
         const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: 'not started' }[state];
-        chip.setAttribute('aria-label', `${n ? `Step ${n}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? 'Review' : 'Recap'}: ${s.title}${said ? `, ${said}` : ''}`);
+        // The name starts with what the chip shows: its number, the goal's flag or Done.
+        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? `Review: ${s.title}` : 'Done: recap'}${said ? `, ${said}` : ''}`);
         if (j === at) {
           chip.setAttribute('aria-current', 'step');
           current = chip;

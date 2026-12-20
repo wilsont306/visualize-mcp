@@ -77,3 +77,46 @@ test('every step has a heading that names it, unless the label above it says the
     await tab.close();
   }
 });
+
+test('a review card says which step its question came from', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    const practice = blocks.findIndex((b) => b.type === 'practice');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
+    assert.equal(await kind(frame), `Review · 1 of 3 · from step ${quiz + 1} · ${blocks[quiz].title ?? 'Quiz'}`);
+    await skip();
+    assert.equal(await at(frame), `step-${blocks[practice].id}-0-review`);
+    assert.equal(await kind(frame), `Review · 2 of 3 · from step ${practice + 1} · ${blocks[practice].title ?? 'Practice'}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('the Done and Goal chips are named by what they show', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await press(frame);
+    const done = frame.locator('.chip').last();
+    assert.equal((await done.textContent()).trim(), 'Done');
+    assert.equal(await done.getAttribute('aria-label'), 'Done: recap, not started');
+    assert.equal(await frame.getByRole('button', { name: /^Done/ }).count(), 1, 'found by the word on it');
+    assert.equal(await frame.locator('.chip').first().getAttribute('aria-label'), 'Goal, done');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
