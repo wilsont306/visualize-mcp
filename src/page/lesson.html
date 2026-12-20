@@ -158,20 +158,23 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .row { display: block; }
 .mg { display: none; }
 
-/* The step bar: a chip for every step, to go anywhere; back and on; settings. */
-.bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 6px;
+/* The step bar: a chip for every step, to go anywhere; back and on; settings. The row of chips has 7px above and
+ * below each chip, inside the bar's height, so a chip's focus ring is not cut off and a tap 5px off a chip still
+ * lands on it: every button in the bar answers a tap across 44px of height (::after). */
+.bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); backdrop-filter: blur(6px); }
 .bar[hidden] { display: none; }
-.chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: thin; }
-.chip { flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
+.chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 7px 5px; scroll-padding-inline: 5px; overflow-x: auto; scrollbar-width: thin; }
+.chip { position: relative; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
   color: var(--ink-2); font: 600 14px/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip::after, .nav-btn::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 44px; margin-top: -22px; }
 .chip .ic { width: 15px; height: 15px; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 .chip.ok { border-color: color-mix(in srgb, var(--right) 55%, transparent); color: var(--right); background: var(--right-soft); }
 .chip.miss { border-color: color-mix(in srgb, var(--wrong) 60%, transparent); color: var(--wrong); background: var(--wrong-soft); }
 .chip.unsure { border-color: color-mix(in srgb, var(--notyet) 60%, transparent); color: var(--notyet); background: var(--notyet-soft); }
 .chip[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.nav-btn { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--ink-2);
+.nav-btn { position: relative; flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--ink-2);
   display: inline-grid; place-items: center; cursor: pointer; }
 .nav-btn:hover { background: var(--accent-soft); color: var(--accent); }
 .nav-btn:disabled { opacity: .35; cursor: default; background: transparent; }
@@ -539,7 +542,9 @@ figure { margin: 0; }
 .code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: calc(15px * 1.7); min-width: 34px; padding: 0 8px 0 6px;
   font: 12.5px/calc(15px * 1.7) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
 .code-gutter .ln:hover { background: rgba(138, 180, 255, 0.16); color: var(--code-note); }
-.code-gutter .ln:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* The focus ring in the code's own light blue: the host's ring can be as dark as the code is. */
+.code-gutter .ln:focus-visible { outline: 2px solid var(--code-note); outline-offset: -2px; }
+.code-gutter .ln.on:focus-visible { outline-color: var(--code-bg); }
 .code-gutter .ln.noted { color: var(--code-note); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 3px; }
 .code-gutter .ln.differs { color: var(--code-differs); font-weight: 800; }
 .code-gutter .ln.differs::before { content: '≠ '; }

@@ -319,3 +319,91 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     await tab.close();
   }
 });
+
+test("the step bar's buttons are 44px tall to tap in a bar no taller than before, and focus rings show in full", { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT }, { width: 390, touch: true });
+  try {
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    await press(frame);
+    await press(frame);
+    assert.equal(Math.round((await frame.locator('#bar').boundingBox()).height), 52, 'the bar keeps its height');
+    // Each button answers a tap anywhere in 44px of height, centred on it, and not just past that.
+    const reach = await frame.evaluate(() =>
+      [...document.querySelectorAll('#bar .nav-btn:not([hidden]), #chips .chip')].filter((b) => {
+        const row = document.getElementById('chips').getBoundingClientRect();
+        const r = b.getBoundingClientRect();
+        return !b.classList.contains('chip') || (r.left >= row.left && r.right <= row.right);
+      }).map((b) => {
+        const r = b.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const pad = (44 - r.height) / 2;
+        const hits = (y) => b.contains(document.elementFromPoint(x, y));
+        return { button: b.getAttribute('aria-label'), in: hits(r.top - pad + 0.5) && hits(r.bottom + pad - 0.5), out: hits(r.top - pad - 1.5) || hits(r.bottom + pad + 1.5) };
+      }),
+    );
+    assert.deepEqual(reach.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
+
+    // A chip's focus ring fits inside the row of chips.
+    await frame.locator('#prev').focus();
+    await tab.keyboard.press('Tab');
+    const ring = await frame.evaluate(() => {
+      const chip = document.activeElement;
+      const row = document.getElementById('chips').getBoundingClientRect();
+      const r = chip.getBoundingClientRect();
+      const s = getComputedStyle(chip);
+      const out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+      return { chip: chip.classList.contains('chip'), visible: chip.matches(':focus-visible'), room: Math.min(r.top - row.top, row.bottom - r.bottom, r.left - row.left, row.right - r.right) - out };
+    });
+    assert.ok(ring.chip && ring.visible, JSON.stringify(ring));
+    assert.ok(ring.room >= 0, `the ring fits round the chip: ${JSON.stringify(ring)}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The Python lesson, for a code block's line numbers.
+let python = null;
+before(async () => {
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const args = { research: saved.structuredContent.research, lesson: ex.lesson };
+  python = { args, result: await client.callTool({ name: 'teach', arguments: args }) };
+  assert.notEqual(python.result.isError, true, python.result.content?.[0]?.text);
+});
+
+test("a focused line number shows its ring on the dark code in Claude's light look", { timeout: 60000 }, async () => {
+  const { tab, frame, bridge } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT });
+  try {
+    // Python is not needed to focus a line, so it is not fetched.
+    await tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+    await bridge.sendToolInput({ arguments: python.args });
+    await bridge.sendToolResult(python.result);
+    await opened(frame);
+    while ((await at(frame)) !== 'step-predict-list') await press(frame);
+    await now(frame).locator('.code-gutter .ln').first().focus();
+    await tab.keyboard.press('Shift+Tab');
+    await tab.keyboard.press('Tab');
+    const ring = await frame.evaluate(() => {
+      const ln = document.activeElement;
+      const rgb = (c) => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = c;
+        const [r, g, b, a = 1] = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number);
+        probe.remove();
+        return { r, g, b, a };
+      };
+      const lum = ({ r, g, b }) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const bg = rgb(getComputedStyle(document.documentElement).getPropertyValue('--code-bg'));
+      const ring = rgb(getComputedStyle(ln).outlineColor);
+      const seen = { r: ring.r * ring.a + bg.r * (1 - ring.a), g: ring.g * ring.a + bg.g * (1 - ring.a), b: ring.b * ring.a + bg.b * (1 - ring.a) };
+      const [hi, lo] = [lum(seen), lum(bg)].sort((x, y) => y - x);
+      return { line: ln.classList.contains('ln'), visible: ln.matches(':focus-visible'), contrast: (hi + 0.05) / (lo + 0.05) };
+    });
+    assert.ok(ring.line && ring.visible, JSON.stringify(ring));
+    assert.ok(ring.contrast >= 3, `the ring stands out from the code: ${ring.contrast.toFixed(2)}:1`);
+  } finally {
+    await tab.close();
+  }
+});
