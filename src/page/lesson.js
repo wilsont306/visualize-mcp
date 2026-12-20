@@ -542,13 +542,15 @@ export function start({ font }) {
         field.readOnly = true;
         if (worked >= target) c.tell('right', `${worked} of ${times} worked`, `That meets your target of ${target}.`);
         else {
-          // Where it went wrong: a button per step, which opens that step again.
+          // Where it went wrong: a button per step, which opens that step again. The buttons go with the band, so the
+          // keyboard goes on from the step picked, in the list.
           const where = el('div', { className: 'went-wrong' }, ...b.items.map((s, i) => {
             const pick = btn(String(i + 1), 'outline', { title: s.text });
             pick.setAttribute('aria-label', `${i + 1}: ${s.text}`);
             pick.addEventListener('click', () => {
               tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
               show(i);
+              items[i].open.focus();
             });
             return pick;
           }));
@@ -567,6 +569,8 @@ export function start({ font }) {
         c.primary('Continue');
         c.setOutcome(...outcome());
         tell({ block: b.id, type: 'tries', skipped: true });
+        // Skip goes with Try it: the keyboard goes back to the last step, and on to the next card when the lesson moves on.
+        items[n - 1].open.focus();
         c.next();
       });
       function close() {

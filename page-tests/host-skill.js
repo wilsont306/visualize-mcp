@@ -150,9 +150,11 @@ test('Try it: the student counts how many tries worked, against the target, goes
     await until(() => seen.context, (c) => c.some((t) => /"type":"tries","worked":6,"of":10,"target":8/.test(t)), 'the count, for the tutor');
     assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /6 of 10 worked · target 8/);
     await shoot(tab, frame, 'skill-tries');
-    // Going over step 3: it opens again with its common mistake, and the tutor hears which.
+    // Going over step 3: it opens again with its common mistake, the keyboard goes on from it in the list, and the tutor
+    // hears which.
     await band(frame).locator('.went-wrong button').nth(2).click();
     assert.equal((await items(frame))[2].current, true);
+    assert.equal(await focused(now(frame).locator('.step-list > li > button').nth(2)), true, 'focus goes to the step picked');
     assert.match((await items(frame))[2].extras, /Common mistake/);
     assert.equal(await box.isVisible(), false);
     await until(() => seen.context, (c) => c.some((t) => /"type":"tries"[^}]*"wentWrong":3/.test(t)), 'which step went wrong, for the tutor');
@@ -194,7 +196,18 @@ test('Try it can be skipped, which moves on', { timeout: 60000 }, async () => {
     assert.match(await now(frame).locator('.try-it').textContent(), /Do it 5 times, start to finish, and count the ones that worked\./, 'without what, a plain count');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-you-vs-pro', 'Skip moves on');
+    assert.equal(await frame.evaluate(() => document.activeElement.closest('.step')?.id), 'step-you-vs-pro', 'and the keyboard with it');
     assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /Try it skipped/);
+    // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('#settings-btn').click();
+    const card = frame.locator(`#step-${how.id}`);
+    await card.locator('.step-list button').last().click();
+    await card.locator('[data-primary]').click();
+    await card.getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await card.locator('.try-it').isVisible(), false);
+    assert.equal(await focused(card.locator('.step-list > li > button').last()), true, 'focus stays with the steps');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
