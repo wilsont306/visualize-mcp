@@ -87,6 +87,7 @@ export function start({ font }) {
 
   let host = null;
   let input = null; // what open() was given, to start over from
+  let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
   let brief = null;
   let seed = '';
@@ -133,6 +134,19 @@ export function start({ font }) {
     svg.classList.add('fresh');
     return { svg, highlight };
   };
+
+  // A photo from Wikimedia Commons, with its credit (author, licence, a link to the file). It hides itself if it does not
+  // load, so a missing photo costs nothing.
+  function photo(m) {
+    if (!m?.src) return null;
+    const img = el('img', { src: m.src, alt: m.alt ?? '', loading: 'lazy', decoding: 'async' });
+    if (m.width && m.height) Object.assign(img, { width: m.width, height: m.height });
+    const fig = el('figure', { className: 'photo' }, img);
+    img.addEventListener('error', () => (fig.hidden = true));
+    const credit = el('span', { className: 'credit' }, 'Photo: ', [m.author, m.license].filter(Boolean).join(', '), m.author || m.license ? ', ' : '', linkOut(m.page, 'Wikimedia Commons'));
+    fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
+    return fig;
+  }
 
   // ---- A step's cell ---------------------------------------------------------------------------------------------
   // The parts every cell has: a header (what to do, where you are, Ask), the block's body, the output band where every
@@ -268,6 +282,8 @@ export function start({ font }) {
   // Each takes the block and its cell, fills the body and, if it needs more than Continue, works the primary.
 
   function noteBlock(b, c) {
+    const p = photo(media[b.id]);
+    if (p) c.body.append(p);
     String(b.text)
       .split(/\n{2,}/)
       .forEach((para, k) => c.body.append(el('p', { className: k === 0 ? 'lead' : '' }, rich(para))));
@@ -296,8 +312,11 @@ export function start({ font }) {
     const prev = btn('Back');
     const next = btn('Next step');
     const count = el('span', { className: 'count' });
+    const photoSlot = el('div', { className: 'step-photo', ariaLive: 'polite' });
     function show(i, { quiet = false } = {}) {
       at = i;
+      const p = photo(media[`${b.id}:${i}`]);
+      photoSlot.replaceChildren(...(p ? [p] : []));
       seen.add(i);
       items.forEach((it, k) => {
         if (k === i) it.btn.setAttribute('aria-current', 'step');
@@ -319,7 +338,7 @@ export function start({ font }) {
     prev.addEventListener('click', () => show(Math.max(0, at - 1)));
     next.addEventListener('click', () => show(Math.min(b.items.length - 1, at + 1)));
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, el('div', { className: 'inline-acts' }, prev, next, count))));
+    c.body.append(photoSlot, el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, el('div', { className: 'inline-acts' }, prev, next, count))));
     show(0, { quiet: true });
   }
 
@@ -633,7 +652,7 @@ export function start({ font }) {
     const showBtn = btn('Show answer', 'quiet');
     // A practice problem can be skipped: it comes back in the review.
     const skipBtn = practice ? btn('Skip', 'quiet') : null;
-    const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), ' This one comes back in Review.') : null);
+    const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), " You'll get this one again at the end.") : null);
     const gate = () => c.gate(v.ready() ? '' : v.needs);
     v.onChange = () => !over && gate();
     const secondaries = () =>
@@ -808,18 +827,18 @@ export function start({ font }) {
   };
 
   // A source as a link, opened through the host where it can.
-  function sourceLink(s, text = s.title) {
-    const a = el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, text);
+  function linkOut(url, text) {
+    const a = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
     a.addEventListener('click', (e) => {
       if (!host?.openLink) return;
       e.preventDefault();
-      host.openLink({ url: s.url }).catch(() => window.open(s.url, '_blank', 'noopener'));
+      host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener'));
     });
     return a;
   }
+  const sourceLink = (s, text = s.title) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
   // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
-  const margins = (ids) => ids.map((id) => sourceOf(id) && el('aside', { className: 'sn src' }, el('span', { className: 'n' }, String(id)), sourceLink(sourceOf(id))));
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
   // What a block's line is called: its title, else its kind's, else the start of its text.
@@ -841,15 +860,36 @@ export function start({ font }) {
       // they are in the eyebrow.
       const heading = b.title ?? (b.type === 'quiz' || b.type === 'practice' || b.type === 'code' ? null : DEFAULT_TITLE[b.type] || null);
       if (heading) {
-        const h2 = el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(heading));
-        h2.dataset.sketch = 'underline';
-        c.body.append(h2);
+        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(heading)));
       } else c.step.row.setAttribute('aria-labelledby', `${b.id}-kind`);
-      if (b.sources) c.body.append(...margins(b.sources).filter(Boolean));
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
       BLOCKS[b.type](b, c);
       if (b.sources) c.body.append(cites(b.sources));
+    };
+    return step;
+  }
+
+  // The first card: the goal, its photo, how to stay safe, and the steps ahead, so the student knows where this is
+  // going before they start.
+  const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
+  const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
+  function introStep() {
+    const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', verb: 'Goal', mark: 'flag', acts: false });
+    step.build = () => {
+      const c = step.c;
+      c.step.row.setAttribute('aria-labelledby', 'goal-title');
+      c.body.append(el('p', { className: 'goal-text', id: 'goal-title', tabIndex: -1 }, rich(lesson.goal)));
+      const p = photo(media.lesson);
+      if (p) c.body.append(p);
+      if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
+      const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
+      c.body.append(
+        el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`),
+        el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b)))))),
+      );
+      c.setOutcome(lesson.goal);
+      c.primary('Start');
     };
     return step;
   }
@@ -878,7 +918,7 @@ export function start({ font }) {
       const c = step.c;
       c.extra(`${n} of ${of}`);
       c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
-      c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.said ? ['Earlier you answered ', el('code', {}, o.said), '. Try it fresh:'] : ['You skipped this one earlier. Try it now:'])));
+      c.body.append(el('p', { className: 'was' }, icon('redo'), ...(o?.said ? ['You answered ', el('code', {}, o.said), ' before. Try it again:'] : ['You skipped this. Try it now:'])));
       const v = viewFor(b, q, i, { again: true });
       c.body.append(v.node);
       c.setOutcome('not tried', 'miss');
@@ -911,8 +951,7 @@ export function start({ font }) {
       const met = [...outcomes.values()];
       const right = met.filter((o) => o.right).length;
       const fixed = [...reviewed.values()].filter(Boolean).length;
-      const h2 = el('h2', { id: 'recap-title', tabIndex: -1 }, 'You worked through it');
-      h2.dataset.sketch = 'underline';
+      const h2 = el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done');
       const marked = met.length || reviewed.size;
       c.body.append(
         h2,
@@ -922,10 +961,10 @@ export function start({ font }) {
       );
       const words = el('textarea', { id: 'explain-text', rows: 4 });
       c.body.append(
-        el('p', { className: 'prompt' }, 'In your own words: what are the main ideas of this lesson? Explain them as if to a friend.'),
-        el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'Two or three sentences is plenty'),
+        el('p', { className: 'prompt' }, 'Explain it back in two or three sentences.'),
+        el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'Your explanation'),
         words,
-        el('p', { className: 'small-note' }, 'The tutor in your chat will read it and reply.'),
+        el('p', { className: 'small-note' }, 'The tutor replies in the chat.'),
       );
       const note = el('p', { className: 'small-note', ariaLive: 'polite' });
       c.body.append(
@@ -933,7 +972,8 @@ export function start({ font }) {
         el(
           'details',
           { className: 'srcs' },
-          el('summary', {}, `Built from ${brief.sources.length} sources`),
+          el('summary', {}, `Sources (${brief.sources.length})`),
+          el('p', { className: 'small-note' }, 'Written by the AI from these sources. Ask if something looks wrong.'),
           el(
             'ol',
             { id: 'sources' },
@@ -1032,6 +1072,7 @@ export function start({ font }) {
     const step = steps[at];
     if (!step) return null;
     const n = blockSteps().length;
+    if (step.kind === 'intro') return 'goal';
     if (step.kind === 'block') return `${blockSteps().indexOf(step) + 1} of ${n}`;
     if (step.kind === 'review') {
       const reviews = steps.filter((s) => s.kind === 'review');
@@ -1064,7 +1105,7 @@ export function start({ font }) {
     // Where you are: in the head when wide, in the cell's header when narrow.
     const step = steps[at];
     const name = stepName();
-    $('count').textContent = step.kind === 'block' ? `Step ${name}${waiting && step.kind === 'block' ? ` · ${waiting} to review` : ''}` : step.kind === 'review' ? name.replace(/^r/, 'R') : 'Done';
+    $('count').textContent = step.kind === 'block' ? `Step ${name}${waiting ? ` · ${waiting} to review` : ''}` : step.kind === 'review' ? name.replace(/^r/, 'R') : step.kind === 'intro' ? 'Goal' : 'Done';
     step.c.where(step.kind === 'block' ? name : '');
     // What comes next (wide): the next step's name, and how many more.
     const after = steps.slice(at + 1);
@@ -1120,7 +1161,7 @@ export function start({ font }) {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
     $('steps').replaceChildren();
-    $('safety').replaceChildren();
+    media = {};
     rigs.clear();
     lesson = null;
     brief = null;
@@ -1143,7 +1184,6 @@ export function start({ font }) {
     $('msg').hidden = false;
     $('tutor').hidden = true;
     $('title').textContent = $('head-title').textContent = 'Lesson';
-    $('goal').textContent = $('meta').textContent = '';
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
     tellHost();
@@ -1161,18 +1201,12 @@ export function start({ font }) {
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
     $('title').textContent = $('head-title').textContent = lesson.topic;
     document.title = lesson.topic;
-    $('goal').textContent = lesson.goal;
-    $('meta').replaceChildren(
-      lesson.level ? el('span', { className: 'level' }, `${lesson.level} · `) : '',
-      `${lesson.blocks.length} steps · built by the AI in your chat from ${brief.sources.length} sources it researched (listed at the end). The algorithm runs and the footage tracking are computed; the rest is written, so ask the tutor if something looks wrong.`,
-    );
-    if (brief.safety.length) {
-      $('safety').replaceChildren(el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text, ' ', el('span', { className: 'cites' }, x.sources.map((id) => `[${id}]`).join(' '))))));
-    }
+    media = isTable(given.media) ? given.media : {};
     // Python loads while the student reads, so it is ready by the first code step.
     pythonReady = lesson.blocks.some((b) => b.type === 'code') ? python()('').then(() => true) : null;
     pythonReady?.catch(() => {});
     paced = (lesson.pace ?? 'steps') === 'steps';
+    addStep(introStep());
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     if (paced) go(0, { quiet: true });
     else {

@@ -64,19 +64,20 @@ Both Workers were deployed with an API token from the "Edit Cloudflare Workers" 
 - **Real hand and body tracking.** Only tested on synthetic clips, because no real footage was available.
 - **Balisong example:** the pro clip timestamps are placeholders (0–20 s, 0–30 s), and the rig keyframes are an illustrative guess.
 - **Claude Code** shows no inline page; it prints a `File:` path to open in a browser. With the new server instructions it should use the tools without being asked, but that hasn't been tried.
-- **The notebook page in real hosts.** The fold, the host's light or dark theme (read from the MCP Apps host context) and the iframe growing as cells open were tested only in the stand-in host and in Chromium. The margin notes use a float trick that was not tried in Safari or Firefox.
+- **The lesson page in real hosts.** The owner tried the notebook version in claude.ai (dark), which led to the clean and plain version. That version, its photos and the goal card were tested only in the stand-in host and in Chromium.
+- **Photo lookups in production.** The lookup was checked once against the real Commons API (a real file with author and licence, a missing file refused). Searches and most lookups from the cloud session were rate-limited (HTTP 429): Commons limits anonymous requests per address. From the Worker and from people's own computers this should be rare, but it hasn't been watched.
 
 ## Lesson page design
 
-The owner chose the **living notebook** from five options (all in `docs/design/`; `docs/design/README.md` compares them, and `docs/design/variants/notebook/design.md` is the chosen one's notes). It is built into `src/page/` (pull request #8, merged):
+The owner first chose the **living notebook** from five options (`docs/design/README.md` compares them). After trying it in claude.ai, they found it too decorated and too wordy for someone who wants to learn something now. So the page was changed to **clean and plain**, with photos and the goal first:
 
-- **A page that grows.** Each block is a step in its own cell. A finished step folds to one line that keeps how it went, and it can be opened again. In a chat (narrow), the older lines fold under the title. In a browser tab (880 px and up), every line stays and sources sit in the margin.
-- **One action at a time.** The open cell has one filled button, and Enter presses it. Check and Run stay off until there is a guess.
-- **Questions.** Quizzes and practice ask one question at a time. "Not yet" is in amber with one more try, then the answer. Practice has a hint before the worked solution, and Skip.
-- **Review and recap.** Misses come back one per cell, then the recap asks for an explanation in the student's own words.
-- **Python and theme.** Python starts loading when a lesson with code opens. The page follows the host's light or dark theme.
+- **Clean and plain.** One column and plain type throughout (diagrams keep their hand-drawn labels), with a neutral palette in light and dark. The notebook's squared margin, step-number rings, heading underlines and margin notes are gone.
+- **Goal first.** The first card shows the goal sentence, its photo, any safety notes and the numbered list of steps, then Start. The old meta line under the title is gone; "written by the AI from these sources" moved to the sources list in the recap.
+- **Photos from Wikimedia Commons** on the goal, on notes and on each how-to step (`src/media/commons.js`). `teach` looks each one up: a missing file refuses the lesson, and the page gets a sized image with author and licence for the credit line. If Commons can't be reached, named photos show unchecked and searched ones are left out. The page may load images from commons, upload and thumb.wikimedia.org.
+- **Less filler.** Notes are at most 360 characters, steps 200 and the goal 160. The model is told to write like a coach (short, direct, a verb first, no filler), and the page's own labels are shorter.
+- **Kept from the notebook:** one step at a time, finished steps folding to a line that keeps how it went (the older ones fold under the title in a chat), one primary button that Enter presses, Check or Run off until there is a guess, "Not yet" in amber with one more try, hints before solutions, Skip, misses back one per card, then the recap.
 
-Not done yet: line numbers in code, review variants of code exercises (the schema has none), and a dark stage for the 3D rig.
+Not done yet: line numbers in code, review versions of code exercises, a dark stage for the 3D rig, and photos in the example lessons (Commons rate-limited the cloud session that built this, so no file names could be verified).
 
 ## Open decisions (for the owner)
 

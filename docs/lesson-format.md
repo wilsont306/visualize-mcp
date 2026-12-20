@@ -19,15 +19,19 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Lesson (`teach`)
 
-`{ topic, goal, level?, pace?, blocks: [1 to 12] }`. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
+`{ topic, goal, image?, level?, pace?, blocks: [1 to 12] }`. The page opens on the goal (one sentence, at most 160 characters: what the student will be able to do), its photo and the list of steps, then a Start button. Every block has a unique `id` and an optional `title`. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
+
+Write for someone who wants to learn this now: short, direct sentences, one action per step, starting with a verb, and no filler. A note is at most 360 characters and a step at most 200.
+
+**Photos.** The lesson, a `note`, and each item of a `steps` block can have an `image`: `{ file, alt, caption? }` or `{ search, alt, caption? }`. Photos come from Wikimedia Commons. `file` is the exact name of a file there (the part after "File:"); `search` is a few words, and the server picks the best match. `alt` says what the photo shows. When the lesson is taught, the server looks each photo up: a file that does not exist refuses the lesson, and the page gets a sized image with its author and licence for the credit line. If Commons cannot be reached, named photos are shown unchecked and searched ones are left out. Give the lesson a photo of the goal, and steps a photo where it shows the move or the state better than words.
 
 `pace` is `steps` (the default) or `page`. With `steps`, the page grows one step at a time: each block opens in its own cell, and a finished one folds to a line that keeps how it went. Quizzes and practice ask one question at a time. After the last block, each question and practice problem the student missed or skipped comes back in its own cell, then a recap asks the student to explain the lesson in their own words for the tutor to check. With `page`, every block is open at once. Order the blocks as a path: a short idea, then something to do with it.
 
 In any text, code written in backticks, like `` `len(x)` ``, is shown as code.
 
-- **note** `{ text }`
+- **note** `{ text, image? }`
 - **diagram** `{ view: [w, h], shapes, labels? }`. Shapes are `circle {at, r}`, `ellipse {at, r: [rx, ry]}`, `rect {at, size, corner?}`, `path {points, curve?, closed?}`, `arrow {points, curve?}` and `region {points}`, each with an `id` and an optional `style` (thin, dashed, filled, shaded); they must fit in the view. Labels are `{ on: shapeId, text, side? }`.
-- **steps** `{ diagram?, items: [{ text, highlight?, rig?, t?, tip?, mistake?, why? }] }`. `rig` and `t` jump a rig block to that moment.
+- **steps** `{ diagram?, items: [{ text, image?, highlight?, rig?, t?, tip?, mistake?, why? }] }`. The photo of the step in play shows above the list. `rig` and `t` jump a rig block to that moment.
 - **rig** `{ parts, keyframes }`. Parts: `{ id, parent?, shape: box | cylinder | sphere, size: [x, y, z], at?, offset?, axis?: x | y | z, tone? }`. There is exactly one root (no parent); every other part has a hinge `axis`, sits at `at` in its parent's frame, and has its centre at `offset` from the hinge. Keyframes: `{ t, caption?, joints?: { partId: degrees }, turn?: [x, y, z] degrees, move?: [x, y, z] }`. The first `t` is 0, times rise, at most 60 s; a joint left out keeps its last angle.
 - **algorithm** `{ algorithm: bubble | insertion | selection | merge | quick | heap, input?: 3 to 12 whole numbers from 1 to 99 }`
 - **footage** `{ track: hands | body, references: [brief reference ids], checkpoints?: [{ name, what }] }`. Needs a skill brief.

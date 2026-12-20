@@ -28,6 +28,7 @@ export const PLAN = {
     'Collect the misconceptions and common mistakes that sources (or forums where learners ask questions) mention.',
     'Collect the exercises or worked examples the sources use, word for word in short. Practice problems are checked against these and must not copy them.',
     'Find the prerequisites: what a learner should already know.',
+    'Find photos on Wikimedia Commons (commons.wikimedia.org) that show the goal (what the result looks like done right) and the steps or parts a photo shows best. Note each exact file name, the part after "File:". The lesson uses them by name.',
   ],
   skill: [
     'Find at least one professional or expert video of the skill done well, and note the moments to study (start and end in seconds) and what to watch in each. These are the reference footage the student compares their own attempt with.',

@@ -11,7 +11,10 @@ export const LIMITS = {
   title: 120, // a topic, a block's title, a column's name
   line: 400, // a step, a card's side, a quiz question, an option, an explanation
   short: 80, // a label, a stage's name, a list item
-  note: 600,
+  note: 360, // a note: a few short sentences
+  goal: 160, // the lesson's goal: one sentence
+  step: 200, // one step of a how-to: one action
+  alt: 160, // a photo's description and caption
   view: 200, // a diagram's width and height, in its own units
   shapes: 40,
   points: 40, // points in one path, arrow or region
@@ -36,6 +39,10 @@ export const LIMITS = {
   code: 3000, // characters in a code block's code or solution
   codeLines: 60,
 };
+
+// A photo comes from Wikimedia Commons, by its exact file name or by words to search with (src/media/commons.js).
+export const IMAGE_FILE = /\.(jpe?g|png|gif|svg|webp|tiff?)$/i;
+export const fileName = (s) => String(s).trim().replace(/^(file|image):/i, '').replace(/_/g, ' ');
 
 export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage', 'code'];
 // Blocks the model writes from its research: each must cite the brief's sources it came from.
@@ -105,10 +112,22 @@ export function checkLesson(lesson, { brief } = {}) {
     if (!options.includes(v)) return bad(where, `must be one of ${options.join(', ')}`), false;
     return true;
   };
+  // A photo: { file } or { search }, with what it shows (alt) and an optional caption.
+  const image = (where, v) => {
+    if (v === undefined || !table(where, v, ['file', 'search', 'alt', 'caption'])) return;
+    if ((v.file === undefined) === (v.search === undefined)) bad(where, 'needs "file" (the exact name of a Wikimedia Commons file) or "search" (words to search Commons with), one of the two');
+    if (v.file !== undefined && text(`${where}.file`, v.file, LIMITS.title) && (/^[a-z]+:\/\//i.test(v.file) || !IMAGE_FILE.test(fileName(v.file)))) {
+      bad(`${where}.file`, 'must be a Commons file name such as "Rubik\'s cube.svg" (jpg, png, gif, svg, webp or tiff), not a link');
+    }
+    if (v.search !== undefined) text(`${where}.search`, v.search, LIMITS.short);
+    text(`${where}.alt`, v.alt, LIMITS.alt);
+    text(`${where}.caption`, v.caption, LIMITS.alt, { optional: true });
+  };
 
-  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'pace', 'blocks'])) return problems;
+  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'image', 'pace', 'blocks'])) return problems;
   text('topic', lesson.topic, LIMITS.title);
-  text('goal', lesson.goal, LIMITS.line);
+  text('goal', lesson.goal, LIMITS.goal);
+  image('image', lesson.image);
   oneOf('level', lesson.level, LEVELS, { optional: true });
   oneOf('pace', lesson.pace, PACES, { optional: true });
   if (!list('blocks', lesson.blocks, 1, LIMITS.blocks)) return problems;
@@ -222,7 +241,7 @@ export function checkLesson(lesson, { brief } = {}) {
     compare: ['title', 'columns', 'rows'],
     flashcards: ['title', 'cards'],
     quiz: ['title', 'questions'],
-    note: ['title', 'text'],
+    note: ['title', 'text', 'image'],
     practice: ['title', 'problems'],
     algorithm: ['title', 'algorithm', 'input'],
     rig: ['title', 'parts', 'keyframes'],
@@ -279,12 +298,13 @@ export function checkLesson(lesson, { brief } = {}) {
       if (list(`${at}.items`, b.items, 2, LIMITS.steps)) {
         b.items.forEach((s, k) => {
           const where = `${at}.items[${k}]`;
-          if (!table(where, s, ['text', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
+          if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
           if (s.rig !== undefined || s.t !== undefined) {
             if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
             else if (!(isNum(s.t) && s.t >= 0 && s.t <= rigs.get(s.rig))) bad(`${where}.t`, `must be a time in the rig's move, 0 to ${rigs.get(s.rig)} s`);
           }
-          text(`${where}.text`, s.text, LIMITS.line);
+          text(`${where}.text`, s.text, LIMITS.step);
+          image(`${where}.image`, s.image);
           for (const f of ['tip', 'mistake', 'why']) text(`${where}.${f}`, s[f], LIMITS.line, { optional: true });
           if (s.highlight !== undefined) {
             if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
@@ -430,7 +450,10 @@ export function checkLesson(lesson, { brief } = {}) {
       }
     }
 
-    if (b.type === 'note') text(`${at}.text`, b.text, LIMITS.note);
+    if (b.type === 'note') {
+      text(`${at}.text`, b.text, LIMITS.note);
+      image(`${at}.image`, b.image);
+    }
 
     if (b.type === 'code') {
       oneOf(`${at}.language`, b.language, LANGUAGES);
