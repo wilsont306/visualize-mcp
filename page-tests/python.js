@@ -199,6 +199,45 @@ test('a quiz hint rules out one more wrong option, with why, before the answer i
   assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
 });
 
+test('a wrong prediction comes back in the review as "why did it print that?", and a missed change-it exercise as itself', { timeout: 120000 }, async () => {
+  // The recap: what was missed goes in before it. The prediction, the change-it exercise and the quiz question.
+  await page.locator('#chips .chip').last().click();
+  assert.equal(await now().getAttribute('id'), 'step-recap');
+  assert.equal(await label(), 'Review the 3 I missed');
+  await primary().click();
+  assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
+  // Python's output was shown, so the same guess again would test memory: the review asks why instead.
+  assert.match(await now().locator('.was').textContent(), /You predicted\s*\[70, 85, 90\] \[70, 85, 90\]\. Python printed\s*\[70, 85\] \[70, 85, 90\]\./);
+  assert.equal(await now().locator('.q').textContent(), 'Why did it print that?');
+  assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'a reason first');
+  await now().locator('textarea.reason').fill('backup was copied before the append, so it keeps two items');
+  await primary().click();
+  // The lesson's note on the line that explains it, under the student's reason; the student says if they had it.
+  assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
+  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] slices the whole list/);
+  assert.equal(await label(), 'I had it');
+  await primary().click();
+
+  // The change-it exercise comes back as itself, from its starting code, marked against its solution.
+  assert.equal(await now().getAttribute('id'), 'step-squares-0-review');
+  assert.equal(await now().locator('.code-edit').inputValue(), 'for n in range(1, 4):\n    print(n)');
+  await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n * n)');
+  await primary().click();
+  await settled();
+  assert.match(await band().textContent(), /^Correct/);
+  await primary().click();
+
+  // The quiz question, then the recap: three right in the review, and each step's line says so.
+  assert.equal(await now().getAttribute('id'), 'step-check-0-review');
+  await now().getByText('5', { exact: true }).click();
+  await now().getByRole('button', { name: 'Think so' }).click();
+  await primary().click();
+  assert.equal(await now().getAttribute('id'), 'step-recap');
+  assert.match(await now().locator('.tally').textContent(), /\D3\s*right in review/);
+  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said .* · 1 right in review/);
+  assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 right in review/);
+});
+
 test('nothing went wrong on the page', () => {
   assert.deepEqual(errors, []);
 });

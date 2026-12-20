@@ -245,13 +245,15 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    // ✓ / ✗ / ? counts: the quiz was not quite right, and was fixed in the review.
+    // ✓ / ✗ / ? counts: the quiz was not quite right, then right when it came back (the same question, so right in the
+    // review rather than fixed).
     assert.match(text, /\D0\s*correct/);
     assert.match(text, /\D1\s*not quite/);
-    assert.match(text, /\D1\s*fixed in review/);
-    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'nothing to send before writing');
+    assert.match(text, /\D1\s*right in review/);
+    // Explaining it back is there to open, beside the recap's main button rather than in its place.
+    await now(frame).locator('details.explain-back summary').click();
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
-    await press(frame);
+    await now(frame).getByRole('button', { name: 'Send to tutor' }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the explanation sent');
     assert.match(seen.messages[0], /in my own words/);
     assert.match(seen.messages[0], /Quicksort picks a pivot/);
@@ -408,8 +410,9 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     assert.match(await now(frame).textContent(), /0\/1\s*right when sure/);
     await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
 
-    // Start over; a right guess says so and comes back in the review.
+    // Start over (it asks first); a right guess says so and comes back in the review.
     await now(frame).getByRole('button', { name: 'Start over' }).click();
+    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     await now(frame).locator('.opt').nth(q.answer).click();
