@@ -124,6 +124,55 @@ test('a goal, level, pace or photo it cannot read is dropped, and the lesson is 
   assert.match(r.problems.join('\n'), /^goal: must be some text/m);
 });
 
+// A question's or problem's "again": a new case of it for the review to ask.
+const AGAIN = {
+  question: { q: 'Quicksort with a random pivot sorts a list already in order. Compared with a shuffled list, it makes…', options: ['far more comparisons', 'about the same', 'fewer comparisons'], answer: 1, why: ['A random pivot is rarely the largest item.', null, 'Sorted or not, each split compares every item with the pivot.'], because: 'A random pivot splits a sorted list about as evenly as a shuffled one.' },
+  problem: { q: 'Lomuto quicksort sorts [3, 6, 9, 12], already in order. How many comparisons with a pivot does it make?', answer: 6, solution: ['3 + 2 + 1 = 6.'] },
+};
+const withAgain = () => {
+  const l = copy(QUICK.lesson);
+  const quiz = l.blocks.findIndex((b) => b.type === 'quiz');
+  const practice = l.blocks.findIndex((b) => b.type === 'practice');
+  l.blocks[quiz].questions[0].again = copy(AGAIN.question);
+  const k = l.blocks[practice].problems.findIndex((p) => p.kind === 'number');
+  l.blocks[practice].problems[k].again = copy(AGAIN.problem);
+  return { l, quiz, practice, k };
+};
+
+test('"again" reads as it is, fields it does not know included', () => {
+  const { l, practice, k } = withAgain();
+  l.blocks[practice].problems[k].again.difficulty = 2;
+  const r = read(l);
+  assert.deepEqual(r.lesson, l);
+  assert.deepEqual(r.leftOut, []);
+  assert.deepEqual(r.problems, []);
+});
+
+test('an "again" it cannot read is dropped, and the question or problem is shown without it', () => {
+  const { l, quiz, practice, k } = withAgain();
+  l.blocks[quiz].questions[0].again.answer = 7;
+  l.blocks[practice].problems[k].again = 'the same, with 7 items';
+  const given = copy(l);
+  const r = read(l);
+  assert.deepEqual(r.leftOut, [], 'nothing is left out');
+  const { again: _q, ...question } = l.blocks[quiz].questions[0];
+  const { again: _p, ...problem } = l.blocks[practice].problems[k];
+  assert.deepEqual(r.lesson.blocks[quiz].questions, [question]);
+  assert.deepEqual(r.lesson.blocks[practice].problems[k], problem);
+  assert.deepEqual(r.lesson.blocks.filter((_, i) => i !== quiz && i !== practice), l.blocks.filter((_, i) => i !== quiz && i !== practice));
+  assert.match(r.problems.join('\n'), new RegExp(`^blocks\\[${quiz}\\]\\.questions\\[0\\]\\.again\\.answer: must be the index of the right option`, 'm'));
+  assert.match(r.problems.join('\n'), new RegExp(`^blocks\\[${practice}\\]\\.problems\\[${k}\\]\\.again: must be an object`, 'm'));
+  assert.deepEqual(l, given, 'the lesson given is not changed');
+});
+
+test('a question with a problem of its own is still left out, "again" or not', () => {
+  const { l, quiz } = withAgain();
+  l.blocks[quiz].questions.push({ ...copy(l.blocks[quiz].questions[0]), answer: 9 });
+  const r = read(l);
+  assert.equal(r.lesson.blocks[quiz].questions.length, 1);
+  assert.deepEqual(r.leftOut, [{ where: `blocks[${quiz}].questions[1]`, part: 'question', title: null, at: quiz }]);
+});
+
 test('it takes more blocks than the server allows', () => {
   const l = copy(QUICK.lesson);
   l.blocks = Array.from({ length: 14 }, (_, i) => ({ ...copy(QUICK.lesson.blocks[0]), id: `idea${i}` }));

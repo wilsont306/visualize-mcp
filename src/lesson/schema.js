@@ -56,27 +56,28 @@ const shape = z.discriminatedUnion('kind', [
 const why = z.array(z.string().nullable()).describe('One per option: why that option is wrong (the misconception behind it), and null for the right one');
 const qhint = z.string().optional().describe('A nudge shown when the student asks for a hint after a miss, without giving the answer away. Without one, a question with four or more options rules out one more wrong option');
 const because = z.string().optional().describe('Why the right option is right, in a sentence. A student who picks it but was not sure explains why first, then sees this beside their reason');
+// A new case of a question or problem, in the same fields without kind, for the review to ask in its place.
+const again = (fields) =>
+  z
+    .strictObject(fields)
+    .optional()
+    .describe('The same idea on a new case (new numbers or a new situation), in the same fields without kind. The review asks it in place of this one, so the student cannot answer from memory');
 
+const choiceFields = { q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why, because, hint: qhint };
+const predictFields = { ...choiceFields, q: z.string().describe('A change or situation; the student predicts what happens') };
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why, because, hint: qhint }),
-  z.strictObject({
-    kind: z.literal('predict'),
-    q: z.string().describe('A change or situation; the student predicts what happens'),
-    options: z.array(z.string()),
-    answer: z.number().int().describe('Index of the right option'),
-    why,
-    because,
-    hint: qhint,
-    reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'),
-  }),
+  z.strictObject({ kind: z.literal('choice'), ...choiceFields, again: again(choiceFields) }),
+  z.strictObject({ kind: z.literal('predict'), ...predictFields, reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'), again: again(predictFields) }),
   z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them') }),
   z.strictObject({ kind: z.literal('label'), q: z.string(), diagram: z.string(), targets: z.array(z.string()).describe('Shape ids whose labels the student must put back; each needs a label on that diagram') }),
 ]);
 
 const solution = z.array(z.string()).describe('The worked solution, a line per step, shown after an attempt');
+const numberFields = { q: z.string(), answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: z.string().optional(), hint: z.string().optional(), solution };
+const textFields = { q: z.string(), accept: z.array(z.string()).describe('Answers to accept, case and spacing ignored'), hint: z.string().optional(), solution };
 const problem = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('number'), q: z.string(), answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: z.string().optional(), hint: z.string().optional(), solution }),
-  z.strictObject({ kind: z.literal('text'), q: z.string(), accept: z.array(z.string()).describe('Answers to accept, case and spacing ignored'), hint: z.string().optional(), solution }),
+  z.strictObject({ kind: z.literal('number'), ...numberFields, again: again(numberFields) }),
+  z.strictObject({ kind: z.literal('text'), ...textFields, again: again(textFields) }),
   z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int(), why, hint: z.string().optional(), solution }),
 ]);
 if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');

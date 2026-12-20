@@ -95,19 +95,23 @@ export function checkLesson(lesson, { brief } = {}) {
 // How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
-// block left out), to show the rest. It shows nothing when there is no topic or no block left, or when the lesson does
-// not match its research: a block cites a source, or footage a reference, that the research does not have.
+// block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
+// question or problem is shown without it. It shows nothing when there is no topic or no block left, or when the lesson
+// does not match its research: a block cites a source, or footage a reference, that the research does not have.
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
-// checkLesson words them. The lesson given is not changed.
+// checkLesson words them. In the lesson returned, "again" is read only on the questions and problems that take it
+// (choice and predict questions, number and text problems); on any other, it is a field the page does not know. The
+// lesson given is not changed.
 export function readLesson(given, { brief } = {}) {
   const problems = [];
   const nothing = () => ({ lesson: null, leftOut: [], problems });
   const lesson = isTable(given) ? { ...given } : given;
   const out = new Set(); // "2": blocks[2] is left out; "2:1": question or problem 1 in it is
-  // Each round leaves out what has a problem, then looks again, since what pointed at it has one now. Every problem a
-  // round finds is in something not yet left out, so each round leaves something out, or ends.
+  // Each round leaves out or drops what has a problem, then looks again, since what pointed at it has one now. Every
+  // problem a round finds is in something not yet left out or dropped, so each round leaves out or drops something, or
+  // ends.
   for (;;) {
     const found = findProblems(lesson, { brief, lenient: true, out });
     if (!found.length) break;
@@ -119,7 +123,8 @@ export function readLesson(given, { brief } = {}) {
         const field = p.where.match(/^\w+/)[0];
         if (!DROPPABLE.includes(field)) return nothing();
         delete lesson[field];
-      } else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined)) out.add(`${p.block}`);
+      } else if (p.drop) dropFrom(lesson, p.block, p.item, p.drop);
+      else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined)) out.add(`${p.block}`);
       else out.add(`${p.block}:${p.item}`);
     }
     // A quiz or practice block with none of its questions or problems left is left out as a whole.
@@ -160,12 +165,21 @@ function itemsOf(b) {
   const items = b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : null;
   return Array.isArray(items) ? items : null;
 }
+// Drops a field from quiz question or practice problem k of block i. The lesson is readLesson's own copy; the block and
+// the item are copied before the field goes, so the lesson it was given is not changed.
+function dropFrom(lesson, i, k, field) {
+  const b = lesson.blocks[i];
+  const key = b.type === 'quiz' ? 'questions' : 'problems';
+  const { [field]: _dropped, ...kept } = b[key][k];
+  lesson.blocks = lesson.blocks.map((x, j) => (j === i ? { ...b, [key]: b[key].map((y, n) => (n === k ? kept : y)) } : x));
+}
 const say = (p) => `${p.where}: ${p.what}`;
 
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
-// its research. lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of
-// blocks and a lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
+// its research, and drop names the field of the question or problem it is in ("again"), which the page can do without.
+// lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
+// lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
@@ -303,16 +317,37 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     });
   };
 
+  // A question's or problem's "again": the same kind on a new case, in its fields without kind, which the review asks
+  // in place of the one the student missed. check checks it as it checks the question or problem. What it finds is
+  // marked, so the page drops the "again" and keeps the question or problem.
+  const again = (where, v, fields, check) => {
+    if (v === undefined) return;
+    const was = unit;
+    unit = { ...unit, drop: 'again' };
+    if (table(where, v, fields)) check(where, v);
+    unit = was;
+  };
+
+  // A choice or predict question's question, options and reasons; its "again" has the same.
+  const CHOICE_FIELDS = ['q', 'options', 'answer', 'why', 'because', 'hint'];
+  const choice = (where, q) => {
+    options(where, q);
+    text(`${where}.because`, q.because, LIMITS.line, { optional: true });
+    text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+  };
+
   const question = (where, q) => {
     if (!isTable(q)) return bad(where, 'must be an object');
     if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
-    const fields = { choice: ['options', 'answer', 'why', 'because', 'hint'], predict: ['options', 'answer', 'why', 'because', 'hint', 'reveal'], order: ['items'], label: ['diagram', 'targets'] };
-    table(where, q, ['kind', 'q', ...fields[q.kind]]);
+    const fields = { choice: [...CHOICE_FIELDS, 'again'], predict: [...CHOICE_FIELDS, 'reveal', 'again'], order: ['q', 'items'], label: ['q', 'diagram', 'targets'] };
+    table(where, q, ['kind', ...fields[q.kind]]);
     text(`${where}.q`, q.q, LIMITS.line);
     if (q.kind === 'choice' || q.kind === 'predict') {
-      options(where, q);
-      text(`${where}.because`, q.because, LIMITS.line, { optional: true });
-      text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+      choice(where, q);
+      again(`${where}.again`, q.again, CHOICE_FIELDS, (w, v) => {
+        if (text(`${w}.q`, v.q, LIMITS.line)) novel(`${w}.q`, v.q);
+        choice(w, v);
+      });
     }
     if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
     if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
@@ -362,6 +397,21 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     unit = { block: i, item: k };
     check();
     unit = { block: i };
+  };
+  // A practice problem of the given kind, apart from its kind: what a number, text or choice problem has, and what its
+  // "again" has too.
+  const PROBLEM_FIELDS = { number: ['q', 'hint', 'solution', 'answer', 'tolerance', 'unit'], text: ['q', 'hint', 'solution', 'accept'], choice: ['q', 'hint', 'solution', 'options', 'answer', 'why'] };
+  const problem = (where, q, kind) => {
+    if (text(`${where}.q`, q.q, LIMITS.line)) novel(`${where}.q`, q.q);
+    text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+    if (list(`${where}.solution`, q.solution, 1, LIMITS.solution)) q.solution.forEach((line, n) => text(`${where}.solution[${n}]`, line, LIMITS.line));
+    if (kind === 'number') {
+      if (!isNum(q.answer)) bad(`${where}.answer`, 'must be a number');
+      if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
+      text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
+    }
+    if (kind === 'text' && list(`${where}.accept`, q.accept, 1, LIMITS.accept)) q.accept.forEach((a, n) => text(`${where}.accept[${n}]`, a, LIMITS.short));
+    if (kind === 'choice') options(where, q);
   };
 
   lesson.blocks.forEach((b, i) => {
@@ -469,18 +519,10 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
         const where = `${at}.problems[${k}]`;
         if (!isTable(q)) return bad(where, 'must be an object');
         if (!oneOf(`${where}.kind`, q.kind, PROBLEM_KINDS)) return;
-        const own = { number: ['answer', 'tolerance', 'unit'], text: ['accept'], choice: ['options', 'answer', 'why'] };
-        table(where, q, ['kind', 'q', 'hint', 'solution', ...own[q.kind]]);
-        if (text(`${where}.q`, q.q, LIMITS.line)) novel(`${where}.q`, q.q);
-        text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
-        if (list(`${where}.solution`, q.solution, 1, LIMITS.solution)) q.solution.forEach((line, n) => text(`${where}.solution[${n}]`, line, LIMITS.line));
-        if (q.kind === 'number') {
-          if (!isNum(q.answer)) bad(`${where}.answer`, 'must be a number');
-          if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
-          text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
-        }
-        if (q.kind === 'text' && list(`${where}.accept`, q.accept, 1, LIMITS.accept)) q.accept.forEach((a, n) => text(`${where}.accept[${n}]`, a, LIMITS.short));
-        if (q.kind === 'choice') options(where, q);
+        const takesAgain = q.kind === 'number' || q.kind === 'text';
+        table(where, q, ['kind', ...PROBLEM_FIELDS[q.kind], ...(takesAgain ? ['again'] : [])]);
+        problem(where, q, q.kind);
+        if (takesAgain) again(`${where}.again`, q.again, PROBLEM_FIELDS[q.kind], (w, v) => problem(w, v, q.kind));
       }));
     }
 

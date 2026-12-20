@@ -139,3 +139,62 @@ test('a write-it prompt that copies a source exercise is refused like copied pra
   codeAt(l, 'total').prompt = 'Write a function called is_palindrome that takes a string argument and returns True if it is a palindrome and False otherwise.';
   has(checkLesson(l, { brief: PY.research }), /prompt: copies an exercise from source 3/);
 });
+
+// ---- A new case for the review ("again") ---------------------------------------------------------------------------
+
+// A question or problem's "again" is the same kind on a new case, without kind: the review asks it in place of the one
+// the student missed.
+const AGAIN = {
+  choice: { q: 'Quicksort with a random pivot sorts a list already in order. Compared with a shuffled list, it makes…', options: ['far more comparisons', 'about the same'], answer: 1, why: ['A random pivot is rarely the largest item, so the splits stay even.', null], because: 'A random pivot splits a sorted list about as evenly as a shuffled one.', hint: 'Is a random pivot often the largest item?' },
+  number: { q: 'Lomuto quicksort sorts [3, 6, 9, 12], already in order. How many comparisons with a pivot does it make?', answer: 6, tolerance: 0, unit: 'comparisons', hint: 'Add up one less than each range size.', solution: ['3 + 2 + 1 = 6.'] },
+  text: { q: 'Which item does Lomuto partitioning take as the pivot?', accept: ['the last item', 'last'], solution: ['The last item of the range.'] },
+};
+const choice = { kind: 'choice', q: 'Which pivot makes a sorted list the slowest case?', options: ['the last item', 'a random item'], answer: 0, why: [null, 'A random pivot is rarely the largest item.'] };
+const withAgain = (question, problems) => ({
+  topic: 'Quicksort',
+  goal: 'Explain why a sorted list is the slowest case.',
+  blocks: [
+    { type: 'quiz', id: 'check', questions: [question], sources: [2] },
+    { type: 'practice', id: 'practice', problems, sources: [2] },
+  ],
+});
+const number = { kind: 'number', q: 'Lomuto quicksort sorts [2, 4, 6, 8, 10, 12], already in order. How many comparisons does it make?', answer: 15, solution: ['5 + 4 + 3 + 2 + 1 = 15.'] };
+const text = { kind: 'text', q: 'Name one way to pick the pivot that avoids the slow case.', accept: ['random'], solution: ['Pick it at random.'] };
+
+test('choice and predict questions and number and text problems may have "again": the same kind on a new case', () => {
+  const lesson = withAgain({ ...choice, again: AGAIN.choice }, [{ ...number, again: AGAIN.number }, { ...text, again: AGAIN.text }]);
+  assert.deepEqual(checkLesson(lesson, { brief: QUICK.research }), []);
+  const predict = { ...choice, kind: 'predict', again: AGAIN.choice };
+  assert.deepEqual(checkLesson(withAgain(predict, [number]), { brief: QUICK.research }), []);
+});
+
+const AGAIN_CASES = [
+  ['an "again" that is not one', (l) => (l.blocks[0].questions[0].again = 'the same with 7 items'), /^blocks\[0\]\.questions\[0\]\.again: must be an object$/],
+  ['an "again" whose answer is not one of its options', (l) => (l.blocks[0].questions[0].again.answer = 2), /^blocks\[0\]\.questions\[0\]\.again\.answer: must be the index of the right option, 0 to 1$/],
+  ['an "again" with no why for a wrong option', (l) => (l.blocks[0].questions[0].again.why = [null]), /^blocks\[0\]\.questions\[0\]\.again\.why: must have one entry per option/],
+  ['an "again" that names its kind', (l) => (l.blocks[0].questions[0].again.kind = 'choice'), /^blocks\[0\]\.questions\[0\]\.again: has fields it does not take: kind \(it takes q, options, answer, why, because, hint\)$/],
+  ['an "again" with no question', (l) => delete l.blocks[0].questions[0].again.q, /^blocks\[0\]\.questions\[0\]\.again\.q: must be some text$/],
+  ['a number "again" with no number', (l) => (l.blocks[1].problems[0].again.answer = 'six'), /^blocks\[1\]\.problems\[0\]\.again\.answer: must be a number$/],
+  ['an "again" with no worked solution', (l) => delete l.blocks[1].problems[0].again.solution, /^blocks\[1\]\.problems\[0\]\.again\.solution: must be a list/],
+  ['a text "again" with no answer to accept', (l) => delete l.blocks[1].problems[1].again.accept, /^blocks\[1\]\.problems\[1\]\.again\.accept: must be a list/],
+];
+for (const [name, breakIt, re] of AGAIN_CASES) {
+  test(`lesson refused: ${name}`, () => {
+    const l = withAgain({ ...choice, again: copy(AGAIN.choice) }, [{ ...number, again: copy(AGAIN.number) }, { ...text, again: copy(AGAIN.text) }]);
+    breakIt(l);
+    has(checkLesson(l, { brief: QUICK.research }), re);
+  });
+}
+
+test('"again" is only for choice and predict questions and number and text problems', () => {
+  const order = { kind: 'order', q: 'Put the partition in order.', items: ['Pick the pivot', 'Move the smaller items left', 'Put the pivot after them'], again: { q: 'x', items: ['a', 'b', 'c'] } };
+  const picked = { ...choice, solution: ['The last item.'], again: AGAIN.choice };
+  const problems = checkLesson(withAgain(order, [picked]), { brief: QUICK.research });
+  has(problems, /^blocks\[0\]\.questions\[0\]: has fields it does not take: again/);
+  has(problems, /^blocks\[1\]\.problems\[0\]: has fields it does not take: again/);
+});
+
+test('an "again" that copies a source exercise is refused like the question it stands in for', () => {
+  const brief = { ...copy(QUICK.research), examples: [{ text: AGAIN.number.q, source: 2 }] };
+  has(checkLesson(withAgain(choice, [{ ...number, again: AGAIN.number }]), { brief }), /^blocks\[1\]\.problems\[0\]\.again\.q: copies an exercise from source 2/);
+});
