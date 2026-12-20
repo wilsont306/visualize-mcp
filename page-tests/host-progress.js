@@ -22,10 +22,10 @@ before(async () => {
   results.python = { args, result: taught };
 });
 
-const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']);
+const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards', 'algorithm']);
 const lessonOf = (name) => results[name].result.structuredContent.lesson;
-// Every question, problem and code exercise in a lesson: what "Answered X of Y" counts.
-const items = (lesson) => lesson.blocks.reduce((n, b) => n + (b.type === 'quiz' ? b.questions.length : b.type === 'practice' ? b.problems.length : b.type === 'code' ? 1 : 0), 0);
+// Every question, problem, code exercise and algorithm practice in a lesson: what "Answered X of Y" counts.
+const items = (lesson) => lesson.blocks.reduce((n, b) => n + (b.type === 'quiz' ? b.questions.length : b.type === 'practice' ? b.problems.length : b.type === 'code' || b.type === 'algorithm' ? 1 : 0), 0);
 
 // Opens a lesson in the stand-in host as teach gave it, or changed (given to the page directly, past the server's strict
 // check, as a host keeping an older page would).
@@ -187,14 +187,15 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     const recap = now(frame);
     assert.equal(await recap.locator('h2').textContent(), 'Recap');
     assert.equal(await recap.locator('.recap-goal').textContent(), `Your goal: ${lesson.goal} Can you do it now?`);
-    assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 3/);
-    // What needs another look: the quiz, answered wrong; then what was not tried, each with a way to it: the practice
-    // with a problem left first, then steps 1, 2 and 4, jumped past on the test path.
+    assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 4/);
+    // What needs another look: the quiz, answered wrong; then what was not tried, each with a way to it: the checks
+    // first (the run's practice, then the practice with a problem left), then steps 1 and 4, jumped past on the test
+    // path.
     assert.deepEqual(await recap.locator('.look-again h3').allTextContents(), ['Try these again', 'Not tried yet']);
     const lists = recap.locator('.look-again ul');
     assert.deepEqual(await lists.nth(0).locator('button').allTextContents(), ['Go to step 3']);
     assert.match(await lists.nth(0).textContent(), /Not quite/);
-    assert.deepEqual(await lists.nth(1).locator('button').allTextContents(), ['Go to step 5', 'Go to step 1', 'Go to step 2']);
+    assert.deepEqual(await lists.nth(1).locator('button').allTextContents(), ['Go to step 2', 'Go to step 5', 'Go to step 1']);
     assert.match(await lists.nth(1).textContent(), /1 of 2 tried · 1 right first time/);
     assert.match(await lists.nth(1).locator('li.more').textContent(), /and 1 more/);
     // The primary takes the student to what they missed. Explaining it back is there to open, not a button that stays
@@ -228,7 +229,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     assert.equal(await recap.locator('.confirm p').textContent(), 'Clear your answers and start again?');
     await recap.getByRole('button', { name: 'Keep my answers' }).click();
     assert.ok(await recap.locator('.confirm').isHidden());
-    assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 3/);
+    assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 4/);
     await recap.getByRole('button', { name: 'Start over' }).click();
     await recap.getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
@@ -341,7 +342,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await frame.locator('#settings-btn').click();
     const quiz = frame.locator('#step-check');
     const recap = frame.locator('#step-recap');
-    assert.match(await recap.locator('.tally').textContent(), /Answered 0 of 3/);
+    assert.match(await recap.locator('.tally').textContent(), /Answered 0 of 4/);
 
     // A wrong answer: its chip turns red, and the recap counts it and lists it, at once.
     await quiz.locator('.opt').nth(wrong).click();
@@ -350,7 +351,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     assert.equal((await bar(frame))[3].mark, 'miss');
     assert.match(await frame.locator('#step-check .trail-line').textContent(), /0 of 1 right first time · 1 back in Review/);
     const tally = await recap.locator('.tally').textContent();
-    assert.match(tally, /Answered 1 of 3/);
+    assert.match(tally, /Answered 1 of 4/);
     assert.match(tally, /\D1\s*not quite/);
     assert.match(await recap.locator('.look-again').textContent(), /Try these again.*Go to step 3/s);
 
@@ -367,7 +368,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     // Right in the review: the recap and the quiz's mark follow.
     assert.match(await recap.locator('.tally').textContent(), /\D1\s*right in review/);
     assert.equal((await bar(frame))[3].mark, 'unsure');
-    assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Answer the 2 you left');
+    assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Answer the 3 you left', 'the two problems and the algorithm practice');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();

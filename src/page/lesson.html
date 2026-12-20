@@ -601,31 +601,57 @@ figure { margin: 0; }
 .lang-tabs [role="tab"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .alt-note { margin: 6px 0 0; font-size: var(--t-sm); color: var(--ink-3); }
 
-/* Algorithm */
+/* Algorithm: the bars and their key, the note, then the run's controls right under them, with the pseudocode beside
+ * (wide) or below; practice comes last, right above the band and the cell's primary, as any question does. The pivot
+ * wears a tag over its bar, and i sits under the bars. */
 .algo { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.bars { margin-top: 24px; display: flex; align-items: flex-end; gap: 4px; height: 220px; padding: 0 2px; border-bottom: 1.5px solid var(--ink); }
+.bars { margin-top: 28px; display: flex; align-items: flex-end; gap: 4px; height: 180px; padding: 0 2px; border-bottom: 1.5px solid var(--ink); }
 .bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
-.bars .bar { background: color-mix(in oklch, var(--graphite) 30%, var(--surface)); border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 3px 3px 0 0; display: flex; justify-content: center; align-items: flex-start; transition: height 0.15s var(--ease), background 0.15s; }
+.bars .bar { position: relative; background: color-mix(in oklch, var(--graphite) 30%, var(--surface)); border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 3px 3px 0 0; display: flex; justify-content: center; align-items: flex-start; transition: height 0.15s var(--ease), background 0.15s; }
 .bars .bar .v { font-size: 15px; margin-top: 2px; }
+.bars .bar .tag { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px; padding: 0 5px; border: 1.5px solid var(--ink); border-radius: 5px;
+  background: var(--surface); color: var(--ink); font: 650 12px/1.45 var(--font-ui); white-space: nowrap; }
 .bars .i { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--ink-3); }
-.bars .bar.compare { background: color-mix(in oklch, var(--kinetic) 55%, var(--surface)); }
-.bars .bar.move { background: color-mix(in oklch, var(--force) 50%, var(--surface)); }
-.bars .bar.pivot { background: color-mix(in oklch, var(--potential) 45%, var(--surface)); }
-.bars .bar.done { background: color-mix(in oklch, var(--velocity) 45%, var(--surface)); }
-.bars .bar.out { opacity: 0.35; }
-.algo-note { margin-top: 30px; min-height: 1.4em; }
-.algo-ask { margin-top: 8px; padding: 8px 12px; border-left: 2px solid var(--accent); }
+/* A pointer: a small arrow up at the slot, with the variable's name under it. */
+.bars .ptrs { position: absolute; top: calc(100% + 22px); left: 0; right: 0; display: flex; justify-content: center; gap: 4px; }
+.ptr { display: inline-flex; flex-direction: column; align-items: center; color: var(--accent); font: 700 15px/1 var(--font-mono); }
+.ptr::before { content: ""; border: 6px solid transparent; border-top: 0; border-bottom: 7px solid currentColor; margin-bottom: 2px; }
+.bars .bar.compare, .algo-key .sw.compare { background: color-mix(in oklch, var(--kinetic) 55%, var(--surface)); }
+.bars .bar.move, .algo-key .sw.move { background: color-mix(in oklch, var(--force) 50%, var(--surface)); }
+.bars .bar.pivot, .algo-key .sw.pivot { background: color-mix(in oklch, var(--potential) 45%, var(--surface)); }
+.bars .bar.done, .algo-key .sw.done { background: color-mix(in oklch, var(--velocity) 45%, var(--surface)); }
+.bars .bar.out, .algo-key .sw.out { opacity: 0.35; }
+.algo-key { list-style: none; margin: 32px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--t-sm); color: var(--ink-2); max-width: none; }
+.algo.has-ptr .algo-key { margin-top: 56px; }
+.algo-key li { display: inline-flex; align-items: center; gap: 6px; }
+.algo-key .sw { width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 3px; background: color-mix(in oklch, var(--graphite) 30%, var(--surface)); }
+.algo-key .ptr { flex-direction: row; gap: 3px; font-size: 14px; }
+.algo-key .ptr::before { margin: 0; }
+/* Two lines kept for the note (three on a phone), so the controls under it stay put as the notes change length. */
+.algo-note { margin: 10px 0 0; min-height: calc(2em * 1.55); }
+@media (max-width: 520px) { .algo-note { min-height: calc(3em * 1.55); } }
+.algo-ask { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--accent); }
+.algo-ask p { margin: 0; }
+.cell .algo-ask .actions button { min-width: 48px; padding: 0 12px; }
+.algo-controls .count { margin-left: 4px; white-space: normal; }
 .pseudo { margin: 0; padding-left: 24px; font-size: 15px; }
 .pseudo li { padding: 2px 8px; border-radius: 4px; }
-.pseudo li.on { background: var(--accent-soft); }
+/* The line in play: a bar down its side and bold type, so it shows in every style, not only by a pale fill. */
+.pseudo li.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.pseudo li.on code { font-weight: 700; }
 .pseudo code { white-space: pre-wrap; background: none; }
-.practice-one .q { font-size: calc(18px * var(--k) * var(--kf)); }
+.algo-folds { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
+.algo-folds details { min-width: 0; }
+.algo-folds details[open] { flex-basis: 100%; }
+.algo-folds summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 10px 0; width: fit-content; }
+.algo-folds ul { margin: 0 0 8px; padding-left: 22px; font-size: var(--t-sm); color: var(--ink-2); }
+.algo-practice { margin-top: 18px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.algo-practice h3 { margin-top: 12px; }
+.algo-practice .q { margin-bottom: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-/* The algorithm's own verdicts (not the answer bands, which share the class names). */
+/* The algorithm's own verdicts on a prediction (not the answer bands, which share the class names). */
 .right:not(.band) { color: var(--right); }
 .wrong:not(.band) { color: var(--wrong); }
-.verdict { margin-top: 10px; }
-.verdict:empty { display: none; }
 .options { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .choice { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 12px; cursor: pointer; }
 
@@ -743,6 +769,7 @@ progress { width: 100%; margin-top: 8px; }
   .steps { margin-top: 16px; }
   .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
   .algo { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .bars { height: 220px; }
   .clips { grid-template-columns: 1fr 1fr; }
   .step.top .trail-line { border-top-width: 1px; border-radius: 10px 10px 0 0; }
   .step.top.bot .trail-line { border-radius: 10px; }

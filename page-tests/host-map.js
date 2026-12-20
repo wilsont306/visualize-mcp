@@ -295,7 +295,8 @@ test('on a phone the step bar is a thin bar with a segment for every step, and a
       { chips: false, steps: false, segs: true, name: 'Steps', inside: true, fits: true },
       'segments in place of the chips, every one in view',
     );
-    assert.deepEqual(bar.states, ['ok', 'ok', 'ok', 'miss', 'now', 'todo', 'todo'], 'one segment per step, coloured by how it went');
+    // The run was walked past without its practice: not tried.
+    assert.deepEqual(bar.states, ['ok', 'ok', 'todo', 'miss', 'now', 'todo', 'todo'], 'one segment per step, coloured by how it went');
     await shoot(tab, frame, 'map-phone');
 
     // A tap opens the list; a row opens its step.

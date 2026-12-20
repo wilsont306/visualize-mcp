@@ -8,7 +8,8 @@
 // MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
-import { algorithmBlock } from './algoview.js';
+import { algorithmBlock, practiceView } from './algoview.js';
+import { PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
@@ -115,11 +116,12 @@ export function start({ font }) {
   // Every question, problem and code exercise the student met, by "block:index": whether they got it right the first
   // time, what they gave and what was right. For the lines, the review and the recap.
   const outcomes = new Map();
-  // sure: how sure the student said they were ('sure', 'think' or 'guess'), when the question asked.
-  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null } = {}) => {
+  // sure: how sure the student said they were ('sure', 'think' or 'guess'), when the question asked. problem: the kind
+  // of algorithm problem it was, to ask the same kind again in the review.
+  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null, problem = null } = {}) => {
     const key = `${b.id}:${i}`;
     if (outcomes.has(key)) return;
-    outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure });
+    outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure, problem });
     progress();
   };
   // How each went in the review, by "block:index": { right, variant }. right is null for a reason the student wrote that
@@ -137,8 +139,9 @@ export function start({ font }) {
     const o = outcomes.get(key);
     return (o ? !o.right || o.sure === 'guess' : skippedKeys.has(key)) && !reviewed.has(key);
   };
-  // The questions, problems and code exercise in a block, by "block:index": what can be answered, skipped and reviewed.
-  const itemKeys = (b) => (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' ? [b] : []).map((_, i) => `${b.id}:${i}`);
+  // The questions, problems, code exercise and algorithm practice in a block, by "block:index": what can be answered,
+  // skipped and reviewed.
+  const itemKeys = (b) => (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
   // What became of one, as its mark: 'todo' not answered yet; 'miss' answered wrong and not put right in the review;
   // 'unsure' skipped, guessed, or put right in the review; 'ok' right first time (or a guess the review showed known).
   const itemState = (key) => {
@@ -162,6 +165,7 @@ export function start({ font }) {
   let started = false; // the step bar and settings appear once the student leaves the opening card
   let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
   let listing = false; // the Steps list shows in place of the open card
+  let showAgain = null; // a scroll to redo once the frame has grown (see inView)
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -327,6 +331,7 @@ export function start({ font }) {
 
     let onGo = NEXT;
     let off = '';
+    let offBox = null; // where pressing the primary while it is off goes back to, if not the body's first box
     const c = {
       step,
       body,
@@ -356,8 +361,9 @@ export function start({ font }) {
         acts.classList.remove('is-next');
         c.gate(offText);
       },
-      gate(offText) {
+      gate(offText, box = null) {
         off = offText || '';
+        offBox = box;
         for (const b of [go, ...sureBtns]) {
           if (off) b.setAttribute('aria-disabled', 'true');
           else b.removeAttribute('aria-disabled');
@@ -419,7 +425,7 @@ export function start({ font }) {
       if (go.hasAttribute('aria-busy')) return;
       if (off) {
         say(off);
-        body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
+        (offBox ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
         return;
       }
       if (onGo === NEXT) advance(step);
@@ -429,7 +435,7 @@ export function start({ font }) {
       b.addEventListener('click', () => {
         if (off) {
           say(off);
-          body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
+          (offBox ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
           return;
         }
         onSure?.(b.dataset.sure);
@@ -1137,8 +1143,21 @@ export function start({ font }) {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, chrome, brief, post, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
-  const algorithmView = (b, c) => c.body.append(...algorithmBlock(b, ctx()));
+  const ctx = () => ({ say, tell, chrome, brief, post, inView, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  // The run, then practice in the cell: its first result is the step's, like a code exercise's.
+  const algorithmView = (b, c) =>
+    c.body.append(
+      ...algorithmBlock(b, {
+        ...ctx(),
+        c,
+        next: NEXT,
+        record: (right, detail) => noteOutcome(b, 0, 'algorithm', right, detail),
+        skip: () => {
+          skippedKeys.add(`${b.id}:0`);
+          progress();
+        },
+      }),
+    );
   function rigView(b, c) {
     const r = rigBlock(b, ctx());
     rigs.set(b.id, r);
@@ -1388,17 +1407,18 @@ export function start({ font }) {
         c.body.append(el('p', { className: 'was' }, icon('redo'), o ? 'Your first try didn’t match. Try it again:' : 'You skipped this. Try it now:'));
         return codeView(b, c, { review: step });
       }
-      const variant = variantOf(q, { practice: kind === 'practice' });
+      // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
+      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o) : variantOf(q, { practice: kind === 'practice' });
       const asked = variant ?? q;
       c.body.append(el('p', { className: 'was' }, icon('redo'), ...wasLine(o, Boolean(variant))));
-      const v = viewFor(b, asked, i, { again: true });
+      const v = kind === 'algorithm' ? practiceView(asked) : viewFor(b, asked, i, { again: true });
       c.body.append(v.node);
       const noun = kind === 'quiz' ? 'question' : 'problem';
       c.askText = () => `I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: “${asked.q}” Can you help me with it? A hint first, please.`;
       ask(c, v, {
-        practice: kind === 'practice',
-        hint: kind === 'practice' ? asked.hint ?? null : null,
-        solution: kind === 'practice' ? asked.solution : null,
+        practice: kind !== 'quiz',
+        hint: kind !== 'quiz' ? asked.hint ?? null : null,
+        solution: kind === 'practice' ? asked.solution : kind === 'algorithm' && asked.solution.length ? asked.solution : null,
         first: (r) => {
           noteReview(key, r.right, { variant: Boolean(variant) });
           tell({ type: 'review', block: b.id, item: i + 1, kind, right: r.right, ...(variant ? { variant: true } : {}) });
@@ -1414,6 +1434,11 @@ export function start({ font }) {
     };
     return step;
   }
+
+  const algorithmAgain = (b, key, o) => {
+    const kinds = PRACTICE[b.algorithm];
+    return practiceProblem(b.algorithm, rng(hashSeed(`${seed}:${key}:review`)), { kind: kinds.includes(o?.problem) ? o.problem : kinds[0] });
+  };
 
   // A wrong prediction, back in the review. Python's output was shown, so guessing it again would test memory: the
   // student says why it printed that, sees the lesson's notes on its lines (or its hint) beside their reason, and says
@@ -1640,7 +1665,8 @@ export function start({ font }) {
         const marked = blockSteps().map((s) => [s, lineOf(s).state]);
         const again = marked.filter(([s, state]) => state === 'miss' || (state === 'unsure' && (!itemKeys(s.block).length || itemKeys(s.block).some(comingBack))));
         const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
-        look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter((s) => s.acts), ...untried.filter((s) => !s.acts)]));
+        const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
+        look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]));
 
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
@@ -1753,6 +1779,7 @@ export function start({ font }) {
       box.hidden = true;
       $('nb').append(box);
     }
+    showAgain = null; // a scroll still to redo was for the step left
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
       const r = step.row.getBoundingClientRect();
@@ -2012,6 +2039,22 @@ export function start({ font }) {
   for (const id of ['bar', 'settings']) refit.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
   refit.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-font', 'data-style'] });
   addEventListener('resize', fit);
+
+  // Brings part of the page into view: show() scrolls it there. Inline in the chat the host grows the frame to fit the
+  // page only once it hears the new height, and a scroll made before that can come undone (the page scrolled inside the
+  // frame, which then fits it). So when the frame next grows, show() runs again, unless the student has scrolled,
+  // tapped or gone to another step since.
+  function inView(show) {
+    show();
+    showAgain = { show, height: innerHeight };
+  }
+  addEventListener('resize', () => {
+    if (!showAgain || innerHeight <= showAgain.height) return;
+    const { show } = showAgain;
+    showAgain = null;
+    show();
+  });
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, () => (showAgain = null), { capture: true, passive: true });
 
   $('fold-line').addEventListener('click', () => {
     const open = !$('nb').classList.contains('unfolded');
