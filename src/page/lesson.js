@@ -588,11 +588,10 @@ export function start({ font }) {
     c.body.append(el('div', { className: 'steps-body' }, figure, el('div', {}, list, trial?.node)));
     show(0, { quiet: true });
   }
-  // What Try it found, for the recap: each steps block's last count against its target.
-  const triesTally = () =>
-    steps
-      .filter((s) => s.tries?.rounds.length)
-      .map(({ tries: { rounds, count, target } }) => el('span', { className: `got ${rounds.at(-1) >= target ? 'yes' : 'maybe'}` }, icon(rounds.at(-1) >= target ? 'yes' : 'notyet'), el('b', {}, `${rounds.at(-1)}/${count}`), `worked, target ${target}`));
+  // What Try it found: for the recap, each steps block's last count against its target; for the tutor, every count.
+  const tried = () => steps.filter((s) => s.tries?.rounds.length);
+  const triesTally = () => tried().map(({ tries: { rounds, count, target } }) => el('span', { className: `got ${rounds.at(-1) >= target ? 'yes' : 'maybe'}` }, icon(rounds.at(-1) >= target ? 'yes' : 'notyet'), el('b', {}, `${rounds.at(-1)}/${count}`), `worked, target ${target}`));
+  const triesSaid = () => (tried().length ? { tries: tried().map((s) => `"${s.block.id}": ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked (target ${s.tries.target})`) } : {});
   // A steps card's rig, drawn small; null where it can't be drawn, and then the card keeps its flat diagram. The steps
   // are the lesson: a 3D model that fails here costs only the model.
   function rigHere(rb) {
@@ -1790,7 +1789,7 @@ export function start({ font }) {
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
       sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
       luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
-      ...(steps.some((s) => s.tries?.rounds.length) ? { tries: steps.filter((s) => s.tries?.rounds.length).map((s) => `"${s.block.id}": ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked (target ${s.tries.target})`) } : {}),
+      ...triesSaid(),
       // What the page could not show, and why: the tutor can teach it in the chat.
       ...(notShown.length ? { leftOut: notShown } : {}),
     };

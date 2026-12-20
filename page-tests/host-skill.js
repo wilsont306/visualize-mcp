@@ -239,6 +239,7 @@ test('footage starts with what to look for and the pro moments; your try comes f
     assert.equal(await card.locator('.refs a').count(), refs.length);
     await card.locator('.refs a').first().click();
     await until(() => seen.links, (l) => l.some((u) => u.includes(`t=${refs[0].start}s`)), 'the pro moment to open at its second, through the host');
+    assert.deepEqual(seen.requests.filter((u) => /youtube|youtu\.be/.test(u)), [], 'not in the frame');
     // Two ways to bring your try; no players, file pickers or seconds boxes until a clip is there.
     for (const name of ['Film my try', 'Load my clip']) assert.ok(await card.getByRole('button', { name }).isVisible(), name);
     assert.equal(await card.locator('video').count(), 0, 'no empty players');
@@ -379,6 +380,8 @@ test('the 3D move plays beside its steps: each step plays its moment, in view', 
     await until(() => moment(frame), (m) => m.playing === 'true' && Number(m.t) < how.items[2].t, 'the step to play again');
     await until(() => moment(frame), (m) => m.playing === 'false', 'the step to finish again', 8000);
     assert.equal((await moment(frame)).t, how.items[2].t.toFixed(2));
+    assert.match((await items(frame))[2].extras, /Common mistake/);
+    await shoot(tab, frame, 'skill-steps');
     // Tapping a step plays its moment too.
     await now(frame).locator('.step-list button').last().click();
     await until(() => moment(frame), (m) => m.playing === 'false' && m.t === how.items.at(-1).t.toFixed(2), 'the last step to play');

@@ -171,8 +171,9 @@ const say = (p) => `${p.where}: ${p.what}`;
 
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; field names an optional field of the block
-// that the page drops when it can't read it; research marks a lesson that does not match its research. lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of
-// blocks and a lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
+// that the page drops when it can't read it; research marks a lesson that does not match its research. lenient and out
+// are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a lesson with no
+// goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in

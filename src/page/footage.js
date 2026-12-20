@@ -339,7 +339,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
       'details',
       { className: 'pro-compare' },
       el('summary', {}, 'Compare with a pro clip'),
-      el('p', { className: 'meta' }, 'Load a clip of the pro doing the move: a screen recording of a moment above, or any clip of it, filmed from the same side as yours. Track and compare lines the two up and shows where they differ. Both stay on this device: tracking runs in this page.'),
+      el('p', { className: 'meta' }, 'Load a clip of the pro: a screen recording of a moment above, or any clip of the move, filmed from the same side as yours. Track and compare lines the two up and shows where they differ. Both stay on this device.'),
       el('div', { className: 'actions' }, loadPro, pro.file),
       pro.slot,
       el('div', { className: 'actions' }, compare, compareWhy),

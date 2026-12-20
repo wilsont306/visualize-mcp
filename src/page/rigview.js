@@ -49,7 +49,7 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
   const frames = filled(b);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${b.title ?? b.id}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
-  if (!renderer) return { nodes: compact ? [] : posesList(frames), drawn: false, go: () => {} };
+  if (!renderer) return { nodes: compact ? [] : posesList(frames), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
   const caption = el('p', { className: 'rig-caption', ariaLive: 'polite' });
   const play = button('Play');
@@ -235,5 +235,5 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
     el('div', { className: 'actions' }, play, prev, next, el('label', { className: 'inline' }, 'Speed ', speed), clock),
     el('div', { className: 'rig-scrub' }, scrub),
   ];
-  return { nodes, drawn: true, go: () => {} };
+  return { nodes, drawn: true };
 }
