@@ -11,6 +11,21 @@ import { useHost, results, load, openHost, until, now, primary, press, opened, s
 useHost();
 
 const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
+// Claude's light look, as the host passes it: its colours, and a dark focus ring.
+const LIGHT = {
+  theme: 'light',
+  styles: {
+    variables: {
+      '--color-background-primary': '#FFFFFF',
+      '--color-background-secondary': '#F5F4ED',
+      '--color-text-primary': '#141413',
+      '--color-text-secondary': '#3D3D3A',
+      '--color-border-primary': 'rgba(31, 30, 29, 0.4)',
+      '--color-border-tertiary': 'rgba(31, 30, 29, 0.15)',
+      '--color-ring-primary': 'rgba(20, 20, 19, 0.7)',
+    },
+  },
+};
 
 // The page as shown: the bottom of its last visible part, plus the column's padding below it.
 const content = (frame) =>
@@ -205,6 +220,50 @@ test("the host's safe-area insets pad the page", { timeout: 60000 }, async () =>
     setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 } });
     await until(pad, (p) => p[0] === 0, 'the insets to change');
     assert.deepEqual(await pad(), [0, 16, 24, 16]);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone the step gets the room: the title gives way after the opening card, no ↵ hints, and How sure starts higher', { timeout: 60000 }, async (t) => {
+  const phone = { ...FULL, ...LIGHT, platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, phone, { width: 390, touch: true });
+  try {
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', "the chat's colours");
+    const titled = await frame.locator('#title-block').isVisible();
+    const hints = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .kbd')].filter((k) => k.getClientRects().length).length);
+    const goalHints = await hints();
+
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    assert.equal(await at(frame), 'step-check');
+    await now(frame).locator('.opt').first().click();
+    const sureTop = () => frame.evaluate(() => Math.round(document.querySelector('.step[data-state="now"] .btn-sure').getBoundingClientRect().top + scrollY));
+    const after = await sureTop();
+    // As before: the title over every step, and the ↵ hints.
+    const old = await frame.evaluateHandle(() => {
+      const style = document.head.appendChild(document.createElement('style'));
+      style.textContent = '#title-block { display: block !important; } .kbd { display: inline !important; }';
+      return style;
+    });
+    const before = await sureTop();
+    await old.evaluate((style) => style.remove());
+    t.diagnostic(`How sure starts at ${after}px (with the title over the step, ${before}px)`);
+    assert.ok(titled, 'the title on the opening card');
+    assert.equal(goalHints, 0, 'no ↵ on a touch screen');
+    assert.ok(await frame.locator('#title-block').isHidden(), 'the title gives way to the step');
+    assert.ok(after <= before - 60, `How sure starts higher: ${after}px, was ${before}px`);
+    assert.equal(await hints(), 0, 'no ↵ on How sure');
+    const spill = await frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
+    assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
+    await shoot(tab, frame, 'fit-phone');
+
+    // Back on the opening card, the title is back.
+    await frame.locator('.chip').first().click();
+    assert.equal(await at(frame), 'step-goal');
+    assert.ok(await frame.locator('#title-block').isVisible());
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

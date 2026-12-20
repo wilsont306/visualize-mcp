@@ -219,6 +219,9 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .title-row { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; }
 .title-row h1 { flex: 1; min-width: 0; margin: 0; }
 .title-row .nav-btn { margin: -3px 0; }
+/* On a phone the step gets the room: past the opening card, the title gives way (the step bar and the card's own
+ * heading say where you are). */
+@media (max-width: 600px) { .nb.past-goal .title-block { display: none; } }
 .goal { font-size: 17px; line-height: 1.5; margin: 0 0 4px; max-width: var(--measure); text-wrap: pretty; }
 .meta { font-size: var(--t-sm); color: var(--ink-3); margin: 0; max-width: var(--measure); }
 .meta .level { text-transform: capitalize; }
@@ -380,6 +383,8 @@ button { font: inherit; color: var(--ink); }
 .btn-go[aria-disabled="true"] { background: var(--sunk) !important; color: var(--ink-3) !important; border: 1.5px dashed var(--line-strong) !important; box-shadow: none; cursor: not-allowed; filter: none; }
 .btn-go[aria-busy="true"] { cursor: progress; }
 .kbd { font: 600 11px var(--font-ui); opacity: .8; border: 1px solid currentColor; border-radius: 4px; padding: 1px 4px; }
+/* A touch screen has no Enter key to hint at. */
+@media (pointer: coarse) { .kbd { display: none; } }
 .cell button[aria-disabled="true"]:not(.btn-go) { opacity: .6; cursor: progress; }
 
 /* What you type is in blue ink. */

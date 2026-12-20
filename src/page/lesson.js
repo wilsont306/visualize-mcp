@@ -1525,12 +1525,13 @@ export function start({ font }) {
   }
 
   // ---- The page in its frame ---------------------------------------------------------------------------------------
-  // On the opening card the full screen button is in the title row, and in the chat, a step taller than Claude lets
-  // the view be gets a line at its top with a button to full screen. Claude gives that height as
-  // containerDimensions.maxHeight. Without it, the steps that are tall at any width get the line: the algorithm, the
-  // 3D model and the footage (TALL).
+  // On the opening card the full screen button is in the title row; past it, a narrow page lets the title go (CSS:
+  // .past-goal); and in the chat, a step taller than Claude lets the view be gets a line at its top with a button to
+  // full screen. Claude gives that height as containerDimensions.maxHeight. Without it, the steps that are tall at any
+  // width get the line: the algorithm, the 3D model and the footage (TALL).
   function fit() {
     $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
+    $('nb').classList.toggle('past-goal', Boolean(lesson) && paced && at > 0);
     const room = $('room');
     const step = steps[at];
     let tooTall = false;
