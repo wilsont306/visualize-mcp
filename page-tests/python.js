@@ -324,6 +324,10 @@ test('where no worker can be made, Python runs on the page, and a loop that neve
     assert.equal(await runIt('while True:\n    pass'), stopped);
     // A bare except catches the stop too; the stop comes again at the next line or jump.
     assert.equal(await runIt('n = 0\nwhile True:\n    try:\n        n += 1\n        n -= 1\n        n += 1\n    except:\n        pass'), stopped);
+    // The usual retry loop, where input() fails every time here. Of all it printed, the first lines are kept, with the
+    // stop just below them.
+    const retry = "while True:\n    try:\n        n = int(input('Number: '))\n        break\n    except:\n        print('Try again')";
+    assert.equal(await runIt(retry), `${'Number: Try again\n'.repeat(20)}…\n\n${stopped}`);
     // Recursion that calls itself again from its except piles up exceptions, each the context of the next. They are
     // freed without ending Python.
     assert.equal(await runIt('def f(n):\n    try:\n        return f(n + 1)\n    except:\n        return f(n + 1)\nf(0)'), stopped);

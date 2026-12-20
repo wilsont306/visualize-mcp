@@ -85,7 +85,11 @@ async function pyRun(state, base, code, limit = 0) {
   const globals = p.globals.get('dict')();
   try {
     if (!limit) await p.runPythonAsync(code, { globals });
-    else if (pyTimed(p, state)(code, globals, limit)) return { out, error: `Stopped after ${limit} seconds: the code may loop forever.`, timedOut: true };
+    else if (pyTimed(p, state)(code, globals, limit)) {
+      // It may have printed all that time, megabytes of it: keep the first lines, so the stop shows just below them.
+      const keep = out.split('\n', 20).join('\n').length + 1;
+      return { out: out.length > keep ? `${out.slice(0, keep)}…\n` : out, error: `Stopped after ${limit} seconds: the code may loop forever.`, timedOut: true };
+    }
     return { out };
   } catch (err) {
     return { out, error: pyTidy(err.message) };
