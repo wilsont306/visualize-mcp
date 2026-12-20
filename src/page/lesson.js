@@ -1479,7 +1479,7 @@ export function start({ font }) {
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.3.1' });
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.3.2' });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name.
     app.addEventListener('toolinput', () => later(() => {
