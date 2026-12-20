@@ -1,13 +1,15 @@
 # Handoff for T3 Code
 
-Where the project stands on 20 December 2026, for an agent running in T3 Code on the owner's Mac. Earlier work ran in
-Claude Code cloud sessions. Those sessions could not publish to npm or create GitHub releases. An agent on the owner's
-Mac can, with the owner's logins.
+Where the project stands on 20 December 2026, for an agent running in T3 Code on the owner's own computer (Windows with
+PowerShell, or a Mac). Earlier work ran in Claude Code cloud sessions. Those sessions could not publish to npm or create
+GitHub releases. An agent on the owner's computer can, with the owner's logins.
+
+PowerShell 5 doesn't support `&&`: run each command on its own line there.
 
 ## Start here
 
-1. Open the clone at `~/proj/visualize-mcp` (macOS, zsh), then `git checkout main && git pull`. `main` should be at
-   `49726ba` or later, version 0.5.0 (pull request #20).
+1. Open the owner's clone of `wilsont306/visualize-mcp`, then run `git checkout main` and `git pull`. `main` should be
+   at `49726ba` or later, version 0.5.0 (pull request #20).
 2. Read, in order:
    - `docs/HANDOFF.md`: what the project is, where things are, and the conventions;
    - `FEATURES.md`: each feature of the lesson page, the test that drives it and its screenshot;
@@ -29,19 +31,17 @@ Mac can, with the owner's logins.
 |---|---|
 | `main` | 0.5.0: the learning pass (pull request #20), described in `docs/HANDOFF.md` under "The learning pass (0.5.0)" |
 | Hosted server | **Live, 0.5.0**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`), deployed from `main` on 20 December 2026 |
-| npm | **0.4.0**. 0.4.1 was never published; 0.5.0 includes it |
+| npm | **0.5.0**, published by the owner on 20 December 2026 from `main` at `49726ba` (0.4.1 was never published; 0.5.0 includes it) |
 | GitHub release | **v0.4.0** is the latest. v0.5.0 is still to make |
 | Website | Live at `https://visualize-mcp.wilstang306.workers.dev`, unchanged in 0.5.0 |
 
 ## First jobs
 
-These need the owner's machine. Ask the owner before each one: publishing and releasing are public and hard to undo.
+These need the owner's machine. Ask the owner before each one: releasing is public and hard to undo. 0.5.0 is already
+on npm: for a later version, check `npm whoami` prints `banana306`, the package's only maintainer, then `npm publish`
+from `main`, and `npm view visualize-mcp version` to confirm.
 
-1. **Publish 0.5.0 to npm.**
-   1. Check the login: `npm whoami` should print `banana306`, the package's only maintainer.
-   2. On `main` at 0.5.0, run `npm publish`.
-   3. Check it: `npm view visualize-mcp version` should print `0.5.0`.
-2. **Make the v0.5.0 GitHub release.**
+1. **Make the v0.5.0 GitHub release.**
    1. Build the bundle with `npm run bundle`, which writes `visualize-mcp.mcpb`, about 5.4 MB.
    2. Create the release:
 
@@ -50,13 +50,13 @@ These need the owner's machine. Ask the owner before each one: publishing and re
       ```
 
    3. v0.4.0's asset was named `visualize-mcp.1.mcpb`. Any name works for Claude Desktop.
-3. **Try the page in real hosts.** Everything so far was tested only in a stand-in host (`page-tests/harness.js`):
+2. **Try the page in real hosts.** Everything so far was tested only in a stand-in host (`page-tests/harness.js`):
    - in claude.ai, add the hosted URL as a custom connector;
    - in Claude Desktop, install the bundle, or use `npx -y visualize-mcp`.
 
    Ask for a lesson, walk it on a computer and on a phone, and write down what works where (a "works in" table in
    `docs/HANDOFF.md`). See "Not verified yet" there.
-4. **Update `docs/HANDOFF.md`'s release state** once npm and the release are done.
+3. **Update `docs/HANDOFF.md`'s release state** once the release is made.
 
 ## Checks
 
@@ -75,7 +75,11 @@ npm run test:python
 ```
 
 ```bash
-npm run build:worker && npm run test:worker
+npm run build:worker
+```
+
+```bash
+npm run test:worker
 ```
 
 ```bash
@@ -91,7 +95,8 @@ On `main` they give:
 
 The page tests take a few minutes. The first Python run fetches Pyodide with `npm pack` into `node_modules/.cache`.
 
-- **Screenshots:** `SHOTS=docs/screenshots npm run test:host` saves every feature's screenshots at 2x.
+- **Screenshots:** `SHOTS=docs/screenshots npm run test:host` saves every feature's screenshots at 2x. In PowerShell, set
+  the variable first: `$env:SHOTS = "docs/screenshots"`, then `npm run test:host`.
 - **Deploy:** `npm run deploy:worker` for the hosted server and `npm run deploy:site` for the website. Both need
   `npx wrangler login` once.
 
