@@ -591,16 +591,18 @@ figure { margin: 0; }
 .rig-scrub input { width: 100%; }
 .rig-poses { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
 
-/* Footage */
+/* Footage: what to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A
+   player shows only once its clip is there. */
 .refs, .checkpoints { padding-left: 24px; display: grid; gap: 4px; }
-.clips { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
-.clip { margin: 0; min-width: 0; }
+.clip-slot:empty, .try-note:empty, .off-why:empty { display: none; }
+.clip { margin: 12px 0 0; min-width: 0; max-width: 560px; }
 .clip figcaption { font: 19px/1.3 var(--font-ui); }
 .clip-stage { position: relative; background: #1b1f29; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; }
 .clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.clip .file { display: block; margin-top: 8px; font-size: var(--t-sm); }
-.clip .file input { max-width: 100%; font: inherit; font-size: var(--t-sm); }
+.pro-compare { margin-top: 16px; border-top: 1px solid var(--line); }
+.pro-compare > summary { cursor: pointer; font: 600 var(--t-body)/1.3 var(--font-ui); padding: 12px 0 4px; width: fit-content; }
+.off-why { font-size: var(--t-sm); color: var(--ink-3); }
 .range-row { display: flex; gap: 12px; margin-top: 4px; font-size: var(--t-sm); }
 .secs { width: 72px; font: inherit; font-size: var(--t-sm); }
 .report { margin-top: 12px; }
@@ -671,7 +673,6 @@ progress { width: 100%; margin-top: 8px; }
   .next { display: block; }
   .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
   .algo { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .clips { grid-template-columns: 1fr 1fr; }
   .step.top .trail-line { border-top-width: 1px; border-radius: 10px 10px 0 0; }
   .step.top.bot .trail-line { border-radius: 10px; }
 }

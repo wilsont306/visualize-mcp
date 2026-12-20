@@ -161,7 +161,7 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     await now(frame).locator('.step-list button').last().click();
     await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
     await press(frame);
-    assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'both clip pickers show');
+    assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'a clip picker for each side, behind its Load button');
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
   } finally {

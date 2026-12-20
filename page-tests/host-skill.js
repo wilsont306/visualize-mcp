@@ -12,13 +12,19 @@ useHost();
 const CAPS = { openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } };
 const balisong = () => results['balisong-y2k'];
 
-// Presses the open step's primary until the step with this id is open, failing if a press leaves the page where it was.
+// Presses the open step's primary until the step with this id is open, failing if a press leaves the page where it was
+// (a press may open the next step, or walk a steps card to its next step).
 async function walkTo(frame, id) {
-  for (let n = 0; n < 12; n++) {
-    const here = await at(frame);
-    if (here === `step-${id}`) return;
+  const where = () => frame.evaluate(() => {
+    const step = document.querySelector('.step[data-state="now"]');
+    const current = [...step.querySelectorAll('.step-list button')].findIndex((b) => b.getAttribute('aria-current') === 'step');
+    return `${step.id} ${current} ${step.querySelector('[data-primary]')?.textContent}`;
+  });
+  for (let n = 0; n < 30; n++) {
+    if ((await at(frame)) === `step-${id}`) return;
+    const here = await where();
     await press(frame);
-    await until(() => at(frame), (x) => x !== here, `a press to move on from ${here}`, 3000);
+    await until(where, (x) => x !== here, `a press to move on from ${here}`, 3000);
   }
   throw new Error(`never reached step-${id}`);
 }
@@ -178,6 +184,154 @@ test('Try it can be skipped, which moves on', { timeout: 60000 }, async () => {
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-you-vs-pro', 'Skip moves on');
     assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /Try it skipped/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// A one-second clip recorded in the browser, as "Film my try" makes one (MediaRecorder's webm has no length in its
+// header), returned as bytes.
+const recordClip = (tab) =>
+  tab.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+    const g = canvas.getContext('2d');
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+    const chunks = [];
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      const frame = () => {
+        const k = (performance.now() - t0) / 1000;
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, 160, 120);
+        g.fillStyle = '#d9733c';
+        g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
+        if (k < 1) requestAnimationFrame(frame);
+        else resolve();
+      };
+      frame();
+    });
+    recorder.stop();
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(text);
+  });
+
+test('footage starts with what to look for and the pro moments; your try comes first, the pro clip is folded away, and no player shows before its clip', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    const { args, result } = balisong();
+    const footage = result.structuredContent.lesson.blocks.find((b) => b.type === 'footage');
+    const refs = footage.references.map((id) => result.structuredContent.brief.references.find((r) => r.id === id));
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await walkTo(frame, footage.id);
+    const card = now(frame);
+    // What to look for first, then the pro moments, then your try.
+    assert.deepEqual((await card.locator('h3').allInnerTexts()).map((t) => t.trim()).slice(0, 3), ['What to look for', 'Watch a pro', 'Your try']);
+    assert.deepEqual(await card.locator('.checkpoints li').allInnerTexts(), footage.checkpoints.map((c) => `${c.name}: ${c.what}`));
+    assert.equal(await card.locator('.refs a').count(), refs.length);
+    await card.locator('.refs a').first().click();
+    await until(() => seen.links, (l) => l.some((u) => u.includes(`t=${refs[0].start}s`)), 'the pro moment to open at its second, through the host');
+    // Two ways to bring your try; no players, file pickers or seconds boxes until a clip is there.
+    for (const name of ['Film my try', 'Load my clip']) assert.ok(await card.getByRole('button', { name }).isVisible(), name);
+    assert.equal(await card.locator('video').count(), 0, 'no empty players');
+    assert.equal(await card.locator('input[type="file"]:visible, input[type="number"]:visible').count(), 0);
+    // The pro side waits, folded, with its reason on the button that can't work yet.
+    const pro = card.locator('details.pro-compare');
+    assert.equal(await pro.evaluate((d) => d.open), false);
+    assert.match(await pro.locator('summary').textContent(), /Compare with a pro clip/);
+    await pro.locator('summary').click();
+    const compare = pro.getByRole('button', { name: 'Track and compare' });
+    assert.ok(await compare.isDisabled());
+    assert.match(await pro.textContent(), /Load your clip and the pro clip first\./);
+    assert.equal(await pro.getByRole('button', { name: 'Play both' }).count(), 0, 'Play both waits for a comparison');
+    // This frame may not use the camera (the stand-in host doesn't allow it): Film my try is off and says what to do.
+    assert.ok(await card.getByRole('button', { name: 'Film my try' }).isDisabled());
+    assert.equal(await card.locator('.try-note').textContent(), 'This chat can’t use your camera. Film your try on your phone, then press Load my clip.');
+    // Load my clip: a player with your clip, its length and the part to use; the pro clip is still to come.
+    const clip = Buffer.from(await recordClip(tab), 'base64');
+    const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), card.getByRole('button', { name: 'Load my clip' }).click()]);
+    await chooser.setFiles({ name: 'my-try.webm', mimeType: 'video/webm', buffer: clip });
+    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^my-try\.webm: \d+\.\d s\.$/.test(t), 'your clip, with its length');
+    assert.equal(await card.locator('video').count(), 1);
+    assert.ok(Number(await card.locator('.clip input.secs').nth(1).inputValue()) > 0, 'to: the end of the clip, a number');
+    assert.match(await pro.textContent(), /Load the pro clip first\./);
+    assert.ok(await compare.isDisabled());
+    await shoot(tab, frame, 'skill-footage');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('Film my try records the student where the camera may be used, and says so plainly when it is refused', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    // A host that allows the camera, whose camera is a moving drawing; the student refuses it the first time.
+    await frame.evaluate(() => {
+      const yes = { allowsFeature: (f) => f === 'camera' };
+      Object.defineProperty(document, 'permissionsPolicy', { value: yes });
+      Object.defineProperty(document, 'featurePolicy', { value: yes });
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const paint = (now) => {
+        g.fillStyle = `hsl(${(now / 10) % 360} 60% 60%)`;
+        g.fillRect(0, 0, 160, 120);
+        requestAnimationFrame(paint);
+      };
+      requestAnimationFrame(paint);
+      let asked = 0;
+      navigator.mediaDevices.getUserMedia = async () => {
+        if (asked++ === 0) throw new DOMException('Permission denied', 'NotAllowedError');
+        return canvas.captureStream(30);
+      };
+      // As in browsers whose recordings carry no length: unknown until asked for a time past the end.
+      const length = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration');
+      const time = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+      const found = new WeakSet();
+      Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get() { return found.has(this) || this.srcObject ? length.get.call(this) : Infinity; } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+        configurable: true,
+        get() { return time.get.call(this); },
+        set(t) {
+          if (t > 1e6 && !found.has(this)) {
+            found.add(this);
+            setTimeout(() => this.dispatchEvent(new Event('durationchange')));
+          }
+          time.set.call(this, Math.min(t, length.get.call(this)));
+        },
+      });
+    });
+    const { args, result } = balisong();
+    const footage = result.structuredContent.lesson.blocks.find((b) => b.type === 'footage');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await walkTo(frame, footage.id);
+    const card = now(frame);
+    const film = card.getByRole('button', { name: /^(Film my try|Stop filming)$/ });
+    assert.equal(await film.isDisabled(), false);
+    assert.equal(await card.locator('.try-note').textContent(), '');
+    await film.click();
+    await until(() => card.locator('.try-note').textContent(), (t) => t === 'The camera can’t be used here. Film your try on your phone, then press Load my clip.', 'the refusal, in plain words');
+    assert.equal(await card.locator('video').count(), 0);
+    // Filming: the player shows the camera, then the recording, with its length; the clip counts as mirrored.
+    await film.click();
+    await until(() => film.textContent(), (t) => t.trim() === 'Stop filming', 'filming to start');
+    assert.equal(await card.locator('.try-note').textContent(), '');
+    assert.equal(await card.locator('.clip-slot .count').first().textContent(), 'Filming…');
+    await new Promise((r) => setTimeout(r, 1200));
+    await film.click();
+    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording: \d+\.\d s\.$/.test(t), 'the recording, with its length');
+    assert.equal(await film.textContent(), 'Film my try');
+    assert.equal(await card.getByLabel('Mirrored (filmed with the selfie camera)').isChecked(), true);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
