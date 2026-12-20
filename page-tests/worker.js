@@ -5,6 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -55,10 +56,18 @@ test('in the Workers runtime the server offers the four tools and the lesson pag
   try {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
-    const r = await client.readResource({ uri: 'ui://learn/lesson.html' });
-    assert.match(r.contents[0].text, /<title>Lesson<\/title>/);
+    // The page's address carries a hash of the page built ahead of time.
+    const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
+    assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
+    assert.equal(tools.find((t) => t.name === 'practice')._meta.ui.resourceUri, uri);
+    const { LESSON_PAGE } = await import(new URL('worker/lesson-page.js', ROOT));
+    assert.ok(createHash('sha256').update(LESSON_PAGE).digest('hex').startsWith(uri.slice('ui://learn/lesson-'.length, -'.html'.length)), 'the start of the SHA-256 of the page the Worker serves');
+    const r = await client.readResource({ uri });
+    assert.equal(r.contents[0].text, LESSON_PAGE);
     assert.ok(r.contents[0].text.length > 1e6, 'the whole page, three.js and all');
     assert.deepEqual(r.contents[0]._meta.ui.permissions, { camera: {} });
+    // The address from before the hash answers with the same page, for older chats.
+    assert.equal((await client.readResource({ uri: 'ui://learn/lesson.html' })).contents[0].text, LESSON_PAGE);
   } finally {
     await client.close();
   }

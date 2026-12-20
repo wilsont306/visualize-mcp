@@ -6,7 +6,7 @@
 // page (codeview.js). Every written block shows the research sources it came from. What the student does is kept in
 // the host's model context, and their questions go to the chat with a snapshot of where they are. ExtApps is the
 // inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
-import { checkLesson } from '../lesson/check.js';
+import { readLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock } from './algoview.js';
 import { rigBlock } from './rigview.js';
@@ -101,6 +101,9 @@ export function start({ font }) {
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
   let brief = null;
+  let leftOut = []; // what the page left out of the lesson, to note where it was (see readLesson)
+  let notShown = []; // why: the problems the page found, for the model
+  let unshown = null; // when no lesson is shown, what the page found, for the model
   let seed = '';
   const rigs = new Map(); // rig block id -> { seek }
   const diagrams = new Map(); // id -> the diagram block
@@ -1081,6 +1084,8 @@ export function start({ font }) {
     step.block = b;
     step.build = () => {
       const c = step.c;
+      const note = leftOutNote(k);
+      if (note) c.body.append(note);
       // An h2 only for a title the lesson gave, or a kind whose default title names it; quiz and practice say what
       // they are in the eyebrow.
       const heading = b.title ?? (b.type === 'quiz' || b.type === 'practice' || b.type === 'code' ? null : DEFAULT_TITLE[b.type] || null);
@@ -1095,6 +1100,19 @@ export function start({ font }) {
     return step;
   }
 
+  // Where the page left part of the lesson out: the blocks just before step k (lesson.blocks.length: after the last),
+  // and the questions or problems left out of step k.
+  function leftOutNote(k) {
+    const here = leftOut.filter((x) => x.at === k);
+    const blocks = here.filter((x) => x.part === 'block');
+    const items = here.filter((x) => x.part !== 'block');
+    const lines = [];
+    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', rich(blocks[0].title), '” couldn’t be shown on this page. Ask the tutor about it.'] : ['A part of the lesson couldn’t be shown on this page. Ask the tutor about it.']);
+    if (blocks.length > 1) lines.push([`${blocks.length} parts of the lesson couldn’t be shown on this page. Ask the tutor about them.`]);
+    if (items.length) lines.push([`${items.length} ${items[0].part}${items.length > 1 ? 's' : ''} here couldn’t be shown on this page.`]);
+    return lines.length ? el('div', { className: 'left-out' }, ...lines.map((parts) => el('p', {}, ...parts))) : null;
+  }
+
   // The first card is the result: the goal, its photo, how long it takes and how to stay safe, with one button to the
   // first step. The list of steps folds away (the step bar shows them once started), and someone who already knows it
   // can go straight to the questions.
@@ -1105,15 +1123,16 @@ export function start({ font }) {
     const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', verb: 'Goal', mark: 'flag', acts: false });
     step.build = () => {
       const c = step.c;
+      const goal = lesson.goal ?? lesson.topic; // a goal the page could not read was left out
       c.step.row.setAttribute('aria-labelledby', 'goal-title');
-      c.body.append(el('p', { className: 'goal-text', id: 'goal-title', tabIndex: -1 }, rich(lesson.goal)));
+      c.body.append(el('p', { className: 'goal-text', id: 'goal-title', tabIndex: -1 }, rich(goal)));
       const p = photo(media.lesson);
       if (p) c.body.append(p);
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
       c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b))))))));
-      c.setOutcome(lesson.goal);
+      c.setOutcome(goal);
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => go(firstTest));
@@ -1188,6 +1207,8 @@ export function start({ font }) {
       });
       const again = btn('Start over', 'quiet');
       again.addEventListener('click', () => open(input));
+      const gap = leftOutNote(lesson.blocks.length);
+      if (gap) c.body.append(gap);
       c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done'), tally, el('div', { className: 'recap-acts' }, reviewGo, again));
       // Counted afresh each time the recap opens: steps can be done in any order, and come back to.
       step.refresh = () => {
@@ -1538,6 +1559,9 @@ export function start({ font }) {
     rigs.clear();
     lesson = null;
     brief = null;
+    leftOut = [];
+    notShown = [];
+    unshown = null;
     focus = null;
     scores.clear();
     outcomes.clear();
@@ -1555,25 +1579,42 @@ export function start({ font }) {
     $('settings-btn').setAttribute('aria-expanded', 'false');
   }
 
-  const showMessage = (text) => {
+  // What shows in place of a lesson: a short heading and what to do. What went wrong, as the checks or the error put
+  // it, is folded under Details; when the page found it (not the tool, which told the model already), the model
+  // hears it too.
+  const SCREENS = {
+    missing: ['No lesson to show', 'The lesson didn’t reach this page. Ask Claude to make the lesson again.'],
+    unreadable: ['This lesson can’t be shown', 'Ask Claude to make the lesson again. If you see this again, start a new chat.'],
+    failed: ['The lesson isn’t ready', 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.'],
+    cancelled: ['The lesson was stopped', 'Ask Claude to make it again when you’re ready.'],
+    nohost: ['No lesson here', 'This page shows lessons in a chat. To open one on its own, use the lesson file named in Claude’s reply.'],
+  };
+  const showMessage = (screen, details = '', { tellModel = true } = {}) => {
     clear();
+    const [heading, text] = SCREENS[screen];
+    $('title').textContent = $('head-title').textContent = heading;
     $('msg').textContent = text;
     $('msg').hidden = false;
+    $('msg-detail').textContent = details;
+    $('msg-more').open = false;
+    $('msg-more').hidden = !details;
     $('tutor').hidden = true;
-    $('title').textContent = $('head-title').textContent = 'Lesson';
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
+    if (tellModel && details) unshown = `The student sees "${heading}". What the page found:\n${details}`;
     tellHost();
   };
 
   const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   function open(given) {
-    if (!isTable(given) || !isTable(given.brief) || !Array.isArray(given.brief.sources)) return showMessage('This page needs a lesson and the research it was built from.');
-    const problems = checkLesson(given.lesson, { brief: given.brief });
-    if (problems.length) return showMessage(`This lesson cannot be shown: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}.`);
+    if (!isTable(given) || !isTable(given.brief) || !Array.isArray(given.brief.sources)) return showMessage('missing', 'The result did not have both a lesson and the research it was built from (brief, with its sources).');
+    // Leniently, as a page older than the lesson may be: what it cannot show is left out, with a note where it was.
+    const read = readLesson(given.lesson, { brief: given.brief });
+    if (!read.lesson) return showMessage('unreadable', read.problems.join('\n'));
     clear();
     input = given;
-    ({ lesson, brief } = given);
+    ({ lesson, leftOut, problems: notShown } = read);
+    brief = given.brief;
     seed = lesson.topic;
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
     $('title').textContent = $('head-title').textContent = lesson.topic;
@@ -1587,7 +1628,7 @@ export function start({ font }) {
     addStep(recapStep());
     at = 0;
     setView((settings.view ?? (lesson.pace === 'page' ? 'whole' : 'steps')) === 'steps');
-    $('msg').hidden = true;
+    $('msg').hidden = $('msg-more').hidden = true;
     document.documentElement.dataset.ready = 'true';
     tellHost();
   }
@@ -1615,6 +1656,8 @@ export function start({ font }) {
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
       sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
       luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
+      // What the page could not show, and why: the tutor can teach it in the chat.
+      ...(notShown.length ? { leftOut: notShown } : {}),
     };
   }
 
@@ -1623,7 +1666,7 @@ export function start({ font }) {
   let lastTold = null;
   function tellHost() {
     if (!takesText(host?.getHostCapabilities()?.updateModelContext)) return;
-    const text = lesson ? `Where the student is in the lesson (JSON): ${JSON.stringify(snapshot())}` : 'No lesson is shown.';
+    const text = lesson ? `Where the student is in the lesson (JSON): ${JSON.stringify(snapshot())}` : `No lesson is shown.${unshown ? ` ${unshown}` : ''}`;
     if (text === lastTold) return;
     lastTold = text;
     host.updateModelContext({ content: [{ type: 'text', text }] }).catch(() => {
@@ -1696,13 +1739,13 @@ export function start({ font }) {
 
   let queue = loadFont(font);
   const later = (fn) => {
-    queue = queue.then(fn).catch((err) => showMessage(`Could not show this lesson: ${err.message}`));
+    queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson: ${err.message}`));
   };
 
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.4.0' }, { availableDisplayModes: ['inline', 'fullscreen'] });
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.4.1' }, { availableDisplayModes: ['inline', 'fullscreen'] });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name.
     app.addEventListener('toolinput', () => later(() => {
@@ -1711,9 +1754,9 @@ export function start({ font }) {
     app.addEventListener('toolresult', (result) => {
       if (!result?.isError && result?.structuredContent) return later(() => open(result.structuredContent));
       const why = (result?.content ?? []).map((c) => c.text ?? '').join(' ').trim();
-      later(() => showMessage(`The tool call failed${why ? `: ${why}` : '.'}`));
+      later(() => showMessage('failed', why, { tellModel: false }));
     });
-    app.addEventListener('toolcancelled', (p) => later(() => showMessage(`The tool call was cancelled${p?.reason ? ` (${p.reason})` : ''}, so there is no lesson to show.`)));
+    app.addEventListener('toolcancelled', (p) => later(() => showMessage('cancelled', p?.reason ? `Cancelled: ${p.reason}` : '', { tellModel: false })));
     app.addEventListener('hostcontextchanged', () => takeHostTheme(app.getHostContext()));
     app.onteardown = () => {
       clear();
@@ -1724,7 +1767,7 @@ export function start({ font }) {
         takeHostTheme(app.getHostContext());
         tellHost();
       },
-      (err) => showMessage(`No MCP Apps host answered (${err.message}). Open the lesson file from the teach result instead.`),
+      (err) => showMessage('nohost', `No MCP Apps host answered: ${err.message}`, { tellModel: false }),
     );
   }
 }

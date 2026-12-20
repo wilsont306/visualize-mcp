@@ -121,7 +121,7 @@ test('teach sends the photos to the page with the lesson, and refuses a file tha
   const stub = commons({ files: { 'Balisong closed.jpg': {} }, searches: { 'balisong basic opening': [{ name: 'Balisong opening.jpg' }] } });
   const build = createLearn(hostedStore(), { page: () => '<!doctype html><title>lesson</title>', fetch: stub.fetch });
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await build().connect(a);
+  await (await build()).connect(a);
   const client = new Client({ name: 'photos-test', version: '0.0.0' });
   await client.connect(b);
   const saved = await client.callTool({ name: 'save_research', arguments: research });
@@ -140,7 +140,8 @@ test('teach sends the photos to the page with the lesson, and refuses a file tha
   assert.equal(missing.isError, true);
   assert.match(missing.content[0].text, /Lesson refused[\s\S]*no file "Nothing here\.jpg" on Wikimedia Commons/);
 
-  const ui = await client.readResource({ uri: 'ui://learn/lesson.html' });
+  const { tools } = await client.listTools();
+  const ui = await client.readResource({ uri: tools.find((t) => t.name === 'teach')._meta.ui.resourceUri });
   const domains = ui.contents[0]._meta.ui.csp.resourceDomains;
   for (const host of ['https://upload.wikimedia.org', 'https://thumb.wikimedia.org', 'https://commons.wikimedia.org']) assert.ok(domains.includes(host), `the page may load images from ${host}`);
   await client.close();

@@ -18,7 +18,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `worker/index.js`, `wrangler.toml`, `scripts/build-worker.js` | Cloudflare Workers deployment, with research in KV |
 | `src/store.js`, `src/kv-store.js` | Research storage: local temp dir, hosted memory or dir, Workers KV |
 | `src/research/brief.js` | Research plans, the brief's rules, and the copy check |
-| `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (shared by server and page) and the input schemas |
+| `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (strict on the server, lenient on the page: `readLesson`) and the input schemas |
 | `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
 | `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
 | `docs/lesson-format.md` | The research and lesson format |
@@ -31,9 +31,10 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 
 ```bash
 npm install
-npm test                 # 73 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
-npm run test:host        # 4: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
-npm run test:python      # 6: the code exercises run with real Python (downloads Pyodide once)
+npm test                 # 98 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
+npm run test:host        # 10: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
+SHOTS=docs/screenshots npm run test:host   # the same, saving screenshots of a few screens at 2x
+npm run test:python      # 8: the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
 ```
@@ -44,15 +45,16 @@ Gotchas found along the way:
 - Pyodide 314 only runs in **module** workers.
 - Playwright can intercept a worker's requests but not reliably answer them, and a page opened as `file://` can't load Pyodide into a worker. So `page-tests/python.js` serves the page and Pyodide from a local server, and sets `globalThis.__PYTHON_BASE__`, a test-only hook.
 - Inside a `bash -c` command, `pkill -f "wrangler dev"` matches its own shell.
+- The page's address carries a hash of the page: `ui://learn/lesson-<the first 12 hex digits of its SHA-256>.html`. Hosts may keep a copy of a page under its address, and Claude drew 0.4.0 lessons with a 0.3.0 page it had kept, which refused them. A changed page now gets a new address, so hosts fetch it; earlier addresses still answer with the current page, for old chats. The page also reads lessons leniently (`readLesson`), so an older page shows what it can of a newer lesson.
 
 ## Release state
 
 | What | State |
 |---|---|
-| `main` | Everything above (pull requests #1 to #17 merged), at version 0.4.0: the page in Claude's own look inline and sixteen styles in fullscreen, one step at a time, the opening card, ✓ / ✗ / ? with Not sure / Think so / Sure and explaining a guess, quiz hints, code you can tap with other languages and plain-words errors, and the research behind it |
+| `main` | Everything above, at version 0.4.1 (0.4.0 plus the page address that changes with the page, and a page that reads newer lessons leniently): the page in Claude's own look inline and sixteen styles in fullscreen, one step at a time, the opening card, ✓ / ✗ / ? with Not sure / Think so / Sure and explaining a guess, quiz hints, code you can tap with other languages and plain-words errors, and the research behind it |
 | npm | **0.4.0**, published by the owner on 20 December 2026 from a clone at `~/proj/visualize-mcp` on their Mac, logged in to npm as `banana306`, the package's only maintainer. 0.3.2 was never published |
 | GitHub release | **v0.4.0** on `main`, made by the owner, with the bundle attached as `visualize-mcp.1.mcpb` (the same 5,355,535-byte file `npm run bundle` built). There is no v0.3.2 release. Cloud sessions are not allowed to create releases, so the owner makes them |
-| Hosted (Cloudflare) | **Live, 0.4.0**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
+| Hosted (Cloudflare) | **Live, 0.4.1**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
 | Website | **Live** at `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`). Redeploy with `npm run deploy:site` from a machine logged in with `npx wrangler login`. Deploys from a cloud session go up as a Worker with the files inside its script, because the session's proxy cannot pass Cloudflare's asset upload; the next `npm run deploy:site` replaces that with the normal static-files Worker |
 
 Both Workers were deployed with an API token from the "Edit Cloudflare Workers" template plus Cloudflare Pages edit. `wrangler` 4.176 turns `wrangler pages ...` commands into Worker deploys, so use `npm run deploy:site` for the website, not `wrangler pages`. On Windows PowerShell 5, run each command separately (`&&` doesn't work there).
@@ -105,7 +107,7 @@ Not done yet: line numbers in code, review versions of code exercises, a dark st
 ## Suggested next steps, in order
 
 1. Done: the design options (#7) and the notebook page (#8) are merged.
-2. Done: 0.4.0 is on npm, in the v0.4.0 GitHub release, on the hosted server and on the website.
+2. Done: 0.4.0 is on npm, in the v0.4.0 GitHub release, on the hosted server and on the website. 0.4.1 (the page-address fix) is on the hosted server; npm and the GitHub release are for the owner.
 3. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
 4. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
 5. Ideas borrowed from similar tools (see the research below):

@@ -85,6 +85,12 @@ for (const [name, ex, breakIt, re] of LESSON_CASES) {
   });
 }
 
+test('a shape with no centre is a problem, not a crash', () => {
+  const l = copy(BALI.lesson);
+  delete l.blocks[1].shapes.find((s) => s.kind === 'circle').at;
+  has(checkLesson(l, { brief: BALI.research }), /blocks\[1\]\.shapes\[3\]\.at: must be \[x, y\]/);
+});
+
 test('footage needs research on a skill', () => {
   const l = copy(BALI.lesson);
   has(checkLesson(l, { brief: { ...copy(BALI.research), kind: 'concept' } }), /the research brief is not for a skill/);

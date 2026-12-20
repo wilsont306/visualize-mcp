@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,12 +39,16 @@ test('over HTTP the server offers the same four tools, the learn prompt and the 
   try {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
-    assert.equal(tools.find((t) => t.name === 'teach')._meta.ui.resourceUri, 'ui://learn/lesson.html');
+    const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
+    assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
     const { prompts } = await client.listPrompts();
     assert.deepEqual(prompts.map((p) => p.name), ['learn']);
-    const r = await client.readResource({ uri: 'ui://learn/lesson.html' });
+    const r = await client.readResource({ uri });
     assert.match(r.contents[0].text, /<title>Lesson<\/title>/);
+    assert.ok(createHash('sha256').update(r.contents[0].text).digest('hex').startsWith(uri.slice('ui://learn/lesson-'.length, -'.html'.length)), 'the hash is of the page it serves');
     assert.deepEqual(r.contents[0]._meta.ui.permissions, { camera: {} });
+    // The address from before the hash answers with the same page, for older chats.
+    assert.equal((await client.readResource({ uri: 'ui://learn/lesson.html' })).contents[0].text, r.contents[0].text);
   } finally {
     await client.close();
   }

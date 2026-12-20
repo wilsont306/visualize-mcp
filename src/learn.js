@@ -9,7 +9,7 @@
 // The model writes the content; the server refuses what does not cite the research, copies its exercises, or does not
 // hold together. Only the algorithm engine and the footage comparison compute anything.
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
@@ -19,11 +19,20 @@ import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
 import { COMMONS, findPhotos } from './media/commons.js';
 
-const UI_URI = 'ui://learn/lesson.html';
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
 
 // Web crypto, so the same code runs in Node and in a Cloudflare Worker.
-const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+
+// The lesson page's address carries a hash of the page. Hosts may keep a copy of a page under its address, so a page
+// that changes needs a new address to be fetched again. Chats keep the address they were given, so the page's earlier
+// addresses (lesson.html, from before the hash, and older hashes) answer too, with the current page.
+async function pageAddress(html) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
+  return `ui://learn/lesson-${hex(new Uint8Array(digest)).slice(0, 12)}.html`;
+}
+const EARLIER = /^lesson(-[0-9a-f]{1,64})?\.html$/;
 
 const ID = /^r-[0-9a-f]{8,32}$/;
 
@@ -45,7 +54,8 @@ While the student works through a lesson, tutor them; don't lecture:
 - When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.`;
 
 /**
- * Returns a factory of MCP server instances that share one store.
+ * Returns a factory of MCP server instances that share one store. The factory is async: the first instance builds the
+ * page and its address, once for all of them.
  * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs; store.saveLesson(name, html), when present,
  * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
@@ -56,11 +66,14 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   let built;
+  // The page and its address: { html, uri }.
   const lessonPage = () =>
-    (built ??= Promise.resolve(page()).catch((err) => {
-      built = undefined;
-      throw err;
-    }));
+    (built ??= Promise.resolve(page())
+      .then(async (html) => ({ html, uri: await pageAddress(html) }))
+      .catch((err) => {
+        built = undefined;
+        throw err;
+      }));
   const findBrief = async (id) => (typeof id === 'string' && ID.test(id) ? (await store.loadBrief(id)) ?? null : null);
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
@@ -177,9 +190,10 @@ The page shows one block at a time (pace "steps", the default; "page" shows them
 A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
-  // the same store.
-  function buildServer() {
-    const server = new McpServer({ name: 'learn-mcp', version: '0.4.0' }, { instructions: INSTRUCTIONS });
+  // the same store and the same page.
+  async function buildServer() {
+    const { html, uri } = await lessonPage();
+    const server = new McpServer({ name: 'learn-mcp', version: '0.4.1' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
@@ -209,7 +223,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
         inputSchema: z.strictObject({ research: z.string().describe('The id save_research returned'), lesson: lessonSchema }),
-        _meta: { ui: { resourceUri: UI_URI } },
+        _meta: { ui: { resourceUri: uri } },
       },
       teach,
     );
@@ -226,28 +240,40 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
           problems: problemsSchema,
           sources: z.array(z.number().int()).describe('Ids of the research sources the problems draw on'),
         }),
-        _meta: { ui: { resourceUri: UI_URI } },
+        _meta: { ui: { resourceUri: uri } },
       },
       practice,
     );
 
     // The page may fetch only the tracker for footage comparison, and use the camera to film an attempt.
+    const read = (address) => ({
+      contents: [
+        {
+          uri: address.href,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: html,
+          // No border: the page is transparent by default, so it sits in the chat like the chat's own content.
+          _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} }, prefersBorder: false } },
+        },
+      ],
+    });
     registerAppResource(
       server,
       'Lesson',
-      UI_URI,
+      uri,
       { description: 'Interactive lesson: diagrams, 3D moves, algorithms, quizzes, practice and footage comparison' },
-      async () => ({
-        contents: [
-          {
-            uri: UI_URI,
-            mimeType: RESOURCE_MIME_TYPE,
-            text: await lessonPage(),
-            // No border: the page is transparent by default, so it sits in the chat like the chat's own content.
-            _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} }, prefersBorder: false } },
-          },
-        ],
-      }),
+      read,
+    );
+    // The page's earlier addresses answer too, without being listed.
+    registerAppResource(
+      server,
+      'Lesson at an earlier address',
+      new ResourceTemplate('ui://learn/{file}', { list: undefined }),
+      { description: 'The lesson page, for chats from before its address changed' },
+      (address, { file }) => {
+        if (!EARLIER.test(file)) throw new ResourceNotFoundError(address.href);
+        return read(address);
+      },
     );
 
     const LEARN_STEPS = [
