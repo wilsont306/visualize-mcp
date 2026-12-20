@@ -183,6 +183,39 @@ function segmentHitsBox([ax, ay], [bx, by], [x0, y0, x1, y1]) {
   return true;
 }
 
+// The area of a closed outline, and whether a point is inside it (even-odd rule).
+function area(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i];
+    const [x2, y2] = pts[(i + 1) % pts.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2;
+}
+function inside([x, y], pts) {
+  let hit = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+// The point halfway along an open line.
+function halfway(pts) {
+  const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let left = lens.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < lens.length; i++) {
+    if (left <= lens[i] && lens[i] > 0) {
+      const t = left / lens[i];
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t];
+    }
+    left -= lens[i];
+  }
+  return pts.at(-1);
+}
+
 const boxesMeet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 // Where an above or below label's text would sit, in the art's px: centred on its shape, just outside it, or lifted
@@ -292,10 +325,12 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
 
   const groups = new Map(); // shape id -> its <g>
   const outlines = new Map(); // shape id -> its ideal points, for leader lines
+  const forms = new Map(); // shape id -> { pts, closed }, to aim leader lines into the shape
   block.shapes.forEach((s) => {
     const rand = rng(hashSeed(`${seed}:${block.id}:${s.id}`));
     const o = outline(s, S);
     outlines.set(s.id, o.closed ? [...o.pts, o.pts[0]] : o.pts);
+    forms.set(s.id, o);
     const g = svgEl('g', { class: `shape ${s.style ?? 'plain'} ${s.kind}`, 'data-shape': s.id });
     const fillable = o.closed && (s.style === 'filled' || s.style === 'shaded' || s.kind === 'region');
     if (fillable) {
@@ -325,8 +360,26 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
     groups.set(s.id, g);
   });
 
-  // Labels: side ones in the margins, spread so they do not overlap, each with a leader line to its shape; above and
-  // below ones centred on their shape. A numbered label shows its number in place of its text.
+  // Where a label's leader line ends, so it is plain which part it names: the middle of a closed shape, or the middle
+  // of an open line. A closed shape whose middle falls inside a smaller shape (a case drawn round its parts) is aimed
+  // at instead from its nearest edge, as is any shape whose middle is outside it.
+  const aims = new Map();
+  for (const [id, o] of forms) {
+    if (!o.closed) {
+      aims.set(id, halfway(o.pts));
+      continue;
+    }
+    const xs = o.pts.map((p) => p[0]);
+    const ys = o.pts.map((p) => p[1]);
+    const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    const own = area(o.pts);
+    const covered = [...forms].some(([other, f]) => other !== id && f.closed && area(f.pts) < own && inside(mid, f.pts));
+    if (inside(mid, o.pts) && !covered) aims.set(id, mid);
+  }
+  const aim = (id, from) => aims.get(id) ?? nearest(outlines.get(id), from);
+
+  // Labels: side ones in the margins, spread so they do not overlap; above and below ones centred on their shape. Each
+  // has a leader line into its shape. A numbered label shows its number in place of its text.
   const marks = new Map(); // shape id -> its label's <g>
   const number = (id) => numbered.indexOf(id) + 1;
   const textNode = (lines, x, y, anchor) => {
@@ -350,7 +403,7 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
       const g = svgEl('g', { class: `label${number(it.l.on) ? ' numbered' : ''}`, 'data-label': it.l.on });
       const x = side === 'left' ? ML - 14 : ML + w * S + 14;
       const midY = it.y + it.h / 2;
-      const target = nearest(outlines.get(it.l.on), [x - ML, midY - MT]).map((v, i) => v + (i ? MT : ML));
+      const target = aim(it.l.on, [x - ML, midY - MT]).map((v, i) => v + (i ? MT : ML));
       const from = [side === 'left' ? x + 5 : x - 5, midY];
       const rand = rng(hashSeed(`${seed}:label:${it.l.on}`));
       g.append(svgEl('path', { d: d(stroke([from, target], false, rand, 0.5)), class: 'leader' }));
@@ -367,10 +420,11 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
     const cx = ML + (box[0] + box[2]) / 2;
     const top = MT + box[1] + (number(l.on) ? (box[3] - box[1] - LINE) / 2 : 0);
     const g = svgEl('g', { class: `label${number(l.on) ? ' numbered' : ''}`, 'data-label': l.on });
-    if (off > 0) {
-      // Lifted clear of other shapes: a leader line from the label's near edge back to its shape.
+    {
+      // A leader line from the label's near edge into its shape (also when it sits right by the shape: on a grid of
+      // parts, "just above" can mean either of two).
       const from = [cx, l.side === 'above' ? MT + box[3] : MT + box[1]];
-      const target = nearest(outlines.get(l.on), [from[0] - ML, from[1] - MT]).map((v, i) => v + (i ? MT : ML));
+      const target = aim(l.on, [from[0] - ML, from[1] - MT]).map((v, i) => v + (i ? MT : ML));
       const rand = rng(hashSeed(`${seed}:label:${l.on}`));
       g.append(svgEl('path', { d: d(stroke([from, target], false, rand, 0.5)), class: 'leader' }));
       g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 1.8, class: 'dot' }));

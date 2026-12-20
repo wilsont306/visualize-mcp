@@ -12,7 +12,8 @@
   color-scheme: light;
   <!--TOKENS-->
   /* The page's own colours. Diagrams keep the palette above (--paper, --graphite, the idea colours). */
-  --bg: #F6F6F4;          /* the page */
+  --bg: #FBFAF6;          /* the page: white paper with a squared grid */
+  --grid: #E8E4D9;        /* the paper's squares */
   --surface: #FFFFFF;     /* cards, inputs */
   --sunk: #F0F0ED;        /* code, read-only */
   --ink: #16181D;         /* text 17:1 on surface */
@@ -45,7 +46,7 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #111317; --surface: #1A1D23; --sunk: #0D0F12;
+  --bg: #111317; --surface: #1A1D23; --sunk: #0D0F12; --grid: #1C2027;
   --ink: #ECEDEF; --ink-2: #C4C7CE; --ink-3: #9EA3AD;
   --line: #2B2F37; --line-strong: #6E7480;
   --accent: #8FB0FF; --accent-ink: #0D1222; --accent-soft: #1E2A47;
@@ -67,7 +68,10 @@
 * { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink);
+  margin: 0; color: var(--ink);
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; background-position: -1px -1px;
   font: var(--t-body)/1.55 var(--font-ui); -webkit-font-smoothing: antialiased;
 }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -89,6 +93,37 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nb { --px: 20px; position: relative; max-width: 760px; margin: 0 auto; min-height: 100vh; padding: 0 16px 24px; }
 .row { display: block; }
 .mg { display: none; }
+
+/* The step bar: a chip for every step, to go anywhere; back and on; settings. */
+.bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 6px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); backdrop-filter: blur(6px); }
+.bar[hidden] { display: none; }
+.chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: thin; }
+.chip { flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
+  color: var(--ink-2); font: 600 14px/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip .ic { width: 15px; height: 15px; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip.ok { border-color: color-mix(in srgb, var(--right) 55%, transparent); color: var(--right); background: var(--right-soft); }
+.chip.miss { border-color: color-mix(in srgb, var(--notyet) 60%, transparent); color: var(--notyet); background: var(--notyet-soft); }
+.chip[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.nav-btn { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--ink-2);
+  display: inline-grid; place-items: center; cursor: pointer; }
+.nav-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.nav-btn:disabled { opacity: .35; cursor: default; background: transparent; }
+.nav-btn .ic { width: 18px; height: 18px; }
+.nav-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
+.settings[hidden] { display: none; }
+.settings fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.settings legend { float: left; width: 64px; font: 600 var(--t-sm)/34px var(--font-ui); color: var(--ink-2); }
+.seg { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line-strong);
+  font: 500 var(--t-sm)/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* The whole lesson at once: every card open, nothing to press to move on. */
+.nb.whole .acts.is-next .btn-go { display: none; }
+.nb.whole .acts.is-next:has(.sec:empty) { display: none; }
 
 /* Where you are is in each card's header; the head line is not used. */
 .head { display: none; }
@@ -210,7 +245,7 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .why-off { margin-left: auto; font-size: var(--t-sm); color: var(--ink-3); white-space: nowrap; }
 .why-off:empty { display: none; }
 .why-off:not(:empty) + .btn-go { margin-left: 4px; }
-.step[data-state="done"] .btn-go, .acts.no-go .btn-go { display: none; }
+.step[data-state="done"] .btn-go { display: none; }
 .acts:has(.sec:empty):has(.btn-go[hidden]) { display: none; }
 
 /* Buttons: one filled primary; outlined or quiet secondaries. */
@@ -525,6 +560,23 @@ progress { width: 100%; margin-top: 8px; }
       <h1 class="title"><span id="title">Lesson</span></h1>
       <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
     </div>
+  </div>
+  <nav class="bar" id="bar" aria-label="Steps" hidden>
+    <button class="nav-btn" id="prev" type="button" aria-label="Previous step"></button>
+    <ol class="chips" id="chips"></ol>
+    <button class="nav-btn" id="onward" type="button" aria-label="Next step"></button>
+    <button class="nav-btn" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
+  </nav>
+  <div class="settings" id="settings" hidden>
+    <fieldset><legend>Show</legend>
+      <label class="seg"><input type="radio" name="view" value="steps" checked>One step at a time</label>
+      <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
+    </fieldset>
+    <fieldset><legend>Look</legend>
+      <label class="seg"><input type="radio" name="look" value="paper" checked>Paper</label>
+      <label class="seg"><input type="radio" name="look" value="dark">Dark</label>
+      <label class="seg"><input type="radio" name="look" value="auto">Match the chat</label>
+    </fieldset>
   </div>
   <!-- Narrow: the title and the older steps fold under this line. -->
   <div class="row fold" id="fold"><div class="mg"><span class="num range" id="fold-num"></span></div>
