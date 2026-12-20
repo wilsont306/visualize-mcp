@@ -204,7 +204,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     assert.equal(await primary(frame).getAttribute('aria-disabled'), null);
     assert.equal(await recap.locator('details.explain-back').getAttribute('open'), null);
     assert.equal(await recap.locator('details.key-points').getAttribute('open'), null);
-    await shoot(tab, frame, 'progress-recap');
+    await shoot(tab, frame, 'progress');
 
     // A step to look at again opens from its row, and the recap is one tap away again.
     await recap.getByRole('button', { name: 'Go to step 3' }).click();

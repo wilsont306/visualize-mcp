@@ -154,7 +154,7 @@ test('the steps as a list: buttons on the opening card, and a Steps button that 
     assert.equal(list[quiz].said, await line(blocks[quiz - 1].id));
     assert.equal(list[1].said, 'not started');
     assert.equal(list.at(-2).said, 'you are here');
-    await shoot(tab, frame, 'map-list');
+    await shoot(tab, frame, 'map');
 
     // Esc closes it, and so does the same button; a row opens its step.
     await frame.locator('body').press('Escape');

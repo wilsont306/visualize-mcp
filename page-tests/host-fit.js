@@ -158,7 +158,7 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     assert.ok(where.line.top >= where.bar && where.line.bottom <= where.card, JSON.stringify(where));
     // The chat clips the frame at its cap.
     await until(() => frameHeight(tab), (h) => h === 600, 'the frame at the cap');
-    await shoot(tab, frame, 'fit-more-room');
+    await shoot(tab, frame, 'fit');
 
     // A step that fits has no line.
     await press(frame);

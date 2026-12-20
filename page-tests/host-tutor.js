@@ -84,7 +84,7 @@ test('Ask sends one full request in one press, for every kind of step, with no J
       if (b === quiz) {
         assert.ok(m.includes(`“${q.q}”`), m);
         assert.ok(m.includes(`I answered “${q.options[wrong]}”, but it wasn’t right.`), m);
-        await shoot(tab, frame, 'tutor-ask');
+        await shoot(tab, frame, 'tutor');
         // The answer, and where the student is, reached the model's context; the message did not need them as JSON.
         const told = await until(() => seen.context, (c) => c.some((t) => /"type":"quiz"/.test(t) && /"right":false/.test(t)), 'the answer in the context');
         assert.match(told.at(-1), /^Where the student is in the lesson \(JSON\): /);

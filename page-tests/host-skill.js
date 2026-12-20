@@ -149,7 +149,7 @@ test('Try it: the student counts how many tries worked, against the target, goes
     assert.equal(await band(frame).locator('.went-wrong button').count(), how.items.length);
     await until(() => seen.context, (c) => c.some((t) => /"type":"tries","worked":6,"of":10,"target":8/.test(t)), 'the count, for the tutor');
     assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /6 of 10 worked · target 8/);
-    await shoot(tab, frame, 'skill-tries');
+    await shoot(tab, frame, 'skill');
     // Going over step 3: it opens again with its common mistake, the keyboard goes on from it in the list, and the tutor
     // hears which.
     await band(frame).locator('.went-wrong button').nth(2).click();
