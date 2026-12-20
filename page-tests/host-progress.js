@@ -362,11 +362,12 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     assert.ok(await review.isVisible(), 'the review question shows in the whole lesson');
     const title = lesson.blocks.find((b) => b.type === 'quiz').title;
     assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title}, question 1`);
-    await review.locator('.opt', { hasText: q.options[q.answer] }).click();
+    // The review asks the question's new case.
+    await review.locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await review.getByRole('button', { name: 'Think so' }).click();
     assert.match(await review.locator('.band').textContent(), /^Correct/);
-    // Right in the review: the recap and the quiz's mark follow.
-    assert.match(await recap.locator('.tally').textContent(), /\D1\s*right in review/);
+    // Fixed in the review: the recap and the quiz's mark follow.
+    assert.match(await recap.locator('.tally').textContent(), /\D1\s*fixed in review/);
     assert.equal((await bar(frame))[3].mark, 'unsure');
     assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Answer the 3 you left', 'the two problems and the algorithm practice');
     assert.deepEqual(errors(seen), []);

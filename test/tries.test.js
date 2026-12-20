@@ -46,7 +46,8 @@ for (const [name, tries, re] of BAD) {
     assert.deepEqual(r.leftOut, []);
     const steps = r.lesson.blocks.find((b) => b.type === 'steps');
     assert.equal('tries' in steps, false);
-    assert.deepEqual(steps, BALI.lesson.blocks.find((b) => b.type === 'steps'));
+    const { tries: _given, ...rest } = BALI.lesson.blocks.find((b) => b.type === 'steps');
+    assert.deepEqual(steps, rest);
     assert.ok(r.problems.some((p) => re.test(p)), r.problems.join('\n'));
     assert.ok('tries' in lesson.blocks.find((b) => b.type === 'steps'), 'the lesson given is not changed');
   });

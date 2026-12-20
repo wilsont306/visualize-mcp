@@ -98,7 +98,8 @@ test('Ask sends one full request in one press, for every kind of step, with no J
     assert.equal(await at(frame), `step-${quiz.id}-0-review`);
     const review = await ask(frame, seen);
     assertRequest(review, 'the review');
-    assert.ok(review.includes(`“${q.q}”`) && /missed/.test(review), review);
+    // The question it asks: the missed one's new case.
+    assert.ok(review.includes(`“${q.again.q}”`) && /missed/.test(review), review);
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
     assertRequest(await ask(frame, seen), 'the recap');
