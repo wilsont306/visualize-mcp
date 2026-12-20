@@ -511,6 +511,12 @@ figure { margin: 0; }
 .code-wrap .code-edit, .code-wrap .code-alt { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; margin: 0; }
 .code-wrap .code-edit:focus-visible, .code-wrap .code-alt:focus-visible { outline: none; }
 .code-wrap:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* While the editor has focus, how to leave it (Tab indents there) and run it. Its line is kept while hidden, so nothing
+ * below moves when focus leaves for a button. Read-only code lets Tab through, and touch screens have no Tab key. */
+.code-keys { margin: 4px 0 0; font-size: var(--t-xs); color: var(--ink-3); visibility: hidden; }
+.code-wrap:has(.code-edit:focus) + .code-keys { visibility: visible; }
+.code-wrap:has(.code-edit[readonly]) + .code-keys { display: none; }
+@media (pointer: coarse) { .code-keys { display: none; } }
 .code-alt { font: 15px/1.7 var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
 .code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--code-line); overflow: hidden; }
 .code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: calc(15px * 1.7); min-width: 34px; padding: 0 8px 0 6px;

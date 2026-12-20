@@ -17,21 +17,33 @@ function el(tag, props = {}, ...children) {
 const btn = (text, cls = 'outline') => el('button', { type: 'button', className: `btn ${cls}` }, text);
 
 // An editor: a textarea that keeps indentation (Tab indents, Shift+Tab outdents, Enter keeps the line's indent) and
-// runs on Ctrl+Enter or Cmd+Enter.
-function editor(code, { readOnly = false, onRun, label }) {
+// runs on Ctrl+Enter or Cmd+Enter. Esc, then Tab or Shift+Tab, moves focus on as usual, so the keyboard can always
+// leave it; keys names a note that says so.
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+function editor(code, { readOnly = false, onRun, label, keys }) {
   const ta = el('textarea', { className: 'code-edit', value: code, readOnly, spellcheck: false, autocomplete: 'off', ariaLabel: label });
   ta.setAttribute('autocapitalize', 'off');
   ta.setAttribute('wrap', 'off');
+  if (keys) ta.setAttribute('aria-describedby', keys);
   const fit = () => (ta.rows = Math.min(24, Math.max(2, ta.value.split('\n').length)));
   fit();
   ta.addEventListener('input', fit);
+  let leaving = false; // Esc was pressed: the next Tab moves focus instead of indenting
+  ta.addEventListener('blur', () => (leaving = false));
   ta.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       onRun?.();
       return;
     }
-    if (ta.readOnly) return;
+    if (e.key === 'Escape') {
+      leaving = true;
+      return;
+    }
+    if (MODIFIERS.has(e.key)) return;
+    const leave = leaving;
+    leaving = false;
+    if (ta.readOnly || (leave && e.key === 'Tab')) return;
     const { selectionStart: a, selectionEnd: b, value } = ta;
     const lineStart = value.lastIndexOf('\n', a - 1) + 1;
     if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -145,7 +157,8 @@ export function codeBlock(b, ctx) {
   const predicting = b.task === 'predict';
   const kept = predicting ? 'Run to check' : b.task === 'run' ? 'Run' : 'Check';
   c.body.append(el('p', { className: 'q' }, rich(b.prompt)));
-  const ed = editor(b.code, { readOnly: predicting, onRun: () => (predicting && !revealed ? c.press() : run()), label: 'Python code' });
+  const keys = el('p', { className: 'code-keys', id: `${b.id}-keys` }, 'Esc, then Tab, leaves the code. Ctrl+Enter runs it.');
+  const ed = editor(b.code, { readOnly: predicting, onRun: () => (predicting && !revealed ? c.press() : run()), label: 'Python code', keys: keys.id });
   ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines${predicting ? ', read only until you have guessed' : ''}`);
 
   // Tap a line number: its note (a predict block's open after the guess), and Ask about this line.
@@ -204,7 +217,7 @@ export function codeBlock(b, ctx) {
 
   // The same program in other languages, in tabs: shown to compare, with the lines that look alike but behave
   // differently marked. Only the Python runs.
-  const panels = [el('div', { className: 'lang-panel' }, wrap)];
+  const panels = [el('div', { className: 'lang-panel' }, wrap, keys)];
   for (const a of b.also ?? []) {
     const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
     const lines = a.code.split('\n');

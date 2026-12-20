@@ -204,6 +204,42 @@ test('a loop that never ends is stopped after 5 seconds without freezing the pag
   assert.equal(await now().locator('.code-gutter .ln.err').textContent(), '2');
 });
 
+test('Esc, then Tab or Shift+Tab, leaves the code editor, a note says so while it has focus, and Ctrl+Enter still runs', { timeout: 60000 }, async () => {
+  const code = now().locator('.code-edit');
+  const keys = now().locator('.code-keys');
+  const focused = () => page.evaluate(() => document.activeElement.className);
+  assert.ok(await keys.isHidden(), 'no note until the editor has focus');
+  await code.fill('total = 0');
+  await code.press('End');
+  assert.ok(await keys.isVisible());
+  assert.equal(await keys.textContent(), 'Esc, then Tab, leaves the code. Ctrl+Enter runs it.');
+  assert.equal(await code.getAttribute('aria-describedby'), await keys.getAttribute('id'));
+  // Tab indents in the editor; Esc, then Tab, moves on to the next control.
+  await page.keyboard.press('Tab');
+  assert.equal(await code.inputValue(), 'total = 0    ');
+  assert.equal(await focused(), 'code-edit');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  assert.notEqual(await focused(), 'code-edit', 'Tab left the editor');
+  assert.ok(await keys.isHidden(), 'the note goes with the focus');
+  // Shift+Tab goes back, to the line numbers.
+  await code.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  assert.match(await focused(), /\bln\b/);
+  // Any other key after Esc keeps Tab for indenting.
+  await code.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Tab');
+  assert.equal(await focused(), 'code-edit');
+  // Ctrl+Enter runs the code from the editor.
+  await code.fill("print('ran from the keyboard')");
+  await page.keyboard.press('Control+Enter');
+  await settled();
+  assert.equal(await out().textContent(), 'ran from the keyboard\n');
+});
+
 test('a quiz hint rules out one more wrong option, with why, before the answer is shown', { timeout: 60000 }, async () => {
   await reach('check');
   const q = now();
