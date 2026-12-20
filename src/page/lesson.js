@@ -525,8 +525,9 @@ export function start({ font }) {
       .forEach((para, k) => c.body.append(el('p', { className: k === 0 ? 'lead' : '' }, rich(para))));
   }
 
+  // The drawing, and under it what to notice in it.
   function diagramBlock(b, c) {
-    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg));
+    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg, b.text ? el('figcaption', {}, rich(b.text)) : null));
   }
 
   // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
@@ -925,7 +926,7 @@ export function start({ font }) {
       ready: () => true,
       grade: () => {
         const right = order.every((item, k) => item === k);
-        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.' };
+        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.', because: q.because ?? null };
       },
       mark: () => {
         marks = order.map((item, k) => (item === k ? 'good' : 'pick'));
@@ -988,7 +989,7 @@ export function start({ font }) {
       grade: () => {
         const each = picks.map((p, k) => p.select.value === texts[k]);
         const right = each.every(Boolean);
-        return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.` };
+        return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.`, because: q.because ?? null };
       },
       mark: () =>
         picks.forEach((p, k) => {

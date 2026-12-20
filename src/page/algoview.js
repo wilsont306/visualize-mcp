@@ -2,7 +2,8 @@
 // with the state that matters in view (the pivot, the boundary i, a key to the colours), each move in plain words and
 // the pseudocode line in play. Practice on a fresh array opens once the run reaches its end, or on "Try one
 // yourself", last in the cell like any question, so the band and Check answer right under its box: one Try again
-// before the answer shows, and the first result is the step's (ctx.record).
+// before the answer shows, and the first result is the step's (ctx.record). More controls can run the same numbers in
+// order or largest first, and the comparisons each order took show side by side: the best and worst cases, seen.
 import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, answerShape } from '../engines/algorithms.js';
 import { rng } from './sketch/random.js';
 
@@ -31,6 +32,12 @@ const KEY = {
 };
 // The pseudocode's index variables, drawn under the bars, and what each one marks.
 const POINTERS = { quick: [['i', 'where the next smaller number goes']] };
+// The orders of the same numbers a run can show, in the order the comparisons line lists them: as they came (named
+// for what they are), smallest first, largest first.
+const ORDERS = ['shuffled', 'in order', 'reversed'];
+const ascending = (a) => [...a].sort((x, y) => x - y);
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const orderOf = (a) => (same(a, ascending(a)) ? 'in order' : same(a, ascending(a).reverse()) ? 'reversed' : 'shuffled');
 // What Predict asks, once per round after the first.
 const PREDICT = {
   bubble: 'Predict what each pass carries to the end',
@@ -98,6 +105,13 @@ export function algorithmBlock(b, ctx) {
   const info = ALGORITHMS[b.algorithm];
   const rand = rng((Math.random() * 2 ** 32) >>> 0);
   let run = trace(b.algorithm, b.input ?? freshArray(8, rand));
+  // The numbers as they came (the lesson's, a new array's or a practice problem's), which In order and Reversed sort,
+  // and how many comparisons each order of them took: the order they came in from the start, as the one to compare
+  // with, and the others once their run reaches its end.
+  let given = run.input;
+  const took = new Map([[orderOf(given), run.comparisons]]);
+  const counted = () => ORDERS.filter((o) => took.has(o)).map((o) => [o, took.get(o)]);
+  const reordered = () => orderOf(run.input) !== orderOf(given); // the bars show them in another order
   let k = -1; // the move shown; -1 is the input
   let timer = null;
   let moved = false; // the student has made a move, on any array
@@ -120,9 +134,16 @@ export function algorithmBlock(b, ctx) {
   const play = button('Play');
   const count = el('span', { className: 'count' });
   const controls = el('div', { className: 'algo-controls actions', role: 'group', ariaLabel: 'The run' }, back, nextBtn, play, count);
+  // The comparisons each order of these numbers took, side by side, once they have been put in another order.
+  const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
   const code = el('ol', { className: 'pseudo' }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, line))));
   const reset = button('Start again');
   const fresh = button('New array');
+  const inOrder = button('In order');
+  const reversed = button('Reversed');
+  const sameId = `algo-same-${Math.random().toString(36).slice(2, 8)}`;
+  const sameNumbers = el('span', { className: 'same-numbers', role: 'group' }, el('span', { id: sameId }, 'Same numbers:'), el('span', { className: 'pair' }, inOrder, reversed));
+  sameNumbers.setAttribute('aria-labelledby', sameId);
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['700', 'Slow'], ['300', 'Normal'], ['90', 'Fast']].map(([v, t]) => el('option', { value: v, selected: v === '300' }, t)));
   const predictBox = el('input', { type: 'checkbox' });
   // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step.
@@ -164,6 +185,8 @@ export function algorithmBlock(b, ctx) {
     note.textContent = !s ? 'Press Next move to see the first move, or Play to watch them all.' : end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note;
     back.disabled = k < 0;
     nextBtn.disabled = play.disabled = end;
+    runs.hidden = took.size < 2 && !reordered();
+    runs.replaceChildren('Comparisons: ', ...counted().flatMap(([o, n], i) => [i ? ' · ' : '', `${o} `, el('b', {}, String(n))]));
   }
 
   function stop() {
@@ -178,18 +201,27 @@ export function algorithmBlock(b, ctx) {
     k++;
     moved = true;
     ask.hidden = true;
+    const end = k === run.steps.length - 1;
+    if (end) took.set(orderOf(run.input), run.comparisons);
     draw();
     const x = predictBox.checked ? run.asks.find((q) => q.at === k && !answered.has(k)) : null;
     if (x) {
       stop();
       question(x);
-    } else if (k === run.steps.length - 1) {
+    } else if (end) {
       stop();
       reachedEnd = true;
       openPractice();
       // The run's buttons switch off at the end. Focus goes on to the practice they lead to, and its question comes into
-      // view under the run, which stays in view as far as it can.
-      if (leaving === nextBtn || leaving === play) {
+      // view under the run, which stays in view as far as it can. On the numbers put in another order, it goes to the
+      // comparisons instead, which say how this order went against the others.
+      if (reordered()) {
+        tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, watched: orderOf(run.input), comparisons: Object.fromEntries(counted()) });
+        if (leaving === nextBtn || leaving === play) {
+          runs.focus({ preventScroll: true });
+          inView(() => runs.scrollIntoView({ block: 'nearest' }));
+        }
+      } else if (leaving === nextBtn || leaving === play) {
         heading.focus({ preventScroll: true });
         inView(() => practice.querySelector('.q').scrollIntoView({ block: 'nearest' }));
       }
@@ -219,14 +251,30 @@ export function algorithmBlock(b, ctx) {
     say(x.q);
   }
 
-  // Another array in the bars, from its start.
-  function load(input) {
+  // Another array in the bars, from its start: the same numbers, or (fresh) new ones, whose comparisons count afresh.
+  function load(input, { fresh = false } = {}) {
     stop();
     ask.hidden = true;
     run = trace(b.algorithm, input);
+    if (fresh) {
+      given = run.input;
+      took.clear();
+      took.set(orderOf(given), run.comparisons);
+    }
     k = -1;
     answered.clear();
     draw();
+  }
+  // The same numbers in order, or largest first (the best and worst cases of many sorts), from the start, with Next move
+  // ready. Where the run is out of view, it comes into view from the bars down to the comparisons.
+  function rerun(input, words) {
+    load(input);
+    say(`${words}: ${input.join(', ')}. Press Next move.`);
+    nextBtn.focus({ preventScroll: true });
+    inView(() => {
+      const last = runs.hidden ? controls : runs;
+      if (bars.getBoundingClientRect().top < 0 || last.getBoundingClientRect().bottom > innerHeight) last.scrollIntoView({ block: 'end' });
+    });
   }
 
   back.addEventListener('click', () => {
@@ -248,9 +296,11 @@ export function algorithmBlock(b, ctx) {
   });
   reset.addEventListener('click', () => load(run.input));
   fresh.addEventListener('click', () => {
-    load(freshArray(run.input.length, rand));
+    load(freshArray(run.input.length, rand), { fresh: true });
     say(`New array: ${run.input.join(', ')}.`);
   });
+  inOrder.addEventListener('click', () => rerun(ascending(given), 'In order'));
+  reversed.addEventListener('click', () => rerun(ascending(given).reverse(), 'Reversed'));
 
   // ---- Practice: a fresh array, the answer from the engine -------------------------------------------------------
   let problem = null;
@@ -327,7 +377,7 @@ export function algorithmBlock(b, ctx) {
     const watch = outlined('Watch it on this array');
     const input = problem.input;
     watch.addEventListener('click', () => {
-      load(input);
+      load(input, { fresh: true });
       bars.scrollIntoView({ block: 'nearest' });
       say(`The bars show ${input.join(', ')}. Press Next move.`);
       nextBtn.focus();
@@ -413,11 +463,11 @@ export function algorithmBlock(b, ctx) {
     'details',
     { className: 'algo-more' },
     el('summary', {}, 'More controls'),
-    el('div', { className: 'actions' }, reset, fresh, el('label', { className: 'inline' }, 'Speed ', speed), el('label', { className: 'inline' }, predictBox, ` ${PREDICT[b.algorithm]}`)),
+    el('div', { className: 'actions' }, reset, fresh, sameNumbers, el('label', { className: 'inline' }, 'Speed ', speed), el('label', { className: 'inline' }, predictBox, ` ${PREDICT[b.algorithm]}`)),
   );
   // Practice comes last, so the band and the cell's primary answer right under its answer box.
   return [
-    el('div', { className: `algo${pointers.length ? ' has-ptr' : ''}` }, el('div', { className: 'algo-main' }, bars, key, note, ask, controls), el('div', { className: 'algo-code' }, el('h3', {}, 'Pseudocode'), code)),
+    el('div', { className: `algo${pointers.length ? ' has-ptr' : ''}` }, el('div', { className: 'algo-main' }, bars, key, note, ask, controls, runs), el('div', { className: 'algo-code' }, el('h3', {}, 'Pseudocode'), code)),
     el('div', { className: 'algo-folds' }, more, facts),
     practice,
   ];

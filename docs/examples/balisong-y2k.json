@@ -452,6 +452,11 @@
             "why": "Landing it in a standard grip lets you chain it into the next move."
           }
         ],
+        "tries": {
+          "count": 10,
+          "target": 8,
+          "what": "the handle lands back in your normal grip, with no finger pinched."
+        },
         "sources": [
           1,
           2,
@@ -527,7 +532,8 @@
               "Let the bite handle swing out",
               "Let it roll around your thumb",
               "Catch it in your normal grip"
-            ]
+            ],
+            "because": "The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move."
           },
           {
             "kind": "label",
@@ -537,7 +543,8 @@
               "safe",
               "bite",
               "pivot"
-            ]
+            ],
+            "because": "The bite handle sits on the edge side, where a real blade can bite you; the safe handle sits on the blunt back. Both handles swing on the pivots."
           }
         ],
         "sources": [

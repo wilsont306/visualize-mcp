@@ -513,6 +513,8 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 @keyframes ink-in { to { stroke-dashoffset: 0; } }
 @keyframes fade-in { to { opacity: 0.45; } }
 figure { margin: 0; }
+/* A diagram step's text: what to notice in the drawing, under it, read as the lesson's own text. */
+.figure figcaption { margin-top: 12px; max-width: var(--measure); }
 
 /* Steps (how to do it): the diagram, then the list; the step in play lights its parts. */
 .steps-body { display: grid; gap: 16px; }
@@ -671,6 +673,9 @@ figure { margin: 0; }
 .algo-ask p { margin: 0; }
 .cell .algo-ask .actions button { min-width: 48px; padding: 0 12px; }
 .algo-controls .count { margin-left: 4px; white-space: normal; }
+/* The comparisons each order of the same numbers took, side by side under the run's buttons. */
+.algo-runs { margin: 8px 0 0; font-size: var(--t-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.algo-runs b { color: var(--ink); }
 .pseudo { margin: 0; padding-left: 24px; font-size: 15px; }
 .pseudo li { padding: 2px 8px; border-radius: 4px; }
 /* The line in play: a bar down its side and bold type, so it shows in every style, not only by a pale fill. */
@@ -681,6 +686,8 @@ figure { margin: 0; }
 .algo-folds details { min-width: 0; }
 .algo-folds details[open] { flex-basis: 100%; }
 .algo-folds summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 10px 0; width: fit-content; }
+.same-numbers, .same-numbers .pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.same-numbers .pair { flex-wrap: nowrap; }
 .algo-folds ul { margin: 0 0 8px; padding-left: 22px; font-size: var(--t-sm); color: var(--ink-2); }
 .algo-practice { margin-top: 18px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .algo-practice h3 { margin-top: 12px; }

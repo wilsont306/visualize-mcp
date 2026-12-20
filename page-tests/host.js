@@ -158,7 +158,8 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
     await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
-    await press(frame);
+    // On past Try it, with the step bar's arrow, to the footage.
+    await frame.locator('#onward').click();
     assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'a clip picker for each side, behind its Load button');
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
@@ -229,7 +230,8 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.equal(await at(frame), 'step-check-0-review');
     assert.match(await frame.locator('#count').textContent(), /^Review 1 of 3/);
     assert.match(await now(frame).locator('.was').textContent(), /^You answered .* before/);
-    await now(frame).getByText(q.options[q.answer], { exact: true }).click();
+    // It comes back as its new case.
+    await now(frame).getByText(q.again.options[q.again.answer], { exact: true }).click();
     await press(frame);
     await until(() => seen.context, (c) => c.some((t) => /"type":"review"/.test(t) && /"right":true/.test(t)), 'the review answer in the context');
     await press(frame);

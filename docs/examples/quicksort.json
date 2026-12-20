@@ -128,8 +128,24 @@
               "The pivot is always the largest item, so each partition only peels off one item.",
               "Being sorted does not help: every partition still compares every item with the pivot."
             ],
-            "because": "With the largest item as the pivot every time, each partition removes only one item, so it makes about n²/2 comparisons instead of about n log n.",
-            "hint": "Think about where the pivot lands when the array is already in order, and how many items each split removes."
+            "because": "With the largest item as the pivot every time, each partition removes only one item, so it makes about n²/2 comparisons instead of about n log n. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+            "hint": "Think about where the pivot lands when the array is already in order, and how many items each split removes.",
+            "again": {
+              "q": "You run Lomuto quicksort on a list in reverse order, largest first. Compared with a shuffled list of the same size, it takes…",
+              "options": [
+                "far more comparisons",
+                "about the same",
+                "fewer comparisons"
+              ],
+              "answer": 0,
+              "why": [
+                null,
+                "Each pivot is the smallest or the largest item left, so each partition only peels off one item.",
+                "Order does not help here: one side of every split is empty, so the other side shrinks by only one item."
+              ],
+              "because": "Each pivot is the smallest or the largest item left, so one side of every split is empty and each partition removes only one item: about n²/2 comparisons, as for a list in order. To watch it, press Reversed under More controls in step 2.",
+              "hint": "Look at where each pivot lands in a list in reverse order: in the middle of its range, or at one end?"
+            }
           }
         ],
         "sources": [

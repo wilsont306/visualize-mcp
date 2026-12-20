@@ -112,10 +112,10 @@ export function lessonNotes(lesson) {
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
-// question or problem is shown without it; so is an optional field on a block that the page can do without (a steps
-// block's tries), and the block is shown without it. It shows nothing when there is no topic or no block left, or when
-// the lesson does not match its research: a block cites a source, or footage a reference, that the research does not
-// have.
+// question or problem is shown without it (so is an order or label question's "because"); so is an optional field on a
+// block that the page can do without (a steps block's tries, a diagram's text), and the block is shown without it. It
+// shows nothing when there is no topic or no block left, or when the lesson does not match its research: a block cites
+// a source, or footage a reference, that the research does not have.
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
@@ -200,9 +200,9 @@ const say = (p) => `${p.where}: ${p.what}`;
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
-// ("again"), or of the block (a steps block's "tries"). lenient and out are for readLesson: lenient ignores fields it
-// does not know, and takes any number of blocks and a lesson with no goal; out holds what was left out, which is not
-// checked and cannot be pointed at.
+// ("again", an order or label question's "because"), or of the block (a steps block's "tries", a diagram's "text").
+// lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
+// lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
@@ -369,7 +369,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   const question = (where, q) => {
     if (!isTable(q)) return bad(where, 'must be an object');
     if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
-    const fields = { choice: [...CHOICE_FIELDS, 'again'], predict: [...CHOICE_FIELDS, 'reveal', 'again'], order: ['q', 'items'], label: ['q', 'diagram', 'targets'] };
+    const fields = { choice: [...CHOICE_FIELDS, 'again'], predict: [...CHOICE_FIELDS, 'reveal', 'again'], order: ['q', 'items', 'because'], label: ['q', 'diagram', 'targets', 'because'] };
     table(where, q, ['kind', ...fields[q.kind]]);
     text(`${where}.q`, q.q, LIMITS.line);
     if (q.kind === 'choice' || q.kind === 'predict') {
@@ -379,6 +379,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
         choice(w, v);
       });
     }
+    // Why the order is what it is, or what tells the parts apart: shown with the answer, as a choice question's is.
+    if ((q.kind === 'order' || q.kind === 'label') && q.because !== undefined) droppable('because', () => text(`${where}.because`, q.because, LIMITS.line));
     if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
     if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
       q.items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
@@ -397,7 +399,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   };
 
   const FIELDS = {
-    diagram: ['title', 'view', 'shapes', 'labels'],
+    diagram: ['title', 'view', 'shapes', 'labels', 'text'],
     steps: ['title', 'diagram', 'items', 'tries'],
     cycle: ['title', 'loop', 'stages'],
     compare: ['title', 'columns', 'rows'],
@@ -477,6 +479,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
           oneOf(`${where}.side`, l.side, SIDES, { optional: true });
         });
       }
+      // What to notice in the drawing, under it.
+      if (b.text !== undefined) droppable('text', () => text(`${at}.text`, b.text, LIMITS.line));
     }
 
     if (b.type === 'steps') {

@@ -13,7 +13,8 @@ const CAPS = { openLinks: {}, message: { text: {} }, updateModelContext: { text:
 const balisong = () => results['balisong-y2k'];
 
 // Presses the open step's primary until the step with this id is open, failing if a press leaves the page where it was
-// (a press may open the next step, or walk a steps card to its next step).
+// (a press may open the next step, or walk a steps card to its next step). Try it, at the end of a steps card, is
+// skipped, which moves on.
 async function walkTo(frame, id) {
   const where = () => frame.evaluate(() => {
     const step = document.querySelector('.step[data-state="now"]');
@@ -22,6 +23,10 @@ async function walkTo(frame, id) {
   });
   for (let n = 0; n < 30; n++) {
     if ((await at(frame)) === `step-${id}`) return;
+    if (await now(frame).locator('.try-it:not([hidden])').count()) {
+      await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+      continue;
+    }
     const here = await where();
     await press(frame);
     await until(where, (x) => x !== here, `a press to move on from ${here}`, 3000);
@@ -49,7 +54,8 @@ const focused = (loc) => loc.evaluate((x) => x === document.activeElement);
 test('the steps card walks the steps with its one button, and each step shows its photo, tip, mistake and why', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS);
   try {
-    const { args, result } = balisong();
+    // The steps alone, as in a lesson that has no Try it: the last step's Continue moves on.
+    const { args, result } = await withTries(undefined);
     const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
     await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
     await bridge.sendToolInput({ arguments: args });
