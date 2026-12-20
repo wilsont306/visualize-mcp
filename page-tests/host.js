@@ -87,16 +87,11 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
-    // Ask opens the tutor box in this cell; it posts to the chat with where the student is.
+    // Ask posts a request for this problem to the chat in one press (host-tutor.js covers every kind of step).
     await now(frame).locator('.ask').click();
-    assert.ok(await now(frame).locator('#tutor').isVisible(), 'the tutor box opens in the cell');
-    assert.match(await frame.locator('#tutor-text').inputValue(), /^About the practice problem/);
-    await frame.locator('#tutor-text').fill('Why is a sorted input the worst case here?');
-    await frame.locator('#send').click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.match(seen.messages[0], /^Why is a sorted input the worst case here\?/);
-    assert.match(seen.messages[0], /Where I am in the lesson/);
-    await until(() => frame.locator('#tutor-note').textContent(), (t) => /Sent to the chat/.test(t), 'the sent note');
+    assert.match(seen.messages[0], /^I’m on step 5 of 5\. Problem 2 of 2: “Name one way/);
+    await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');
 
     // "More problems" posts too.
     await now(frame).getByRole('button', { name: /More problems/ }).click();
@@ -177,10 +172,8 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     await bridge.sendToolResult(result);
     await opened(frame);
     await now(frame).locator('.ask').click();
-    await frame.locator('#tutor-text').fill('Help?');
-    await frame.locator('#send').click();
     await until(() => frame.evaluate(() => !document.getElementById('copy').hidden), Boolean, 'the copy box');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^Help\?/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^Can you explain this lesson’s goal/);
     assert.deepEqual(seen.messages, []);
     assert.deepEqual(seen.context, [], 'no context updates to a host that does not take them');
     assert.deepEqual(seen.errors, []);

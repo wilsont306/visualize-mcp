@@ -4,8 +4,8 @@
 // presses. Diagrams are drawn by hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for
 // real (algoview.js); footage of the student is tracked and compared with a pro's (footage.js); Python runs in the
 // page (codeview.js). Every written block shows the research sources it came from. What the student does is kept in
-// the host's model context, and their questions go to the chat with a snapshot of where they are. ExtApps is the
-// inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
+// the host's model context, and their questions go to the chat in one press, in plain words. ExtApps is the inlined
+// MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock } from './algoview.js';
@@ -359,7 +359,7 @@ export function start({ font }) {
         c.outcome = () => ({ text, state });
         drawLine(step);
       },
-      askText: null, // the question Ask starts with, when the block knows better than the step's title
+      askText: null, // what Ask sends, when the block knows what the student is on better than the step's title does
       next: () => advance(step),
     };
     go.addEventListener('click', () => {
@@ -382,7 +382,7 @@ export function start({ font }) {
         onSure?.(b.dataset.sure);
       });
     }
-    ask.addEventListener('click', () => askTutor(c.askText?.() ?? `About "${step.title}": `, step));
+    ask.addEventListener('click', () => askTutor(c.askText?.() ?? null, step));
     return c;
   }
 
@@ -984,7 +984,15 @@ export function start({ font }) {
       c.clear();
       c.extra(list.length > 1 ? `${kind === 'quiz' ? 'question' : 'problem'} ${j + 1} of ${list.length}` : '');
       c.dots(states.map((s, i) => (i === j && !s ? 'n' : s)));
-      c.askText = () => `About the ${kind === 'quiz' ? 'question' : 'practice problem'} "${q.q}"${v.ready() && v.grade ? `: I answered "${v.grade().said}"` : ''}. Can you help me see why? A hint first, please.`;
+      // Ask sends the question, and how the first answer went, in the student's words.
+      c.askText = () => {
+        const o = outcomes.get(`${b.id}:${j}`);
+        const said = o?.said == null ? null : `I ${o.sure === 'guess' ? 'guessed' : 'answered'} “${o.said}”`;
+        return [
+          `${list.length > 1 ? `${kind === 'quiz' ? 'Question' : 'Problem'} ${j + 1} of ${list.length}` : `The ${kind === 'quiz' ? 'question' : 'problem'}`}: “${q.q}”`,
+          !said ? 'Can you help me with it? A hint first, please.' : o.right ? `${said} and it was right. Can you help me see why?` : `${said}${o.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right. Can you help me see why? A hint first, please.`,
+        ].join(' ');
+      };
       ask(c, v, {
         practice: kind === 'practice',
         hint: kind === 'practice' ? q.hint ?? null : null,
@@ -1172,7 +1180,8 @@ export function start({ font }) {
       const v = viewFor(b, q, i, { again: true });
       c.body.append(v.node);
       c.setOutcome('not tried', 'miss');
-      c.askText = () => `About the ${kind === 'quiz' ? 'question' : 'practice problem'} "${q.q}", in the review: can you help me see it? A hint first, please.`;
+      const noun = kind === 'quiz' ? 'question' : 'problem';
+      c.askText = () => `I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: “${q.q}” Can you help me with it? A hint first, please.`;
       ask(c, v, {
         practice: kind === 'practice',
         hint: kind === 'practice' ? q.hint ?? null : null,
@@ -1275,13 +1284,7 @@ export function start({ font }) {
       const gate = () => c.gate(words.value.trim() ? '' : 'Write a few sentences first');
       words.addEventListener('input', gate);
       c.primary('Send to tutor', () =>
-        post(
-          [
-            { type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${words.value.trim()}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` },
-            { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
-          ],
-          note,
-        ),
+        post([{ type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${words.value.trim()}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], note),
       );
       gate();
       step.refresh();
@@ -1344,10 +1347,9 @@ export function start({ font }) {
       }
     });
     layout();
-    // The tutor box stays with the step it was opened from only while that step is open.
+    // What happened to a message for the tutor stays with the step it came from only while that step is open.
     const box = $('tutor');
     if (box.closest('.step') && box.closest('.step') !== step.row) {
-      box.open = false;
       box.hidden = true;
       $('nb').append(box);
     }
@@ -1504,7 +1506,6 @@ export function start({ font }) {
     }
     $('nb').classList.remove('has-fold', 'unfolded');
     $('next').hidden = true;
-    $('tutor').hidden = false;
     layoutBar();
     window.dispatchEvent(new Event('resize'));
   }
@@ -1554,6 +1555,7 @@ export function start({ font }) {
   function clear() {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
+    $('tutor').hidden = true;
     $('steps').replaceChildren();
     media = {};
     rigs.clear();
@@ -1598,7 +1600,6 @@ export function start({ font }) {
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
-    $('tutor').hidden = true;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
     if (tellModel && details) unshown = `The student sees "${heading}". What the page found:\n${details}`;
@@ -1634,16 +1635,31 @@ export function start({ font }) {
   }
 
   // ---- Talking to the chat -----------------------------------------------------------------------------------------
+  // The student's questions go to the chat as their own message, in plain words. Where they are in the lesson goes to
+  // the model's context (tellHost), not into the message.
 
-  // Opens the tutor box inside the step's cell, ready to write in.
+  // Ask, in one press: what the block says the student is on (text), or a request for the step, sent from them.
+  // What happened to it shows under the card's header, by the Ask button.
   function askTutor(text, step = steps[at]) {
+    if (sending) return false;
+    const where = step.kind === 'block' ? `I’m on step ${blockSteps().indexOf(step) + 1} of ${blockSteps().length}. ` : '';
+    const request =
+      text ??
+      (step.kind === 'intro'
+        ? `Can you explain this lesson’s goal in plain words? “${lesson.goal ?? lesson.topic}”`
+        : step.kind === 'recap'
+          ? `I’ve finished the lesson on ${lesson.topic}. Can you ask me a question to check what I learned?`
+          : `Can you help me with “${step.title}”?${step.acts ? ' A hint first, please.' : ''}`);
+    return post([{ type: 'text', text: where + request }], tutorNote(step.cell.querySelector('.cell-h')));
+  }
+
+  // The line that says what happened to a message, put just after a card's header, with the box for its text closed.
+  function tutorNote(after) {
     const box = $('tutor');
-    if (step?.cell && box.parentElement !== step.cell) step.cell.append(box);
+    if (box.previousElementSibling !== after) after.after(box);
     box.hidden = false;
-    box.open = true;
-    $('tutor-text').value = text;
-    $('tutor-text').focus();
-    $('tutor-text').setSelectionRange(text.length, text.length);
+    $('copy').hidden = true;
+    return $('tutor-note');
   }
 
   function snapshot() {
@@ -1682,58 +1698,48 @@ export function start({ font }) {
     node.textContent = text;
     say(text);
   };
-  // Posts to the chat, or, with no host that takes messages, shows the text to copy in by hand.
+  // Posts to the chat as the student's message, and says on note what happened to it. The chat may put a message in
+  // the student's own message box, or ask them to allow it, before it is sent: so a message the host took says to check
+  // the chat, and one it turned down or didn't answer in time may still be there, so it is offered to copy rather than
+  // called a failure. With no host that takes messages, it is offered to copy straight away. The buttons that post stay
+  // usable throughout.
   let sending = false;
   async function post(content, note) {
-    const offerCopy = (why) => {
-      $('copy-text').value = content.map((c) => c.text).join('\n\n');
-      $('copy').hidden = false;
-      const box = $('tutor');
-      if (note?.closest('.cell') && box.parentElement !== note.closest('.cell')) note.closest('.cell').append(box);
-      box.hidden = false;
-      box.open = true;
-      noteOn(note, `${why} Copy the text in the tutor box into the chat instead.`);
-      $('copy-text').focus();
-      $('copy-text').select();
-      $('copy-text').scrollTop = 0;
-    };
-    if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy('This page cannot post to the chat here.');
+    const text = content.map((c) => c.text).join('\n\n');
+    if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
     if (sending) return false;
     sending = true;
-    noteOn(note, 'Sending…');
+    // A box left open by an earlier message belongs to that one.
+    if (!$('tutor').contains(note)) $('tutor').hidden = true;
+    noteOn(note, 'Sending to the chat…');
     try {
       const result = await host.sendMessage({ role: 'user', content });
-      if (result?.isError) throw new Error('the chat turned it down');
-      $('copy').hidden = true;
-      noteOn(note, 'Sent to the chat. The tutor answers there.');
+      if (result?.isError) return offerCopy(text, note);
+      noteOn(note, 'Check the chat: send it there if Claude asks.');
       return true;
-    } catch (err) {
-      offerCopy(`It could not be sent (${err.message}).`);
-      return false;
+    } catch {
+      return offerCopy(text, note);
     } finally {
       sending = false;
     }
   }
-
-  $('send').addEventListener('click', async () => {
-    if (!lesson || sending) return;
-    const words = $('tutor-text').value.trim();
-    if (!words) {
-      noteOn($('tutor-note'), 'Write your question first.');
-      $('tutor-text').focus();
-      return;
-    }
-    $('send').setAttribute('aria-disabled', 'true');
-    const sent = await post(
-      [
-        { type: 'text', text: words },
-        { type: 'text', text: `Where I am in the lesson (JSON): ${JSON.stringify(snapshot())}` },
-      ],
-      $('tutor-note'),
-    );
-    $('send').removeAttribute('aria-disabled');
-    if (sent && $('tutor-text').value.trim() === words) $('tutor-text').value = '';
-  });
+  // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
+  // asked from while it was on its way, it shows under the card they are on (the message says which step it was).
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
+    const box = $('tutor');
+    if (!box.contains(note)) {
+      $('tutor-note').textContent = '';
+      note.after(box);
+    } else if (box.parentElement === $('nb')) steps[at]?.cell.querySelector('.cell-h').after(box);
+    box.hidden = false;
+    $('copy-text').value = text;
+    $('copy').hidden = false;
+    noteOn(note, why);
+    $('copy-text').focus();
+    $('copy-text').select();
+    $('copy-text').scrollTop = 0;
+    return false;
+  }
 
   // ---- Where the lesson comes from ---------------------------------------------------------------------------------
 

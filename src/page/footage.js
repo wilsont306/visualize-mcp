@@ -188,7 +188,9 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
       return;
     }
     const send = button('Ask the tutor about this');
-    send.addEventListener('click', () => post([{ type: 'text', text: `I compared my attempt at "${b.title ?? brief.topic}" with the pro clip. What should I work on?` }, { type: 'text', text: `Footage comparison (JSON): ${JSON.stringify({ ...result, sync: undefined })}` }], note));
+    // In the student's words: what the page found, then the question. The figures for each part go to the model's
+    // context (tell, below).
+    send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at “${b.title ?? brief.topic}” with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
     const note = el('p', { className: 'tutor-note' });
     report.replaceChildren(
       el('p', { className: 'similarity' }, `Match: ${result.similarity}%`),
@@ -210,7 +212,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
     );
     chrome.scan(report);
     say(`Match ${result.similarity}%. ${result.summary}`);
-    tell({ block: b.id, type: 'footage', similarity: result.similarity, summary: result.summary, feedback: result.feedback.map((f) => f.text) });
+    tell({ block: b.id, type: 'footage', similarity: result.similarity, summary: result.summary, feedback: result.feedback.map((f) => f.text), phases: result.phases });
   }
 
   // Playing both: the pro clip plays at the chosen speed and the student's follows it through the alignment.
