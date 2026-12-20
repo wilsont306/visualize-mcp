@@ -2,8 +2,8 @@
 //
 // The 3D move and the footage step, for a learner on a phone and at first sight: on a phone the model stays in view
 // under the step bar while the steps, Next and Previous scroll, and Previous keeps the keyboard's place; each step
-// lights the parts it is about, and a key under the model names them; the rig's own card opens with its caption and
-// Play in view; and on a phone the footage step says that Load my clip can film.
+// lights the parts it is about, and a key under the model names them, readably; the rig's own card opens with its
+// caption and Play in view; and on a phone the footage step says that Load my clip can film.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -170,6 +170,29 @@ test('by keyboard, Enter on Previous goes back one step each time, and on the fi
   }
 });
 
+// How readable each name in the key is: its text's contrast with what is behind it, after any fading on the way.
+const keyContrast = (key) =>
+  key.evaluateAll((lines) => {
+    const rgba = (c) => c.match(/[\d.]+/g).map(Number);
+    const lum = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
+    return lines.map((li) => {
+      let fade = 1;
+      let back = [255, 255, 255];
+      for (let e = li; e; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        fade *= Number(s.opacity);
+        const bg = rgba(s.backgroundColor);
+        if (bg.length === 3 || bg[3] > 0.5) {
+          back = bg.slice(0, 3);
+          break;
+        }
+      }
+      const ink = rgba(getComputedStyle(li).color).slice(0, 3).map((v, k) => v * fade + back[k] * (1 - fade));
+      const [hi, lo] = [lum(ink), lum(back)].sort((a, b) => b - a);
+      return { text: li.innerText, lit: li.classList.contains('lit'), ratio: +((hi + 0.05) / (lo + 0.05)).toFixed(2) };
+    });
+  });
+
 // The model's stage as the chat shows it: the share of its pixels in the colour of the wood part and in the accent
 // part's orange. Shaded, the two differ most in how much blue they have for their red.
 async function tones(tab, frame) {
@@ -220,6 +243,11 @@ test('each step lights the parts it is about in the 3D model and dims the rest, 
       assert.deepEqual((await now(frame).locator('.steps-rig .rig-stage').getAttribute('data-lit')).split(' ').filter(Boolean), lit, `step ${i + 1} lights ${lit}`);
       assert.deepEqual(await key.evaluateAll((ls) => ls.filter((l) => l.classList.contains('lit')).map((l) => l.innerText)), lit.map((id) => ['safe handle', 'blade', 'bite handle'][named[id]]), `the key names step ${i + 1}'s parts`);
       assert.equal(await now(frame).locator('.steps-rig .rig-key li.dim').count(), rig.parts.length - lit.length, 'and dims the rest');
+      // Dimmed, a name is fainter than a lit one, and still readable.
+      const read = await keyContrast(key);
+      for (const { text, ratio } of read) assert.ok(ratio >= 4.5, `"${text}" in the key at step ${i + 1} reads at ${ratio}:1`);
+      const ratios = (isLit) => read.filter((r) => r.lit === isLit).map((r) => r.ratio);
+      if (lit.length > 0 && lit.length < rig.parts.length) assert.ok(Math.max(...ratios(false)) < Math.min(...ratios(true)), `the lit names stand out: ${JSON.stringify(read)}`);
       seenTones.push(await tones(tab, frame));
     }
     // In the drawing: lit, a part shows in its own colour; dimmed, it fades to a ghost, so a lit part behind it shows
