@@ -204,8 +204,9 @@ export function diffRows(typed, printed) {
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, askText, body), rich, icon, ready (a
 // promise while Python loads, or null), reload(failed) (Python didn't load: a promise for loading it again, given the
-// one that failed), next (the primary that moves on), run (code -> { out, error }; it rejects when Python can't load, or with crashed when it stops under the code),
-// record(right, detail) for the first try, skip() when the student skips it, post(content, note), say, tell,
+// one that failed), next (the primary that moves on), run (code -> { out, error }; it rejects when Python can't load,
+// or with crashed when Python breaks under the code), record(right, detail) for the first try, skip() when the student
+// skips it, post(content, note), say, tell,
 // askTutor(request, button) (sends the student's request to the chat in one press, so it is a whole question, not an
 // opening for them to finish; what happened to it shows by the button).
 export function codeBlock(b, ctx) {
@@ -426,8 +427,7 @@ export function codeBlock(b, ctx) {
     } catch (err) {
       // Python stopped under the code (it was not the code's doing): say so, mark nothing, and let it run again.
       if (err.crashed) {
-        status.replaceChildren(err.message);
-        ctx.say(err.message);
+        status.replaceChildren(err.message); // the status line is read out as it changes
         return null;
       }
       fail(err); // otherwise run rejects only when Python can't load

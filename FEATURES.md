@@ -89,7 +89,7 @@ largest first, with the comparisons side by side (17 against 28 in the quicksort
 ## skill
 
 How-to steps have one forward button, and the 3D move plays each step's moment beside it, with the step's parts lit
-and a key that names them. On a phone the model stays in view while the steps scroll under it. Try it counts how many
+and a key that names them (and any part the model doesn't have). On a phone the model stays in view while the steps scroll under it. Try it counts how many
 tries worked against a target, goes over the step that went wrong, and shows in the recap. The 3D card opens with its
 caption and Play. The footage step starts with what to look for, and on a phone says Load my clip can film the try.
 
@@ -115,6 +115,7 @@ The page holds up when things go wrong, and on small screens.
 - Esc, then Tab, leaves the code editor.
 - When Python can't load, a code step says so in one line, can try again, and can ask Claude to check the guess.
 - A loop that never ends is stopped after 5 seconds, even one that catches the stop.
+- If Python itself breaks while code runs, nothing is marked: the step says so, and the next run starts Python afresh.
 - Larger text scales the answers, code and tables too.
 - On a phone, long words wrap and diagram labels stay at 13px or more.
 

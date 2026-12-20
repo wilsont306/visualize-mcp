@@ -153,8 +153,8 @@ self.onmessage = async ({ data }) => {
 };
 `;
 
-// Returns run(code) -> { out, error?, timedOut? }. Rejects only when Python itself cannot be loaded; the next run tries
-// again, in a new worker.
+// Returns run(code) -> { out, error?, timedOut? }. Rejects when Python itself cannot be loaded, or with crashed when it
+// breaks while code runs; either way the next run tries again, in a new worker.
 export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHON.base } = {}) {
   let worker = null;
   let loading = null;
@@ -248,9 +248,10 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
       return await ask({ code }, timeout);
     } catch (err) {
       if (err.timedOut) return { out: '', error: `Stopped after ${timeout / 1000} seconds: the code may loop forever. Python restarts on the next run.`, timedOut: true };
-      // The worker stopped while the code ran, through no fault of the code: nothing to mark. The next run starts a new
-      // one.
-      throw Object.assign(new Error(`Python stopped: ${err.message}. Run it again to start Python afresh.`), { crashed: true });
+      // Python broke while the code ran, through no fault of the code: nothing to mark. This worker is not kept (a
+      // Python that failed once fails every call after), so the next run starts a new one.
+      stop(err);
+      throw Object.assign(new Error(`Python stopped: ${String(err.message).replace(/\.$/, '')}. Run it again to start Python afresh.`), { crashed: true });
     }
   };
 }

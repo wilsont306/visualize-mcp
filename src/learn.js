@@ -169,7 +169,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes to the first question), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
+The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
 
 Make a lesson someone can learn from now:
 - One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.

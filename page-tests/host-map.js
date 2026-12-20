@@ -476,9 +476,9 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     await now(frame).locator('.opt').nth(check.questions[0].answer).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
     await press(frame);
-    // The run opens on its practice, with the run above it.
+    // The run opens on its practice, with the run above it: the question in view, the answer box ready.
     assert.equal(await at(frame), `step-${run.id}`, 'on to the run, a check');
-    assert.ok(await now(frame).locator('.algo-practice').isVisible(), 'its practice is open');
+    await practiceInView(tab, frame);
     assert.equal(await label(frame), 'Check');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), `step-${practice.id}`, 'Continue skips the teaching');
@@ -510,6 +510,45 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     assert.equal(await label(frame), 'Continue', 'answered before');
     await press(frame);
     assert.equal(await at(frame), `step-${run.id}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The open run's practice: open, its question wholly in the tab's view, and the keyboard in its answer box.
+async function practiceInView(tab, frame) {
+  const q = now(frame).locator('.algo-practice .q');
+  await until(() => q.isVisible(), Boolean, 'the practice open');
+  await until(
+    async () => {
+      const r = await q.boundingBox();
+      return r && r.y >= 0 && r.y + r.height <= tab.viewportSize().height;
+    },
+    Boolean,
+    'the practice question in view',
+  );
+  assert.ok(await frame.evaluate(() => document.activeElement?.matches('.algo-practice input')), 'the keyboard in the answer box');
+}
+
+test('test me opens a run on its practice even when the run was opened before, in a chat that caps the frame', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], containerDimensions: { maxHeight: 600 } });
+  try {
+    await tab.setViewportSize({ width: 800, height: 600 });
+    const { args, result } = results.quicksort;
+    const run = result.structuredContent.lesson.blocks.find((b) => b.type === 'algorithm');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // The normal path first: the run opens on the run, its practice closed.
+    while ((await at(frame)) !== `step-${run.id}`) await press(frame);
+    assert.ok(await now(frame).locator('.algo-practice').isHidden(), 'the run first, on the normal path');
+    // Back to the goal, then test me: the run is the first check, and now it opens on its practice.
+    await frame.locator('.chip').first().click();
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    assert.equal(await at(frame), `step-${run.id}`);
+    await practiceInView(tab, frame);
+    assert.equal(await label(frame), 'Check');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

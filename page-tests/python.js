@@ -360,6 +360,36 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
   }
 });
 
+test('when Python breaks under the code, Check marks nothing, says so, and the next Check runs in a fresh Python', { timeout: 180000 }, async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+    await tab.goto(`${base}lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump('squares', tab);
+    const edit = now(tab).locator('.code-edit');
+    const status = now(tab).locator('.status');
+    const line = () => tab.locator('#step-squares .trail-line').textContent();
+    // Run (not marked) breaks Pyodide itself, as a fatal error inside it would: every later call into it throws.
+    await edit.fill('import pyodide_js\npyodide_js.setStdout = None');
+    await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+    await settled(90000, tab);
+    // Check on the right code: Python stops under it, which is not the student's doing. Nothing is marked.
+    await edit.fill('for n in range(1, 6):\n    print(n * n)');
+    await primary(tab).click();
+    await tab.waitForFunction(() => /^Python stopped/.test(document.querySelector('.step[data-state="now"] .status').textContent), null, { timeout: 30000 });
+    assert.doesNotMatch(await status.textContent(), /\.\./, 'one full stop');
+    assert.ok(await now(tab).locator('.band').isHidden(), 'no verdict');
+    assert.match(await line(), /not tried/, 'nothing recorded');
+    // The next Check starts Python afresh and marks the code.
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds, even one that catches the stop', { timeout: 180000 }, async () => {
   const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {

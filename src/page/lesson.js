@@ -1347,7 +1347,6 @@ export function start({ font }) {
         c,
         next: NEXT,
         record: (right, detail) => noteOutcome(b, 0, 'algorithm', right, detail),
-        testing: () => testPath,
         skip: () => {
           skippedKeys.add(`${b.id}:0`);
           progress();
@@ -2042,6 +2041,7 @@ export function start({ font }) {
       (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
       say($('count').textContent + (step.title ? `, ${step.title}` : ''));
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
+      if (testPath) step.c?.onTest?.(); // a check that opens on its question there (a run, on its practice)
     }
   }
 
