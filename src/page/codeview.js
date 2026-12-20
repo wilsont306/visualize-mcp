@@ -115,25 +115,64 @@ function gutter(onPick) {
   };
 }
 
-// Your guess and what Python printed, with the words that differ marked.
-export function diffRows(typed, printed) {
-  const a = String(typed).trimEnd().split(/(\s+)/);
-  const b = String(printed).trimEnd().split(/(\s+)/);
-  const row = (parts, other) => {
-    const span = el('span');
-    let w = 0;
-    for (const p of parts) {
-      if (/^\s+$/.test(p) || !p) {
-        span.append(p);
-        continue;
-      }
-      const otherWords = other.filter((x) => x && !/^\s+$/.test(x));
-      span.append(otherWords[w] === p ? p : el('mark', {}, p));
-      w += 1;
-    }
-    return span;
+// Your guess and what Python printed, each as runs of text with the words that differ marked. A word is a number, a
+// name or one sign of punctuation. The words the two share in order (the longest such run) stay plain, so one missing
+// 90 marks that 90, not every word after it. Spacing is kept, and marked only between two marked words.
+const TOKEN = /\s+|\d+(?:\.\d+)?|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu;
+const space = (t) => /^\s/.test(t);
+const MOST = 250000; // pairs of words compared at most: past that, all of the part that differs is marked
+export function diffWords(typed, printed) {
+  const a = String(typed).trimEnd().match(TOKEN) ?? [];
+  const b = String(printed).trimEnd().match(TOKEN) ?? [];
+  const words = (tokens) => tokens.flatMap((t, i) => (space(t) ? [] : [i]));
+  const [wa, wb] = [words(a), words(b)];
+  const keepA = new Set();
+  const keepB = new Set();
+  const keep = (i, j) => {
+    keepA.add(i);
+    keepB.add(j);
   };
-  return [row(a, b), row(b, a)];
+  // The same start and the same end need no comparing.
+  let s = 0;
+  while (s < wa.length && s < wb.length && a[wa[s]] === b[wb[s]]) {
+    keep(wa[s], wb[s]);
+    s += 1;
+  }
+  let e = 0;
+  while (e < wa.length - s && e < wb.length - s && a[wa.at(-1 - e)] === b[wb.at(-1 - e)]) {
+    keep(wa.at(-1 - e), wb.at(-1 - e));
+    e += 1;
+  }
+  const x = wa.slice(s, wa.length - e);
+  const y = wb.slice(s, wb.length - e);
+  if (x.length && y.length && x.length * y.length <= MOST) {
+    // run[i * w + j]: the longest run the words from x[i] and from y[j] on share.
+    const w = y.length + 1;
+    const run = new Uint32Array((x.length + 1) * w);
+    for (let i = x.length - 1; i >= 0; i--) {
+      for (let j = y.length - 1; j >= 0; j--) run[i * w + j] = a[x[i]] === b[y[j]] ? run[(i + 1) * w + j + 1] + 1 : Math.max(run[(i + 1) * w + j], run[i * w + j + 1]);
+    }
+    for (let i = 0, j = 0; i < x.length && j < y.length; ) {
+      if (a[x[i]] === b[y[j]]) keep(x[i++], y[j++]);
+      else if (run[(i + 1) * w + j] >= run[i * w + j + 1]) i++;
+      else j++;
+    }
+  }
+  const runs = (tokens, kept) => {
+    const marked = (i) => i >= 0 && i < tokens.length && !space(tokens[i]) && !kept.has(i);
+    const out = [];
+    tokens.forEach((t, i) => {
+      const mark = space(t) ? marked(i - 1) && marked(i + 1) : marked(i);
+      if (out.at(-1)?.mark === mark) out.at(-1).text += t;
+      else out.push({ text: t, mark });
+    });
+    return out;
+  };
+  return [runs(a, keepA), runs(b, keepB)];
+}
+// The two as rows to show, the words that differ in <mark>.
+export function diffRows(typed, printed) {
+  return diffWords(typed, printed).map((parts) => el('span', {}, ...parts.map((p) => (p.mark ? el('mark', {}, p.text) : p.text))));
 }
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, askText, body), rich, icon, ready (a
@@ -154,40 +193,43 @@ export function codeBlock(b, ctx) {
   const lineCard = el('div', { className: 'line-card', hidden: true });
   lineCard.setAttribute('role', 'region');
   lineCard.setAttribute('aria-label', 'About this line');
+  let cardLine = null; // the Python line the open card is about, shown afresh once the guess is in
   const closeCard = () => {
     lineCard.hidden = true;
+    cardLine = null;
     for (const g of gutters) g.on(null);
   };
-  function showLine(k, { lang = 'Python', text, note = null, extra = [], g }) {
+  // quiet: an update of the open card, not one the student asked for, so nothing is read out.
+  function showLine(k, { lang = 'Python', text, note = null, extra = [], g, quiet = false }) {
     const code = String(text ?? '').trim();
     const ask = btn('Ask about this line', 'quiet');
     ask.addEventListener('click', () => ctx.askTutor?.(`About line ${k} of the ${lang} code, \`${code}\`: `));
     const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
     close.addEventListener('click', closeCard);
+    const said = note ? el('p', {}, rich(note)) : null;
     lineCard.replaceChildren(
-      el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close),
-      note ? el('p', {}, rich(note)) : null,
-      ...extra,
-      el('div', { className: 'lc-acts' }, ask),
+      ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask)].filter(Boolean),
     );
     lineCard.hidden = false;
+    cardLine = g === pyGutter ? k : null;
     for (const other of gutters) other.on(other === g ? k : null);
-    ctx.say(`Line ${k}${note ? `: ${lineCard.querySelector('p:nth-of-type(2)')?.textContent ?? ''}` : ''}`);
+    if (!quiet) ctx.say(`Line ${k}${said ? `: ${said.textContent}` : ''}`);
   }
   const pyMarks = () => {
     const m = new Map([...notes.keys()].map((k) => [k, 'noted']));
     if (errLine) m.set(errLine, 'err');
     return m;
   };
-  const pyGutter = gutter((k) => {
+  const pythonLine = (k, { quiet = false } = {}) => {
     const now = ed.value.split('\n');
     const same = now[k - 1] === original[k - 1];
     const note = notes.get(k) && same ? (predicting && !revealed ? null : notes.get(k)) : null;
     const extra = [];
     if (notes.get(k) && same && predicting && !revealed) extra.push(el('p', { className: 'small-note' }, 'Its note opens after your guess.'));
     if (k === errLine && lastPlain?.text) extra.push(el('p', {}, rich(lastPlain.text)));
-    showLine(k, { text: now[k - 1], note, extra, g: pyGutter });
-  });
+    showLine(k, { text: now[k - 1], note, extra, g: pyGutter, quiet });
+  };
+  const pyGutter = gutter((k) => pythonLine(k));
   const gutters = [pyGutter];
   const lineCount = () => ed.value.split('\n').length;
   pyGutter.render(lineCount(), pyMarks());
@@ -360,6 +402,9 @@ export function codeBlock(b, ctx) {
     }
   }
 
+  // Why the code prints what it does: the notes on its lines, one "Why" line each, in line order.
+  const whyLines = () => [...notes].sort(([x], [y]) => x - y).map(([k, text]) => el('p', {}, el('b', {}, `Why, line ${k}: `), rich(text)));
+
   async function predict() {
     const typed = guess.value;
     const res = await exec(b.code);
@@ -367,14 +412,18 @@ export function codeBlock(b, ctx) {
     const right = !res.error && samePrediction(typed, res.out);
     const printed = res.error ? `${res.out ? `${res.out}\n` : ''}${res.error}` : res.out;
     const [you, python] = diffRows(typed, printed);
+    const why = whyLines();
     if (right) {
       for (const m of python.querySelectorAll('mark')) m.replaceWith(m.textContent);
       python.replaceChildren(el('mark', { className: 'ok' }, python.textContent));
-      c.tell('right', 'Correct', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
+      // Right: the reasons are there to check the thinking against, folded.
+      c.tell('right', 'Correct', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python), why.length ? el('details', {}, el('summary', {}, 'Why it prints this'), ...why) : null);
     } else {
-      c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
+      c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python), ...why);
     }
     revealed = true;
+    // A line card open since before the guess now shows the line's note.
+    if (cardLine) pythonLine(cardLine, { quiet: true });
     guess.readOnly = true;
     ed.readOnly = false;
     wrap.classList.add('edit');
