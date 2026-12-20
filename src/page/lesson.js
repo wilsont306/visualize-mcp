@@ -256,7 +256,8 @@ export function start({ font }) {
 
   // ---- A step's cell ---------------------------------------------------------------------------------------------
   // The parts every cell has: a header (what to do, where you are, Ask), the block's body, the output band where every
-  // check answers in the same shape, and the actions row with one primary. c is what a block works its cell with.
+  // check answers in the same shape (straight under the body, so the reason sits right under the options), the foot
+  // with the block's sources, and the actions row with one primary. c is what a block works its cell with.
 
   function makeCell(step) {
     const kind = el('span', { className: `kind${step.acts ? ' try' : ''}`, id: `${step.id}-kind`, tabIndex: -1 });
@@ -267,6 +268,7 @@ export function start({ font }) {
     const ask = el('button', { type: 'button', className: 'ask', ariaLabel: 'Ask the tutor about this step' }, icon('ask'), 'Ask');
     const body = el('div', { className: 'body' });
     const band = el('div', { className: 'band', role: 'status', hidden: true });
+    const foot = el('div', { className: 'foot' });
     const sec = el('span', { className: 'sec' });
     const why = el('span', { className: 'why-off' });
     const label = el('span', { className: 'go-label' }, 'Continue');
@@ -282,7 +284,7 @@ export function start({ font }) {
     const sureBox = el('span', { className: 'sure', role: 'group', ariaLabel: 'Check: how sure are you?', hidden: true }, el('span', { className: 'sure-q' }, 'How sure?'), ...sureBtns);
     let onSure = null;
     const acts = el('div', { className: 'acts' }, sec, why, sureBox, go);
-    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, acts);
+    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, foot, acts);
 
     let onGo = NEXT;
     let off = '';
@@ -290,6 +292,7 @@ export function start({ font }) {
       step,
       body,
       band,
+      foot,
       // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
       primary(text, fn = NEXT, offText = '') {
         if (onSure) {
@@ -321,6 +324,8 @@ export function start({ font }) {
           else b.removeAttribute('aria-disabled');
         }
         why.textContent = off;
+        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay.
+        if (onSure) sureBox.hidden = Boolean(off);
       },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
@@ -1071,7 +1076,7 @@ export function start({ font }) {
   }
   const sourceLink = (s, text = s.title) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
-  // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
+  // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on.
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
   // What a block's line is called: its title, else its kind's, else the start of its text.
@@ -1100,7 +1105,7 @@ export function start({ font }) {
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
       BLOCKS[b.type](b, c);
-      if (b.sources) c.body.append(cites(b.sources));
+      if (b.sources) c.foot.append(cites(b.sources));
     };
     return step;
   }
