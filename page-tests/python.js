@@ -46,6 +46,10 @@ function pyodide() {
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
 let server, browser, page, base;
 const errors = [];
+// Python under flaky/ is out of reach while flaky.down: a network blip, or a CDN a school blocks.
+const flaky = { down: false };
+// A host that allows no workers: Python runs on the page itself.
+const STRICT = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; worker-src 'none'";
 
 before(async () => {
   const ex = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8'));
@@ -53,11 +57,17 @@ before(async () => {
   const html = await buildLesson({ brief: { topic: b.topic, kind: b.kind, sources: b.sources, references: [], safety: [] }, lesson: ex.lesson });
   const files = pyodide();
   server = http.createServer((req, res) => {
-    const name = decodeURIComponent(req.url.split('?')[0].slice(1));
+    let name = decodeURIComponent(req.url.split('?')[0].slice(1));
+    const headers = {};
     try {
       if (name.includes('..')) throw new Error('no');
-      const body = name === 'lesson.html' ? html : readFileSync(join(files, name));
-      res.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] ?? 'application/octet-stream', 'access-control-allow-origin': '*' });
+      if (name.startsWith('flaky/')) {
+        if (flaky.down) throw new Error('down');
+        name = name.slice('flaky/'.length);
+      }
+      if (name === 'strict/lesson.html') headers['content-security-policy'] = STRICT;
+      const body = name.endsWith('lesson.html') ? html : name === 'blank.html' ? '<!doctype html><title>blank</title>' : name === 'python.js' ? readFileSync(join(ROOT, 'src/page/python.js')) : readFileSync(join(files, name));
+      res.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] ?? 'application/octet-stream', 'access-control-allow-origin': '*', ...headers });
       res.end(body);
     } catch {
       res.writeHead(404);
@@ -79,18 +89,26 @@ after(async () => {
   server?.close();
 });
 
-// The open step, its primary, and moving on to a step by pressing Continue until it opens.
-const now = () => page.locator('.step[data-state="now"]');
-const primary = () => now().locator('[data-primary]');
+// The open step, its primary, and moving on to a step by pressing Continue until it opens (p: a tab other than the
+// shared one).
+const now = (p = page) => p.locator('.step[data-state="now"]');
+const primary = (p = page) => now(p).locator('[data-primary]');
 const label = async () => (await primary().locator('.go-label').textContent()).trim();
 const reach = async (id) => {
   for (let k = 0; k < 20 && (await now().getAttribute('id')) !== `step-${id}`; k++) await primary().click();
   assert.equal(await now().getAttribute('id'), `step-${id}`);
 };
+// Straight to a step by its chip in the step bar, which shows once past the opening card.
+const jump = async (id, p = page) => {
+  if (await p.locator('#bar').isHidden()) await primary(p).click();
+  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
+  await p.locator('.chip').nth(ids.indexOf(`step-${id}`)).click();
+  assert.equal(await now(p).getAttribute('id'), `step-${id}`);
+};
 const band = () => now().locator('.band');
-const out = () => now().locator('.code-out');
+const out = (p = page) => now(p).locator('.code-out');
 // Waits for a run to finish: the primary is no longer busy and the status line is clear.
-const settled = (ms = 60000) => page.waitForFunction(() => {
+const settled = (ms = 60000, p = page) => p.waitForFunction(() => {
   const step = document.querySelector('.step[data-state="now"]');
   return !step.querySelector('[data-primary]').hasAttribute('aria-busy') && !step.querySelector('.status').textContent;
 }, null, { timeout: ms });
@@ -197,6 +215,48 @@ test('a quiz hint rules out one more wrong option, with why, before the answer i
   assert.match(await band().textContent(), /^Hint\s*It isn't [A-D] either:/);
   assert.equal(await q.locator('.opt.out input').isDisabled(), true);
   assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
+});
+
+test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
+  const tab = await browser.newPage();
+  try {
+    await tab.goto(`${base}blank.html`);
+    flaky.down = true;
+    const first = await tab.evaluate(async (from) => {
+      const { createRunner } = await import('/python.js');
+      window.run = createRunner({ base: from });
+      return window.run('').then(() => 'loaded', (err) => `failed: ${err.message}`);
+    }, `${base}flaky/`);
+    assert.match(first, /^failed: /);
+    flaky.down = false;
+    const res = await tab.evaluate(() => window.run('import js\nprint(js.globalThis.constructor.name)'));
+    assert.equal(res.out, 'DedicatedWorkerGlobalScope\n', 'back in the worker, where a loop can be stopped');
+  } finally {
+    flaky.down = false;
+    await tab.close();
+  }
+});
+
+test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds', { timeout: 120000 }, async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+    await tab.goto(`${base}strict/lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump('squares', tab);
+    const code = now(tab).locator('.code-edit');
+    const runIt = async (src) => {
+      await code.fill(src);
+      await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+      await settled(90000, tab);
+      return out(tab).textContent();
+    };
+    assert.equal(await runIt('import js\nprint(js.globalThis.constructor.name)'), 'Window\n', 'on the page');
+    assert.match(await runIt('while True:\n    pass'), /^Stopped after 5 seconds/);
+    assert.equal(await runIt('print(6 * 7)'), '42\n', 'and the page still runs code');
+  } finally {
+    await tab.close();
+  }
 });
 
 test('nothing went wrong on the page', () => {

@@ -1,7 +1,8 @@
 // Runs Python in the page, for code blocks: Pyodide (CPython compiled to WebAssembly), fetched from a CDN the first
 // time a student runs code (about 13 MB, too big to inline). The server lists its domain in the page's content security
 // policy. Code runs in a worker, so a loop that never ends can be stopped after a few seconds without freezing the
-// lesson; where a worker cannot be made, it runs on the page itself, without that safety net.
+// lesson. Where a worker cannot be made, it runs on the page itself, where a trace function stops it between lines once
+// the time is up: that stops the plain loops beginners write, though not a loop inside one call into C.
 
 const VERSION = '314.0.8';
 export const PYTHON = {
@@ -30,14 +31,43 @@ function pyTidy(message) {
   const from = lines.findIndex((l) => l.includes('File "<exec>"'));
   return (from >= 0 ? ['Traceback (most recent call last):', ...lines.slice(from)] : lines.slice(-1)).join('\n');
 }
-async function pyRun(state, base, code) {
+// Runs the code with a time limit, where there is no worker to stop: a trace function, called between lines, stops it
+// once limit seconds have passed. Returns true if it was stopped. Its own frames are in "<limit>", so a traceback
+// still starts at the student's code.
+function pyTimed(p, state) {
+  state.timed ??= p.runPython(
+    `import sys, time
+class Stopped(BaseException):
+    pass
+def timed(src, g, limit):
+    end = time.monotonic() + limit
+    def tracer(frame, event, arg):
+        if time.monotonic() > end:
+            raise Stopped()
+        return tracer
+    sys.settrace(tracer)
+    try:
+        exec(compile(src, '<exec>', 'exec'), g)
+    except Stopped:
+        return True
+    finally:
+        sys.settrace(None)
+    return False
+timed`,
+    { globals: p.globals.get('dict')(), filename: '<limit>' },
+  );
+  return state.timed;
+}
+// limit: seconds to stop the code after, on the page (in a worker, the worker is stopped instead).
+async function pyRun(state, base, code, limit = 0) {
   const p = await pyReady(state, base);
   let out = '';
   p.setStdout({ batched: (s) => (out += s + '\n') });
   p.setStderr({ batched: (s) => (out += s + '\n') });
   const globals = p.globals.get('dict')();
   try {
-    await p.runPythonAsync(code, { globals });
+    if (!limit) await p.runPythonAsync(code, { globals });
+    else if (pyTimed(p, state)(code, globals, limit)) return { out, error: `Stopped after ${limit} seconds: the code may loop forever.`, timedOut: true };
     return { out };
   } catch (err) {
     return { out, error: pyTidy(err.message) };
@@ -46,10 +76,14 @@ async function pyRun(state, base, code) {
   }
 }
 
+// The worker says it is up as soon as it starts, so a worker that cannot start at all (a strict sandbox, say) can be
+// told apart from Python failing to load inside one that runs.
 const WORKER = `${pyReady}
 ${pyTidy}
+${pyTimed}
 ${pyRun}
 const state = {};
+postMessage({ up: true });
 self.onmessage = async ({ data }) => {
   try {
     if (data.load) {
@@ -62,13 +96,14 @@ self.onmessage = async ({ data }) => {
 };
 `;
 
-// Returns run(code) -> { out, error?, timedOut? }. Rejects only when Python itself cannot be loaded.
+// Returns run(code) -> { out, error?, timedOut? }. Rejects only when Python itself cannot be loaded; the next run tries
+// again, in a new worker.
 export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHON.base } = {}) {
   let worker = null;
   let loading = null;
   let ids = 0;
   const waiting = new Map();
-  let onPage = null; // the fallback: { run } on the page itself
+  let onPage = null; // the fallback: run(code) on the page itself, once Python has loaded there
 
   function stop(reason) {
     worker?.terminate();
@@ -92,20 +127,33 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
       worker.postMessage({ id, base, ...message });
     });
   }
+  // Starts a worker and loads Python in it. A worker that cannot start rejects with noWorker; Python failing to load in
+  // a worker that runs (a network blip, a blocked CDN) rejects without it.
   function startWorker() {
-    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
-    worker = new Worker(url, { type: 'module' }); // Pyodide runs only in module workers
-    URL.revokeObjectURL(url);
-    worker.onmessage = ({ data }) => {
-      const w = waiting.get(data.id);
-      if (!w) return;
+    let w;
+    try {
+      const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
+      w = new Worker(url, { type: 'module' }); // Pyodide runs only in module workers
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      return Promise.reject(Object.assign(new Error(err.message), { noWorker: true }));
+    }
+    worker = w;
+    let up = false;
+    w.onmessage = ({ data }) => {
+      if (data.up) {
+        up = true;
+        return;
+      }
+      const waiter = waiting.get(data.id);
+      if (!waiter) return;
       waiting.delete(data.id);
-      if (data.fail) w.reject(new Error(data.fail));
-      else w.resolve(data);
+      if (data.fail) waiter.reject(new Error(data.fail));
+      else waiter.resolve(data);
     };
-    worker.onerror = (e) => {
+    w.onerror = (e) => {
       e.preventDefault?.();
-      stop(new Error(e.message || 'the Python worker failed'));
+      if (worker === w) stop(Object.assign(new Error(e.message || 'the Python worker failed'), { noWorker: !up }));
     };
     return ask({ load: true }, loadTimeout);
   }
@@ -114,7 +162,7 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
       onPage = (async () => {
         const state = {};
         await pyReady(state, base);
-        return (code) => pyRun(state, base, code);
+        return (code) => pyRun(state, base, code, timeout / 1000);
       })().catch((err) => {
         onPage = null;
         throw err;
@@ -126,14 +174,16 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
   let useWorker = typeof Worker !== 'undefined';
   return async function run(code) {
     if (useWorker) {
+      if (!worker) loading = startWorker();
+      const started = loading;
       try {
-        if (!worker) loading = startWorker();
-        await loading;
+        await started;
       } catch (err) {
+        if (loading === started) stop(err); // a worker whose Python did not load is not kept: the next run starts afresh
         if (err.timedOut) throw new Error('Python took too long to load. Check the connection and try again.');
-        useWorker = false; // no worker here (a strict sandbox, say): run on the page instead
-        console.warn(`[python] running on the page, without a time limit: ${err.message}`);
-        stop(err);
+        if (!err.noWorker) throw err;
+        if (useWorker) console.warn(`[python] no worker here, so Python runs on the page: ${err.message}`);
+        useWorker = false;
       }
     }
     if (!useWorker) return (await pageRunner())(code);
@@ -141,7 +191,8 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
       return await ask({ code }, timeout);
     } catch (err) {
       if (err.timedOut) return { out: '', error: `Stopped after ${timeout / 1000} seconds: the code may loop forever. Python restarts on the next run.`, timedOut: true };
-      throw err;
+      // The worker stopped while the code ran: the next run starts a new one.
+      return { out: '', error: `Python stopped: ${err.message}. It starts again on the next run.` };
     }
   };
 }
