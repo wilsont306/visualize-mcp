@@ -449,7 +449,9 @@ export function algorithmBlock(b, ctx) {
   // opens and comes into view, its answer box ready (the run stays above it).
   c.onTest = () => {
     openPractice();
-    begin();
+    // A practice waiting on Try again, or over, keeps the keyboard on the step's heading.
+    if (view.box.readOnly) reveal(heading);
+    else begin();
   };
 
   const facts = el(
