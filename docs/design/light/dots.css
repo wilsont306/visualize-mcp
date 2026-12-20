@@ -1,0 +1,24 @@
+/* C · Dot grid, big and calm: the largest type and the most room. Dotted paper, a green accent, soft round cards,
+ * pill buttons, bigger step chips. */
+:root {
+  --bg: #FCFCF9; --dots: #BFBAAE;
+  --surface: #FFFFFF; --sunk: #F2F3EE;
+  --ink: #1A1E1B; --ink-2: #3A413C; --ink-3: #59605B;
+  --line: #E3E3DC; --line-strong: #848A84;
+  --accent: #1E7A52; --accent-ink: #FFFFFF; --accent-soft: #E1F1E8; --focus: #1E7A52;
+  --t-sm: 15.5px; --t-body: 19px; --t-lead: 20px; --t-h2: 25px; --control-h: 50px;
+  --lift: 0 2px 6px rgb(30 40 30 / 5%), 0 12px 32px rgb(30 40 30 / 7%);
+}
+body { background-image: radial-gradient(var(--dots) 1.4px, transparent 1.6px); background-size: 24px 24px; background-position: 0 0; line-height: 1.7; }
+.nb { --px: 28px; }
+.cell { border-radius: 22px; padding-top: 20px; border-color: transparent; }
+.step.open .trail-line, .fold .trail-line, .nb:not(.has-fold) .step.top .trail-line { border-radius: 22px 22px 0 0; }
+.step.bot .trail-line, .step.solo .trail-line { border-radius: 0 0 22px 22px; }
+.trail-line { min-height: 52px; font-size: 16.5px; border-color: var(--line); }
+.goal-text { font-size: 23px; line-height: 1.4; }
+.btn-go { border-radius: 999px !important; min-width: 160px; }
+.ask, .seg { border-radius: 999px; }
+.opt { min-height: 56px; border-radius: 16px; }
+#bar { border-radius: 22px; padding: 8px; border-color: transparent; }
+.chip { min-width: 40px; height: 40px; font-size: 15px; }
+.photo img { border-radius: 16px; }

@@ -1,0 +1,6 @@
+/* Bold on a strong grid: white paper, darker squares, a heavier line every fourth square. */
+:root { --bg: #FFFFFF; --grid: #D5D9DF; --grid-major: #A9AFB9; }
+body { background-image:
+  linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+  linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px; background-position: -1px -1px; }

@@ -1,0 +1,18 @@
+/* D · Index cards: cream paper with pale blue ruled lines, each step a white index card with a red line under its
+ * heading, an indigo accent. */
+:root {
+  --bg: #FFFDF4; --rule-line: #CFDCF1; --card-rule: #E59A9A;
+  --surface: #FFFFFF; --sunk: #F6F3E8;
+  --ink: #1C1E32; --ink-2: #3C3F57; --ink-3: #5A5D73;
+  --line: #E2DED1; --line-strong: #858497;
+  --accent: #3446B3; --accent-ink: #FFFFFF; --accent-soft: #E7EAFA; --focus: #3446B3;
+  --lift: 0 1px 1px rgb(40 40 70 / 8%), 0 8px 18px rgb(40 40 70 / 8%);
+}
+body { background-image: linear-gradient(transparent 31px, var(--rule-line) 31px); background-size: 100% 32px; background-position: 0 0; }
+.cell { border-radius: 3px; border-color: #DDD8CA; }
+.cell-h { border-bottom: 2px solid var(--card-rule); padding-bottom: 8px; margin: 0 calc(-1 * var(--px)) 14px; padding-left: var(--px); padding-right: var(--px); }
+.step.open .trail-line, .fold .trail-line, .nb:not(.has-fold) .step.top .trail-line { border-radius: 3px 3px 0 0; }
+.step.bot .trail-line, .step.solo .trail-line { border-radius: 0 0 3px 3px; }
+#bar, .settings { border-radius: 3px; }
+.btn-go { border-radius: 6px !important; }
+.kind { color: #A33A3A; } .kind.try { color: var(--accent); }
