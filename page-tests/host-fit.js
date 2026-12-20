@@ -116,7 +116,8 @@ test('the opening card offers full screen where the host does; once started, the
     await top.click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
-    assert.equal(await top.getAttribute('aria-label'), 'Back to the chat');
+    // The label follows once the page has the host's answer.
+    await until(() => top.getAttribute('aria-label'), (l) => l === 'Back to the chat', 'the button to say how to go back');
     await top.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');

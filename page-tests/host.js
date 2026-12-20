@@ -11,12 +11,12 @@ useHost();
 test('the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } });
   try {
-    assert.equal(await msg(frame), 'Waiting for a lesson…');
+    assert.equal(await msg(frame), 'Claude is writing your lesson…');
     const { args, result } = results.quicksort;
     const blocks = result.structuredContent.lesson.blocks;
     const n = blocks.length;
     await bridge.sendToolInput({ arguments: args });
-    await until(() => msg(frame), (m) => /Checking the lesson/.test(m), 'the checking message');
+    await until(() => msg(frame), (m) => /Getting photos and sources/.test(m), 'the fetching message');
 
     await bridge.sendToolResult(result);
     await opened(frame);
@@ -90,16 +90,11 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
-    // Ask opens the tutor box in this cell; it posts to the chat with where the student is.
+    // Ask posts a request for this problem to the chat in one press (host-tutor.js covers every kind of step).
     await now(frame).locator('.ask').click();
-    assert.ok(await now(frame).locator('#tutor').isVisible(), 'the tutor box opens in the cell');
-    assert.match(await frame.locator('#tutor-text').inputValue(), /^About the practice problem/);
-    await frame.locator('#tutor-text').fill('Why is a sorted input the worst case here?');
-    await frame.locator('#send').click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.match(seen.messages[0], /^Why is a sorted input the worst case here\?/);
-    assert.match(seen.messages[0], /Where I am in the lesson/);
-    await until(() => frame.locator('#tutor-note').textContent(), (t) => /Sent to the chat/.test(t), 'the sent note');
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
+    await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');
 
     // "More problems" posts too.
     await now(frame).getByRole('button', { name: /More problems/ }).click();
@@ -180,10 +175,8 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     await bridge.sendToolResult(result);
     await opened(frame);
     await now(frame).locator('.ask').click();
-    await frame.locator('#tutor-text').fill('Help?');
-    await frame.locator('#send').click();
     await until(() => frame.evaluate(() => !document.getElementById('copy').hidden), Boolean, 'the copy box');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^Help\?/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^Can you explain this lesson’s goal/);
     assert.deepEqual(seen.messages, []);
     assert.deepEqual(seen.context, [], 'no context updates to a host that does not take them');
     assert.deepEqual(seen.errors, []);
@@ -534,7 +527,7 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
     await bridge.sendToolResult(withLesson(lesson));
     const s = await until(screen, (x) => x.heading !== 'Lesson', 'a screen in place of the lesson');
     assert.equal(s.heading, 'This lesson can’t be shown');
-    assert.match(s.shown, /Ask Claude to make the lesson again/);
+    assert.match(s.shown, /Ask Claude to make it again/);
     assert.doesNotMatch(s.shown, /blocks\[|must be|does not take/, 'no validator text in view');
     assert.equal(s.folded, true, 'the details are folded');
     assert.match(s.details, /blocks\[0\]\.type: must be one of/);
@@ -545,7 +538,7 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
     await bridge.sendToolResult({ content: [{ type: 'text', text: 'Lesson' }], structuredContent: { lesson: results.quicksort.args.lesson } });
     const n = await until(screen, (x) => x.heading !== s.heading, 'the next screen');
     assert.equal(n.heading, 'No lesson to show');
-    assert.match(n.shown, /Ask Claude to make the lesson again/);
+    assert.match(n.shown, /Ask Claude to make it again/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

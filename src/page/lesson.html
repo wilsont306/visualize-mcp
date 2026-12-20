@@ -257,6 +257,10 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .meta { font-size: var(--t-sm); color: var(--ink-3); margin: 0; max-width: var(--measure); }
 .meta .level { text-transform: capitalize; }
 .msg { margin: 16px 0; font-size: var(--t-body); max-width: var(--measure); }
+/* While the lesson is on its way, its goal under the topic; on a screen in place of a lesson, the button that asks
+   Claude to make it again. */
+.goal:not([hidden]) + .msg { margin-top: 8px; color: var(--ink-2); }
+.msg-acts { margin: 0 0 16px; }
 /* In place of a lesson the page cannot show: what went wrong, folded under the plain words above it. */
 .msg-more { margin: -8px 0 16px; font-size: var(--t-sm); color: var(--ink-3); max-width: var(--measure); }
 .msg-more > summary { cursor: pointer; width: fit-content; padding: 8px 0; color: var(--ink-2); }
@@ -703,18 +707,19 @@ progress { width: 100%; margin-top: 8px; }
 /* Margin notes: sources, beside their block when wide. */
 .sn { display: none; }
 
-/* The tutor box: opened from a cell's Ask, it moves into that cell. */
-.tutor { margin: 16px 0 0; }
-.nb > .tutor { margin-left: calc(var(--g) + var(--gap)); }
-.tutor > summary { width: fit-content; cursor: pointer; font: 600 16px/1.3 var(--font-ui); color: var(--info); padding-block: 12px; }
-.tutor > div { padding: 0 0 12px 12px; border-left: 2px solid var(--info); }
-.tutor label { display: block; margin-bottom: 6px; font-size: var(--t-sm); color: var(--ink-2); }
-.tutor .actions { margin-top: 10px; }
-.tutor button { font: 600 16px/1 var(--font-ui); min-height: var(--control-h); padding: 0 16px; border-radius: 9px; border: 1.5px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+/* What happened to a message for the tutor: a line by the button that sent it (under the card's header for Ask, just
+   below the actions row or line card for a button there), and the text to copy when the page can't be sure it
+   reached the chat. It closes with the line or error card it is under. */
+.tutor { margin: 0 0 12px; max-width: var(--measure); }
 .tutor-note { margin-top: 8px; color: var(--ink-3); font-size: var(--t-sm); }
+.tutor .tutor-note { margin: 0; color: var(--info); }
 .tutor-note:empty { display: none; }
-#copy { margin-top: 12px; }
-.cell .tutor { margin: 16px calc(-1 * var(--px)) 0; padding: 0 var(--px); border-top: 1px dashed var(--line); }
+#copy { margin-top: 6px; }
+#copy-text { min-height: 0; color: var(--ink-2); }
+.msg-acts + .tutor { margin-top: -6px; }
+.acts + .tutor { margin: -6px 0 14px; }
+.line-card + .tutor, .err-card + .tutor { margin-top: 8px; }
+.line-card[hidden] + .tutor, .err-card[hidden] + .tutor { display: none; }
 
 /* ---- Narrow: the trail folds -------------------------------------------------------------------------------------- */
 @media (max-width: 879px) {
@@ -972,8 +977,10 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row title-block" id="title-block">
     <div class="mg"></div>
     <div class="main">
-      <div class="title-row"><h1 class="title"><span id="title">Lesson</span></h1><button class="nav-btn" id="full-top" type="button" aria-label="Full screen" hidden></button></div>
-      <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
+      <div class="title-row"><h1 class="title" id="title-h" hidden><span id="title">Lesson</span></h1><button class="nav-btn" id="full-top" type="button" aria-label="Full screen" hidden></button></div>
+      <p class="goal" id="wait-goal" hidden></p>
+      <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
+      <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
       <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
   </div>
@@ -992,7 +999,7 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
     </fieldset>
     <fieldset class="style-row"><legend>Style</legend>
-      <select id="style-pick" name="style" aria-describedby="style-note">
+      <select id="style-pick" name="style" aria-label="Style" aria-describedby="style-note">
         <optgroup label="Calm">
           <option value="playful">Playful</option><option value="soft">Soft</option><option value="clean">Clean</option><option value="sage">Sage</option><option value="glass">Glass</option>
         </optgroup>
@@ -1046,19 +1053,12 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row next" id="next" hidden><div class="mg"><span class="num" id="next-num"></span></div><p class="ghost" id="next-text"></p></div>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
-  <details class="tutor" id="tutor" hidden>
-    <summary>Ask the tutor</summary>
-    <div>
-      <label for="tutor-text">What would you like to ask, or what do you think is wrong?</label>
-      <textarea id="tutor-text" maxlength="1000"></textarea>
-      <div class="actions"><button id="send" type="button">Send to the tutor</button></div>
-      <p class="tutor-note" id="tutor-note"></p>
-      <div id="copy" hidden>
-        <label for="copy-text">Copy this into the chat:</label>
-        <textarea id="copy-text" rows="6" readonly></textarea>
-      </div>
-    </div>
-  </details>
+  <!-- What happened to a message for the tutor, put by the button it came from (under the card's header for Ask), and
+       the text to copy when the page can't post it or can't be sure it reached the chat. -->
+  <div class="tutor" id="tutor" hidden>
+    <p class="tutor-note" id="tutor-note"></p>
+    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>
+  </div>
 </main>
 <p class="sr-only" id="announce" aria-live="polite"></p>
 <!--PARAMS-->
