@@ -457,7 +457,7 @@ figure { margin: 0; }
 .steps-body { display: grid; gap: 16px; }
 .step-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: s; }
 .step-list li { counter-increment: s; }
-.cell .step-list button { display: grid; grid-template-columns: 2em 1fr; gap: 8px; width: 100%; text-align: left; white-space: normal; justify-content: stretch;
+.cell .step-list button { display: grid; grid-template-columns: 2em 1fr; align-items: baseline; gap: 8px; width: 100%; text-align: left; white-space: normal; justify-content: stretch;
   padding: 8px 12px; line-height: 1.4; font-weight: 400; border-color: transparent; }
 .step-list button::before { content: counter(s) "."; color: var(--ink-3); font-weight: 600; }
 .cell .step-list button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent); }
@@ -465,6 +465,14 @@ figure { margin: 0; }
 .aside-tip { color: var(--right); }
 .aside-mistake { color: var(--notyet); }
 .aside-why { color: var(--info); }
+/* The steps' 3D model: beside the list where there is room (inline in a chat too), so each step and its moment are seen
+   together; above it on a phone. */
+.steps-rig .rig-stage { height: 240px; }
+.steps-rig .actions { margin-top: 8px; }
+@media (min-width: 600px) {
+  .steps-body:has(.steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .steps-rig .rig-stage { height: 300px; }
+}
 
 /* Cycle */
 .stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }

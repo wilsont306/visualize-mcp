@@ -86,6 +86,56 @@ test('the steps card walks the steps with its one button, and each step shows it
   }
 });
 
+// The 3D model in the open steps card: the moment it shows, and whether it is playing.
+const model = (frame) => now(frame).locator('.steps-figure .rig-stage');
+const moment = async (frame) => ({ t: await model(frame).getAttribute('data-t'), playing: await model(frame).getAttribute('data-playing') });
+
+test('the 3D move plays beside its steps: each step plays its moment, in view', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    const { args, result } = balisong();
+    const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // The rig's own card stays on the way: the whole move first, with every control.
+    await walkTo(frame, 'move');
+    const controls = (await now(frame).locator('.body button').allInnerTexts()).map((t) => t.trim());
+    for (const name of ['Play', '◀ Back', 'Next ▶']) assert.ok(controls.includes(name), `the rig card has ${name}: ${controls}`);
+    assert.equal(await now(frame).getByRole('button', { name: 'Back one pose' }).count(), 1, 'its name starts with what it says');
+    assert.match(await now(frame).textContent(), /pose 1 of 5/);
+    await press(frame);
+    assert.equal(await at(frame), `step-${how.id}`);
+    // The model takes the flat diagram's place, beside the list at this width, so the step and its moment are seen together.
+    assert.equal(await now(frame).locator('.steps-figure svg.doodle').count(), 0, 'no flat diagram');
+    await until(() => model(frame).locator('canvas').evaluate((c) => c.getBoundingClientRect().width), (w) => w > 200, 'the model to size itself');
+    const [fig, list] = await Promise.all([now(frame).locator('.steps-figure').boundingBox(), now(frame).locator('.step-list').boundingBox()]);
+    assert.ok(fig.x + fig.width <= list.x && fig.y < list.y + list.height && list.y < fig.y + fig.height, `beside the list: ${JSON.stringify({ fig, list })}`);
+    assert.deepEqual(await moment(frame), { t: how.items[0].t.toFixed(2), playing: 'false' });
+    // With reduced motion (the stand-in host asks for it), Next shows the step's moment at once.
+    await press(frame);
+    assert.deepEqual(await moment(frame), { t: how.items[1].t.toFixed(2), playing: 'false' });
+    // Otherwise Next plays the move from the step before to this one, at half speed, and stops on it.
+    await tab.emulateMedia({ reducedMotion: 'no-preference' });
+    await press(frame);
+    const during = await until(() => moment(frame), (m) => m.playing === 'true', 'the step to play');
+    assert.ok(Number(during.t) >= how.items[1].t && Number(during.t) < how.items[2].t, `it plays from the step before: ${during.t}`);
+    await until(() => moment(frame), (m) => m.playing === 'false', 'the step to finish playing', 8000);
+    assert.equal((await moment(frame)).t, how.items[2].t.toFixed(2));
+    // Play this step plays it again.
+    await now(frame).getByRole('button', { name: 'Play this step' }).click();
+    await until(() => moment(frame), (m) => m.playing === 'true' && Number(m.t) < how.items[2].t, 'the step to play again');
+    await until(() => moment(frame), (m) => m.playing === 'false', 'the step to finish again', 8000);
+    assert.equal((await moment(frame)).t, how.items[2].t.toFixed(2));
+    // Tapping a step plays its moment too.
+    await now(frame).locator('.step-list button').last().click();
+    await until(() => moment(frame), (m) => m.playing === 'false' && m.t === how.items.at(-1).t.toFixed(2), 'the last step to play');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 // In the frame: canvases give no WebGL context, as on a machine with no GPU or with WebGL blocked.
 const noWebGL = (frame) =>
   frame.evaluate(() => {
@@ -110,6 +160,10 @@ test('without WebGL the rig shows its poses as a numbered list, and Continue mov
     assert.equal(await now(frame).locator('canvas').count(), 0, 'no blank canvas');
     await press(frame);
     assert.equal(await at(frame), 'step-how', 'Continue moves on');
+    // The steps card keeps its flat diagram, which lights each step's parts.
+    assert.equal(await now(frame).locator('.steps-figure svg.doodle').count(), 1);
+    await press(frame);
+    assert.equal(await now(frame).locator('.steps-figure svg.doodle .lit').count() > 0, true, 'step 2 lights its parts');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -135,6 +189,7 @@ test('a block that throws while it is drawn leaves a note, the lesson goes on, a
     assert.match(await now(frame).locator('h2').textContent(), /The rollover, slowly/, 'the heading says what is missing');
     await press(frame);
     assert.equal(await at(frame), 'step-how', 'Continue moves on');
+    assert.equal(await now(frame).locator('.steps-figure svg.doodle').count(), 1, 'the steps card falls back to its flat diagram');
     // The model hears what could not be shown, and why, to teach it in the chat.
     const told = await until(() => seen.context, (c) => c.some((t) => /"leftOut"/.test(t)), 'what was left out, in the context');
     assert.match(told.findLast((t) => /"leftOut"/.test(t)), /block \\"move\\" \(rig\): couldn’t be shown on this page: test: the scene could not be built/);

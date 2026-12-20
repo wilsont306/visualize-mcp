@@ -155,11 +155,11 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     await until(() => frame.evaluate(() => document.querySelector('#step-move canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
     const readout = () => frame.locator('#step-move').textContent();
     assert.match(await readout(), /0\.00 s of/);
-    // The steps block's last step names a later rig time: clicking it moves the 3D model there, though its cell is folded.
+    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there.
     await press(frame);
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
-    await until(readout, (t) => !/0\.00 s of/.test(t), 'the rig to jump to the step');
+    await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
     await press(frame);
     assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'both clip pickers show');
     assert.deepEqual(seen.errors, []);

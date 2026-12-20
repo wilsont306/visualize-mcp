@@ -105,7 +105,6 @@ export function start({ font }) {
   let notShown = []; // why: the problems the page found, for the model
   let unshown = null; // when no lesson is shown, what the page found, for the model
   let seed = '';
-  const rigs = new Map(); // rig block id -> { seek }
   const diagrams = new Map(); // id -> the diagram block
   let focus = null; // where the student is, for the model: the block in play and what they last did
   const scores = new Map(); // quiz id -> Map(question index -> first answer right?)
@@ -439,11 +438,15 @@ export function start({ font }) {
   }
 
   // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
-  // goes back, so every step's photo, tip, common mistake and why are on the way through. The step in play lights its
-  // parts on the diagram and moves a rig to its moment. Tapping a step goes straight to it.
+  // goes back, so every step's photo, tip, common mistake and why are on the way through. Tapping a step goes straight
+  // to it. When the steps name moments of a rig, the 3D model takes the flat diagram's place (the diagram has a card of
+  // its own) and each step plays its moment there, from the step before; otherwise the step in play lights its parts on
+  // the diagram.
   function stepsBlock(b, c) {
     const n = b.items.length;
-    const fig = b.diagram ? draw(b.diagram) : null;
+    const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
+    const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId));
+    const fig = !model && b.diagram ? draw(b.diagram) : null;
     let shown = 0;
     const seen = new Set();
     const items = b.items.map((s, i) => {
@@ -475,7 +478,11 @@ export function start({ font }) {
       });
       fig?.highlight(b.items[i].highlight ?? []);
       fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
-      if (!quiet && b.items[i].rig) rigs.get(b.items[i].rig)?.seek(b.items[i].t);
+      const s = b.items[i];
+      if (model && s.rig === rigId && typeof s.t === 'number') {
+        const before = b.items.slice(0, i).findLast((x) => x.rig === rigId && typeof x.t === 'number');
+        model.go(before?.t ?? s.t, s.t, { animate: !quiet && !matchMedia('(prefers-reduced-motion: reduce)').matches });
+      }
       count.textContent = `${i + 1} of ${n}`;
       c.secondary(i > 0 ? prev : null, count);
       if (i < n - 1) c.primary('Next', () => show(i + 1));
@@ -487,8 +494,21 @@ export function start({ font }) {
       }
     }
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), list));
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.nodes) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
+    c.body.append(el('div', { className: 'steps-body' }, figure, list));
     show(0, { quiet: true });
+  }
+  // A steps card's rig, drawn small; null where it can't be drawn, and then the card keeps its flat diagram. The steps
+  // are the lesson: a 3D model that fails here costs only the model.
+  function rigHere(rb) {
+    if (!rb) return null;
+    try {
+      const r = rigBlock(rb, ctx(), { compact: true });
+      return r.drawn ? r : null;
+    } catch (err) {
+      console.error(err);
+      return null;
+    }
   }
 
   function cycleBlock(b, c) {
@@ -1022,11 +1042,7 @@ export function start({ font }) {
 
   const ctx = () => ({ say, tell, chrome, brief, post, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   const algorithmView = (b, c) => c.body.append(...algorithmBlock(b, ctx()));
-  function rigView(b, c) {
-    const r = rigBlock(b, ctx());
-    rigs.set(b.id, r);
-    c.body.append(...r.nodes);
-  }
+  const rigView = (b, c) => c.body.append(...rigBlock(b, ctx()).nodes);
   const footageView = (b, c) => c.body.append(...footageBlock(b, ctx()));
   const codeView = (b, c) =>
     codeBlock(b, {
@@ -1579,7 +1595,6 @@ export function start({ font }) {
     $('nb').append($('tutor'));
     $('steps').replaceChildren();
     media = {};
-    rigs.clear();
     lesson = null;
     brief = null;
     leftOut = [];
