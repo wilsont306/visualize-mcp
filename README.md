@@ -136,7 +136,7 @@ src/store.js             where research is kept: locally in a private temp folde
 src/kv-store.js          where research is kept on Cloudflare: Workers KV
 worker/index.js          the Cloudflare Worker; wrangler.toml configures it, scripts/build-worker.js prebuilds the page
 src/research/brief.js    research plans, the brief's rules, and the copy check for practice
-src/lesson/check.js      the lesson's rules (shared by the server and the page)
+src/lesson/check.js      the lesson's rules: strict on the server, lenient on the page (readLesson)
 src/lesson/schema.js     the tools' input schemas
 src/engines/             algorithms.js (real runs, predictions, practice), rig.js (poses over time),
                          motion.js (joint angles, time warping, the comparison report)
@@ -152,7 +152,8 @@ page-tests/python.js     the Python example's code exercises run with real Pytho
 `npm test` runs the unit and server tests (about 10 seconds). `npm run test:host` shows real `teach` results in a
 sandboxed iframe under the CSP the resource declares, with the ext-apps `AppBridge` as the host: the lesson opens,
 quiz and practice answers reach the model's context, the tutor box and "More problems" post to the chat, source links
-go through the host, and failed or cancelled calls show a message. It needs Playwright with its Chromium (it looks
-locally, then in the global npm folder); it is not a dependency.
+go through the host, failed or cancelled calls show a plain message, and a lesson written for a newer page still
+opens, with what the page cannot show left out. It needs Playwright with its Chromium (it looks locally, then in the
+global npm folder); it is not a dependency.
 
 The lettering is Patrick Hand by Patrick Wagesreiter (Copyright (c) 2010-2012, SIL Open Font License 1.1), inlined from `@fontsource/patrick-hand`.

@@ -2,7 +2,7 @@
 // brief; nothing here writes or fixes content, it only lists what is wrong, so the model can resend the whole lesson
 // at once. Written blocks must cite the brief's sources, practice must not copy the sources' own exercises, and the
 // computed blocks (algorithm) and drawn ones (diagram, rig) must hold together. The server checks every lesson with
-// this before it draws one, and the page checks again. See docs/lesson-format.md for the format.
+// this before it draws one; the page reads it again, leniently (readLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copiedFrom } from '../research/brief.js';
 
@@ -89,8 +89,95 @@ const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 // list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
 // blocks cite, its examples what practice must not copy, its references the footage a footage block compares with.
 export function checkLesson(lesson, { brief } = {}) {
+  return findProblems(lesson, { brief }).map(say);
+}
+
+// How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
+// so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
+// and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
+// block left out), to show the rest. It shows nothing when there is no topic or no block left, or when the lesson does
+// not match its research: a block cites a source, or footage a reference, that the research does not have.
+// Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
+// at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
+// the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
+// checkLesson words them. The lesson given is not changed.
+export function readLesson(given, { brief } = {}) {
   const problems = [];
-  const bad = (where, what) => problems.push(`${where}: ${what}`);
+  const nothing = () => ({ lesson: null, leftOut: [], problems });
+  const lesson = isTable(given) ? { ...given } : given;
+  const out = new Set(); // "2": blocks[2] is left out; "2:1": question or problem 1 in it is
+  // Each round leaves out what has a problem, then looks again, since what pointed at it has one now. Every problem a
+  // round finds is in something not yet left out, so each round leaves something out, or ends.
+  for (;;) {
+    const found = findProblems(lesson, { brief, lenient: true, out });
+    if (!found.length) break;
+    problems.push(...found.map(say));
+    for (const p of found) {
+      if (p.research) return nothing();
+      if (p.block === undefined) {
+        // On the lesson itself: a goal, level, pace or photo it cannot read is dropped; any other problem leaves nothing.
+        const field = p.where.match(/^\w+/)[0];
+        if (!DROPPABLE.includes(field)) return nothing();
+        delete lesson[field];
+      } else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined)) out.add(`${p.block}`);
+      else out.add(`${p.block}:${p.item}`);
+    }
+    // A quiz or practice block with none of its questions or problems left is left out as a whole.
+    lesson.blocks.forEach((b, i) => {
+      const items = itemsOf(b);
+      if (items?.length && items.every((_, k) => out.has(`${i}:${k}`))) out.add(`${i}`);
+    });
+    if (lesson.blocks.every((_, i) => out.has(`${i}`))) return nothing();
+  }
+
+  const shown = [];
+  const leftOut = [];
+  let gap = []; // blocks left out since the last one shown
+  lesson.blocks.forEach((b, i) => {
+    if (out.has(`${i}`)) {
+      const title = typeof b?.title === 'string' && b.title.trim() && b.title.length <= LIMITS.title ? b.title : null;
+      gap.push({ where: `blocks[${i}]`, part: 'block', title });
+      return;
+    }
+    const at = shown.length;
+    leftOut.push(...gap.map((x) => ({ ...x, at })));
+    gap = [];
+    const items = itemsOf(b);
+    if (items?.some((_, k) => out.has(`${i}:${k}`))) {
+      const [key, part] = b.type === 'quiz' ? ['questions', 'question'] : ['problems', 'problem'];
+      items.forEach((_, k) => out.has(`${i}:${k}`) && leftOut.push({ where: `blocks[${i}].${key}[${k}]`, part, title: null, at }));
+      b = { ...b, [key]: items.filter((_, k) => !out.has(`${i}:${k}`)) };
+    }
+    shown.push(b);
+  });
+  leftOut.push(...gap.map((x) => ({ ...x, at: shown.length })));
+  return { lesson: { ...lesson, blocks: shown }, leftOut, problems };
+}
+
+const DROPPABLE = ['goal', 'image', 'level', 'pace'];
+// A block's quiz questions or practice problems: what the page may leave out one at a time.
+function itemsOf(b) {
+  const items = b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : null;
+  return Array.isArray(items) ? items : null;
+}
+const say = (p) => `${p.where}: ${p.what}`;
+
+// Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
+// item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
+// its research. lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of
+// blocks and a lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
+function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
+  const problems = [];
+  let unit = {}; // the block, and the question or problem in it, that what is found now is in
+  const bad = (where, what) => {
+    problems.push({ where, what, ...unit });
+    return false;
+  };
+  // A citation of a source or reference the research brief does not have: the lesson is not from this research.
+  const mismatch = (where, what) => {
+    problems.push({ where, what, ...unit, research: true });
+    return false;
+  };
 
   // Each returns true when the value is fine, and says what is wrong otherwise.
   const text = (where, v, max, { optional = false } = {}) => {
@@ -100,14 +187,15 @@ export function checkLesson(lesson, { brief } = {}) {
     return true;
   };
   const list = (where, v, min, max) => {
-    if (!Array.isArray(v)) return bad(where, `must be a list of ${min} to ${max}`), false;
-    if (v.length < min || v.length > max) return bad(where, `must have ${min} to ${max} entries, not ${v.length}`), false;
+    const range = max === Infinity ? `${min} or more` : `${min} to ${max}`;
+    if (!Array.isArray(v)) return bad(where, `must be a list of ${range}`), false;
+    if (v.length < min || v.length > max) return bad(where, `must have ${range} entries, not ${v.length}`), false;
     return true;
   };
   const table = (where, v, keys) => {
     if (!isTable(v)) return bad(where, 'must be an object'), false;
     const extra = Object.keys(v).filter((k) => !keys.includes(k));
-    if (extra.length) bad(where, `has fields it does not take: ${extra.join(', ')} (it takes ${keys.join(', ')})`);
+    if (extra.length && !lenient) bad(where, `has fields it does not take: ${extra.join(', ')} (it takes ${keys.join(', ')})`);
     return true;
   };
   const oneOf = (where, v, options, { optional = false } = {}) => {
@@ -129,17 +217,18 @@ export function checkLesson(lesson, { brief } = {}) {
 
   if (!table('lesson', lesson, ['topic', 'level', 'goal', 'image', 'pace', 'blocks'])) return problems;
   text('topic', lesson.topic, LIMITS.title);
-  text('goal', lesson.goal, LIMITS.goal);
+  text('goal', lesson.goal, LIMITS.goal, { optional: lenient });
   image('image', lesson.image);
   oneOf('level', lesson.level, LEVELS, { optional: true });
   oneOf('pace', lesson.pace, PACES, { optional: true });
-  if (!list('blocks', lesson.blocks, 1, LIMITS.blocks)) return problems;
+  if (!list('blocks', lesson.blocks, 1, lenient ? Infinity : LIMITS.blocks)) return problems;
 
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
   const ids = new Set();
   const diagrams = new Map(); // id -> { shapes: Set, labelled: Set }
   lesson.blocks.forEach((b, i) => {
-    if (!isTable(b)) return;
+    if (!isTable(b) || out.has(`${i}`)) return;
+    unit = { block: i };
     if (typeof b.id === 'string' && ID.test(b.id)) {
       if (ids.has(b.id)) bad(`blocks[${i}].id`, `"${b.id}" is used by another block`);
       ids.add(b.id);
@@ -150,6 +239,7 @@ export function checkLesson(lesson, { brief } = {}) {
       if (typeof b.id === 'string') diagrams.set(b.id, { shapes, labelled });
     }
   });
+  unit = {};
 
   // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
   const pointAt = (where, diagram, highlight) => {
@@ -263,11 +353,20 @@ export function checkLesson(lesson, { brief } = {}) {
     if (e) bad(where, `copies an exercise from source ${e.source} ("${e.text.slice(0, 60)}${e.text.length > 60 ? '…' : ''}"): change the situation, the numbers and the wording`);
   };
   const rigs = new Map(); // id -> { duration }
-  lesson.blocks.forEach((b) => {
-    if (isTable(b) && b.type === 'rig' && Array.isArray(b.keyframes) && isNum(b.keyframes.at(-1)?.t)) rigs.set(b.id, b.keyframes.at(-1).t);
+  lesson.blocks.forEach((b, i) => {
+    if (isTable(b) && b.type === 'rig' && !out.has(`${i}`) && Array.isArray(b.keyframes) && isNum(b.keyframes.at(-1)?.t)) rigs.set(b.id, b.keyframes.at(-1).t);
   });
+  // Checks a quiz question or practice problem, with what it finds put down to it.
+  const item = (i, k, check) => {
+    if (out.has(`${i}:${k}`)) return;
+    unit = { block: i, item: k };
+    check();
+    unit = { block: i };
+  };
 
   lesson.blocks.forEach((b, i) => {
+    if (out.has(`${i}`)) return;
+    unit = { block: i };
     const at = `blocks[${i}]`;
     if (!isTable(b)) return bad(at, 'must be an object');
     if (!oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
@@ -275,7 +374,7 @@ export function checkLesson(lesson, { brief } = {}) {
     if (CITED.includes(b.type) || (b.type === 'diagram' && b.sources !== undefined)) {
       if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
       else b.sources.forEach((id, k) => {
-        if (brief && !sourceIds.has(id)) bad(`${at}.sources[${k}]`, `${JSON.stringify(id)} is not a source in the research brief`);
+        if (brief && !sourceIds.has(id)) mismatch(`${at}.sources[${k}]`, `${JSON.stringify(id)} is not a source in the research brief`);
       });
     }
     if (typeof b.id !== 'string' || !ID.test(b.id)) bad(`${at}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
@@ -359,14 +458,14 @@ export function checkLesson(lesson, { brief } = {}) {
     }
 
     if (b.type === 'quiz' && list(`${at}.questions`, b.questions, 1, LIMITS.questions)) {
-      b.questions.forEach((q, k) => {
+      b.questions.forEach((q, k) => item(i, k, () => {
         question(`${at}.questions[${k}]`, q);
         novel(`${at}.questions[${k}].q`, q?.q);
-      });
+      }));
     }
 
     if (b.type === 'practice' && list(`${at}.problems`, b.problems, 1, LIMITS.problems)) {
-      b.problems.forEach((q, k) => {
+      b.problems.forEach((q, k) => item(i, k, () => {
         const where = `${at}.problems[${k}]`;
         if (!isTable(q)) return bad(where, 'must be an object');
         if (!oneOf(`${where}.kind`, q.kind, PROBLEM_KINDS)) return;
@@ -382,7 +481,7 @@ export function checkLesson(lesson, { brief } = {}) {
         }
         if (q.kind === 'text' && list(`${where}.accept`, q.accept, 1, LIMITS.accept)) q.accept.forEach((a, n) => text(`${where}.accept[${n}]`, a, LIMITS.short));
         if (q.kind === 'choice') options(where, q);
-      });
+      }));
     }
 
     if (b.type === 'algorithm') {
@@ -445,7 +544,7 @@ export function checkLesson(lesson, { brief } = {}) {
       if (brief && brief.kind !== 'skill') bad(at, 'compares footage of a physical skill: the research brief is not for a skill');
       if (list(`${at}.references`, b.references, 1, 10)) {
         b.references.forEach((r, k) => {
-          if (brief && !refIds.has(r)) bad(`${at}.references[${k}]`, `"${r}" is not a reference in the research brief${refIds.size ? ` (references: ${[...refIds].join(', ')})` : ''}`);
+          if (brief && !refIds.has(r)) mismatch(`${at}.references[${k}]`, `"${r}" is not a reference in the research brief${refIds.size ? ` (references: ${[...refIds].join(', ')})` : ''}`);
         });
       }
       if (b.checkpoints !== undefined && list(`${at}.checkpoints`, b.checkpoints, 1, LIMITS.checkpoints)) {
@@ -531,6 +630,7 @@ export function checkLesson(lesson, { brief } = {}) {
       }
     }
   });
+  unit = {};
 
   return problems;
 }

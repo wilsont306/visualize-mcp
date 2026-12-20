@@ -33,6 +33,8 @@ const HOST = 'https://host.test/';
 // A 1×1 PNG, to answer image requests with.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64');
 const FRAME = 'https://sandbox.test/lesson.html';
+// SHOTS=docs/screenshots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
+const SHOTS = process.env.SHOTS;
 
 // The host page: one sandboxed frame. What the frame posts goes to Node; Node's messages go in with postMessage.
 const HOST_PAGE = `<!doctype html><html><body style="margin:0">
@@ -50,7 +52,9 @@ before(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
   client = new Client({ name: 'learn-host-test', version: '0.0.0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
-  const r = await client.readResource({ uri: 'ui://learn/lesson.html' });
+  // The page at the address the tools name, as a host reads it.
+  const { tools } = await client.listTools();
+  const r = await client.readResource({ uri: tools.find((t) => t.name === 'teach')._meta.ui.resourceUri });
   resource = r.contents[0].text;
   csp = r.contents[0]._meta.ui.csp;
   for (const name of ['quicksort', 'balisong-y2k']) {
@@ -89,7 +93,7 @@ function cspHeader() {
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host.
 async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }) {
-  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, reducedMotion: 'reduce' });
+  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce' });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
@@ -146,7 +150,17 @@ const now = (frame) => frame.locator('.step[data-state="now"]');
 const primary = (frame) => now(frame).locator('[data-primary]');
 const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
 const press = (frame) => primary(frame).click();
-const opened = (frame) => until(() => frame.evaluate(() => document.getElementById('msg').hidden), Boolean, 'the lesson to open');
+const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
+// The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.
+async function shoot(tab, frame, name) {
+  if (!SHOTS) return;
+  // Clicks scroll the host to reach a button; the shot starts at the top of the frame.
+  await tab.evaluate(() => scrollTo(0, 0));
+  await frame.evaluate(() => scrollTo(0, 0));
+  const box = await tab.locator('#f').boundingBox();
+  const bottom = await frame.evaluate(() => Math.max(...[...document.querySelectorAll('#nb > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom)));
+  await tab.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true, clip: { ...box, height: Math.min(box.height, Math.ceil(bottom) + 24) } });
+}
 const at = (frame) => now(frame).getAttribute('id');
 
 test('the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host', { timeout: 60000 }, async () => {
@@ -251,13 +265,19 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(seen.links[0], cited.url);
     assert.equal(tab.context().pages().length, 1, 'no popup opened');
 
-    // A failed call, then a cancelled one, replace the lesson with a message and tell the host.
+    // A failed call, then a cancelled one, replace the lesson with a plain screen and tell the host. What the tool
+    // said is folded under Details: the model has it already.
+    const heading = () => frame.locator('#title').textContent();
     await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: 'Lesson refused. Fix these: x.' }] });
-    await until(() => msg(frame), (m) => /The tool call failed: Lesson refused/.test(m), 'the failure message');
+    await until(heading, (t) => t === 'The lesson isn’t ready', 'the failure screen');
+    assert.match(await msg(frame), /^Claude was told what went wrong/);
+    assert.equal(await frame.locator('#msg-detail').textContent(), 'Lesson refused. Fix these: x.');
+    assert.ok(await frame.locator('#msg-detail').isHidden(), 'folded');
     assert.equal(await frame.locator('#steps > .step').count(), 0);
     await until(() => seen.context, (c) => c.at(-1) === 'No lesson is shown.', 'the cleared context');
     await bridge.sendToolCancelled({ reason: 'stopped' });
-    await until(() => msg(frame), (m) => /cancelled \(stopped\)/.test(m), 'the cancelled message');
+    await until(heading, (t) => t === 'The lesson was stopped', 'the cancelled screen');
+    assert.equal(await frame.locator('#msg-detail').textContent(), 'Cancelled: stopped');
 
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
@@ -564,6 +584,118 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     const review = frame.locator('.step[data-state="now"]');
     for (let k = 0; k < 3 && !(await at(frame)).endsWith('-review'); k++) await frame.locator('#prev').click();
     assert.match(await review.locator('.was').textContent(), /You guessed this one right before/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// A host may keep an older copy of the page and show it a lesson written for a newer one. These tests give the page
+// such lessons directly, as that host would, past the server, which checks every lesson strictly.
+const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson } });
+const stepIds = (frame) => frame.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
+
+test('a lesson written for a newer page opens: fields the page does not know are ignored on the lesson, its blocks and its questions', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    Object.assign(lesson, { minutes: 12, voice: { tone: 'coach' } });
+    lesson.blocks[0].emphasis = 'key idea';
+    const quiz = lesson.blocks.find((b) => b.type === 'quiz');
+    Object.assign(quiz.questions[0], { difficulty: 2, media: { kind: 'gif', alt: 'The pivot moving to its place' } });
+    lesson.blocks.find((b) => b.type === 'practice').problems[0].steps = ['Count the comparisons on each pass.'];
+    await bridge.sendToolInput({ arguments: { research: results.quicksort.args.research, lesson } });
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    assert.deepEqual(await stepIds(frame), ['step-goal', ...lesson.blocks.map((b) => `step-${b.id}`), 'step-recap']);
+    assert.equal(await now(frame).locator('.goal-text').textContent(), lesson.goal);
+    // The question with new fields asks as before.
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    assert.equal(await at(frame), `step-${quiz.id}`);
+    assert.equal(await now(frame).locator('.opt').count(), quiz.questions[0].options.length);
+    assert.equal(await frame.locator('.left-out').count(), 0, 'nothing left out');
+    await shoot(tab, frame, 'lesson-newer-fields');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a block or a question the page cannot show is left out with a short note where it was, and the rest is shown', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    // Block types and a question kind this page does not know.
+    lesson.blocks.splice(2, 0, { type: 'video', id: 'clip', title: 'Watch a pro partition', url: 'https://example.com/partition.mp4', sources: [1] });
+    lesson.blocks.push({ type: 'poll', id: 'poll', q: 'How did that go?', sources: [1] });
+    const quiz = lesson.blocks.find((b) => b.type === 'quiz');
+    quiz.questions.unshift({ kind: 'match', q: 'Match each part to its job.', pairs: [['pivot', 'splits the list']] });
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    const shown = lesson.blocks.filter((b) => b.id !== 'clip' && b.id !== 'poll');
+    assert.deepEqual(await stepIds(frame), ['step-goal', ...shown.map((b) => `step-${b.id}`), 'step-recap']);
+
+    // The note sits where the video was: at the top of the step after it.
+    for (const b of shown.slice(0, 2)) {
+      await press(frame);
+      assert.equal(await at(frame), `step-${b.id}`);
+      assert.equal(await now(frame).locator('.left-out').count(), 0);
+    }
+    await press(frame);
+    assert.equal(await at(frame), `step-${shown[2].id}`);
+    assert.match(await now(frame).locator('.left-out').textContent(), /“Watch a pro partition” couldn’t be shown on this page/);
+    await shoot(tab, frame, 'lesson-left-out');
+
+    // The quiz asks the question it can show, and says one was left out.
+    await frame.locator('.chip').nth(shown.indexOf(quiz) + 1).click();
+    assert.equal(await at(frame), `step-${quiz.id}`);
+    assert.match(await now(frame).locator('.left-out').textContent(), /1 question here couldn’t be shown on this page/);
+    assert.equal(await now(frame).locator('.opt').count(), quiz.questions[1].options.length);
+
+    // The block left out after the last one is noted on the recap.
+    await frame.locator('.chip').last().click();
+    assert.equal(await at(frame), 'step-recap');
+    assert.match(await now(frame).locator('.left-out').textContent(), /^A part of the lesson couldn’t be shown on this page/);
+
+    // The model hears what was left out and why, so the tutor can teach it in the chat.
+    const told = await until(() => seen.context, (c) => c.some((t) => /"leftOut"/.test(t)), 'what was left out, in the context');
+    const last = told.findLast((t) => /"leftOut"/.test(t));
+    assert.match(last, /blocks\[2\]\.type: must be one of/);
+    assert.match(last, /blocks\[4\]\.questions\[0\]\.kind: must be one of/);
+    assert.match(last, /blocks\[6\]\.type: must be one of/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a lesson the page cannot show at all gets a plain screen that says what to do; what the page found goes to the model, folded away on the page', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const screen = () =>
+      frame.evaluate(() => ({
+        heading: document.getElementById('title').textContent,
+        shown: document.getElementById('title-block').innerText,
+        folded: document.getElementById('msg-more')?.open === false,
+        details: document.getElementById('msg-more')?.textContent ?? null,
+      }));
+    // Nothing in it this page can show.
+    const lesson = { topic: 'Quicksort', goal: 'Sort a list with quicksort.', blocks: [{ type: 'video', id: 'clip', url: 'https://example.com/partition.mp4', sources: [1] }, { type: 'hologram', id: 'model', sources: [1] }] };
+    await bridge.sendToolResult(withLesson(lesson));
+    const s = await until(screen, (x) => x.heading !== 'Lesson', 'a screen in place of the lesson');
+    assert.equal(s.heading, 'This lesson can’t be shown');
+    assert.match(s.shown, /Ask Claude to make the lesson again/);
+    assert.doesNotMatch(s.shown, /blocks\[|must be|does not take/, 'no validator text in view');
+    assert.equal(s.folded, true, 'the details are folded');
+    assert.match(s.details, /blocks\[0\]\.type: must be one of/);
+    await until(() => seen.context, (c) => /blocks\[0\]\.type: must be one of/.test(c.at(-1) ?? ''), 'what the page found, in the context');
+    await shoot(tab, frame, 'lesson-cannot-show');
+
+    // A result without the research the lesson was built from gets the same care.
+    await bridge.sendToolResult({ content: [{ type: 'text', text: 'Lesson' }], structuredContent: { lesson: results.quicksort.args.lesson } });
+    const n = await until(screen, (x) => x.heading !== s.heading, 'the next screen');
+    assert.equal(n.heading, 'No lesson to show');
+    assert.match(n.shown, /Ask Claude to make the lesson again/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

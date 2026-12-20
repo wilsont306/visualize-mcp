@@ -18,7 +18,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `worker/index.js`, `wrangler.toml`, `scripts/build-worker.js` | Cloudflare Workers deployment, with research in KV |
 | `src/store.js`, `src/kv-store.js` | Research storage: local temp dir, hosted memory or dir, Workers KV |
 | `src/research/brief.js` | Research plans, the brief's rules, and the copy check |
-| `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (shared by server and page) and the input schemas |
+| `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (strict on the server, lenient on the page: `readLesson`) and the input schemas |
 | `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
 | `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
 | `docs/lesson-format.md` | The research and lesson format |
@@ -31,9 +31,10 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 
 ```bash
 npm install
-npm test                 # 73 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
-npm run test:host        # 4: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
-npm run test:python      # 6: the code exercises run with real Python (downloads Pyodide once)
+npm test                 # 98 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
+npm run test:host        # 10: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
+SHOTS=docs/screenshots npm run test:host   # the same, saving screenshots of a few screens at 2x
+npm run test:python      # 8: the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
 ```
@@ -44,6 +45,7 @@ Gotchas found along the way:
 - Pyodide 314 only runs in **module** workers.
 - Playwright can intercept a worker's requests but not reliably answer them, and a page opened as `file://` can't load Pyodide into a worker. So `page-tests/python.js` serves the page and Pyodide from a local server, and sets `globalThis.__PYTHON_BASE__`, a test-only hook.
 - Inside a `bash -c` command, `pkill -f "wrangler dev"` matches its own shell.
+- The page's address carries a hash of the page: `ui://learn/lesson-<the first 12 hex digits of its SHA-256>.html`. Hosts may keep a copy of a page under its address, and Claude drew 0.4.0 lessons with a 0.3.0 page it had kept, which refused them. A changed page now gets a new address, so hosts fetch it; earlier addresses still answer with the current page, for old chats. The page also reads lessons leniently (`readLesson`), so an older page shows what it can of a newer lesson.
 
 ## Release state
 
