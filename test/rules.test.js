@@ -180,6 +180,11 @@ const AGAIN_CASES = [
   ['an "again" whose answer is not one of its options', (l) => (l.blocks[0].questions[0].again.answer = 2), /^blocks\[0\]\.questions\[0\]\.again\.answer: must be the index of the right option, 0 to 1$/],
   ['an "again" with no why for a wrong option', (l) => (l.blocks[0].questions[0].again.why = [null]), /^blocks\[0\]\.questions\[0\]\.again\.why: must have one entry per option/],
   ['an "again" that names its kind', (l) => (l.blocks[0].questions[0].again.kind = 'choice'), /^blocks\[0\]\.questions\[0\]\.again: has fields it does not take: kind \(it takes q, options, answer, why, because, hint\)$/],
+  ['a predict "again" with a reveal', (l) => {
+    const q = l.blocks[0].questions[0];
+    q.kind = 'predict';
+    q.again.reveal = { diagram: 'tree' };
+  }, /^blocks\[0\]\.questions\[0\]\.again: has fields it does not take: reveal \(it takes q, options, answer, why, because, hint\)$/],
   ['an "again" with no question', (l) => delete l.blocks[0].questions[0].again.q, /^blocks\[0\]\.questions\[0\]\.again\.q: must be some text$/],
   ['a number "again" with no number', (l) => (l.blocks[1].problems[0].again.answer = 'six'), /^blocks\[1\]\.problems\[0\]\.again\.answer: must be a number$/],
   ['an "again" with no worked solution', (l) => delete l.blocks[1].problems[0].again.solution, /^blocks\[1\]\.problems\[0\]\.again\.solution: must be a list/],

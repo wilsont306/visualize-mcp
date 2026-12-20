@@ -332,9 +332,9 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     });
   };
 
-  // A question's or problem's "again": the same kind on a new case, in its fields without kind, which the review asks
-  // in place of the one the student missed. check checks it as it checks the question or problem. What it finds is
-  // marked, so the page drops the "again" and keeps the question or problem.
+  // A question's or problem's "again": the same kind on a new case, in its fields without kind (and a predict's without
+  // reveal), which the review asks in place of the one the student missed. check checks it as it checks the question or
+  // problem. What it finds is marked, so the page drops the "again" and keeps the question or problem.
   const again = (where, v, fields, check) => {
     if (v === undefined) return;
     const was = unit;

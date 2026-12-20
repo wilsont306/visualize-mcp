@@ -183,7 +183,7 @@ Make a lesson someone can learn from now:
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
 - Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
 - Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
-- Add "again" to a question or problem where you can: the same idea on a new case, which the review asks in place of the one they missed.
+- Add "again" to choice and predict questions and number and text problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
 
 Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
