@@ -256,7 +256,8 @@ export function start({ font }) {
 
   // ---- A step's cell ---------------------------------------------------------------------------------------------
   // The parts every cell has: a header (what to do, where you are, Ask), the block's body, the output band where every
-  // check answers in the same shape, and the actions row with one primary. c is what a block works its cell with.
+  // check answers in the same shape (straight under the body, so the reason sits right under the options), the foot
+  // with the block's sources, and the actions row with one primary. c is what a block works its cell with.
 
   function makeCell(step) {
     const kind = el('span', { className: `kind${step.acts ? ' try' : ''}`, id: `${step.id}-kind`, tabIndex: -1 });
@@ -267,6 +268,7 @@ export function start({ font }) {
     const ask = el('button', { type: 'button', className: 'ask', ariaLabel: 'Ask the tutor about this step' }, icon('ask'), 'Ask');
     const body = el('div', { className: 'body' });
     const band = el('div', { className: 'band', role: 'status', hidden: true });
+    const foot = el('div', { className: 'foot' });
     const sec = el('span', { className: 'sec' });
     const why = el('span', { className: 'why-off' });
     const label = el('span', { className: 'go-label' }, 'Continue');
@@ -282,7 +284,7 @@ export function start({ font }) {
     const sureBox = el('span', { className: 'sure', role: 'group', ariaLabel: 'Check: how sure are you?', hidden: true }, el('span', { className: 'sure-q' }, 'How sure?'), ...sureBtns);
     let onSure = null;
     const acts = el('div', { className: 'acts' }, sec, why, sureBox, go);
-    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, acts);
+    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, foot, acts);
 
     let onGo = NEXT;
     let off = '';
@@ -290,6 +292,7 @@ export function start({ font }) {
       step,
       body,
       band,
+      foot,
       // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
       primary(text, fn = NEXT, offText = '') {
         if (onSure) {
@@ -321,6 +324,16 @@ export function start({ font }) {
           else b.removeAttribute('aria-disabled');
         }
         why.textContent = off;
+        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay.
+        if (onSure) sureBox.hidden = Boolean(off);
+      },
+      // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
+      // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
+      refocus() {
+        const a = document.activeElement;
+        const kept = a && a !== document.body && !a.disabled && a.getAttribute('aria-disabled') !== 'true' && a.getClientRects().length > 0;
+        const main = onSure ? sureBtns[1] : go;
+        if (!kept && main.getClientRects().length) main.focus({ preventScroll: true });
       },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
@@ -820,6 +833,10 @@ export function start({ font }) {
     // Any question can be skipped: it comes back in the review.
     const skipBtn = btn('Skip', 'quiet');
     const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), " You'll get this one again at the end.") : null);
+    // Why the right answer is right (the question's because), first wherever the answer is confirmed or shown: the
+    // reason is what the student keeps. Not after a first miss, where it would give the answer away.
+    const whyRight = (r) => (r?.because ? el('p', {}, el('b', {}, 'Why: '), rich(r.because)) : null);
+    const workedSteps = () => el('ol', {}, ...solution.map((line) => el('li', {}, rich(line))));
     const gate = () => c.gate(v.ready() ? '' : v.needs);
     v.onChange = () => !over && gate();
     // How sure, on the first check of a question (not practice, which has its own hints): a lucky guess comes back
@@ -850,6 +867,7 @@ export function start({ font }) {
       v.lock();
       secondaries();
       done(state, last);
+      c.refocus();
     }
     function check() {
       const r = v.grade();
@@ -860,22 +878,24 @@ export function start({ font }) {
       v.mark(r);
       if (r.right) {
         if (r.sure === 'guess') return explain(r);
-        c.tell('right', 'Correct', r.why, ...v.extras(true));
+        // Practice: the worked solution, folded, to compare the way there.
+        c.tell('right', 'Correct', whyRight(r), r.why, ...v.extras(true), practice && solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), workedSteps()) : null);
         return finish('right');
       }
       if (r.sure === 'sure') {
-        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', 'Being sure makes this a good one to fix now: it will stick.', laterNote());
+        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', laterNote());
         c.primary('Try again', () => {
           v.reset();
           c.clear();
           askAgain();
           v.focus();
         });
-        return secondaries();
+        secondaries();
+        return c.refocus();
       }
       if (!practice && tries >= 2) {
         v.reveal();
-        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
+        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, whyRight(r), ...v.extras(false));
         return finish('miss');
       }
       c.tell('wrong', 'Not quite', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
@@ -892,6 +912,7 @@ export function start({ font }) {
         });
       }
       secondaries();
+      c.refocus();
     }
     hintBtn?.addEventListener('click', () => {
       hinted = true;
@@ -899,9 +920,10 @@ export function start({ font }) {
       if (text) c.tell('hint', 'Hint', text);
       secondaries();
       onHint();
+      c.refocus();
     });
     solBtn?.addEventListener('click', () => {
-      c.tell('hint', 'Worked solution', el('ol', {}, ...solution.map((line) => el('li', {}, rich(line)))), last ? `The answer is ${last.truth}.` : null);
+      c.tell('hint', 'Worked solution', workedSteps(), last ? `The answer is ${last.truth}.` : null);
       if (!tries) first({ right: false, said: null, truth: null });
       finish('shown');
     });
@@ -911,7 +933,7 @@ export function start({ font }) {
     });
     showBtn.addEventListener('click', () => {
       v.reveal();
-      c.tell('right', 'The answer', `${last?.truth ?? ''}`, ...v.extras(false));
+      c.tell('right', 'The answer', `${last?.truth ?? ''}`, whyRight(last), ...v.extras(false));
       finish('miss');
     });
     // Correct but not sure: a question mark, and the student says why it is right before moving on (explaining it is
@@ -934,7 +956,7 @@ export function start({ font }) {
         c.secondary(ask);
       }, off());
       skipWhy.addEventListener('click', () => {
-        c.tell('unsure', 'Correct, but you weren’t sure', r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
+        c.tell('unsure', 'Correct, but you weren’t sure', whyRight(r), r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
       });
       c.secondary(skipWhy);
@@ -1066,7 +1088,7 @@ export function start({ font }) {
   }
   const sourceLink = (s, text = s.title) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
-  // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
+  // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on.
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
   // What a block's line is called: its title, else its kind's, else the start of its text.
@@ -1095,7 +1117,7 @@ export function start({ font }) {
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
       BLOCKS[b.type](b, c);
-      if (b.sources) c.body.append(cites(b.sources));
+      if (b.sources) c.foot.append(cites(b.sources));
     };
     return step;
   }
