@@ -360,6 +360,7 @@ export function start({ font }) {
       // The first check, as Guess / Think so / Sure; fn gets which.
       confident(fn, offText = '') {
         onSure = fn;
+        sureBox.hidden = false;
         go.hidden = true;
         delete go.dataset.primary;
         sureBtns[1].dataset.primary = '';
@@ -376,8 +377,8 @@ export function start({ font }) {
           else b.removeAttribute('aria-disabled');
         }
         why.textContent = off;
-        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay. When it
-        // shows, it comes into view.
+        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay. When an
+        // answer brings it, it comes into view.
         if (onSure) {
           const shows = sureBox.hidden && !off;
           sureBox.hidden = Boolean(off);
@@ -1079,13 +1080,10 @@ export function start({ font }) {
     };
     const askAgain = () => {
       if (asksSure && tries === 0) {
-        c.confident(
-          (level) => {
-            sure = level;
-            check();
-          },
-          v.ready() ? '' : v.needs,
-        );
+        c.confident((level) => {
+          sure = level;
+          check();
+        });
       } else c.primary('Check', check);
       gate();
       secondaries();
@@ -2252,13 +2250,16 @@ export function start({ font }) {
     return cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight;
   }
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
-  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar.
+  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
+  // not shown (a row of actions with nothing in it) is left out.
   function showPart(first, last = first) {
+    const shown = [last, first].filter((part) => part.getClientRects().length);
+    if (!shown.includes(first)) return;
     const bar = $('bar');
     const under = (bar.hidden ? 0 : parseFloat(getComputedStyle(bar).top) + bar.offsetHeight) + 8;
     const view = viewHeight();
     const top = first.getBoundingClientRect().top;
-    const bottom = [last, first].map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
+    const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
     const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
     if (by) scrollBy(0, by);
   }
