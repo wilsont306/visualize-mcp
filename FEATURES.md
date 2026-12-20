@@ -88,12 +88,15 @@ largest first, with the comparisons side by side (17 against 28 in the quicksort
 
 ## skill
 
-How-to steps have one forward button, and the 3D move plays each step's moment beside it. Try it counts how many tries
-worked against a target, goes over the step that went wrong, and shows in the recap. The footage step starts with what
-to look for.
+How-to steps have one forward button, and the 3D move plays each step's moment beside it, with the step's parts lit
+and a key that names them. On a phone the model stays in view while the steps scroll under it. Try it counts how many
+tries worked against a target, goes over the step that went wrong, and shows in the recap. The 3D card opens with its
+caption and Play. The footage step starts with what to look for, and on a phone says Load my clip can film the try.
 
 - Driver: `page-tests/host-skill.js`, "Try it: the student counts how many tries worked"
-- Screenshots: `skill.png`, `skill-steps.png`, `skill-footage.png`
+- Also: `page-tests/host-walk-skill.js`, "on a phone the model stays in view"
+- Screenshots: `skill.png`, `skill-steps.png`, `skill-footage.png`, `walk-skill.png` (a phone, mid-steps),
+  `walk-skill-rig.png`, `walk-skill-steps.png`, `walk-skill-glass.png`
 
 ## tutor
 
