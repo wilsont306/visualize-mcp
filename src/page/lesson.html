@@ -494,33 +494,39 @@ figure { margin: 0; }
 .card-face .back { font-size: 18px; color: var(--accent); margin: 0 auto; }
 .card-face .doodle { max-width: 420px; }
 
-/* Code: always in a typewriter face, never the hand. */
-.code-edit, .code-show, .code-out { font: 15px/1.7 var(--font-mono); }
+/* Code: always in a typewriter face, never the hand. Its size follows the Text setting. On a phone the code is
+ * smaller but a row keeps its height, so the line numbers stay level with the lines. */
+:root { --code-size: calc(15px * var(--k)); --code-row: calc(15px * 1.7 * var(--k)); }
+.code-edit, .code-show, .code-out { font: var(--code-size)/var(--code-row) var(--font-mono); }
 /* The code itself sits on a dark surface in every style and mode, as in most coding products. */
 :root { --code-bg: #14171E; --code-ink: #E7EAF0; --code-dim: #9AA3B2; --code-line: #2C3240; --code-edge: #5B6B8C; --code-note: #8AB4FF; --code-err: #FFB4B4; --code-err-bg: #4A2020; --code-differs: #F0B95C; }
 .code-edit { display: block; width: 100%; min-height: 0; padding: 10px 14px; background: var(--code-bg); color: var(--code-ink); caret-color: var(--code-ink); border: 1px solid var(--code-line); border-radius: 8px;
   white-space: pre; overflow-x: auto; tab-size: 4; resize: vertical; }
 .code-edit:not([readonly]) { background: var(--code-bg); border: 1.5px solid var(--code-edge); color: var(--code-ink); }
-.code-guess { font: 16px/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
+.code-guess { font: calc(16px * var(--k))/1.5 var(--font-mono); color: var(--accent); min-height: 46px; }
 .code-out, .code-show { white-space: pre-wrap; padding: 8px 12px; margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); border-left: 3px solid var(--code-edge); border-radius: 0 6px 6px 0; }
 .code-out::before { content: 'Output'; display: block; font: 600 var(--t-xs) var(--font-ui); color: var(--code-dim); letter-spacing: .04em; }
 .code-out.has-error { border-left-color: var(--code-err); }
 /* Code with its line numbers: one bordered box, so the numbers line up with the rows. Tap a number to read about it. */
-.code-wrap { display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.code-wrap { position: relative; display: flex; align-items: stretch; border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
 .code-wrap.edit { border: 1.5px solid var(--code-edge); background: var(--code-bg); }
 .code-wrap .code-edit, .code-wrap .code-alt { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; margin: 0; }
 .code-wrap .code-edit:focus-visible, .code-wrap .code-alt:focus-visible { outline: none; }
 .code-wrap:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. */
+.code-wrap.more::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 40px; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--code-bg) 85%); }
 /* While the editor has focus, how to leave it (Tab indents there) and run it. Its line is kept while hidden, so nothing
  * below moves when focus leaves for a button. Read-only code lets Tab through, and touch screens have no Tab key. */
 .code-keys { margin: 4px 0 0; font-size: var(--t-xs); color: var(--ink-3); visibility: hidden; }
-.code-wrap:has(.code-edit:focus) + .code-keys { visibility: visible; }
-.code-wrap:has(.code-edit[readonly]) + .code-keys { display: none; }
+.code-wrap:has(.code-edit:focus) ~ .code-keys { visibility: visible; }
+.code-wrap:has(.code-edit[readonly]) ~ .code-keys { display: none; }
 @media (pointer: coarse) { .code-keys { display: none; } }
-.code-alt { font: 15px/1.7 var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+.code-alt { font: var(--code-size)/var(--code-row) var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
+@media (max-width: 420px) { .code-edit, .code-alt { font-size: calc(13px * var(--k)); padding-inline: 10px; } }
 .code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--code-line); overflow: hidden; }
-.code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: calc(15px * 1.7); min-width: 34px; padding: 0 8px 0 6px;
-  font: 12.5px/calc(15px * 1.7) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
+.code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: var(--code-row); min-width: 34px; padding: 0 8px 0 6px;
+  font: calc(12.5px * var(--k))/var(--code-row) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }
 .code-gutter .ln:hover { background: rgba(138, 180, 255, 0.16); color: var(--code-note); }
 .code-gutter .ln:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .code-gutter .ln.noted { color: var(--code-note); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 3px; }

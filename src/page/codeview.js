@@ -64,6 +64,21 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
   return ta;
 }
 
+// Code wider than its box: a fade at the right edge while more is out of sight (on the wrap, since a textarea can't
+// hold one), and a note under it. Checked when the box changes size (it first shows, a tab opens, the frame or the text
+// size changes), when the code changes and when it scrolls.
+function moreCue(box, wrap, note) {
+  const check = () => {
+    const wide = box.scrollWidth > box.clientWidth + 1;
+    note.hidden = !wide;
+    wrap.classList.toggle('more', wide && box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+  };
+  box.addEventListener('scroll', check);
+  box.addEventListener('input', check);
+  new ResizeObserver(check).observe(box);
+}
+const moreNote = () => el('p', { className: 'small-note code-more', hidden: true }, 'Swipe the code sideways to see the rest.');
+
 // Python's error in plain words: the line it happened on (the last line of the student's own code in the traceback)
 // and what it means, for the errors beginners meet most. text is null for one this does not know.
 const PLAIN = [
@@ -217,7 +232,9 @@ export function codeBlock(b, ctx) {
 
   // The same program in other languages, in tabs: shown to compare, with the lines that look alike but behave
   // differently marked. Only the Python runs.
-  const panels = [el('div', { className: 'lang-panel' }, wrap, keys)];
+  const more = moreNote();
+  moreCue(ed, wrap, more);
+  const panels = [el('div', { className: 'lang-panel' }, wrap, more, keys)];
   for (const a of b.also ?? []) {
     const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
     const lines = a.code.split('\n');
@@ -232,7 +249,10 @@ export function codeBlock(b, ctx) {
     pre.setAttribute('aria-label', `${a.language} code, ${lines.length} lines`);
     pre.tabIndex = 0;
     pre.addEventListener('scroll', () => (g.node.scrollTop = pre.scrollTop));
-    panels.push(el('div', { className: 'lang-panel', hidden: true }, el('div', { className: 'code-wrap' }, g.node, pre), el('p', { className: 'alt-note' }, `The same program in ${a.language}, to compare. Only the Python runs here.`)));
+    const box = el('div', { className: 'code-wrap' }, g.node, pre);
+    const altMore = moreNote();
+    moreCue(pre, box, altMore);
+    panels.push(el('div', { className: 'lang-panel', hidden: true }, box, altMore, el('p', { className: 'alt-note' }, `The same program in ${a.language}, to compare. Only the Python runs here.`)));
   }
   if (panels.length > 1) {
     const names = ['Python', ...b.also.map((a) => a.language)];
