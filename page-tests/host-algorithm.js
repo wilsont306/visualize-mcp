@@ -242,7 +242,10 @@ test('with Predict on, each partition after the first asks where its pivot lands
     const run = trace('quick', lessonInput());
     const more = card(frame).locator('details.algo-more');
     await more.locator('summary').click();
-    await more.getByRole('checkbox', { name: /^Predict/ }).check();
+    const predict = more.getByRole('checkbox', { name: /^Predict/ });
+    await predict.press('Enter');
+    assert.equal(await at(frame), 'step-run', 'Enter on Predict stays on the step');
+    assert.ok(await predict.isChecked(), 'Enter switches Predict on');
     const asked = [];
     for (let k = 0; k < run.steps.length; k++) {
       await next(frame).click();

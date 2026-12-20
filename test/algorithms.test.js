@@ -151,6 +151,14 @@ test('with Predict on, each round after the first asks one question about its re
   }
 });
 
+test('the reasons agree in number: one number shifts, two numbers shift', () => {
+  const one = trace('insertion', [10, 30, 20]).asks[0];
+  assert.equal(one.why, '1 number before it is bigger and shifts right, so 20 goes to position 1.');
+  const two = trace('insertion', [20, 30, 10]).asks[0];
+  assert.equal(two.why, '2 numbers before it are bigger and shift right, so 10 goes to position 0.');
+  assert.equal(trace('quick', [9, 1, 8, 2, 5]).asks[0].why, '1 number here is smaller than 2, so it lands at position 1.');
+});
+
 test('the quicksort example asks where each pivot lands, from the second partition on', () => {
   const t = trace('quick', QUICK);
   const pivots = t.steps.filter((s) => s.op === 'pivot').length;

@@ -133,7 +133,7 @@ export function trace(name, input) {
       tag = null;
       if (i > 1) {
         const bigger = a.slice(0, i).filter((v) => v > key).length;
-        const why = bigger ? `${numbers(bigger)} before it ${bigger === 1 ? 'is' : 'are'} bigger and shift right, so ${key} goes to position ${i - bigger}.` : `No number before it is bigger, so ${key} stays at position ${i}.`;
+        const why = bigger ? `${numbers(bigger)} before it ${bigger === 1 ? 'is bigger and shifts' : 'are bigger and shift'} right, so ${key} goes to position ${i - bigger}.` : `No number before it is bigger, so ${key} stays at position ${i}.`;
         ask(`Where will the key ${key} go?`, positions(0, i), i - bigger, why);
       }
       let j = i - 1;
@@ -337,7 +337,8 @@ const ROUND_WHY = {
   quick: (input) => {
     const pivot = input.at(-1);
     const smaller = input.filter((v) => v < pivot).length;
-    return `${smaller ? `${numbers(smaller)} ${smaller === 1 ? 'is' : 'are'}` : 'No number is'} smaller than ${pivot}: ${smaller === 1 ? 'it ends' : smaller ? 'they end' : 'nothing ends'} up before it, and ${pivot} lands at position ${smaller}.`;
+    if (!smaller) return `No number is smaller than ${pivot}, so ${pivot} lands at position 0.`;
+    return `${numbers(smaller)} smaller than ${pivot} ${smaller === 1 ? 'goes' : 'go'} before it, so ${pivot} lands at position ${smaller}.`;
   },
   heap: () => 'Now every parent is at least as big as its children, so the biggest is on top.',
 };

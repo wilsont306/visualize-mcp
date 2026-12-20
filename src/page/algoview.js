@@ -121,6 +121,12 @@ export function algorithmBlock(b, ctx) {
   const fresh = button('New array');
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['700', 'Slow'], ['300', 'Normal'], ['90', 'Fast']].map(([v, t]) => el('option', { value: v, selected: v === '300' }, t)));
   const predictBox = el('input', { type: 'checkbox' });
+  // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step.
+  predictBox.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    predictBox.click();
+  });
   const practice = el('section', { className: 'algo-practice', hidden: true, ariaLabel: 'Try one yourself' });
 
   function draw() {
@@ -199,7 +205,7 @@ export function algorithmBlock(b, ctx) {
       });
       return pick;
     });
-    ask.replaceChildren(el('p', {}, x.q), el('div', { className: 'actions' }, ...options));
+    ask.replaceChildren(el('p', {}, x.q), el('div', { className: 'actions', role: 'group', ariaLabel: x.q }, ...options));
     chrome.scan(ask);
     say(x.q);
   }
