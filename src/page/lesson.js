@@ -820,6 +820,10 @@ export function start({ font }) {
     // Any question can be skipped: it comes back in the review.
     const skipBtn = btn('Skip', 'quiet');
     const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), " You'll get this one again at the end.") : null);
+    // Why the right answer is right (the question's because), first wherever the answer is confirmed or shown: the
+    // reason is what the student keeps. Not after a first miss, where it would give the answer away.
+    const whyRight = (r) => (r?.because ? el('p', {}, el('b', {}, 'Why: '), rich(r.because)) : null);
+    const workedSteps = () => el('ol', {}, ...solution.map((line) => el('li', {}, rich(line))));
     const gate = () => c.gate(v.ready() ? '' : v.needs);
     v.onChange = () => !over && gate();
     // How sure, on the first check of a question (not practice, which has its own hints): a lucky guess comes back
@@ -860,11 +864,12 @@ export function start({ font }) {
       v.mark(r);
       if (r.right) {
         if (r.sure === 'guess') return explain(r);
-        c.tell('right', 'Correct', r.why, ...v.extras(true));
+        // Practice: the worked solution, folded, to compare the way there.
+        c.tell('right', 'Correct', whyRight(r), r.why, ...v.extras(true), practice && solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), workedSteps()) : null);
         return finish('right');
       }
       if (r.sure === 'sure') {
-        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', 'Being sure makes this a good one to fix now: it will stick.', laterNote());
+        c.tell('wrong', 'Not quite, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', laterNote());
         c.primary('Try again', () => {
           v.reset();
           c.clear();
@@ -875,7 +880,7 @@ export function start({ font }) {
       }
       if (!practice && tries >= 2) {
         v.reveal();
-        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
+        c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, whyRight(r), ...v.extras(false));
         return finish('miss');
       }
       c.tell('wrong', 'Not quite', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
@@ -901,7 +906,7 @@ export function start({ font }) {
       onHint();
     });
     solBtn?.addEventListener('click', () => {
-      c.tell('hint', 'Worked solution', el('ol', {}, ...solution.map((line) => el('li', {}, rich(line)))), last ? `The answer is ${last.truth}.` : null);
+      c.tell('hint', 'Worked solution', workedSteps(), last ? `The answer is ${last.truth}.` : null);
       if (!tries) first({ right: false, said: null, truth: null });
       finish('shown');
     });
@@ -911,7 +916,7 @@ export function start({ font }) {
     });
     showBtn.addEventListener('click', () => {
       v.reveal();
-      c.tell('right', 'The answer', `${last?.truth ?? ''}`, ...v.extras(false));
+      c.tell('right', 'The answer', `${last?.truth ?? ''}`, whyRight(last), ...v.extras(false));
       finish('miss');
     });
     // Correct but not sure: a question mark, and the student says why it is right before moving on (explaining it is
@@ -934,7 +939,7 @@ export function start({ font }) {
         c.secondary(ask);
       }, off());
       skipWhy.addEventListener('click', () => {
-        c.tell('unsure', 'Correct, but you weren’t sure', r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
+        c.tell('unsure', 'Correct, but you weren’t sure', whyRight(r), r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
       });
       c.secondary(skipWhy);
