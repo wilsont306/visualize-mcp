@@ -84,6 +84,7 @@ test('the opening card offers full screen where the host does; once started, the
     const top = frame.locator('#full-top');
     assert.ok(await top.isVisible(), 'a full screen button on the opening card');
     assert.equal(await top.getAttribute('aria-label'), 'Full screen');
+    await shoot(tab, frame, 'fit-opening');
     await top.click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
