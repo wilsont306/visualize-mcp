@@ -144,7 +144,8 @@ src/page.js              builds the one-file page: three.js, the MCP Apps bundle
 src/page/                lesson.html, lesson.js (blocks and the step player), doodle.js (2D), rigview.js (3D), algoview.js,
                          codeview.js and python.js (Python in the page), footage.js, tracker.js
 test/                    engines, the rules, and the server end to end over stdio and HTTP
-page-tests/host.js       the lesson inside a stand-in MCP Apps host, in Chromium
+page-tests/host*.js      the lesson inside a stand-in MCP Apps host, in Chromium (harness.js is the host;
+                         host.js covers the main paths, host-<feature>.js one feature each)
 page-tests/worker.js     the Worker in Cloudflare's runtime (wrangler dev), over HTTP: npm run test:worker
 page-tests/python.js     the Python example's code exercises run with real Python in Chromium: npm run test:python
 ```

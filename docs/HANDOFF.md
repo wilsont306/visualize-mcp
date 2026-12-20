@@ -32,7 +32,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 ```bash
 npm install
 npm test                 # 98 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
-npm run test:host        # 10: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
+npm run test:host        # page-tests/host*.js: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
 SHOTS=docs/screenshots npm run test:host   # the same, saving screenshots of a few screens at 2x
 npm run test:python      # 8: the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
