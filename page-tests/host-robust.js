@@ -64,6 +64,8 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     assert.match(seen.messages[0], /fruits = \['fig', 'kiwi', 'lime'\]\nfruits\.append\('pear'\)\nprint\(len\(fruits\), fruits\[-1\]\)/);
     assert.match(seen.messages[0], /My guess[^\n]*\n```\n4 pear\n```/);
     await until(() => down.locator('[role="status"]').textContent(), (t) => /Sent to the chat/.test(t), 'the sent note');
+    await tab.mouse.move(0, 0);
+    await shoot(tab, frame, 'robust-python-failed');
 
     // Try again builds a new runner: it tries a worker again (this host has none, so the old runner had moved to the
     // page), and asks the CDN again.
@@ -83,7 +85,6 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await until(() => cdn.length, (n) => n > asked, 'Python asked for again');
     await down.waitFor({ state: 'visible' });
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'still off while Python is not loaded');
-    await shoot(tab, frame, 'robust-python-failed');
     assert.deepEqual(unexpected(seen), []);
   } finally {
     await tab.close();
