@@ -522,7 +522,7 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
     await bridge.sendToolResult(withLesson(lesson));
     const s = await until(screen, (x) => x.heading !== 'Lesson', 'a screen in place of the lesson');
     assert.equal(s.heading, 'This lesson can’t be shown');
-    assert.match(s.shown, /Ask Claude to make the lesson again/);
+    assert.match(s.shown, /Ask Claude to make it again/);
     assert.doesNotMatch(s.shown, /blocks\[|must be|does not take/, 'no validator text in view');
     assert.equal(s.folded, true, 'the details are folded');
     assert.match(s.details, /blocks\[0\]\.type: must be one of/);
@@ -533,7 +533,7 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
     await bridge.sendToolResult({ content: [{ type: 'text', text: 'Lesson' }], structuredContent: { lesson: results.quicksort.args.lesson } });
     const n = await until(screen, (x) => x.heading !== s.heading, 'the next screen');
     assert.equal(n.heading, 'No lesson to show');
-    assert.match(n.shown, /Ask Claude to make the lesson again/);
+    assert.match(n.shown, /Ask Claude to make it again/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

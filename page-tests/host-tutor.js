@@ -2,10 +2,10 @@
 //
 // Help from the tutor in one press, and a page that says honestly what happened to a message: Ask sends a full request
 // for the step to the chat, with no JSON in it (where the student is goes to the model's context instead); a message the
-// chat may not have taken is offered to copy.
+// chat may not have taken is offered to copy; and a lesson that can't be shown has a one-press retry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, press, opened, shoot, at } from './harness.js';
+import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at } from './harness.js';
 
 useHost();
 
@@ -218,6 +218,62 @@ test('in a host that takes no messages, Ask shows the request to copy, and nothi
     assert.equal(await note(frame), 'Copy this into the chat to send it.');
     assertRequest(await frame.locator('#copy-text').inputValue(), 'the text to copy');
     assert.deepEqual(seen.messages, []);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a lesson that can’t be shown offers a one-press retry; a failed call does not; a result with nothing in it shows no details', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const heading = () => frame.locator('#title').textContent();
+    const retry = frame.getByRole('button', { name: 'Ask Claude to make it again' });
+    const base = results.quicksort.result;
+
+    // Unreadable: the request and the first thing the page found.
+    const lesson = { topic: 'Quicksort', goal: 'Sort a list with quicksort.', blocks: [{ type: 'video', id: 'clip', url: 'https://example.com/a.mp4', sources: [1] }] };
+    await bridge.sendToolResult({ ...base, structuredContent: { ...base.structuredContent, lesson } });
+    await until(heading, (t) => t === 'This lesson can’t be shown', 'the unreadable screen');
+    await retry.click();
+    await until(() => seen.messages, (m) => m.length === 1, 'the retry message');
+    const [first] = seen.messages;
+    assert.match(first, /^Can you make the lesson again\?/);
+    assert.match(first, /blocks\[0\]\.type: must be one of/);
+    assert.equal(first.split('\n').filter(Boolean).length, 2, 'the request and one line of details');
+    await until(() => note(frame), (t) => t === CHECK, 'the note under the button');
+    await shoot(tab, frame, 'tutor-retry');
+    await retry.click();
+    await until(() => seen.messages, (m) => m.length === 2, 'the button stays usable');
+
+    // Missing: the lesson without its research.
+    await bridge.sendToolResult({ content: [{ type: 'text', text: 'Lesson' }], structuredContent: { lesson: results.quicksort.args.lesson } });
+    await until(heading, (t) => t === 'No lesson to show', 'the missing screen');
+    assert.equal(await frame.locator('#tutor').isHidden(), true, 'the last screen’s note is gone');
+    await retry.click();
+    await until(() => seen.messages, (m) => m.length === 3, 'the missing retry');
+    assert.match(seen.messages[2], /^Can you make the lesson again\?[^\n]*\n+The result did not have/);
+
+    // A result that is neither a lesson nor an error: "missing", with no details (its text is for the model).
+    await bridge.sendToolResult({ content: [{ type: 'text', text: 'Lesson: Quicksort\nFile: /tmp/lesson.html' }] });
+    await until(() => frame.locator('#msg-detail').textContent(), (t) => t === '', 'the details cleared');
+    assert.equal(await heading(), 'No lesson to show');
+    assert.ok(await frame.locator('#msg-more').isHidden(), 'no Details');
+    assert.doesNotMatch(await frame.locator('#title-block').innerText(), /File:|\/tmp\//);
+    await retry.click();
+    await until(() => seen.messages, (m) => m.length === 4, 'the retry with nothing found');
+    assert.equal(seen.messages[3].split('\n').filter(Boolean).length, 1, 'the request alone');
+
+    // Cancelled: a retry too.
+    await bridge.sendToolCancelled({ reason: 'user action' });
+    await until(heading, (t) => t === 'The lesson was stopped', 'the cancelled screen');
+    assert.ok(await retry.isVisible());
+
+    // Failed: Claude has the error and usually tries again, so no button, and the words are as before.
+    await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: 'Lesson refused. Fix these: x.' }] });
+    await until(heading, (t) => t === 'The lesson isn’t ready', 'the failed screen');
+    assert.equal(await msg(frame), 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.');
+    assert.equal(await retry.count(), 0, 'no retry on a failed call');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -207,6 +207,8 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .meta { font-size: var(--t-sm); color: var(--ink-3); margin: 0; max-width: var(--measure); }
 .meta .level { text-transform: capitalize; }
 .msg { margin: 16px 0; font-size: var(--t-body); max-width: var(--measure); }
+/* On a screen in place of a lesson, the button that asks Claude to make it again. */
+.msg-acts { margin: 0 0 16px; }
 /* In place of a lesson the page cannot show: what went wrong, folded under the plain words above it. */
 .msg-more { margin: -8px 0 16px; font-size: var(--t-sm); color: var(--ink-3); max-width: var(--measure); }
 .msg-more > summary { cursor: pointer; width: fit-content; padding: 8px 0; color: var(--ink-2); }
@@ -629,6 +631,7 @@ progress { width: 100%; margin-top: 8px; }
 .tutor-note:empty { display: none; }
 #copy { margin-top: 6px; }
 #copy-text { min-height: 0; color: var(--ink-2); }
+.msg-acts + .tutor { margin-top: -6px; }
 
 /* ---- Narrow: the trail folds -------------------------------------------------------------------------------------- */
 @media (max-width: 879px) {
@@ -876,6 +879,7 @@ progress { width: 100%; margin-top: 8px; }
     <div class="main">
       <h1 class="title"><span id="title">Lesson</span></h1>
       <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
+      <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
       <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
   </div>
@@ -943,8 +947,8 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row next" id="next" hidden><div class="mg"><span class="num" id="next-num"></span></div><p class="ghost" id="next-text"></p></div>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
-  <!-- What happened to a message for the tutor, put under the card's header (or the button) it came from, and the text
-       to copy when the page can't post it or can't be sure it reached the chat. -->
+  <!-- What happened to a message for the tutor, put under the card's header (or the screen's button) it came from, and
+       the text to copy when the page can't post it or can't be sure it reached the chat. -->
   <div class="tutor" id="tutor" hidden>
     <p class="tutor-note" id="tutor-note"></p>
     <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>

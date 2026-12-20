@@ -1555,7 +1555,7 @@ export function start({ font }) {
   function clear() {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
-    $('tutor').hidden = true;
+    $('tutor').hidden = $('retry-row').hidden = true;
     $('steps').replaceChildren();
     media = {};
     rigs.clear();
@@ -1581,25 +1581,31 @@ export function start({ font }) {
     $('settings-btn').setAttribute('aria-expanded', 'false');
   }
 
-  // What shows in place of a lesson: a short heading and what to do. What went wrong, as the checks or the error put
-  // it, is folded under Details; when the page found it (not the tool, which told the model already), the model
-  // hears it too.
+  // What shows in place of a lesson: a short heading and what to do. A lesson that didn't arrive, couldn't be read or
+  // was stopped has a button that asks Claude to make it again (the third entry: what the request says happened); a
+  // failed call has none, since Claude has the error and usually tries again by itself. What went wrong, as the checks
+  // or the error put it, is folded under Details; when the page found it (not the tool, which told the model already),
+  // the model hears it too.
   const SCREENS = {
-    missing: ['No lesson to show', 'The lesson didn’t reach this page. Ask Claude to make the lesson again.'],
-    unreadable: ['This lesson can’t be shown', 'Ask Claude to make the lesson again. If you see this again, start a new chat.'],
+    missing: ['No lesson to show', 'The lesson didn’t reach this page. Claude can make it again.', 'It didn’t reach the lesson page.'],
+    unreadable: ['This lesson can’t be shown', 'Claude can make it again. If you see this again, start a new chat.', 'The lesson page couldn’t show it.'],
     failed: ['The lesson isn’t ready', 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.'],
-    cancelled: ['The lesson was stopped', 'Ask Claude to make it again when you’re ready.'],
+    cancelled: ['The lesson was stopped', 'Claude can make it again when you’re ready.', 'It was stopped before it was ready.'],
     nohost: ['No lesson here', 'This page shows lessons in a chat. To open one on its own, use the lesson file named in Claude’s reply.'],
   };
+  let retryText = '';
   const showMessage = (screen, details = '', { tellModel = true } = {}) => {
     clear();
-    const [heading, text] = SCREENS[screen];
+    const [heading, text, happened] = SCREENS[screen];
     $('title').textContent = $('head-title').textContent = heading;
     $('msg').textContent = text;
     $('msg').hidden = false;
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
+    // The request, then the first thing the page or the tool found, for Claude to go on.
+    retryText = [`Can you make the lesson again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
+    $('retry-row').hidden = !happened;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
     if (tellModel && details) unshown = `The student sees "${heading}". What the page found:\n${details}`;
@@ -1653,7 +1659,8 @@ export function start({ font }) {
     return post([{ type: 'text', text: where + request }], tutorNote(step.cell.querySelector('.cell-h')));
   }
 
-  // The line that says what happened to a message, put just after a card's header, with the box for its text closed.
+  // The line that says what happened to a message, put just after a card's header or a screen's button, with the box
+  // for its text closed.
   function tutorNote(after) {
     const box = $('tutor');
     if (box.previousElementSibling !== after) after.after(box);
@@ -1730,7 +1737,7 @@ export function start({ font }) {
     if (!box.contains(note)) {
       $('tutor-note').textContent = '';
       note.after(box);
-    } else if (box.parentElement === $('nb')) steps[at]?.cell.querySelector('.cell-h').after(box);
+    } else if (box.parentElement === $('nb')) (steps[at]?.cell.querySelector('.cell-h') ?? $('retry-row')).after(box);
     box.hidden = false;
     $('copy-text').value = text;
     $('copy').hidden = false;
@@ -1740,6 +1747,8 @@ export function start({ font }) {
     $('copy-text').scrollTop = 0;
     return false;
   }
+
+  $('retry').addEventListener('click', () => !sending && post([{ type: 'text', text: retryText }], tutorNote($('retry-row'))));
 
   // ---- Where the lesson comes from ---------------------------------------------------------------------------------
 
@@ -1759,6 +1768,8 @@ export function start({ font }) {
     }));
     app.addEventListener('toolresult', (result) => {
       if (!result?.isError && result?.structuredContent) return later(() => open(result.structuredContent));
+      // Neither a lesson nor an error: its text is for the model (the file, the tutoring notes), not the student.
+      if (!result?.isError) return later(() => showMessage('missing', '', { tellModel: false }));
       const why = (result?.content ?? []).map((c) => c.text ?? '').join(' ').trim();
       later(() => showMessage('failed', why, { tellModel: false }));
     });
