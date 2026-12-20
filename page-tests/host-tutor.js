@@ -2,8 +2,8 @@
 //
 // Help from the tutor in one press, and a page that says honestly what happened to a message: Ask sends a full request
 // for the step to the chat, with no JSON in it (where the student is goes to the model's context instead); a message the
-// chat may not have taken is offered to copy; a lesson that can't be shown has a one-press retry; and the loading card
-// shows the topic and goal.
+// chat may not have taken is offered to copy; a lesson that can't be shown has a one-press retry; the loading card shows
+// the topic and goal; and the letter keys pick answers only from the open card.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at } from './harness.js';
@@ -324,5 +324,43 @@ test('while the lesson is written the page says so, then shows its topic and goa
     assert.deepEqual(seen2.errors, []);
   } finally {
     await tab2.close();
+  }
+});
+
+test('letters A to H pick answers from the open card or the page, not from the step bar or settings; the answers are named by their question', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const { result } = results.quicksort;
+    const q = result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz').questions[0];
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    assert.equal(await at(frame), 'step-check');
+    const picked = () => now(frame).locator('.opt input').evaluateAll((rs) => rs.findIndex((r) => r.checked));
+
+    await frame.locator('.chip').first().focus();
+    await frame.locator('.chip').first().press('b');
+    assert.equal(await picked(), -1, 'not from the step bar');
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#settings-btn').press('b');
+    assert.equal(await picked(), -1, 'not from the settings button');
+    const size = frame.locator('#settings input[name="text"][value="large"]');
+    await size.focus();
+    await size.press('b');
+    assert.equal(await picked(), -1, 'not from a setting');
+    assert.equal(await frame.getByRole('combobox', { name: 'Style', includeHidden: true }).count(), 1, 'the style list has a name');
+    await frame.locator('#settings-btn').click();
+
+    await frame.locator('body').click({ position: { x: 5, y: 5 } });
+    await frame.locator('body').press('b');
+    assert.equal(await picked(), 1, 'from the page');
+    await now(frame).locator('.kind').focus();
+    await now(frame).locator('.kind').press('c');
+    assert.equal(await picked(), 2, 'from the open card');
+
+    assert.equal(await now(frame).getByRole('radiogroup', { name: q.q }).count(), 1, 'the answers are named by their question');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
   }
 });

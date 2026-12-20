@@ -604,10 +604,12 @@ export function start({ font }) {
     const mono = looksLikeCode(q.options);
     let lastWrong = -1;
     const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
-    const group = el('div', { className: 'opts', role: 'radiogroup', ariaLabel: 'Answers' }, ...shown.map((o) => o.row));
+    // The options are named by their question, so tabbing into them says what they answer.
+    const group = el('div', { className: 'opts', role: 'radiogroup' }, ...shown.map((o) => o.row));
+    group.setAttribute('aria-labelledby', `${name}-q`);
     const v = {
       q: q.q,
-      node: el('div', {}, el('p', { className: 'q' }, q.kind === 'predict' ? el('span', { className: 'kind-of' }, 'Predict') : null, rich(q.q)), group),
+      node: el('div', {}, el('p', { className: 'q', id: `${name}-q` }, q.kind === 'predict' ? el('span', { className: 'kind-of' }, 'Predict') : null, rich(q.q)), group),
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
       picked: () => shown.find((o) => o.radio.checked)?.k ?? -1,
@@ -1538,6 +1540,9 @@ export function start({ font }) {
       go.click();
       return;
     }
+    // Letters only from inside a card or from the page itself, never from the step bar or the settings, so a key
+    // pressed there can't change an answer.
+    if (!t.closest?.('.cell') && t !== document.body) return;
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.type === 'radio' && e.key.length === 1)) {
       const k = LETTERS.indexOf(e.key.toUpperCase());
       if (k < 0) return;
