@@ -1,13 +1,21 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Client } from '@modelcontextprotocol/client';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
+import { createLearn } from '../src/learn.js';
+import { hostedStore } from '../src/store.js';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
+// The lesson page's address carries a hash of the page, so a host that keeps pages by address fetches a changed one:
+// the start of the page's SHA-256, in hex.
+const PAGE_URI = /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/;
+const names = (uri, html) => createHash('sha256').update(html).digest('hex').startsWith(uri.slice('ui://learn/lesson-'.length, -'.html'.length));
+const OLD_URI = 'ui://learn/lesson.html';
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
 const QUICK = await load('quicksort');
@@ -38,8 +46,8 @@ test('the tools are research_plan, save_research, teach and practice; teach and 
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
   assert.deepEqual(Object.keys(byName).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
-  assert.equal(byName.teach._meta.ui.resourceUri, 'ui://learn/lesson.html');
-  assert.equal(byName.practice._meta.ui.resourceUri, 'ui://learn/lesson.html');
+  assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
+  assert.match(byName.practice._meta.ui.resourceUri, PAGE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);
   assert.match(client.getInstructions(), /Ask before you tell/);
   assert.match(client.getInstructions(), /research_plan, then your own web search/);
@@ -47,8 +55,86 @@ test('the tools are research_plan, save_research, teach and practice; teach and 
   assert.deepEqual(prompts.map((p) => p.name), ['learn']);
 });
 
+test('every tool that shows the page names it by one address, which resources/list lists; the address from before the hash still answers', async () => {
+  const { tools } = await client.listTools();
+  const showing = tools.filter((t) => t._meta?.ui);
+  assert.deepEqual(showing.map((t) => t.name).sort(), ['practice', 'teach']);
+  // The address and the older key some hosts read, on every tool.
+  const named = new Set(showing.flatMap((t) => [t._meta.ui.resourceUri, t._meta['ui/resourceUri']]));
+  assert.equal(named.size, 1, `one address everywhere, not ${[...named].join(', ')}`);
+  const [uri] = named;
+  assert.match(uri, PAGE_URI);
+  const { resources } = await client.listResources();
+  assert.deepEqual(resources.map((r) => r.uri), [uri]);
+  const page = await client.readResource({ uri });
+  assert.equal(page.contents[0].uri, uri);
+  assert.match(page.contents[0].text, /<title>Lesson<\/title>/);
+  assert.ok(names(uri, page.contents[0].text), 'the hash is of the page it serves');
+  // A chat from before the address had a hash asks for the old one, and gets the current page.
+  const old = await client.readResource({ uri: OLD_URI });
+  assert.equal(old.contents[0].uri, OLD_URI);
+  assert.equal(old.contents[0].text, page.contents[0].text);
+  assert.deepEqual(old.contents[0]._meta, page.contents[0]._meta);
+});
+
+// A server built with the page given, on an in-memory link.
+async function connectWith(page) {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await (await createLearn(hostedStore(), { page })()).connect(a);
+  const c = new Client({ name: 'learn-page-test', version: '0.0.0' });
+  await c.connect(b);
+  return c;
+}
+const addressOf = async (c) => (await c.listTools()).tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
+
+test('a server built with a different page gives the page a different address; the same page, the same address', async () => {
+  const one = '<!doctype html><title>Lesson</title><p>one</p>';
+  const two = '<!doctype html><title>Lesson</title><p>two</p>';
+  const clients = await Promise.all([one, one, two].map((html) => connectWith(() => html)));
+  try {
+    const [a, b, c] = await Promise.all(clients.map(addressOf));
+    assert.match(a, PAGE_URI);
+    assert.match(c, PAGE_URI);
+    assert.equal(a, b);
+    assert.notEqual(a, c);
+    assert.equal((await clients[2].readResource({ uri: c })).contents[0].text, two);
+  } finally {
+    await Promise.all(clients.map((x) => x.close()));
+  }
+});
+
+test('the addresses the page had before answer with the current page; other addresses find nothing', async () => {
+  const html = '<!doctype html><title>Lesson</title><p>now</p>';
+  const c = await connectWith(() => html);
+  try {
+    // The plain address from before the hash, and an address an earlier deploy gave the page.
+    for (const uri of [OLD_URI, 'ui://learn/lesson-0123456789ab.html']) {
+      const r = await c.readResource({ uri });
+      assert.equal(r.contents[0].uri, uri);
+      assert.equal(r.contents[0].text, html);
+    }
+    await assert.rejects(c.readResource({ uri: 'ui://learn/notes.html' }), /not found/i);
+  } finally {
+    await c.close();
+  }
+});
+
+test('the page is built once, however many server instances read it', async () => {
+  let builds = 0;
+  const build = createLearn(hostedStore(), { page: () => (builds++, '<!doctype html><title>Lesson</title>') });
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await (await build()).connect(a);
+    const c = new Client({ name: 'learn-page-test', version: '0.0.0' });
+    await c.connect(b);
+    await c.readResource({ uri: await addressOf(c) });
+    await c.close();
+  }
+  assert.equal(builds, 1);
+});
+
 test('the lesson page asks for the tracker domains and the camera, and nothing else', async () => {
-  const r = await client.readResource({ uri: 'ui://learn/lesson.html' });
+  const r = await client.readResource({ uri: await addressOf(client) });
   const ui = r.contents[0]._meta.ui;
   assert.deepEqual(ui.csp.connectDomains, ['https://cdn.jsdelivr.net', 'https://storage.googleapis.com']);
   assert.deepEqual(ui.permissions, { camera: {} });

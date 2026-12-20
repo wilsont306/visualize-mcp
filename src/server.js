@@ -11,5 +11,6 @@ if (process.argv.includes('--http')) {
   const { StdioServerTransport } = await import('@modelcontextprotocol/server/stdio');
   const { buildLesson } = await import('./page.js');
   const buildServer = createLearn(localStore(), { page: () => buildLesson(), bake: buildLesson });
-  await buildServer().connect(new StdioServerTransport());
+  const server = await buildServer();
+  await server.connect(new StdioServerTransport());
 }
