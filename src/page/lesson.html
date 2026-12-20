@@ -625,8 +625,9 @@ progress { width: 100%; margin-top: 8px; }
 /* Margin notes: sources, beside their block when wide. */
 .sn { display: none; }
 
-/* What happened to a message for the tutor: a line under the card's header, by Ask (or under the button that sent
-   it), and the text to copy when the page can't be sure it reached the chat. */
+/* What happened to a message for the tutor: a line by the button that sent it (under the card's header for Ask, just
+   below the actions row or line card for a button there), and the text to copy when the page can't be sure it
+   reached the chat. It closes with the line or error card it is under. */
 .tutor { margin: 0 0 12px; max-width: var(--measure); }
 .tutor-note { margin-top: 8px; color: var(--ink-3); font-size: var(--t-sm); }
 .tutor .tutor-note { margin: 0; color: var(--info); }
@@ -634,6 +635,9 @@ progress { width: 100%; margin-top: 8px; }
 #copy { margin-top: 6px; }
 #copy-text { min-height: 0; color: var(--ink-2); }
 .msg-acts + .tutor { margin-top: -6px; }
+.acts + .tutor { margin: -6px 0 14px; }
+.line-card + .tutor, .err-card + .tutor { margin-top: 8px; }
+.line-card[hidden] + .tutor, .err-card[hidden] + .tutor { display: none; }
 
 /* ---- Narrow: the trail folds -------------------------------------------------------------------------------------- */
 @media (max-width: 879px) {
@@ -950,7 +954,7 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row next" id="next" hidden><div class="mg"><span class="num" id="next-num"></span></div><p class="ghost" id="next-text"></p></div>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
-  <!-- What happened to a message for the tutor, put under the card's header (or the screen's button) it came from, and
+  <!-- What happened to a message for the tutor, put by the button it came from (under the card's header for Ask), and
        the text to copy when the page can't post it or can't be sure it reached the chat. -->
   <div class="tutor" id="tutor" hidden>
     <p class="tutor-note" id="tutor-note"></p>

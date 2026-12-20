@@ -930,7 +930,7 @@ export function start({ font }) {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask the tutor to check it', 'quiet');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${words}`, c.step));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${words}`, c.step, ask));
         c.tell('unsure', 'Your reason', el('blockquote', { className: 'said' }, words), r.because ? el('p', {}, el('b', {}, 'Why it is right: '), rich(r.because)) : null, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
         c.secondary(ask);
@@ -1045,7 +1045,7 @@ export function start({ font }) {
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
       run: (code) => python()(code),
       record: (right, detail) => noteOutcome(b, 0, 'code', right, detail),
-      askTutor: (text) => askTutor(text, c.step),
+      askTutor: (text, from) => askTutor(text, c.step, from),
     });
   const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
 
@@ -1655,8 +1655,10 @@ export function start({ font }) {
   // the model's context (tellHost), not into the message.
 
   // Ask, in one press: what the block says the student is on (text), or a request for the step, sent from them.
-  // What happened to it shows under the card's header, by the Ask button.
-  function askTutor(text, step = steps[at]) {
+  // What happened to it shows by the button that sent it (from), where the student is looking: just below the part of
+  // the card that holds the button (its actions row, a line's card), or under the card's header, by Ask. A part, not
+  // the row inside it: a part stays in place while what is inside it is drawn again.
+  function askTutor(text, step = steps[at], from = null) {
     if (sending) return false;
     const where = step.kind === 'block' ? `I’m on step ${blockSteps().indexOf(step) + 1} of ${blockSteps().length}. ` : '';
     const request =
@@ -1666,10 +1668,10 @@ export function start({ font }) {
         : step.kind === 'recap'
           ? `I’ve finished the lesson on ${lesson.topic}. Can you ask me a question to check what I learned?`
           : `Can you help me with “${step.title}”?${step.acts ? ' A hint first, please.' : ''}`);
-    return post([{ type: 'text', text: where + request }], tutorNote(step.cell.querySelector('.cell-h')));
+    return post([{ type: 'text', text: where + request }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector('.cell-h')));
   }
 
-  // The line that says what happened to a message, put just after a card's header or a screen's button, with the box
+  // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box
   // for its text closed.
   function tutorNote(after) {
     const box = $('tutor');
@@ -1741,13 +1743,14 @@ export function start({ font }) {
     }
   }
   // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
-  // asked from while it was on its way, it shows under the card they are on (the message says which step it was).
+  // asked from while it was on its way, or closed the part of it the box was under, it shows under the header of the
+  // card they are on (the message says which step it was).
   function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
     const box = $('tutor');
     if (!box.contains(note)) {
       $('tutor-note').textContent = '';
       note.after(box);
-    } else if (box.parentElement === $('nb')) (steps[at]?.cell.querySelector('.cell-h') ?? $('retry-row')).after(box);
+    } else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector('.cell-h') ?? $('retry-row')).after(box);
     box.hidden = false;
     $('copy-text').value = text;
     $('copy').hidden = false;

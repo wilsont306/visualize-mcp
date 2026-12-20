@@ -1,9 +1,9 @@
 // npm run test:host (this file: node --test page-tests/host-tutor.js)
 //
-// Help from the tutor in one press, and a page that says honestly what happened to a message: Ask sends a full request
-// for the step to the chat, with no JSON in it (where the student is goes to the model's context instead); a message the
-// chat may not have taken is offered to copy; a lesson that can't be shown has a one-press retry; the loading card shows
-// the topic and goal; and the letter keys pick answers only from the open card.
+// Help from the tutor in one press, and a page that says honestly what happened to a message, by the button that sent
+// it: Ask sends a full request for the step to the chat, with no JSON in it (where the student is goes to the model's
+// context instead); a message the chat may not have taken is offered to copy; a lesson that can't be shown has a
+// one-press retry; the loading card shows the topic and goal; and the letter keys pick answers only from the open card.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at } from './harness.js';
@@ -205,6 +205,115 @@ test('after a send the page says to check the chat; a message turned down or not
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+// The line about a message sent by the button named name, in the open card: it comes just after the part of the card
+// that holds the button, and starts below the button, less than two button heights down (a row of buttons between, at
+// most: the actions wrap on a phone).
+async function assertByButton(frame, name) {
+  const pos = await frame.evaluate((name) => {
+    const b = [...document.querySelectorAll('.step[data-state="now"] button')].find((x) => x.textContent === name);
+    const box = document.getElementById('tutor');
+    const r = b.getBoundingClientRect();
+    return { after: box.previousElementSibling?.contains(b) ?? false, gap: Math.round(document.getElementById('tutor-note').getBoundingClientRect().top - r.bottom), height: Math.round(r.height) };
+  }, name);
+  assert.ok(pos.after, `just after the part of the card that holds “${name}”: ${JSON.stringify(pos)}`);
+  assert.ok(pos.gap >= 0 && pos.gap < 2 * pos.height, `right below “${name}”: ${JSON.stringify(pos)}`);
+}
+// A phone: by the foot of a long card, its header is out of view.
+async function phone(tab) {
+  await tab.setViewportSize({ width: 390, height: 700 });
+  await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
+}
+
+test('a button lower in a card says what happened right below it: Ask the tutor to check it, Ask about this line', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    await phone(tab);
+    const { result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const k = blocks.findIndex((b) => b.type === 'quiz');
+    const q = blocks[k].questions[0];
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await press(frame);
+    await frame.locator('.chip').nth(k + 1).click();
+
+    // Right but not sure: the student says why, then asks the tutor to check it.
+    await now(frame).locator('.opt').nth(q.answer).click();
+    await now(frame).locator('.btn-sure[data-sure="guess"]').click();
+    const reason = 'The pivot ends up where it belongs.';
+    await now(frame).locator('textarea.explain').fill(reason);
+    await press(frame);
+    await now(frame).getByRole('button', { name: 'Ask the tutor to check it' }).click();
+    await until(() => note(frame), (t) => t === CHECK, 'the note');
+    assert.equal(seen.messages.length, 1, 'one press, one message');
+    assertRequest(seen.messages[0], 'the reason to check');
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${k + 1} of ${blocks.length}.`) && seen.messages[0].includes(reason), seen.messages[0]);
+    await assertByButton(frame, 'Ask the tutor to check it');
+    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'not at the top of the card');
+    await shoot(tab, frame, 'tutor-check');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+
+  // A line of code, in a host that turns the message down: the words to copy are below the line's card too.
+  const { tab: tab2, frame: frame2, bridge: bridge2, seen: seen2 } = await openHost(BOTH);
+  try {
+    await phone(tab2);
+    await tab2.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+    const result = await taught('python-basics');
+    const blocks = result.structuredContent.lesson.blocks;
+    const k = blocks.findIndex((b) => b.type === 'code');
+    const lines = blocks[k].code.split('\n');
+    const n = lines.findIndex((l) => l.trim()) + 1;
+    await bridge2.sendToolResult(result);
+    await opened(frame2);
+    await press(frame2);
+    await frame2.locator('.chip').nth(k + 1).click();
+    assert.equal(await at(frame2), `step-${blocks[k].id}`);
+    await now(frame2).getByRole('button', { name: new RegExp(`^Line ${n}\\b`) }).click();
+
+    answer(bridge2, seen2, () => ({ isError: true }));
+    await now(frame2).getByRole('button', { name: 'Ask about this line' }).click();
+    await until(() => note(frame2), (t) => t === COPY, 'the copy note');
+    const m = seen2.messages.at(-1);
+    assertRequest(m, 'the line');
+    assert.ok(m.includes(`line ${n} of the Python code, \`${lines[n - 1].trim()}\``), m);
+    assert.equal(await frame2.locator('#copy-text').inputValue(), m, 'the words to copy, nothing more');
+    assert.equal(await frame2.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
+    await assertByButton(frame2, 'Ask about this line');
+
+    // Taken: check the chat, in the same place, and the box to copy goes.
+    answer(bridge2, seen2, () => ({}));
+    await now(frame2).getByRole('button', { name: 'Ask about this line' }).click();
+    await until(() => note(frame2), (t) => t === CHECK, 'the check-the-chat note');
+    assert.equal(await copyShown(frame2), false);
+    await assertByButton(frame2, 'Ask about this line');
+
+    // Closing the line's card closes what it said; opening it again brings it back.
+    await now(frame2).getByRole('button', { name: 'Close' }).click();
+    assert.ok(await frame2.locator('#tutor-note').isHidden(), 'gone with the card');
+    await now(frame2).getByRole('button', { name: new RegExp(`^Line ${n}\\b`) }).click();
+    assert.ok(await frame2.locator('#tutor-note').isVisible(), 'back with the card');
+
+    // Closed while the message was on its way, then turned down: the words to copy still show, under the card's header.
+    let decline;
+    answer(bridge2, seen2, () => new Promise((_, reject) => (decline = reject)));
+    const sent = seen2.messages.length;
+    await now(frame2).getByRole('button', { name: 'Ask about this line' }).click();
+    await until(() => seen2.messages, (all) => all.length === sent + 1, 'the waiting message');
+    await now(frame2).getByRole('button', { name: 'Close' }).click();
+    decline(new Error('declined'));
+    await until(() => note(frame2), (t) => t === COPY, 'the copy note');
+    assert.equal(await now(frame2).locator('.cell-h + #tutor').count(), 1, 'under the card’s header');
+    assert.equal(await frame2.locator('#copy-text').inputValue(), seen2.messages.at(-1));
+    assert.ok(await frame2.locator('#copy-text').isVisible(), 'where it can be seen');
+    assert.deepEqual(seen2.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
+  } finally {
+    await tab2.close();
   }
 });
 

@@ -138,8 +138,8 @@ export function diffRows(typed, printed) {
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, askText, body), rich, icon, ready (a
 // promise while Python loads, or null), next (the primary that moves on), run (code -> { out, error }),
-// record(right, detail), say, tell, askTutor(request) (sends the student's request to the chat in one press, so it is a
-// whole question, not an opening for them to finish).
+// record(right, detail), say, tell, askTutor(request, button) (sends the student's request to the chat in one press, so
+// it is a whole question, not an opening for them to finish; what happened to it shows by the button).
 export function codeBlock(b, ctx) {
   const { c, rich } = ctx;
   const predicting = b.task === 'predict';
@@ -162,7 +162,7 @@ export function codeBlock(b, ctx) {
   function showLine(k, { lang = 'Python', text, note = null, extra = [], g }) {
     const code = String(text ?? '').trim();
     const ask = btn('Ask about this line', 'quiet');
-    ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, \`${code}\`` : ''}?`));
+    ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, \`${code}\`` : ''}?`, ask));
     const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
     close.addEventListener('click', closeCard);
     lineCard.replaceChildren(
@@ -293,7 +293,7 @@ export function codeBlock(b, ctx) {
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet');
-      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, \`${ed.value.split('\n')[errLine - 1].trim()}\`` : ''}: ${res.error.trim().split('\n').at(-1).replace(/\.$/, '')}. Can you help me see why? A hint first, please.`));
+      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, \`${ed.value.split('\n')[errLine - 1].trim()}\`` : ''}: ${res.error.trim().split('\n').at(-1).replace(/\.$/, '')}. Can you help me see why? A hint first, please.`, ask));
       errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
