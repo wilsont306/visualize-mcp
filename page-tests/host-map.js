@@ -83,6 +83,29 @@ test('the open card says what comes next, at every width: the next step and how 
   }
 });
 
+test('a skip on the last block puts the review next, as a miss does', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    assert.ok(blocks.at(-1).problems.length > 1, 'a practice with more than one problem');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await press(frame);
+    // Straight to the last block: nothing missed or skipped on the way.
+    await frame.locator('.chip').nth(blocks.length).click();
+    assert.equal(await at(frame), `step-${blocks.at(-1).id}`);
+    assert.equal(await nextLine(frame), 'Next: Recap');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.match(await kind(frame), /problem 2 of/, 'on to the next problem, in the same card');
+    assert.equal(await nextLine(frame), 'Next: Review what you missed');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('the steps as a list: buttons on the opening card, and a Steps button that shows every step with its mark and how it went', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {

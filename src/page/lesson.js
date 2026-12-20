@@ -124,6 +124,10 @@ export function start({ font }) {
   // Questions and problems skipped on purpose ("block:index"). With those answered wrong, they come back in the review;
   // ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
+  const noteSkip = (b, i) => {
+    skippedKeys.add(`${b.id}:${i}`);
+    showNext(); // a skip can put the review next
+  };
   // A lucky guess comes back too: right, but not yet known.
   const toReview = (key) => {
     const o = outcomes.get(key);
@@ -1009,7 +1013,7 @@ export function start({ font }) {
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
           if (state === 'skipped') {
-            skippedKeys.add(`${b.id}:${j}`);
+            noteSkip(b, j);
             return last ? c.next() : show(j + 1);
           }
           c.secondary(last ? more : null);
@@ -1441,8 +1445,6 @@ export function start({ font }) {
     $('next-num').textContent = next.kind === 'block' ? String(blockSteps().indexOf(next) + 1) : '';
     $('next-text').replaceChildren('Next: ', el('b', {}, review ? 'Review what you missed' : rich(next.title)), !review && ahead.length > 1 ? ` · then ${ahead.length - 1} more` : '');
   }
-  // A skip puts a question in the review too: the line is checked again after each press in a card.
-  $('steps').addEventListener('click', showNext);
 
   // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
   // On a phone the chips give way to a bar of segments, one per step, that opens the Steps list.
