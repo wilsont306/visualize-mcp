@@ -356,6 +356,75 @@ test('on a phone the bar holds every step, however many: 20 steps from 360 down 
   }
 });
 
+// How an element's colour stands out from what is behind it, as WCAG counts contrast: the background colours from the
+// page down to the element, laid one over the other (background images are left out).
+const contrast = (frame, selector) =>
+  frame.evaluate((sel) => {
+    const parse = (s) => {
+      if (!/^(rgba?\(|color\(srgb )/.test(s)) throw new Error(`a colour this test cannot read: ${s}`);
+      const n = s.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number);
+      return s.startsWith('color') ? [n[0], n[1], n[2], n[3] ?? 1] : [n[0] / 255, n[1] / 255, n[2] / 255, n[3] ?? 1];
+    };
+    const over = ([r, g, b, a], under) => [r, g, b].map((v, i) => v * a + under[i] * (1 - a));
+    const lum = (c) => c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const e = document.querySelector(sel);
+    if (!e) throw new Error(`nothing shows ${sel}`);
+    const chain = [];
+    for (let n = e; n; n = n.parentElement) chain.unshift(n);
+    const bg = chain.reduce((under, n) => over(parse(getComputedStyle(n).backgroundColor), under), [1, 1, 1]);
+    const [hi, lo] = [lum(over(parse(getComputedStyle(e).color), bg)), lum(bg)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  }, selector);
+
+test('the Steps list and its buttons read clearly in every style, light and dark', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const { args, result } = results.quicksort;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    for (const _ of [1, 2, 3]) await press(frame);
+    // Text needs 4.5:1, a mark 3:1.
+    const wide = [
+      ['the open Steps button', '#map-btn', 4.5],
+      ['the number of the step you are on', '#step-map [aria-current="step"] .n', 4.5],
+      ['its arrow', '#step-map [aria-current="step"] .mk', 3],
+      ['its "you are here"', '#step-map [aria-current="step"] .o', 4.5],
+      ['the number of an earlier step', '#step-map li:nth-child(2) .n', 4.5],
+      ['how that step went', '#step-map li:nth-child(2) .o', 4.5],
+    ];
+    const phone = [['the open segments button', '#segs', 3]];
+    const styles = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
+    const low = [];
+    for (const style of styles) {
+      for (const look of ['paper', 'dark']) {
+        await frame.evaluate(([s, l]) => {
+          const pick = document.getElementById('style-pick');
+          pick.value = s;
+          pick.dispatchEvent(new Event('change'));
+          const radio = document.querySelector(`input[name="look"][value="${l}"]`);
+          radio.checked = true;
+          radio.dispatchEvent(new Event('change'));
+        }, [style, look]);
+        for (const [px, toggle, parts] of [[760, '#map-btn', wide], [390, '#segs', phone]]) {
+          await width(tab, px);
+          await frame.locator(toggle).click();
+          for (const [what, selector, min] of parts) {
+            const c = await contrast(frame, selector);
+            if (c < min) low.push(`${style}, ${look}: ${what}, ${c.toFixed(2)}:1`);
+          }
+          await frame.locator(toggle).click();
+        }
+      }
+    }
+    assert.equal(styles.length, 16);
+    assert.deepEqual(low, []);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('test me: it opens on the first check, Continue goes on to the next check, then the review and the recap', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {

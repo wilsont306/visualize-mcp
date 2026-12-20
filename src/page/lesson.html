@@ -173,11 +173,13 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nav-btn .ic { width: 18px; height: 18px; }
 .nav-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 /* The Steps button opens the list of steps. On a phone a bar of segments stands in for the chips and opens it: one
- * segment per step, coloured by how it went, the open one taller, and a dot at each end for the goal and the recap. */
+ * segment per step, coloured by how it went, the open one taller, and a dot at each end for the goal and the recap.
+ * Open or under the pointer, both keep ink for their text and icon: the accent is too light to read in some styles. */
 .map-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 9px; font: 600 var(--t-sm)/1 var(--font-ui); }
+.map-btn:hover, .map-btn[aria-expanded="true"] { color: var(--ink); }
 .segs { display: none; flex: 1; min-width: 0; height: 36px; padding: 0 10px; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 10px;
   background: transparent; color: var(--ink-2); cursor: pointer; }
-.segs:hover, .segs[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.segs:hover, .segs[aria-expanded="true"] { background: var(--accent-soft); color: var(--ink); }
 .segs > .ic { width: 18px; height: 18px; }
 /* The gaps shrink with the room each step gets (layoutBar sets --n, the number of steps), so the bar holds any number
  * of steps; the open one keeps a width you can see. */
@@ -707,8 +709,8 @@ progress { width: 100%; margin-top: 8px; }
 .map-row:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
 .map-row[aria-current="step"] { background: var(--accent-soft); }
 .map-row .mk { flex: none; width: 18px; }
-.mk.now { color: var(--accent); }
-.map-row .n { flex: none; min-width: 1.4em; display: grid; justify-items: end; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
+.mk.now { color: var(--ink); }
+.map-row .n { flex: none; min-width: 1.4em; display: grid; justify-items: end; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .map-row .n .ic { width: 15px; height: 15px; color: var(--ink-3); }
 .map-row .what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
 .map-row .t { flex: 0 1 auto; min-width: 0; font: 600 calc(16px * var(--k) * var(--kf))/1.35 var(--font-ui); overflow-wrap: anywhere; }
