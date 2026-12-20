@@ -183,6 +183,27 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
   });
 }
 
+test('teach names the questions with no "because" and the blocks with no title, one line each', async () => {
+  const id = (await call('save_research', QUICK.research)).data.research;
+  const lesson = structuredClone(QUICK.lesson);
+  lesson.blocks.forEach((b, i) => (b.title = `Idea ${i + 1}`));
+  const quiz = lesson.blocks.find((b) => b.type === 'quiz');
+  const { because: _reason, ...predict } = quiz.questions[0];
+  quiz.questions = [
+    { ...predict, because: 'With the largest item as the pivot, each split removes only one item.' },
+    { kind: 'choice', q: 'Which pivot rule makes a list already in order the slowest case?', options: ['the last item', 'a random item'], answer: 0, why: [null, 'A random pivot is rarely the largest item.'] },
+    { kind: 'order', q: 'Put one partition in order.', items: ['Take the last item as the pivot', 'Move the smaller items to its left', 'Put the pivot just after them'] },
+    predict,
+  ];
+  delete lesson.blocks[0].title;
+  delete quiz.title;
+  const r = await call('teach', { research: id, lesson });
+  assert.equal(r.refused, false, r.text);
+  assert.match(r.text, new RegExp(`^No "because" on 2 questions: "${quiz.id}" #2, "${quiz.id}" #4\\. Next time give every choice and predict question one`, 'm'));
+  assert.match(r.text, new RegExp(`^No "title" on 2 blocks: "${lesson.blocks[0].id}", "${quiz.id}"\\. Next time give every block a few words`, 'm'));
+  assert.equal(r.text.split('\n').filter((line) => /^No "because"/.test(line)).length, 1, 'one line for all of them');
+});
+
 test('practice sets new problems from saved research, and refuses copies of its examples', async () => {
   const brief = { ...structuredClone(QUICK.research), examples: [{ text: 'Count the comparisons Lomuto quicksort makes on the sorted array [1, 2, 3, 4].', source: 2 }] };
   const id = (await call('save_research', brief)).data.research;

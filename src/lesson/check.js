@@ -92,6 +92,21 @@ export function checkLesson(lesson, { brief } = {}) {
   return findProblems(lesson, { brief }).map(say);
 }
 
+// What a lesson checkLesson passed could still do better, for teach's result: the choice and predict questions with no
+// "because" (the reason the right answer is right) and the blocks with no title. Both are optional, so a lesson
+// without them is shown; these lines ask the model to add them next time, one line each.
+export function lessonNotes(lesson) {
+  const notes = [];
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const unreasoned = lesson.blocks.flatMap((b) =>
+    b.type === 'quiz' ? b.questions.flatMap((q, k) => ((q.kind === 'choice' || q.kind === 'predict') && q.because === undefined ? [`"${b.id}" #${k + 1}`] : [])) : [],
+  );
+  if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
+  const untitled = lesson.blocks.filter((b) => b.title === undefined).map((b) => `"${b.id}"`);
+  if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the list of steps.`);
+  return notes;
+}
+
 // How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
