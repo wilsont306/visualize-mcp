@@ -190,3 +190,23 @@ test('without a cap from the host, the algorithm, 3D and footage steps offer ful
     await tab.close();
   }
 });
+
+test("the host's safe-area insets pad the page", { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen, setContext } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, safeAreaInsets: { top: 20, right: 10, bottom: 40, left: 30 } });
+  try {
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    const pad = () => frame.evaluate(() => ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(getComputedStyle(document.getElementById('nb'))[`padding${side}`])));
+    await until(pad, (p) => p[0] === 20, 'the insets');
+    assert.deepEqual(await pad(), [20, 16 + 10, 24 + 40, 16 + 30]);
+    await fitted(frame, seen);
+    await press(frame);
+    assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('bar')).top), '20px', 'the step bar sticks below the top inset');
+    setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 } });
+    await until(pad, (p) => p[0] === 0, 'the insets to change');
+    assert.deepEqual(await pad(), [0, 16, 24, 16]);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});

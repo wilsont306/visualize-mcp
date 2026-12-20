@@ -216,7 +216,7 @@ export function start({ font }) {
     syncTheme();
   };
   // Full screen, where the host offers it: a button in the step bar, and in the title row while the opening card shows
-  // (the step bar comes once the student starts).
+  // (the step bar comes once the student starts). The host's safe area pads the page.
   let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
@@ -230,6 +230,8 @@ export function start({ font }) {
       b.setAttribute('aria-label', name);
       b.title = name;
     }
+    const inset = ctx?.safeAreaInsets;
+    if (inset) for (const side of ['top', 'right', 'bottom', 'left']) root.style.setProperty(`--safe-${side}`, `${Math.max(0, Number(inset[side]) || 0)}px`);
     fit();
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
