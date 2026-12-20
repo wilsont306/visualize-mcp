@@ -117,6 +117,7 @@ export function start({ font }) {
   const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null } = {}) => {
     const key = `${b.id}:${i}`;
     if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure });
+    showNext(); // a miss can put the review next
   };
   const reviewed = new Map(); // "block:index" -> right in the review
   // Questions and problems skipped on purpose ("block:index"). With those answered wrong, they come back in the review;
@@ -135,6 +136,7 @@ export function start({ font }) {
   let at = -1;
   let reviewAdded = false;
   let started = false; // the step bar and settings appear once the student leaves the opening card
+  let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -1143,7 +1145,10 @@ export function start({ font }) {
       c.setOutcome(goal);
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
-      test?.addEventListener('click', () => go(firstTest));
+      test?.addEventListener('click', () => {
+        testPath = true;
+        go(firstTest);
+      });
       c.secondary(test);
       c.primary('Show me step 1');
     };
@@ -1303,10 +1308,16 @@ export function start({ font }) {
     if (!paced || steps.indexOf(step) !== at) return;
     onward();
   }
-  // On to the next step. Past the last block, a review card goes in for each question and problem missed or skipped.
+  // The steps Continue goes through after step k: the rest in order, or on the test path only the checks, then the
+  // reviews and the recap.
+  const pathFrom = (k) => steps.slice(k + 1).filter((s) => s.kind !== 'block' || !testPath || TESTS.has(s.block.type));
+  // On to the next step on the path. Past the last block (or check), a review card goes in for each question and
+  // problem missed or skipped, before the recap.
   function onward() {
-    if (steps[at] === blockSteps().at(-1)) addReviews();
-    if (at + 1 < steps.length) go(at + 1);
+    if (steps[at]?.kind === 'intro') testPath = false; // Show me step 1: every step, in order
+    if (pathFrom(at)[0]?.kind === 'recap') addReviews();
+    const next = pathFrom(at)[0];
+    if (next) go(steps.indexOf(next));
   }
   function addReviews() {
     if (reviewAdded) return;
@@ -1342,6 +1353,7 @@ export function start({ font }) {
     }
     at = k;
     if (k > 0) started = true;
+    if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
     const step = steps[k];
     build(step);
     step.refresh?.();
@@ -1410,19 +1422,23 @@ export function start({ font }) {
     const name = stepName();
     $('count').textContent = step.kind === 'block' ? `Step ${name}${waiting ? ` · ${waiting} to review` : ''}` : step.kind === 'review' ? name.replace(/^r/, 'R') : step.kind === 'intro' ? 'Goal' : 'Done';
     step.c.where(step.kind === 'block' ? name : '');
-    // What comes next (wide): the next step's name, and how many more.
-    const after = steps.slice(at + 1);
-    const nextBlock = after[0];
-    $('next').hidden = !paced || (!nextBlock && step.kind === 'recap');
-    if (!$('next').hidden) {
-      const rest = nextBlock ? after.length - 1 : 0;
-      const title = nextBlock?.title ?? (reviewAdded ? 'Recap' : missedItems().length ? 'Review' : 'Recap');
-      $('next-num').textContent = nextBlock?.kind === 'block' ? String(blockSteps().indexOf(nextBlock) + 1) : '';
-      $('next-text').replaceChildren('Next: ', el('b', {}, title), rest > 0 ? ` · then ${rest} more` : '');
-      if (step === blockSteps().at(-1) && !reviewAdded) $('next-text').replaceChildren('Next: ', el('b', {}, missedItems().length ? 'Review what you missed' : 'Recap'));
-    }
+    showNext();
     layoutBar();
   }
+
+  // What comes next, under the open card: where Continue goes and how many steps follow it. Past the last block (or
+  // check) that is the review, while something is waiting for it, else the recap. The opening card lists every step.
+  function showNext() {
+    const ahead = lesson && at >= 0 ? pathFrom(at) : [];
+    const next = ahead[0];
+    $('next').hidden = !paced || !next || steps[at].kind === 'intro';
+    if ($('next').hidden) return;
+    const review = next.kind === 'recap' && !reviewAdded && missedItems().length > 0;
+    $('next-num').textContent = next.kind === 'block' ? String(blockSteps().indexOf(next) + 1) : '';
+    $('next-text').replaceChildren('Next: ', el('b', {}, review ? 'Review what you missed' : rich(next.title)), !review && ahead.length > 1 ? ` · then ${ahead.length - 1} more` : '');
+  }
+  // A skip puts a question in the review too: the line is checked again after each press in a card.
+  $('steps').addEventListener('click', showNext);
 
   // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
   const CHIP = { intro: 'flag', review: 'redo' };
@@ -1459,7 +1475,9 @@ export function start({ font }) {
   function jump(k) {
     if (k < 0 || k >= steps.length) return;
     if (paced) {
-      if (k === at + 1) return onward();
+      // The bar's arrows go to the step beside this one, whatever the path; past the last block, the reviews go in
+      // first, as Continue puts them.
+      if (k === at + 1 && steps[at] === blockSteps().at(-1)) addReviews();
       return go(k);
     }
     at = k;
@@ -1583,6 +1601,7 @@ export function start({ font }) {
     at = -1;
     reviewAdded = false;
     started = false;
+    testPath = false;
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';

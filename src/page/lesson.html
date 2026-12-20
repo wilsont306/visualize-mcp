@@ -189,7 +189,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* One step at a time: only the open step shows, and the step bar is the way around. Claude caps the height of a view
  * in the chat and clips the rest, so the page must not keep growing. */
 .nb:not(.whole) .step:not([data-state="now"]) { display: none; }
-.nb:not(.whole) .fold, .nb:not(.whole) .next { display: none !important; }
+.nb:not(.whole) .fold { display: none !important; }
 /* The whole lesson at once: every card open, nothing to press to move on. */
 .nb.whole .acts.is-next .btn-go { display: none; }
 .nb.whole .acts.is-next:has(.sec:empty) { display: none; }
@@ -612,8 +612,8 @@ progress { width: 100%; margin-top: 8px; }
 .srcs li:target { background: var(--accent-soft); }
 .srcs .host, .srcs .note { color: var(--ink-3); }
 
-/* What comes next (wide): an empty cell, dashed, waiting. */
-.next { margin-top: 12px; display: none; }
+/* What comes next, under the open card: a dashed line, like an empty card waiting. */
+.next { margin-top: 12px; }
 .ghost { margin: 0; max-width: none; min-height: 38px; padding: 8px 14px; line-height: 1.4; border: 1.5px dashed var(--line); border-radius: 10px; font-size: var(--t-sm); color: var(--ink-3); }
 .ghost b { font-weight: 600; color: var(--ink-2); }
 .next .num { font-size: 16px; }
@@ -653,7 +653,6 @@ progress { width: 100%; margin-top: 8px; }
   h1 { font-size: calc(30px * var(--k) * var(--kf)); }
   .cell { padding-top: 18px; }
   .steps { margin-top: 16px; }
-  .next { display: block; }
   .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
   .algo { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .clips { grid-template-columns: 1fr 1fr; }
