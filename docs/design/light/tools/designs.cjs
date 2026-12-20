@@ -1,13 +1,16 @@
 // node designs.js <lesson.html> <outdir> <look...>: each look's CSS (docs/design/light/<look>.css, or none for "paper")
 // is added after the page's own styles; three frames at 640 px: the goal, a step with a photo, a missed question.
+// A look can name several files and an output name: "bold-yellow=bold+bold/yellow".
 const { chromium } = require('playwright');
 const fs = require('fs');
+const path = require('path');
 (async () => {
   const [file, outdir, ...looks] = process.argv.slice(2);
   const html = fs.readFileSync(file, 'utf8');
   const b = await chromium.launch();
-  for (const look of looks) {
-    const css = look === 'paper' ? '' : fs.readFileSync(`/home/user/visualize-mcp/docs/design/light/${look}.css`, 'utf8');
+  for (const arg of looks) {
+    const [look, files = look] = arg.split('=');
+    const css = files.split('+').filter((f) => f !== 'paper').map((f) => fs.readFileSync(path.join(__dirname, '..', `${f}.css`), 'utf8')).join('\n');
     const tmp = `${outdir}/_${look}.html`;
     fs.writeFileSync(tmp, html.replace('</head>', `<style id="look">${css}</style></head>`));
     const p = await b.newPage({ viewport: { width: 640, height: 1000 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
