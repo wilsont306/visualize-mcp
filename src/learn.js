@@ -154,7 +154,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal: "goal" (one sentence: what they will be able to do) and its photo ("image"), with "Show me step 1" and "I can already: test me" (which goes to the first question). Then it shows one block at a time. When the student checks an answer they say how sure they are; a lucky guess comes back in the review, and the context tells you their confident mistakes (sureButWrong): tutor those first.
+The page opens on the goal: "goal" (one sentence: what they will be able to do) and its photo ("image"), with "Show me step 1" and "I can already: test me" (which goes to the first question). Then it shows one block at a time. When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why, and see the question's "because" beside it). Give choice and predict questions a "because": why the right answer is right, in a sentence. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
 
 Write for someone who wants to learn this now. Short, direct sentences, like a coach standing next to them. Start each step with a verb, one action per step. No filler: no "let's", no "in this lesson", no "grab your…", no recap of what was just said. A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}.
 

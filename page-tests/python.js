@@ -123,7 +123,7 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.equal(await primary().getAttribute('aria-disabled'), null);
   await page.keyboard.press('Enter'); // Enter in the guess runs it
   await band().waitFor({ timeout: 90000 });
-  assert.match(await band().textContent(), /^Right/);
+  assert.match(await band().textContent(), /^Correct/);
   assert.match(await band().textContent(), /4 pear/);
   assert.equal(await label(), 'Continue');
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
@@ -142,7 +142,7 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   await primary().click();
   await band().waitFor();
   const text = await band().textContent();
-  assert.match(text, /^Not yet/);
+  assert.match(text, /^Wrong/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
   assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said/);
@@ -154,7 +154,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Not yet.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
+  assert.match(await band().textContent(), /Wrong.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
@@ -164,7 +164,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /^Right/);
+  assert.match(await band().textContent(), /^Correct/);
   assert.equal(await label(), 'Continue');
 });
 

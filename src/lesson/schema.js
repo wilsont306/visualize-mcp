@@ -54,15 +54,17 @@ const shape = z.discriminatedUnion('kind', [
 ]);
 
 const why = z.array(z.string().nullable()).describe('One per option: why that option is wrong (the misconception behind it), and null for the right one');
+const because = z.string().optional().describe('Why the right option is right, in a sentence. A student who picks it but was not sure explains why first, then sees this beside their reason');
 
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why }),
+  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why, because }),
   z.strictObject({
     kind: z.literal('predict'),
     q: z.string().describe('A change or situation; the student predicts what happens'),
     options: z.array(z.string()),
     answer: z.number().int().describe('Index of the right option'),
     why,
+    because,
     reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'),
   }),
   z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them') }),

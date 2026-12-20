@@ -205,14 +205,15 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await now(frame).locator('.why-off').textContent(), 'Make a prediction first');
     const q = blocks.find((b) => b.type === 'quiz').questions[0];
     // The first check says how sure: Guess, Think so (Enter) or Sure.
-    assert.deepEqual(await now(frame).locator('.btn-sure').allTextContents(), ['Guess', 'Think so↵', 'Sure']);
+    assert.deepEqual(await now(frame).locator('.btn-sure').allTextContents(), ['Not sure', 'Think so↵', 'Sure']);
     await now(frame).locator('.opt').nth(q.answer).click();
     assert.equal(await primary(frame).getAttribute('aria-disabled'), null);
     await press(frame);
     const told = await until(() => seen.context, (c) => c.some((t) => /"type":"quiz"/.test(t)), 'the quiz context update');
     assert.match(told.at(-1), /"right":true/);
     assert.match(told.at(-1), /"sure":"think"/);
-    assert.match(await now(frame).locator('.band').textContent(), /^Right/);
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
+    assert.equal(await now(frame).locator('.opt.good .key').textContent(), '✓', 'a tick on the right answer');
     assert.equal(await label(frame), 'Continue');
 
     // Practice: 15 comparisons for the sorted input, then the second problem in words.
@@ -220,12 +221,12 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     const practice = blocks.find((b) => b.type === 'practice');
     await now(frame).locator('.answer').fill('15');
     await press(frame);
-    await until(() => now(frame).locator('.band').textContent(), (t) => /^Right/.test(t), 'practice marked right');
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
     assert.equal(await label(frame), 'Next problem');
     await press(frame);
     await now(frame).locator('.answer').fill(practice.problems[1].accept[0]);
     await press(frame);
-    await until(() => now(frame).locator('.band').textContent(), (t) => /^Right/.test(t), 'the second problem marked right');
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
     // Ask opens the tutor box in this cell; it posts to the chat with where the student is.
     await now(frame).locator('.ask').click();
@@ -335,11 +336,12 @@ test('a missed question and skipped problems come back one per cell, then the re
     await bridge.sendToolResult(result);
     await opened(frame);
 
-    // Get the quiz wrong twice: "Not yet" in amber with the reason, Try again, then the answer.
+    // Get the quiz wrong twice: "Wrong" with a cross and the reason, Try again, then the answer.
     while ((await at(frame)) !== 'step-check') await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /^Not yet/);
+    assert.match(await now(frame).locator('.band').textContent(), /^Wrong/);
+    assert.equal(await now(frame).locator('.opt.pick .key').textContent(), '✗', 'a cross on the wrong pick');
     assert.match(await now(frame).locator('.band').textContent(), /again at the end/);
     assert.equal(await label(frame), 'Try again');
     assert.ok(await now(frame).getByRole('button', { name: 'Show answer' }).isVisible());
@@ -494,7 +496,7 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    const sure = (which) => now(frame).locator('.btn-sure', { hasText: which }).click();
+    const sure = (which) => now(frame).getByRole('button', { name: which, exact: true }).click();
     const toRecap = async () => {
       await frame.locator('.chip').last().click();
       for (let k = 0; k < 5 && (await at(frame)) !== 'step-recap'; k++) {
@@ -513,14 +515,14 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     await now(frame).locator('.opt').nth(wrong).click();
     await sure('Sure');
     const surprise = await now(frame).locator('.band').textContent();
-    assert.match(surprise, /^Surprise: not this one/);
+    assert.match(surprise, /^Wrong, and you were sure/);
     assert.ok(surprise.includes(q.why[wrong]), 'it names the misconception');
     await until(() => seen.context, (c) => c.some((t) => /"sure":"sure"/.test(t) && /"right":false/.test(t)), 'the confident miss in the context');
     await press(frame); // Try again
     await now(frame).locator('.opt').nth(q.answer).click();
     assert.equal(await label(frame), 'Check', 'the second try is a plain Check');
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /^Right/);
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await toRecap();
     assert.match(await now(frame).textContent(), /0\/1\s*right when sure/);
     await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
@@ -530,8 +532,19 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     await opened(frame);
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     await now(frame).locator('.opt').nth(q.answer).click();
-    await sure('Guess');
-    assert.match(await now(frame).locator('.band').textContent(), /^Right, but you guessed.*comes back at the end/s);
+    await sure('Not sure');
+    // Correct but not sure: a question mark, and a reason to write before moving on; then the lesson's reason beside it.
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct, but you weren’t sure/);
+    assert.equal(await now(frame).locator('.opt.unsure .key').textContent(), '?');
+    assert.equal(await label(frame), 'Explain');
+    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'a reason first');
+    await now(frame).locator('.band .explain').fill('A sorted array makes the pivot the largest item every time.');
+    await press(frame);
+    const reason = await now(frame).locator('.band').textContent();
+    assert.match(reason, /^Your reason\s*A sorted array makes the pivot/);
+    assert.ok(reason.includes(q.because), "the lesson's reason beside it");
+    assert.match(reason, /comes back at the end/);
+    await until(() => seen.context, (c) => c.some((t) => /"explained":"A sorted array/.test(t)), 'the reason in the context');
     await press(frame); // Continue
     await now(frame).getByRole('button', { name: /Skip/ }).first().click();
     await frame.locator('.chip').last().click();

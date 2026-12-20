@@ -216,10 +216,13 @@ export function checkLesson(lesson, { brief } = {}) {
   const question = (where, q) => {
     if (!isTable(q)) return bad(where, 'must be an object');
     if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
-    const fields = { choice: ['options', 'answer', 'why'], predict: ['options', 'answer', 'why', 'reveal'], order: ['items'], label: ['diagram', 'targets'] };
+    const fields = { choice: ['options', 'answer', 'why', 'because'], predict: ['options', 'answer', 'why', 'because', 'reveal'], order: ['items'], label: ['diagram', 'targets'] };
     table(where, q, ['kind', 'q', ...fields[q.kind]]);
     text(`${where}.q`, q.q, LIMITS.line);
-    if (q.kind === 'choice' || q.kind === 'predict') options(where, q);
+    if (q.kind === 'choice' || q.kind === 'predict') {
+      options(where, q);
+      text(`${where}.because`, q.because, LIMITS.line, { optional: true });
+    }
     if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
     if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
       q.items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));

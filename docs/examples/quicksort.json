@@ -4,20 +4,78 @@
     "kind": "algorithm",
     "summary": "Quicksort picks a pivot, partitions the array so smaller items go before it, and sorts each side the same way. It averages O(n log n) comparisons, but the simple Lomuto version, which takes the last item as the pivot, takes O(n²) on an array that is already sorted; a random or median-of-three pivot avoids that.",
     "sources": [
-      { "id": 1, "title": "Quicksort (Wikipedia)", "url": "https://en.wikipedia.org/wiki/Quicksort", "type": "article", "note": "Overview, the Lomuto and Hoare partition schemes, complexity." },
-      { "id": 2, "title": "CIS 5511: Quicksort lecture notes (Temple University)", "url": "https://cis.temple.edu/~wangp/5511-PT/Lecture/5511-05.htm", "type": "course", "note": "When the pivot always lands at an end, the running time is T(n) = T(n − 1) + Θ(n) = Θ(n²)." },
-      { "id": 3, "title": "Quicksort worst-case time complexity (Baeldung)", "url": "https://www.baeldung.com/cs/quicksort-time-complexity-worst-Case", "type": "article", "note": "Worst case O(n²) from consistently unbalanced pivots; average O(n log n)." },
-      { "id": 4, "title": "Lomuto partitioning (Emory CS171)", "url": "https://math.oxford.emory.edu/site/cs171/partioningAlternateTechnique/", "type": "course", "note": "The basic version selects the last element of the sub-array as the pivot; random or median-of-three pivots prevent the worst case recurring." }
+      {
+        "id": 1,
+        "title": "Quicksort (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/Quicksort",
+        "type": "article",
+        "note": "Overview, the Lomuto and Hoare partition schemes, complexity."
+      },
+      {
+        "id": 2,
+        "title": "CIS 5511: Quicksort lecture notes (Temple University)",
+        "url": "https://cis.temple.edu/~wangp/5511-PT/Lecture/5511-05.htm",
+        "type": "course",
+        "note": "When the pivot always lands at an end, the running time is T(n) = T(n − 1) + Θ(n) = Θ(n²)."
+      },
+      {
+        "id": 3,
+        "title": "Quicksort worst-case time complexity (Baeldung)",
+        "url": "https://www.baeldung.com/cs/quicksort-time-complexity-worst-Case",
+        "type": "article",
+        "note": "Worst case O(n²) from consistently unbalanced pivots; average O(n log n)."
+      },
+      {
+        "id": 4,
+        "title": "Lomuto partitioning (Emory CS171)",
+        "url": "https://math.oxford.emory.edu/site/cs171/partioningAlternateTechnique/",
+        "type": "course",
+        "note": "The basic version selects the last element of the sub-array as the pivot; random or median-of-three pivots prevent the worst case recurring."
+      }
     ],
     "facts": [
-      { "text": "Lomuto partitioning takes the last item of the sub-array as the pivot.", "sources": [4] },
-      { "text": "On average quicksort takes O(n log n) time; at worst O(n²).", "sources": [1, 3] },
-      { "text": "With a last-item pivot, an already sorted array is the worst case: each partition leaves everything on one side.", "sources": [2, 4] },
-      { "text": "Choosing the pivot at random, or as the median of three items, makes the worst case unlikely.", "sources": [4] }
+      {
+        "text": "Lomuto partitioning takes the last item of the sub-array as the pivot.",
+        "sources": [
+          4
+        ]
+      },
+      {
+        "text": "On average quicksort takes O(n log n) time; at worst O(n²).",
+        "sources": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "With a last-item pivot, an already sorted array is the worst case: each partition leaves everything on one side.",
+        "sources": [
+          2,
+          4
+        ]
+      },
+      {
+        "text": "Choosing the pivot at random, or as the median of three items, makes the worst case unlikely.",
+        "sources": [
+          4
+        ]
+      }
     ],
     "misconceptions": [
-      { "text": "Quicksort is always O(n log n): with a poor pivot rule it degrades to O(n²).", "sources": [2, 3] },
-      { "text": "A sorted input is the easiest case for every sort: for Lomuto quicksort it is the worst.", "sources": [2, 4] }
+      {
+        "text": "Quicksort is always O(n log n): with a poor pivot rule it degrades to O(n²).",
+        "sources": [
+          2,
+          3
+        ]
+      },
+      {
+        "text": "A sorted input is the easiest case for every sort: for Lomuto quicksort it is the worst.",
+        "sources": [
+          2,
+          4
+        ]
+      }
     ]
   },
   "lesson": {
@@ -29,18 +87,54 @@
         "type": "note",
         "id": "idea",
         "text": "Pick a pivot (here, the last item), move everything smaller than it to its left, put the pivot just after them, and it is in its final place. Then do the same to each side.",
-        "sources": [1, 4]
+        "sources": [
+          1,
+          4
+        ]
       },
-      { "type": "algorithm", "id": "run", "algorithm": "quick", "input": [38, 81, 22, 48, 13, 69, 93, 14] },
+      {
+        "type": "algorithm",
+        "id": "run",
+        "algorithm": "quick",
+        "input": [
+          38,
+          81,
+          22,
+          48,
+          13,
+          69,
+          93,
+          14
+        ]
+      },
       {
         "type": "compare",
         "id": "vs",
-        "columns": ["Quicksort (last-item pivot)", "Quicksort (random pivot)"],
-        "rows": [
-          { "aspect": "Average time", "cells": ["O(n log n)", "O(n log n)"] },
-          { "aspect": "Already sorted input", "cells": ["O(n²): every partition is lopsided", "O(n log n) expected"] }
+        "columns": [
+          "Quicksort (last-item pivot)",
+          "Quicksort (random pivot)"
         ],
-        "sources": [1, 2, 4]
+        "rows": [
+          {
+            "aspect": "Average time",
+            "cells": [
+              "O(n log n)",
+              "O(n log n)"
+            ]
+          },
+          {
+            "aspect": "Already sorted input",
+            "cells": [
+              "O(n²): every partition is lopsided",
+              "O(n log n) expected"
+            ]
+          }
+        ],
+        "sources": [
+          1,
+          2,
+          4
+        ]
       },
       {
         "type": "quiz",
@@ -49,12 +143,24 @@
           {
             "kind": "predict",
             "q": "You run Lomuto quicksort on an array that is already in order. Compared with a shuffled array of the same size, it takes…",
-            "options": ["far more comparisons", "about the same", "fewer comparisons"],
+            "options": [
+              "far more comparisons",
+              "about the same",
+              "fewer comparisons"
+            ],
             "answer": 0,
-            "why": [null, "The pivot is always the largest item, so each partition only peels off one item.", "Being sorted does not help: every partition still compares every item with the pivot."]
+            "why": [
+              null,
+              "The pivot is always the largest item, so each partition only peels off one item.",
+              "Being sorted does not help: every partition still compares every item with the pivot."
+            ],
+            "because": "With the largest item as the pivot every time, each partition removes only one item, so it makes about n²/2 comparisons instead of about n log n."
           }
         ],
-        "sources": [2, 4]
+        "sources": [
+          2,
+          4
+        ]
       },
       {
         "type": "practice",
@@ -65,16 +171,31 @@
             "q": "Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a pivot does it make?",
             "answer": 15,
             "hint": "Each partition compares every other item in its range with the pivot, and peels off only the pivot.",
-            "solution": ["Partition of 6 items: 5 comparisons; the pivot 12 stays at the end.", "Then 5 items: 4; then 4: 3; then 3: 2; then 2: 1.", "5 + 4 + 3 + 2 + 1 = 15."]
+            "solution": [
+              "Partition of 6 items: 5 comparisons; the pivot 12 stays at the end.",
+              "Then 5 items: 4; then 4: 3; then 3: 2; then 2: 1.",
+              "5 + 4 + 3 + 2 + 1 = 15."
+            ]
           },
           {
             "kind": "text",
             "q": "Name one way to choose the pivot that avoids the sorted-input worst case.",
-            "accept": ["random pivot", "random", "median of three", "median-of-three", "a random pivot"],
-            "solution": ["Pick the pivot at random, or take the median of the first, middle and last items."]
+            "accept": [
+              "random pivot",
+              "random",
+              "median of three",
+              "median-of-three",
+              "a random pivot"
+            ],
+            "solution": [
+              "Pick the pivot at random, or take the median of the first, middle and last items."
+            ]
           }
         ],
-        "sources": [2, 4]
+        "sources": [
+          2,
+          4
+        ]
       }
     ]
   }

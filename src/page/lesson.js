@@ -46,6 +46,11 @@ const ICONS = {
   notyet: '<circle cx="8" cy="8" r="6.5"/><path class="fill" d="M8 1.5a6.5 6.5 0 0 1 0 13z"/>',
   right: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.3l2 2 4-4.3"/>',
   pile: '<path d="M3.5 5.5h9v8h-9z"/><path d="M5 3.8h6"/><path d="M6.5 2.2h3"/>',
+  // The marks on an answer: correct, wrong, and right but not sure (explain it). A filled disc with the sign cut out.
+  yes: '<circle class="fill" cx="8" cy="8" r="7.6"/><path class="knock" d="M4.6 8.3l2.3 2.3 4.6-4.9"/>',
+  no: '<circle class="fill" cx="8" cy="8" r="7.6"/><path class="knock" d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2"/>',
+  maybe: '<circle class="fill" cx="8" cy="8" r="7.6"/><path class="knock" d="M6.1 6.2a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.5"/><path class="knock" d="M8 11.6v.1"/>',
+  x: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   expand: '<path d="M2.5 6V2.5H6"/><path d="M10 2.5h3.5V6"/><path d="M13.5 10v3.5H10"/><path d="M6 13.5H2.5V10"/>',
   shrink: '<path d="M6 2.5V6H2.5"/><path d="M13.5 6H10V2.5"/><path d="M10 13.5V10h3.5"/><path d="M2.5 10H6v3.5"/>',
   left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
@@ -140,7 +145,7 @@ export function start({ font }) {
   const CHOICES = {
     view: ['steps', 'whole'],
     look: ['auto', 'paper', 'dark'],
-    style: ['bold', 'clean'],
+    style: ['bold', 'soft', 'playful', 'clean'],
     paper: ['chat', 'yellow', 'cream', 'white', 'blue'],
     text: ['normal', 'large', 'larger'],
     font: ['plain', 'wide', 'book'],
@@ -254,7 +259,7 @@ export function start({ font }) {
     const go = el('button', { type: 'button', className: 'btn btn-go' }, label, el('span', { className: 'kbd', ariaHidden: 'true' }, '↵'));
     go.dataset.primary = '';
     // How sure: the first check of a question, as three buttons (Enter presses Think so).
-    const SURE = [['guess', 'Guess'], ['think', 'Think so'], ['sure', 'Sure']];
+    const SURE = [['guess', 'Not sure'], ['think', 'Think so'], ['sure', 'Sure']];
     const sureBtns = SURE.map(([value, text]) => {
       const b = el('button', { type: 'button', className: 'btn-sure' }, text, value === 'think' ? el('span', { className: 'kbd', ariaHidden: 'true' }, '↵') : null);
       b.dataset.sure = value;
@@ -315,7 +320,7 @@ export function start({ font }) {
       tell(kindOf, head, ...rest) {
         band.className = `band ${kindOf}`;
         band.hidden = false;
-        const ic = { right: 'right', notyet: 'notyet', hint: 'hint' }[kindOf];
+        const ic = { right: 'yes', wrong: 'no', unsure: 'maybe', notyet: 'notyet', hint: 'hint' }[kindOf];
         band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         chrome.scan(band);
         say(band.textContent);
@@ -573,8 +578,9 @@ export function start({ font }) {
   const optionLabel = (text, k, name, mono) => {
     const radio = el('input', { type: 'radio', name, value: String(k) });
     const tag = el('span', { className: 'tag' });
-    const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, el('span', { className: 'key', ariaHidden: 'true' }, LETTERS[k]), el('span', {}, rich(text)), tag);
-    return { row, radio, tag };
+    const key = el('span', { className: 'key', ariaHidden: 'true' }, LETTERS[k]);
+    const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, rich(text)), tag);
+    return { row, radio, tag, key, letter: LETTERS[k] };
   };
   const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /[[\](){}'"=]|\d/.test(t));
 
@@ -585,28 +591,34 @@ export function start({ font }) {
     const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
     const group = el('div', { className: 'opts', role: 'radiogroup', ariaLabel: 'Answers' }, ...shown.map((o) => o.row));
     const v = {
+      q: q.q,
       node: el('div', {}, el('p', { className: 'q' }, q.kind === 'predict' ? el('span', { className: 'kind-of' }, 'Predict') : null, rich(q.q)), group),
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
       picked: () => shown.find((o) => o.radio.checked)?.k ?? -1,
       grade() {
         const k = v.picked();
-        return { right: k === q.answer, said: q.options[k], truth: q.options[q.answer], why: k === q.answer ? '' : q.why?.[k] ?? '' };
+        return { right: k === q.answer, said: q.options[k], truth: q.options[q.answer], why: k === q.answer ? '' : q.why?.[k] ?? '', because: q.because ?? null };
       },
+      // ✓ correct, ✗ wrong, ? correct but not sure: in the key, so the mark sits where the eye already is.
       mark(r) {
         const k = v.picked();
         const o = shown.find((x) => x.k === k);
-        o.row.classList.add(r.right ? 'good' : 'pick');
-        o.tag.replaceChildren(icon(r.right ? 'check' : 'dot'), r.right ? 'right' : 'your pick');
+        const unsure = r.right && r.sure === 'guess';
+        o.row.classList.add(unsure ? 'unsure' : r.right ? 'good' : 'pick');
+        o.key.textContent = unsure ? '?' : r.right ? '✓' : '✗';
+        o.tag.replaceChildren(unsure ? 'not sure' : r.right ? 'correct' : 'wrong');
       },
       reveal() {
         const o = shown.find((x) => x.k === q.answer);
         o.row.classList.add('good');
-        o.tag.replaceChildren(icon('check'), 'the answer');
+        o.key.textContent = '✓';
+        o.tag.replaceChildren('the answer');
       },
       reset() {
         for (const o of shown) {
-          o.row.classList.remove('pick', 'good');
+          o.row.classList.remove('pick', 'good', 'unsure');
+          o.key.textContent = o.letter;
           o.tag.replaceChildren();
           o.radio.checked = false;
         }
@@ -715,7 +727,7 @@ export function start({ font }) {
       mark: () =>
         picks.forEach((p, k) => {
           const ok = p.select.value === texts[k];
-          p.slot.replaceChildren(el('span', { className: ok ? 'good' : 'pick' }, icon(ok ? 'check' : 'dot'), el('span', { className: 'sr-only' }, ok ? 'right' : 'not yet')));
+          p.slot.replaceChildren(el('span', { className: ok ? 'good' : 'pick' }, icon(ok ? 'check' : 'x'), el('span', { className: 'sr-only' }, ok ? 'correct' : 'wrong')));
         }),
       reveal: () =>
         picks.forEach((p, k) => {
@@ -811,12 +823,12 @@ export function start({ font }) {
       if (tries === 1) first(r);
       v.mark(r);
       if (r.right) {
-        if (r.sure === 'guess') c.tell('right', 'Right, but you guessed', r.why, later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, so you know it next time.') : null, ...v.extras(true));
-        else c.tell('right', 'Right', r.why, ...v.extras(true));
+        if (r.sure === 'guess') return explain(r);
+        c.tell('right', 'Correct', r.why, ...v.extras(true));
         return finish('right');
       }
       if (r.sure === 'sure') {
-        c.tell('notyet', 'Surprise: not this one', r.why || 'Plenty of people are sure of this one. Look again.', 'You were sure, so this is a good one to fix now: it will stick.', laterNote());
+        c.tell('wrong', 'Wrong, and you were sure', r.why || 'Plenty of people are sure of this one. Look again.', 'Being sure makes this a good one to fix now: it will stick.', laterNote());
         c.primary('Try again', () => {
           v.reset();
           c.clear();
@@ -827,10 +839,10 @@ export function start({ font }) {
       }
       if (!practice && tries >= 2) {
         v.reveal();
-        c.tell('notyet', 'Not yet', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
+        c.tell('wrong', 'Wrong', r.why, `The answer is: ${r.truth}.`, ...v.extras(false));
         return finish('miss');
       }
-      c.tell('notyet', 'Not yet', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
+      c.tell('wrong', 'Wrong', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
       if (practice) {
         c.primary('Check', check);
         gate();
@@ -862,9 +874,35 @@ export function start({ font }) {
     });
     showBtn.addEventListener('click', () => {
       v.reveal();
-      c.tell('notyet', 'The answer', `${last?.truth ?? ''}`, ...v.extras(false));
+      c.tell('right', 'The answer', `${last?.truth ?? ''}`, ...v.extras(false));
       finish('miss');
     });
+    // Correct but not sure: a question mark, and the student says why it is right before moving on (explaining it is
+    // what turns a lucky pick into knowing). Then their reason sits beside the lesson's, and the tutor can check it.
+    function explain(r) {
+      v.lock();
+      const id = `why-${Math.random().toString(36).slice(2, 8)}`;
+      const box = el('textarea', { className: 'explain', id, rows: 2, placeholder: 'It is right because…' });
+      const skipWhy = btn('Skip', 'quiet');
+      c.tell('unsure', 'Correct, but you weren’t sure', el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box);
+      const off = () => (box.value.trim() ? '' : 'Write why first');
+      box.addEventListener('input', () => c.gate(off()));
+      c.primary('Explain', () => {
+        const words = box.value.trim();
+        tell({ ...focus, explained: words });
+        const ask = btn('Ask the tutor to check it', 'quiet');
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${words}`, c.step));
+        c.tell('unsure', 'Your reason', el('blockquote', { className: 'said' }, words), r.because ? el('p', {}, el('b', {}, 'Why it is right: '), rich(r.because)) : null, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
+        finish('right');
+        c.secondary(ask);
+      }, off());
+      skipWhy.addEventListener('click', () => {
+        c.tell('unsure', 'Correct, but you weren’t sure', r.why, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
+        finish('right');
+      });
+      c.secondary(skipWhy);
+      box.focus();
+    }
     askAgain();
   }
 

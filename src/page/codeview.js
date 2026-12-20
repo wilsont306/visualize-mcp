@@ -368,9 +368,9 @@ export function codeBlock(b, ctx) {
     if (right) {
       for (const m of python.querySelectorAll('mark')) m.replaceWith(m.textContent);
       python.replaceChildren(el('mark', { className: 'ok' }, python.textContent));
-      c.tell('right', 'Right', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
+      c.tell('right', 'Correct', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
     } else {
-      c.tell('notyet', 'Not yet', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
+      c.tell('wrong', 'Wrong', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
     }
     revealed = true;
     guess.readOnly = true;
@@ -397,14 +397,14 @@ export function codeBlock(b, ctx) {
     const right = !mine.error && sameOutput(mine.out, target.out);
     once(right, { said: mine.error ? 'an error' : mine.out.trim(), truth: target.out.trim() });
     if (right) {
-      c.tell('right', 'Right', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
+      c.tell('right', 'Correct', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
       c.setOutcome(misses ? `output matched after ${misses + 1} tries` : 'output matched', misses ? 'miss' : 'ok');
       finish();
     } else {
       misses += 1;
       c.tell(
-        'notyet',
-        'Not yet',
+        'wrong',
+        'Wrong',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
         mine.error ? null : el('pre', { className: 'code-show' }, target.out || '(nothing)'),
         misses === 1 ? (hintBtn ? 'Try once more, or take a hint.' : 'Try once more.') : solBtn ? 'The worked solution is there when you want it.' : null,
