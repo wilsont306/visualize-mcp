@@ -117,6 +117,22 @@ test('on a phone the model stays in view under the step bar while the steps and 
     // Try it, below the target: the buttons for where it went wrong say their steps, not just their numbers.
     assert.equal(await label(frame), 'Try it');
     await press(frame);
+    // The box opens below the model, as a step does: its heading under the key, its field in view.
+    await until(
+      () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .try-it h3, .step[data-state="now"] .try-it input')].map((e) => Math.round(e.getBoundingClientRect().top))),
+      (t) => t.length === 2,
+      'the Try it box',
+    );
+    const tw = await where(frame);
+    const tried = await frame.evaluate(() => {
+      const box = (e) => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().bottom)];
+      const card = document.querySelector('.step[data-state="now"]');
+      return { heading: box(card.querySelector('.try-it h3')), field: box(card.querySelector('.try-it input')) };
+    });
+    const at3 = JSON.stringify({ ...tw, ...tried });
+    assert.ok(shown(tw, 'stage') && shown(tw, 'key'), `the model and its key stay in view: ${at3}`);
+    assert.ok(tried.heading[0] >= tw.key[1] - 1, `the Try it heading is below the model's key, not under it: ${at3}`);
+    assert.ok(tried.field[0] >= tw.key[1] && tried.field[1] <= tw.view + 1, `the field is in view: ${at3}`);
     const unit = await now(frame).locator('.try-it .unit').evaluate((u) => ({ text: u.textContent, tall: u.getBoundingClientRect().height, line: parseFloat(getComputedStyle(u).lineHeight) }));
     assert.ok(unit.tall < unit.line * 1.5, `"${unit.text}" stays on one line beside the count: ${JSON.stringify(unit)}`);
     await now(frame).locator('.try-it').getByLabel('How many worked?').fill('5');

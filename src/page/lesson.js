@@ -572,7 +572,7 @@ export function start({ font }) {
       if (!quiet) {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
-        if (stuck()) inView(() => reveal(i));
+        if (stuck()) inView(() => reveal(items[i].open));
       }
     }
     // The parts a step is about, lit on the model or the diagram; none lights none.
@@ -581,13 +581,14 @@ export function start({ font }) {
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
     }
-    // On a phone the model sticks under the step bar (CSS), so the list and Next scroll under it. The step in play is
-    // brought into view below the model, with Next where both fit; where they don't, the step comes first.
+    // On a phone the model sticks under the step bar (CSS), so the list and Next scroll under it. The step in play, or
+    // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
+    // step comes first.
     const stuck = () => Boolean(model) && getComputedStyle(figure).position === 'sticky';
-    function reveal(i) {
+    function reveal(first) {
       const top = figure.getBoundingClientRect().bottom;
       const foot = innerHeight - 8;
-      const step = items[i].open.getBoundingClientRect();
+      const step = first.getBoundingClientRect();
       const go = c.step.cell.querySelector('[data-primary]')?.getBoundingClientRect() ?? step;
       const least = go.bottom - foot; // down at least this far, to see Next
       const most = step.top - top; // and at most this far, to keep the step's first line
@@ -642,7 +643,8 @@ export function start({ font }) {
         gate();
         // The whole move once more, start to finish, before doing it.
         model?.go(0, model.duration, { animate: !still() });
-        field.focus();
+        field.focus({ preventScroll: stuck() });
+        if (stuck()) inView(() => reveal(box));
       }
       function check() {
         const worked = Number(field.value.trim());
