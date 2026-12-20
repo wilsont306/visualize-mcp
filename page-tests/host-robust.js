@@ -152,3 +152,59 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     await tab.close();
   }
 });
+
+// What the student reads closely, and its size in px at the Normal text size: the sizes the page had before Larger
+// reached them. Larger is 1.25 times each.
+const READ = {
+  option: ['#step-check .opt', 16],
+  'how sure': ['#step-check .btn-sure', 16],
+  code: ['#step-predict-list .code-edit', 15],
+  'code in another language': ['#step-predict-list .code-alt', 15],
+  'line number': ['#step-predict-list .ln', 12.5],
+  guess: ['#step-predict-list .code-guess', 16],
+  answer: ['#step-practice .answer', 16],
+  'table cell': ['#step-strlist .compare td', 15],
+  'table heading': ['#step-strlist .compare thead th', 19],
+  'card front': ['#step-cards .card-face .front', 20],
+  'card back': ['#step-cards .card-face .back', 18],
+  'cycle card': ['#step-loop .stage-card .name', 19],
+  chip: ['.chip', 14],
+  'language tab': ['#step-predict-list [role="tab"]', 14],
+};
+const sizes = (frame) =>
+  frame.evaluate((read) => {
+    const px = (el, prop) => parseFloat(getComputedStyle(el)[prop]);
+    const out = {};
+    for (const [name, [sel]] of Object.entries(read)) out[name] = px(document.querySelector(sel), 'fontSize');
+    const ln = document.querySelector('#step-predict-list .ln');
+    out.rows = [px(ln, 'height'), px(document.querySelector('#step-predict-list .code-edit'), 'lineHeight')];
+    return out;
+  }, READ);
+
+test('the Larger text setting scales the options, how sure, code with its line numbers, fields, tables and cards; Normal sizes stay', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    await pythonLoading(tab);
+    await bridge.sendToolInput({ arguments: python.args });
+    await bridge.sendToolResult(python.result);
+    await opened(frame);
+    await primary(frame).click();
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    const normal = await sizes(frame);
+    for (const [name, [, px]] of Object.entries(READ)) assert.equal(normal[name], px, `${name} at Normal`);
+    assert.deepEqual(normal.rows, [25.5, 25.5], 'a line number row is a code line high');
+    await frame.locator('label.seg', { hasText: 'Larger' }).click();
+    const larger = await sizes(frame);
+    for (const [name, [, px]] of Object.entries(READ)) assert.ok(Math.abs(larger[name] - px * 1.25) < 0.05, `${name} at Larger: ${larger[name]}px, not ${px * 1.25}px`);
+    assert.ok(Math.abs(larger.rows[0] - 25.5 * 1.25) < 0.05 && Math.abs(larger.rows[1] - 25.5 * 1.25) < 0.05, `rows ${larger.rows}`);
+    console.log(`Text sizes, Normal → Larger (px): ${Object.keys(normal).map((k) => `${k} ${normal[k]} → ${larger[k]}`).join('; ')}`);
+    // On a phone the three how-sure buttons still hold their words.
+    await phone(tab);
+    const spill = await frame.evaluate(() => [...document.querySelectorAll('#step-check .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
+    assert.deepEqual(spill, [0, 0, 0], 'no label spills out of its button');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
