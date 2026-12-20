@@ -57,6 +57,7 @@ const ICONS = {
   onward: '<path d="M6 3.5L10.5 8 6 12.5"/>', // not "right", the tick in a circle that marks a right answer
   sliders: '<path d="M2.5 4.5h11"/><path d="M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.8" class="fill"/><circle cx="10.5" cy="11.5" r="1.8" class="fill"/>',
   ring: '<circle cx="8" cy="8" r="3.6"/>',
+  list: '<path d="M6.2 4h7.3M6.2 8h7.3M6.2 12h7.3"/><circle class="fill" cx="2.9" cy="4" r="1.2"/><circle class="fill" cx="2.9" cy="8" r="1.2"/><circle class="fill" cx="2.9" cy="12" r="1.2"/>',
 };
 const NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls = '') {
@@ -137,6 +138,7 @@ export function start({ font }) {
   let reviewAdded = false;
   let started = false; // the step bar and settings appear once the student leaves the opening card
   let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
+  let listing = false; // the Steps list shows in place of the open card
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -389,9 +391,11 @@ export function start({ font }) {
     return c;
   }
 
+  // How a step went, as its line and the lists of steps say it: { text, state }.
+  const lineOf = (step) => (!step.built ? { text: 'not started', state: 'todo' } : step.c?.outcome?.() ?? { text: '', state: 'ok' });
   // The line a finished step folds to.
   function drawLine(step) {
-    const { text, state } = !step.built ? { text: 'not started', state: 'todo' } : step.c?.outcome?.() ?? { text: '', state: 'ok' };
+    const { text, state } = lineOf(step);
     step.line.replaceChildren(
       el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'x' : state === 'unsure' ? 'dot' : state === 'todo' ? 'ring' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not quite. ' : state === 'unsure' ? 'Not sure. ' : state === 'todo' ? 'Not started. ' : 'Done. ')),
       el('span', { className: 't' }, step.title),
@@ -1124,8 +1128,8 @@ export function start({ font }) {
   }
 
   // The first card is the result: the goal, its photo, how long it takes and how to stay safe, with one button to the
-  // first step. The list of steps folds away (the step bar shows them once started), and someone who already knows it
-  // can go straight to the questions.
+  // first step. The list of steps folds away, each a button to its step (layoutBar fills it), and someone who already
+  // knows it can go straight to the questions.
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
   const TESTS = new Set(['quiz', 'practice', 'code']);
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
@@ -1141,7 +1145,7 @@ export function start({ font }) {
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
-      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b))))))));
+      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
@@ -1446,10 +1450,12 @@ export function start({ font }) {
     $('bar').hidden = !lesson || (paced && !started);
     if (!lesson) return;
     let current = null;
+    const marks = []; // each step's state as its chip shows it ('now' for the open one), for the segments and the lists
     $('chips').replaceChildren(
       ...steps.map((s, j) => {
         const state = !s.built ? 'todo' : j === at ? '' : !paced || s.row.dataset.state === 'done' ? s.state ?? 'ok' : 'todo';
         const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
+        marks[j] = state || 'now';
         const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
         const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: 'not started' }[state];
         // The name starts with what the chip shows: its number, the goal's flag or Done.
@@ -1462,6 +1468,9 @@ export function start({ font }) {
         return el('li', {}, chip);
       }),
     );
+    $('map-list').replaceChildren(...steps.map((s, j) => stepRow(s, j, marks[j])));
+    // The opening card's list: what each step asks of you, and once the lesson has started, how it went.
+    $('plan')?.replaceChildren(...blockSteps().map((s) => stepRow(s, steps.indexOf(s), started ? marks[steps.indexOf(s)] : null)));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
     // Keep the chip in play in view, scrolling only the bar (not the page around it).
@@ -1471,9 +1480,53 @@ export function start({ font }) {
       if (left < box.scrollLeft || left + current.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left - box.clientWidth / 2 + current.offsetWidth / 2;
     }
   }
+
+  // ---- The Steps list: every step to jump from ---------------------------------------------------------------------
+  // In place of the open card, from the bar's Steps button: each step's mark, its number, its name and how it went. A row opens its step; the same button or Esc closes the list.
+  const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
+  // mark: the step's state, or null on the opening card before the lesson starts, where the row says what you do there.
+  function stepRow(s, j, mark) {
+    const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
+    const said = mark === 'now' ? 'you are here' : mark ? lineOf(s).text : sameWords(s.verb, s.title) ? '' : s.verb;
+    const row = el(
+      'button',
+      { type: 'button', className: 'map-row' },
+      mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
+      el('span', { className: 'n' }, n || (CHIP[s.kind] ? icon(CHIP[s.kind]) : '')),
+      el('span', { className: 'what' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, rich(said)) : null),
+    );
+    const state = mark && MARK[mark][1];
+    row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
+    if (mark === 'now') row.setAttribute('aria-current', 'step');
+    row.addEventListener('click', () => jump(j));
+    return el('li', {}, row);
+  }
+  // Shows or hides the list. Opened, it is drawn afresh and takes the focus; closed with Esc, the focus goes back to
+  // the Steps button.
+  const toggles = [$('map-btn')];
+  function showList(open, { refocus = false } = {}) {
+    const was = listing;
+    listing = open;
+    $('nb').classList.toggle('listing', open);
+    $('step-map').hidden = !open;
+    for (const b of toggles) b.setAttribute('aria-expanded', String(open));
+    if (open && !was) {
+      $('settings').hidden = true; // one panel under the bar at a time
+      $('settings-btn').setAttribute('aria-expanded', 'false');
+      layoutBar();
+      $('map-list').querySelector('[aria-current="step"]')?.focus();
+    }
+    if (!open && was && refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+  }
+  for (const b of toggles) {
+    b.prepend(icon('list'));
+    b.addEventListener('click', () => showList(!listing));
+  }
+
   // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
   function jump(k) {
     if (k < 0 || k >= steps.length) return;
+    showList(false);
     if (paced) {
       // The bar's arrows go to the step beside this one, whatever the path; past the last block, the reviews go in
       // first, as Continue puts them.
@@ -1547,6 +1600,14 @@ export function start({ font }) {
   // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !lesson) return;
+    // The Steps list is in place of the card: Esc closes it, and the card's keys wait until then.
+    if (listing) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        showList(false, { refocus: true });
+      }
+      return;
+    }
     const t = e.target;
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
       e.preventDefault();
@@ -1602,6 +1663,7 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
+    showList(false);
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';

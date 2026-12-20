@@ -172,8 +172,13 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nav-btn:disabled { opacity: .35; cursor: default; background: transparent; }
 .nav-btn .ic { width: 18px; height: 18px; }
 .nav-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+/* The Steps button opens the list of steps. */
+.map-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 9px; font: 600 var(--t-sm)/1 var(--font-ui); }
 .settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
 .settings[hidden] { display: none; }
+/* The Steps list shows in place of the open card (and the Next line under it). */
+.cell.step-map { margin-top: 12px; padding: 6px; }
+.nb.listing .steps, .nb.listing .next, .nb.listing > .tutor { display: none; }
 .sw { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong); margin-right: 7px; flex: none; }
 .sw.chat { background: linear-gradient(135deg, var(--surface) 50%, var(--ink-3) 50%); } .sw.yellow { background: #FFF2C2; } .sw.cream { background: #FBFAF6; } .sw.white { background: #FFFFFF; } .sw.blue { background: #E6EEFF; }
 [data-theme="dark"] .paper-row { display: none; }
@@ -674,11 +679,23 @@ progress { width: 100%; margin-top: 8px; }
 .plan-more { margin: 4px 0 0; }
 .plan-more > summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 8px 0; width: fit-content; }
 .plan-more[open] > summary { margin-bottom: 4px; }
-.plan { margin: 0; padding: 0; list-style: none; counter-reset: p; display: grid; gap: 2px; }
-.plan li { counter-increment: p; display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
-.plan li:last-child { border-bottom: 1px solid var(--line); }
-.plan li::before { content: counter(p); font-weight: 650; color: var(--accent); text-align: right; }
-.plan .kind-of { color: var(--ink-3); font-size: var(--t-xs); margin-left: 6px; }
+/* A list of steps to jump from: the opening card's, and the Steps list. A row is the step's mark, its number, its name
+ * and how it went; before the lesson starts, what you do there. */
+.plan, .map-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.plan { margin: 0 -10px; } /* the rows' own padding lines their text up with the card's */
+.map-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--ink); font: 500 var(--t-sm)/1.35 var(--font-ui); text-align: left; white-space: normal; cursor: pointer; }
+.map-row:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.map-row[aria-current="step"] { background: var(--accent-soft); }
+.map-row .mk { flex: none; width: 18px; }
+.mk.now { color: var(--accent); }
+.map-row .n { flex: none; min-width: 1.4em; display: grid; justify-items: end; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
+.map-row .n .ic { width: 15px; height: 15px; color: var(--ink-3); }
+.map-row .what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+.map-row .t { flex: 0 1 auto; min-width: 0; font: 600 calc(16px * var(--k) * var(--kf))/1.35 var(--font-ui); overflow-wrap: anywhere; }
+.map-row .o { flex: 1 0 auto; max-width: 55%; margin-left: auto; text-align: right; color: var(--ink-3); font-size: var(--t-xs); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.map-row .o code { font-size: 12px; padding: 0 4px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: spin .9s linear infinite; }
@@ -886,6 +903,7 @@ progress { width: 100%; margin-top: 8px; }
     <button class="nav-btn" id="prev" type="button" aria-label="Previous step"></button>
     <ol class="chips" id="chips"></ol>
     <button class="nav-btn" id="onward" type="button" aria-label="Next step"></button>
+    <button class="nav-btn map-btn" id="map-btn" type="button" aria-expanded="false" aria-controls="step-map">Steps</button>
     <button class="nav-btn" id="full-btn" type="button" aria-label="Fullscreen" hidden></button>
     <button class="nav-btn" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
   </nav>
@@ -938,6 +956,8 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="font" value="book">Book</label>
     </fieldset>
   </div>
+  <!-- The Steps list, in place of the open card (a card itself, so it takes each style's look). -->
+  <section class="cell step-map" id="step-map" aria-label="All steps" hidden><ol class="map-list" id="map-list"></ol></section>
   <!-- Narrow: the title and the older steps fold under this line. -->
   <div class="row fold" id="fold"><div class="mg"><span class="num range" id="fold-num"></span></div>
     <button class="trail-line" id="fold-line" type="button" aria-expanded="false"></button>

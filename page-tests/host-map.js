@@ -83,6 +83,82 @@ test('the open card says what comes next, at every width: the next step and how 
   }
 });
 
+test('the steps as a list: buttons on the opening card, and a Steps button that shows every step with its mark and how it went', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+
+    // The opening card's list: a button for each step, with what it asks of you; one opens that step.
+    await now(frame).locator('.plan-more summary').click();
+    const plan = await rows(frame, '.step[data-state="now"] .plan');
+    assert.deepEqual(plan.map((r) => r.n), blocks.map((_, k) => String(k + 1)));
+    assert.ok(plan.every((r) => r.mark === null), 'no marks before the lesson starts');
+    assert.equal(plan[quiz].said, 'Check yourself');
+    await now(frame).locator('.plan button').nth(quiz - 1).click();
+    assert.equal(await at(frame), `step-${blocks[quiz - 1].id}`);
+    assert.ok(await frame.locator('#bar').isVisible(), 'the step bar, once started');
+
+    // Some results: the quiz missed, a practice problem right.
+    await press(frame);
+    await missTwice(frame, blocks[quiz].questions[0]);
+    await press(frame);
+    await now(frame).locator('.answer').fill('15');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
+
+    // The Steps button shows the list in place of the card: every step, its mark as its chip shows it, and the line
+    // the step folds to.
+    const toggle = frame.locator('#map-btn');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(await frame.locator('#step-map').isVisible(), 'the list shows');
+    assert.ok(await now(frame).isHidden(), 'in place of the card');
+    assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', 'focus on the step you are on');
+    const list = await rows(frame, '#step-map');
+    const names = await frame.evaluate((ids) => ids.map((id) => document.querySelector(`#step-${id} .trail-line .t`).textContent), blocks.map((b) => b.id));
+    assert.deepEqual(list.map((r) => r.name), ['Goal', ...names, 'Recap'], 'the goal, each step and the recap');
+    assert.deepEqual(list.map((r) => r.mark), (await chips(frame)).map((c) => c || 'now'), 'each mark as its chip shows it');
+    assert.deepEqual(list.map((r) => r.here), list.map((_, j) => j === blocks.length), 'the step you are on');
+    const line = (id) => frame.locator(`#step-${id} .trail-line .o`).textContent();
+    assert.equal(list[quiz + 1].mark, 'miss');
+    assert.equal(list[quiz + 1].said, await line(blocks[quiz].id), 'how the quiz went, as its line says');
+    assert.equal(list[quiz].said, await line(blocks[quiz - 1].id));
+    assert.equal(list[1].said, 'not started');
+    assert.equal(list.at(-2).said, 'you are here');
+    await shoot(tab, frame, 'map-list');
+
+    // Esc closes it, and so does the same button; a row opens its step.
+    await frame.locator('body').press('Escape');
+    assert.ok(await frame.locator('#step-map').isHidden());
+    assert.ok(await now(frame).isVisible(), 'the card is back');
+    assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'focus back on the button');
+    await toggle.click();
+    await toggle.click();
+    assert.ok(await frame.locator('#step-map').isHidden(), 'the same button closes it');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.click();
+    await frame.locator('#step-map button').nth(2).click();
+    assert.equal(await at(frame), `step-${blocks[1].id}`);
+    assert.ok(await frame.locator('#step-map').isHidden(), 'closed once a step is chosen');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+
+    // Back on the opening card, its list shows the marks too, as the chips do, and how each step went.
+    await frame.locator('.chip').first().click();
+    const again = await rows(frame, '.step[data-state="now"] .plan');
+    assert.deepEqual(again.map((r) => r.mark), (await chips(frame)).slice(1, -1));
+    assert.equal(again[quiz].said, await line(blocks[quiz].id));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('every step has a heading that names it, unless the label above it says the same', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
