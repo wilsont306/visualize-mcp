@@ -82,10 +82,11 @@ export function shuffle(items, seed) {
   return idx;
 }
 
-// How each kind of step is named: the eyebrow over a cell says what to do.
-const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Pick one', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
+// How each kind of step is named: the eyebrow over a cell says what to do, and the heading under it what the step is.
+const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Check yourself', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
 const CODE_VERB = { predict: 'Predict', run: 'Run it', modify: 'Change it', make: 'Write it' };
-const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
+// A step without a title is named after its kind; a note after the start of its text.
+const DEFAULT_TITLE = { diagram: 'Diagram', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Quiz', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
 // What a finished step's line says when there was nothing to mark.
 const SEEN = { note: 'read', diagram: 'seen', steps: 'seen', cycle: 'seen', compare: 'read', algorithm: 'watched', rig: 'watched', footage: 'seen' };
 const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where you do something: the eyebrow is in blue ink
@@ -1069,28 +1070,34 @@ export function start({ font }) {
   // Sources: in the margin beside the block when wide, a short line at its foot when narrow.
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
-  // What a block's line is called: its title, else its kind's, else the start of its text.
+  // What a step is called, in its heading, the step bar and the lists of steps: its title, else its kind's, else the
+  // start of its text (the first sentence, or the first part of a long one: "Pick a pivot").
   function titleOf(b) {
     if (b.title) return b.title;
     if (DEFAULT_TITLE[b.type]) return DEFAULT_TITLE[b.type];
     const text = String(b.text ?? b.alt ?? b.type).replace(/`/g, '');
     const first = text.split(/(?<=[.!?])\s|:\s/)[0].replace(/[.:;,]$/, '');
-    return first.length > 48 ? `${first.slice(0, 46).trimEnd()}…` : first;
+    if (first.length <= 48) return first;
+    const part = first.split(/\s[(–—-]|[,;]\s/)[0];
+    if (/\S\s+\S/.test(part) && part.length <= 48) return part;
+    const cut = first.slice(0, 47);
+    return `${cut.slice(0, cut.lastIndexOf(' ') > 24 ? cut.lastIndexOf(' ') : 46).replace(/[\s,;:(–—-]+$/, '')}…`;
   }
+  // The same words, whatever the case or punctuation: a heading that says what the eyebrow says is left out.
+  const words = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const sameWords = (a, b) => words(a) === words(b);
 
   function blockStep(b, k) {
-    const verb = b.type === 'code' ? CODE_VERB[b.task] : !b.title && (b.type === 'quiz' || b.type === 'practice') ? DEFAULT_TITLE[b.type] : VERB[b.type];
+    const verb = b.type === 'code' ? CODE_VERB[b.task] : VERB[b.type];
     const step = makeStep({ kind: 'block', id: b.id, title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
     step.block = b;
     step.build = () => {
       const c = step.c;
       const note = leftOutNote(k);
       if (note) c.body.append(note);
-      // An h2 only for a title the lesson gave, or a kind whose default title names it; quiz and practice say what
-      // they are in the eyebrow.
-      const heading = b.title ?? (b.type === 'quiz' || b.type === 'practice' || b.type === 'code' ? null : DEFAULT_TITLE[b.type] || null);
-      if (heading) {
-        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(heading)));
+      // The heading names the step (its title, or its kind's), unless the eyebrow above it already says the same.
+      if (!sameWords(step.title, verb)) {
+        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(step.title)));
       } else c.step.row.setAttribute('aria-labelledby', `${b.id}-kind`);
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
