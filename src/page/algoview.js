@@ -1,8 +1,8 @@
 // The algorithm block, watch first and then try: the engine's real run as bars the student steps through or plays,
 // with the state that matters in view (the pivot, the boundary i, a key to the colours), each move in plain words and
 // the pseudocode line in play. Practice on a fresh array opens once the run reaches its end, or on "Try one
-// yourself", in the cell like any question: Check, one Try again before the answer shows, and the first result is
-// the step's (ctx.record).
+// yourself", last in the cell like any question, so the band and Check answer right under its box: one Try again
+// before the answer shows, and the first result is the step's (ctx.record).
 import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, answerShape } from '../engines/algorithms.js';
 import { rng } from './sketch/random.js';
 
@@ -64,6 +64,7 @@ export function practiceView(problem) {
   const v = {
     q: problem.q,
     node: el('div', {}, el('p', { className: 'q' }, problem.q), el('label', { className: 'field-label', htmlFor: id }, 'Your answer'), field, el('p', { className: 'small-note' }, `Answer with ${problem.format}.`)),
+    box: field,
     // What to type before it can be checked: the right count of numbers.
     get needs() {
       return answerShape(problem, field.value) || 'Type an answer first';
@@ -182,8 +183,13 @@ export function algorithmBlock(b, ctx) {
     } else if (k === run.steps.length - 1) {
       stop();
       reachedEnd = true;
-      // The run's buttons switch off at the end; focus goes on to the practice they lead to.
-      openPractice({ focus: leaving === nextBtn || leaving === play });
+      openPractice();
+      // The run's buttons switch off at the end. Focus goes on to the practice they lead to, and its question comes into
+      // view under the run, which stays in view as far as it can.
+      if (leaving === nextBtn || leaving === play) {
+        heading.focus({ preventScroll: true });
+        practice.querySelector('.q').scrollIntoView({ block: 'nearest' });
+      }
     } else if (timer) timer = setTimeout(forward, Number(speed.value));
     outcome();
   }
@@ -257,12 +263,23 @@ export function algorithmBlock(b, ctx) {
   const skip = quiet('Skip');
   const hint = quiet('Need a hint?');
   const another = quiet('New problem');
+  const heading = el('h3', { tabIndex: -1 }, 'Try one yourself');
 
-  function openPractice({ focus = false } = {}) {
+  function openPractice() {
     if (!practice.hidden) return;
     practice.hidden = false;
     pose();
-    if (focus) view.focus();
+  }
+  // The answer box focused, with the problem in view from its heading down to Check.
+  function begin() {
+    view.box.focus({ preventScroll: true });
+    reveal(heading);
+  }
+  // The cell in view from top down to its primary, scrolling as little as it can (from top down, where that does not
+  // all fit): the band a check shows, and the button after it, come into view under the answer box.
+  function reveal(top) {
+    c.step.cell.querySelector(':scope > .acts')?.scrollIntoView({ block: 'nearest' });
+    top.scrollIntoView({ block: 'nearest' });
   }
   function pose() {
     const kinds = PRACTICE[b.algorithm];
@@ -272,13 +289,13 @@ export function algorithmBlock(b, ctx) {
     tries = 0;
     hinted = false;
     missed = null;
-    practice.replaceChildren(el('h3', {}, 'Try one yourself'), view.node);
+    practice.replaceChildren(heading, view.node);
     c.clear();
     c.primary('Check', check);
     gate();
     c.secondary(skip);
   }
-  const gate = () => c.gate(!view.ready() ? view.needs : view.grade().said === missed ? 'Change your answer first' : '');
+  const gate = () => c.gate(!view.ready() ? view.needs : view.grade().said === missed ? 'Change your answer first' : '', view.box);
   function check() {
     const r = view.grade();
     tries++;
@@ -298,6 +315,7 @@ export function algorithmBlock(b, ctx) {
       c.primary('Try again', again);
       c.secondary(hint);
       if (problem === first) result = 'not quite';
+      reveal(view.box);
       return outcome();
     }
     const moves = problem.solution.length ? el('details', {}, el('summary', {}, 'See each move'), el('ol', {}, ...problem.solution.map((line) => el('li', {}, line)))) : null;
@@ -321,23 +339,26 @@ export function algorithmBlock(b, ctx) {
     gate();
     c.secondary(hinted ? null : hint);
     view.reset();
-    view.focus();
+    view.box.focus({ preventScroll: true });
+    reveal(view.box);
   }
   function finish(how) {
     if (problem === first) result = how;
     c.primary('Continue', ctx.next);
     c.secondary(another);
+    reveal(view.box);
     outcome();
   }
   hint.addEventListener('click', () => {
     hinted = true;
     c.tell('hint', 'Hint', problem.hint);
     c.secondary();
+    reveal(view.box);
     tell({ block: b.id, type: 'algorithm practice', q: problem.q, hint: true });
   });
   another.addEventListener('click', () => {
     pose();
-    view.focus();
+    begin();
   });
   skip.addEventListener('click', () => {
     if (!first) skipped = true;
@@ -345,7 +366,10 @@ export function algorithmBlock(b, ctx) {
     outcome();
     c.next();
   });
-  tryOne.addEventListener('click', () => openPractice({ focus: true }));
+  tryOne.addEventListener('click', () => {
+    openPractice();
+    begin();
+  });
 
   // The step's line and mark: the first practice problem when there was one, else how much of the run was watched.
   function outcome() {
@@ -381,8 +405,10 @@ export function algorithmBlock(b, ctx) {
     el('summary', {}, 'More controls'),
     el('div', { className: 'actions' }, reset, fresh, el('label', { className: 'inline' }, 'Speed ', speed), el('label', { className: 'inline' }, predictBox, ` ${PREDICT[b.algorithm]}`)),
   );
+  // Practice comes last, so the band and the cell's primary answer right under its answer box.
   return [
-    el('div', { className: `algo${pointers.length ? ' has-ptr' : ''}` }, el('div', { className: 'algo-main' }, bars, key, note, ask, controls, practice), el('div', { className: 'algo-code' }, el('h3', {}, 'Pseudocode'), code)),
+    el('div', { className: `algo${pointers.length ? ' has-ptr' : ''}` }, el('div', { className: 'algo-main' }, bars, key, note, ask, controls), el('div', { className: 'algo-code' }, el('h3', {}, 'Pseudocode'), code)),
     el('div', { className: 'algo-folds' }, more, facts),
+    practice,
   ];
 }

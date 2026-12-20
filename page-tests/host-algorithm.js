@@ -126,6 +126,12 @@ test('watch first: bars, key, note, then Back / Next move / Play; the pivot and 
     assert.ok(await card(frame).locator('.algo-practice').isVisible(), 'practice opens once the run reaches its end');
     assert.ok(await next(frame).isDisabled());
     assert.equal(await label(frame), 'Check');
+    // Focus goes on from the run's buttons to the practice, whose question comes into view under the run's last note.
+    assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Try one yourself');
+    for (const sel of ['.algo-note', '.algo-practice .q']) {
+      const r = await card(frame).locator(sel).boundingBox();
+      assert.ok(r.y >= 0 && r.y + r.height <= tab.viewportSize().height, `${sel} is in view at the end: ${Math.round(r.y)} to ${Math.round(r.y + r.height)}`);
+    }
 
     // Skip moves on; the step says the practice was skipped, in amber.
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Skip']);
@@ -201,6 +207,68 @@ test('try one yourself: a first miss gets Try again before the answer shows, and
     await tab.close();
   }
 });
+
+// The question, its answer box, the band and Check read together, as any question in the page does: each key in the
+// box answers right under it and in view, inline at 760px and on a 390px phone with its keyboard up. More controls is
+// open, as after a change of speed, so its Speed box comes before the answer box.
+for (const [width, view] of [[760, { width: 800, height: 600 }], [390, { width: 420, height: 450 }]]) {
+  test(`practice answers right under its box at ${width}px wide in a ${view.width}x${view.height} view`, { timeout: 60000 }, async () => {
+    const { tab, frame } = await atRun();
+    try {
+      await tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), width);
+      await tab.setViewportSize(view);
+      await card(frame).locator('details.algo-more summary').click();
+      await card(frame).getByRole('button', { name: 'Try one yourself' }).click();
+      const field = card(frame).locator('.algo-practice').getByLabel('Your answer');
+      const answer = trace('quick', await practiceArray(frame)).rounds[0];
+      // A part of the cell wholly in view, in the host and in the frame, and (unless it comes after the band) less
+      // than 150px under the answer box.
+      const near = async (sel, what, { after = false } = {}) => {
+        const [box, part, f] = [await field.boundingBox(), await card(frame).locator(sel).first().boundingBox(), await tab.locator('#f').boundingBox()];
+        assert.ok(part, `${what} is shown`);
+        const gap = Math.round(part.y - (box.y + box.height));
+        assert.ok(gap >= 0 && (after || gap < 150), `${what} sits right under the answer box, not ${gap}px below it`);
+        const top = Math.max(0, f.y);
+        const bottom = Math.min(view.height, f.y + f.height);
+        assert.ok(part.y >= top && part.y + part.height <= bottom, `${what} is in view: ${Math.round(part.y)} to ${Math.round(part.y + part.height)}, in ${top} to ${bottom}`);
+      };
+
+      // Enter with too few numbers: what to type shows by the box, which keeps the focus.
+      const focused = () => field.evaluate((f) => document.activeElement === f);
+      await field.pressSequentially('1, 2');
+      await field.press('Enter');
+      assert.equal(await card(frame).locator('.why-off').textContent(), 'Type 6 numbers');
+      await near('.why-off', 'what to type');
+      assert.ok(await focused(), 'Enter leaves the focus in the answer box');
+      await primary(frame).click({ force: true }); // Check, while it is off
+      assert.ok(await focused(), 'Check while it is off goes back to the answer box, not to the Speed box');
+
+      // A miss: Not quite and Try again, under the box.
+      await field.fill([...answer].reverse().join(', '));
+      await field.press('Enter');
+      assert.match(await card(frame).locator('.band').textContent(), /^Not quite/);
+      assert.equal(await label(frame), 'Try again');
+      await near('.band', 'the band');
+      await near('[data-primary]', 'Try again', { after: true });
+
+      // Try again, then Enter on the same answer: why it cannot be checked shows by the box.
+      await field.press('Enter');
+      assert.equal(await label(frame), 'Check');
+      await field.press('Enter');
+      assert.equal(await card(frame).locator('.why-off').textContent(), 'Change your answer first');
+      await near('.why-off', 'the reason it cannot be checked');
+
+      // A second miss: the answer and why, under the box.
+      await field.fill([...answer.slice(1), answer[0]].join(', '));
+      await field.press('Enter');
+      assert.ok((await card(frame).locator('.band').textContent()).includes(`The answer is ${answer.join(', ')}.`));
+      await near('.band', 'the answer');
+      await near('[data-primary]', 'Continue', { after: true });
+    } finally {
+      await tab.close();
+    }
+  });
+}
 
 test('a right first answer marks the step right; a later problem is a new kind on a new array', { timeout: 60000 }, async () => {
   const { tab, frame } = await atRun();
