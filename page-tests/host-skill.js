@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, press, opened, at } from './harness.js';
+import { useHost, results, openHost, until, now, press, opened, at, PIXEL } from './harness.js';
 
 useHost();
 
@@ -22,6 +22,69 @@ async function walkTo(frame, id) {
   }
   throw new Error(`never reached step-${id}`);
 }
+
+// A Commons photo as teach sends it; the image host is answered with a small picture.
+const photoOf = (alt) => ({ file: `${alt}.jpg`, src: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${encodeURIComponent(alt)}.jpg/960px-x.jpg`, page: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(alt)}.jpg`, width: 960, height: 640, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt, caption: null });
+const withMedia = (result, media) => ({ ...result, structuredContent: { ...result.structuredContent, media } });
+// The open step's list of steps: which is in play, and what each shows.
+const items = (frame) =>
+  now(frame)
+    .locator('.step-list > li')
+    .evaluateAll((lis) =>
+      lis.map((li) => ({
+        current: li.querySelector('button')?.getAttribute('aria-current') === 'step',
+        extras: li.querySelector('.step-extra') && !li.querySelector('.step-extra').hidden ? li.querySelector('.step-extra').innerText : '',
+        photo: [...li.querySelectorAll('figure.photo img')].filter((i) => i.offsetParent && i.complete && i.naturalWidth).map((i) => i.alt),
+      })),
+    );
+const label = async (frame) => (await now(frame).locator('[data-primary] .go-label').textContent()).trim();
+
+test('the steps card walks the steps with its one button, and each step shows its photo, tip, mistake and why', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    const { args, result } = balisong();
+    const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
+    await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(withMedia(result, { [`${how.id}:0`]: photoOf('A closed trainer in the hand'), [`${how.id}:2`]: photoOf('The handle round the thumb') }));
+    await opened(frame);
+    await walkTo(frame, how.id);
+    // One way forward: no second row of Back and Next under the list, and no second "Step 1 of 4".
+    assert.equal(await now(frame).locator('.inline-acts').count(), 0);
+    assert.doesNotMatch(await now(frame).textContent(), /Next step|Step \d of \d/);
+    const n = how.items.length;
+    for (let i = 0; i < n; i++) {
+      const shown = await until(() => items(frame), (list) => list[i].current && list[i].photo.length === (i === 0 || i === 2 ? 1 : 0), `step ${i + 1} in play, with its photo`);
+      const item = how.items[i];
+      for (const [field, word] of [['tip', 'Tip'], ['mistake', 'Common mistake'], ['why', 'Why']]) {
+        if (item[field]) assert.ok(shown[i].extras.includes(`${word}: ${item[field]}`), `step ${i + 1}'s ${field} shows: ${shown[i].extras}`);
+      }
+      assert.ok(shown.every((s, k) => k === i || (!s.extras && !s.photo.length)), 'only the step in play opens');
+      assert.match(await now(frame).locator('.acts').textContent(), new RegExp(`${i + 1} of ${n}`));
+      assert.equal(await label(frame), i < n - 1 ? 'Next' : 'Continue');
+      // Previous goes back a step, from the second one on.
+      assert.equal(await now(frame).getByRole('button', { name: 'Previous', exact: true }).count(), i > 0 ? 1 : 0);
+      if (i === 1) {
+        await now(frame).getByRole('button', { name: 'Previous', exact: true }).click();
+        await until(() => items(frame), (list) => list[0].current, 'Previous to go back');
+        await press(frame);
+      }
+      if (i < n - 1) await press(frame);
+    }
+    // Tapping a step still goes straight to it.
+    await now(frame).locator('.step-list button').first().click();
+    assert.equal((await items(frame))[0].current, true);
+    assert.equal(await label(frame), 'Next');
+    await until(() => seen.context, (c) => c.some((t) => /"type":"steps","step":1,"of":4/.test(t)), 'the step in play, for the tutor');
+    for (let i = 0; i < n - 1; i++) await press(frame);
+    await press(frame);
+    assert.equal(await at(frame), 'step-you-vs-pro', 'Continue on the last step moves on');
+    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /all 4 seen/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
 
 // In the frame: canvases give no WebGL context, as on a machine with no GPU or with WebGL blocked.
 const noWebGL = (frame) =>

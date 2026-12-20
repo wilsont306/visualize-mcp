@@ -438,9 +438,13 @@ export function start({ font }) {
     c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg));
   }
 
+  // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
+  // goes back, so every step's photo, tip, common mistake and why are on the way through. The step in play lights its
+  // parts on the diagram and moves a rig to its moment. Tapping a step goes straight to it.
   function stepsBlock(b, c) {
+    const n = b.items.length;
     const fig = b.diagram ? draw(b.diagram) : null;
-    let at = 0;
+    let shown = 0;
     const seen = new Set();
     const items = b.items.map((s, i) => {
       const extra = el(
@@ -449,41 +453,41 @@ export function start({ font }) {
         s.tip && el('p', { className: 'aside-tip' }, 'Tip: ', rich(s.tip)),
         s.mistake && el('p', { className: 'aside-mistake' }, 'Common mistake: ', rich(s.mistake)),
         s.why && el('p', { className: 'aside-why' }, 'Why: ', rich(s.why)),
+        photo(media[`${b.id}:${i}`]),
       );
-      const b2 = el('button', { type: 'button' }, el('span', {}, rich(s.text)));
-      b2.addEventListener('click', () => show(i));
-      return { li: el('li', {}, b2, extra.childElementCount ? extra : null), btn: b2, extra };
+      const open = el('button', { type: 'button' }, el('span', {}, rich(s.text)));
+      open.addEventListener('click', () => show(i));
+      return { li: el('li', {}, open, extra.childElementCount ? extra : null), open, extra };
     });
-    const prev = btn('Back');
-    const next = btn('Next step');
+    const prev = btn('Previous', 'quiet');
     const count = el('span', { className: 'count' });
-    const photoSlot = el('div', { className: 'step-photo', ariaLive: 'polite' });
+    prev.addEventListener('click', () => {
+      show(shown - 1);
+      if (!prev.isConnected) c.step.cell.querySelector('[data-primary]')?.focus(); // back on the first step, Previous goes
+    });
     function show(i, { quiet = false } = {}) {
-      at = i;
-      const p = photo(media[`${b.id}:${i}`]);
-      photoSlot.replaceChildren(...(p ? [p] : []));
+      shown = i;
       seen.add(i);
       items.forEach((it, k) => {
-        if (k === i) it.btn.setAttribute('aria-current', 'step');
-        else it.btn.removeAttribute('aria-current');
+        if (k === i) it.open.setAttribute('aria-current', 'step');
+        else it.open.removeAttribute('aria-current');
         it.extra.hidden = k !== i;
       });
       fig?.highlight(b.items[i].highlight ?? []);
-      if (!quiet && b.items[i].rig) rigs.get(b.items[i].rig)?.seek(b.items[i].t);
       fig?.svg.classList.toggle('dim', Boolean(b.items[i].highlight?.length));
-      prev.disabled = i === 0;
-      next.disabled = i === b.items.length - 1;
-      count.textContent = `Step ${i + 1} of ${b.items.length}`;
-      c.setOutcome(seen.size === b.items.length ? 'stepped through' : `${seen.size} of ${b.items.length} steps`);
+      if (!quiet && b.items[i].rig) rigs.get(b.items[i].rig)?.seek(b.items[i].t);
+      count.textContent = `${i + 1} of ${n}`;
+      c.secondary(i > 0 ? prev : null, count);
+      if (i < n - 1) c.primary('Next', () => show(i + 1));
+      else c.primary('Continue');
+      c.setOutcome(seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`);
       if (!quiet) {
-        say(`Step ${i + 1}: ${b.items[i].text}`);
-        tell({ block: b.id, type: 'steps', step: i + 1, of: b.items.length, text: b.items[i].text });
+        say(`${i + 1} of ${n}: ${b.items[i].text}`);
+        tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
       }
     }
-    prev.addEventListener('click', () => show(Math.max(0, at - 1)));
-    next.addEventListener('click', () => show(Math.min(b.items.length - 1, at + 1)));
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    c.body.append(photoSlot, el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, el('div', { className: 'inline-acts' }, prev, next, count))));
+    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), list));
     show(0, { quiet: true });
   }
 
