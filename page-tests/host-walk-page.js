@@ -418,11 +418,11 @@ test('the recap asks for the goal itself, right under it, and sends the goal wit
     assert.equal(await at(frame), 'step-recap');
     const recap = now(frame);
     // The goal, then straight away the box to answer it in, folded to keep the recap short.
-    assert.equal(words(await recap.locator('.recap-goal').textContent()), `Your goal: ${goal}`);
+    assert.equal(words(await recap.locator('.recap-goal').textContent()), `Your goal: ${goal} Can you do it now?`);
     assert.equal(await recap.locator('.recap-goal + details.explain-back').count(), 1, 'the box comes right after the goal');
     const box = recap.locator('details.explain-back');
     assert.equal(await box.getAttribute('open'), null);
-    assert.equal(words(await box.locator('summary').textContent()), 'Can you do it now? Explain it in your own words');
+    assert.equal(words(await box.locator('summary').textContent()), 'Explain it in your own words');
     await box.locator('summary').click();
     // The text box asks for the goal, not "what it is, and how it works".
     const text = recap.getByRole('textbox', { name: new RegExp(goal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) });

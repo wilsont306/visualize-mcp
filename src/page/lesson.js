@@ -1686,9 +1686,9 @@ export function start({ font }) {
         sendIt();
       });
       const ask = lesson.goal
-        ? [el('summary', {}, 'Can you do it now? Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
+        ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
         : [el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works')];
-      const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal)) : null;
+      const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?') : null;
       const explain = el('details', { className: 'explain-back' }, ...ask, words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
       c.body.append(...[goal, explain, tally, look, keys].filter(Boolean));
       const sources = el(
