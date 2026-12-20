@@ -144,6 +144,24 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
   }
 });
 
+test('a question skipped on purpose is amber, its chip and its dot, not red', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await show('quicksort');
+  try {
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz's one question
+    assert.equal(await at(frame), 'step-practice');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the first problem
+    const quiz = (await bar(frame))[4];
+    assert.equal(quiz.mark, 'unsure');
+    assert.match(quiz.said, /, not sure$/);
+    assert.deepEqual(await now(frame).locator('.subprog i').evaluateAll((dots) => dots.map((d) => d.className)), ['u', 'n'], 'the skipped problem amber, the next one in play');
+    assert.match(await frame.locator('#step-check .trail-line').textContent(), /1 skipped · 1 back in Review/);
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('the recap names the goal, counts what was answered, lists what needs another look, and asks before clearing', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await show('quicksort');
   try {
