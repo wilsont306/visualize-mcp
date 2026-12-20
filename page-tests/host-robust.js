@@ -5,7 +5,7 @@
 // reaches the answers, code, fields, tables and cards; diagram labels stay readable on a phone.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, load, openHost, until, now, primary, opened, shoot, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, opened, shoot, client } from './harness.js';
 
 useHost();
 
@@ -203,6 +203,74 @@ test('the Larger text setting scales the options, how sure, code with its line n
     await phone(tab);
     const spill = await frame.evaluate(() => [...document.querySelectorAll('#step-check .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
     assert.deepEqual(spill, [0, 0, 0], 'no label spills out of its button');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// How far text runs past the right edge of its card, in px (0: it stays inside), leaving out tables, which scroll.
+const spillPast = (cell) =>
+  cell.evaluate((c) => {
+    const edge = c.getBoundingClientRect().right;
+    let worst = 0;
+    const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll') || !n.parentElement.checkVisibility()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      for (const box of r.getClientRects()) worst = Math.max(worst, box.right - edge);
+    }
+    return Math.round(worst);
+  });
+// Words in a table that were broken across two lines.
+const brokenWords = (table) =>
+  table.evaluate((t) => {
+    const broken = [];
+    const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) broken.push(m[0]);
+      }
+    }
+    return broken;
+  });
+
+test('on a phone a long link or name wraps inside its card, and a compare table still scrolls with its words whole', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const lesson = structuredClone(base.lesson);
+    const note = lesson.blocks.find((b) => b.type === 'note');
+    note.text += ' More: https://en.wikipedia.org/wiki/Quicksort#Lomuto_partition_scheme_and_its_worst_case_input';
+    const quiz = lesson.blocks.find((b) => b.type === 'quiz');
+    const q = quiz.questions.find((x) => x.options);
+    const long = q.answer === 0 ? 1 : 0;
+    q.options[long] = 'partition_around_the_last_item_as_the_pivot_every_time';
+    // A table wider than a phone, with long words.
+    const cmp = lesson.blocks.find((b) => b.type === 'compare');
+    cmp.columns = ['Quicksort', 'Mergesort', 'Heapsort'];
+    cmp.rows = [
+      { aspect: 'Comparisons', cells: ['n log n on average', 'n log n always', 'n log n always'] },
+      { aspect: 'Worst case', cells: ['unpredictable inputs', 'guaranteed', 'guaranteed'] },
+    ];
+    await phone(tab);
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson } });
+    await opened(frame);
+    await primary(frame).click();
+    assert.equal(await now(frame).getAttribute('id'), `step-${note.id}`);
+    assert.equal(await spillPast(now(frame).locator('.cell')), 0, 'the link stays in the card');
+    await jump(frame, cmp.id);
+    const scroller = now(frame).locator('.table-scroll');
+    assert.ok(await scroller.evaluate((s) => s.scrollWidth > s.clientWidth), 'the table scrolls sideways');
+    assert.deepEqual(await brokenWords(scroller), [], 'no word in the table is broken');
+    await jump(frame, quiz.id);
+    assert.match(await now(frame).locator('.opt').nth(long).textContent(), /partition_around/);
+    assert.equal(await spillPast(now(frame).locator('.cell')), 0, 'the long option stays in the card');
+    assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector('.cell')).overflowWrap), 'break-word');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
