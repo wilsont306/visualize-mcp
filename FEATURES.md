@@ -1,0 +1,104 @@
+# Features
+
+What the lesson page does for a learner, and how to check each part. Every feature has a driver: a page test that walks
+the page to the feature's end state in a stand-in MCP Apps host and saves a screenshot of it.
+
+Run every driver and save every screenshot:
+
+```bash
+SHOTS=docs/screenshots npm run test:host
+```
+
+Run one driver: `SHOTS=docs/screenshots node --test --test-name-pattern="<driver>" <file>`.
+Without `SHOTS` the tests run the same and save nothing.
+
+## guidance
+
+Claude is asked for lessons that teach. That means plain words, one small goal, every step named, a guess before the
+explanation, a reason with every answer, and about ten minutes long. teach names the questions that have no reason and
+the steps that have no title. A question or problem can carry a new case (`again`) for the review.
+
+- Driver: `page-tests/host-guidance.js`, "the worked examples follow the guidance"
+- Also: `test/rules.test.js`, `test/server.test.js` (`npm test`)
+- Screenshot: `docs/screenshots/guidance.png`, the opening card with the goal and every step by name
+
+## map
+
+You always know where you are and what comes next.
+- Every step has a heading that names it.
+- A Next line under the card says where Continue goes and how many steps follow.
+- A Steps button lists every step with its mark and how it went.
+- On a phone a thin bar with a segment per step stands in for the chips, and a tap on it opens the list.
+- "I can already: test me" goes from check to check.
+
+- Driver: `page-tests/host-map.js`, "the steps as a list"
+- Screenshots: `map.png` (the Steps list), `map-next.png`, `map-phone.png`, `map-phone-list.png`, `map-phone-20.png`
+
+## progress
+
+Each step's mark shows what was done there:
+- grey: not tried;
+- amber: skipped or guessed;
+- red: wrong;
+- green: right first time.
+
+Going back keeps the marks. Misses, skips and guesses come back in a review, as a new case where the lesson gives one.
+The recap names the goal, counts what was answered, lists what needs another look with a way to each, and asks before
+clearing.
+
+- Driver: `page-tests/host-progress.js`, "the recap names the goal"
+- Screenshots: `progress.png` (the recap), `progress-bar.png` (the marks)
+
+## feedback
+
+Every checked answer says why the right answer is right, straight under the options. A first miss keeps the answer
+back so you can try again. A right practice answer offers the worked solution. A wrong code prediction says why, from
+the lesson's line notes, and marks only the words that differ.
+
+- Driver: `page-tests/host-feedback.js`, "a right answer says why it is right"
+- Screenshots: `feedback.png`, `feedback-code.png`
+
+## fit
+
+The lesson fits the chat.
+- Inline, the frame is as tall as the step and shrinks after a tall one.
+- A step taller than the chat allows says so at its top, with one button to full screen.
+- On a phone the step gets the room.
+- The step bar's buttons are 44px tall to tap.
+
+- Driver: `page-tests/host-fit.js`, "a step taller than the chat"
+- Screenshots: `fit.png`, `fit-shrink.png`, `fit-opening.png`, `fit-phone.png`
+
+## algorithm
+
+You watch the run first, with the pivot and the boundary marked and named in the note. Practice comes after the run,
+on a fresh list: a first miss gets Try again before the answer shows. The first answer counts as a check. A miss comes
+back in the review as the same kind of problem on a new list.
+
+- Driver: `page-tests/host-algorithm.js`, "try one yourself"
+- Screenshots: `algorithm.png` (mid-run), `algorithm-practice.png`
+
+## skill
+
+How-to steps have one forward button, and the 3D move plays each step's moment beside it. Try it counts how many tries
+worked against a target, goes over the step that went wrong, and shows in the recap. The footage step starts with what
+to look for.
+
+- Driver: `page-tests/host-skill.js`, "Try it: the student counts how many tries worked"
+- Screenshots: `skill.png`, `skill-steps.png`, `skill-footage.png`
+
+## tutor
+
+Ask sends a whole question to Claude in one press, in plain words with no JSON. Where you are still reaches Claude
+through the model context. What happened to a message shows right by the button that sent it. If it did not reach the
+chat, it is offered to copy. While the lesson is written the page says so. A lesson that can't be shown offers "Ask
+Claude to make it again".
+
+- Driver: `page-tests/host-tutor.js`, "Ask sends one full request in one press"
+- Screenshots: `tutor.png`, `tutor-check.png`, `tutor-retry.png`, `tutor-loading.png`
+
+## Also checked
+
+`page-tests/host.js` covers the main paths: the bridge, the step bar, the review, the recap, the chat look, and the
+screens for lessons that can't be shown. Its screenshots are `lesson-newer-fields.png`, `lesson-left-out.png` and
+`lesson-cannot-show.png`. `page-tests/python.js` runs code steps with real Python.
