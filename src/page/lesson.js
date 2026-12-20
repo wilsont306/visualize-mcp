@@ -1537,7 +1537,7 @@ export function start({ font }) {
         const part = (n, words, kind = null) => el('span', { className: kind ? `got ${kind}` : '' }, kind ? icon(kind) : null, el('b', {}, String(n)), ` ${words} `);
         tally.replaceChildren(
           ...[
-            el('span', {}, 'Answered ', el('b', {}, `${met.length} of ${all.length}`), ' '),
+            all.length ? el('span', {}, 'Answered ', el('b', {}, `${met.length} of ${all.length}`), ' ') : null,
             met.length ? part(correct, 'correct', 'yes') : null,
             met.length ? part(met.filter((o) => !o.right).length, 'not quite', 'no') : null,
             unsure ? part(unsure, 'not sure', 'maybe') : null,

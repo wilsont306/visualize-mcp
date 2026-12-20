@@ -241,6 +241,23 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
   }
 });
 
+test('a lesson with nothing to answer has no count of answers in its recap', { timeout: 60000 }, async () => {
+  const lesson = structuredClone(lessonOf('quicksort'));
+  lesson.blocks = lesson.blocks.filter((b) => !ACTS.has(b.type));
+  const { tab, frame, seen } = await show('quicksort', lesson);
+  try {
+    await press(frame);
+    for (let k = 0; k < 10 && (await at(frame)) !== 'step-recap'; k++) await frame.locator('#onward').click();
+    assert.equal(await at(frame), 'step-recap');
+    assert.doesNotMatch(await now(frame).locator('.tally').textContent(), /Answered/);
+    assert.equal(await now(frame).locator('.look-again li').count(), 0, 'every step was seen: none needs another look');
+    assert.equal(await label(frame), 'More practice');
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a missed question with a new case (again) gets that case in the review; without one the same question comes back, "right in review"', { timeout: 90000 }, async () => {
   const lesson = structuredClone(lessonOf('quicksort'));
   const quiz = lesson.blocks.find((b) => b.type === 'quiz');
