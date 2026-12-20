@@ -638,9 +638,10 @@ progress { width: 100%; margin-top: 8px; }
 .srcs li:target { background: var(--accent-soft); }
 .srcs .host, .srcs .note { color: var(--ink-3); }
 
-/* What comes next, under the open card: a dashed line, like an empty card waiting. */
+/* What comes next, under the open card: a dashed box, like an empty card waiting. It has a card's colour behind it,
+ * since on the page's own colour its grey text is too faint in some styles (Comic, Retro). */
 .next { margin-top: 12px; }
-.ghost { margin: 0; max-width: none; min-height: 38px; padding: 8px 14px; line-height: 1.4; border: 1.5px dashed var(--line); border-radius: 10px; font-size: var(--t-sm); color: var(--ink-3); }
+.ghost { margin: 0; max-width: none; min-height: 38px; padding: 8px 14px; line-height: 1.4; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--surface); font-size: var(--t-sm); color: var(--ink-3); }
 .ghost b { font-weight: 600; color: var(--ink-2); }
 .next .num { font-size: 16px; }
 

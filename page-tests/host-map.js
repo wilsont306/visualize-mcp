@@ -399,7 +399,7 @@ const contrast = (frame, selector) =>
     return (hi + 0.05) / (lo + 0.05);
   }, selector);
 
-test('the Steps list and its buttons read clearly in every style, light and dark', { timeout: 120000 }, async () => {
+test('the Next line, the Steps list and its buttons read clearly in every style, light and dark', { timeout: 120000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] });
   try {
     const { args, result } = results.quicksort;
@@ -407,7 +407,11 @@ test('the Steps list and its buttons read clearly in every style, light and dark
     await bridge.sendToolResult(result);
     await opened(frame);
     for (const _ of [1, 2, 3]) await press(frame);
-    // Text needs 4.5:1, a mark 3:1.
+    // Text needs 4.5:1, a mark 3:1. The Next line shows while the list is shut, the rest while it is open.
+    const next = [
+      ['the Next line', '#next-text', 4.5],
+      ['the next step’s name in it', '#next-text b', 4.5],
+    ];
     const wide = [
       ['the open Steps button', '#map-btn', 4.5],
       ['the number of the step you are on', '#step-map [aria-current="step"] .n', 4.5],
@@ -429,13 +433,18 @@ test('the Steps list and its buttons read clearly in every style, light and dark
           radio.checked = true;
           radio.dispatchEvent(new Event('change'));
         }, [style, look]);
-        for (const [px, toggle, parts] of [[760, '#map-btn', wide], [390, '#segs', phone]]) {
-          await width(tab, px);
-          await frame.locator(toggle).click();
+        const measure = async (parts) => {
           for (const [what, selector, min] of parts) {
             const c = await contrast(frame, selector);
             if (c < min) low.push(`${style}, ${look}: ${what}, ${c.toFixed(2)}:1`);
           }
+        };
+        for (const [px, toggle, parts] of [[760, '#map-btn', wide], [390, '#segs', phone]]) {
+          await width(tab, px);
+          assert.match(await nextLine(frame), /^Next: /, `the Next line shows at ${px}px`);
+          await measure(next);
+          await frame.locator(toggle).click();
+          await measure(parts);
           await frame.locator(toggle).click();
         }
       }
