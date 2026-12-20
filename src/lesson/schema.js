@@ -36,7 +36,7 @@ export const briefSchema = z.strictObject({
 const id = z.string().describe('A name, unique among its kind: letters, digits, - and _, starting with a letter');
 const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram's units, y down");
 const triple = z.tuple([z.number(), z.number(), z.number()]);
-const title = z.string().optional().describe('A short heading');
+const title = z.string().optional().describe('A few words that name this block\'s idea, not its kind: "Partition around a pivot", not "Quiz". The page shows it as the step\'s heading and in the list of steps');
 const highlight = z.array(z.string()).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = z.string().optional().describe('The id of a diagram block in this lesson');
 const sources = cites.describe('Ids of the research brief sources this block comes from');
@@ -55,7 +55,7 @@ const shape = z.discriminatedUnion('kind', [
 
 const why = z.array(z.string().nullable()).describe('One per option: why that option is wrong (the misconception behind it), and null for the right one');
 const qhint = z.string().optional().describe('A nudge shown when the student asks for a hint after a miss, without giving the answer away. Without one, a question with four or more options rules out one more wrong option');
-const because = z.string().optional().describe('Why the right option is right, in a sentence. A student who picks it but was not sure explains why first, then sees this beside their reason');
+const because = z.string().optional().describe('Why the right option is right, in a sentence. The page shows it with the answer');
 // A new case of a question or problem, in the same fields without kind, for the review to ask in its place.
 const again = (fields) =>
   z
@@ -106,7 +106,7 @@ const image = z
   .describe('A photo: "file" or "search", one of the two');
 
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('note'), ...base, text: z.string().describe('At most 360 characters: a few short, direct sentences'), image, sources }),
+  z.strictObject({ type: z.literal('note'), ...base, text: z.string().describe('At most 360 characters: one idea, in a few short, direct sentences'), image, sources }),
   z.strictObject({
     type: z.literal('diagram'),
     ...base,
@@ -204,9 +204,9 @@ if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and 
 
 export const lessonSchema = z.strictObject({
   topic: z.string().describe('What the lesson teaches, as a title'),
-  level: z.enum(LEVELS).optional(),
+  level: z.enum(LEVELS).optional().describe('Where the lesson really starts: beginner assumes nothing; if it builds on a skill, the first block says so'),
   pace: z.enum(PACES).optional().describe('steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page'),
-  goal: z.string().describe('One sentence, at most 160 characters: what the student will be able to do. The page opens on it'),
+  goal: z.string().describe('One sentence, at most 160 characters, in words a newcomer knows: what the student will be able to do. The page opens on it, and the last question or problem asks for it on a new case'),
   image: image.describe('A photo of the goal: what the result looks like when it is done right. The page shows it first'),
-  blocks: z.array(block).describe('1 to 12 blocks, shown in order'),
+  blocks: z.array(block).describe('4 to 8 blocks, about ten minutes in all (at most 12), shown in order'),
 });

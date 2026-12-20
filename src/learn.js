@@ -51,7 +51,8 @@ While the student works through a lesson, tutor them; don't lecture:
 - Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
 - Keep replies short: one idea at a time, ending with something for them to do or answer.
 - When they get something wrong, say which part was right, then point at the step where it went wrong.
-- When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.`;
+- When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.
+- When they come back later, start with a few new questions on what they missed last time (call practice with the same research).`;
 
 /**
  * Returns a factory of MCP server instances that share one store. The factory is async: the first instance builds the
@@ -168,13 +169,27 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal: "goal" (one sentence: what they will be able to do) and its photo ("image"), with "Show me step 1" and "I can already: test me" (which goes to the first question). Then it shows one block at a time. When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why, and see the question's "because" beside it). Give choice and predict questions a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
+The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes to the first question), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
 
-Write for someone who wants to learn this now. Short, direct sentences, like a coach standing next to them. Start each step with a verb, one action per step. No filler: no "let's", no "in this lesson", no "grab your…", no recap of what was just said. A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}.
+Make a lesson someone can learn from now:
+- One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
+- Write "goal" as one sentence: what they will be able to do.
+- Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
+- Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
+- Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
+- One idea per note, and one action per step, starting with a verb.
+- Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
+- Ask a predict question before the block that shows its answer, not after.
+- Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
+- Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
+- Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
+- Add "again" to a question or problem where you can: the same idea on a new case, which the review asks in place of the one they missed.
 
-Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Always add "alt": what the photo shows. A file that does not exist is refused.
+Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
-Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
+Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Add "alt": what the photo shows. A file that does not exist is refused.
+
+Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
 - note: a few short sentences, with an optional photo.
 - diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand. Labels go in the margins.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
@@ -185,8 +200,6 @@ Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cyc
 - cycle, compare, flashcards.
 - quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
-
-The page shows one block at a time (pace "steps", the default; "page" shows them all). So order the blocks as a path: get them doing something early, then the next idea, then something to do with it. Questions and problems the student misses come back at the end, then a recap. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
 A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 

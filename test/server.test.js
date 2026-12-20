@@ -204,6 +204,27 @@ test('teach names the questions with no "because" and the blocks with no title, 
   assert.equal(r.text.split('\n').filter((line) => /^No "because"/.test(line)).length, 1, 'one line for all of them');
 });
 
+test('the teach tool asks for lessons that teach', async () => {
+  const { tools } = await client.listTools();
+  const teach = tools.find((t) => t.name === 'teach').description;
+  for (const rule of [
+    /words a newcomer knows/,
+    /explain each term .* the first time it appears/i,
+    /predict question before the block that shows its answer/,
+    /quiz and practice ask only about what an earlier block taught/i,
+    /one goal/i,
+    /about ten minutes/,
+    /4 to 8 blocks/,
+    /one idea per note/i,
+    /last question or problem the goal itself, on a new case/,
+    /"title" .*names its idea/,
+    /"level"/,
+    /"because"/,
+    /"again"/,
+  ]) assert.match(teach, rule);
+  assert.match(client.getInstructions(), /come back/);
+});
+
 test('practice sets new problems from saved research, and refuses copies of its examples', async () => {
   const brief = { ...structuredClone(QUICK.research), examples: [{ text: 'Count the comparisons Lomuto quicksort makes on the sorted array [1, 2, 3, 4].', source: 2 }] };
   const id = (await call('save_research', brief)).data.research;
