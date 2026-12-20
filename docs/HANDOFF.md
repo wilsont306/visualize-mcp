@@ -1,6 +1,6 @@
 # Handoff
 
-Where the project stands as of 18 December 2026, so the next person or session can carry on without the history.
+Where the project stands as of 20 December 2026, so the next person or session can carry on without the history.
 
 ## What it is
 
@@ -31,15 +31,15 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 
 ```bash
 npm install
-npm test                 # 98 tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
+npm test                 # unit tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
 npm run test:host        # page-tests/host*.js: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
-SHOTS=docs/screenshots npm run test:host   # the same, saving screenshots of a few screens at 2x
-npm run test:python      # 8: the code exercises run with real Python (downloads Pyodide once)
+SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's screenshots at 2x (see FEATURES.md)
+npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
 ```
 
-Playwright is not a dependency: the page tests find it locally or in the global npm folder. Everything above passed on `main` at the merge of pull request #6.
+Playwright is not a dependency: the page tests find it locally or in the global npm folder. [`FEATURES.md`](../FEATURES.md) lists each feature of the page with the test that drives it and its screenshot. `page-tests/harness.js` is the stand-in host: it sizes the frame as Claude does (as tall as the page asks, up to `containerDimensions.maxHeight`), so tests can check what is in view under the chat's cap.
 
 Gotchas found along the way:
 - Pyodide 314 only runs in **module** workers.
@@ -62,12 +62,22 @@ Both Workers were deployed with an API token from the "Edit Cloudflare Workers" 
 ## Not verified yet
 
 - **Inline lessons in a real host.** Only tested in a stand-in host built on the official `AppBridge`. Check claude.ai (custom connector), Claude Desktop, VS Code and ChatGPT.
-- **Python inside a real host's CSP.** Python needs WebAssembly (`wasm-unsafe-eval`) and, for the 5 s limit, blob module workers. If a host blocks WebAssembly, code blocks won't run there. If it blocks workers, code runs on the page with no time limit.
+- **Python inside a real host's CSP.** Python needs WebAssembly (`wasm-unsafe-eval`) and, ideally, blob module workers. If a host blocks WebAssembly, a code step says Python can't load, offers Try again, and can ask Claude to check the guess. If it blocks workers, code runs on the page and is stopped after 5 s at its next line (`sys.monitoring`), which can't stop a loop inside one C call such as `sum(itertools.count())`.
 - **Real hand and body tracking.** Only tested on synthetic clips, because no real footage was available.
 - **Balisong example:** the pro clip timestamps are placeholders (0–20 s, 0–30 s), and the rig keyframes are an illustrative guess.
 - **Claude Code** shows no inline page; it prints a `File:` path to open in a browser. With the new server instructions it should use the tools without being asked, but that hasn't been tried.
 - **The lesson page in real hosts.** The owner tried the notebook version in claude.ai (dark), which led to the clean and plain version. That version, its photos and the goal card were tested only in the stand-in host and in Chromium.
 - **Photo lookups in production.** The lookup was checked once against the real Commons API (a real file with author and licence, a missing file refused). Searches and most lookups from the cloud session were rate-limited (HTTP 429): Commons limits anonymous requests per address. From the Worker and from people's own computers this should be rare, but it hasn't been watched.
+
+## The learning pass (0.5.0)
+
+The owner saw a lesson that "literally has no structure" and asked for six hours on making it help people learn. What was done:
+
+1. **Audit.** Six lenses (a learner, structure, learning science, fit in the host, access, errors) looked at 163 screenshots of the 0.4.1 page; 68 findings, 67 confirmed by a second agent that tried to refute each.
+2. **Nine builds**, each a builder and a separate reviewer in its own worktree, looped until the review passed: guidance (lessons that teach: a goal, every step named, a guess before the explanation, a reason with every answer, `again` cases for the review), map (step names, a Next line, a Steps list, a phone bar), progress (marks that show what was done, misses back in the review, a real recap), feedback (why the right answer is right, under the options), fit (the frame as tall as the step, full screen when a step is too tall), algorithm (watch first, practice after, which counts), skill (one button through how-to steps, the 3D move beside them, Try it counts), tutor (one-press Ask with no JSON, a retry for a lesson that can't show), robust (code overflow, keyboard, Python failing plainly and stopping endless loops, text that scales, labels on a phone).
+3. **Learner walkthrough.** Three agents walked the three examples as learners, inline under a 600 px cap and on a phone; 24 findings, all confirmed. Three more builds fixed them: walk-page (Try again from the recap, answers in view under the cap, the worked solution where promised, a plain tally), walk-content (In order and Reversed runs with the comparisons, `because` on order and label questions, `text` on diagrams, Try it in the balisong example), walk-skill (the 3D model in view on a phone, parts lit and named, the footage note on a phone).
+
+The briefs, findings and screenshots of each round were working files in the session; the result is in the code, the tests and FEATURES.md.
 
 ## Lesson page design
 
@@ -97,7 +107,7 @@ The owner first chose the **living notebook** from five options (`docs/design/RE
 - **Diagram labels point into their part.** Every label's leader line ends in the middle of its shape (or halfway along a line), so on a grid of parts it is clear which one is meant.
 - **Kept from the notebook:** one step at a time, finished steps folding to a line that keeps how it went (the older ones fold under the title in a chat), one primary button that Enter presses, Check or Run off until there is a guess, "Not yet" in amber with one more try, hints before solutions, Skip, misses back one per card, then the recap.
 
-Not done yet: line numbers in code, review versions of code exercises, a dark stage for the 3D rig, and photos in the example lessons (Commons rate-limited the cloud session that built this, so no file names could be verified).
+Not done yet: a dark stage for the 3D rig, photos in the example lessons (Commons rate-limited the cloud session that built this, so no file names could be verified), `again` on code blocks (a missed prediction comes back as "why did it print that?" instead), and checking the page in real hosts (see Not verified yet).
 
 ## Open decisions (for the owner)
 
@@ -133,7 +143,7 @@ Not done yet: line numbers in code, review versions of code exercises, a dark st
 
 ## Working conventions
 
-- Develop on `claude/ecstatic-sagan-puq4eh`, then open a pull request into `main`. After a merge, restart the branch from `main`.
+- Develop on a `claude/...` branch, then open a pull request into `main`. The learning pass was built on `claude/learn-better`, from `claude/lb-<build>` branches merged into it.
 - Commit messages end with the session's co-author and session lines.
 - No personal details of the owner in code, commits or requests to outside services.
-- The owner is on Windows with PowerShell 5, which doesn't support `&&`.
+- The owner now works on a Mac (zsh), with the clone at `~/proj/visualize-mcp`. Earlier they used Windows PowerShell 5, which doesn't support `&&`.

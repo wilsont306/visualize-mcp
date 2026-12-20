@@ -207,7 +207,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
   // the same store and the same page.
   async function buildServer() {
     const { html, uri } = await lessonPage();
-    const server = new McpServer({ name: 'learn-mcp', version: '0.4.1' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.5.0' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',

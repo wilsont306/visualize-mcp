@@ -2570,7 +2570,7 @@ export function start({ font }) {
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.4.1' }, { availableDisplayModes: ['inline', 'fullscreen'] });
+    const app = new ExtApps.App({ name: 'Lesson', version: '0.5.0' }, { availableDisplayModes: ['inline', 'fullscreen'] });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name. Until then,
     // the arguments give its topic and goal: as they stream in, where the host sends them, then whole.
