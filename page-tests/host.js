@@ -351,12 +351,14 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
     await full.click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
-    assert.equal(await full.getAttribute('aria-label'), 'Back to the chat');
+    // The host records the request before it answers; the page changes once the answer arrives.
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Back to the chat', 'the button to offer the way back');
     // Fullscreen shows the chosen style; back in the chat, Claude's look again.
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'playful');
     await full.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Fullscreen', 'the button to offer fullscreen again');
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     assert.deepEqual(seen.errors, []);
   } finally {
