@@ -1,0 +1,181 @@
+// npm run test:host (with the other page-tests/host*.js files)
+//
+// What learners hit on the lesson page, put right. The run's columns pass under the step bar, which stays on top.
+// Under the chat's cap, How sure and the answer after a check come into view, and the "needs more room" line moves
+// nothing. A "Try these again" row gives a fresh try. A practice problem offers its worked solution where the band says
+// so. The recap asks for the goal itself, and counts in plain words. A round to trace always changes the list. A reason
+// rated "I had it" counts as explained, not as right.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, SHOTS } from './harness.js';
+import { trace, freshArray } from '../src/engines/algorithms.js';
+import { rng, hashSeed } from '../src/page/sketch/random.js';
+import { PYTHON } from '../src/page/python.js';
+
+useHost();
+
+// The Python lesson too, for its quiz, its practice and its code steps.
+before(async () => {
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  assert.notEqual(saved.isError, true, saved.content?.[0]?.text);
+  const args = { research: saved.structuredContent.research, lesson: ex.lesson };
+  const taught = await client.callTool({ name: 'teach', arguments: args });
+  assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
+  results.python = { args, result: taught };
+});
+
+// Pyodide's files, as page-tests/python.js gets them: from npm the first time.
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const VERSION = PYTHON.base.match(/pyodide@([^/]+)\//)[1];
+function pyodide() {
+  const dir = join(ROOT, 'node_modules', '.cache', `pyodide-${VERSION}`);
+  const pkg = join(dir, 'package');
+  if (!existsSync(join(pkg, 'pyodide.mjs'))) {
+    mkdirSync(dir, { recursive: true });
+    execFileSync('npm', ['pack', `pyodide@${VERSION}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
+    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
+  }
+  return pkg;
+}
+const TYPES = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
+
+const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
+// Claude caps an inline view at a height and clips the rest; on a phone, the same, at 390px wide.
+const CAP = 600;
+const CAPPED = { ...FULL, containerDimensions: { maxHeight: CAP } };
+const PHONE = { ...CAPPED, platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
+const SIZES = [[760, CAPPED], [390, PHONE]];
+
+const lessonOf = (name) => results[name].result.structuredContent.lesson;
+const blockOf = (name, type) => lessonOf(name).blocks.find((b) => b.type === type);
+// The step's number in the lesson, and its chip (the goal's chip is 0).
+const n = (name, id) => lessonOf(name).blocks.findIndex((b) => b.id === id) + 1;
+const chip = (frame, k) => frame.locator('#chips .chip').nth(k);
+// What the review asks for a question: its new case where the lesson gives one, else the question again.
+const asked = (q) => q.again ?? q;
+const errors = (seen) => seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource|dynamically imported module/i.test(e));
+const words = (s) => s.replace(/\s+/g, ' ').trim();
+
+// Opens a lesson in the stand-in host, as teach gave it or changed (given to the page past the server's check). With
+// python, the frame gets Python from the local copy in place of the CDN; without, the CDN is refused at once.
+async function show(name, { lesson = null, context = FULL, width = 760, python = false } = {}) {
+  const host = await openHost({ message: { text: {} }, updateModelContext: { text: {} } }, context, { width, touch: width < 500 });
+  if (python) {
+    const dir = pyodide();
+    await host.tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
+      const file = new URL(route.request().url()).pathname.split('/').pop();
+      const headers = { 'access-control-allow-origin': '*' };
+      try {
+        await route.fulfill({ body: await readFile(join(dir, file)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers });
+      } catch {
+        await route.fulfill({ status: 404, headers });
+      }
+    });
+  } else await host.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+  const { args, result } = results[name];
+  await host.bridge.sendToolInput({ arguments: lesson ? { ...args, lesson } : args });
+  await host.bridge.sendToolResult(lesson ? { ...result, structuredContent: { ...result.structuredContent, lesson } } : result);
+  await opened(host.frame);
+  return host;
+}
+
+// The page's height as it asks for it, measured as host-fit.js does: the bottom of its last part, and the column's
+// padding under it.
+const content = (frame) =>
+  frame.evaluate(() => {
+    const nb = document.getElementById('nb');
+    const bottom = Math.max(...[...nb.children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom));
+    return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
+  });
+// The frame as the chat leaves it: the page has asked for its height, the frame is that tall up to the cap, and the page
+// has stopped scrolling in it.
+async function settled({ tab, frame, seen }, cap = CAP) {
+  let last = null;
+  await until(
+    async () => {
+      const state = { asked: seen.sizes.at(-1), shows: await content(frame), height: Math.round((await tab.locator('#f').boundingBox()).height), y: await frame.evaluate(() => scrollY) };
+      const still = last && last.y === state.y && last.height === state.height;
+      last = state;
+      return Math.abs(state.asked - state.shows) <= 4 && Math.abs(state.height - Math.min(state.asked, cap)) <= 1 && still ? state : null;
+    },
+    Boolean,
+    'the frame to fit the page',
+  );
+}
+// Where parts of the open card are in the frame ({ top, bottom }, or null when not shown), and what of the frame the
+// student sees: from under the step bar to the frame's foot.
+const where = (frame, parts) =>
+  frame.evaluate((parts) => {
+    const card = document.querySelector('.step[data-state="now"]');
+    const bar = document.getElementById('bar');
+    const box = (node) => {
+      if (!node || !node.getClientRects().length) return null;
+      const r = node.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    };
+    return { seen: { top: bar.hidden ? 0 : Math.round(bar.getBoundingClientRect().bottom), foot: innerHeight }, ...Object.fromEntries(Object.entries(parts).map(([name, sel]) => [name, box(card.querySelector(sel))])) };
+  }, parts);
+const inSight = (w, ...names) => {
+  for (const name of names) assert.ok(w[name] && w[name].top >= w.seen.top - 1 && w[name].bottom <= w.seen.foot + 1, `${name} in view: ${JSON.stringify(w[name])}, where the student sees ${w.seen.top} to ${w.seen.foot}`);
+};
+// What the frame shows the student, as it is, saved when SHOTS names a folder.
+async function shootView(tab, name) {
+  if (!SHOTS) return;
+  await tab.screenshot({ path: join(SHOTS, `${name}.png`), clip: await tab.locator('#f').boundingBox() });
+}
+
+// A quiz question answered: the option with exactly these words picked, then Think so where How sure is asked.
+async function answer(frame, text) {
+  await now(frame).locator('.opts').getByText(text, { exact: true }).click();
+  if (await now(frame).getByRole('button', { name: 'Think so' }).isVisible()) await now(frame).getByRole('button', { name: 'Think so' }).click();
+  else await press(frame);
+}
+// A quiz question missed twice, so the answer shows: wrong, Try again, wrong again.
+async function missTwice(frame, q) {
+  const wrong = q.options[q.answer === 0 ? 1 : 0];
+  await answer(frame, wrong);
+  assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+  await press(frame); // Try again
+  await answer(frame, wrong);
+  assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+}
+const tally = async (frame) => words(await now(frame).locator('.tally').textContent());
+const lists = (frame) => now(frame).locator('.look-again ul');
+
+test("the run's columns pass under the step bar, which stays on top: its buttons still answer", { timeout: 90000 }, async () => {
+  for (const [width, context] of SIZES) {
+    const host = await show('quicksort', { context, width });
+    const { tab, frame, seen } = host;
+    try {
+      await press(frame); // Show me step 1
+      await press(frame); // Watch it run
+      assert.equal(await at(frame), 'step-run');
+      await settled(host);
+      // Scrolled until the tallest column reaches up behind the bar, as when stepping through the run under the cap.
+      const hit = await frame.evaluate(() => {
+        const bar = document.getElementById('bar');
+        const cols = [...document.querySelectorAll('.step[data-state="now"] .bars .bar')];
+        const tallest = cols.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a));
+        scrollBy(0, tallest.getBoundingClientRect().top - 4);
+        const b = bar.getBoundingClientRect();
+        const t = tallest.getBoundingClientRect();
+        const xs = Array.from({ length: 40 }, (_, k) => b.left + 2 + ((b.width - 4) * k) / 39);
+        return { under: t.top < b.bottom - 10 && t.bottom > b.bottom, missed: xs.filter((x) => !bar.contains(document.elementFromPoint(x, b.top + b.height / 2))).length };
+      });
+      assert.ok(hit.under, `${width}px: a column reaches up behind the bar`);
+      assert.equal(hit.missed, 0, `${width}px: every point across the bar is the bar's, not a column's (${hit.missed} of 40 hit a column)`);
+      // The Steps list opens from the bar (from the segments, on a phone).
+      await frame.locator(width < 560 ? '#segs' : '#map-btn').click({ timeout: 3000 });
+      assert.ok(await frame.locator('#step-map').isVisible(), `${width}px: the Steps list opens`);
+      assert.deepEqual(errors(seen), []);
+    } finally {
+      await tab.close();
+    }
+  }
+});

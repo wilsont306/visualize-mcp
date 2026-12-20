@@ -160,10 +160,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 
 /* The step bar: a chip for every step, to go anywhere; back and on; settings. The row of chips has 7px above and
  * below each chip, inside the bar's height, so a chip's focus ring is not cut off and a tap 5px off a chip still
- * lands on it: every button in the bar answers a tap across 44px of height (::after). */
-.bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
+ * lands on it: every button in the bar answers a tap across 44px of height (::after). Scoped to its id: the run's
+ * columns are .bar too (algoview.js), and so took its place on top. */
+#bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); backdrop-filter: blur(6px); }
-.bar[hidden] { display: none; }
+#bar[hidden] { display: none; }
 .chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 7px 5px; scroll-padding-inline: 5px; overflow-x: auto; scrollbar-width: thin; }
 .chip { position: relative; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
   color: var(--ink-2); font: 600 14px/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
