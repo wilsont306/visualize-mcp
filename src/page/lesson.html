@@ -438,7 +438,8 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 .doodle .lit .line { stroke: var(--lit); stroke-width: 2.6; }
 .doodle .lit .line.again { stroke-width: 1.2; }
 .doodle .lit .fill.solid { fill: var(--lit); }
-.doodle text { font: 18px var(--font-hand); fill: var(--ink); }
+/* In a narrow column doodle.js draws labels --dz times bigger, so they stay readable. */
+.doodle text { font: calc(18px * var(--dz, 1)) var(--font-hand); fill: var(--ink); }
 .doodle .leader { fill: none; stroke: var(--graphite); stroke-width: 1; }
 .doodle .dot { fill: var(--graphite); }
 .doodle .label.lit text { fill: var(--lit-text); }

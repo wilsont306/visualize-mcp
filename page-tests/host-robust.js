@@ -276,3 +276,89 @@ test('on a phone a long link or name wraps inside its card, and a compare table 
     await tab.close();
   }
 });
+
+// The open step's diagram as the student sees it: each label's text and the size it shows at in px, whether every
+// part and label is inside the drawing and the card, and labels that overlap. Waits a frame first: a diagram fits its
+// column when it is first laid out, before it is painted.
+const diagram = (frame) =>
+  frame.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const svg = document.querySelector('.step[data-state="now"] svg.doodle');
+    const box = svg.getBoundingClientRect();
+    const card = svg.closest('.cell').getBoundingClientRect();
+    const labels = [...svg.querySelectorAll('.label')].map((g) => {
+      const t = g.querySelector('text');
+      return { on: g.dataset.label, text: t.textContent, px: t.getScreenCTM().a * parseFloat(getComputedStyle(t).fontSize), rect: t.getBoundingClientRect() };
+    });
+    const within = (r, o) => r.left >= o.left - 0.5 && r.right <= o.right + 0.5 && r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5;
+    const parts = [...svg.querySelectorAll('.shape, .label')].map((g) => g.getBoundingClientRect());
+    const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return {
+      labels: labels.map(({ on, text, px }) => ({ on, text, px: Math.round(px * 10) / 10 })),
+      inView: parts.every((r) => within(r, box)) && box.left >= card.left && box.right <= card.right,
+      overlaps: labels.flatMap((a, i) => labels.slice(i + 1).filter((b) => meet(a.rect, b.rect)).map((b) => `${a.on}/${b.on}`)),
+    };
+  });
+
+test('on a phone diagram labels show at 13px or more with every part in view; in the label quiz the numbers stay the question', { timeout: 60000 }, async () => {
+  for (const [lesson, ids] of [['python', ['indexes', 'alias']], ['balisong-y2k', ['parts', 'check']]]) {
+    const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+    try {
+      await pythonLoading(tab);
+      await phone(tab);
+      const { result } = lesson === 'python' ? python : results[lesson];
+      await bridge.sendToolResult(result);
+      await opened(frame);
+      for (const id of ids) {
+        await jump(frame, id);
+        const block = result.structuredContent.lesson.blocks.find((b) => b.id === id);
+        const q = block.type === 'quiz' ? block.questions.find((x) => x.kind === 'label') : null;
+        // The label question is the quiz's last: skip to it.
+        if (q) while (!(await now(frame).locator('.label-picks').count())) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+        const drawn = await diagram(frame);
+        const where = `${lesson} ${id}: ${JSON.stringify(drawn.labels)}`;
+        assert.ok(drawn.labels.length > 0, where);
+        for (const l of drawn.labels) assert.ok(l.px >= 13, `${where}: "${l.text}" shows at ${l.px}px`);
+        assert.ok(drawn.inView, `${where}: a part is out of view`);
+        assert.deepEqual(drawn.overlaps, [], where);
+        if (q) {
+          // The parts asked about show their numbers, not their names.
+          const shown = Object.fromEntries(drawn.labels.map((l) => [l.on, l.text]));
+          assert.deepEqual(q.targets.map((t) => shown[t]), q.targets.map((_, k) => String(k + 1)), where);
+          const names = result.structuredContent.lesson.blocks.find((b) => b.id === q.diagram).labels.filter((l) => q.targets.includes(l.on)).map((l) => l.text);
+          const text = await now(frame).locator('svg.doodle').textContent();
+          assert.deepEqual(names.filter((n) => text.includes(n)), [], `${where}: a name asked for is shown`);
+        }
+        if (id === 'parts') await shoot(tab, frame, 'robust-diagram-phone');
+      }
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('a diagram fits again when the frame changes width, and keeps what it lights up', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    await bridge.sendToolResult(results['balisong-y2k'].result);
+    await opened(frame);
+    await jump(frame, 'how');
+    const sides = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] svg.doodle .label')].map((g) => g.querySelector('text').getAttribute('text-anchor')));
+    const lit = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] svg.doodle .lit')].map((g) => g.dataset.shape ?? g.dataset.label));
+    await now(frame).locator('.step-list button').nth(1).click();
+    const wide = { lit: await lit(), labels: (await diagram(frame)).labels };
+    assert.ok(wide.lit.length > 0, 'the step lights its parts');
+    assert.ok((await sides()).some((a) => a !== 'middle'), 'labels in the side margins at full width');
+    await phone(tab);
+    await until(sides, (a) => a.every((x) => x === 'middle'), 'labels above and below on a phone');
+    const narrow = await diagram(frame);
+    for (const l of narrow.labels) assert.ok(l.px >= 13, `"${l.text}" at ${l.px}px`);
+    assert.deepEqual(await lit(), wide.lit, 'the same parts lit after the redraw');
+    await phone(tab, 760);
+    await until(sides, (a) => a.some((x) => x !== 'middle'), 'the full layout back');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
