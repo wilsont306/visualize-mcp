@@ -1,7 +1,7 @@
 // The rig block: a 3D object of simple parts on hinges, played through the model's keyframes. The student plays it at
-// full, half or quarter speed, scrubs it, jumps from keyframe to keyframe and drags to turn it round. Parts are drawn
-// flat-shaded with ink outlines, like a technical sketch. THREE is the inlined three.js (a classic script before this
-// one).
+// full, half or quarter speed, scrubs it, steps from pose to pose and drags to turn it round. Parts are drawn
+// flat-shaded with ink outlines, like a technical sketch. Where the device can't draw 3D (no WebGL), the poses' captions
+// show as a numbered list instead. THREE is the inlined three.js (a classic script before this one).
 import { poseAt, duration, filled, partOrder } from '../engines/rig.js';
 
 function el(tag, props = {}, ...children) {
@@ -19,20 +19,42 @@ const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const rad = (d) => (d * Math.PI) / 180;
 
+// A renderer on the canvas, or null where the device has no WebGL. The context comes first, so a missing one is a plain
+// answer rather than an error from three.js.
+function rendererFor(canvas) {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
+  if (!gl) return null;
+  try {
+    return new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true });
+  } catch {
+    return null;
+  }
+}
+
+// Without WebGL: the poses in words, in order.
+function posesList(frames) {
+  const captions = frames.map((f) => f.caption).filter(Boolean);
+  return [
+    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : 'This device can’t draw the 3D model. Ask the tutor to describe the move.'),
+    captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, text))) : null,
+  ].filter(Boolean);
+}
+
 export function rigBlock(b, { say, tell }) {
   const T = duration(b);
   const frames = filled(b);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${b.title ?? b.id}. Drag or use the arrow keys to turn it.` });
+  const renderer = rendererFor(canvas);
+  if (!renderer) return { nodes: posesList(frames), drawn: false, seek: () => {} };
   const caption = el('p', { className: 'rig-caption', ariaLive: 'polite' });
   const play = button('Play');
-  const prev = button('◀ Keyframe', { ariaLabel: 'Previous keyframe' });
-  const next = button('Keyframe ▶', { ariaLabel: 'Next keyframe' });
+  const prev = button('◀ Back', { ariaLabel: 'Previous pose' });
+  const next = button('Next ▶', { ariaLabel: 'Next pose' });
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']].map(([v, t]) => el('option', { value: v, selected: v === '0.5' }, t)));
   const scrub = el('input', { type: 'range', min: 0, max: 1000, step: 1, value: 0, ariaLabel: 'Time in the move' });
   const clock = el('span', { className: 'count' });
 
   // The scene: one group per part, nested parent to child; a part's mesh sits at its offset from its hinge.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a0, 2.2));
@@ -111,7 +133,7 @@ export function rigBlock(b, { say, tell }) {
     t = Math.max(0, Math.min(T, time));
     const f = pose(t);
     scrub.value = String(Math.round((1000 * t) / T));
-    clock.textContent = `${t.toFixed(2)} s of ${T} s · keyframe ${f.index + 1} of ${frames.length}`;
+    clock.textContent = `${t.toFixed(2)} s of ${T} s · pose ${f.index + 1} of ${frames.length}`;
     if (f.index !== lastIndex) {
       lastIndex = f.index;
       caption.textContent = f.caption;

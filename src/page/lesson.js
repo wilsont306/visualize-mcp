@@ -1318,9 +1318,28 @@ export function start({ font }) {
   function build(step) {
     if (step.built) return;
     step.built = true;
-    step.build();
+    try {
+      step.build();
+    } catch (err) {
+      cannotShow(step, err);
+    }
     chrome.scan(step.row);
     drawLine(step);
+  }
+  // A step that throws while it is drawn keeps its heading and says it couldn't be shown; Continue still moves on, and
+  // the model hears what was left out and why, so the tutor can teach it in the chat.
+  function cannotShow(step, err) {
+    console.error(err);
+    const c = step.c;
+    const kept = [c.body.querySelector(':scope > .left-out'), c.body.querySelector(':scope > h2')]; // blocks left out before it; its heading
+    c.body.replaceChildren(...kept.filter(Boolean), el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask the tutor about it.')));
+    c.clear();
+    c.secondary();
+    c.primary('Continue');
+    c.askText = () => `About "${step.title}": it couldn’t be shown on my screen. Can you walk me through it?`;
+    c.setOutcome('couldn’t be shown', 'unsure');
+    notShown.push(`${step.block ? `block "${step.block.id}" (${step.block.type})` : `the ${step.kind} card`}: couldn’t be shown on this page: ${err?.message ?? err}`);
+    tellHost();
   }
 
   // Marks every step done, open or waiting; lays out the trail (the fold, the joined lines) and the head.
