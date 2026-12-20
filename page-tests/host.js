@@ -161,7 +161,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
       steps: [...document.querySelectorAll('#steps > .step')].map((s) => [s.id, s.dataset.state]),
     }));
     assert.equal(shown.title, result.structuredContent.lesson.topic);
-    assert.deepEqual(shown.steps, [['step-goal', 'now'], ...blocks.map((b) => [`step-${b.id}`, 'future'])], 'the goal first, the rest waiting');
+    assert.deepEqual(shown.steps, [['step-goal', 'now'], ...blocks.map((b) => [`step-${b.id}`, 'future']), ['step-recap', 'future']], 'the goal first, the rest waiting, the recap last');
     assert.equal(await frame.locator('#count').textContent(), 'Goal');
     assert.equal(await now(frame).locator('[data-primary]').count(), 1, 'one primary in the open cell');
 
@@ -373,6 +373,52 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.match(seen.messages[0], /in my own words/);
     assert.match(seen.messages[0], /Quicksort picks a pivot/);
     assert.match(seen.messages[0], /Don't rewrite it for me/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('move freely: the step bar goes anywhere, any question can be skipped, and the settings change the view and the look', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // A chip for the goal, each step and the recap; the paper look by default.
+    assert.equal(await frame.locator('.chip').count(), blocks.length + 2);
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.theme), 'light');
+
+    // Straight to the quiz: the steps jumped past show as not started, and open when their line is pressed.
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    await frame.locator('.chip').nth(quiz + 1).click();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+    assert.match(await frame.locator(`#step-${blocks[1].id} .trail-line`).textContent(), /not started/);
+    await until(() => seen.context, (c) => c.some((t) => new RegExp(`"step":"${quiz + 1} of`).test(t)), 'the jump in the context');
+
+    // A question can be skipped without trying; Back returns, and Alt+Right goes on.
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
+    await frame.locator('#prev').click();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+    await frame.locator('body').press('Alt+ArrowRight');
+    assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
+
+    // Settings: the whole lesson at once, with nothing to press to move on; then back to one step at a time.
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2);
+    assert.equal(await frame.locator('.btn-go:visible', { hasText: 'Continue' }).count(), 0);
+    await frame.locator('label.seg', { hasText: 'One step at a time' }).click();
+    assert.equal(await frame.locator('.step[data-state="now"]').count(), 1);
+
+    // The look: dark, then the chat's own (this host names none, so the system's: light).
+    await frame.locator('label.seg', { hasText: 'Dark' }).click();
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    await frame.locator('label.seg', { hasText: 'Match the chat' }).click();
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.theme), 'light');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

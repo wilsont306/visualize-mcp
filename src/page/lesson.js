@@ -46,6 +46,10 @@ const ICONS = {
   notyet: '<circle cx="8" cy="8" r="6.5"/><path class="fill" d="M8 1.5a6.5 6.5 0 0 1 0 13z"/>',
   right: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.3l2 2 4-4.3"/>',
   pile: '<path d="M3.5 5.5h9v8h-9z"/><path d="M5 3.8h6"/><path d="M6.5 2.2h3"/>',
+  left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
+  right: '<path d="M6 3.5L10.5 8 6 12.5"/>',
+  sliders: '<path d="M2.5 4.5h11"/><path d="M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.8" class="fill"/><circle cx="10.5" cy="11.5" r="1.8" class="fill"/>',
+  ring: '<circle cx="8" cy="8" r="3.6"/>',
 };
 const NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls = '') {
@@ -103,6 +107,13 @@ export function start({ font }) {
     if (!outcomes.has(key)) outcomes.set(key, { block: b.id, i, kind, right, said, truth });
   };
   const reviewed = new Map(); // "block:index" -> right in the review
+  // Questions and problems skipped on purpose ("block:index"). With those answered wrong, they come back in the review;
+  // ones never opened (the student jumped past them) do not.
+  const skippedKeys = new Set();
+  const toReview = (key) => {
+    const o = outcomes.get(key);
+    return (o ? !o.right : skippedKeys.has(key)) && !reviewed.has(key);
+  };
   let runPython = null;
   let pythonReady = null; // a promise, once a lesson with code opens: Python loads while the student reads
 
@@ -117,9 +128,30 @@ export function start({ font }) {
   };
 
   // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
+  // Settings: one step at a time or the whole lesson, and the look: paper (the default), dark, or the chat's own. Kept
+  // between lessons where the frame may store them.
+  const settings = { view: null, look: 'paper' };
+  try {
+    const kept = JSON.parse(localStorage.getItem('learn-settings') ?? '{}');
+    if (['steps', 'whole'].includes(kept.view)) settings.view = kept.view;
+    if (['paper', 'dark', 'auto'].includes(kept.look)) settings.look = kept.look;
+  } catch {
+    // a sandboxed frame may have no storage: the settings last for this lesson
+  }
+  const keepSettings = () => {
+    try {
+      localStorage.setItem('learn-settings', JSON.stringify(settings));
+    } catch {
+      // as above
+    }
+  };
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   let hostTheme = null;
-  const syncTheme = () => (document.documentElement.dataset.theme = hostTheme ?? (darkQuery.matches ? 'dark' : 'light'));
+  const syncTheme = () => {
+    const look = settings.look === 'auto' ? hostTheme ?? (darkQuery.matches ? 'dark' : 'light') : settings.look === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = look;
+    for (const r of document.querySelectorAll('input[name="look"]')) r.checked = r.value === settings.look;
+  };
   darkQuery.addEventListener('change', syncTheme);
   syncTheme();
   const takeHostTheme = (ctx) => {
@@ -179,7 +211,7 @@ export function start({ font }) {
       primary(text, fn = NEXT, offText = '') {
         label.textContent = text;
         onGo = fn;
-        acts.classList.toggle('no-go', fn === NEXT && !paced);
+        acts.classList.toggle('is-next', fn === NEXT);
         c.gate(offText);
       },
       gate(offText) {
@@ -244,9 +276,9 @@ export function start({ font }) {
 
   // The line a finished step folds to.
   function drawLine(step) {
-    const { text, state } = step.c?.outcome?.() ?? { text: '', state: 'ok' };
+    const { text, state } = !step.built ? { text: 'not started', state: 'todo' } : step.c?.outcome?.() ?? { text: '', state: 'ok' };
     step.line.replaceChildren(
-      el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'dot' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not yet. ' : 'Done. ')),
+      el('span', { className: `mk ${state}` }, icon(state === 'miss' ? 'dot' : state === 'todo' ? 'ring' : 'check'), el('span', { className: 'sr-only' }, state === 'miss' ? 'Not yet. ' : state === 'todo' ? 'Not started. ' : 'Done. ')),
       el('span', { className: 't' }, step.title),
       el('span', { className: 'o' }, rich(text)),
       icon('chev', 'chev'),
@@ -269,6 +301,7 @@ export function start({ font }) {
     step.row.append(el('div', { className: 'col' }, step.line, step.cell));
     step.row.setAttribute('aria-labelledby', `${id}-title`);
     step.line.addEventListener('click', () => {
+      build(step); // a step jumped past opens for the first time here
       const open = !step.row.classList.contains('open');
       step.row.classList.toggle('open', open);
       step.line.setAttribute('aria-expanded', String(open));
@@ -650,8 +683,8 @@ export function start({ font }) {
     const hintBtn = hint ? btn('Need a hint?', 'quiet') : null;
     const solBtn = solution ? btn('Show solution', 'quiet') : null;
     const showBtn = btn('Show answer', 'quiet');
-    // A practice problem can be skipped: it comes back in the review.
-    const skipBtn = practice ? btn('Skip', 'quiet') : null;
+    // Any question can be skipped: it comes back in the review.
+    const skipBtn = btn('Skip', 'quiet');
     const laterNote = () => (later ? el('p', { className: 'later' }, icon('redo'), " You'll get this one again at the end.") : null);
     const gate = () => c.gate(v.ready() ? '' : v.needs);
     v.onChange = () => !over && gate();
@@ -741,7 +774,7 @@ export function start({ font }) {
     c.body.append(holder);
     let k = 0;
     const tally = () => `${[...results.values()].filter(Boolean).length} of ${list.length} right first time`;
-    const pending = () => list.filter((_, i) => !outcomes.get(`${b.id}:${i}`)?.right && !reviewed.get(`${b.id}:${i}`)).length;
+    const pending = () => list.filter((_, i) => toReview(`${b.id}:${i}`)).length;
     c.outcome = () => {
       const skipped = list.length - results.size;
       const fixed = list.filter((_, i) => !outcomes.get(`${b.id}:${i}`)?.right && reviewed.get(`${b.id}:${i}`)).length;
@@ -776,8 +809,11 @@ export function start({ font }) {
           states[j] = state === 'right' && results.get(j) ? 'r' : 'm';
           c.dots(states);
           const last = j === list.length - 1;
-          // A skip shows nothing to read, so it moves straight on.
-          if (state === 'skipped') return last ? c.next() : show(j + 1);
+          // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
+          if (state === 'skipped') {
+            skippedKeys.add(`${b.id}:${j}`);
+            return last ? c.next() : show(j + 1);
+          }
           c.secondary(last ? more : null);
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
           drawLine(c.step);
@@ -904,12 +940,13 @@ export function start({ font }) {
     for (const b of lesson.blocks) {
       const list = b.type === 'quiz' ? b.questions : b.type === 'practice' ? b.problems : [];
       list.forEach((q, i) => {
-        const o = outcomes.get(`${b.id}:${i}`);
-        if (!o || !o.right) items.push({ b, q, i, kind: b.type, o });
+        const key = `${b.id}:${i}`;
+        if (toReview(key)) items.push({ b, q, i, kind: b.type, o: outcomes.get(key) });
       });
     }
     return items;
   };
+
 
   function reviewStep(item, n, of) {
     const { b, q, i, kind, o } = item;
@@ -948,17 +985,22 @@ export function start({ font }) {
     const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', verb: 'Recap', mark: 'flag', acts: true });
     step.build = () => {
       const c = step.c;
-      const met = [...outcomes.values()];
-      const right = met.filter((o) => o.right).length;
-      const fixed = [...reviewed.values()].filter(Boolean).length;
-      const h2 = el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done');
-      const marked = met.length || reviewed.size;
-      c.body.append(
-        h2,
-        marked
-          ? el('p', { className: 'tally' }, el('span', {}, el('b', {}, String(blockSteps().length)), 'steps'), el('span', {}, el('b', {}, String(right)), 'right first time'), reviewed.size ? el('span', {}, el('b', {}, String(fixed)), 'fixed in review') : null)
-          : el('p', {}, 'Nothing was marked this time: the questions and exercises are there whenever you want them.'),
-      );
+      const tally = el('p', { className: 'tally' });
+      c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Done'), tally);
+      // Counted afresh each time the recap opens: steps can be done in any order, and come back to.
+      step.refresh = () => {
+        const met = [...outcomes.values()];
+        const fixed = [...reviewed.values()].filter(Boolean).length;
+        const visited = steps.filter((s) => s.kind === 'block' && s.built).length;
+        tally.replaceChildren(
+          ...[
+            el('span', {}, el('b', {}, `${visited}/${blockSteps().length}`), 'steps'),
+            met.length ? el('span', {}, el('b', {}, String(met.filter((o) => o.right).length)), 'right first time') : null,
+            reviewed.size ? el('span', {}, el('b', {}, String(fixed)), 'fixed in review') : null,
+          ].filter(Boolean),
+        );
+        c.setOutcome(results() || 'done');
+      };
       const words = el('textarea', { id: 'explain-text', rows: 4 });
       c.body.append(
         el('p', { className: 'prompt' }, 'Explain it back in two or three sentences.'),
@@ -982,6 +1024,8 @@ export function start({ font }) {
         ),
       );
       const results = () => {
+        const met = [...outcomes.values()];
+        const fixed = [...reviewed.values()].filter(Boolean).length;
         const count = (kind) => met.filter((o) => o.kind === kind);
         return ['quiz', 'practice', 'code']
           .map((kind) => [kind, count(kind)])
@@ -1007,21 +1051,30 @@ export function start({ font }) {
         ),
       );
       gate();
-      c.setOutcome(results() || 'done');
+      step.refresh();
     };
     return step;
   }
 
   function advance(step) {
     if (!paced || steps.indexOf(step) !== at) return;
-    const last = blockSteps().at(-1);
-    if (step === last && !reviewAdded) {
-      reviewAdded = true;
-      const items = missedItems();
-      for (const [n, item] of items.entries()) addStep(reviewStep(item, n + 1, items.length));
-      addStep(recapStep());
-    }
+    onward();
+  }
+  // On to the next step. Past the last block, a review card goes in for each question and problem missed or skipped.
+  function onward() {
+    if (steps[at] === blockSteps().at(-1)) addReviews();
     if (at + 1 < steps.length) go(at + 1);
+  }
+  function addReviews() {
+    if (reviewAdded) return;
+    reviewAdded = true;
+    const recap = steps.find((s) => s.kind === 'recap');
+    const items = missedItems();
+    for (const [n, item] of items.entries()) {
+      const step = reviewStep(item, n + 1, items.length);
+      steps.splice(steps.indexOf(recap), 0, step);
+      $('steps').insertBefore(step.row, recap.row);
+    }
   }
 
   function addStep(step) {
@@ -1039,9 +1092,15 @@ export function start({ font }) {
 
   // Marks every step done, open or waiting; lays out the trail (the fold, the joined lines) and the head.
   function go(k, { quiet = false } = {}) {
+    // Reaching the recap, however, puts the review cards in first (the recap then counts them).
+    if (steps[k]?.kind === 'recap' && !reviewAdded) {
+      addReviews();
+      k = steps.findIndex((s) => s.kind === 'recap');
+    }
     at = k;
     const step = steps[k];
     build(step);
+    step.refresh?.();
     steps.forEach((s, j) => {
       s.row.dataset.state = j < k ? 'done' : j === k ? 'now' : 'future';
       if (j < k) drawLine(s);
@@ -1099,7 +1158,7 @@ export function start({ font }) {
     $('fold-line').replaceChildren(
       el('span', { className: 'mk' }, icon('pile')),
       el('span', { className: 't' }, el('span', { className: 'lesson-in' }, lesson.topic), el('span', { className: 'sr-only' }, folded.length ? `, ${folded.length} earlier ${folded.length === 1 ? 'step' : 'steps'}, folded.` : ', the lesson’s title, folded.')),
-      el('span', { className: 'o' }, el('span', { className: 'marks', ariaHidden: 'true' }, ...folded.map((s) => el('i', { className: s.state === 'miss' ? 'miss' : 'ok' }, icon(s.state === 'miss' ? 'dot' : 'check')))), waiting && reviewAdded === false ? `${waiting} back in Review` : ''),
+      el('span', { className: 'o' }, el('span', { className: 'marks', ariaHidden: 'true' }, ...folded.map((s) => el('i', { className: s.state ?? 'ok' }, icon(s.state === 'miss' ? 'dot' : s.state === 'todo' ? 'ring' : 'check')))), waiting && reviewAdded === false ? `${waiting} back in Review` : ''),
       icon('chev', 'chev'),
     );
     // Where you are: in the head when wide, in the cell's header when narrow.
@@ -1118,6 +1177,95 @@ export function start({ font }) {
       $('next-text').replaceChildren('Next: ', el('b', {}, title), rest > 0 ? ` · then ${rest} more` : '');
       if (step === blockSteps().at(-1) && !reviewAdded) $('next-text').replaceChildren('Next: ', el('b', {}, missedItems().length ? 'Review what you missed' : 'Recap'));
     }
+    layoutBar();
+  }
+
+  // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
+  const CHIP = { intro: 'flag', review: 'redo' };
+  function layoutBar() {
+    $('bar').hidden = !lesson;
+    if (!lesson) return;
+    let current = null;
+    $('chips').replaceChildren(
+      ...steps.map((s, j) => {
+        const state = !s.built ? 'todo' : j === at ? '' : !paced || s.row.dataset.state === 'done' ? s.state ?? 'ok' : 'todo';
+        const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
+        const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
+        const said = { ok: 'done', miss: 'not yet', todo: 'not started' }[state];
+        chip.setAttribute('aria-label', `${n ? `Step ${n}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? 'Review' : 'Recap'}: ${s.title}${said ? `, ${said}` : ''}`);
+        if (j === at) {
+          chip.setAttribute('aria-current', 'step');
+          current = chip;
+        }
+        chip.addEventListener('click', () => jump(j));
+        return el('li', {}, chip);
+      }),
+    );
+    $('prev').disabled = at <= 0;
+    $('onward').disabled = at >= steps.length - 1;
+    // Keep the chip in play in view, scrolling only the bar (not the page around it).
+    if (current) {
+      const box = $('chips');
+      const left = current.offsetLeft - box.offsetLeft;
+      if (left < box.scrollLeft || left + current.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left - box.clientWidth / 2 + current.offsetWidth / 2;
+    }
+  }
+  // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
+  function jump(k) {
+    if (k < 0 || k >= steps.length) return;
+    if (paced) {
+      if (k === at + 1) return onward();
+      return go(k);
+    }
+    at = k;
+    steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    layoutBar();
+    tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
+  }
+  $('prev').append(icon('left'));
+  $('onward').append(icon('right'));
+  $('settings-btn').append(icon('sliders'));
+  $('prev').addEventListener('click', () => jump(at - 1));
+  $('onward').addEventListener('click', () => jump(at + 1));
+  $('settings-btn').addEventListener('click', () => {
+    const open = $('settings').hidden;
+    $('settings').hidden = !open;
+    $('settings-btn').setAttribute('aria-expanded', String(open));
+  });
+  for (const r of document.querySelectorAll('input[name="view"]')) {
+    r.addEventListener('change', () => {
+      settings.view = r.value;
+      keepSettings();
+      setView(r.value === 'steps');
+    });
+  }
+  for (const r of document.querySelectorAll('input[name="look"]')) {
+    r.addEventListener('change', () => {
+      settings.look = r.value;
+      keepSettings();
+      syncTheme();
+    });
+  }
+
+  // One step at a time, or every card open at once (nothing to press to move on, nothing folded).
+  function setView(stepByStep) {
+    paced = stepByStep;
+    $('nb').classList.toggle('whole', !paced);
+    for (const r of document.querySelectorAll('input[name="view"]')) r.checked = r.value === (paced ? 'steps' : 'whole');
+    if (!lesson) return;
+    if (paced) return go(Math.max(0, at), { quiet: true });
+    for (const s of steps) {
+      build(s);
+      s.refresh?.();
+      s.row.dataset.state = 'now';
+      s.row.classList.remove('open', 'folded', 'top', 'bot');
+      s.c.where(s.kind === 'block' ? `${blockSteps().indexOf(s) + 1} of ${blockSteps().length}` : '');
+    }
+    $('nb').classList.remove('has-fold', 'unfolded');
+    $('next').hidden = true;
+    $('tutor').hidden = false;
+    layoutBar();
+    window.dispatchEvent(new Event('resize'));
   }
 
   $('fold-line').addEventListener('click', () => {
@@ -1130,6 +1278,11 @@ export function start({ font }) {
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !lesson) return;
     const t = e.target;
+    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+      e.preventDefault();
+      jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
+      return;
+    }
     const cell = t.closest?.('.cell') ?? steps[at]?.cell;
     if (!cell || cell.closest('.step')?.dataset.state === 'done') return;
     if (e.key === 'Enter') {
@@ -1169,13 +1322,16 @@ export function start({ font }) {
     scores.clear();
     outcomes.clear();
     reviewed.clear();
+    skippedKeys.clear();
     diagrams.clear();
     steps = [];
     at = -1;
     reviewAdded = false;
-    $('nb').classList.remove('has-fold', 'unfolded');
+    $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
+    $('bar').hidden = $('settings').hidden = true;
+    $('settings-btn').setAttribute('aria-expanded', 'false');
   }
 
   const showMessage = (text) => {
@@ -1205,19 +1361,11 @@ export function start({ font }) {
     // Python loads while the student reads, so it is ready by the first code step.
     pythonReady = lesson.blocks.some((b) => b.type === 'code') ? python()('').then(() => true) : null;
     pythonReady?.catch(() => {});
-    paced = (lesson.pace ?? 'steps') === 'steps';
     addStep(introStep());
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
-    if (paced) go(0, { quiet: true });
-    else {
-      for (const s of steps) {
-        build(s);
-        s.row.dataset.state = 'now';
-        s.c.where('');
-      }
-      $('count').textContent = `${steps.length} steps`;
-      $('tutor').hidden = false;
-    }
+    addStep(recapStep());
+    at = 0;
+    setView((settings.view ?? (lesson.pace === 'page' ? 'whole' : 'steps')) === 'steps');
     $('msg').hidden = true;
     document.documentElement.dataset.ready = 'true';
     tellHost();
