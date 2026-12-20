@@ -351,7 +351,10 @@ test('where no worker can be made, Python runs on the page, and a loop that neve
     // Recursion that calls itself again from its except piles up exceptions, each the context of the next. They are
     // freed without ending Python.
     assert.equal(await runIt('def f(n):\n    try:\n        return f(n + 1)\n    except:\n        return f(n + 1)\nf(0)'), stopped);
-    assert.equal(await runIt('print(6 * 7)'), '42\n', 'and the page still runs code');
+    // A loop that never ends, printing all on one line: its first 400 characters show, and none of it is left for the
+    // next run.
+    assert.equal(await runIt('n = 1\nwhile n < 6:\n    print(n * n, end=" ")'), `${'1 '.repeat(200)}…\n\n${stopped}`);
+    assert.equal(await runIt('print(6 * 7)'), '42\n', 'only what this run printed, and the page still runs code');
   } finally {
     await tab.close();
   }

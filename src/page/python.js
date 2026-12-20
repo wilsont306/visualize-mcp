@@ -122,9 +122,12 @@ async function pyRun(state, base, code, limit = 0) {
   }
   pyFlush(p, state);
   if (end.timedOut) {
-    // It may have printed all that time, megabytes of it: keep the first lines, so the stop shows just below them.
-    const keep = out.split('\n', 20).join('\n').length + 1;
-    if (out.length > keep) out = `${out.slice(0, keep)}…\n`;
+    // It may have printed all that time, megabytes of it, maybe on one line: keep its first 20 lines, at most 400
+    // characters (not half an emoji), so the stop shows just below them.
+    let head = out.slice(0, 400);
+    if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
+    head = head.split('\n', 20).join('\n');
+    if (out.length > head.length + 1) out = `${head}${out[head.length] === '\n' ? '\n' : ''}…\n`;
   }
   return { out, ...end };
 }
