@@ -207,7 +207,9 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .meta { font-size: var(--t-sm); color: var(--ink-3); margin: 0; max-width: var(--measure); }
 .meta .level { text-transform: capitalize; }
 .msg { margin: 16px 0; font-size: var(--t-body); max-width: var(--measure); }
-/* On a screen in place of a lesson, the button that asks Claude to make it again. */
+/* While the lesson is on its way, its goal under the topic; on a screen in place of a lesson, the button that asks
+   Claude to make it again. */
+.goal:not([hidden]) + .msg { margin-top: 8px; color: var(--ink-2); }
 .msg-acts { margin: 0 0 16px; }
 /* In place of a lesson the page cannot show: what went wrong, folded under the plain words above it. */
 .msg-more { margin: -8px 0 16px; font-size: var(--t-sm); color: var(--ink-3); max-width: var(--measure); }
@@ -877,8 +879,9 @@ progress { width: 100%; margin-top: 8px; }
   <div class="row title-block" id="title-block">
     <div class="mg"></div>
     <div class="main">
-      <h1 class="title"><span id="title">Lesson</span></h1>
-      <p class="msg" id="msg" role="status">Waiting for a lesson…</p>
+      <h1 class="title" id="title-h" hidden><span id="title">Lesson</span></h1>
+      <p class="goal" id="wait-goal" hidden></p>
+      <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
       <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
       <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>

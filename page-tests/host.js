@@ -11,12 +11,12 @@ useHost();
 test('the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } });
   try {
-    assert.equal(await msg(frame), 'Waiting for a lesson…');
+    assert.equal(await msg(frame), 'Claude is writing your lesson…');
     const { args, result } = results.quicksort;
     const blocks = result.structuredContent.lesson.blocks;
     const n = blocks.length;
     await bridge.sendToolInput({ arguments: args });
-    await until(() => msg(frame), (m) => /Checking the lesson/.test(m), 'the checking message');
+    await until(() => msg(frame), (m) => /Getting photos and sources/.test(m), 'the fetching message');
 
     await bridge.sendToolResult(result);
     await opened(frame);

@@ -2,7 +2,8 @@
 //
 // Help from the tutor in one press, and a page that says honestly what happened to a message: Ask sends a full request
 // for the step to the chat, with no JSON in it (where the student is goes to the model's context instead); a message the
-// chat may not have taken is offered to copy; and a lesson that can't be shown has a one-press retry.
+// chat may not have taken is offered to copy; a lesson that can't be shown has a one-press retry; and the loading card
+// shows the topic and goal.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at } from './harness.js';
@@ -277,5 +278,51 @@ test('a lesson that can’t be shown offers a one-press retry; a failed call doe
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+test('while the lesson is written the page says so, then shows its topic and goal while photos and sources are fetched', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const { args, result } = results.quicksort;
+    const { topic, goal, blocks } = args.lesson;
+    const shown = () =>
+      frame.evaluate(() => ({
+        heading: document.querySelector('h1').hidden ? null : document.getElementById('title').textContent,
+        goal: document.getElementById('wait-goal').hidden ? null : document.getElementById('wait-goal').textContent,
+        msg: document.getElementById('msg').textContent,
+      }));
+    assert.deepEqual(await shown(), { heading: null, goal: null, msg: 'Claude is writing your lesson…' });
+
+    // Arguments as they stream in (if the host sends them): the topic and goal once a block is written.
+    await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, goal, blocks: [blocks[0], { type: 'algorithm' }] } } });
+    await until(shown, (s) => s.heading === topic, 'the topic from the partial arguments');
+    assert.deepEqual(await shown(), { heading: topic, goal, msg: 'Claude is writing your lesson…' });
+
+    await bridge.sendToolInput({ arguments: args });
+    await until(shown, (s) => s.msg === 'Getting photos and sources…', 'the fetching message');
+    assert.deepEqual(await shown(), { heading: topic, goal, msg: 'Getting photos and sources…' });
+    await shoot(tab, frame, 'tutor-loading');
+
+    // The lesson replaces it: the goal is on its card, once.
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    assert.equal((await shown()).goal, null);
+    assert.equal(await now(frame).locator('.goal-text').textContent(), goal);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+
+  // Arguments the page can't read still say what is happening, without a made-up title.
+  const { tab: tab2, frame: frame2, bridge: bridge2, seen: seen2 } = await openHost(BOTH);
+  try {
+    await bridge2.sendToolInput({ arguments: { research: 'r-1', lesson: { topic: 7, blocks: [] } } });
+    await until(() => msg(frame2), (m) => m === 'Getting photos and sources…', 'the fetching message');
+    assert.ok(await frame2.locator('h1').isHidden(), 'no heading');
+    assert.ok(await frame2.locator('#wait-goal').isHidden(), 'no goal');
+    assert.deepEqual(seen2.errors, []);
+  } finally {
+    await tab2.close();
   }
 });

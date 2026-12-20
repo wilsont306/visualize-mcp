@@ -1555,7 +1555,7 @@ export function start({ font }) {
   function clear() {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
-    $('tutor').hidden = $('retry-row').hidden = true;
+    $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
     $('steps').replaceChildren();
     media = {};
     rigs.clear();
@@ -1581,6 +1581,11 @@ export function start({ font }) {
     $('settings-btn').setAttribute('aria-expanded', 'false');
   }
 
+  const showHeading = (text) => {
+    $('title').textContent = $('head-title').textContent = text;
+    $('title-h').hidden = false;
+  };
+
   // What shows in place of a lesson: a short heading and what to do. A lesson that didn't arrive, couldn't be read or
   // was stopped has a button that asks Claude to make it again (the third entry: what the request says happened); a
   // failed call has none, since Claude has the error and usually tries again by itself. What went wrong, as the checks
@@ -1597,7 +1602,7 @@ export function start({ font }) {
   const showMessage = (screen, details = '', { tellModel = true } = {}) => {
     clear();
     const [heading, text, happened] = SCREENS[screen];
-    $('title').textContent = $('head-title').textContent = heading;
+    showHeading(heading);
     $('msg').textContent = text;
     $('msg').hidden = false;
     $('msg-detail').textContent = details;
@@ -1624,7 +1629,7 @@ export function start({ font }) {
     brief = given.brief;
     seed = lesson.topic;
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
-    $('title').textContent = $('head-title').textContent = lesson.topic;
+    showHeading(lesson.topic);
     document.title = lesson.topic;
     media = isTable(given.media) ? given.media : {};
     // Python loads while the student reads, so it is ready by the first code step.
@@ -1757,15 +1762,33 @@ export function start({ font }) {
     queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson: ${err.message}`));
   };
 
+  // While the lesson is on its way: its topic and goal, read as leniently as the lesson will be (arguments that aren't
+  // checked yet, or not all there), and what is happening now.
+  function waiting(args, now) {
+    if (lesson) return;
+    const { lesson: coming } = readLesson(args?.lesson);
+    if (coming) showHeading(coming.topic);
+    else $('title-h').hidden = true;
+    $('wait-goal').replaceChildren(coming?.goal ? rich(coming.goal) : '');
+    $('wait-goal').hidden = !coming?.goal;
+    $('retry-row').hidden = $('msg-more').hidden = $('tutor').hidden = true;
+    $('msg').hidden = false;
+    if ($('msg').textContent !== now) $('msg').textContent = now;
+  }
+
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
     const app = new ExtApps.App({ name: 'Lesson', version: '0.4.1' }, { availableDisplayModes: ['inline', 'fullscreen'] });
     host = app;
-    // The lesson comes with the tool's result, which carries the research sources the arguments only name.
-    app.addEventListener('toolinput', () => later(() => {
-      if (!lesson) $('msg').textContent = 'Checking the lesson against the research…';
-    }));
+    // The lesson comes with the tool's result, which carries the research sources the arguments only name. Until then,
+    // the arguments give its topic and goal: as they stream in, where the host sends them, then whole.
+    let whole = false;
+    app.addEventListener('toolinputpartial', (p) => later(() => !whole && waiting(p?.arguments, 'Claude is writing your lesson…')));
+    app.addEventListener('toolinput', (p) => {
+      whole = true;
+      later(() => waiting(p?.arguments, 'Getting photos and sources…'));
+    });
     app.addEventListener('toolresult', (result) => {
       if (!result?.isError && result?.structuredContent) return later(() => open(result.structuredContent));
       // Neither a lesson nor an error: its text is for the model (the file, the tutoring notes), not the student.
