@@ -286,6 +286,7 @@ export function start({ font }) {
 
     let onGo = NEXT;
     let off = '';
+    let offBox = null; // where pressing the primary while it is off goes back to, if not the body's first box
     const c = {
       step,
       body,
@@ -314,8 +315,9 @@ export function start({ font }) {
         acts.classList.remove('is-next');
         c.gate(offText);
       },
-      gate(offText) {
+      gate(offText, box = null) {
         off = offText || '';
+        offBox = box;
         for (const b of [go, ...sureBtns]) {
           if (off) b.setAttribute('aria-disabled', 'true');
           else b.removeAttribute('aria-disabled');
@@ -366,7 +368,7 @@ export function start({ font }) {
       if (go.hasAttribute('aria-busy')) return;
       if (off) {
         say(off);
-        body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
+        (offBox ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
         return;
       }
       if (onGo === NEXT) advance(step);
@@ -376,7 +378,7 @@ export function start({ font }) {
       b.addEventListener('click', () => {
         if (off) {
           say(off);
-          body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
+          (offBox ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
           return;
         }
         onSure?.(b.dataset.sure);
