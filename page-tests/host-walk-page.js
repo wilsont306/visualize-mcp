@@ -180,6 +180,49 @@ test("the run's columns pass under the step bar, which stays on top: its buttons
   }
 });
 
+test('a practice problem offers its worked solution after two misses, hint or not, and after one when it has no hint; the band says so only then', { timeout: 90000 }, async () => {
+  const solution = 'The worked solution is there when you want it.';
+  const quick = await show('quicksort');
+  try {
+    const { frame, seen } = quick;
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz
+    // Problem 1 has a hint: the hint first, then, after a second miss, the solution, though the hint was not opened.
+    await now(frame).locator('.answer').fill('14');
+    await press(frame);
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
+    assert.ok(!(await now(frame).locator('.band').textContent()).includes(solution), 'no word of a solution that is not offered');
+    await now(frame).locator('.answer').fill('16');
+    await press(frame);
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show solution']);
+    assert.ok((await now(frame).locator('.band').textContent()).includes(solution));
+    await now(frame).getByRole('button', { name: 'Show solution' }).click();
+    assert.match(await now(frame).locator('.band').textContent(), /^Worked solution/);
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await quick.tab.close();
+  }
+  const py = await show('python');
+  try {
+    const { frame, seen } = py;
+    const p4 = blockOf('python', 'practice').problems[3];
+    assert.equal(p4.hint, undefined, 'problem 4 has no hint');
+    await press(frame);
+    await chip(frame, n('python', 'practice')).click();
+    for (let k = 0; k < 3; k++) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.match(await now(frame).locator('.q').textContent(), /colors\[-2\]/);
+    // No hint: the solution after the first miss.
+    await now(frame).locator('.answer').fill('navy');
+    await press(frame);
+    assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show solution']);
+    assert.ok((await now(frame).locator('.band').textContent()).includes(solution));
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await py.tab.close();
+  }
+});
+
 test('a round to trace by hand always changes the list, so copying the question is never the answer', { timeout: 90000 }, async () => {
   // A topic whose review problem was, before, a list the round leaves as it is: its pivot, the last number, the largest.
   // The review's problem comes from the lesson's topic, so it is the same on every load.

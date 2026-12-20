@@ -1053,14 +1053,16 @@ export function start({ font }) {
     // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best.
     const asksSure = !practice && settings.sure === 'on';
     let sure = null;
-    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer (or
-    // the worked solution, for practice).
+    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer. For
+    // practice, the worked solution once the hint is open, after a second miss (hint or not), or after the first when
+    // there is no hint to give.
+    const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !hintBtn);
     const secondaries = () => {
       if (over) return c.secondary();
       if (!tries) return c.secondary(skipBtn);
+      if (offersSolution()) return c.secondary(solBtn);
       if (hintBtn && !hinted) return c.secondary(hintBtn);
-      if (practice) return c.secondary(solBtn && (hinted || tries >= 2) ? solBtn : null);
-      return c.secondary(showBtn);
+      return c.secondary(practice ? null : showBtn);
     };
     const askAgain = () => {
       if (asksSure && tries === 0) {
@@ -1108,7 +1110,7 @@ export function start({ font }) {
         c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, whyRight(r), ...v.extras(false));
         return finish('miss');
       }
-      c.tell('wrong', 'Not quite', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
+      c.tell('wrong', 'Not quite', r.why, offersSolution() ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
       if (practice) {
         c.primary('Check', check);
         gate();
