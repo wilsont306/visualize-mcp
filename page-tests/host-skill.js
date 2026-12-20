@@ -384,8 +384,8 @@ test('the 3D move plays beside its steps: each step plays its moment, in view', 
     // The rig's own card stays on the way: the whole move first, with every control.
     await walkTo(frame, 'move');
     const controls = (await now(frame).locator('.body button').allInnerTexts()).map((t) => t.trim());
-    for (const name of ['Play', '◀ Back', 'Next ▶']) assert.ok(controls.includes(name), `the rig card has ${name}: ${controls}`);
-    assert.equal(await now(frame).getByRole('button', { name: 'Back one pose' }).count(), 1, 'its name starts with what it says');
+    for (const name of ['Play', 'Previous pose', 'Next pose']) assert.ok(controls.includes(name), `the rig card has ${name}: ${controls}`);
+    assert.equal(await now(frame).getByRole('button', { name: 'Previous pose' }).count(), 1, 'its name is what it says');
     assert.match(await now(frame).textContent(), /pose 1 of 5/);
     await press(frame);
     assert.equal(await at(frame), `step-${how.id}`);

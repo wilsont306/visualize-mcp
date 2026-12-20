@@ -44,9 +44,9 @@ function posesList(frames) {
 // A part's id in words, for a key with no better name: "bite-handle" and "biteHandle" read "bite handle".
 const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
-// The rig in its own card, with every control (Play, Back and Next a pose, the speed, the time, a scrubber) and a key to
-// its parts, or with compact set, inside a steps card: the drawing and its key (view), and Play this step with the
-// speed (controls), while the steps
+// The rig in its own card, with every control: the caption and Play (with the speed) come above the drawing, so they
+// are seen with it; under it, the key to the parts, the scrubber, and a pose back or on with the time. With compact set,
+// inside a steps card: the drawing and its key (view), and Play this step with the speed (controls), while the steps
 // move it with go(from, to), which plays the move from one moment to the next (or shows the second at once, without
 // animate), and light the parts each is about with highlight(ids). names: what each part is called, by id, for the
 // key. drawn is false where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat
@@ -58,10 +58,13 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
   const renderer = rendererFor(canvas);
   if (!renderer) return { nodes: compact ? [] : posesList(frames), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
-  const caption = el('p', { className: 'rig-caption', ariaLive: 'polite' });
+  // The pose's caption. It sits above the drawing and keeps the height of the longest one (each is under the shown one,
+  // out of sight), so the drawing stays put as the captions change.
+  const caption = el('span', { className: 'now', ariaLive: 'polite' });
+  const captions = el('p', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, f.caption)));
   const play = button('Play');
-  const prev = button('◀ Back', { ariaLabel: 'Back one pose' });
-  const next = button('Next ▶', { ariaLabel: 'Next pose' });
+  const prev = button('Previous pose');
+  const next = button('Next pose');
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']].map(([v, t]) => el('option', { value: v, selected: v === '0.5' }, t)));
   const scrub = el('input', { type: 'range', min: 0, max: 1000, step: 1, value: 0, ariaLabel: 'Time in the move' });
   const clock = el('span', { className: 'count' });
@@ -268,11 +271,12 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
     return { view: [stage, key], controls: el('div', { className: 'actions rig-acts' }, play, el('label', { className: 'inline' }, 'Speed ', speed)), drawn: true, go, highlight, duration: T };
   }
   const nodes = [
+    captions,
+    el('div', { className: 'actions rig-acts' }, play, el('label', { className: 'inline' }, 'Speed ', speed)),
     stage,
     key,
-    caption,
-    el('div', { className: 'actions' }, play, prev, next, el('label', { className: 'inline' }, 'Speed ', speed), clock),
     el('div', { className: 'rig-scrub' }, scrub),
+    el('div', { className: 'actions rig-poses-acts' }, prev, next, clock),
   ];
   return { nodes, drawn: true };
 }
