@@ -90,7 +90,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     // Ask posts a request for this problem to the chat in one press (host-tutor.js covers every kind of step).
     await now(frame).locator('.ask').click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.match(seen.messages[0], /^I’m on step 5 of 5\. Problem 2 of 2: “Name one way/);
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
     await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');
 
     // "More problems" posts too.

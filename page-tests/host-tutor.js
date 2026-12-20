@@ -176,7 +176,7 @@ test('after a send the page says to check the chat; a message turned down or not
     await until(() => seen.messages, (m) => m.length === 5, 'the waiting message');
     const waited = seen.messages.at(-1);
     await press(frame);
-    assert.equal(await at(frame), 'step-idea');
+    assert.equal(await at(frame), `step-${result.structuredContent.lesson.blocks[0].id}`);
     await now(frame).locator('.ask').click();
     assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'Ask waits while a message is on its way');
     decline(new Error('declined'));
