@@ -1649,10 +1649,10 @@ export function start({ font }) {
       .slice(0, 4);
   }
 
-  // The recap: the goal, what was answered, and what needs another look with a way to each. Its main button is the one
-  // thing most worth doing next: the review, the questions left, or more practice. Explaining it back is there to open,
-  // and the key points under it open once the student has explained it, so they recall before they read. Start over
-  // asks first.
+  // The recap: the goal, with a box to show it in your own words, what was answered, and what needs another look with
+  // a way to each. Its main button is the one thing most worth doing next: the review, the questions left, or more
+  // practice. The box is there to open (folded, the recap stays short in the chat), and the key points open once the
+  // student has explained it, so they recall before they read. Start over asks first.
   function recapStep() {
     const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', verb: 'Look back', mark: 'flag', acts: true });
     step.build = () => {
@@ -1660,12 +1660,11 @@ export function start({ font }) {
       const gap = leftOutNote(lesson.blocks.length);
       if (gap) c.body.append(gap);
       c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Recap'));
-      if (lesson.goal) c.body.append(el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?'));
       const tally = el('p', { className: 'tally' });
       const look = el('div', { className: 'look-again' });
-      c.body.append(tally, look);
 
-      // Explaining it back, for the tutor to check against the sources; then the key points.
+      // Explaining it back, for the tutor to check against the sources; then the key points. With a goal, the box asks
+      // for the goal itself, just under it: explaining it is the one check of the goal.
       const words = el('textarea', { id: 'explain-text', rows: 3 });
       const send = btn('Send to tutor');
       const sent = el('p', { className: 'small-note', ariaLive: 'polite' });
@@ -1678,12 +1677,8 @@ export function start({ font }) {
           return words.focus();
         }
         if (keys) keys.open = true; // recalled: now the key points
-        await post(
-          [
-            { type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` },
-          ],
-          sent,
-        );
+        const what = lesson.goal ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:` : `Here is my explanation of ${lesson.topic}, in my own words:`;
+        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button.
@@ -1692,10 +1687,12 @@ export function start({ font }) {
         e.preventDefault();
         sendIt();
       });
-      c.body.append(
-        el('details', { className: 'explain-back' }, el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works'), words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent),
-        keys,
-      );
+      const ask = lesson.goal
+        ? [el('summary', {}, 'Can you do it now? Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
+        : [el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works')];
+      const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal)) : null;
+      const explain = el('details', { className: 'explain-back' }, ...ask, words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
+      c.body.append(...[goal, explain, tally, look, keys].filter(Boolean));
       const sources = el(
         'details',
         { className: 'srcs' },

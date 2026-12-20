@@ -186,7 +186,8 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
 
     const recap = now(frame);
     assert.equal(await recap.locator('h2').textContent(), 'Recap');
-    assert.equal(await recap.locator('.recap-goal').textContent(), `Your goal: ${lesson.goal} Can you do it now?`);
+    assert.equal(await recap.locator('.recap-goal').textContent(), `Your goal: ${lesson.goal}`);
+    assert.equal(await recap.locator('.recap-goal + details.explain-back summary').textContent(), 'Can you do it now? Explain it in your own words');
     assert.match(await recap.locator('.tally').textContent(), /1 of 4\s*right first time\s*1\s*still to put right/);
     // What needs another look: the quiz, answered wrong, to try again; then what was not tried, each with a way to it:
     // the checks first (the run's practice, then the practice with a problem left), then steps 1 and 4, jumped past on

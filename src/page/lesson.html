@@ -698,13 +698,13 @@ figure { margin: 0; }
 progress { width: 100%; margin-top: 8px; }
 
 /* Review and recap */
-.tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 0 0 10px; max-width: none; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 10px 0; max-width: none; }
 .tally .got { display: inline-flex; align-items: center; gap: 5px; }
 .tally .got .ic { width: 20px; height: 20px; }
 .tally .got.yes { color: var(--right); } .tally .got.no { color: var(--wrong); } .tally .got.maybe { color: var(--notyet); }
-/* The recap: the goal as a question, then what needs another look, a row a step with a way to it. A row's words wrap,
- * so what is still to put right shows whole. */
-.recap-goal { color: var(--ink-2); margin-bottom: 10px; }
+/* The recap: the goal, the box to answer it in, then what needs another look, a row a step with a way to it. A row's
+ * words wrap, so what is still to put right shows whole. */
+.recap-goal { color: var(--ink-2); margin-bottom: 0; }
 .recap-goal b { color: var(--ink); }
 .look-again h3 { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 12px 0 2px; }
 .look-again ul { list-style: none; margin: 0; padding: 0; max-width: var(--measure); }

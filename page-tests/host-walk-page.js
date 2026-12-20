@@ -409,6 +409,37 @@ test('a practice problem offers its worked solution after two misses, hint or no
   }
 });
 
+test('the recap asks for the goal itself, right under it, and sends the goal with the answer', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await show('quicksort');
+  try {
+    const { goal } = lessonOf('quicksort');
+    await press(frame);
+    await chip(frame, -1).click();
+    assert.equal(await at(frame), 'step-recap');
+    const recap = now(frame);
+    // The goal, then straight away the box to answer it in, folded to keep the recap short.
+    assert.equal(words(await recap.locator('.recap-goal').textContent()), `Your goal: ${goal}`);
+    assert.equal(await recap.locator('.recap-goal + details.explain-back').count(), 1, 'the box comes right after the goal');
+    const box = recap.locator('details.explain-back');
+    assert.equal(await box.getAttribute('open'), null);
+    assert.equal(words(await box.locator('summary').textContent()), 'Can you do it now? Explain it in your own words');
+    await box.locator('summary').click();
+    // The text box asks for the goal, not "what it is, and how it works".
+    const text = recap.getByRole('textbox', { name: new RegExp(goal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) });
+    assert.equal(await text.count(), 1, 'the text box is named by the goal');
+    assert.doesNotMatch(await box.textContent(), /what it is, and how it works/);
+    await text.fill('Each partition takes the largest as its pivot, so it peels off one item, and n items take about n²/2 comparisons.');
+    await recap.getByRole('button', { name: 'Send to tutor' }).click();
+    await until(() => seen.messages, (m) => m.length === 1, 'the answer sent');
+    assert.ok(seen.messages[0].includes(goal), 'the tutor hears what the goal was');
+    assert.match(seen.messages[0], /peels off one item/);
+    assert.match(seen.messages[0], /Don't rewrite it for me/);
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('the recap counts in plain words, without "right when sure", and its rows wrap rather than cut off', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await show('quicksort', { context: PHONE, width: 390 });
   try {
