@@ -327,6 +327,14 @@ export function start({ font }) {
         // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay.
         if (onSure) sureBox.hidden = Boolean(off);
       },
+      // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
+      // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
+      refocus() {
+        const a = document.activeElement;
+        const kept = a && a !== document.body && !a.disabled && a.getAttribute('aria-disabled') !== 'true' && a.getClientRects().length > 0;
+        const main = onSure ? sureBtns[1] : go;
+        if (!kept && main.getClientRects().length) main.focus({ preventScroll: true });
+      },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
         else go.removeAttribute('aria-busy');
@@ -859,6 +867,7 @@ export function start({ font }) {
       v.lock();
       secondaries();
       done(state, last);
+      c.refocus();
     }
     function check() {
       const r = v.grade();
@@ -881,7 +890,8 @@ export function start({ font }) {
           askAgain();
           v.focus();
         });
-        return secondaries();
+        secondaries();
+        return c.refocus();
       }
       if (!practice && tries >= 2) {
         v.reveal();
@@ -902,6 +912,7 @@ export function start({ font }) {
         });
       }
       secondaries();
+      c.refocus();
     }
     hintBtn?.addEventListener('click', () => {
       hinted = true;
@@ -909,6 +920,7 @@ export function start({ font }) {
       if (text) c.tell('hint', 'Hint', text);
       secondaries();
       onHint();
+      c.refocus();
     });
     solBtn?.addEventListener('click', () => {
       c.tell('hint', 'Worked solution', workedSteps(), last ? `The answer is ${last.truth}.` : null);
