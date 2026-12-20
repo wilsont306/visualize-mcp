@@ -308,15 +308,14 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
 
     // Style, paper, text size and font: Bold on yellow by default, and each change shows at once.
     const look = () => frame.evaluate(() => { const d = document.documentElement.dataset; return [d.style, d.paper, d.text, d.font]; });
-    // In the chat, Claude's own look; the chosen style (Playful by default) is for fullscreen.
+    // In the chat, Claude's own look; the chosen style (Playful by default) is for fullscreen, and picked there.
     assert.deepEqual(await look(), ['native', 'chat', 'normal', 'plain']);
     assert.equal(await frame.locator('#style-pick').inputValue(), 'playful');
+    assert.ok(await frame.locator('.style-row').isHidden(), 'no style to pick in the chat');
     const body = () => frame.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.step[data-state="now"] .cell')).fontSize));
     const before = await body();
-    await frame.locator('#style-pick').selectOption('clean');
     for (const choice of ['Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
     assert.deepEqual(await look(), ['native', 'blue', 'larger', 'book'], 'inline keeps Claude\'s look; the rest change at once');
-    assert.equal(await frame.locator('#style-pick').inputValue(), 'clean');
     assert.ok(await body() > before * 1.2, 'Larger text is larger');
     assert.deepEqual(seen.errors, []);
   } finally {

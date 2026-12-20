@@ -36,9 +36,10 @@ export const FRAME = 'https://sandbox.test/lesson.html';
 // SHOTS=docs/screenshots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
 export const SHOTS = process.env.SHOTS;
 
-// The host page: one sandboxed frame. What the frame posts goes to Node; Node's messages go in with postMessage.
-const HOST_PAGE = `<!doctype html><html><body style="margin:0">
-<iframe id="f" src="${FRAME}" sandbox="allow-scripts" style="display:block;width:760px;height:1600px;border:0"></iframe>
+// The host page: one sandboxed frame, this wide. What the frame posts goes to Node; Node's messages go in with
+// postMessage.
+const hostPage = (width) => `<!doctype html><html><body style="margin:0">
+<iframe id="f" src="${FRAME}" sandbox="allow-scripts" style="display:block;width:${width}px;height:1600px;border:0"></iframe>
 <script>
 const f = document.getElementById('f');
 window.addEventListener('message', (e) => { if (e.source === f.contentWindow) __toNode(JSON.stringify(e.data)); });
@@ -95,25 +96,48 @@ function cspHeader() {
 }
 
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
-// what the page told the host.
-export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }) {
-  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce' });
-  const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [] };
+// what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
+// frame's width; touch: a touch screen, as on a phone.
+export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, touch = false } = {}) {
+  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
+  const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
     if (m.type() === 'error') seen.errors.push(m.text());
     if (/Content Security Policy/.test(m.text())) seen.violations.push(m.text());
   });
   tab.on('request', (req) => seen.requests.push(req.url()));
-  await tab.route(HOST, (route) => route.fulfill({ contentType: 'text/html', body: HOST_PAGE }));
+  await tab.route(HOST, (route) => route.fulfill({ contentType: 'text/html', body: hostPage(width) }));
   await tab.route(FRAME, (route) => route.fulfill({ contentType: 'text/html', body: resource, headers: { 'content-security-policy': cspHeader() } }));
 
   const transport = { async start() {}, async send(m) { await tab.evaluate((msg) => window.__send(msg), m); }, async close() {} };
   await tab.exposeBinding('__toNode', (_src, json) => transport.onmessage?.(JSON.parse(json)));
   const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext });
+
+  // The frame's height, as a chat sets it: inline, the height the page asks for (seen.sizes), up to the cap the host
+  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab.
+  let context = hostContext;
+  const fit = () => {
+    const asked = seen.sizes.at(-1);
+    const height = context.displayMode === 'fullscreen' ? tab.viewportSize().height : Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity);
+    if (height === Infinity) return;
+    // A size can arrive as the test closes the tab.
+    tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), height).catch(() => {});
+  };
+  bridge.addEventListener('sizechange', ({ height }) => {
+    if (height === undefined) return;
+    seen.sizes.push(height);
+    fit();
+  });
+  const setContext = (changes) => {
+    context = { ...context, ...changes };
+    bridge.setHostContext(context);
+    fit();
+  };
   seen.modes = [];
   bridge.onrequestdisplaymode = async ({ mode }) => {
     seen.modes.push(mode);
+    setContext({ displayMode: mode });
     return { mode };
   };
   bridge.onupdatemodelcontext = async (p) => {
@@ -134,7 +158,7 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const quiet = new Promise((_, reject) => setTimeout(() => reject(new Error(`the lesson never finished the MCP Apps handshake: ${seen.errors.concat(seen.violations).join(' | ') || 'no error shown'}`)), 15000));
   await Promise.race([initialized, quiet]);
   const frame = tab.frames().find((f) => f.url() === FRAME);
-  return { tab, frame, bridge, seen };
+  return { tab, frame, bridge, seen, setContext };
 }
 
 
