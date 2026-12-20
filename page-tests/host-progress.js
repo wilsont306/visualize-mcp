@@ -149,9 +149,7 @@ test('a question skipped on purpose is amber, its chip and its dot, not red', { 
   try {
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz's one question
-    assert.equal(await at(frame), 'step-vs');
-    await press(frame); // on past the comparison
-    assert.equal(await at(frame), 'step-practice');
+    assert.equal(await at(frame), 'step-practice', 'on the test path, straight to the next check');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the first problem
     const quiz = (await bar(frame))[3];
     assert.equal(quiz.mark, 'unsure');
@@ -177,8 +175,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     await press(frame); // Try again
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame); // Check: the answer is shown
-    await press(frame); // Continue
-    await press(frame); // on past the comparison
+    await press(frame); // Continue: on the test path, straight to the next check
     await now(frame).locator('.answer').fill('15');
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
@@ -192,14 +189,14 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     assert.equal(await recap.locator('.recap-goal').textContent(), `Your goal: ${lesson.goal} Can you do it now?`);
     assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 3/);
     // What needs another look: the quiz, answered wrong; then what was not tried, each with a way to it: the practice
-    // with a problem left first, then steps 1 and 2, jumped past. The comparison was seen on the way to the practice.
+    // with a problem left first, then steps 1, 2 and 4, jumped past on the test path.
     assert.deepEqual(await recap.locator('.look-again h3').allTextContents(), ['Try these again', 'Not tried yet']);
     const lists = recap.locator('.look-again ul');
     assert.deepEqual(await lists.nth(0).locator('button').allTextContents(), ['Go to step 3']);
     assert.match(await lists.nth(0).textContent(), /Not quite/);
     assert.deepEqual(await lists.nth(1).locator('button').allTextContents(), ['Go to step 5', 'Go to step 1', 'Go to step 2']);
     assert.match(await lists.nth(1).textContent(), /1 of 2 tried · 1 right first time/);
-    assert.equal(await lists.nth(1).locator('li.more').count(), 0, 'three rows, nothing more to list');
+    assert.match(await lists.nth(1).locator('li.more').textContent(), /and 1 more/);
     // The primary takes the student to what they missed. Explaining it back is there to open, not a button that stays
     // off; the key points stay folded until the student has had a go at recalling them.
     assert.equal(await label(frame), 'Review the 1 I missed');
@@ -285,8 +282,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
     await press(frame); // Try again
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame); // the answer is shown
-    await press(frame); // Continue
-    await press(frame); // on past the comparison
+    await press(frame); // Continue: on the test path, straight to the next check
     // The first problem wrong, then its worked solution; the second skipped.
     await now(frame).locator('.answer').fill('12');
     await press(frame);
@@ -364,7 +360,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     const review = frame.locator('#step-check-0-review');
     assert.ok(await review.isVisible(), 'the review question shows in the whole lesson');
     const title = lesson.blocks.find((b) => b.type === 'quiz').title;
-    assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title} · question 1`);
+    assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title}, question 1`);
     await review.locator('.opt', { hasText: q.options[q.answer] }).click();
     await review.getByRole('button', { name: 'Think so' }).click();
     assert.match(await review.locator('.band').textContent(), /^Correct/);

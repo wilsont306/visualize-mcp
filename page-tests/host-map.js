@@ -1,0 +1,527 @@
+// node --test page-tests/host-map.js
+//
+// The lesson shows its structure: a "Next" line under the open card, a heading that names each step, the steps as a
+// list to jump from (on the opening card and behind the bar's Steps button), a bar of segments on a phone, and a test
+// path that goes from check to check.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at } from './harness.js';
+
+useHost();
+
+// The stand-in host, failing fast when something the test waits for never shows.
+async function openHost(...args) {
+  const host = await open(...args);
+  host.tab.setDefaultTimeout(10000);
+  return host;
+}
+
+// The frame's width, as a chat column or a phone would give it.
+const width = (tab, px) => tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
+const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson } });
+// The Next line under the open card, as shown (null when it is not).
+const nextLine = (frame) =>
+  frame.evaluate(() => (document.getElementById('next').offsetParent === null ? null : document.getElementById('next-text').textContent));
+// A list's rows as the student reads them: the mark, the number, the name and how it went.
+const rows = (frame, list) =>
+  frame.locator(`${list} button`).evaluateAll((all) =>
+    all.map((b) => ({
+      mark: b.querySelector('.mk')?.className.replace(/^mk\s*/, '') ?? null,
+      n: b.querySelector('.n')?.textContent ?? '',
+      name: b.querySelector('.t').textContent,
+      said: b.querySelector('.o')?.textContent ?? '',
+      here: b.getAttribute('aria-current') === 'step',
+    })),
+  );
+// Each chip's state, as its class says ('' for the step you are on).
+const chips = (frame) => frame.locator('.chip').evaluateAll((all) => all.map((c) => c.className.replace(/^chip\s*/, '')));
+const kind = (frame) => now(frame).locator('.kind').evaluate((k) => k.textContent.replace(/\s+/g, ' ').trim());
+// Answers the open question wrong twice: not quite, then the answer shown.
+async function missTwice(frame, q) {
+  const wrong = q.answer === 0 ? 1 : 0;
+  await now(frame).locator('.opt').nth(wrong).click();
+  await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+  assert.equal(await label(frame), 'Try again');
+  await press(frame);
+  await now(frame).locator('.opt').nth(wrong).click();
+  await press(frame);
+  assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+}
+
+test('the open card says what comes next, at every width: the next step and how many more, then the review or the recap', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // The opening card lists the steps itself.
+    assert.equal(await nextLine(frame), null, 'no Next line on the opening card');
+    await press(frame);
+    assert.equal(await nextLine(frame), `Next: ${blocks[1].title ?? 'Watch it run'} · then 4 more`);
+    await shoot(tab, frame, 'map-next');
+    await press(frame);
+    assert.equal(await at(frame), `step-${blocks[1].id}`);
+    for (const px of [390, 560, 720, 1000]) {
+      await width(tab, px);
+      assert.equal(await nextLine(frame), `Next: ${blocks[2].title ?? 'Side by side'} · then 3 more`, `the Next line at ${px}px`);
+    }
+    await width(tab, 760);
+
+    // The last block names the recap, and the review once something there is missed.
+    await frame.locator('.chip').nth(blocks.length).click();
+    assert.equal(await at(frame), `step-${blocks.at(-1).id}`);
+    assert.equal(await nextLine(frame), 'Next: Recap');
+    await now(frame).locator('.answer').fill('3');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'a miss');
+    assert.equal(await nextLine(frame), 'Next: Review what you missed');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a skip on the last block puts the review next, as a miss does', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    assert.ok(blocks.at(-1).problems.length > 1, 'a practice with more than one problem');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await press(frame);
+    // Straight to the last block: nothing missed or skipped on the way.
+    await frame.locator('.chip').nth(blocks.length).click();
+    assert.equal(await at(frame), `step-${blocks.at(-1).id}`);
+    assert.equal(await nextLine(frame), 'Next: Recap');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.match(await kind(frame), /problem 2 of/, 'on to the next problem, in the same card');
+    assert.equal(await nextLine(frame), 'Next: Review what you missed');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('the steps as a list: buttons on the opening card, and a Steps button that shows every step with its mark and how it went', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+
+    // The opening card's list: a button for each step, with what it asks of you; one opens that step.
+    await now(frame).locator('.plan-more summary').click();
+    const plan = await rows(frame, '.step[data-state="now"] .plan');
+    assert.deepEqual(plan.map((r) => r.n), blocks.map((_, k) => String(k + 1)));
+    assert.ok(plan.every((r) => r.mark === null), 'no marks before the lesson starts');
+    assert.equal(plan[quiz].said, 'Check yourself');
+    await now(frame).locator('.plan button').nth(quiz - 1).click();
+    assert.equal(await at(frame), `step-${blocks[quiz - 1].id}`);
+    assert.ok(await frame.locator('#bar').isVisible(), 'the step bar, once started');
+
+    // Some results: the quiz missed, a practice problem right.
+    await press(frame);
+    await missTwice(frame, blocks[quiz].questions[0]);
+    while ((await at(frame)) !== 'step-practice') await press(frame); // on past the comparison, to the practice
+    await now(frame).locator('.answer').fill('15');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
+
+    // The Steps button shows the list in place of the card: every step, its mark as its chip shows it, and the line
+    // the step folds to.
+    const toggle = frame.locator('#map-btn');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(await frame.locator('#step-map').isVisible(), 'the list shows');
+    assert.ok(await now(frame).isHidden(), 'in place of the card');
+    assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', 'focus on the step you are on');
+    const list = await rows(frame, '#step-map');
+    const names = await frame.evaluate((ids) => ids.map((id) => document.querySelector(`#step-${id} .trail-line .t`).textContent), blocks.map((b) => b.id));
+    assert.deepEqual(list.map((r) => r.name), ['Goal', ...names, 'Recap'], 'the goal, each step and the recap');
+    assert.deepEqual(list.map((r) => r.mark), (await chips(frame)).map((c) => c || 'now'), 'each mark as its chip shows it');
+    assert.deepEqual(list.map((r) => r.here), list.map((_, j) => j === blocks.length), 'the step you are on');
+    const line = (id) => frame.locator(`#step-${id} .trail-line .o`).textContent();
+    assert.equal(list[quiz + 1].mark, 'miss');
+    assert.equal(list[quiz + 1].said, await line(blocks[quiz].id), 'how the quiz went, as its line says');
+    assert.equal(list[quiz].said, await line(blocks[quiz - 1].id));
+    assert.equal(list[1].said, 'not started');
+    assert.equal(list.at(-2).said, 'you are here');
+    await shoot(tab, frame, 'map-list');
+
+    // Esc closes it, and so does the same button; a row opens its step.
+    await frame.locator('body').press('Escape');
+    assert.ok(await frame.locator('#step-map').isHidden());
+    assert.ok(await now(frame).isVisible(), 'the card is back');
+    assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'focus back on the button');
+    await toggle.click();
+    await toggle.click();
+    assert.ok(await frame.locator('#step-map').isHidden(), 'the same button closes it');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.click();
+    await frame.locator('#step-map button').nth(2).click();
+    assert.equal(await at(frame), `step-${blocks[1].id}`);
+    assert.ok(await frame.locator('#step-map').isHidden(), 'closed once a step is chosen');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+
+    // Back on the opening card, its list shows the marks too, as the chips do, and how each step went.
+    await frame.locator('.chip').first().click();
+    const again = await rows(frame, '.step[data-state="now"] .plan');
+    assert.deepEqual(again.map((r) => r.mark), (await chips(frame)).slice(1, -1));
+    assert.equal(again[quiz].said, await line(blocks[quiz].id));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('every step has a heading that names it, unless the label above it says the same', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    for (const b of lesson.blocks) delete b.title;
+    lesson.blocks.find((b) => b.type === 'note').text = 'Pick a pivot (here, the last item), move everything smaller than it to its left, and put the pivot just after them.';
+    lesson.blocks.find((b) => b.type === 'compare').title = 'Compare';
+    // More untitled notes. A long first sentence is named by its first part, up to a bracket, a dash, a semicolon or a
+    // comma that joins two clauses, else by its first words and "…". A hyphen is a minus there, not a dash, and code,
+    // brackets and "e.g." are kept whole.
+    const named = [
+      ['Set i to -1 before the loop, then walk j from lo to hi, swapping as you go.', 'Set i to -1 before the loop'],
+      ['Use x - 1 as the new index each time you go round the loop.', 'Use x - 1 as the new index each time you go…'],
+      ['Python counts from 0 and negative indexes like -1 count back from the end.', 'Python counts from 0 and negative indexes like…'],
+      ['Use hi - lo + 1 as the length of the part you are sorting now.', 'Use hi - lo + 1 as the length of the part you…'],
+      ['Call `range(0, 10)` to get the numbers from 0 up to 9, one at a time.', 'Call range(0, 10) to get the numbers from 0 up…'],
+      ['Sorting [3, 1, 2] gives [1, 2, 3] and leaves the first list as it was.', 'Sorting [3, 1, 2] gives [1, 2, 3] and leaves…'],
+      ['Pick a small item, e.g. the first, as the pivot and move the rest around it.', 'Pick a small item, e.g. the first, as the…'],
+      ['In Python, a list keeps its items in the order you put them in.', 'In Python, a list keeps its items in the order…'],
+      ['A Python list, also called an array, keeps its items in the order you put them in.', 'A Python list'],
+      ['Remember: a list keeps its items in the order you put them in.', 'Remember: a list keeps its items in the order…'],
+      ['Pick a pivot—any item will do—and move the smaller items to its left.', 'Pick a pivot'],
+      ['The pivot is — after one pass — in its final place in the list.', 'The pivot is — after one pass — in its final…'],
+    ];
+    lesson.blocks.push(...named.map(([text], i) => ({ type: 'note', id: `named-${i}`, text, sources: [1] })));
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    await press(frame);
+    const shown = [];
+    for (const k of lesson.blocks.keys()) {
+      if (k) await frame.locator('.chip').nth(k + 1).click();
+      shown.push(
+        await now(frame).evaluate((open) => ({ label: open.querySelector('.kind').firstChild.textContent, h2: open.querySelector('h2')?.textContent ?? null })),
+      );
+    }
+    assert.deepEqual(shown, [
+      { label: 'Read', h2: 'Pick a pivot' },
+      { label: 'Watch it run', h2: null },
+      { label: 'Check yourself', h2: 'Quiz' },
+      { label: 'Compare', h2: null },
+      { label: 'Work it out', h2: 'Practice' },
+      ...named.map(([, h2]) => ({ label: 'Read', h2 })),
+    ]);
+    // The Steps list names them the same way.
+    await frame.locator('#map-btn').click();
+    const listed = (await rows(frame, '#step-map')).map((r) => r.name);
+    assert.deepEqual(listed.slice(6, -1), named.map(([, name]) => name));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a review card says which step its question came from', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    const practice = blocks.findIndex((b) => b.type === 'practice');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
+    assert.equal(await kind(frame), `Review · 1 of 3 · from step ${quiz + 1} · ${blocks[quiz].title ?? 'Quiz'}`);
+    await skip();
+    assert.equal(await at(frame), `step-${blocks[practice].id}-0-review`);
+    assert.equal(await kind(frame), `Review · 2 of 3 · from step ${practice + 1} · ${blocks[practice].title ?? 'Practice'}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone the step bar is a thin bar with a segment for every step, and a tap on it opens the list', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    await width(tab, 390);
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // Read and watch, miss the quiz, then on to the comparison.
+    while ((await at(frame)) !== `step-${blocks[quiz].id}`) await press(frame);
+    await missTwice(frame, blocks[quiz].questions[0]);
+    await press(frame);
+    assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
+
+    const bar = await frame.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const segs = document.getElementById('segs');
+      const track = [...segs.querySelectorAll('.seg-step')];
+      const nav = document.getElementById('bar');
+      return {
+        chips: document.getElementById('chips').offsetParent !== null,
+        steps: document.getElementById('map-btn').offsetParent !== null,
+        segs: segs.offsetParent !== null,
+        name: segs.getAttribute('aria-label'),
+        states: track.map((s) => s.className.replace(/^seg-step\s*/, '').replace(/\s*end$/, '')),
+        inside: track.every((s) => box(s).width > 0 && box(s).left >= box(segs).left && box(s).right <= box(segs).right),
+        fits: box(nav).right <= document.documentElement.clientWidth && nav.scrollWidth <= nav.clientWidth,
+      };
+    });
+    assert.deepEqual(
+      { chips: bar.chips, steps: bar.steps, segs: bar.segs, name: bar.name, inside: bar.inside, fits: bar.fits },
+      { chips: false, steps: false, segs: true, name: 'Steps', inside: true, fits: true },
+      'segments in place of the chips, every one in view',
+    );
+    assert.deepEqual(bar.states, ['ok', 'ok', 'ok', 'miss', 'now', 'todo', 'todo'], 'one segment per step, coloured by how it went');
+    await shoot(tab, frame, 'map-phone');
+
+    // A tap opens the list; a row opens its step.
+    await frame.locator('#segs').click();
+    assert.equal(await frame.locator('#segs').getAttribute('aria-expanded'), 'true');
+    assert.equal((await rows(frame, '#step-map')).length, blocks.length + 2);
+    await shoot(tab, frame, 'map-phone-list');
+    await frame.locator('#step-map button').nth(quiz + 1).click();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+    assert.ok(await frame.locator('#step-map').isHidden());
+    assert.equal(await frame.locator('#segs').getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone the bar holds every step, however many: 20 steps from 360 down to 300px, beside the fullscreen button', { timeout: 60000 }, async () => {
+  // python-basics without its code blocks (they would fetch Python from the internet), with two of its problems asked
+  // twice, its 10 questions and problems skipped: 8 steps, 10 review cards, the goal and the recap.
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const blocks0 = ex.lesson.blocks.filter((b) => b.type !== 'code');
+  const lesson = { ...ex.lesson, blocks: blocks0.map((b) => (b.type === 'practice' ? { ...b, problems: [...b.problems, ...b.problems.slice(0, 2)] } : b)) };
+  const args = { research: saved.structuredContent.research, lesson };
+  const taught = await client.callTool({ name: 'teach', arguments: args });
+  assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const blocks = lesson.blocks;
+    const checks = blocks.filter((b) => b.type === 'quiz' || b.type === 'practice');
+    const items = checks.reduce((n, b) => n + (b.questions ?? b.problems).length, 0);
+    assert.equal(blocks.length + 2 + items, 20);
+    await width(tab, 360);
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(taught);
+    await opened(frame);
+    await press(frame);
+    // Every question and problem skipped, and the cards after them: each question and problem comes back on a review
+    // card, before the recap.
+    const openRow = async (row) => {
+      await frame.locator('#segs').click();
+      await row(frame.locator('#step-map button')).click();
+    };
+    for (const b of checks) {
+      if ((await at(frame)) !== `step-${b.id}`) await openRow((all) => all.nth(blocks.indexOf(b) + 1));
+      for (const _ of b.questions ?? b.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    }
+    assert.equal(await at(frame), `step-${blocks.at(-1).id}`, 'on to the last step');
+    await now(frame).getByRole('button', { name: 'Skip the cards' }).click();
+    assert.equal(await at(frame), `step-${checks[0].id}-0-review`);
+
+    // Every segment inside the bar and clear of the › button, and the open one easy to see: on a review card, where it
+    // sits among the others, then on the recap, the dot at the end.
+    const bar = () =>
+      frame.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const segs = box(document.getElementById('segs'));
+        const onward = box(document.getElementById('onward'));
+        const track = [...document.querySelectorAll('#seg-track .seg-step')];
+        const open = box(track.find((s) => s.classList.contains('now')));
+        return {
+          steps: track.length,
+          full: document.getElementById('full-btn').offsetParent !== null,
+          out: track.map(box).filter((s) => !(s.width > 0 && s.left >= segs.left && s.right <= segs.right && s.right <= onward.left)).length,
+          open: open.width >= 4,
+        };
+      });
+    const fits = { steps: 20, full: true, out: 0, open: true };
+    for (const px of [360, 320, 300]) {
+      await width(tab, px);
+      assert.deepEqual(await bar(), fits, `the bar at ${px}px, on a review card`);
+    }
+    await width(tab, 320);
+    await shoot(tab, frame, 'map-phone-20');
+    await openRow((all) => all.last());
+    assert.equal(await at(frame), 'step-recap');
+    assert.deepEqual(await bar(), fits, 'the bar at 320px, on the recap');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// How an element's colour stands out from what is behind it, as WCAG counts contrast: the background colours from the
+// page down to the element, laid one over the other (background images are left out).
+const contrast = (frame, selector) =>
+  frame.evaluate((sel) => {
+    const parse = (s) => {
+      if (!/^(rgba?\(|color\(srgb )/.test(s)) throw new Error(`a colour this test cannot read: ${s}`);
+      const n = s.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number);
+      return s.startsWith('color') ? [n[0], n[1], n[2], n[3] ?? 1] : [n[0] / 255, n[1] / 255, n[2] / 255, n[3] ?? 1];
+    };
+    const over = ([r, g, b, a], under) => [r, g, b].map((v, i) => v * a + under[i] * (1 - a));
+    const lum = (c) => c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const e = document.querySelector(sel);
+    if (!e) throw new Error(`nothing shows ${sel}`);
+    const chain = [];
+    for (let n = e; n; n = n.parentElement) chain.unshift(n);
+    const bg = chain.reduce((under, n) => over(parse(getComputedStyle(n).backgroundColor), under), [1, 1, 1]);
+    const [hi, lo] = [lum(over(parse(getComputedStyle(e).color), bg)), lum(bg)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  }, selector);
+
+test('the Next line, the Steps list and its buttons read clearly in every style, light and dark', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const { args, result } = results.quicksort;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    for (const _ of [1, 2, 3]) await press(frame);
+    // Text needs 4.5:1, a mark 3:1. The Next line shows while the list is shut, the rest while it is open.
+    const next = [
+      ['the Next line', '#next-text', 4.5],
+      ['the next step’s name in it', '#next-text b', 4.5],
+    ];
+    const wide = [
+      ['the open Steps button', '#map-btn', 4.5],
+      ['the number of the step you are on', '#step-map [aria-current="step"] .n', 4.5],
+      ['its arrow', '#step-map [aria-current="step"] .mk', 3],
+      ['its "you are here"', '#step-map [aria-current="step"] .o', 4.5],
+      ['the number of an earlier step', '#step-map li:nth-child(2) .n', 4.5],
+      ['how that step went', '#step-map li:nth-child(2) .o', 4.5],
+    ];
+    const phone = [['the open segments button', '#segs', 3]];
+    const styles = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
+    const low = [];
+    for (const style of styles) {
+      for (const look of ['paper', 'dark']) {
+        await frame.evaluate(([s, l]) => {
+          const pick = document.getElementById('style-pick');
+          pick.value = s;
+          pick.dispatchEvent(new Event('change'));
+          const radio = document.querySelector(`input[name="look"][value="${l}"]`);
+          radio.checked = true;
+          radio.dispatchEvent(new Event('change'));
+        }, [style, look]);
+        const measure = async (parts) => {
+          for (const [what, selector, min] of parts) {
+            const c = await contrast(frame, selector);
+            if (c < min) low.push(`${style}, ${look}: ${what}, ${c.toFixed(2)}:1`);
+          }
+        };
+        for (const [px, toggle, parts] of [[760, '#map-btn', wide], [390, '#segs', phone]]) {
+          await width(tab, px);
+          assert.match(await nextLine(frame), /^Next: /, `the Next line shows at ${px}px`);
+          await measure(next);
+          await frame.locator(toggle).click();
+          await measure(parts);
+          await frame.locator(toggle).click();
+        }
+      }
+    }
+    assert.equal(styles.length, 16);
+    assert.deepEqual(low, []);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('test me: it opens on the first check, Continue goes on to the next check, then the review and the recap', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    // An idea, a check, two more ideas, and a last check: the test path skips the ideas in between.
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    const by = (type) => lesson.blocks.find((b) => b.type === type);
+    lesson.blocks = [by('note'), by('quiz'), by('algorithm'), by('compare'), by('practice')];
+    lesson.blocks.forEach((b, k) => (b.title = `Step ${k + 1} title`));
+    const [idea, check, run, compare, practice] = lesson.blocks;
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    assert.equal(await at(frame), `step-${check.id}`);
+    assert.equal(await nextLine(frame), `Next: ${practice.title} · then 1 more`, 'the Next line follows the test path');
+    await now(frame).locator('.opt').nth(check.questions[0].answer).click();
+    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await press(frame);
+    assert.equal(await at(frame), `step-${practice.id}`, 'Continue skips the teaching');
+
+    // The arrows in the bar still go to the step beside this one; Continue there goes on to the next check.
+    await frame.locator('#prev').click();
+    assert.equal(await at(frame), `step-${compare.id}`);
+    await frame.locator('#prev').click();
+    assert.equal(await at(frame), `step-${run.id}`);
+    assert.equal(await nextLine(frame), `Next: ${practice.title} · then 1 more`);
+    await press(frame);
+    assert.equal(await at(frame), `step-${practice.id}`);
+
+    // After the last check, the misses come back, then the recap.
+    for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), `step-${practice.id}-0-review`);
+    for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), 'step-recap');
+
+    // Show me step 1 is the whole path again, every step in order.
+    await frame.locator('.chip').first().click();
+    await press(frame);
+    assert.equal(await at(frame), `step-${idea.id}`);
+    await press(frame);
+    assert.equal(await at(frame), `step-${check.id}`);
+    assert.equal(await label(frame), 'Continue', 'answered before');
+    await press(frame);
+    assert.equal(await at(frame), `step-${run.id}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('the Done and Goal chips are named by what they show', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await press(frame);
+    const done = frame.locator('.chip').last();
+    assert.equal((await done.textContent()).trim(), 'Done');
+    assert.equal(await done.getAttribute('aria-label'), 'Done: recap, not started');
+    assert.equal(await frame.getByRole('button', { name: /^Done/ }).count(), 1, 'found by the word on it');
+    assert.equal(await frame.locator('.chip').first().getAttribute('aria-label'), 'Goal, done');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});

@@ -57,6 +57,7 @@ const ICONS = {
   onward: '<path d="M6 3.5L10.5 8 6 12.5"/>', // not "right", the tick in a circle that marks a right answer
   sliders: '<path d="M2.5 4.5h11"/><path d="M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.8" class="fill"/><circle cx="10.5" cy="11.5" r="1.8" class="fill"/>',
   ring: '<circle cx="8" cy="8" r="3.6"/>',
+  list: '<path d="M6.2 4h7.3M6.2 8h7.3M6.2 12h7.3"/><circle class="fill" cx="2.9" cy="4" r="1.2"/><circle class="fill" cx="2.9" cy="8" r="1.2"/><circle class="fill" cx="2.9" cy="12" r="1.2"/>',
 };
 const NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls = '') {
@@ -82,10 +83,11 @@ export function shuffle(items, seed) {
   return idx;
 }
 
-// How each kind of step is named: the eyebrow over a cell says what to do.
-const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Pick one', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
+// How each kind of step is named: the eyebrow over a cell says what to do, and the heading under it what the step is.
+const VERB = { note: 'Read', diagram: 'Look', steps: 'Follow along', cycle: 'Follow along', compare: 'Compare', flashcards: 'Recall', quiz: 'Check yourself', practice: 'Work it out', algorithm: 'Watch it run', rig: 'Watch', footage: 'Compare yourself' };
 const CODE_VERB = { predict: 'Predict', run: 'Run it', modify: 'Change it', make: 'Write it' };
-const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Check yourself', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
+// A step without a title is named after its kind; a note after the start of its text.
+const DEFAULT_TITLE = { diagram: 'Diagram', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Quiz', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
 // What a finished step's line says when there was nothing to mark.
 const SEEN = { note: 'read', diagram: 'seen', steps: 'seen', cycle: 'seen', compare: 'read', algorithm: 'watched', rig: 'watched', footage: 'seen' };
 const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where you do something: the eyebrow is in blue ink
@@ -158,6 +160,8 @@ export function start({ font }) {
   let at = -1;
   let reviewAdded = false;
   let started = false; // the step bar and settings appear once the student leaves the opening card
+  let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
+  let listing = false; // the Steps list shows in place of the open card
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -1186,28 +1190,65 @@ export function start({ font }) {
   // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on.
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), `[${id}]`) : `[${id}]`]));
 
-  // What a block's line is called: its title, else its kind's, else the start of its text.
+  // A step's text without its code marks (plain), and the same text with its code and the inside of its brackets
+  // blanked out (prose). A name is only cut in the prose, so "range(0, 10)" or "[3, 1, 2]" stays whole.
+  function readText(text) {
+    let plain = '';
+    let prose = '';
+    let depth = 0;
+    for (const [i, part] of String(text).split(/`([^`\n]+)`/).entries()) {
+      const bare = part.replace(/`/g, '');
+      plain += bare;
+      if (i % 2) prose += 'x'.repeat(bare.length);
+      else {
+        for (const ch of bare) {
+          if ('([{'.includes(ch)) prose += depth++ ? 'x' : ch;
+          else if (')]}'.includes(ch) && depth) prose += --depth ? 'x' : ch;
+          else prose += depth ? 'x'.repeat(ch.length) : ch;
+        }
+      }
+    }
+    return { plain, prose };
+  }
+  // A word a name does not end on: it leaves the name open ("The pivot is", "Move it to").
+  const OPEN_END = /\s(?:a|an|the|to|of|in|on|at|by|for|with|from|into|like|as|and|or|but|is|are|was|be)$/i;
+
+  // What a step is called, in its heading, the step bar and the lists of steps: its title, else its kind's, else the
+  // start of its text. That is its first sentence. Of a long one, it is the part before a bracket, a dash, a semicolon
+  // or a comma that starts a new clause (", then", ", which", ", also called"), else the first words and "…". A hyphen
+  // is a minus there ("-1", "x - 1"), not a dash, and "e.g." does not end a sentence.
   function titleOf(b) {
     if (b.title) return b.title;
     if (DEFAULT_TITLE[b.type]) return DEFAULT_TITLE[b.type];
-    const text = String(b.text ?? b.alt ?? b.type).replace(/`/g, '');
-    const first = text.split(/(?<=[.!?])\s|:\s/)[0].replace(/[.:;,]$/, '');
-    return first.length > 48 ? `${first.slice(0, 46).trimEnd()}…` : first;
+    const { plain, prose } = readText(b.text ?? b.alt ?? b.type);
+    const upTo = (re, end = plain.length) => {
+      const i = prose.slice(0, end).search(re);
+      return plain.slice(0, i < 0 ? end : i);
+    };
+    // A colon ends it only after two words or more ("Key idea: …", not "Remember: …").
+    const first = upTo(/(?<=[.!?])(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)\s|(?<=\s\S+):\s/i).replace(/[.:;,]$/, '');
+    if (first.length <= 48) return first;
+    const part = upTo(/\s\(|;\s|\s[–—]\s|—|,\s(?=(?:and|but|or|so|then|which|while|yet|because|also)\s)/, first.length);
+    if (/\S\s+\S/.test(part) && part.length <= 48 && !prose.slice(0, part.length).includes(', ') && !OPEN_END.test(part)) return part;
+    const at = [prose, plain].map((t) => t.lastIndexOf(' ', 46)).find((i) => i > 24) ?? 46;
+    return `${plain.slice(0, at).replace(/[\s,;:(–—-]+$/, '')}…`;
   }
+  // The same words, whatever the case or punctuation: a heading that says what the eyebrow says is left out.
+  const words = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const sameWords = (a, b) => words(a) === words(b);
+  const plain = (t) => String(t).replace(/`/g, ''); // text with its code marks taken out, for a label
 
   function blockStep(b, k) {
-    const verb = b.type === 'code' ? CODE_VERB[b.task] : !b.title && (b.type === 'quiz' || b.type === 'practice') ? DEFAULT_TITLE[b.type] : VERB[b.type];
+    const verb = b.type === 'code' ? CODE_VERB[b.task] : VERB[b.type];
     const step = makeStep({ kind: 'block', id: b.id, title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
     step.block = b;
     step.build = () => {
       const c = step.c;
       const note = leftOutNote(k);
       if (note) c.body.append(note);
-      // An h2 only for a title the lesson gave, or a kind whose default title names it; quiz and practice say what
-      // they are in the eyebrow.
-      const heading = b.title ?? (b.type === 'quiz' || b.type === 'practice' || b.type === 'code' ? null : DEFAULT_TITLE[b.type] || null);
-      if (heading) {
-        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(heading)));
+      // The heading names the step (its title, or its kind's), unless the eyebrow above it already says the same.
+      if (!sameWords(step.title, verb)) {
+        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(step.title)));
       } else c.step.row.setAttribute('aria-labelledby', `${b.id}-kind`);
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
@@ -1231,8 +1272,8 @@ export function start({ font }) {
   }
 
   // The first card is the result: the goal, its photo, how long it takes and how to stay safe, with one button to the
-  // first step. The list of steps folds away (the step bar shows them once started), and someone who already knows it
-  // can go straight to the questions.
+  // first step. The list of steps folds away, each a button to its step (layoutBar fills it), and someone who already
+  // knows it can go straight to the questions.
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
   const TESTS = new Set(['quiz', 'practice', 'code']);
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
@@ -1248,11 +1289,14 @@ export function start({ font }) {
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
-      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', ariaLabel: 'The steps' }, ...lesson.blocks.map((b) => el('li', {}, el('span', {}, rich(titleOf(b))))))));
+      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
-      test?.addEventListener('click', () => go(firstTest));
+      test?.addEventListener('click', () => {
+        testPath = true;
+        go(firstTest);
+      });
       c.secondary(test);
       c.primary('Show me step 1');
     };
@@ -1318,13 +1362,15 @@ export function start({ font }) {
   // a code exercise to do again, or, for a wrong prediction, why it printed what it did.
   function reviewStep(item) {
     const { key, b, q, i, kind, o } = item;
-    const which = kind === 'quiz' ? ` · question ${i + 1}` : kind === 'practice' ? ` · problem ${i + 1}` : '';
+    const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
     const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = key;
     step.build = () => {
       const c = step.c;
       const reviews = steps.filter((s) => s.kind === 'review');
-      c.extra(`${reviews.indexOf(step) + 1} of ${reviews.length}`);
+      // The step the question came from, to tie the retry back to its idea.
+      const from = blockSteps().findIndex((s) => s.block === b);
+      c.extra(`${reviews.indexOf(step) + 1} of ${reviews.length} · from step ${from + 1} · ${plain(titleOf(b))}`);
       c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
@@ -1607,10 +1653,16 @@ export function start({ font }) {
     if (!paced || steps.indexOf(step) !== at) return;
     onward();
   }
-  // On to the next step. Past the last block, a review card goes in for each one missed, skipped or guessed.
+  // The steps Continue goes through after step k: the rest in order, or on the test path only the checks, then the
+  // reviews and the recap.
+  const pathFrom = (k) => steps.slice(k + 1).filter((s) => s.kind !== 'block' || !testPath || TESTS.has(s.block.type));
+  // On to the next step on the path. Past the last block (or check), a review card goes in for each one missed, skipped
+  // or guessed, before the recap.
   function onward() {
-    if (steps[at] === blockSteps().at(-1)) addReviews();
-    if (at + 1 < steps.length) go(at + 1);
+    if (steps[at]?.kind === 'intro') testPath = false; // Show me step 1: every step, in order
+    if (pathFrom(at)[0]?.kind === 'recap') addReviews();
+    const next = pathFrom(at)[0];
+    if (next) go(steps.indexOf(next));
   }
   // A review card, before the recap, for each one missed, skipped or guessed that has none yet: at the end of the lesson,
   // and again for any missed since. In the whole lesson they show at once.
@@ -1643,7 +1695,10 @@ export function start({ font }) {
       drawLine(s);
       s.c.redraw?.();
     }
-    if (lesson) layoutBar();
+    if (lesson) {
+      layoutBar();
+      showNext(); // a miss or a skip can put the review next
+    }
     steps.find((s) => s.kind === 'recap' && s.built)?.refresh();
   }
 
@@ -1669,6 +1724,7 @@ export function start({ font }) {
     }
     at = k;
     if (k > 0) started = true;
+    if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
     const step = steps[k];
     build(step);
     step.refresh?.();
@@ -1737,33 +1793,39 @@ export function start({ font }) {
     const name = stepName();
     $('count').textContent = step.kind === 'block' ? `Step ${name}${waiting ? ` · ${waiting} to review` : ''}` : step.kind === 'review' ? name.replace(/^r/, 'R') : step.kind === 'intro' ? 'Goal' : 'Done';
     step.c.where(step.kind === 'block' ? name : '');
-    // What comes next (wide): the next step's name, and how many more.
-    const after = steps.slice(at + 1);
-    const nextBlock = after[0];
-    $('next').hidden = !paced || (!nextBlock && step.kind === 'recap');
-    if (!$('next').hidden) {
-      const rest = nextBlock ? after.length - 1 : 0;
-      const title = nextBlock?.title ?? (reviewAdded ? 'Recap' : missedItems().length ? 'Review' : 'Recap');
-      $('next-num').textContent = nextBlock?.kind === 'block' ? String(blockSteps().indexOf(nextBlock) + 1) : '';
-      $('next-text').replaceChildren('Next: ', el('b', {}, title), rest > 0 ? ` · then ${rest} more` : '');
-      if (step === blockSteps().at(-1) && !reviewAdded) $('next-text').replaceChildren('Next: ', el('b', {}, missedItems().length ? 'Review what you missed' : 'Recap'));
-    }
+    showNext();
     layoutBar();
   }
 
+  // What comes next, under the open card: where Continue goes and how many steps follow it. Past the last block (or
+  // check) that is the review, while something is waiting for it, else the recap. The opening card lists every step.
+  function showNext() {
+    const ahead = lesson && at >= 0 ? pathFrom(at) : [];
+    const next = ahead[0];
+    $('next').hidden = !paced || !next || steps[at].kind === 'intro';
+    if ($('next').hidden) return;
+    const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    $('next-num').textContent = next.kind === 'block' ? String(blockSteps().indexOf(next) + 1) : '';
+    $('next-text').replaceChildren('Next: ', el('b', {}, review ? 'Review what you missed' : rich(next.title)), !review && ahead.length > 1 ? ` · then ${ahead.length - 1} more` : '');
+  }
+
   // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
+  // On a phone the chips give way to a bar of segments, one per step, that opens the Steps list.
   const CHIP = { intro: 'flag', review: 'redo' };
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
     if (!lesson) return;
     let current = null;
+    const marks = []; // each step's state as its chip shows it ('now' for the open one), for the segments and the lists
     $('chips').replaceChildren(
       ...steps.map((s, j) => {
         const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
         const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
+        marks[j] = state || 'now';
         const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
         const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
-        chip.setAttribute('aria-label', `${n ? `Step ${n}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? 'Review' : 'Recap'}: ${s.title}${said ? `, ${said}` : ''}`);
+        // The name starts with what the chip shows: its number, the goal's flag or Done.
+        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? `Review: ${s.title}` : 'Done: recap'}${said ? `, ${said}` : ''}`);
         if (j === at) {
           chip.setAttribute('aria-current', 'step');
           current = chip;
@@ -1772,6 +1834,11 @@ export function start({ font }) {
         return el('li', {}, chip);
       }),
     );
+    $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
+    $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
+    $('map-list').replaceChildren(...steps.map((s, j) => stepRow(s, j, marks[j])));
+    // The opening card's list: what each step asks of you, and once the lesson has started, how it went.
+    $('plan')?.replaceChildren(...blockSteps().map((s) => stepRow(s, steps.indexOf(s), started ? marks[steps.indexOf(s)] : null)));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
     // Keep the chip in play in view, scrolling only the bar (not the page around it).
@@ -1781,11 +1848,58 @@ export function start({ font }) {
       if (left < box.scrollLeft || left + current.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left - box.clientWidth / 2 + current.offsetWidth / 2;
     }
   }
+
+  // ---- The Steps list: every step to jump from ---------------------------------------------------------------------
+  // In place of the open card, from the bar's Steps button (the segments on a phone): each step's mark, its number, its
+  // name and how it went. A row opens its step; the same button or Esc closes the list.
+  const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
+  // mark: the step's state, or null on the opening card before the lesson starts, where the row says what you do there.
+  function stepRow(s, j, mark) {
+    const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
+    const said = mark === 'now' ? 'you are here' : mark ? lineOf(s).text : sameWords(s.verb, s.title) ? '' : s.verb;
+    const row = el(
+      'button',
+      { type: 'button', className: 'map-row' },
+      mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
+      el('span', { className: 'n' }, n || (CHIP[s.kind] ? icon(CHIP[s.kind]) : '')),
+      el('span', { className: 'what' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, rich(said)) : null),
+    );
+    const state = mark && MARK[mark][1];
+    row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
+    if (mark === 'now') row.setAttribute('aria-current', 'step');
+    row.addEventListener('click', () => jump(j));
+    return el('li', {}, row);
+  }
+  // Shows or hides the list. Opened, it is drawn afresh and takes the focus; closed with Esc, the focus goes back to
+  // the button that opened it (the Steps button, or the segments on a phone).
+  const toggles = [$('map-btn'), $('segs')];
+  function showList(open, { refocus = false } = {}) {
+    const was = listing;
+    listing = open;
+    $('nb').classList.toggle('listing', open);
+    $('step-map').hidden = !open;
+    for (const b of toggles) b.setAttribute('aria-expanded', String(open));
+    if (open && !was) {
+      $('settings').hidden = true; // one panel under the bar at a time
+      $('settings-btn').setAttribute('aria-expanded', 'false');
+      layoutBar();
+      $('map-list').querySelector('[aria-current="step"]')?.focus();
+    }
+    if (!open && was && refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+  }
+  for (const b of toggles) {
+    b.prepend(icon('list'));
+    b.addEventListener('click', () => showList(!listing));
+  }
+
   // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
   function jump(k) {
     if (k < 0 || k >= steps.length) return;
+    showList(false);
     if (paced) {
-      if (k === at + 1) return onward();
+      // The bar's arrows go to the step beside this one, whatever the path; past the last block, the reviews go in
+      // first, as Continue puts them.
+      if (k === at + 1 && steps[at] === blockSteps().at(-1)) addReviews();
       return go(k);
     }
     at = k;
@@ -1900,6 +2014,14 @@ export function start({ font }) {
   // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !lesson) return;
+    // The Steps list is in place of the card: Esc closes it, and the card's keys wait until then.
+    if (listing) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        showList(false, { refocus: true });
+      }
+      return;
+    }
     const t = e.target;
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
       e.preventDefault();
@@ -1954,6 +2076,8 @@ export function start({ font }) {
     at = -1;
     reviewAdded = false;
     started = false;
+    testPath = false;
+    showList(false);
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';

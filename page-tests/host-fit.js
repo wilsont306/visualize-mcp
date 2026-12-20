@@ -53,7 +53,7 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
     assert.equal(await at(frame), 'step-run');
     const tall = await fitted(frame, seen);
     await press(frame);
-    assert.equal(await at(frame), 'step-vs');
+    assert.equal(await at(frame), 'step-check');
     const short = await fitted(frame, seen);
     assert.ok(short.asked < tall.asked - 200, `after the algorithm (${tall.asked}px) the page asks for less (${short.asked}px)`);
     await until(() => frameHeight(tab), (h) => Math.abs(h - short.asked) <= 1, 'the frame to shrink');
@@ -161,8 +161,8 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
 
     // A step that fits has no line.
     await press(frame);
-    assert.equal(await at(frame), 'step-vs');
-    assert.ok(await room.isHidden(), 'the compare step fits');
+    assert.equal(await at(frame), 'step-check');
+    assert.ok(await room.isHidden(), 'the quiz step fits');
 
     // Larger text makes a step taller: with the cap just under its foot, the line comes with Larger and goes with Normal.
     const bottom = () => frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
@@ -180,7 +180,6 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     await frame.locator('#settings-btn').click();
 
     // A step that grows past the cap gets the line then: the quiz, with the chat's cap just under its foot.
-    await press(frame);
     assert.equal(await at(frame), 'step-check');
     const foot = await bottom();
     setContext({ containerDimensions: { maxHeight: foot + 10 } });
@@ -220,7 +219,7 @@ test('without a cap from the host, the algorithm, 3D and footage steps offer ful
       await press(frame);
       quick.push(await shown());
     }
-    assert.deepEqual(quick, [{ step: 'step-idea', line: false }, { step: 'step-run', line: true }, { step: 'step-vs', line: false }]);
+    assert.deepEqual(quick, [{ step: 'step-idea', line: false }, { step: 'step-run', line: true }, { step: 'step-check', line: false }]);
     await teach(bridge, 'balisong-y2k');
     await until(() => frame.locator('#title').textContent(), (t) => t === results['balisong-y2k'].args.lesson.topic, 'the second lesson');
     const balisong = [];
@@ -289,8 +288,9 @@ test('on a phone the step gets the room: the title gives way after the opening c
     assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
     await shoot(tab, frame, 'fit-phone');
 
-    // Back on the opening card, the title is back.
-    await frame.locator('.chip').first().click();
+    // Back on the opening card, the title is back. On a phone the bar of segments opens the Steps list.
+    await frame.locator('#segs').click();
+    await frame.locator('#step-map button').first().click();
     assert.equal(await at(frame), 'step-goal');
     assert.ok(await frame.locator('#title-block').isVisible());
     assert.deepEqual(seen.errors, []);
@@ -350,28 +350,34 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
 });
 
 test("the step bar's buttons are 44px tall to tap in a bar no taller than before, and focus rings show in full", { timeout: 60000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT }, { width: 390, touch: true });
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT }, { width: 600, touch: true });
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
     await press(frame);
     await press(frame);
-    assert.equal(Math.round((await frame.locator('#bar').boundingBox()).height), 52, 'the bar keeps its height');
-    // Each button answers a tap anywhere in 44px of height, centred on it, and not just past that.
-    const reach = await frame.evaluate(() =>
-      [...document.querySelectorAll('#bar .nav-btn:not([hidden]), #chips .chip')].filter((b) => {
-        const row = document.getElementById('chips').getBoundingClientRect();
-        const r = b.getBoundingClientRect();
-        return !b.classList.contains('chip') || (r.left >= row.left && r.right <= row.right);
-      }).map((b) => {
-        const r = b.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const pad = (44 - r.height) / 2;
-        const hits = (y) => b.contains(document.elementFromPoint(x, y));
-        return { button: b.getAttribute('aria-label'), in: hits(r.top - pad + 0.5) && hits(r.bottom + pad - 0.5), out: hits(r.top - pad - 1.5) || hits(r.bottom + pad + 1.5) };
-      }),
-    );
-    assert.deepEqual(reach.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
+    // Each button in view answers a tap anywhere in 44px of height, centred on it, and not just past that.
+    const reach = () =>
+      frame.evaluate(() =>
+        [...document.querySelectorAll('#bar .nav-btn:not([hidden]), #chips .chip, #segs')].filter((b) => {
+          const row = document.getElementById('chips').getBoundingClientRect();
+          const r = b.getBoundingClientRect();
+          return b.offsetParent !== null && (!b.classList.contains('chip') || (r.left >= row.left && r.right <= row.right));
+        }).map((b) => {
+          const r = b.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const pad = (44 - r.height) / 2;
+          const hits = (y) => b.contains(document.elementFromPoint(x, y));
+          return { button: b.getAttribute('aria-label') ?? b.id, in: hits(r.top - pad + 0.5) && hits(r.bottom + pad - 0.5), out: hits(r.top - pad - 1.5) || hits(r.bottom + pad + 1.5) };
+        }),
+      );
+    const height = async () => Math.round((await frame.locator('#bar').boundingBox()).height);
+
+    // The chips, wider than a phone.
+    assert.equal(await height(), 52, 'the bar keeps its height');
+    const chips = await reach();
+    assert.ok(chips.filter((b) => b.button.startsWith('Step ')).length >= 3, JSON.stringify(chips));
+    assert.deepEqual(chips.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
 
     // A chip's focus ring fits inside the row of chips.
     await frame.locator('#prev').focus();
@@ -386,6 +392,15 @@ test("the step bar's buttons are 44px tall to tap in a bar no taller than before
     });
     assert.ok(ring.chip && ring.visible, JSON.stringify(ring));
     assert.ok(ring.room >= 0, `the ring fits round the chip: ${JSON.stringify(ring)}`);
+
+    // On a phone the bar of segments stands in for the chips: a thinner bar, and the same 44px to tap.
+    await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
+    await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
+    assert.ok((await height()) <= 52, `the bar no taller: ${await height()}px`);
+    const phone = await reach();
+    assert.deepEqual(phone.map((b) => b.button).filter((b) => b.startsWith('Step ')), [], 'no chips on a phone');
+    assert.ok(phone.some((b) => b.button === 'Steps'), JSON.stringify(phone));
+    assert.deepEqual(phone.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap, the segments too');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
