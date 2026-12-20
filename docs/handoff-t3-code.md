@@ -32,31 +32,37 @@ PowerShell 5 doesn't support `&&`: run each command on its own line there.
 | `main` | 0.5.0: the learning pass (pull request #20), described in `docs/HANDOFF.md` under "The learning pass (0.5.0)" |
 | Hosted server | **Live, 0.5.0**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`), deployed from `main` on 20 December 2026 |
 | npm | **0.5.0**, published by the owner on 20 December 2026 from `main` at `49726ba` (0.4.1 was never published; 0.5.0 includes it) |
-| GitHub release | **v0.4.0** is the latest. v0.5.0 is still to make |
+| GitHub release | **v0.5.0**, made by the owner on 20 December 2026, with the bundle `visualize-mcp.mcpb` attached |
 | Website | Live at `https://visualize-mcp.wilstang306.workers.dev`, unchanged in 0.5.0 |
 
 ## First jobs
 
-These need the owner's machine. Ask the owner before each one: releasing is public and hard to undo. 0.5.0 is already
-on npm: for a later version, check `npm whoami` prints `banana306`, the package's only maintainer, then `npm publish`
-from `main`, and `npm view visualize-mcp version` to confirm.
+0.5.0 is out everywhere: `main`, the hosted server, npm and the GitHub release. What is left:
 
-1. **Make the v0.5.0 GitHub release.**
-   1. Build the bundle with `npm run bundle`, which writes `visualize-mcp.mcpb`, about 5.4 MB.
-   2. Create the release:
-
-      ```bash
-      gh release create v0.5.0 visualize-mcp.mcpb --target main --title "0.5.0" --notes-file docs/releases/0.5.0.md
-      ```
-
-   3. v0.4.0's asset was named `visualize-mcp.1.mcpb`. Any name works for Claude Desktop.
-2. **Try the page in real hosts.** Everything so far was tested only in a stand-in host (`page-tests/harness.js`):
+1. **Try the page in real hosts.** Everything so far was tested only in a stand-in host (`page-tests/harness.js`):
    - in claude.ai, add the hosted URL as a custom connector;
    - in Claude Desktop, install the bundle, or use `npx -y visualize-mcp`.
 
    Ask for a lesson, walk it on a computer and on a phone, and write down what works where (a "works in" table in
    `docs/HANDOFF.md`). See "Not verified yet" there.
-3. **Update `docs/HANDOFF.md`'s release state** once the release is made.
+2. **Write down what you find** in `docs/HANDOFF.md`, and fix what gets in a learner's way, the same way as before (see
+   "How the work was done").
+
+## Releasing a later version
+
+Ask the owner first: publishing and releasing are public and hard to undo.
+
+1. Bump the version in `package.json`, `package-lock.json`, `src/learn.js` and `src/page/lesson.js`. Add notes as
+   `docs/releases/<version>.md`, merge, and deploy the hosted server (`npm run deploy:worker`).
+2. Publish to npm from `main`:
+   - check `npm whoami` prints `banana306`, the package's only maintainer;
+   - run `npm publish`;
+   - confirm with `npm view visualize-mcp version`.
+3. Build the bundle with `npm run bundle`, which writes `visualize-mcp.mcpb`. Then make the release, for example:
+
+   ```bash
+   gh release create v0.6.0 visualize-mcp.mcpb --target main --title "0.6.0" --notes-file docs/releases/0.6.0.md
+   ```
 
 ## Checks
 

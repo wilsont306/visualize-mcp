@@ -56,7 +56,7 @@ Gotchas found along the way:
 |---|---|
 | `main` | **0.5.0**: the learning pass (pull request #20, see "The learning pass (0.5.0)" below), on top of 0.4.1's page address that changes with the page |
 | npm | **0.5.0**, published by the owner on 20 December 2026 from `main` at `49726ba` (0.4.1 was never published). 0.4.0 was published by the owner on 20 December 2026 from a clone at `~/proj/visualize-mcp` on their Mac, logged in to npm as `banana306`, the package's only maintainer. 0.3.2 was never published |
-| GitHub release | **v0.4.0** is the latest; **v0.5.0 is still to make** (bundle from `npm run bundle`, notes in `docs/releases/0.5.0.md`). v0.4.0 was made by the owner, with the bundle attached as `visualize-mcp.1.mcpb` (the same 5,355,535-byte file `npm run bundle` built). There is no v0.3.2 release. Cloud sessions are not allowed to create releases, so the owner makes them |
+| GitHub release | **v0.5.0**, made by the owner on 20 December 2026: tag on `main`, notes from `docs/releases/0.5.0.md`, and the bundle attached as `visualize-mcp.mcpb` (5,404,298 bytes, from `npm run bundle`). v0.4.0 was made by the owner, with the bundle attached as `visualize-mcp.1.mcpb` (the same 5,355,535-byte file `npm run bundle` built). There is no v0.3.2 release. Cloud sessions are not allowed to create releases, so the owner makes them |
 | Hosted (Cloudflare) | **Live, 0.5.0** (deployed from `main` on 20 December 2026), at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
 | Website | **Live** at `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`). Redeploy with `npm run deploy:site` from a machine logged in with `npx wrangler login`. Deploys from a cloud session go up as a Worker with the files inside its script, because the session's proxy cannot pass Cloudflare's asset upload; the next `npm run deploy:site` replaces that with the normal static-files Worker |
 
@@ -120,7 +120,7 @@ Not done yet: a dark stage for the 3D rig, photos in the example lessons (Common
 ## Suggested next steps, in order
 
 1. Done: the design options (#7) and the notebook page (#8) are merged.
-2. Done: 0.5.0 is on `main`, the hosted server and npm. Still to do on the owner's computer: make the v0.5.0 GitHub release (`docs/handoff-t3-code.md` has the steps).
+2. Done: 0.5.0 is on `main`, the hosted server, npm and the v0.5.0 GitHub release.
 3. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
 4. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
 5. Ideas borrowed from similar tools (see the research below):
