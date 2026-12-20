@@ -1,0 +1,9 @@
+/* Sage: calm and natural. Sage green, warm beige, gentle round cards. */
+:root { --bg: #EEF1EA; --surface: #FBFBF7; --sunk: #F1F3EC; --ink: #1F2A22; --ink-2: #3D4A40; --ink-3: #56635A; --line: #D9DFD3; --line-strong: #7B877C;
+  --accent: #3F6E4F; --accent-ink: #FFFFFF; --accent-soft: #E2ECE2; --focus: #3F6E4F; --lift: 0 2px 12px rgba(40, 60, 45, 0.08); }
+html body { background: #EEF1EA !important; }
+.cell { border: 1px solid #D9DFD3; border-radius: 18px; }
+#bar { border: 1px solid #D9DFD3; border-radius: 16px; }
+.btn-go { border-radius: 12px !important; }
+.opt { border-radius: 14px; }
+.photo img { border-radius: 14px; }

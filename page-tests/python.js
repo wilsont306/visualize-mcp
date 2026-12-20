@@ -102,16 +102,34 @@ test('Python starts loading when the lesson opens, and a guess can be typed mean
   await page.waitForFunction(() => !document.querySelector('#step-predict-list .status').textContent, null, { timeout: 90000 });
 });
 
+test('a line number opens its note (after the guess), and the same program shows in other languages', { timeout: 60000 }, async () => {
+  const card = () => now().locator('.line-card');
+  const lines = () => now().locator('.lang-panel:not([hidden]) .code-gutter .ln');
+  assert.equal(await lines().count(), 3, 'a number for each line');
+  await lines().nth(1).click();
+  assert.match(await card().textContent(), /Python line 2\s*fruits\.append\('pear'\).*Its note opens after your guess/s);
+  await now().getByRole('tab', { name: 'JavaScript' }).click();
+  assert.match(await now().locator('.lang-panel:not([hidden]) .code-alt').textContent(), /fruits\.push\('pear'\)/);
+  assert.ok(await card().isHidden(), 'a new tab closes the card');
+  await lines().nth(2).click();
+  assert.match(await card().textContent(), /JavaScript line 3.*Not like Python: There are no negative indexes.*Does the job of Python line 3/s);
+  await now().getByRole('tab', { name: 'Python' }).click();
+  assert.ok(await now().locator('.code-edit').isVisible(), 'back to the Python');
+});
+
 test('a prediction is marked against what the code really prints, then the code opens up to change', { timeout: 120000 }, async () => {
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), '', 'read before you change');
   await now().locator('.code-guess').fill('4  pear');
   assert.equal(await primary().getAttribute('aria-disabled'), null);
   await page.keyboard.press('Enter'); // Enter in the guess runs it
   await band().waitFor({ timeout: 90000 });
-  assert.match(await band().textContent(), /^Right/);
+  assert.match(await band().textContent(), /^Correct/);
   assert.match(await band().textContent(), /4 pear/);
   assert.equal(await label(), 'Continue');
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
+  // The notes open once the guess is in.
+  await now().locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(1).click();
+  assert.match(await now().locator('.line-card').textContent(), /adds one item to the end of the list/);
   await now().locator('.code-edit').fill("print(['fig'] * 2)");
   await now().getByRole('button', { name: 'Edit and run' }).click();
   await settled();
@@ -124,7 +142,7 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   await primary().click();
   await band().waitFor();
   const text = await band().textContent();
-  assert.match(text, /^Not yet/);
+  assert.match(text, /^Not quite/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
   assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said/);
@@ -136,7 +154,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Not yet.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
+  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
@@ -146,7 +164,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /^Right/);
+  assert.match(await band().textContent(), /^Correct/);
   assert.equal(await label(), 'Continue');
 });
 
@@ -163,6 +181,22 @@ test('a loop that never ends is stopped after 5 seconds without freezing the pag
   await settled();
   assert.equal(await out().textContent(), 'Traceback (most recent call last):\n  File "<exec>", line 2, in <module>\nIndexError: list index out of range');
   assert.doesNotMatch(await out().textContent(), /_pyodide|\/lib\/python/, 'no Pyodide frames in the traceback');
+  // The error in plain words, with its line marked.
+  assert.match(await now().locator('.err-card').textContent(), /What went wrong on line 2.*past the end of the list/s);
+  assert.equal(await now().locator('.code-gutter .ln.err').textContent(), '2');
+});
+
+test('a quiz hint rules out one more wrong option, with why, before the answer is shown', { timeout: 60000 }, async () => {
+  await reach('check');
+  const q = now();
+  await q.locator('.opt').nth(0).click(); // 4: not quite
+  await q.getByRole('button', { name: 'Think so' }).click();
+  assert.match(await band().textContent(), /^Not quite/);
+  await q.getByRole('button', { name: 'Need a hint?' }).click();
+  assert.equal(await q.locator('.opt.out').count(), 1, 'one more wrong option ruled out');
+  assert.match(await band().textContent(), /^Hint\s*It isn't [A-D] either:/);
+  assert.equal(await q.locator('.opt.out input').isDisabled(), true);
+  assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
 });
 
 test('nothing went wrong on the page', () => {

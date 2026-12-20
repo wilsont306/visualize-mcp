@@ -1,0 +1,9 @@
+/* Glass: frosted cards floating over a soft lilac-to-peach wash. */
+:root { --surface: rgba(255, 255, 255, 0.66); --sunk: rgba(255, 255, 255, 0.5); --ink: #1C1B33; --ink-2: #3A3858; --ink-3: #565473; --line: rgba(80, 80, 160, 0.18); --line-strong: #6E6C99;
+  --accent: #4B4BD8; --accent-ink: #FFFFFF; --accent-soft: rgba(75, 75, 216, 0.12); --lift: 0 10px 34px rgba(60, 60, 130, 0.16); }
+html body { background: linear-gradient(135deg, #C9D6FF 0%, #E4E1FF 45%, #FFE1EC 100%) fixed !important; }
+.cell, #bar, .settings { background: rgba(255, 255, 255, 0.62); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 24px; }
+.btn-go { border-radius: 999px !important; }
+.opt { background: rgba(255, 255, 255, 0.72); border-radius: 16px; }
+.ask, .seg, .btn-sure { border-radius: 999px; }
+.photo img { border-radius: 18px; }

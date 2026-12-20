@@ -1,0 +1,12 @@
+/* Retro: a 1990s desktop. Teal screen, grey bevelled windows with blue title bars, square buttons. */
+:root { --bg: #008080; --surface: #C0C0C0; --sunk: #FFFFFF; --ink: #000000; --ink-2: #000000; --ink-3: #1F1F1F; --line: #808080; --line-strong: #000000;
+  --accent: #000080; --accent-ink: #FFFFFF; --accent-soft: #D6D6EE; --focus: #000080; --right: #006400; --right-soft: #D8F0D8; --wrong: #A00000; --wrong-soft: #F4D6D6;
+  --notyet: #6B4A00; --notyet-soft: #F3E6C0; --lift: none; --font-ui: Tahoma, Verdana, "DejaVu Sans", sans-serif; }
+html body { background: #008080 !important; }
+h1 { color: #FFFFFF; }
+.cell, #bar { border: 2px solid; border-color: #FFFFFF #000000 #000000 #FFFFFF; border-radius: 0; box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #DFDFDF; }
+.cell-h { background: linear-gradient(90deg, #000080, #1084D0); margin: -12px calc(-1 * var(--px)) 10px; padding: 4px var(--px); }
+.cell-h .kind, .cell-h .kind .sub { color: #FFFFFF; }
+.btn-go, .btn-sure, .ask, .opt, .chip { border-radius: 0 !important; border: 2px solid !important; border-color: #FFFFFF #000000 #000000 #FFFFFF !important; box-shadow: inset -1px -1px 0 #808080; }
+.btn-go { background: #C0C0C0 !important; color: #000000 !important; }
+.opt { background: #FFFFFF; }

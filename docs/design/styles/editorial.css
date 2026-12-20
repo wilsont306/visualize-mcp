@@ -1,0 +1,11 @@
+/* Editorial: like a good magazine. Serif type, white space, thin black rules, one red accent. */
+:root { --bg: #FFFFFF; --surface: #FFFFFF; --sunk: #F6F4F0; --ink: #111111; --ink-2: #333333; --ink-3: #555555; --line: #DDDDDD; --line-strong: #111111;
+  --accent: #C81E1E; --accent-ink: #FFFFFF; --accent-soft: #FBE9E8; --lift: none; --font-ui: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif; }
+html body { background: #FFFFFF !important; }
+.cell { border: 0; border-top: 3px solid #111; border-radius: 0; }
+#bar { border: 0; border-bottom: 1px solid #111; border-radius: 0; box-shadow: none; background: #FFFFFF; }
+.kind { letter-spacing: 0.18em; color: #C81E1E; }
+h1 { font-size: 34px; letter-spacing: -0.01em; }
+.btn-go { border-radius: 0 !important; text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+.opt { border-radius: 0; border-width: 0 0 1px; }
+.ask, .btn-sure, .chip { border-radius: 0; }

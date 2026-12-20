@@ -1,0 +1,13 @@
+/* Comic: bright and bouncy, for younger learners. Sky blue page, white cards with thick round outlines, yellow buttons. */
+:root { --bg: #3DA5FF; --surface: #FFFFFF; --sunk: #F1F8FF; --ink: #1A1A2E; --ink-2: #2B2B44; --ink-3: #45455E; --line: #1A1A2E; --line-strong: #1A1A2E;
+  --accent: #FFD400; --accent-ink: #1A1A2E; --accent-soft: #FFF4B3; --focus: #1A1A2E; --lift: 0 6px 0 #1A1A2E; --t-body: 19px; }
+html body { background: #3DA5FF !important; }
+h1 { color: #FFFFFF; text-shadow: 2px 2px 0 #1A1A2E; font-weight: 900; }
+.cell { border: 4px solid #1A1A2E; border-radius: 26px; }
+#bar { border: 4px solid #1A1A2E; border-radius: 22px; }
+.btn-go { border: 3px solid #1A1A2E !important; border-radius: 999px !important; font-weight: 900; }
+.opt { border: 3px solid #1A1A2E; border-radius: 18px; font-weight: 700; }
+.btn-sure, .ask { border: 3px solid #1A1A2E; border-radius: 999px; }
+.chip { border: 3px solid #1A1A2E; color: #1A1A2E; }
+.photo img { border: 4px solid #1A1A2E; border-radius: 18px; }
+.kind.try { color: var(--ink-2); }

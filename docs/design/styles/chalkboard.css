@@ -1,0 +1,7 @@
+/* Chalkboard: a classroom board. Deep green, chalk-white type, soft chalk outlines. */
+:root { color-scheme: dark; --bg: #1E3B2F; --surface: #24473A; --sunk: #1B3529; --ink: #F2F2EA; --ink-2: #DADDD0; --ink-3: #BCC2B2; --line: #4D6B5D; --line-strong: #C9CFBF;
+  --accent: #F2F2EA; --accent-ink: #1E3B2F; --accent-soft: #2F5546; --focus: #FFE08A; --right: #A6F0A0; --right-soft: #2B4E35; --wrong: #FFB4A2; --wrong-soft: #4F332E;
+  --notyet: #FFE08A; --notyet-soft: #4A4630; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; }
+html body { background: #1E3B2F !important; box-shadow: inset 0 0 0 10px #6B4A2B; }
+.cell, #bar { border: 2px solid rgba(242, 242, 234, 0.55); border-radius: 6px; }
+.btn-go { border-radius: 6px !important; }

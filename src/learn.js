@@ -30,7 +30,9 @@ const ID = /^r-[0-9a-f]{8,32}$/;
 // What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
 // Wikimedia Commons, which the page only loads as images.
 const DOMAINS = [...new Set([...TRACKER.domains, ...PYTHON.domains])];
-const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains])];
+// Claude's own font (Anthropic Sans), which the host offers to views from assets.claude.ai.
+const HOST_FONTS = ['https://assets.claude.ai'];
+const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS])];
 
 // Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
@@ -129,7 +131,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
       ...photos.notes,
       `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions, answers and footage comparisons come back to you in the chat as text followed by a JSON snapshot.`,
-      'The page opens on the goal and its photo with the list of steps, then shows one step at a time, then asks again what the student missed or skipped, then a recap where they explain it back.',
+      'The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.',
       "Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
@@ -152,7 +154,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal: "goal" (one sentence: what they will be able to do), its photo ("image") and the list of steps. Then it shows one block at a time.
+The page opens on the goal: "goal" (one sentence: what they will be able to do) and its photo ("image"), with "Show me step 1" and "I can already: test me" (which goes to the first question). Then it shows one block at a time. When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why, and see the question's "because" beside it). Give choice and predict questions a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
 
 Write for someone who wants to learn this now. Short, direct sentences, like a coach standing next to them. Start each step with a verb, one action per step. No filler: no "let's", no "in this lesson", no "grab your…", no recap of what was just said. A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}.
 
@@ -165,7 +167,7 @@ Blocks, shown in order (1 to ${LIMITS.blocks}). Written blocks (note, steps, cyc
 - rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. Use it to show a physical move, e.g. a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
-- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. No input().
+- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. No input(). Add notes on the lines that trip people up ({line, text}): the student taps a line number to read one (a predict block's open after the guess, and must not give away what it prints). When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to 3 other languages, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes). They are shown in tabs, not run.
 - cycle, compare, flashcards.
 - quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
@@ -177,7 +179,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store.
   function buildServer() {
-    const server = new McpServer({ name: 'learn-mcp', version: '0.3.2' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.4.0' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
@@ -241,7 +243,8 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
             uri: UI_URI,
             mimeType: RESOURCE_MIME_TYPE,
             text: await lessonPage(),
-            _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} } } },
+            // No border: the page is transparent by default, so it sits in the chat like the chat's own content.
+            _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} }, prefersBorder: false } },
           },
         ],
       }),

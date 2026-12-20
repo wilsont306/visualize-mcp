@@ -88,7 +88,7 @@ function cspHeader() {
 
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host.
-async function openHost(capabilities) {
+async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }) {
   const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, reducedMotion: 'reduce' });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
@@ -102,7 +102,12 @@ async function openHost(capabilities) {
 
   const transport = { async start() {}, async send(m) { await tab.evaluate((msg) => window.__send(msg), m); }, async close() {} };
   await tab.exposeBinding('__toNode', (_src, json) => transport.onmessage?.(JSON.parse(json)));
-  const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'] } });
+  const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext });
+  seen.modes = [];
+  bridge.onrequestdisplaymode = async ({ mode }) => {
+    seen.modes.push(mode);
+    return { mode };
+  };
   bridge.onupdatemodelcontext = async (p) => {
     seen.context.push(p.content.map((c) => c.text).join(''));
     return {};
@@ -165,11 +170,14 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await frame.locator('#count').textContent(), 'Goal');
     assert.equal(await now(frame).locator('[data-primary]').count(), 1, 'one primary in the open cell');
 
-    // It opens on the goal and the list of steps.
+    // It opens on the goal, with the steps folded under it and no step bar yet; a second button goes to the questions.
     assert.equal(await now(frame).locator('.goal-text').textContent(), result.structuredContent.lesson.goal);
     assert.equal(await now(frame).locator('.plan li').count(), n);
-    assert.equal(await label(frame), 'Start');
+    assert.equal(await label(frame), 'Show me step 1');
+    assert.ok(await frame.locator('#bar').isHidden(), 'no step bar on the opening card');
+    assert.equal(await now(frame).getByRole('button', { name: 'I can already: test me' }).count(), 1);
     await press(frame);
+    assert.ok(await frame.locator('#bar').isVisible(), 'the step bar once started');
     assert.equal(await at(frame), `step-${blocks[0].id}`);
     assert.equal(await frame.locator('#count').textContent(), `Step 1 of ${n}`);
 
@@ -185,14 +193,10 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await frame.locator('body').press('Enter');
     assert.equal(await at(frame), `step-${blocks[2].id}`, 'Enter pressed Continue');
 
-    // A finished line opens again in place, with what was in it.
-    const first = frame.locator(`#step-${blocks[0].id}`);
-    await frame.locator('#fold-line').click(); // narrow: older lines are folded under the title
-    await first.locator('.trail-line').click();
-    assert.equal(await first.locator('.trail-line').getAttribute('aria-expanded'), 'true');
-    assert.ok(await first.locator('.cell').isVisible(), 'the reopened cell shows');
-    await first.locator('.trail-line').click();
-    await frame.locator('#fold-line').click();
+    // One step shows at a time (Claude clips a view that keeps growing): the steps done are out of sight, and the
+    // step bar marks them done.
+    assert.ok(await frame.locator(`#step-${blocks[0].id}`).isHidden(), 'only the open step shows');
+    assert.match(await frame.locator('.chip').nth(1).getAttribute('aria-label'), /, done$/);
 
     // The quiz: Check waits for a pick, then the answer reaches the model's context.
     await press(frame);
@@ -200,12 +204,16 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'no Check before a guess');
     assert.equal(await now(frame).locator('.why-off').textContent(), 'Make a prediction first');
     const q = blocks.find((b) => b.type === 'quiz').questions[0];
+    // The first check says how sure: Guess, Think so (Enter) or Sure.
+    assert.deepEqual(await now(frame).locator('.btn-sure').allTextContents(), ['Not sure', 'Think so↵', 'Sure']);
     await now(frame).locator('.opt').nth(q.answer).click();
     assert.equal(await primary(frame).getAttribute('aria-disabled'), null);
     await press(frame);
     const told = await until(() => seen.context, (c) => c.some((t) => /"type":"quiz"/.test(t)), 'the quiz context update');
     assert.match(told.at(-1), /"right":true/);
-    assert.match(await now(frame).locator('.band').textContent(), /^Right/);
+    assert.match(told.at(-1), /"sure":"think"/);
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
+    assert.equal(await now(frame).locator('.opt.good .key').textContent(), '✓', 'a tick on the right answer');
     assert.equal(await label(frame), 'Continue');
 
     // Practice: 15 comparisons for the sorted input, then the second problem in words.
@@ -213,12 +221,12 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     const practice = blocks.find((b) => b.type === 'practice');
     await now(frame).locator('.answer').fill('15');
     await press(frame);
-    await until(() => now(frame).locator('.band').textContent(), (t) => /^Right/.test(t), 'practice marked right');
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
     assert.equal(await label(frame), 'Next problem');
     await press(frame);
     await now(frame).locator('.answer').fill(practice.problems[1].accept[0]);
     await press(frame);
-    await until(() => now(frame).locator('.band').textContent(), (t) => /^Right/.test(t), 'the second problem marked right');
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
     // Ask opens the tutor box in this cell; it posts to the chat with where the student is.
     await now(frame).locator('.ask').click();
@@ -328,15 +336,20 @@ test('a missed question and skipped problems come back one per cell, then the re
     await bridge.sendToolResult(result);
     await opened(frame);
 
-    // Get the quiz wrong twice: "Not yet" in amber with the reason, Try again, then the answer.
+    // Get the quiz wrong twice: "Not quite" with a cross and the reason, a hint, Try again, then the answer.
     while ((await at(frame)) !== 'step-check') await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /^Not yet/);
+    assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+    assert.equal(await now(frame).locator('.opt.pick .key').textContent(), '✗', 'a cross on the wrong pick');
     assert.match(await now(frame).locator('.band').textContent(), /again at the end/);
     assert.equal(await label(frame), 'Try again');
-    assert.ok(await now(frame).getByRole('button', { name: 'Show answer' }).isVisible());
     assert.equal(await now(frame).locator('.opt.pick').count(), 1, 'the wrong pick is marked');
+    // One button beside Try again: the hint first, then Show answer.
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
+    assert.match(await now(frame).locator('.band').textContent(), new RegExp(`^Hint\\s*${q.hint}`));
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show answer']);
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
@@ -364,7 +377,9 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    assert.match(text, /\D0\s*right first time/);
+    // ✓ / ✗ / ? counts: the quiz was not quite right, and was fixed in the review.
+    assert.match(text, /\D0\s*correct/);
+    assert.match(text, /\D1\s*not quite/);
     assert.match(text, /\D1\s*fixed in review/);
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'nothing to send before writing');
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
@@ -387,7 +402,8 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    // A chip for the goal, each step and the recap; the paper look by default.
+    await press(frame); // past the opening card, where the step bar shows
+    // A chip for the goal, each step and the recap; following the chat by default.
     assert.equal(await frame.locator('.chip').count(), blocks.length + 2);
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.theme), 'light');
 
@@ -422,12 +438,132 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
 
     // Style, paper, text size and font: Bold on yellow by default, and each change shows at once.
     const look = () => frame.evaluate(() => { const d = document.documentElement.dataset; return [d.style, d.paper, d.text, d.font]; });
-    assert.deepEqual(await look(), ['bold', 'yellow', 'normal', 'plain']);
+    // In the chat, Claude's own look; the chosen style (Playful by default) is for fullscreen.
+    assert.deepEqual(await look(), ['native', 'chat', 'normal', 'plain']);
+    assert.equal(await frame.locator('#style-pick').inputValue(), 'playful');
     const body = () => frame.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.step[data-state="now"] .cell')).fontSize));
     const before = await body();
-    for (const choice of ['Clean', 'Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
-    assert.deepEqual(await look(), ['clean', 'blue', 'larger', 'book']);
+    await frame.locator('#style-pick').selectOption('clean');
+    for (const choice of ['Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
+    assert.deepEqual(await look(), ['native', 'blue', 'larger', 'book'], 'inline keeps Claude\'s look; the rest change at once');
+    assert.equal(await frame.locator('#style-pick').inputValue(), 'clean');
     assert.ok(await body() > before * 1.2, 'Larger text is larger');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test("in the chat: the page shows the chat through, takes the chat's colours and font, and offers fullscreen", { timeout: 60000 }, async () => {
+  const styles = { variables: { '--color-background-primary': 'rgb(1, 2, 3)', '--color-text-primary': 'rgb(4, 5, 6)', '--font-sans': 'Georgia, serif' } };
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { theme: 'light', styles, displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const { args, result } = results.quicksort;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    const look = () =>
+      frame.evaluate(() => {
+        const cell = getComputedStyle(document.querySelector('.step[data-state="now"] .cell'));
+        return { body: getComputedStyle(document.body).backgroundColor, card: cell.backgroundColor, ink: cell.color, font: cell.fontFamily, colors: document.documentElement.dataset.hostColors };
+      });
+    // Inline, the page paints nothing behind the cards and wears the chat's own look: its colours and font (which
+    // arrive with the host's context, a moment after the lesson may have opened).
+    await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', "the chat's colours");
+    assert.deepEqual(await look(), { body: 'rgba(0, 0, 0, 0)', card: 'rgb(1, 2, 3)', ink: 'rgb(4, 5, 6)', font: 'Georgia, serif', colors: 'on' });
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
+    await press(frame);
+    await frame.locator('#settings-btn').click();
+    // A mode the chat is not in paints a page of its own, in the page's own colours.
+    await frame.locator('label.seg', { hasText: 'Dark' }).click();
+    const dark = await look();
+    assert.notEqual(dark.body, 'rgba(0, 0, 0, 0)');
+    assert.equal(dark.colors, 'off');
+    await frame.locator('label.seg', { hasText: 'Match the chat' }).click();
+    // Fullscreen is offered and asked for on a click; the button then takes the student back.
+    const full = frame.locator('#full-btn');
+    assert.ok(await full.isVisible(), 'the fullscreen button shows where the host offers fullscreen');
+    await full.click();
+    await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
+    assert.equal(seen.modes[0], 'fullscreen');
+    assert.equal(await full.getAttribute('aria-label'), 'Back to the chat');
+    // Fullscreen shows the chosen style; back in the chat, Claude's look again.
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'playful');
+    await full.click();
+    await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
+    assert.equal(seen.modes[1], 'inline');
+    assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('how sure: a confident mistake is a surprise, a lucky guess comes back in the review, and the recap counts right when sure', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    const q = blocks[quiz].questions[0];
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    const sure = (which) => now(frame).getByRole('button', { name: which, exact: true }).click();
+    const toRecap = async () => {
+      await frame.locator('.chip').last().click();
+      for (let k = 0; k < 5 && (await at(frame)) !== 'step-recap'; k++) {
+        if (await now(frame).locator('.btn-sure').first().isVisible()) {
+          await now(frame).locator('.opt').nth(q.answer).click();
+          await sure('Sure');
+        }
+        await now(frame).getByRole('button', { name: /Continue|Skip/ }).first().click();
+      }
+    };
+
+    // Sure, and wrong: a surprise, with why that answer is wrong, then one more try.
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+    const wrong = q.answer === 0 ? 1 : 0;
+    await now(frame).locator('.opt').nth(wrong).click();
+    await sure('Sure');
+    const surprise = await now(frame).locator('.band').textContent();
+    assert.match(surprise, /^Not quite, and you were sure/);
+    assert.ok(surprise.includes(q.why[wrong]), 'it names the misconception');
+    await until(() => seen.context, (c) => c.some((t) => /"sure":"sure"/.test(t) && /"right":false/.test(t)), 'the confident miss in the context');
+    await press(frame); // Try again
+    await now(frame).locator('.opt').nth(q.answer).click();
+    assert.equal(await label(frame), 'Check', 'the second try is a plain Check');
+    await press(frame);
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
+    await toRecap();
+    assert.match(await now(frame).textContent(), /0\/1\s*right when sure/);
+    await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
+
+    // Start over; a right guess says so and comes back in the review.
+    await now(frame).getByRole('button', { name: 'Start over' }).click();
+    await opened(frame);
+    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).locator('.opt').nth(q.answer).click();
+    await sure('Not sure');
+    // Correct but not sure: a question mark, and a reason to write before moving on; then the lesson's reason beside it.
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct, but you weren’t sure/);
+    assert.equal(await now(frame).locator('.opt.unsure .key').textContent(), '?');
+    assert.equal(await label(frame), 'Explain');
+    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'a reason first');
+    await now(frame).locator('.band .explain').fill('A sorted array makes the pivot the largest item every time.');
+    await press(frame);
+    const reason = await now(frame).locator('.band').textContent();
+    assert.match(reason, /^Your reason\s*A sorted array makes the pivot/);
+    assert.ok(reason.includes(q.because), "the lesson's reason beside it");
+    assert.match(reason, /comes back at the end/);
+    await until(() => seen.context, (c) => c.some((t) => /"explained":"A sorted array/.test(t)), 'the reason in the context');
+    await press(frame); // Continue
+    await now(frame).getByRole('button', { name: /Skip/ }).first().click();
+    await frame.locator('.chip').last().click();
+    const review = frame.locator('.step[data-state="now"]');
+    for (let k = 0; k < 3 && !(await at(frame)).endsWith('-review'); k++) await frame.locator('#prev').click();
+    assert.match(await review.locator('.was').textContent(), /You guessed this one right before/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -54,15 +54,19 @@ const shape = z.discriminatedUnion('kind', [
 ]);
 
 const why = z.array(z.string().nullable()).describe('One per option: why that option is wrong (the misconception behind it), and null for the right one');
+const qhint = z.string().optional().describe('A nudge shown when the student asks for a hint after a miss, without giving the answer away. Without one, a question with four or more options rules out one more wrong option');
+const because = z.string().optional().describe('Why the right option is right, in a sentence. A student who picks it but was not sure explains why first, then sees this beside their reason');
 
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why }),
+  z.strictObject({ kind: z.literal('choice'), q: z.string(), options: z.array(z.string()), answer: z.number().int().describe('Index of the right option'), why, because, hint: qhint }),
   z.strictObject({
     kind: z.literal('predict'),
     q: z.string().describe('A change or situation; the student predicts what happens'),
     options: z.array(z.string()),
     answer: z.number().int().describe('Index of the right option'),
     why,
+    because,
+    hint: qhint,
     reveal: z.strictObject({ diagram: z.string(), highlight }).optional().describe('A diagram shown once they have answered'),
   }),
   z.strictObject({ kind: z.literal('order'), q: z.string(), items: z.array(z.string()).describe('Written in the right order; the page shuffles them') }),
@@ -177,6 +181,21 @@ const block = z.discriminatedUnion('type', [
     code: z.string().describe('The code shown (for make, a starting point; may be empty). Up to 60 lines; no input()'),
     solution: z.string().optional().describe('modify and make only: code that does what the prompt asks. The page runs it and marks the attempt against its output, so you never write the expected output yourself'),
     hint: z.string().optional(),
+    notes: z
+      .array(z.strictObject({ line: z.number().int(), text: z.string() }))
+      .optional()
+      .describe('Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open only after the guess, but still never give away what it prints. At most 8, 200 characters each'),
+    also: z
+      .array(
+        z.strictObject({
+          language: z.string().describe('The language, e.g. JavaScript, Java or C'),
+          code: z.string().describe('The same program in that language, line for line where it can be'),
+          match: z.array(z.strictObject({ python: z.number().int(), line: z.number().int() })).optional().describe('Lines that do the same job: a Python line and the line here'),
+          differs: z.array(z.strictObject({ line: z.number().int(), text: z.string() })).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "7 / 2 is 3 here (whole numbers); in Python it is 3.5"}'),
+        }),
+      )
+      .optional()
+      .describe('The same program in up to 3 other languages, in tabs beside the Python to compare. They are shown, not run'),
     sources,
   }),
 ]);

@@ -38,6 +38,9 @@ export const LIMITS = {
   checkpoints: 8,
   code: 3000, // characters in a code block's code or solution
   codeLines: 60,
+  notes: 8, // line notes on a code block, and lines that differ in another language
+  also: 3, // other languages beside a code block
+  language: 20, // a language's name
 };
 
 // A photo comes from Wikimedia Commons, by its exact file name or by words to search with (src/media/commons.js).
@@ -213,10 +216,14 @@ export function checkLesson(lesson, { brief } = {}) {
   const question = (where, q) => {
     if (!isTable(q)) return bad(where, 'must be an object');
     if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
-    const fields = { choice: ['options', 'answer', 'why'], predict: ['options', 'answer', 'why', 'reveal'], order: ['items'], label: ['diagram', 'targets'] };
+    const fields = { choice: ['options', 'answer', 'why', 'because', 'hint'], predict: ['options', 'answer', 'why', 'because', 'hint', 'reveal'], order: ['items'], label: ['diagram', 'targets'] };
     table(where, q, ['kind', 'q', ...fields[q.kind]]);
     text(`${where}.q`, q.q, LIMITS.line);
-    if (q.kind === 'choice' || q.kind === 'predict') options(where, q);
+    if (q.kind === 'choice' || q.kind === 'predict') {
+      options(where, q);
+      text(`${where}.because`, q.because, LIMITS.line, { optional: true });
+      text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+    }
     if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
     if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
       q.items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
@@ -246,7 +253,7 @@ export function checkLesson(lesson, { brief } = {}) {
     algorithm: ['title', 'algorithm', 'input'],
     rig: ['title', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
-    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint'],
+    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'notes', 'also'],
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
   const refIds = new Set((brief?.references ?? []).map((r) => r.id));
@@ -475,6 +482,53 @@ export function checkLesson(lesson, { brief } = {}) {
         else program(`${at}.solution`, b.solution);
         if (typeof b.solution === 'string' && typeof b.code === 'string' && b.solution.trim() === b.code.trim()) bad(`${at}.solution`, 'is the same as the starting code: there is nothing to change');
       } else if (task && b.solution !== undefined) bad(`${at}.solution`, `is only for modify and make: a ${task} block is marked against what its own code prints`);
+      // A line number that names a line of the given code.
+      const linesOf = (v) => (typeof v === 'string' ? v.split('\n').length : 0);
+      const lineIn = (where, n, code) => {
+        if (!(Number.isInteger(n) && n >= 1 && n <= linesOf(code))) bad(where, `must be a line of the code, 1 to ${linesOf(code)}`);
+      };
+      if (b.notes !== undefined && list(`${at}.notes`, b.notes, 1, LIMITS.notes)) {
+        const seen = new Set();
+        b.notes.forEach((n, k) => {
+          if (!table(`${at}.notes[${k}]`, n, ['line', 'text'])) return;
+          lineIn(`${at}.notes[${k}].line`, n.line, b.code);
+          text(`${at}.notes[${k}].text`, n.text, LIMITS.step);
+          if (seen.has(n.line)) bad(`${at}.notes[${k}].line`, `has a note already: one note per line`);
+          seen.add(n.line);
+        });
+      }
+      if (b.also !== undefined && list(`${at}.also`, b.also, 1, LIMITS.also)) {
+        const names = new Set();
+        b.also.forEach((a, k) => {
+          const w = `${at}.also[${k}]`;
+          if (!table(w, a, ['language', 'code', 'match', 'differs'])) return;
+          if (text(`${w}.language`, a.language, LIMITS.language)) {
+            const name = a.language.trim().toLowerCase();
+            if (name === 'python') bad(`${w}.language`, 'is Python, which the block already shows');
+            if (names.has(name)) bad(`${w}.language`, `is listed twice`);
+            names.add(name);
+          }
+          if (typeof a.code !== 'string' || !a.code.trim()) bad(`${w}.code`, 'must be the program in that language, as text');
+          else {
+            if (a.code.length > LIMITS.code) bad(`${w}.code`, `must be at most ${LIMITS.code} characters, not ${a.code.length}`);
+            if (linesOf(a.code) > LIMITS.codeLines) bad(`${w}.code`, `must be at most ${LIMITS.codeLines} lines, not ${linesOf(a.code)}`);
+          }
+          if (a.match !== undefined && list(`${w}.match`, a.match, 1, LIMITS.codeLines)) {
+            a.match.forEach((m, j) => {
+              if (!table(`${w}.match[${j}]`, m, ['python', 'line'])) return;
+              lineIn(`${w}.match[${j}].python`, m.python, b.code);
+              lineIn(`${w}.match[${j}].line`, m.line, a.code);
+            });
+          }
+          if (a.differs !== undefined && list(`${w}.differs`, a.differs, 1, LIMITS.notes)) {
+            a.differs.forEach((d, j) => {
+              if (!table(`${w}.differs[${j}]`, d, ['line', 'text'])) return;
+              lineIn(`${w}.differs[${j}].line`, d.line, a.code);
+              text(`${w}.differs[${j}].text`, d.text, LIMITS.step);
+            });
+          }
+        });
+      }
     }
   });
 

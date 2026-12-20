@@ -52,6 +52,69 @@ function editor(code, { readOnly = false, onRun, label }) {
   return ta;
 }
 
+// Python's error in plain words: the line it happened on (the last line of the student's own code in the traceback)
+// and what it means, for the errors beginners meet most. text is null for one this does not know.
+const PLAIN = [
+  [/^NameError: name '(.+)' is not defined/, (m) => `Python doesn't know the name \`${m[1]}\`. It may be spelt differently above, or used before it is given a value.`],
+  [/^UnboundLocalError: .*'(\w+)'/, (m) => `\`${m[1]}\` is changed inside the function, so Python treats it as new there, and it has no value yet at this line.`],
+  [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and a ${m[1]} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
+  [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on a ${m[2]} and a ${m[3]}, which don't go together.`],
+  [/^TypeError: '(\w+)' object is not callable/, (m) => `You used a ${m[1]} as if it were a function, with brackets after it.`],
+  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `A ${m[1]} can't be read with [ ]: only lists, strings, tuples and dictionaries can.`],
+  [/^TypeError: (\w+)\(\) takes (\d+) positional arguments? but (\d+) (?:was|were) given/, (m) => `${m[1]}() takes ${m[2]} values in its brackets, but got ${m[3]}.`],
+  [/^TypeError: (\w+)\(\) missing (\d+) required positional arguments?/, (m) => `${m[1]}() needs ${m[2]} more value${m[2] === '1' ? '' : 's'} in its brackets.`],
+  [/^AttributeError: 'NoneType' object has no attribute '(\w+)'/, (m) => `Something here is None, so it has no .${m[1]}. Often a method like .sort() or .append() changed a list in place and gave back None.`],
+  [/^AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `A ${m[1]} has no .${m[2]}. Check the spelling, or what kind of value this is.`],
+  [/^IndexError: (list|string|tuple) index out of range/, (m) => `You asked for a position past the end of the ${m[1]}. Positions start at 0, so the last one is len(...) - 1.`],
+  [/^KeyError: (.+)/, (m) => `The dictionary has no key ${m[1]}. Check the spelling, or add the key first.`],
+  [/^ZeroDivisionError/, () => 'You divided by zero.'],
+  [/^ValueError: invalid literal for int\(\) with base 10: (.+)/, (m) => `int() can only turn whole-number text into a number, not ${m[1]}.`],
+  [/^RecursionError/, () => 'A function kept calling itself and never stopped. It needs a case where it returns without calling itself.'],
+  [/^IndentationError: expected an indented block/, () => 'A line ending in : needs the lines under it indented, usually by 4 spaces.'],
+  [/^IndentationError: unexpected indent/, () => "This line is indented, but nothing above it opens a block. Move it back to line up with the line above."],
+  [/^IndentationError: unindent does not match/, () => "This line's indent doesn't line up with any line above it."],
+  [/^SyntaxError: expected ':'/, () => 'A line starting with if, for, while, def or else needs a : at the end.'],
+  [/^SyntaxError: '(.)' was never closed/, (m) => `A bracket ${m[1]} was opened and never closed.`],
+  [/^SyntaxError: unterminated string literal/, () => 'A quote was opened and never closed on this line.'],
+  [/^SyntaxError: invalid syntax\. Perhaps you forgot a comma/, () => 'Python expected a comma here, between two values.'],
+  [/^SyntaxError: invalid syntax/, () => "Python can't read this line. Look for a missing bracket, quote, colon or comma."],
+  [/^ModuleNotFoundError: No module named '(.+)'/, (m) => `The module ${m[1]} isn't available here.`],
+];
+export function plainError(error) {
+  const lines = String(error ?? '').trimEnd().split('\n');
+  const at = [...String(error ?? '').matchAll(/File "<exec>", line (\d+)/g)].at(-1);
+  const last = lines.at(-1)?.trim() ?? '';
+  const hit = PLAIN.find(([re]) => re.test(last));
+  return { line: at ? Number(at[1]) : null, text: hit ? hit[1](last.match(hit[0])) : null };
+}
+
+// A column of line numbers beside code, one button a line and lined up with its rows. marks: line -> 'noted' (it has
+// a note), 'differs' (it behaves differently from the Python) or 'err' (the error was here).
+function gutter(onPick) {
+  const node = el('div', { className: 'code-gutter' });
+  node.setAttribute('role', 'group');
+  node.setAttribute('aria-label', 'Lines: tap one to read about it');
+  const SAID = { noted: ', has a note', differs: ', differs from Python', err: ', the error is here' };
+  return {
+    node,
+    render(count, marks = new Map()) {
+      node.replaceChildren(
+        ...Array.from({ length: count }, (_, i) => {
+          const k = i + 1;
+          const m = marks.get(k);
+          const b = el('button', { type: 'button', className: `ln${m ? ` ${m}` : ''}` }, String(k));
+          b.setAttribute('aria-label', `Line ${k}${SAID[m] ?? ''}`);
+          b.addEventListener('click', () => onPick(k));
+          return b;
+        }),
+      );
+    },
+    on(k) {
+      for (const b of node.children) b.classList.toggle('on', b.textContent === String(k));
+    },
+  };
+}
+
 // Your guess and what Python printed, with the words that differ marked.
 export function diffRows(typed, printed) {
   const a = String(typed).trimEnd().split(/(\s+)/);
@@ -83,13 +146,111 @@ export function codeBlock(b, ctx) {
   c.body.append(el('p', { className: 'q' }, rich(b.prompt)));
   const ed = editor(b.code, { readOnly: predicting, onRun: () => (predicting && !revealed ? c.press() : run()), label: 'Python code' });
   ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines${predicting ? ', read only until you have guessed' : ''}`);
-  c.body.append(ed);
+
+  // Tap a line number: its note (a predict block's open after the guess), and Ask about this line.
+  const notes = new Map((b.notes ?? []).map((n) => [n.line, n.text]));
+  const original = b.code.split('\n');
+  let errLine = null;
+  const lineCard = el('div', { className: 'line-card', hidden: true });
+  lineCard.setAttribute('role', 'region');
+  lineCard.setAttribute('aria-label', 'About this line');
+  const closeCard = () => {
+    lineCard.hidden = true;
+    for (const g of gutters) g.on(null);
+  };
+  function showLine(k, { lang = 'Python', text, note = null, extra = [], g }) {
+    const code = String(text ?? '').trim();
+    const ask = btn('Ask about this line', 'quiet');
+    ask.addEventListener('click', () => ctx.askTutor?.(`About line ${k} of the ${lang} code, \`${code}\`: `));
+    const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
+    close.addEventListener('click', closeCard);
+    lineCard.replaceChildren(
+      el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close),
+      note ? el('p', {}, rich(note)) : null,
+      ...extra,
+      el('div', { className: 'lc-acts' }, ask),
+    );
+    lineCard.hidden = false;
+    for (const other of gutters) other.on(other === g ? k : null);
+    ctx.say(`Line ${k}${note ? `: ${lineCard.querySelector('p:nth-of-type(2)')?.textContent ?? ''}` : ''}`);
+  }
+  const pyMarks = () => {
+    const m = new Map([...notes.keys()].map((k) => [k, 'noted']));
+    if (errLine) m.set(errLine, 'err');
+    return m;
+  };
+  const pyGutter = gutter((k) => {
+    const now = ed.value.split('\n');
+    const same = now[k - 1] === original[k - 1];
+    const note = notes.get(k) && same ? (predicting && !revealed ? null : notes.get(k)) : null;
+    const extra = [];
+    if (notes.get(k) && same && predicting && !revealed) extra.push(el('p', { className: 'small-note' }, 'Its note opens after your guess.'));
+    if (k === errLine && lastPlain?.text) extra.push(el('p', {}, rich(lastPlain.text)));
+    showLine(k, { text: now[k - 1], note, extra, g: pyGutter });
+  });
+  const gutters = [pyGutter];
+  const lineCount = () => ed.value.split('\n').length;
+  pyGutter.render(lineCount(), pyMarks());
+  let shownLines = lineCount();
+  ed.addEventListener('input', () => {
+    if (lineCount() !== shownLines) {
+      shownLines = lineCount();
+      pyGutter.render(shownLines, pyMarks());
+    }
+  });
+  ed.addEventListener('scroll', () => (pyGutter.node.scrollTop = ed.scrollTop));
+  const wrap = el('div', { className: `code-wrap${predicting ? '' : ' edit'}` }, pyGutter.node, ed);
+
+  // The same program in other languages, in tabs: shown to compare, with the lines that look alike but behave
+  // differently marked. Only the Python runs.
+  const panels = [el('div', { className: 'lang-panel' }, wrap)];
+  for (const a of b.also ?? []) {
+    const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
+    const lines = a.code.split('\n');
+    const g = gutter((k) => {
+      const extra = [];
+      for (const m of (a.match ?? []).filter((x) => x.line === k)) extra.push(el('p', { className: 'small-note' }, `Does the job of Python line ${m.python}: `, el('code', {}, (original[m.python - 1] ?? '').trim())));
+      showLine(k, { lang: a.language, text: lines[k - 1], note: differs.has(k) ? `Not like Python: ${differs.get(k)}` : null, extra, g });
+    });
+    g.render(lines.length, new Map([...differs.keys()].map((k) => [k, 'differs'])));
+    gutters.push(g);
+    const pre = el('pre', { className: 'code-alt' }, a.code);
+    pre.setAttribute('aria-label', `${a.language} code, ${lines.length} lines`);
+    pre.tabIndex = 0;
+    pre.addEventListener('scroll', () => (g.node.scrollTop = pre.scrollTop));
+    panels.push(el('div', { className: 'lang-panel', hidden: true }, el('div', { className: 'code-wrap' }, g.node, pre), el('p', { className: 'alt-note' }, `The same program in ${a.language}, to compare. Only the Python runs here.`)));
+  }
+  if (panels.length > 1) {
+    const names = ['Python', ...b.also.map((a) => a.language)];
+    const tabs = el('div', { className: 'lang-tabs' });
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Languages');
+    const tabBtns = names.map((name, i) => {
+      const t = el('button', { type: 'button', id: `${b.id}-tab-${i}` }, name);
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(i === 0));
+      panels[i].setAttribute('role', 'tabpanel');
+      panels[i].setAttribute('aria-labelledby', t.id);
+      t.addEventListener('click', () => {
+        tabBtns.forEach((x, j) => x.setAttribute('aria-selected', String(j === i)));
+        panels.forEach((p, j) => (p.hidden = j !== i));
+        closeCard();
+        ctx.tell?.({ block: b.id, type: 'code', language: name });
+      });
+      return t;
+    });
+    tabs.append(...tabBtns);
+    c.body.append(tabs);
+  }
+  c.body.append(...panels, lineCard);
+  const errCard = el('div', { className: 'err-card', hidden: true });
+  let lastPlain = null;
   const out = el('pre', { className: 'code-out', ariaLive: 'polite', hidden: true });
   const status = el('p', { className: 'status', role: 'status' });
   const guessId = `guess-${b.id}`;
   const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'Type the output, exactly as Python would show it' }) : null;
   if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
-  c.body.append(status, out);
+  c.body.append(status, out, errCard);
   const runBtn = btn(predicting ? 'Edit and run' : 'Run');
   const reset = btn('Start over', 'quiet');
   const hintBtn = b.hint ? btn('Need a hint?', 'quiet') : null;
@@ -124,6 +285,16 @@ export function codeBlock(b, ctx) {
     out.hidden = false;
     out.classList.toggle('has-error', Boolean(res.error));
     out.textContent = (res.out || '') + (res.error ? `${res.out ? '\n' : ''}${res.error}` : '') || '(it printed nothing)';
+    // The error in plain words, and its line marked.
+    lastPlain = res.error && !res.timedOut ? plainError(res.error) : null;
+    errLine = lastPlain?.line && lastPlain.line <= lineCount() ? lastPlain.line : null;
+    pyGutter.render(lineCount(), pyMarks());
+    errCard.hidden = !lastPlain?.text;
+    if (lastPlain?.text) {
+      const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet');
+      ask.addEventListener('click', () => ctx.askTutor?.(`About this error${errLine ? ` on line ${errLine}, \`${ed.value.split('\n')[errLine - 1].trim()}\`` : ''}: ${res.error.trim().split('\n').at(-1)}. `));
+      errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
+    }
   };
   async function exec(code, { keep = false } = {}) {
     if (busy) return null;
@@ -163,7 +334,9 @@ export function codeBlock(b, ctx) {
   const secondaries = () => {
     if (predicting) return c.secondary(revealed ? runBtn : skip, revealed ? reset : null);
     if (b.task === 'run') return c.secondary(over ? runBtn : null, reset);
-    c.secondary(runBtn, reset, !over && hintBtn && !hinted ? hintBtn : null, !over && solBtn && (hinted || misses >= 2) ? solBtn : null, !over ? skip : null);
+    // Run, and one kind of help at a time: Skip before a check, then a hint, then the worked solution.
+    const help = over ? null : solBtn && (hinted || misses >= 2) ? solBtn : misses && hintBtn && !hinted ? hintBtn : skip;
+    c.secondary(runBtn, help, reset);
   };
   const finish = (label = 'Continue') => {
     over = true;
@@ -197,13 +370,14 @@ export function codeBlock(b, ctx) {
     if (right) {
       for (const m of python.querySelectorAll('mark')) m.replaceWith(m.textContent);
       python.replaceChildren(el('mark', { className: 'ok' }, python.textContent));
-      c.tell('right', 'Right', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
+      c.tell('right', 'Correct', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python));
     } else {
-      c.tell('notyet', 'Not yet', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
+      c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python));
     }
     revealed = true;
     guess.readOnly = true;
     ed.readOnly = false;
+    wrap.classList.add('edit');
     ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines`);
     once(right, { said: typed.trim(), truth: printed.trim() });
     c.setOutcome(right ? `you said \`${short(typed)}\` · matched` : `you said \`${short(typed)}\` · Python said \`${short(printed)}\``, right ? 'ok' : 'miss');
@@ -225,14 +399,14 @@ export function codeBlock(b, ctx) {
     const right = !mine.error && sameOutput(mine.out, target.out);
     once(right, { said: mine.error ? 'an error' : mine.out.trim(), truth: target.out.trim() });
     if (right) {
-      c.tell('right', 'Right', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
+      c.tell('right', 'Correct', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
       c.setOutcome(misses ? `output matched after ${misses + 1} tries` : 'output matched', misses ? 'miss' : 'ok');
       finish();
     } else {
       misses += 1;
       c.tell(
-        'notyet',
-        'Not yet',
+        'wrong',
+        'Not quite',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
         mine.error ? null : el('pre', { className: 'code-show' }, target.out || '(nothing)'),
         misses === 1 ? (hintBtn ? 'Try once more, or take a hint.' : 'Try once more.') : solBtn ? 'The worked solution is there when you want it.' : null,
@@ -263,6 +437,7 @@ export function codeBlock(b, ctx) {
   reset.addEventListener('click', () => {
     ed.value = b.code;
     ed.dispatchEvent(new Event('input'));
+    closeCard();
     reset.hidden = true;
     ed.focus();
   });

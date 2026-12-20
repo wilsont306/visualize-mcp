@@ -320,6 +320,74 @@
         "sources": [
           1,
           3
+        ],
+        "notes": [
+          {
+            "line": 2,
+            "text": "`.append()` adds one item to the end of the list, and changes the list itself."
+          },
+          {
+            "line": 3,
+            "text": "`len()` counts the items. `fruits[-1]` counts from the end: the last item."
+          }
+        ],
+        "also": [
+          {
+            "language": "JavaScript",
+            "code": "const fruits = ['fig', 'kiwi', 'lime'];\nfruits.push('pear');\nconsole.log(fruits.length, fruits[fruits.length - 1]);",
+            "match": [
+              {
+                "python": 1,
+                "line": 1
+              },
+              {
+                "python": 2,
+                "line": 2
+              },
+              {
+                "python": 3,
+                "line": 3
+              }
+            ],
+            "differs": [
+              {
+                "line": 2,
+                "text": "Python's `append` is called `push` here."
+              },
+              {
+                "line": 3,
+                "text": "There are no negative indexes: `fruits[-1]` is `undefined`, so the last item is `fruits[fruits.length - 1]` (or `fruits.at(-1)`)."
+              }
+            ]
+          },
+          {
+            "language": "Java",
+            "code": "List<String> fruits = new ArrayList<>(List.of(\"fig\", \"kiwi\", \"lime\"));\nfruits.add(\"pear\");\nSystem.out.println(fruits.size() + \" \" + fruits.get(fruits.size() - 1));",
+            "match": [
+              {
+                "python": 1,
+                "line": 1
+              },
+              {
+                "python": 2,
+                "line": 2
+              },
+              {
+                "python": 3,
+                "line": 3
+              }
+            ],
+            "differs": [
+              {
+                "line": 1,
+                "text": "A Java list holds one type (`String` here), and `List.of` alone can't grow, so it is copied into an `ArrayList`."
+              },
+              {
+                "line": 3,
+                "text": "No negative indexes: the last item is `get(size() - 1)`."
+              }
+            ]
+          }
         ]
       },
       {
@@ -425,6 +493,12 @@
         "code": "scores = [70, 85]\nbackup = scores[:]\nscores.append(90)\nprint(backup, scores)",
         "sources": [
           1
+        ],
+        "notes": [
+          {
+            "line": 2,
+            "text": "`scores[:]` slices the whole list: a new list with the same items."
+          }
         ]
       },
       {
@@ -512,7 +586,13 @@
           2
         ],
         "solution": "for n in range(1, 6):\n    print(n * n)",
-        "hint": "`range` leaves out its end, so to reach 5 the end must be 6. Then print `n * n` instead of `n`."
+        "hint": "`range` leaves out its end, so to reach 5 the end must be 6. Then print `n * n` instead of `n`.",
+        "notes": [
+          {
+            "line": 1,
+            "text": "`range(1, 4)` gives 1, 2 and 3: it stops before the second number."
+          }
+        ]
       },
       {
         "type": "quiz",
@@ -529,14 +609,17 @@
             "options": [
               "4",
               "5",
-              "6"
+              "6",
+              "9"
             ],
             "answer": 1,
             "why": [
               "4 would be the count if the start were left out too; only the end, 9, is left out.",
               null,
-              "6 counts both ends, but range never includes its end point."
-            ]
+              "6 counts both ends, but range never includes its end point.",
+              "9 is where the range stops; len() counts the numbers in it, not its end."
+            ],
+            "because": "range(4, 9) gives 4, 5, 6, 7 and 8: it stops before 9, so there are 9 − 4 = 5 numbers."
           },
           {
             "kind": "predict",

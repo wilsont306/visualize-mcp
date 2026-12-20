@@ -1,0 +1,7 @@
+/* Blueprint: a technical drawing. Deep blue with a fine white grid, dashed outlines, cyan accents. */
+:root { color-scheme: dark; --bg: #0D3B66; --surface: #0F4677; --sunk: #0B3358; --ink: #EAF4FF; --ink-2: #C7DDF5; --ink-3: #A9C6E6; --line: #5D8BBF; --line-strong: #A9C6E6;
+  --accent: #7FDBFF; --accent-ink: #06233F; --accent-soft: #145189; --focus: #7FDBFF; --right: #7CF5B0; --right-soft: #134A3A; --wrong: #FF9F9F; --wrong-soft: #4A2232;
+  --notyet: #FFD98A; --notyet-soft: #4A3F22; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; }
+html body { background-color: #0D3B66 !important; background-image: linear-gradient(rgba(255,255,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.09) 1px, transparent 1px) !important; background-size: 20px 20px !important; }
+.cell, #bar { border: 1.5px dashed #A9C6E6; border-radius: 2px; }
+.btn-go, .opt, .btn-sure, .ask, .chip { border-radius: 2px !important; }
