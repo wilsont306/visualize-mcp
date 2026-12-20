@@ -1031,6 +1031,8 @@ export function start({ font }) {
       rich,
       icon,
       ready: pythonReady,
+      // Python didn't load: a new runner tries again from the start, unless another code step has already started one.
+      reload: (failed) => (failed === pythonReady ? reloadPython() : pythonReady),
       next: NEXT,
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
       run: (code) => python()(code),
@@ -1038,6 +1040,12 @@ export function start({ font }) {
       askTutor: (text) => askTutor(text, c.step),
     });
   const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
+  function reloadPython() {
+    runPython = null;
+    pythonReady = python()('').then(() => true);
+    pythonReady.catch(() => {});
+    return pythonReady;
+  }
 
   const BLOCKS = {
     diagram: diagramBlock,

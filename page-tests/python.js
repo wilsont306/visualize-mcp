@@ -237,6 +237,33 @@ test('when Python fails to load in the worker, the next run tries the worker aga
   }
 });
 
+test("when Python doesn't load, Try again loads it once it can, and the guess is checked", { timeout: 120000 }, async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    flaky.down = true;
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(`${base}flaky/`)};`);
+    await tab.goto(`${base}lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump('predict-list', tab);
+    const down = now(tab).locator('.py-down');
+    await down.waitFor({ timeout: 60000 });
+    await now(tab).locator('.code-guess').fill('4 pear');
+    assert.equal(await primary(tab).getAttribute('aria-disabled'), 'true', 'no Run to check while Python is not loaded');
+    flaky.down = false;
+    await down.getByRole('button', { name: 'Try again' }).click();
+    assert.ok(await down.isHidden(), 'the notice goes while Python loads again');
+    await tab.waitForFunction(() => !document.querySelector('.step[data-state="now"] .status').textContent, null, { timeout: 90000 });
+    assert.ok(await down.isHidden());
+    assert.equal(await primary(tab).getAttribute('aria-disabled'), null, 'Run to check is on');
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 30000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+  } finally {
+    flaky.down = false;
+    await tab.close();
+  }
+});
+
 test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds', { timeout: 120000 }, async () => {
   const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {

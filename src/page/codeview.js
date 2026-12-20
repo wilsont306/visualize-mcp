@@ -137,8 +137,9 @@ export function diffRows(typed, printed) {
 }
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, askText, body), rich, icon, ready (a
-// promise while Python loads, or null), next (the primary that moves on), run (code -> { out, error }),
-// record(right, detail), say, tell.
+// promise while Python loads, or null), reload(failed) (Python didn't load: a promise for loading it again, given the
+// one that failed), next (the primary that moves on), run (code -> { out, error }; it rejects when Python can't load),
+// record(right, detail), post(content, note), say, tell.
 export function codeBlock(b, ctx) {
   const { c, rich } = ctx;
   const predicting = b.task === 'predict';
@@ -250,7 +251,21 @@ export function codeBlock(b, ctx) {
   const guessId = `guess-${b.id}`;
   const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'Type the output, exactly as Python would show it' }) : null;
   if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
-  c.body.append(status, out, errCard);
+  // When Python doesn't load (a blocked CDN, a network blip): one plain line, a way to try again, and meanwhile Claude
+  // can check the guess or the code. What the browser said is folded away.
+  const tryAgain = btn('Try again', 'quiet');
+  const askClaude = b.task === 'run' ? null : btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet');
+  const sent = el('p', { className: 'small-note', role: 'status' });
+  const why = el('p', { className: 'msg-detail' });
+  const down = el(
+    'div',
+    { className: 'py-down', hidden: true },
+    el('p', { className: 'py-down-h' }, "Python didn't load, so this can't run here."),
+    el('div', { className: 'py-down-acts' }, tryAgain, askClaude),
+    sent,
+    el('details', {}, el('summary', {}, 'Details'), why),
+  );
+  c.body.append(status, down, out, errCard);
   const runBtn = btn(predicting ? 'Edit and run' : 'Run');
   const reset = btn('Start over', 'quiet');
   const hintBtn = b.hint ? btn('Need a hint?', 'quiet') : null;
@@ -262,24 +277,43 @@ export function codeBlock(b, ctx) {
   let recorded = false;
   let busy = false;
   let over = false;
-  let loading = Boolean(ctx.ready);
+  let loading = false;
+  let ready = null; // the load this step waits on, or waited on last
+  let failed = false; // Python didn't load: nothing runs until it does
+  let retried = false;
+  const OFF = "Python isn't loaded";
 
   // While Python loads (it starts when the lesson opens), say so; a guess can be typed meanwhile.
-  if (ctx.ready) {
-    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), predicting ? 'Loading Python… type your guess meanwhile.' : 'Loading Python…');
-    ctx.ready.then(
+  function watch(load) {
+    ready = load;
+    loading = true;
+    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), predicting && !revealed ? 'Loading Python… type your guess meanwhile.' : 'Loading Python…');
+    load.then(
       () => {
+        if (ready !== load) return;
         loading = false;
         if (!busy) status.replaceChildren();
+        if (retried) ctx.say('Python is ready.');
         gate();
       },
       (err) => {
-        loading = false;
-        status.textContent = `Python could not load here: ${err.message}`;
-        gate();
+        if (ready === load) fail(err);
       },
     );
   }
+  function fail(err) {
+    loading = false;
+    failed = true;
+    status.replaceChildren();
+    why.textContent = err?.message ?? String(err);
+    sent.textContent = '';
+    if (askClaude) askClaude.hidden = predicting && revealed; // once the guess is in, there is nothing to check
+    down.hidden = false;
+    gate();
+    ctx.say(down.firstChild.textContent);
+    if (retried) tryAgain.focus();
+  }
+  if (ctx.ready) watch(ctx.ready);
 
   const show = (res) => {
     out.hidden = false;
@@ -298,6 +332,11 @@ export function codeBlock(b, ctx) {
   };
   async function exec(code, { keep = false } = {}) {
     if (busy) return null;
+    if (failed) {
+      ctx.say(OFF);
+      tryAgain.focus();
+      return null;
+    }
     busy = true;
     c.busy(true);
     if (!keep) out.hidden = true;
@@ -307,8 +346,7 @@ export function codeBlock(b, ctx) {
       status.replaceChildren();
       return res;
     } catch (err) {
-      status.textContent = `Python could not run here: ${err.message}`;
-      ctx.say(status.textContent);
+      fail(err); // run rejects only when Python can't load
       return null;
     } finally {
       busy = false;
@@ -328,7 +366,8 @@ export function codeBlock(b, ctx) {
 
   function gate() {
     if (over) return;
-    if (predicting && !revealed) c.gate(guess.value.trim() ? '' : 'Type a guess first');
+    if (failed) c.gate(OFF);
+    else if (predicting && !revealed) c.gate(guess.value.trim() ? '' : 'Type a guess first');
     else c.gate('');
   }
   const secondaries = () => {
@@ -417,6 +456,25 @@ export function codeBlock(b, ctx) {
     ctx.tell({ block: b.id, type: 'code', task: b.task, attempt: ed.value, printed: mine.out, error: mine.error ?? null, right, tries: misses + (right ? 1 : 0) });
   }
 
+  tryAgain.addEventListener('click', () => {
+    retried = true;
+    failed = false;
+    down.hidden = true;
+    watch(ctx.reload(ready));
+    gate();
+  });
+  askClaude?.addEventListener('click', () => {
+    const fence = (text, lang = '') => `\`\`\`${lang}\n${String(text).trimEnd()}\n\`\`\``;
+    if (predicting && !guess.value.trim()) {
+      ctx.say('Type a guess first');
+      guess.focus();
+      return;
+    }
+    const text = predicting
+      ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n\n${fence(b.code, 'python')}\n\nMy guess at what it prints:\n${fence(guess.value)}`
+      : `Python didn't load in the lesson, so I can't run my code. The task: ${b.prompt}\nCan you check whether my code does it?\n\n${fence(ed.value, 'python')}`;
+    ctx.post([{ type: 'text', text }], sent);
+  });
   runBtn.addEventListener('click', run);
   skip.addEventListener('click', () => {
     ctx.tell({ block: b.id, type: 'code', task: b.task, skipped: true });
