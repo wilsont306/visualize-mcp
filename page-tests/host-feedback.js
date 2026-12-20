@@ -151,6 +151,8 @@ test('a right practice answer offers the worked solution, folded', { timeout: 60
     await now(frame).locator('.opt').nth(q.answer).click();
     await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
     await press(frame); // Continue
+    assert.equal(await at(frame), 'step-vs');
+    await press(frame); // on past the comparison
     const problem = quick().blocks.find((b) => b.type === 'practice').problems[0];
     await now(frame).locator('.answer').fill(String(problem.answer));
     await press(frame);
