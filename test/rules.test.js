@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { checkBrief, copiedFrom, overlap } from '../src/research/brief.js';
-import { checkLesson } from '../src/lesson/check.js';
+import { checkLesson, lessonNotes } from '../src/lesson/check.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
@@ -15,6 +15,13 @@ test('the two worked examples pass every rule', () => {
     assert.deepEqual(checkBrief(ex.research), []);
     assert.deepEqual(checkLesson(ex.lesson, { brief: ex.research }), []);
   }
+});
+
+test('the worked examples do what the guidance asks: a title on every block, a reason on every choice and predict question, a prediction before its answer', async () => {
+  const PY = await load('python-basics');
+  for (const ex of [BALI, QUICK, PY]) assert.deepEqual(lessonNotes(ex.lesson), [], ex.lesson.topic);
+  const kinds = QUICK.lesson.blocks.map((b) => b.type);
+  assert.ok(kinds.indexOf('quiz') < kinds.indexOf('compare'), 'the predict question comes before the table that answers it');
 });
 
 // ---- The research brief ------------------------------------------------------------------------------------------

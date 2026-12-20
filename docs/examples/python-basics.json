@@ -197,12 +197,13 @@
   },
   "lesson": {
     "topic": "Python first steps: numbers, strings, lists and for loops",
-    "goal": "Read, predict and write short Python that uses indexing, slicing, lists and for loops over range().",
+    "goal": "Predict what short Python with lists prints, and write a loop that adds up a list.",
     "level": "beginner",
     "blocks": [
       {
         "type": "note",
         "id": "intro",
+        "title": "Three rules that trip up beginners",
         "text": "Python works on values: numbers like `7` and `2.5`, strings like `'kiwi'`, and lists like `['fig', 'kiwi', 'lime']` that hold other values in order. A variable is a name for a value. Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.",
         "sources": [
           1,
@@ -312,7 +313,7 @@
       {
         "type": "code",
         "id": "predict-list",
-        "title": "Predict, then run",
+        "title": "Grow a list, then read its end",
         "language": "python",
         "task": "predict",
         "prompt": "What does this print? Type the output exactly as you think Python shows it.",
@@ -504,7 +505,7 @@
       {
         "type": "compare",
         "id": "strlist",
-        "title": "Strings and lists",
+        "title": "Strings can't change, lists can",
         "sources": [
           1,
           3
@@ -577,7 +578,7 @@
       {
         "type": "code",
         "id": "squares",
-        "title": "Change the loop",
+        "title": "Make range reach 5",
         "language": "python",
         "task": "modify",
         "prompt": "Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25.",
@@ -597,6 +598,7 @@
       {
         "type": "quiz",
         "id": "check",
+        "title": "Ranges, copies, sort() and /",
         "sources": [
           1,
           2,
@@ -634,7 +636,23 @@
               null,
               "That would happen with y = x. The slice x[:] made a new list, so x is untouched.",
               "Appending to a list is allowed; lists are mutable."
-            ]
+            ],
+            "because": "x[:] makes a new list, so appending to y leaves x as [5, 6].",
+            "again": {
+              "q": "a = ['x', 'y'], then b = a[:], then b.append('z'). What does print(a) show?",
+              "options": [
+                "['x', 'y']",
+                "['x', 'y', 'z']",
+                "an error"
+              ],
+              "answer": 0,
+              "why": [
+                null,
+                "That would happen with b = a. The slice a[:] made a new list, so a is untouched.",
+                "Appending to a list is allowed; lists can change."
+              ],
+              "because": "a[:] makes a new list, so appending to b leaves a as ['x', 'y']."
+            }
           },
           {
             "kind": "predict",
@@ -649,26 +667,29 @@
               "sort did sort the list, but it returns None, and that None was assigned back to t.",
               "The list was sorted in place; but t no longer refers to it at all.",
               null
-            ]
+            ],
+            "because": "sort() sorts the list in place and gives back None, so t = t.sort() makes t None."
           },
           {
-            "kind": "choice",
-            "q": "What type of value does 7 / 7 give?",
+            "kind": "predict",
+            "q": "What does print(7 / 7) show?",
             "options": [
-              "int: 1",
-              "float: 1.0"
+              "1",
+              "1.0"
             ],
             "answer": 1,
             "why": [
               "/ always gives a float, even when it divides evenly. 7 // 7 would give the int 1.",
               null
-            ]
+            ],
+            "because": "/ always gives a float, so 7 / 7 is 1.0; use // when you want a whole number."
           }
         ]
       },
       {
         "type": "practice",
         "id": "practice",
+        "title": "Indexes, slices and loops by hand",
         "sources": [
           1,
           2,
@@ -677,24 +698,22 @@
         "problems": [
           {
             "kind": "number",
-            "q": "How many items are in list(range(3, 20, 4))?",
-            "answer": 5,
-            "hint": "Start at 3 and keep adding 4 while you stay below 20.",
-            "solution": [
-              "The values are 3, 7, 11, 15, 19.",
-              "The next would be 23, past the end point 20.",
-              "So there are 5 items."
-            ]
-          },
-          {
-            "kind": "number",
             "q": "total = 0, then for n in range(2, 7): total = total + n. What is total after the loop?",
             "answer": 20,
             "hint": "List the values of n first; 7 is not one of them.",
             "solution": [
               "n takes 2, 3, 4, 5, 6.",
               "2 + 3 + 4 + 5 + 6 = 20."
-            ]
+            ],
+            "again": {
+              "q": "total = 0, then for n in range(3, 6): total = total + n. What is total after the loop?",
+              "answer": 12,
+              "hint": "List the values of n first; 6 is not one of them.",
+              "solution": [
+                "n takes 3, 4, 5.",
+                "3 + 4 + 5 = 12."
+              ]
+            }
           },
           {
             "kind": "text",
@@ -711,16 +730,6 @@
               "Index 1 is 'kiwi' and index 2 is 'lime'.",
               "Index 3 ('pear') is the end, which is left out.",
               "So the slice is ['kiwi', 'lime']."
-            ]
-          },
-          {
-            "kind": "number",
-            "q": "What is 23 % 5 in Python?",
-            "answer": 3,
-            "hint": "% gives what is left over after dividing.",
-            "solution": [
-              "23 // 5 is 4, and 4 * 5 is 20.",
-              "23 - 20 leaves 3."
             ]
           },
           {
@@ -753,14 +762,26 @@
             "solution": [
               "-1 is the last item, 'navy'.",
               "-2 is the one before it, 'gold'."
-            ]
+            ],
+            "again": {
+              "q": "seasons = ['spring', 'summer', 'autumn', 'winter']. What is seasons[-3]?",
+              "accept": [
+                "'summer'",
+                "summer",
+                "\"summer\""
+              ],
+              "solution": [
+                "-1 is the last item, 'winter', and -2 is 'autumn'.",
+                "-3 is the one before that, 'summer'."
+              ]
+            }
           }
         ]
       },
       {
         "type": "code",
         "id": "total",
-        "title": "Write it",
+        "title": "Add up a list with a loop",
         "language": "python",
         "task": "make",
         "prompt": "Add up the prices with a `for` loop and print the total.",
@@ -775,6 +796,7 @@
       {
         "type": "flashcards",
         "id": "cards",
+        "title": "Each rule in one line",
         "sources": [
           1,
           2,

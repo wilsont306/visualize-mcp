@@ -78,7 +78,7 @@ test('a quiz with no question left to show is left out whole', () => {
   l.blocks[quiz].questions = [{ kind: 'match', q: 'Match each part to its job.', pairs: [] }];
   const r = read(l);
   assert.ok(!r.lesson.blocks.some((b) => b.type === 'quiz'));
-  assert.deepEqual(r.leftOut, [{ where: `blocks[${quiz}]`, part: 'block', title: null, at: quiz }]);
+  assert.deepEqual(r.leftOut, [{ where: `blocks[${quiz}]`, part: 'block', title: l.blocks[quiz].title, at: quiz }], 'noted with its own title');
 });
 
 test('what points at a block left out is left out too: a block, or just the question', () => {

@@ -57,8 +57,8 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.ok(await frame.locator(`#step-${blocks[0].id}`).isHidden(), 'only the open step shows');
     assert.match(await frame.locator('.chip').nth(1).getAttribute('aria-label'), /, done$/);
 
-    // The quiz: Check waits for a pick, then the answer reaches the model's context.
-    await press(frame);
+    // The quiz, which comes before the table that answers it: Check waits for a pick, then the answer reaches the
+    // model's context.
     assert.equal(await at(frame), 'step-check');
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'no Check before a guess');
     assert.equal(await now(frame).locator('.why-off').textContent(), 'Make a prediction first');
@@ -75,8 +75,11 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await now(frame).locator('.opt.good .key').textContent(), '✓', 'a tick on the right answer');
     assert.equal(await label(frame), 'Continue');
 
-    // Practice: 15 comparisons for the sorted input, then the second problem in words.
+    // The table that answers it, then practice: 15 comparisons for the sorted input, then the second problem in words.
     await press(frame);
+    assert.equal(await at(frame), `step-${blocks[3].id}`);
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice');
     const practice = blocks.find((b) => b.type === 'practice');
     await now(frame).locator('.answer').fill('15');
     await press(frame);
@@ -221,7 +224,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.match(await now(frame).locator('.band').textContent(), new RegExp(`The answer is: ${q.options[q.answer]}`));
     assert.equal(await now(frame).locator('.opt.good').count(), 1, 'the answer is marked');
     assert.equal(await label(frame), 'Continue');
-    await press(frame);
+    while ((await at(frame)) !== 'step-practice') await press(frame);
 
     // Skip both practice problems: each skip moves straight on, and the last one to the review.
     for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
@@ -423,7 +426,7 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     assert.ok(reason.includes(q.because), "the lesson's reason beside it");
     assert.match(reason, /comes back at the end/);
     await until(() => seen.context, (c) => c.some((t) => /"explained":"A sorted array/.test(t)), 'the reason in the context');
-    await press(frame); // Continue
+    while ((await at(frame)) !== 'step-practice') await press(frame); // Continue, then on past the table
     await now(frame).getByRole('button', { name: /Skip/ }).first().click();
     await frame.locator('.chip').last().click();
     const review = frame.locator('.step[data-state="now"]');
@@ -506,7 +509,7 @@ test('a block or a question the page cannot show is left out with a short note w
     const told = await until(() => seen.context, (c) => c.some((t) => /"leftOut"/.test(t)), 'what was left out, in the context');
     const last = told.findLast((t) => /"leftOut"/.test(t));
     assert.match(last, /blocks\[2\]\.type: must be one of/);
-    assert.match(last, /blocks\[4\]\.questions\[0\]\.kind: must be one of/);
+    assert.match(last, new RegExp(`blocks\\[${lesson.blocks.indexOf(quiz)}\\]\\.questions\\[0\\]\\.kind: must be one of`));
     assert.match(last, /blocks\[6\]\.type: must be one of/);
     assert.deepEqual(seen.errors, []);
   } finally {

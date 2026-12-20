@@ -180,6 +180,7 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     assert.deepEqual(baked.brief.sources, ex.research.sources);
     assert.deepEqual(r.data, baked, 'the result carries what the page shows, for hosts that render it inline');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
+    assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
   });
 }
 
