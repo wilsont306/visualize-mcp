@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, now, label, press, opened, shoot, at, browser, SHOTS } from './harness.js';
+import { useHost, results, load, openHost, now, label, press, opened, shoot, at, browser, SHOTS, toQuestions } from './harness.js';
 import { buildLesson } from '../src/page.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -29,7 +29,7 @@ async function quiz() {
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult(result);
   await opened(host.frame);
-  await now(host.frame).getByRole('button', { name: 'I can already: test me' }).click();
+  await toQuestions(host.frame);
   assert.equal(await at(host.frame), 'step-check');
   return host;
 }

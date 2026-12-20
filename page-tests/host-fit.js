@@ -6,7 +6,7 @@
 // settings leave out what does nothing there; and the step bar's buttons are big enough to tap.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions } from './harness.js';
 
 useHost();
 
@@ -269,7 +269,7 @@ test('on a phone the step gets the room: the title gives way after the opening c
     const hints = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .kbd')].filter((k) => k.getClientRects().length).length);
     const goalHints = await hints();
 
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').first().click();
     const sureTop = () => frame.evaluate(() => Math.round(document.querySelector('.step[data-state="now"] .btn-sure').getBoundingClientRect().top + scrollY));

@@ -32,7 +32,7 @@ You always know where you are and what comes next.
 - A Next line under the card says where Continue goes and how many steps follow.
 - A Steps button lists every step with its mark and how it went.
 - On a phone a thin bar with a segment per step stands in for the chips, and a tap on it opens the list.
-- "I can already: test me" goes from check to check.
+- "I can already: test me" goes from check to check; a run opens on its practice.
 
 - Driver: `page-tests/host-map.js`, "the steps as a list"
 - Screenshots: `map.png` (the Steps list), `map-next.png`, `map-phone.png`, `map-phone-list.png`, `map-phone-20.png`

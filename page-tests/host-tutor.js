@@ -6,7 +6,7 @@
 // one-press retry; the loading card shows the topic and goal; and the letter keys pick answers only from the open card.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at } from './harness.js';
+import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at, toQuestions } from './harness.js';
 
 useHost();
 
@@ -449,7 +449,7 @@ test('letters A to H pick answers from the open card or the page, not from the s
     const q = result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz').questions[0];
     await bridge.sendToolResult(result);
     await opened(frame);
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     assert.equal(await at(frame), 'step-check');
     const picked = () => now(frame).locator('.opt input').evaluateAll((rs) => rs.findIndex((r) => r.checked));
 

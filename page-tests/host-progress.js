@@ -6,7 +6,7 @@
 // case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions } from './harness.js';
 
 useHost();
 
@@ -147,7 +147,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
 test('a question skipped on purpose is amber, its chip and its dot, not red', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await show('quicksort');
   try {
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz's one question
     assert.equal(await at(frame), 'step-practice', 'on the test path, straight to the next check');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the first problem
@@ -169,7 +169,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     const q = lesson.blocks.find((b) => b.type === 'quiz').questions[0];
     const wrong = q.answer === 0 ? 1 : 0;
     // Straight to the questions: the quiz wrong twice, the first problem right, the second passed by.
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await now(frame).getByRole('button', { name: 'Think so' }).click();
     await press(frame); // Try again
@@ -278,7 +278,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
   practice.problems[1].again = { q: 'Name another way.' };
   const { tab, frame, seen } = await show('quicksort', lesson);
   try {
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await now(frame).getByRole('button', { name: 'Think so' }).click();
     await press(frame); // Try again

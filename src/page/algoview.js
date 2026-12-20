@@ -97,8 +97,8 @@ export function practiceView(problem) {
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, askText), next (the primary that moves on),
 // record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
-// problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown), say, tell,
-// chrome.
+// problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown), testing()
+// (true on the test path: the step opens on its practice), say, tell, chrome.
 export function algorithmBlock(b, ctx) {
   const { c, say, tell, chrome } = ctx;
   const inView = ctx.inView ?? ((show) => show());
@@ -445,6 +445,8 @@ export function algorithmBlock(b, ctx) {
   c.secondary(tryOne);
   outcome();
   draw();
+  // On the test path ("I can already: test me") the step is its practice: it opens on the problem, the run above it.
+  if (ctx.testing?.()) openPractice();
 
   const facts = el(
     'details',

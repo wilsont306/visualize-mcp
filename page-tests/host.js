@@ -4,7 +4,7 @@
 // chat look and the screens for lessons that can't be shown. Other page-tests/host-*.js files cover one feature each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, HOST, FRAME, PIXEL } from './harness.js';
+import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, HOST, FRAME, PIXEL, toQuestions } from './harness.js';
 
 useHost();
 
@@ -388,7 +388,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     };
 
     // Sure, and wrong: a surprise, with why that answer is wrong, then one more try.
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     const wrong = q.answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
@@ -410,7 +410,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await now(frame).getByRole('button', { name: 'Start over' }).click();
     await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).locator('.opt').nth(q.answer).click();
     await sure('Not sure');
     // Correct but not sure: a question mark, and a reason to write before moving on; then the lesson's reason beside it.
@@ -457,7 +457,7 @@ test('a lesson written for a newer page opens: fields the page does not know are
     assert.deepEqual(await stepIds(frame), ['step-goal', ...lesson.blocks.map((b) => `step-${b.id}`), 'step-recap']);
     assert.equal(await now(frame).locator('.goal-text').textContent(), lesson.goal);
     // The question with new fields asks as before.
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     assert.equal(await at(frame), `step-${quiz.id}`);
     assert.equal(await now(frame).locator('.opt').count(), quiz.questions[0].options.length);
     assert.equal(await frame.locator('.left-out').count(), 0, 'nothing left out');

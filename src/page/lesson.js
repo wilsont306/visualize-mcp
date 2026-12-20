@@ -1347,6 +1347,7 @@ export function start({ font }) {
         c,
         next: NEXT,
         record: (right, detail) => noteOutcome(b, 0, 'algorithm', right, detail),
+        testing: () => testPath,
         skip: () => {
           skippedKeys.add(`${b.id}:0`);
           progress();
@@ -1509,7 +1510,7 @@ export function start({ font }) {
   // first step. The list of steps folds away, each a button to its step (layoutBar fills it), and someone who already
   // knows it can go straight to the questions.
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
-  const TESTS = new Set(['quiz', 'practice', 'code']);
+  const TESTS = new Set(['quiz', 'practice', 'code', 'algorithm']); // the checks; an algorithm's is its practice
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
   function introStep() {
     const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', verb: 'Goal', mark: 'flag', acts: false });

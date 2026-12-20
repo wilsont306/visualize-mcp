@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, SHOTS } from './harness.js';
+import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, SHOTS, toQuestions } from './harness.js';
 import { trace, freshArray } from '../src/engines/algorithms.js';
 import { rng, hashSeed } from '../src/page/sketch/random.js';
 import { PYTHON } from '../src/page/python.js';
@@ -187,7 +187,7 @@ test('under the cap, How sure and the answer after a check come into view, and t
     const host = await show('quicksort', { context, width });
     const { tab, frame, seen } = host;
     try {
-      await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+      await toQuestions(frame);
       assert.equal(await at(frame), 'step-check');
       await settled(host);
       const option = `.opts > .opt:nth-child(${wrong + 1})`;
@@ -247,7 +247,7 @@ test('under the cap, an answer taller than the view shows from its top, just und
   const host = await show('quicksort', { lesson, context: PHONE, width: 390 });
   const { tab, frame, seen } = host;
   try {
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // problem 1
     for (const said of ['all of them', 'most of them']) {
@@ -272,7 +272,7 @@ test('Try these again gives a fresh try at what is still to put right, a skipped
   try {
     const q = blockOf('quicksort', 'quiz').questions[0];
     // Straight to the questions: the quiz missed twice, both problems right, then the quiz's review card skipped.
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await missTwice(frame, q);
     await press(frame); // Continue
     await now(frame).locator('.answer').fill('15');
@@ -371,7 +371,7 @@ test('a practice problem offers its worked solution after two misses, hint or no
   const quick = await show('quicksort');
   try {
     const { frame, seen } = quick;
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz
     // Problem 1 has a hint: the hint first, then, after a second miss, the solution, though the hint was not opened.
     await now(frame).locator('.answer').fill('14');
@@ -444,7 +444,7 @@ test('the recap counts in plain words, without "right when sure", and its rows w
   const { tab, frame, seen } = await show('quicksort', { context: PHONE, width: 390 });
   try {
     const q = blockOf('quicksort', 'quiz').questions[0];
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     // The quiz wrong and sure of it, then wrong again; the first problem right, the second skipped, and both review
     // cards skipped.
     const wrong = q.options[q.answer === 0 ? 1 : 0];

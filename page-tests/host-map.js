@@ -5,7 +5,7 @@
 // path that goes from check to check.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at, toQuestions } from './harness.js';
 
 useHost();
 
@@ -245,7 +245,7 @@ test('a review card says which step its question came from', { timeout: 60000 },
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await toQuestions(frame);
     const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
     assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
@@ -459,10 +459,10 @@ test('the Next line, the Steps list and its buttons read clearly in every style,
   }
 });
 
-test('test me: it opens on the first check, Continue goes on to the next check, then the review and the recap', { timeout: 60000 }, async () => {
+test('test me: it opens on the first check, Continue goes on to the next check (a run opens on its practice), then the review and the recap', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
-    // An idea, a check, two more ideas, and a last check: the test path skips the ideas in between.
+    // An idea, a check, a run (its practice is a check), an idea, and a last check: the test path skips the ideas.
     const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
     const by = (type) => lesson.blocks.find((b) => b.type === type);
     lesson.blocks = [by('note'), by('quiz'), by('algorithm'), by('compare'), by('practice')];
@@ -472,10 +472,15 @@ test('test me: it opens on the first check, Continue goes on to the next check, 
     await opened(frame);
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     assert.equal(await at(frame), `step-${check.id}`);
-    assert.equal(await nextLine(frame), `Next: ${practice.title} · then 1 more`, 'the Next line follows the test path');
+    assert.equal(await nextLine(frame), `Next: ${run.title} · then 2 more`, 'the Next line follows the test path');
     await now(frame).locator('.opt').nth(check.questions[0].answer).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
     await press(frame);
+    // The run opens on its practice, with the run above it.
+    assert.equal(await at(frame), `step-${run.id}`, 'on to the run, a check');
+    assert.ok(await now(frame).locator('.algo-practice').isVisible(), 'its practice is open');
+    assert.equal(await label(frame), 'Check');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), `step-${practice.id}`, 'Continue skips the teaching');
 
     // The arrows in the bar still go to the step beside this one; Continue there goes on to the next check.
@@ -484,11 +489,14 @@ test('test me: it opens on the first check, Continue goes on to the next check, 
     await frame.locator('#prev').click();
     assert.equal(await at(frame), `step-${run.id}`);
     assert.equal(await nextLine(frame), `Next: ${practice.title} · then 1 more`);
-    await press(frame);
+    // Its practice is still open, Check waiting for an answer; Skip goes on to the next check.
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), `step-${practice.id}`);
 
-    // After the last check, the misses come back, then the recap.
+    // After the last check, the misses come back (the run's practice first, as in the lesson), then the recap.
     for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), `step-${run.id}-0-review`);
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), `step-${practice.id}-0-review`);
     for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-recap');

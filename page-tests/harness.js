@@ -190,3 +190,9 @@ export async function shoot(tab, frame, name) {
   await tab.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true, clip: { ...box, height: Math.min(box.height, Math.ceil(bottom) + 24) } });
 }
 export const at = (frame) => now(frame).getAttribute('id');
+// "I can already: test me", then on past the algorithm practice it opens on (with the step bar's arrow, which records
+// nothing), for tests that start at the questions.
+export async function toQuestions(frame) {
+  await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+  while ((await now(frame).locator('.algo').count()) > 0) await frame.locator('#onward').click();
+}
