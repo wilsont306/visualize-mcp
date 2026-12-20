@@ -75,7 +75,7 @@ function moreCue(box, wrap, note) {
   };
   box.addEventListener('scroll', check);
   box.addEventListener('input', check);
-  new ResizeObserver(check).observe(box);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(check).observe(box);
 }
 const moreNote = () => el('p', { className: 'small-note code-more', hidden: true }, 'Swipe the code sideways to see the rest.');
 
@@ -335,6 +335,7 @@ export function codeBlock(b, ctx) {
     );
   }
   function fail(err) {
+    if (failed) return; // a run and the load it waited on fail together
     loading = false;
     failed = true;
     status.replaceChildren();
