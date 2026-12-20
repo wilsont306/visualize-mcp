@@ -46,7 +46,7 @@ function nudge(problem, typed) {
   const nums = String(typed).match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
   if (Array.isArray(problem.answer)) {
     const placed = problem.answer.filter((v, i) => nums[i] === v).length;
-    return placed ? `${placed} of ${problem.answer.length} numbers are in the right place.` : 'None of the numbers is in the right place yet.';
+    return placed ? `${placed} of ${problem.answer.length} numbers ${placed === 1 ? 'is' : 'are'} in the right place.` : 'None of the numbers is in the right place yet.';
   }
   const [x] = nums;
   if (problem.kind === 'lands') return `Not position ${x}: it lands further ${x < problem.answer ? 'right' : 'left'}.`;
