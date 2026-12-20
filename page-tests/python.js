@@ -227,15 +227,16 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   assert.match(await band().textContent(), /^Correct/);
   await primary().click();
 
-  // The quiz question, then the recap: three right in the review, and each step's line says so.
+  // The quiz question, then the recap: two put right in the review, and the prediction explained ("I had it" is the
+  // student's own word, so it is not counted as put right); each step's line says so.
   assert.equal(await now().getAttribute('id'), 'step-check-0-review');
   await now().getByText('5', { exact: true }).click();
   await now().getByRole('button', { name: 'Think so' }).click();
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
-  assert.match(await now().locator('.tally').textContent(), /\D3\s*right in review/);
-  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said .* · 1 right in review/);
-  assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 right in review/);
+  assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
+  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said .* · 1 explained in review/);
+  assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 put right in review/);
 });
 
 test('nothing went wrong on the page', () => {

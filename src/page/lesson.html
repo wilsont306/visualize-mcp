@@ -702,19 +702,20 @@ progress { width: 100%; margin-top: 8px; }
 .tally .got { display: inline-flex; align-items: center; gap: 5px; }
 .tally .got .ic { width: 20px; height: 20px; }
 .tally .got.yes { color: var(--right); } .tally .got.no { color: var(--wrong); } .tally .got.maybe { color: var(--notyet); }
-/* The recap: the goal as a question, then what needs another look, a row a step with a way to it. */
+/* The recap: the goal as a question, then what needs another look, a row a step with a way to it. A row's words wrap,
+ * so what is still to put right shows whole. */
 .recap-goal { color: var(--ink-2); margin-bottom: 10px; }
 .recap-goal b { color: var(--ink); }
 .look-again h3 { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 12px 0 2px; }
 .look-again ul { list-style: none; margin: 0; padding: 0; max-width: var(--measure); }
-.look-again li { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 36px; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
-.look-again li .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26ch; }
-.look-again li .o { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-again li { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 36px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+.look-again li .t { font-weight: 600; max-width: 26ch; }
+.look-again li .o { color: var(--ink-3); }
 .look-again li .o code { font-size: .92em; padding: 0 3px; }
 .look-again li .btn { min-height: 36px; padding: 0 8px; font-size: var(--t-sm); color: var(--accent); }
 .look-again li.more { display: block; min-height: 0; padding: 6px 0 0 28px; border: 0; color: var(--ink-3); }
 @media (max-width: 560px) {
-  .look-again li { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 4px 0; }
+  .look-again li { grid-template-columns: 18px minmax(0, 1fr) auto; }
   .look-again li .t { max-width: none; }
   .look-again li .o { grid-column: 2; grid-row: 2; }
   .look-again li .btn { grid-column: 3; grid-row: 1 / span 2; }

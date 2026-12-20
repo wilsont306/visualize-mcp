@@ -133,11 +133,18 @@ export function start({ font }) {
   // Questions, problems and code exercises skipped on purpose ("block:index"). With those answered wrong, they come back
   // in the review; ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
-  // A lucky guess comes back too: right, but not yet known.
-  const toReview = (key) => {
+  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
+  const needsReview = (key) => {
     const o = outcomes.get(key);
-    return (o ? !o.right || o.sure === 'guess' : skippedKeys.has(key)) && !reviewed.has(key);
+    return o ? !o.right || o.sure === 'guess' : skippedKeys.has(key);
   };
+  const toReview = (key) => needsReview(key) && !reviewed.has(key);
+  // How many review cards each has had ("block:index"): a try again from the recap is another, on a new problem where
+  // the page makes one.
+  const cardsMade = new Map();
+  // Still to put right: the review has not put it right yet, nor had it explained (not reached yet, skipped there, or
+  // missed there again).
+  const owed = (key) => needsReview(key) && (!reviewed.has(key) || reviewed.get(key).right === false);
   // The questions, problems, code exercise and algorithm practice in a block, by "block:index": what can be answered,
   // skipped and reviewed.
   const itemKeys = (b) => (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
@@ -453,16 +460,16 @@ export function start({ font }) {
     if (!keys.length) return own;
     return { text: [own.text, reviewNote(keys)].filter(Boolean).join(' · '), state: blockState(keys) };
   }
-  // How the review went for these: still to come, put right (on a new case, or the same question again), or not yet.
+  // How the review went for these: still to come, put right there (on a new case or the same question), explained there,
+  // or still to put right (missed there again, or skipped there).
   function reviewNote(keys) {
-    const r = keys.map((key) => reviewed.get(key)).filter(Boolean);
+    const said = (key) => reviewed.get(key)?.right;
     const count = (n, words) => (n ? `${n} ${words}` : '');
     return [
       count(keys.filter(comingBack).length, 'back in Review'),
-      count(r.filter((x) => x.right && x.variant).length, 'fixed in review'),
-      count(r.filter((x) => x.right && !x.variant).length, 'right in review'),
-      count(r.filter((x) => x.right === null).length, 'explained in review'),
-      count(r.filter((x) => x.right === false).length, 'not yet in review'),
+      count(keys.filter((key) => said(key) === true).length, 'put right in review'),
+      count(keys.filter((key) => said(key) === null).length, 'explained in review'),
+      count(keys.filter((key) => owed(key) && !comingBack(key)).length, 'still to put right'),
     ]
       .filter(Boolean)
       .join(' · ');
@@ -1462,12 +1469,11 @@ export function start({ font }) {
   // the recap.
 
   const blockSteps = () => steps.filter((s) => s.kind === 'block');
-  // Every question, problem and code exercise to come back in the review (missed, skipped on purpose or guessed), in
-  // lesson order.
-  const missedItems = () =>
-    lesson.blocks
-      .flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })))
-      .filter((item) => toReview(item.key));
+  // Every question, problem, code exercise and algorithm practice, in lesson order, as the review asks it: its key, its
+  // block, the question and how it was first answered.
+  const items = () => lesson.blocks.flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })));
+  // The ones to come back in the review: missed, skipped on purpose or guessed.
+  const missedItems = () => items().filter((item) => toReview(item.key));
   // Still to come in the review: not answered there yet, and not skipped there either (a skip is the student's choice).
   const comingBack = (key) => toReview(key) && !steps.some((s) => s.kind === 'review' && s.key === key && s.skipped);
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
@@ -1515,6 +1521,8 @@ export function start({ font }) {
   // a code exercise to do again, or, for a wrong prediction, why it printed what it did.
   function reviewStep(item) {
     const { key, b, q, i, kind, o } = item;
+    const round = (cardsMade.get(key) ?? 0) + 1;
+    cardsMade.set(key, round);
     const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
     const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = key;
@@ -1532,7 +1540,7 @@ export function start({ font }) {
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
-      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o) : variantOf(q, { practice: kind === 'practice' });
+      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q, { practice: kind === 'practice' });
       const asked = variant ?? q;
       c.body.append(el('p', { className: 'was' }, icon('redo'), ...wasLine(o, Boolean(variant))));
       const v = kind === 'algorithm' ? practiceView(asked) : viewFor(b, asked, i, { again: true });
@@ -1559,9 +1567,9 @@ export function start({ font }) {
     return step;
   }
 
-  const algorithmAgain = (b, key, o) => {
+  const algorithmAgain = (b, key, o, round) => {
     const kinds = PRACTICE[b.algorithm];
-    return practiceProblem(b.algorithm, rng(hashSeed(`${seed}:${key}:review`)), { kind: kinds.includes(o?.problem) ? o.problem : kinds[0] });
+    return practiceProblem(b.algorithm, rng(hashSeed(`${seed}:${key}:review${round > 1 ? `:${round}` : ''}`)), { kind: kinds.includes(o?.problem) ? o.problem : kinds[0] });
   };
 
   // A wrong prediction, back in the review. Python's output was shown, so guessing it again would test memory: the
@@ -1586,9 +1594,11 @@ export function start({ font }) {
     const check = btn('Ask the tutor to check it', 'quiet');
     const off = () => (box.value.trim() ? '' : 'Write why first');
     box.addEventListener('input', () => c.gate(off()));
-    const rate = (right, text, state) => {
+    // How the review went: false for Not yet, else null, explained, since the page has no check of a reason (I had it
+    // is the student's own word, after reading the notes). hadIt: what they said, for the tutor.
+    const rate = (right, text, state, hadIt = null) => {
       noteReview(key, right);
-      tell({ type: 'review', block: b.id, kind: 'code', ...(right === null ? {} : { hadIt: right }) });
+      tell({ type: 'review', block: b.id, kind: 'code', ...(hadIt === null ? {} : { hadIt }) });
       c.setOutcome(text, state);
       c.primary('Continue');
     };
@@ -1607,7 +1617,7 @@ export function start({ font }) {
         // Their reason stays in its box just above, to compare.
         c.tell('hint', 'Why it printed that', reasons, 'Did you have it?');
         c.primary('I had it', () => {
-          rate(true, 'had it', 'ok');
+          rate(null, 'had it', 'ok', true);
           c.secondary();
           c.next();
         });
@@ -1616,7 +1626,7 @@ export function start({ font }) {
       off(),
     );
     notYet.addEventListener('click', () => {
-      rate(false, 'not yet', 'miss');
+      rate(false, 'not yet', 'miss', false);
       c.secondary(check);
     });
     skip.addEventListener('click', () => {
@@ -1748,12 +1758,16 @@ export function start({ font }) {
       beside.more.addEventListener('click', practise);
       let shownBeside = null;
 
-      // A row for a step that needs another look: its mark, title and line, and a way to it.
+      // A row for a step that needs another look: its mark, title and line, and a way back. A step with some still to
+      // put right gives them again, fresh (Try again); any other opens the step.
       const row = (s) => {
         const { text, state } = lineOf(s);
-        const to = btn(`Go to step ${blockSteps().indexOf(s) + 1}`, 'quiet');
-        to.addEventListener('click', () => jump(steps.indexOf(s)));
-        return el('li', {}, markOf(s, state), el('span', { className: 't' }, rich(s.title)), el('span', { className: 'o' }, rich(text)), to);
+        const again = itemKeys(s.block).some(owed);
+        const title = el('span', { className: 't', id: `again-${s.id}` }, rich(s.title));
+        const to = btn(again ? 'Try again' : `Go to step ${blockSteps().indexOf(s) + 1}`, 'quiet');
+        if (again) to.setAttribute('aria-describedby', title.id);
+        to.addEventListener('click', () => (again ? retry(s) : jump(steps.indexOf(s))));
+        return el('li', {}, markOf(s, state), title, el('span', { className: 'o' }, rich(text)), to);
       };
       const rows = (title, list) => {
         if (!list.length) return [];
@@ -1763,32 +1777,29 @@ export function start({ font }) {
 
       // Counted afresh whenever a result changes: steps can be done in any order, and come back to.
       step.refresh = () => {
-        // The questions, problems and code exercises: the ones answered, and how each went.
+        // The questions, problems and code exercises: how many were right first time (a lucky guess was not), put right
+        // in the review, explained there, and still to put right. Before any is tried, how many there are.
         const all = lesson.blocks.flatMap(itemKeys);
-        const met = all.map((key) => outcomes.get(key)).filter(Boolean);
-        const r = all.map((key) => reviewed.get(key)).filter(Boolean);
-        const correct = met.filter((o) => o.right && o.sure !== 'guess').length;
-        const unsure = met.filter((o) => o.right && o.sure === 'guess').length;
-        const sureOnes = met.filter((o) => o.sure === 'sure');
-        const fixed = r.filter((x) => x.right && x.variant).length;
-        const rightAgain = r.filter((x) => x.right && !x.variant).length;
+        const firstTime = all.filter((key) => outcomes.get(key)?.right && outcomes.get(key).sure !== 'guess').length;
+        const said = (right) => all.filter((key) => needsReview(key) && reviewed.get(key)?.right === right).length;
+        const still = all.filter(owed).length;
+        const tried = all.some((key) => outcomes.has(key) || skippedKeys.has(key));
         // Each count with its words, spaced in the text too, so a screen reader does not run the numbers together.
-        const part = (n, words, kind = null) => el('span', { className: kind ? `got ${kind}` : '' }, kind ? icon(kind) : null, el('b', {}, String(n)), ` ${words} `);
+        const part = (n, words, kind = null) => (n ? el('span', { className: kind ? `got ${kind}` : '' }, kind ? icon(kind) : null, el('b', {}, String(n)), ` ${words} `) : null);
         tally.replaceChildren(
           ...[
-            all.length ? el('span', {}, 'Answered ', el('b', {}, `${met.length} of ${all.length}`), ' ') : null,
-            met.length ? part(correct, 'correct', 'yes') : null,
-            met.length ? part(met.filter((o) => !o.right).length, 'not quite', 'no') : null,
-            unsure ? part(unsure, 'not sure', 'maybe') : null,
-            fixed ? part(fixed, 'fixed in review') : null,
-            rightAgain ? part(rightAgain, 'right in review') : null,
-            sureOnes.length ? part(`${sureOnes.filter((o) => o.right).length}/${sureOnes.length}`, 'right when sure') : null,
+            all.length && !tried ? el('span', {}, 'Answered ', el('b', {}, `0 of ${all.length}`), ' ') : null,
+            tried ? part(`${firstTime} of ${all.length}`, 'right first time', 'yes') : null,
+            part(said(true), 'put right in the review'),
+            part(said(null), 'explained in the review'),
+            part(still, 'still to put right', 'no'),
             ...triesTally(),
           ].filter(Boolean),
         );
-        // Missed, skipped or not sure, and still to put right; then what was not tried, the checks first.
+        // Still to put right (or, for a step without questions, missed or not sure); then what was not tried, the
+        // checks first.
         const marked = blockSteps().map((s) => [s, lineOf(s).state]);
-        const again = marked.filter(([s, state]) => state === 'miss' || (state === 'unsure' && (!itemKeys(s.block).length || itemKeys(s.block).some(comingBack))));
+        const again = marked.filter(([s, state]) => (itemKeys(s.block).length ? itemKeys(s.block).some(owed) : state === 'miss' || state === 'unsure'));
         const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
         const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
         look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]));
@@ -1815,8 +1826,8 @@ export function start({ font }) {
     onward();
   }
   // The steps Continue goes through after step k: the rest in order, or on the test path only the checks, then the
-  // reviews and the recap.
-  const pathFrom = (k) => steps.slice(k + 1).filter((s) => s.kind !== 'block' || !testPath || TESTS.has(s.block.type));
+  // review cards still waiting (not ones over, as after a retry from the recap) and the recap.
+  const pathFrom = (k) => steps.slice(k + 1).filter((s) => (s.kind === 'block' ? !testPath || TESTS.has(s.block.type) : s.kind !== 'review' || waitingCard(s)));
   // On to the next step on the path. Past the last block (or check), a review card goes in for each one missed, skipped
   // or guessed, before the recap.
   function onward() {
@@ -1846,6 +1857,34 @@ export function start({ font }) {
       build(step);
       step.row.dataset.state = 'now';
     }
+  }
+  // Another go, from the recap, at a step's questions still to put right: a fresh review card for each, in place of one
+  // that is over (answered or skipped there), and the first of them opens. Answering it counts as any review does.
+  function retry(s) {
+    const keys = itemKeys(s.block).filter(owed);
+    for (const key of keys) {
+      const old = steps.find((x) => x.kind === 'review' && x.key === key);
+      const over = old && (reviewed.has(key) || old.skipped);
+      reviewed.delete(key);
+      if (over) swapStep(old, reviewStep(items().find((item) => item.key === key)));
+    }
+    addReviews(); // a card for any that has none yet
+    progress();
+    jump(steps.findIndex((x) => x.kind === 'review' && keys.includes(x.key)));
+  }
+  // A step gives its place to a new one: in the list of steps, and on the page.
+  function swapStep(old, fresh) {
+    steps[steps.indexOf(old)] = fresh;
+    const box = $('tutor'); // a message's note stays on the page
+    if (old.row.contains(box)) {
+      box.hidden = true;
+      $('nb').append(box);
+    }
+    for (const node of old.row.querySelectorAll('[data-sketch]')) chrome.remove(node);
+    old.row.replaceWith(fresh.row);
+    if (paced) return;
+    build(fresh);
+    fresh.row.dataset.state = 'now';
   }
 
   // After anything that changes a result: every step's line and mark, the step bar and the recap follow, wherever the
@@ -2296,6 +2335,7 @@ export function start({ font }) {
     outcomes.clear();
     reviewed.clear();
     skippedKeys.clear();
+    cardsMade.clear();
     diagrams.clear();
     steps = [];
     at = -1;

@@ -24,7 +24,7 @@ before(async () => {
 
 const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards', 'algorithm']);
 const lessonOf = (name) => results[name].result.structuredContent.lesson;
-// Every question, problem, code exercise and algorithm practice in a lesson: what "Answered X of Y" counts.
+// Every question, problem, code exercise and algorithm practice in a lesson: what the recap counts them out of.
 const items = (lesson) => lesson.blocks.reduce((n, b) => n + (b.type === 'quiz' ? b.questions.length : b.type === 'practice' ? b.problems.length : b.type === 'code' || b.type === 'algorithm' ? 1 : 0), 0);
 
 // Opens a lesson in the stand-in host as teach gave it, or changed (given to the page directly, past the server's strict
@@ -187,13 +187,13 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     const recap = now(frame);
     assert.equal(await recap.locator('h2').textContent(), 'Recap');
     assert.equal(await recap.locator('.recap-goal').textContent(), `Your goal: ${lesson.goal} Can you do it now?`);
-    assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 4/);
-    // What needs another look: the quiz, answered wrong; then what was not tried, each with a way to it: the checks
-    // first (the run's practice, then the practice with a problem left), then steps 1 and 4, jumped past on the test
-    // path.
+    assert.match(await recap.locator('.tally').textContent(), /1 of 4\s*right first time\s*1\s*still to put right/);
+    // What needs another look: the quiz, answered wrong, to try again; then what was not tried, each with a way to it:
+    // the checks first (the run's practice, then the practice with a problem left), then steps 1 and 4, jumped past on
+    // the test path.
     assert.deepEqual(await recap.locator('.look-again h3').allTextContents(), ['Try these again', 'Not tried yet']);
     const lists = recap.locator('.look-again ul');
-    assert.deepEqual(await lists.nth(0).locator('button').allTextContents(), ['Go to step 3']);
+    assert.deepEqual(await lists.nth(0).locator('button').allTextContents(), ['Try again']);
     assert.match(await lists.nth(0).textContent(), /Not quite/);
     assert.deepEqual(await lists.nth(1).locator('button').allTextContents(), ['Go to step 2', 'Go to step 5', 'Go to step 1']);
     assert.match(await lists.nth(1).textContent(), /1 of 2 tried · 1 right first time/);
@@ -206,9 +206,9 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     assert.equal(await recap.locator('details.key-points').getAttribute('open'), null);
     await shoot(tab, frame, 'progress');
 
-    // A step to look at again opens from its row, and the recap is one tap away again.
-    await recap.getByRole('button', { name: 'Go to step 3' }).click();
-    assert.equal(await at(frame), 'step-check');
+    // The quiz's row opens its question again, on the review card waiting for it; the recap is one tap away again.
+    await recap.getByRole('button', { name: 'Try again' }).click();
+    assert.equal(await at(frame), 'step-check-0-review');
     await chip(frame, -1).click();
     // Explaining it back goes to the tutor; then the key points open.
     await recap.locator('details.explain-back summary').click();
@@ -229,7 +229,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     assert.equal(await recap.locator('.confirm p').textContent(), 'Clear your answers and start again?');
     await recap.getByRole('button', { name: 'Keep my answers' }).click();
     assert.ok(await recap.locator('.confirm').isHidden());
-    assert.match(await recap.locator('.tally').textContent(), /Answered 2 of 4/);
+    assert.match(await recap.locator('.tally').textContent(), /1 of 4\s*right first time/);
     await recap.getByRole('button', { name: 'Start over' }).click();
     await recap.getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
@@ -259,7 +259,7 @@ test('a lesson with nothing to answer has no count of answers in its recap', { t
   }
 });
 
-test('a missed question with a new case (again) gets that case in the review; without one the same question comes back, "right in review"', { timeout: 90000 }, async () => {
+test('a missed question with a new case (again) gets that case in the review; without one the same question comes back; either way it is put right in review', { timeout: 90000 }, async () => {
   const lesson = structuredClone(lessonOf('quicksort'));
   const quiz = lesson.blocks.find((b) => b.type === 'quiz');
   const q = quiz.questions[0];
@@ -314,12 +314,10 @@ test('a missed question with a new case (again) gets that case in the review; wi
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
 
-    // A new case answered right is fixed; the same question again is only right in review.
+    // A new case answered right and the same question again both count as put right in the review.
     assert.equal(await at(frame), 'step-recap');
-    const tally = await now(frame).locator('.tally').textContent();
-    assert.match(tally, /\D2\s*fixed in review/);
-    assert.match(tally, /\D1\s*right in review/);
-    assert.match(await frame.locator('#step-practice .trail-line').textContent(), /1 fixed in review · 1 right in review/);
+    assert.match(await now(frame).locator('.tally').textContent(), /\D3\s*put right in the review/);
+    assert.match(await frame.locator('#step-practice .trail-line').textContent(), /2 put right in review/);
     // Put right in the review, the steps are amber: not wrong any more, not right first time either.
     const marks = (await bar(frame)).map((c) => c.mark);
     assert.deepEqual([marks[3], marks[5]], ['unsure', 'unsure'], 'the quiz and the practice');
@@ -350,10 +348,8 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     assert.match(await quiz.locator('.band').textContent(), /^Not quite/);
     assert.equal((await bar(frame))[3].mark, 'miss');
     assert.match(await frame.locator('#step-check .trail-line').textContent(), /0 of 1 right first time · 1 back in Review/);
-    const tally = await recap.locator('.tally').textContent();
-    assert.match(tally, /Answered 1 of 4/);
-    assert.match(tally, /\D1\s*not quite/);
-    assert.match(await recap.locator('.look-again').textContent(), /Try these again.*Go to step 3/s);
+    assert.match(await recap.locator('.tally').textContent(), /0 of 4\s*right first time\s*1\s*still to put right/);
+    assert.match(await recap.locator('.look-again').textContent(), /Try these again.*Try again/s);
 
     // The cell promised the question at the end: the recap's button puts it in, before the recap, and goes there.
     assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Review the 1 I missed');
@@ -366,7 +362,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await review.getByRole('button', { name: 'Think so' }).click();
     assert.match(await review.locator('.band').textContent(), /^Correct/);
     // Right in the review: the recap and the quiz's mark follow.
-    assert.match(await recap.locator('.tally').textContent(), /\D1\s*right in review/);
+    assert.match(await recap.locator('.tally').textContent(), /\D1\s*put right in the review/);
     assert.equal((await bar(frame))[3].mark, 'unsure');
     assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Answer the 3 you left', 'the two problems and the algorithm practice');
     assert.deepEqual(errors(seen), []);

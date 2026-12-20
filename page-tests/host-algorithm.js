@@ -202,7 +202,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not quite`);
     assert.match(await frame.locator('#count').textContent(), /1 to review/);
     await frame.locator('.chip').last().click();
-    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*not quite/);
+    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
 
     // In the review: the same kind of problem on a new list, marked against its own answer.
     assert.equal(await label(frame), 'Review the 1 I missed');
@@ -216,8 +216,8 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
-    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*fixed in review/);
-    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: not quite · 1 fixed in review/);
+    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*put right in the review/);
+    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: not quite · 1 put right in review/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
