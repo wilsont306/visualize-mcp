@@ -138,7 +138,7 @@ export function diffRows(typed, printed) {
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, askText, body), rich, icon, ready (a
 // promise while Python loads, or null), next (the primary that moves on), run (code -> { out, error }),
-// record(right, detail), say, tell.
+// record(right, detail) for the first try, skip() when the student skips it, say, tell.
 export function codeBlock(b, ctx) {
   const { c, rich } = ctx;
   const predicting = b.task === 'predict';
@@ -252,10 +252,10 @@ export function codeBlock(b, ctx) {
   if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
   c.body.append(status, out, errCard);
   const runBtn = btn(predicting ? 'Edit and run' : 'Run');
-  const reset = btn('Start over', 'quiet');
+  const reset = btn('Reset code', 'quiet');
   const hintBtn = b.hint ? btn('Need a hint?', 'quiet') : null;
   const solBtn = b.solution ? btn('Show solution', 'quiet') : null;
-  const skip = btn('Skip', 'quiet'); // moves on; a skipped exercise shows as not done in the trail
+  const skip = btn('Skip', 'quiet'); // moves on; a skipped exercise is marked skipped, and comes back in the review
   let revealed = !predicting;
   let misses = 0;
   let hinted = false;
@@ -419,6 +419,8 @@ export function codeBlock(b, ctx) {
 
   runBtn.addEventListener('click', run);
   skip.addEventListener('click', () => {
+    ctx.skip?.();
+    c.setOutcome('skipped', 'unsure');
     ctx.tell({ block: b.id, type: 'code', task: b.task, skipped: true });
     c.next();
   });
@@ -459,7 +461,7 @@ export function codeBlock(b, ctx) {
         : `About the code exercise "${b.prompt}": `
       : `About the code exercise "${b.prompt}": here is my code:\n${ed.value}\n${out.hidden ? '' : `It printed: ${out.textContent}\n`}Can you give me a hint, without the full answer?`;
 
-  c.setOutcome(predicting || b.task !== 'run' ? 'skipped' : 'seen', predicting || b.task !== 'run' ? 'miss' : 'ok');
+  c.setOutcome('not tried', 'todo');
   c.primary(kept, predicting ? predict : b.task === 'run' ? run : check);
   gate();
   secondaries();
