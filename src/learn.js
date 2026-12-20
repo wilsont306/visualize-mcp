@@ -177,7 +177,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store.
   function buildServer() {
-    const server = new McpServer({ name: 'learn-mcp', version: '0.3.0' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.3.1' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
