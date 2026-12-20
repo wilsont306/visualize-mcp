@@ -325,15 +325,12 @@ const ROUND_HINT = {
   quick: (input) => `Go from the left. Each number smaller than ${input.at(-1)} swaps to position i, and i moves on one. Last, ${input.at(-1)} swaps to position i.`,
   heap: (input) => `Start at position ${Math.floor(input.length / 2) - 1} and go back to 0. Swap each number with its bigger child while that child is bigger.`,
 };
-// Why the array after the first round is what it is, in a sentence.
+// Why the array after the first round is what it is, in a sentence. The round always changes it (practiceProblem).
 const ROUND_WHY = {
   bubble: (input) => `${Math.max(...input)} is the biggest, so the pass carries it to the end.`,
-  insertion: ([x, y]) => (x > y ? `${x} is bigger than the key ${y}, so it shifts right and ${y} goes first.` : `${x} is not bigger than the key ${y}, so nothing moves.`),
-  selection: (input) => {
-    const least = Math.min(...input);
-    return input[0] === least ? `${least} is the smallest and already at position 0, so nothing moves.` : `${least} is the smallest, so it swaps with ${input[0]} at position 0.`;
-  },
-  merge: ([x, y]) => (x <= y ? `${x} is not bigger than ${y}, so it stays first.` : `${y} is smaller than ${x}, so it goes first.`),
+  insertion: ([x, y]) => `${x} is bigger than the key ${y}, so it shifts right and ${y} goes first.`,
+  selection: (input) => `${Math.min(...input)} is the smallest, so it swaps with ${input[0]} at position 0.`,
+  merge: ([x, y]) => `${y} is smaller than ${x}, so it goes first.`,
   quick: (input) => {
     const pivot = input.at(-1);
     const smaller = input.filter((v) => v < pivot).length;
@@ -362,8 +359,14 @@ function perRound(t, op) {
 // one of PRACTICE[name], the first by default: a missed problem can come back as a fresh one of the same kind.
 export function practiceProblem(name, rand, { kind = PRACTICE[name][0], n = 6 } = {}) {
   if (!PRACTICE[name]?.includes(kind)) throw new Error(`no practice "${kind}" for "${name}"`);
-  const input = freshArray(n, rand);
-  const t = trace(name, input);
+  // A round to trace by hand changes the array: one the round leaves as it is (a quicksort pivot that is already the
+  // largest, say) is drawn again, so copying the question is never the answer.
+  let input = freshArray(n, rand);
+  let t = trace(name, input);
+  while (kind === 'round' && t.rounds[0].every((v, i) => v === input[i])) {
+    input = freshArray(n, rand);
+    t = trace(name, input);
+  }
   const info = ALGORITHMS[name];
   const list = `[${input.join(', ')}]`;
   const each = `Each ${info.round} in turn`;

@@ -238,11 +238,11 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    // ✓ / ✗ / ? counts: the quiz was not quite right, then right when it came back (the same question, so right in the
-    // review rather than fixed).
-    assert.match(text, /\D0\s*correct/);
-    assert.match(text, /\D1\s*not quite/);
-    assert.match(text, /\D1\s*right in review/);
+    // The counts: none right first time; the quiz put right when it came back; the problems, skipped in the lesson and
+    // in the review, still to put right.
+    assert.match(text, /0 of 4\s*right first time/);
+    assert.match(text, /\D1\s*put right in the review/);
+    assert.match(text, /\D2\s*still to put right/);
     // Explaining it back is there to open, beside the recap's main button rather than in its place.
     await now(frame).locator('details.explain-back summary').click();
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
@@ -363,7 +363,7 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
   }
 });
 
-test('how sure: a confident mistake is a surprise, a lucky guess comes back in the review, and the recap counts right when sure', { timeout: 60000 }, async () => {
+test('how sure: a confident mistake is a surprise the tutor hears of, and a lucky guess comes back in the review', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -401,7 +401,7 @@ test('how sure: a confident mistake is a surprise, a lucky guess comes back in t
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await toRecap();
-    assert.match(await now(frame).textContent(), /0\/1\s*right when sure/);
+    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
     await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
 
     // Start over (it asks first); a right guess says so and comes back in the review.

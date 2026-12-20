@@ -160,10 +160,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 
 /* The step bar: a chip for every step, to go anywhere; back and on; settings. The row of chips has 7px above and
  * below each chip, inside the bar's height, so a chip's focus ring is not cut off and a tap 5px off a chip still
- * lands on it: every button in the bar answers a tap across 44px of height (::after). */
-.bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
+ * lands on it: every button in the bar answers a tap across 44px of height (::after). Scoped to its id: the run's
+ * columns are .bar too (algoview.js), and so took its place on top. */
+#bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); backdrop-filter: blur(6px); }
-.bar[hidden] { display: none; }
+#bar[hidden] { display: none; }
 .chips { flex: 1; min-width: 0; display: flex; gap: 4px; list-style: none; margin: 0; padding: 7px 5px; scroll-padding-inline: 5px; overflow-x: auto; scrollbar-width: thin; }
 .chip { position: relative; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface);
   color: var(--ink-2); font: 600 calc(14px * var(--k) * var(--kf))/1 var(--font-ui); display: inline-grid; place-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
@@ -719,26 +720,28 @@ figure { margin: 0; }
 progress { width: 100%; margin-top: 8px; }
 
 /* Review and recap */
-.tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 0 0 10px; max-width: none; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-sm); color: var(--ink-3); margin: 4px 0 10px; max-width: none; }
 .tally .got { display: inline-flex; align-items: center; gap: 5px; }
 .tally .got .ic { width: 20px; height: 20px; }
 .tally .got.yes { color: var(--right); } .tally .got.no { color: var(--wrong); } .tally .got.maybe { color: var(--notyet); }
-/* The recap: the goal as a question, then what needs another look, a row a step with a way to it. */
-.recap-goal { color: var(--ink-2); margin-bottom: 10px; }
+/* The recap: the goal, the box to answer it in, then what needs another look, a row a step with a way to it. A row's
+ * words wrap, so what is still to put right shows whole. */
+.recap-goal { color: var(--ink-2); margin-bottom: 0; }
 .recap-goal b { color: var(--ink); }
 .look-again h3 { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 12px 0 2px; }
 .look-again ul { list-style: none; margin: 0; padding: 0; max-width: var(--measure); }
 .look-again li { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 36px; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
-.look-again li .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26ch; }
-.look-again li .o { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-again li .t { font-weight: 600; max-width: 26ch; }
+.look-again li .o { color: var(--ink-3); }
 .look-again li .o code { font-size: .92em; padding: 0 3px; }
 .look-again li .btn { min-height: 36px; padding: 0 8px; font-size: var(--t-sm); color: var(--accent); }
 .look-again li.more { display: block; min-height: 0; padding: 6px 0 0 28px; border: 0; color: var(--ink-3); }
+/* On a phone the title runs across the row, with its line and its button under it. */
 @media (max-width: 560px) {
   .look-again li { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 4px 0; }
-  .look-again li .t { max-width: none; }
+  .look-again li .t { grid-column: 2 / span 2; max-width: none; }
   .look-again li .o { grid-column: 2; grid-row: 2; }
-  .look-again li .btn { grid-column: 3; grid-row: 1 / span 2; }
+  .look-again li .btn { grid-column: 3; grid-row: 2; }
 }
 .explain-back, .key-points { margin-top: 6px; font-size: var(--t-sm); color: var(--ink-2); }
 .explain-back > summary, .key-points > summary { cursor: pointer; width: fit-content; padding-block: 8px; font: 600 calc(16px * var(--k) * var(--kf))/1.3 var(--font-ui); color: var(--ink); }

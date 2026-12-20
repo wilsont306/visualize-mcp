@@ -133,11 +133,18 @@ export function start({ font }) {
   // Questions, problems and code exercises skipped on purpose ("block:index"). With those answered wrong, they come back
   // in the review; ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
-  // A lucky guess comes back too: right, but not yet known.
-  const toReview = (key) => {
+  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
+  const needsReview = (key) => {
     const o = outcomes.get(key);
-    return (o ? !o.right || o.sure === 'guess' : skippedKeys.has(key)) && !reviewed.has(key);
+    return o ? !o.right || o.sure === 'guess' : skippedKeys.has(key);
   };
+  const toReview = (key) => needsReview(key) && !reviewed.has(key);
+  // How many review cards each has had ("block:index"): a try again from the recap is another, on a new problem where
+  // the page makes one.
+  const cardsMade = new Map();
+  // Still to put right: the review has not put it right yet, nor had it explained (not reached yet, skipped there, or
+  // missed there again).
+  const owed = (key) => needsReview(key) && (!reviewed.has(key) || reviewed.get(key).right === false);
   // The questions, problems, code exercise and algorithm practice in a block, by "block:index": what can be answered,
   // skipped and reviewed.
   const itemKeys = (b) => (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
@@ -370,8 +377,13 @@ export function start({ font }) {
           else b.removeAttribute('aria-disabled');
         }
         why.textContent = off;
-        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay.
-        if (onSure) sureBox.hidden = Boolean(off);
+        // How sure waits out of sight until there is an answer to be sure of; Skip and what to do first stay. When an
+        // answer brings it, it comes into view.
+        if (onSure) {
+          const shows = sureBox.hidden && !off;
+          sureBox.hidden = Boolean(off);
+          if (shows) inView(() => showPart(sureBox, acts));
+        }
       },
       // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
       // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
@@ -397,6 +409,8 @@ export function start({ font }) {
         band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         chrome.scan(band);
         say(band.textContent);
+        // It comes into view, with the main button after it where both fit: inline, the chat caps the view.
+        inView(() => showPart(band, acts));
       },
       clear() {
         band.hidden = true;
@@ -447,16 +461,16 @@ export function start({ font }) {
     if (!keys.length) return own;
     return { text: [own.text, reviewNote(keys)].filter(Boolean).join(' · '), state: blockState(keys) };
   }
-  // How the review went for these: still to come, put right (on a new case, or the same question again), or not yet.
+  // How the review went for these: still to come, put right there (on a new case or the same question), explained there,
+  // or still to put right (missed there again, or skipped there).
   function reviewNote(keys) {
-    const r = keys.map((key) => reviewed.get(key)).filter(Boolean);
+    const said = (key) => reviewed.get(key)?.right;
     const count = (n, words) => (n ? `${n} ${words}` : '');
     return [
       count(keys.filter(comingBack).length, 'back in Review'),
-      count(r.filter((x) => x.right && x.variant).length, 'fixed in review'),
-      count(r.filter((x) => x.right && !x.variant).length, 'right in review'),
-      count(r.filter((x) => x.right === null).length, 'explained in review'),
-      count(r.filter((x) => x.right === false).length, 'not yet in review'),
+      count(keys.filter((key) => said(key) === true).length, 'put right in review'),
+      count(keys.filter((key) => said(key) === null).length, 'explained in review'),
+      count(keys.filter((key) => owed(key) && !comingBack(key)).length, 'still to put right'),
     ]
       .filter(Boolean)
       .join(' · ');
@@ -1053,14 +1067,16 @@ export function start({ font }) {
     // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best.
     const asksSure = !practice && settings.sure === 'on';
     let sure = null;
-    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer (or
-    // the worked solution, for practice).
+    // Beside the main button, one more at a time: Skip before trying; after a miss, a hint first, then the answer. For
+    // practice, the worked solution once the hint is open, after a second miss (hint or not), or after the first when
+    // there is no hint to give.
+    const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !hintBtn);
     const secondaries = () => {
       if (over) return c.secondary();
       if (!tries) return c.secondary(skipBtn);
+      if (offersSolution()) return c.secondary(solBtn);
       if (hintBtn && !hinted) return c.secondary(hintBtn);
-      if (practice) return c.secondary(solBtn && (hinted || tries >= 2) ? solBtn : null);
-      return c.secondary(showBtn);
+      return c.secondary(practice ? null : showBtn);
     };
     const askAgain = () => {
       if (asksSure && tries === 0) {
@@ -1108,7 +1124,7 @@ export function start({ font }) {
         c.tell('wrong', 'Not quite', r.why, `The answer is: ${r.truth}.`, whyRight(r), ...v.extras(false));
         return finish('miss');
       }
-      c.tell('wrong', 'Not quite', r.why, practice && tries >= 2 ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
+      c.tell('wrong', 'Not quite', r.why, offersSolution() ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
       if (practice) {
         c.primary('Check', check);
         gate();
@@ -1459,12 +1475,11 @@ export function start({ font }) {
   // the recap.
 
   const blockSteps = () => steps.filter((s) => s.kind === 'block');
-  // Every question, problem and code exercise to come back in the review (missed, skipped on purpose or guessed), in
-  // lesson order.
-  const missedItems = () =>
-    lesson.blocks
-      .flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })))
-      .filter((item) => toReview(item.key));
+  // Every question, problem, code exercise and algorithm practice, in lesson order, as the review asks it: its key, its
+  // block, the question and how it was first answered.
+  const items = () => lesson.blocks.flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })));
+  // The ones to come back in the review: missed, skipped on purpose or guessed.
+  const missedItems = () => items().filter((item) => toReview(item.key));
   // Still to come in the review: not answered there yet, and not skipped there either (a skip is the student's choice).
   const comingBack = (key) => toReview(key) && !steps.some((s) => s.kind === 'review' && s.key === key && s.skipped);
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
@@ -1512,6 +1527,8 @@ export function start({ font }) {
   // a code exercise to do again, or, for a wrong prediction, why it printed what it did.
   function reviewStep(item) {
     const { key, b, q, i, kind, o } = item;
+    const round = (cardsMade.get(key) ?? 0) + 1;
+    cardsMade.set(key, round);
     const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
     const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = key;
@@ -1529,7 +1546,7 @@ export function start({ font }) {
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
-      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o) : variantOf(q, { practice: kind === 'practice' });
+      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q, { practice: kind === 'practice' });
       const asked = variant ?? q;
       c.body.append(el('p', { className: 'was' }, icon('redo'), ...wasLine(o, Boolean(variant))));
       const v = kind === 'algorithm' ? practiceView(asked) : viewFor(b, asked, i, { again: true });
@@ -1556,9 +1573,9 @@ export function start({ font }) {
     return step;
   }
 
-  const algorithmAgain = (b, key, o) => {
+  const algorithmAgain = (b, key, o, round) => {
     const kinds = PRACTICE[b.algorithm];
-    return practiceProblem(b.algorithm, rng(hashSeed(`${seed}:${key}:review`)), { kind: kinds.includes(o?.problem) ? o.problem : kinds[0] });
+    return practiceProblem(b.algorithm, rng(hashSeed(`${seed}:${key}:review${round > 1 ? `:${round}` : ''}`)), { kind: kinds.includes(o?.problem) ? o.problem : kinds[0] });
   };
 
   // A wrong prediction, back in the review. Python's output was shown, so guessing it again would test memory: the
@@ -1583,9 +1600,11 @@ export function start({ font }) {
     const check = btn('Ask the tutor to check it', 'quiet');
     const off = () => (box.value.trim() ? '' : 'Write why first');
     box.addEventListener('input', () => c.gate(off()));
-    const rate = (right, text, state) => {
+    // How the review went: false for Not yet, else null, explained, since the page has no check of a reason (I had it
+    // is the student's own word, after reading the notes). hadIt: what they said, for the tutor.
+    const rate = (right, text, state, hadIt = null) => {
       noteReview(key, right);
-      tell({ type: 'review', block: b.id, kind: 'code', ...(right === null ? {} : { hadIt: right }) });
+      tell({ type: 'review', block: b.id, kind: 'code', ...(hadIt === null ? {} : { hadIt }) });
       c.setOutcome(text, state);
       c.primary('Continue');
     };
@@ -1604,7 +1623,7 @@ export function start({ font }) {
         // Their reason stays in its box just above, to compare.
         c.tell('hint', 'Why it printed that', reasons, 'Did you have it?');
         c.primary('I had it', () => {
-          rate(true, 'had it', 'ok');
+          rate(null, 'had it', 'ok', true);
           c.secondary();
           c.next();
         });
@@ -1613,7 +1632,7 @@ export function start({ font }) {
       off(),
     );
     notYet.addEventListener('click', () => {
-      rate(false, 'not yet', 'miss');
+      rate(false, 'not yet', 'miss', false);
       c.secondary(check);
     });
     skip.addEventListener('click', () => {
@@ -1636,10 +1655,10 @@ export function start({ font }) {
       .slice(0, 4);
   }
 
-  // The recap: the goal, what was answered, and what needs another look with a way to each. Its main button is the one
-  // thing most worth doing next: the review, the questions left, or more practice. Explaining it back is there to open,
-  // and the key points under it open once the student has explained it, so they recall before they read. Start over
-  // asks first.
+  // The recap: the goal, with a box to show it in your own words, what was answered, and what needs another look with
+  // a way to each. Its main button is the one thing most worth doing next: the review, the questions left, or more
+  // practice. The box is there to open (folded, the recap stays short in the chat), and the key points open once the
+  // student has explained it, so they recall before they read. Start over asks first.
   function recapStep() {
     const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', verb: 'Look back', mark: 'flag', acts: true });
     step.build = () => {
@@ -1647,12 +1666,11 @@ export function start({ font }) {
       const gap = leftOutNote(lesson.blocks.length);
       if (gap) c.body.append(gap);
       c.body.append(el('h2', { id: 'recap-title', tabIndex: -1 }, 'Recap'));
-      if (lesson.goal) c.body.append(el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?'));
       const tally = el('p', { className: 'tally' });
       const look = el('div', { className: 'look-again' });
-      c.body.append(tally, look);
 
-      // Explaining it back, for the tutor to check against the sources; then the key points.
+      // Explaining it back, for the tutor to check against the sources; then the key points. With a goal, the box asks
+      // for the goal itself, just under it: explaining it is the one check of the goal.
       const words = el('textarea', { id: 'explain-text', rows: 3 });
       const send = btn('Send to tutor');
       const sent = el('p', { className: 'small-note', ariaLive: 'polite' });
@@ -1665,12 +1683,8 @@ export function start({ font }) {
           return words.focus();
         }
         if (keys) keys.open = true; // recalled: now the key points
-        await post(
-          [
-            { type: 'text', text: `Here is my explanation of ${lesson.topic}, in my own words:\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` },
-          ],
-          sent,
-        );
+        const what = lesson.goal ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:` : `Here is my explanation of ${lesson.topic}, in my own words:`;
+        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button.
@@ -1679,10 +1693,12 @@ export function start({ font }) {
         e.preventDefault();
         sendIt();
       });
-      c.body.append(
-        el('details', { className: 'explain-back' }, el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works'), words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent),
-        keys,
-      );
+      const ask = lesson.goal
+        ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
+        : [el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works')];
+      const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?') : null;
+      const explain = el('details', { className: 'explain-back' }, ...ask, words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
+      c.body.append(...[goal, explain, tally, look, keys].filter(Boolean));
       const sources = el(
         'details',
         { className: 'srcs' },
@@ -1745,12 +1761,16 @@ export function start({ font }) {
       beside.more.addEventListener('click', practise);
       let shownBeside = null;
 
-      // A row for a step that needs another look: its mark, title and line, and a way to it.
+      // A row for a step that needs another look: its mark, title and line, and a way back. A step with some still to
+      // put right gives them again, fresh (Try again); any other opens the step.
       const row = (s) => {
         const { text, state } = lineOf(s);
-        const to = btn(`Go to step ${blockSteps().indexOf(s) + 1}`, 'quiet');
-        to.addEventListener('click', () => jump(steps.indexOf(s)));
-        return el('li', {}, markOf(s, state), el('span', { className: 't' }, rich(s.title)), el('span', { className: 'o' }, rich(text)), to);
+        const again = itemKeys(s.block).some(owed);
+        const title = el('span', { className: 't', id: `again-${s.id}` }, rich(s.title));
+        const to = btn(again ? 'Try again' : `Go to step ${blockSteps().indexOf(s) + 1}`, 'quiet');
+        if (again) to.setAttribute('aria-describedby', title.id);
+        to.addEventListener('click', () => (again ? retry(s) : jump(steps.indexOf(s))));
+        return el('li', {}, markOf(s, state), title, el('span', { className: 'o' }, rich(text)), to);
       };
       const rows = (title, list) => {
         if (!list.length) return [];
@@ -1760,32 +1780,29 @@ export function start({ font }) {
 
       // Counted afresh whenever a result changes: steps can be done in any order, and come back to.
       step.refresh = () => {
-        // The questions, problems and code exercises: the ones answered, and how each went.
+        // The questions, problems and code exercises: how many were right first time (a lucky guess was not), put right
+        // in the review, explained there, and still to put right. Before any is tried, how many there are.
         const all = lesson.blocks.flatMap(itemKeys);
-        const met = all.map((key) => outcomes.get(key)).filter(Boolean);
-        const r = all.map((key) => reviewed.get(key)).filter(Boolean);
-        const correct = met.filter((o) => o.right && o.sure !== 'guess').length;
-        const unsure = met.filter((o) => o.right && o.sure === 'guess').length;
-        const sureOnes = met.filter((o) => o.sure === 'sure');
-        const fixed = r.filter((x) => x.right && x.variant).length;
-        const rightAgain = r.filter((x) => x.right && !x.variant).length;
+        const firstTime = all.filter((key) => outcomes.get(key)?.right && outcomes.get(key).sure !== 'guess').length;
+        const said = (right) => all.filter((key) => needsReview(key) && reviewed.get(key)?.right === right).length;
+        const still = all.filter(owed).length;
+        const tried = all.some((key) => outcomes.has(key) || skippedKeys.has(key));
         // Each count with its words, spaced in the text too, so a screen reader does not run the numbers together.
-        const part = (n, words, kind = null) => el('span', { className: kind ? `got ${kind}` : '' }, kind ? icon(kind) : null, el('b', {}, String(n)), ` ${words} `);
+        const part = (n, words, kind = null) => (n ? el('span', { className: kind ? `got ${kind}` : '' }, kind ? icon(kind) : null, el('b', {}, String(n)), ` ${words} `) : null);
         tally.replaceChildren(
           ...[
-            all.length ? el('span', {}, 'Answered ', el('b', {}, `${met.length} of ${all.length}`), ' ') : null,
-            met.length ? part(correct, 'correct', 'yes') : null,
-            met.length ? part(met.filter((o) => !o.right).length, 'not quite', 'no') : null,
-            unsure ? part(unsure, 'not sure', 'maybe') : null,
-            fixed ? part(fixed, 'fixed in review') : null,
-            rightAgain ? part(rightAgain, 'right in review') : null,
-            sureOnes.length ? part(`${sureOnes.filter((o) => o.right).length}/${sureOnes.length}`, 'right when sure') : null,
+            all.length && !tried ? el('span', {}, 'Answered ', el('b', {}, `0 of ${all.length}`), ' ') : null,
+            tried ? part(`${firstTime} of ${all.length}`, 'right first time', 'yes') : null,
+            part(said(true), 'put right in the review'),
+            part(said(null), 'explained in the review'),
+            part(still, 'still to put right', 'no'),
             ...triesTally(),
           ].filter(Boolean),
         );
-        // Missed, skipped or not sure, and still to put right; then what was not tried, the checks first.
+        // Still to put right (or, for a step without questions, missed or not sure); then what was not tried, the
+        // checks first.
         const marked = blockSteps().map((s) => [s, lineOf(s).state]);
-        const again = marked.filter(([s, state]) => state === 'miss' || (state === 'unsure' && (!itemKeys(s.block).length || itemKeys(s.block).some(comingBack))));
+        const again = marked.filter(([s, state]) => (itemKeys(s.block).length ? itemKeys(s.block).some(owed) : state === 'miss' || state === 'unsure'));
         const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
         const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
         look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]));
@@ -1812,8 +1829,8 @@ export function start({ font }) {
     onward();
   }
   // The steps Continue goes through after step k: the rest in order, or on the test path only the checks, then the
-  // reviews and the recap.
-  const pathFrom = (k) => steps.slice(k + 1).filter((s) => s.kind !== 'block' || !testPath || TESTS.has(s.block.type));
+  // review cards still waiting (not ones over, as after a retry from the recap) and the recap.
+  const pathFrom = (k) => steps.slice(k + 1).filter((s) => (s.kind === 'block' ? !testPath || TESTS.has(s.block.type) : s.kind !== 'review' || waitingCard(s)));
   // On to the next step on the path. Past the last block (or check), a review card goes in for each one missed, skipped
   // or guessed, before the recap.
   function onward() {
@@ -1843,6 +1860,34 @@ export function start({ font }) {
       build(step);
       step.row.dataset.state = 'now';
     }
+  }
+  // Another go, from the recap, at a step's questions still to put right: a fresh review card for each, in place of one
+  // that is over (answered or skipped there), and the first of them opens. Answering it counts as any review does.
+  function retry(s) {
+    const keys = itemKeys(s.block).filter(owed);
+    for (const key of keys) {
+      const old = steps.find((x) => x.kind === 'review' && x.key === key);
+      const over = old && (reviewed.has(key) || old.skipped);
+      reviewed.delete(key);
+      if (over) swapStep(old, reviewStep(items().find((item) => item.key === key)));
+    }
+    addReviews(); // a card for any that has none yet
+    progress();
+    jump(steps.findIndex((x) => x.kind === 'review' && keys.includes(x.key)));
+  }
+  // A step gives its place to a new one: in the list of steps, and on the page.
+  function swapStep(old, fresh) {
+    steps[steps.indexOf(old)] = fresh;
+    const box = $('tutor'); // a message's note stays on the page
+    if (old.row.contains(box)) {
+      box.hidden = true;
+      $('nb').append(box);
+    }
+    for (const node of old.row.querySelectorAll('[data-sketch]')) chrome.remove(node);
+    old.row.replaceWith(fresh.row);
+    if (paced) return;
+    build(fresh);
+    fresh.row.dataset.state = 'now';
   }
 
   // After anything that changes a result: every step's line and mark, the step bar and the recap follow, wherever the
@@ -2157,6 +2202,7 @@ export function start({ font }) {
   // .past-goal); and in the chat, a step taller than Claude lets the view be gets a line at its top with a button to
   // full screen. Claude gives that height as containerDimensions.maxHeight. Without it, the steps that are tall at any
   // width get the line: the algorithm, the 3D model and the footage (TALL).
+  let roomFor = null; // the step the line was last fitted to
   function fit() {
     $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
     $('nb').classList.toggle('past-goal', Boolean(lesson) && paced && at > 0);
@@ -2170,7 +2216,15 @@ export function start({ font }) {
       const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
       tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line > cap : TALL.has(step.block?.type);
     }
-    if (room.hidden === tooTall) room.hidden = !tooTall;
+    if (room.hidden === tooTall) {
+      // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
+      // is reading: the page scrolls by as much as the line moved the step.
+      const kept = step && step === roomFor ? step.row : null;
+      const top = kept?.getBoundingClientRect().top;
+      room.hidden = !tooTall;
+      if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
+    }
+    roomFor = step ?? null;
   }
   // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the step
   // bar or the settings come or go, the text size, font or style changes, or the frame changes size. The host's
@@ -2196,6 +2250,27 @@ export function start({ font }) {
     show();
   });
   for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, () => (showAgain = null), { capture: true, passive: true });
+  // How tall the view is once the chat has fitted the frame to the page: inline, where the chat caps the view
+  // (containerDimensions.maxHeight), the page's height up to the cap, though the frame may not have grown yet; else the
+  // frame as it is. A scroll worked out for the frame as it will be does not come undone when it grows.
+  function viewHeight() {
+    const cap = inlineInChat() && host ? host.getHostContext()?.containerDimensions?.maxHeight : 0;
+    return cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight;
+  }
+  // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
+  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
+  // not shown (a row of actions with nothing in it) is left out.
+  function showPart(first, last = first) {
+    const shown = [last, first].filter((part) => part.getClientRects().length);
+    if (!shown.includes(first)) return;
+    const bar = $('bar');
+    const under = (bar.hidden ? 0 : parseFloat(getComputedStyle(bar).top) + bar.offsetHeight) + 8;
+    const view = viewHeight();
+    const top = first.getBoundingClientRect().top;
+    const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
+    const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
+    if (by) scrollBy(0, by);
+  }
 
   $('fold-line').addEventListener('click', () => {
     const open = !$('nb').classList.contains('unfolded');
@@ -2266,6 +2341,7 @@ export function start({ font }) {
     outcomes.clear();
     reviewed.clear();
     skippedKeys.clear();
+    cardsMade.clear();
     diagrams.clear();
     steps = [];
     at = -1;
