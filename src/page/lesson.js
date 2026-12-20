@@ -285,6 +285,7 @@ export function start({ font }) {
 
     let onGo = NEXT;
     let off = '';
+    let offField = null;
     const c = {
       step,
       body,
@@ -313,8 +314,11 @@ export function start({ font }) {
         acts.classList.remove('is-next');
         c.gate(offText);
       },
-      gate(offText) {
+      // Why the primary is off, if it is, and the field that puts it right: a press while it is off goes there (to the
+      // body's first field when none is named).
+      gate(offText, field = null) {
         off = offText || '';
+        offField = field;
         for (const b of [go, ...sureBtns]) {
           if (off) b.setAttribute('aria-disabled', 'true');
           else b.removeAttribute('aria-disabled');
@@ -361,26 +365,18 @@ export function start({ font }) {
       askText: null, // the question Ask starts with, when the block knows better than the step's title
       next: () => advance(step),
     };
+    // A press while the primary is off says why and goes to the field that puts it right.
+    const whyOff = () => {
+      say(off);
+      (offField ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
+    };
     go.addEventListener('click', () => {
       if (go.hasAttribute('aria-busy')) return;
-      if (off) {
-        say(off);
-        body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
-        return;
-      }
+      if (off) return whyOff();
       if (onGo === NEXT) advance(step);
       else onGo?.();
     });
-    for (const b of sureBtns) {
-      b.addEventListener('click', () => {
-        if (off) {
-          say(off);
-          body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select')?.focus();
-          return;
-        }
-        onSure?.(b.dataset.sure);
-      });
-    }
+    for (const b of sureBtns) b.addEventListener('click', () => (off ? whyOff() : onSure?.(b.dataset.sure)));
     ask.addEventListener('click', () => askTutor(c.askText?.() ?? `About "${step.title}": `, step));
     return c;
   }
@@ -522,7 +518,7 @@ export function start({ font }) {
       );
       const gate = () => {
         const v = field.value.trim();
-        c.gate(!v ? 'Type how many first' : /^\d+$/.test(v) && Number(v) <= times ? '' : `Type a number from 0 to ${times}`);
+        c.gate(!v ? 'Type how many first' : /^\d+$/.test(v) && Number(v) <= times ? '' : `Type a number from 0 to ${times}`, field);
       };
       field.addEventListener('input', () => !field.readOnly && gate());
       const again = btn('Count again', 'quiet');

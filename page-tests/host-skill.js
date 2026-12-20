@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, press, opened, at, shoot, client, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, PIXEL } from './harness.js';
 
 useHost();
 
@@ -44,6 +44,7 @@ const items = (frame) =>
       })),
     );
 const label = async (frame) => (await now(frame).locator('[data-primary] .go-label').textContent()).trim();
+const focused = (loc) => loc.evaluate((x) => x === document.activeElement);
 
 test('the steps card walks the steps with its one button, and each step shows its photo, tip, mistake and why', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS);
@@ -123,15 +124,25 @@ test('Try it: the student counts how many tries worked, against the target, goes
     assert.match(await box.textContent(), /It worked if: The handle lands back in your grip, fingers clear\./);
     assert.match(await box.textContent(), /Your target: 8 of 10/);
     assert.equal((await items(frame)).some((s) => s.current), false, 'no step in play while trying');
-    // Check stays off until there is a count from 0 to 10, and says why.
+    // Check stays off until there is a count from 0 to 10, and says why. Pressing it, or Enter, keeps the student in the
+    // field (not in the model's Speed, which comes first in the card), so what they type next lands there.
     assert.equal(await label(frame), 'Check');
     assert.equal(await now(frame).locator('[data-primary]').getAttribute('aria-disabled'), 'true');
     assert.match(await now(frame).locator('.why-off').textContent(), /Type how many first/);
     const field = box.getByLabel('How many worked?');
-    await field.fill('12');
-    assert.match(await now(frame).locator('.why-off').textContent(), /Type a number from 0 to 10/);
-    await field.fill('6');
+    assert.equal(await focused(field), true, 'Try it starts in its field');
     await field.press('Enter');
+    assert.equal(await focused(field), true, 'Enter with no count stays in the field');
+    await tab.keyboard.type('12');
+    assert.equal(await field.inputValue(), '12', 'what is typed next lands in the field');
+    assert.match(await now(frame).locator('.why-off').textContent(), /Type a number from 0 to 10/);
+    await primary(frame).click({ force: true }); // a click on Check while it is off, as a mouse can
+    assert.equal(await focused(field), true, 'Check with a count over 10 goes back to the field');
+    await tab.keyboard.press('Backspace');
+    await tab.keyboard.press('Backspace');
+    await tab.keyboard.type('6');
+    assert.equal(await field.inputValue(), '6');
+    await tab.keyboard.press('Enter');
     // Below the target: not yet, and where did it go wrong?
     await until(() => band(frame).textContent(), (t) => /^6 of 10 worked/.test(t), 'the count marked');
     assert.match(await band(frame).textContent(), /Not yet at your target of 8\. Where did it go wrong\?/);
