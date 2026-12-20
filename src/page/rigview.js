@@ -1,7 +1,8 @@
 // The rig block: a 3D object of simple parts on hinges, played through the model's keyframes. The student plays it at
 // full, half or quarter speed, scrubs it, steps from pose to pose and drags to turn it round. Parts are drawn
-// flat-shaded with ink outlines, like a technical sketch. Where the device can't draw 3D (no WebGL), the poses' captions
-// show as a numbered list instead. THREE is the inlined three.js (a classic script before this one).
+// flat-shaded with ink outlines, like a technical sketch, with a key that names each part's colour. Where the device
+// can't draw 3D (no WebGL), the poses' captions show as a numbered list instead. THREE is the inlined three.js (a
+// classic script before this one).
 import { poseAt, duration, filled, partOrder } from '../engines/rig.js';
 
 function el(tag, props = {}, ...children) {
@@ -40,11 +41,17 @@ function posesList(frames) {
   ].filter(Boolean);
 }
 
-// The rig in its own card, with every control (Play, Back and Next a pose, the speed, the time, a scrubber), or with
-// compact set, inside a steps card: the drawing, Play this step and the speed, while the steps move it with go(from, to),
-// which plays the move from one moment to the next (or shows the second at once, without animate). drawn is false where
-// the device can't draw it: the card lists the poses instead, and a steps card keeps its flat diagram.
-export function rigBlock(b, { say, tell }, { compact = false } = {}) {
+// A part's id in words, for a key with no better name: "bite-handle" and "biteHandle" read "bite handle".
+const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+
+// The rig in its own card, with every control (Play, Back and Next a pose, the speed, the time, a scrubber) and a key to
+// its parts, or with compact set, inside a steps card: the drawing and its key (view), and Play this step with the
+// speed (controls), while the steps
+// move it with go(from, to), which plays the move from one moment to the next (or shows the second at once, without
+// animate), and light the parts each is about with highlight(ids). names: what each part is called, by id, for the
+// key. drawn is false where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat
+// diagram.
+export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {}) {
   const T = duration(b);
   const frames = filled(b);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${b.title ?? b.id}. Drag or use the arrow keys to turn it.` });
@@ -70,6 +77,7 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
   scene.add(turntable);
   const ink = new THREE.LineBasicMaterial({ color: 0x2b3448 });
   const joints = new Map(); // part id -> its hinge group
+  const looks = new Map(); // part id -> its mesh and outline, to light some parts and dim the rest
   let root = null;
   for (const p of partOrder(b)) {
     const g = new THREE.Group();
@@ -85,7 +93,9 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
     }
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: TONES[p.tone ?? 'metal'], roughness: 0.7, metalness: p.tone === 'metal' ? 0.3 : 0, flatShading: true }));
     mesh.position.fromArray(p.offset ?? [0, 0, 0]);
-    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ink));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), ink);
+    mesh.add(edges);
+    looks.set(p.id, { mesh, edges });
     g.add(mesh);
     g.userData = { part: p, base: g.position.clone() };
     (p.parent ? joints.get(p.parent) : turntable).add(g);
@@ -219,6 +229,33 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
   show(0, { quiet: true });
   stop();
 
+  // The key under the drawing: each part's colour and name.
+  const keyed = new Map(); // part id -> its line in the key
+  const key = el('ul', { className: 'rig-key', ariaLabel: 'The parts and their colours' }, ...b.parts.map((p) => {
+    const swatch = el('i', { className: 'sw', ariaHidden: 'true' });
+    swatch.style.background = TONES[p.tone ?? 'metal'];
+    const line = el('li', {}, swatch, names[p.id] ?? words(p.id));
+    keyed.set(p.id, line);
+    return line;
+  }));
+  // Picks out the parts named, in the drawing and in the key: the rest fade, so a part behind them shows through. With
+  // none of this rig's parts named, every part shows as it is.
+  const faint = new THREE.LineBasicMaterial({ color: 0x2b3448, transparent: true, opacity: 0.25, depthWrite: false });
+  function highlight(ids = []) {
+    const lit = new Set(ids.filter((id) => looks.has(id)));
+    for (const [id, { mesh, edges }] of looks) {
+      const dim = lit.size > 0 && !lit.has(id);
+      const m = mesh.material;
+      if (m.transparent !== dim) m.needsUpdate = true; // three.js builds an opaque part's shader without its opacity
+      Object.assign(m, { transparent: dim, opacity: dim ? 0.2 : 1, depthWrite: !dim });
+      edges.material = dim ? faint : ink;
+      keyed.get(id).classList.toggle('lit', lit.has(id));
+      keyed.get(id).classList.toggle('dim', dim);
+    }
+    stage.dataset.lit = [...lit].join(' ');
+    draw();
+  }
+
   if (compact) {
     const go = (from, to, { animate = false } = {}) => {
       stop();
@@ -227,10 +264,12 @@ export function rigBlock(b, { say, tell }, { compact = false } = {}) {
       else show(to, { quiet: true });
       play.querySelector('.label-text').textContent = playText();
     };
-    return { nodes: [stage, el('div', { className: 'actions' }, play, el('label', { className: 'inline' }, 'Speed ', speed))], drawn: true, go, duration: T };
+    highlight();
+    return { view: [stage, key], controls: el('div', { className: 'actions rig-acts' }, play, el('label', { className: 'inline' }, 'Speed ', speed)), drawn: true, go, highlight, duration: T };
   }
   const nodes = [
     stage,
+    key,
     caption,
     el('div', { className: 'actions' }, play, prev, next, el('label', { className: 'inline' }, 'Speed ', speed), clock),
     el('div', { className: 'rig-scrub' }, scrub),
