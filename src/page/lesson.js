@@ -1445,6 +1445,7 @@ export function start({ font }) {
   $('steps').addEventListener('click', showNext);
 
   // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
+  // On a phone the chips give way to a bar of segments, one per step, that opens the Steps list.
   const CHIP = { intro: 'flag', review: 'redo' };
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
@@ -1468,6 +1469,7 @@ export function start({ font }) {
         return el('li', {}, chip);
       }),
     );
+    $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     $('map-list').replaceChildren(...steps.map((s, j) => stepRow(s, j, marks[j])));
     // The opening card's list: what each step asks of you, and once the lesson has started, how it went.
     $('plan')?.replaceChildren(...blockSteps().map((s) => stepRow(s, steps.indexOf(s), started ? marks[steps.indexOf(s)] : null)));
@@ -1482,7 +1484,8 @@ export function start({ font }) {
   }
 
   // ---- The Steps list: every step to jump from ---------------------------------------------------------------------
-  // In place of the open card, from the bar's Steps button: each step's mark, its number, its name and how it went. A row opens its step; the same button or Esc closes the list.
+  // In place of the open card, from the bar's Steps button (the segments on a phone): each step's mark, its number, its
+  // name and how it went. A row opens its step; the same button or Esc closes the list.
   const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
   // mark: the step's state, or null on the opening card before the lesson starts, where the row says what you do there.
   function stepRow(s, j, mark) {
@@ -1502,8 +1505,8 @@ export function start({ font }) {
     return el('li', {}, row);
   }
   // Shows or hides the list. Opened, it is drawn afresh and takes the focus; closed with Esc, the focus goes back to
-  // the Steps button.
-  const toggles = [$('map-btn')];
+  // the button that opened it (the Steps button, or the segments on a phone).
+  const toggles = [$('map-btn'), $('segs')];
   function showList(open, { refocus = false } = {}) {
     const was = listing;
     listing = open;

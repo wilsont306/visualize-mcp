@@ -213,6 +213,60 @@ test('a review card says which step its question came from', { timeout: 60000 },
   }
 });
 
+test('on a phone the step bar is a thin bar with a segment for every step, and a tap on it opens the list', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+  try {
+    const { args, result } = results.quicksort;
+    const blocks = result.structuredContent.lesson.blocks;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    await width(tab, 390);
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // Read, watch and compare, miss the quiz, then on to the practice.
+    while ((await at(frame)) !== `step-${blocks[quiz].id}`) await press(frame);
+    await missTwice(frame, blocks[quiz].questions[0]);
+    await press(frame);
+    assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
+
+    const bar = await frame.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const segs = document.getElementById('segs');
+      const track = [...segs.querySelectorAll('.seg-step')];
+      const nav = document.getElementById('bar');
+      return {
+        chips: document.getElementById('chips').offsetParent !== null,
+        steps: document.getElementById('map-btn').offsetParent !== null,
+        segs: segs.offsetParent !== null,
+        name: segs.getAttribute('aria-label'),
+        states: track.map((s) => s.className.replace(/^seg-step\s*/, '').replace(/\s*end$/, '')),
+        inside: track.every((s) => box(s).width > 0 && box(s).left >= box(segs).left && box(s).right <= box(segs).right),
+        fits: box(nav).right <= document.documentElement.clientWidth && nav.scrollWidth <= nav.clientWidth,
+      };
+    });
+    assert.deepEqual(
+      { chips: bar.chips, steps: bar.steps, segs: bar.segs, name: bar.name, inside: bar.inside, fits: bar.fits },
+      { chips: false, steps: false, segs: true, name: 'Steps', inside: true, fits: true },
+      'segments in place of the chips, every one in view',
+    );
+    assert.deepEqual(bar.states, ['ok', 'ok', 'ok', 'ok', 'miss', 'now', 'todo'], 'one segment per step, coloured by how it went');
+    await shoot(tab, frame, 'map-phone');
+
+    // A tap opens the list; a row opens its step.
+    await frame.locator('#segs').click();
+    assert.equal(await frame.locator('#segs').getAttribute('aria-expanded'), 'true');
+    assert.equal((await rows(frame, '#step-map')).length, blocks.length + 2);
+    await shoot(tab, frame, 'map-phone-list');
+    await frame.locator('#step-map button').nth(quiz + 1).click();
+    assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+    assert.ok(await frame.locator('#step-map').isHidden());
+    assert.equal(await frame.locator('#segs').getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('test me: it opens on the first check, Continue goes on to the next check, then the review and the recap', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {

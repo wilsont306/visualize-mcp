@@ -172,8 +172,25 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nav-btn:disabled { opacity: .35; cursor: default; background: transparent; }
 .nav-btn .ic { width: 18px; height: 18px; }
 .nav-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
-/* The Steps button opens the list of steps. */
+/* The Steps button opens the list of steps. On a phone a bar of segments stands in for the chips and opens it: one
+ * segment per step, coloured by how it went, the open one taller, and a dot at each end for the goal and the recap. */
 .map-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 9px; font: 600 var(--t-sm)/1 var(--font-ui); }
+.segs { display: none; flex: 1; min-width: 0; height: 36px; padding: 0 10px; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: var(--ink-2); cursor: pointer; }
+.segs:hover, .segs[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.segs > .ic { width: 18px; height: 18px; }
+.seg-track { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; }
+.seg-step { flex: 1 1 0; min-width: 2px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink-3) 30%, transparent); }
+.seg-step.end { flex: 0 0 8px; }
+.seg-step.ok { background: var(--right); }
+.seg-step.miss { background: var(--wrong); }
+.seg-step.unsure { background: var(--notyet); }
+.seg-step.now { height: 16px; background: var(--accent); }
+.seg-step.now.end { height: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media (max-width: 560px) {
+  .chips, .map-btn { display: none; }
+  .segs { display: flex; }
+}
 .settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
 .settings[hidden] { display: none; }
 /* The Steps list shows in place of the open card (and the Next line under it). */
@@ -902,6 +919,7 @@ progress { width: 100%; margin-top: 8px; }
   <nav class="bar" id="bar" aria-label="Steps" hidden>
     <button class="nav-btn" id="prev" type="button" aria-label="Previous step"></button>
     <ol class="chips" id="chips"></ol>
+    <button class="segs" id="segs" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"><span class="seg-track" id="seg-track" aria-hidden="true"></span></button>
     <button class="nav-btn" id="onward" type="button" aria-label="Next step"></button>
     <button class="nav-btn map-btn" id="map-btn" type="button" aria-expanded="false" aria-controls="step-map">Steps</button>
     <button class="nav-btn" id="full-btn" type="button" aria-label="Fullscreen" hidden></button>
