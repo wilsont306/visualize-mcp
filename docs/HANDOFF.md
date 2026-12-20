@@ -49,10 +49,10 @@ Gotchas found along the way:
 
 | What | State |
 |---|---|
-| `main` | Everything above (pull requests #1 to #12 merged), at version 0.3.1: the clean page, goal first, with photos |
-| npm | **0.3.0** (the notebook page). 0.3.1 is ready on `main`: the owner runs `npm publish` from an up-to-date clone of `main`, logged in to npm as `banana306`, the package's only maintainer |
-| GitHub release | **v0.3.0**, with `visualize-mcp.mcpb`. v0.3.1 is to do: a release with the tag `v0.3.1` on `main` and the bundle from `npm run bundle` attached. Cloud sessions are not allowed to create releases |
-| Hosted (Cloudflare) | **Live, 0.3.1**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
+| `main` | Everything above (pull requests #1 to #14 merged), at version 0.3.2: the clean page, goal first, with photos, moving freely, on squared paper |
+| npm | **0.3.1** (the clean page with photos). 0.3.2 is ready on `main`: the owner runs `npm publish` from an up-to-date clone of `main`, logged in to npm as `banana306`, the package's only maintainer |
+| GitHub release | **v0.3.1**, with `visualize-mcp.mcpb`. v0.3.2 is to do: a release with the tag `v0.3.2` on `main` and the bundle from `npm run bundle` attached. Cloud sessions are not allowed to create releases |
+| Hosted (Cloudflare) | **Live, 0.3.2**, at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
 | Website | **Live** at `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`). Redeploy with `npm run deploy:site` from a machine logged in with `npx wrangler login`. Deploys from a cloud session go up as a Worker with the files inside its script, because the session's proxy cannot pass Cloudflare's asset upload; the next `npm run deploy:site` replaces that with the normal static-files Worker |
 
 Both Workers were deployed with an API token from the "Edit Cloudflare Workers" template plus Cloudflare Pages edit. `wrangler` 4.176 turns `wrangler pages ...` commands into Worker deploys, so use `npm run deploy:site` for the website, not `wrangler pages`. On Windows PowerShell 5, run each command separately (`&&` doesn't work there).
@@ -89,7 +89,7 @@ Not done yet: line numbers in code, review versions of code exercises, a dark st
 ## Suggested next steps, in order
 
 1. Done: the design options (#7) and the notebook page (#8) are merged.
-2. Publish 0.3.1 (the owner): `npm publish` as `banana306`, and the v0.3.1 GitHub release with the `.mcpb` attached. The hosted server and the website already run it.
+2. Publish 0.3.2 (the owner): `npm publish` as `banana306`, and the v0.3.2 GitHub release with the `.mcpb` attached. The hosted server and the website already run it.
 3. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
 4. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
 5. Ideas borrowed from similar tools (see the research below):
