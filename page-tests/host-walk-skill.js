@@ -1,9 +1,9 @@
 // npm run test:host (this file: node --test page-tests/host-walk-skill.js)
 //
 // The 3D move and the footage step, for a learner on a phone and at first sight: on a phone the model stays in view
-// under the step bar while the steps and Next scroll; each step lights the parts it is about, and a key under the model
-// names them; the rig's own card opens with its caption and Play in view; and on a phone the footage step says that
-// Load my clip can film.
+// under the step bar while the steps, Next and Previous scroll, and Previous keeps the keyboard's place; each step
+// lights the parts it is about, and a key under the model names them; the rig's own card opens with its caption and
+// Play in view; and on a phone the footage step says that Load my clip can film.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -65,8 +65,26 @@ const shown = (w, part) => Boolean(w[part]) && w[part][0] >= w.bar - 1 && w[part
 const inPlay = (frame) => now(frame).locator('.step-list button').evaluateAll((bs) => bs.findIndex((b) => b.getAttribute('aria-current') === 'step'));
 const label = async (frame) => (await now(frame).locator('[data-primary] .go-label').textContent()).trim();
 const band = (frame) => now(frame).locator('.band');
+const previous = (frame) => now(frame).getByRole('button', { name: 'Previous', exact: true });
+// Which of the open card's buttons has the keyboard: Next (the primary), Previous, or something else.
+const focused = (frame) =>
+  frame.evaluate(() => {
+    const a = document.activeElement;
+    if (!a.closest('.step[data-state="now"]')) return a === document.body ? 'the page' : a.outerHTML.slice(0, 60);
+    return a.matches('[data-primary]') ? 'Next' : a.textContent.trim();
+  });
+// Once step i is in play, after the learner's move (`how`): the model and its key are in view, and so is the step,
+// below the key rather than under the model. Returns where the parts are.
+async function playing(frame, i, how) {
+  await until(() => inPlay(frame), (k) => k === i, `step ${i + 1} in play`);
+  const w = await where(frame);
+  const said = `after ${how} to step ${i + 1}: ${JSON.stringify(w)}`;
+  assert.ok(shown(w, 'stage') && shown(w, 'key'), `the model and its key are in view ${said}`);
+  assert.ok(shown(w, 'step') && w.step[0] >= w.key[1], `the step in play is in view, not under the model, ${said}`);
+  return { w, said };
+}
 
-test('on a phone the model stays in view under the step bar while the steps and Next scroll: after each Next, and after a pick of where it went wrong', { timeout: 90000 }, async () => {
+test('on a phone the model stays in view under the step bar while the steps and Next scroll: after each Next and Previous, and after a pick of where it went wrong', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS, PHONE, { width: 390, touch: true });
   try {
     const taught = await withTries();
@@ -82,14 +100,19 @@ test('on a phone the model stays in view under the step bar while the steps and 
     // Each Next plays the step's moment in view, and the step's words and Next stay in view with it.
     for (let i = 1; i < how.items.length; i++) {
       await press(frame);
-      await until(() => inPlay(frame), (k) => k === i, `step ${i + 1} in play`);
-      const w = await where(frame);
-      const said = `after Next to step ${i + 1}: ${JSON.stringify(w)}`;
-      assert.ok(shown(w, 'stage') && shown(w, 'key'), `the model and its key are in view ${said}`);
-      assert.ok(shown(w, 'step') && w.step[0] >= w.key[1], `the step in play is in view, not under the model, ${said}`);
+      const { w, said } = await playing(frame, i, 'Next');
       assert.ok(shown(w, 'next'), `Next is in view ${said}`);
       if (i === 2) await snap(tab, 'walk-skill');
     }
+    // Previous goes back the same way, down to the first step. There Previous goes, and the keyboard goes on to Next,
+    // which stays where it is: below the first step's words.
+    for (let i = how.items.length - 2; i >= 0; i--) {
+      await previous(frame).tap();
+      await playing(frame, i, 'Previous');
+      assert.equal(await focused(frame), i > 0 ? 'Previous' : 'Next', `the keyboard's place on step ${i + 1}`);
+    }
+    assert.equal(await previous(frame).count(), 0, 'no Previous on the first step');
+    for (let i = 1; i < how.items.length; i++) await press(frame);
     // Try it, below the target: the buttons for where it went wrong say their steps, not just their numbers.
     assert.equal(await label(frame), 'Try it');
     await press(frame);
@@ -110,6 +133,37 @@ test('on a phone the model stays in view under the step bar while the steps and 
     assert.ok(shown(w, 'stage') && shown(w, 'key'), `the model and its key are in view ${said}`);
     assert.ok(shown(w, 'step') && w.step[0] >= w.key[1], `step 3 is in view, not under the model, ${said}`);
     assert.equal(await frame.evaluate(() => document.activeElement.closest('li')?.querySelector('.step-extra')?.innerText ?? ''), `Common mistake: ${how.items[2].mistake}`, 'the keyboard goes on from step 3');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('by keyboard, Enter on Previous goes back one step each time, and on the first step the keyboard goes on to Next', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, INLINE, { width: 760 });
+  try {
+    const { args, result } = balisong();
+    const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
+    await teach(bridge, { args, result });
+    await opened(frame);
+    await walkTo(frame, how.id);
+    for (let i = 1; i < how.items.length; i++) {
+      await press(frame);
+      await until(() => inPlay(frame), (k) => k === i, `step ${i + 1} in play`);
+    }
+    // From Next, Shift+Tab reaches Previous. Each Enter goes back a step, and the keyboard stays on Previous.
+    await now(frame).locator('[data-primary]').focus();
+    await tab.keyboard.press('Shift+Tab');
+    assert.equal(await focused(frame), 'Previous');
+    for (let i = how.items.length - 2; i >= 0; i--) {
+      await tab.keyboard.press('Enter');
+      await until(() => inPlay(frame), (k) => k === i, `Enter to go back to step ${i + 1}`);
+      assert.equal(await focused(frame), i > 0 ? 'Previous' : 'Next', `the keyboard's place on step ${i + 1}`);
+    }
+    // From Next, Enter goes on again, in the same card.
+    await tab.keyboard.press('Enter');
+    await until(() => inPlay(frame), (k) => k === 1, 'Enter on Next to go on to step 2');
+    assert.equal(await at(frame), `step-${how.id}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
