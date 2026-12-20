@@ -185,6 +185,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .settings fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #style-pick { width: auto; min-height: 36px; padding: 0 10px; font: 500 var(--t-sm) var(--font-ui); color: var(--ink); border-radius: 8px; }
 .style-row .small-note { flex-basis: 100%; margin: 2px 0 0 70px; }
+/* In the chat the page wears Claude's own look, so the style can only be picked where it shows: in fullscreen. */
+:root[data-style="native"] .style-row { display: none; }
 .settings legend { float: left; width: 64px; font: 600 var(--t-sm)/34px var(--font-ui); color: var(--ink-2); }
 .seg { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line-strong);
   font: 500 var(--t-sm)/1 var(--font-ui); color: var(--ink-2); cursor: pointer; }

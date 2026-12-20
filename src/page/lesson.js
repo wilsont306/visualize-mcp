@@ -232,6 +232,7 @@ export function start({ font }) {
     }
     const inset = ctx?.safeAreaInsets;
     if (inset) for (const side of ['top', 'right', 'bottom', 'left']) root.style.setProperty(`--safe-${side}`, `${Math.max(0, Number(inset[side]) || 0)}px`);
+    if (lesson && paced === showsWhole()) setView(!showsWhole());
     fit();
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
@@ -1484,10 +1485,13 @@ export function start({ font }) {
     $('settings-btn').setAttribute('aria-expanded', String(open));
   });
   for (const r of document.querySelectorAll('input[name="view"]')) {
-    r.addEventListener('change', () => {
+    r.addEventListener('change', async () => {
+      const was = settings.view;
       settings.view = r.value;
+      // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone.
+      if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen'))) settings.view = was;
       keepSettings();
-      setView(r.value === 'steps');
+      setView(!showsWhole());
     });
   }
   $('style-pick').addEventListener('change', () => {
@@ -1522,6 +1526,15 @@ export function start({ font }) {
     $('tutor').hidden = false;
     layoutBar();
     window.dispatchEvent(new Event('resize'));
+  }
+  // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
+  // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
+  // lesson in the chat.
+  function wholeFits() {
+    return !(inlineInChat() && canFull);
+  }
+  function showsWhole() {
+    return (settings.view ?? (lesson?.pace === 'page' ? 'whole' : 'steps')) === 'whole' && wholeFits();
   }
 
   // ---- The page in its frame ---------------------------------------------------------------------------------------
@@ -1671,7 +1684,7 @@ export function start({ font }) {
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     addStep(recapStep());
     at = 0;
-    setView((settings.view ?? (lesson.pace === 'page' ? 'whole' : 'steps')) === 'steps');
+    setView(!showsWhole());
     $('msg').hidden = $('msg-more').hidden = true;
     document.documentElement.dataset.ready = 'true';
     tellHost();

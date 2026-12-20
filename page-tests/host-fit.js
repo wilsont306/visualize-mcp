@@ -269,3 +269,53 @@ test('on a phone the step gets the room: the title gives way after the opening c
     await tab.close();
   }
 });
+
+test('inline, settings leave out the style, and The whole lesson opens in full screen', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
+  try {
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    const n = results.quicksort.result.structuredContent.lesson.blocks.length + 2;
+    await press(frame);
+    await frame.locator('#settings-btn').click();
+    const rows = () => frame.evaluate(() => [...document.querySelectorAll('#settings fieldset')].filter((f) => f.offsetParent).map((f) => f.querySelector('legend').textContent));
+    assert.deepEqual(await rows(), ['Show', 'Mode', 'Paper', 'Text', 'Checks', 'Font'], 'no Style row in the chat');
+    const view = () => frame.evaluate(() => ({ open: document.querySelectorAll('.step[data-state="now"]').length, picked: document.querySelector('input[name="view"]:checked').value }));
+
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
+    assert.equal(seen.modes[0], 'fullscreen');
+    await until(view, (v) => v.open === n, 'the whole lesson in full screen');
+    assert.equal((await view()).picked, 'whole');
+    assert.ok((await rows()).includes('Style'), 'the Style row in full screen');
+    const style = () => frame.evaluate(() => document.documentElement.dataset.style);
+    assert.equal(await style(), 'playful');
+    await frame.locator('#style-pick').selectOption('clean');
+    assert.equal(await style(), 'clean', 'a style picked in full screen shows at once');
+
+    // Back in the chat: one step at a time again; the choice is kept for full screen.
+    await frame.locator('#full-btn').click();
+    await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
+    await until(view, (v) => v.open === 1, 'one step in the chat');
+    assert.deepEqual(await view(), { open: 1, picked: 'steps' });
+    assert.ok(!(await rows()).includes('Style'));
+    assert.equal(await style(), 'native', "Claude's look in the chat");
+    await frame.locator('#full-btn').click();
+    await until(view, (v) => v.open === n, 'the whole lesson again in full screen');
+    await frame.locator('#full-btn').click();
+    await until(view, (v) => v.open === 1, 'one step in the chat again');
+
+    // A host that says no: the lesson stays one step at a time, and the student hears why.
+    bridge.onrequestdisplaymode = async ({ mode }) => {
+      seen.modes.push(mode);
+      return { mode: 'inline' };
+    };
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => seen.modes, (m) => m.length === 5, 'the refused request');
+    await until(() => frame.locator('#announce').textContent(), (s) => /not available here/.test(s), 'the reason');
+    assert.deepEqual(await view(), { open: 1, picked: 'steps' });
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
