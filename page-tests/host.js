@@ -419,6 +419,15 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await frame.locator('label.seg', { hasText: 'Match the chat' }).click();
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.theme), 'light');
+
+    // Style, paper, text size and font: Bold on yellow by default, and each change shows at once.
+    const look = () => frame.evaluate(() => { const d = document.documentElement.dataset; return [d.style, d.paper, d.text, d.font]; });
+    assert.deepEqual(await look(), ['bold', 'yellow', 'normal', 'plain']);
+    const body = () => frame.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.step[data-state="now"] .cell')).fontSize));
+    const before = await body();
+    for (const choice of ['Clean', 'Blue', 'Larger', 'Book']) await frame.locator('label.seg', { hasText: choice }).click();
+    assert.deepEqual(await look(), ['clean', 'blue', 'larger', 'book']);
+    assert.ok(await body() > before * 1.2, 'Larger text is larger');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

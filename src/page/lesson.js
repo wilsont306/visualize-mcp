@@ -128,13 +128,21 @@ export function start({ font }) {
   };
 
   // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
-  // Settings: one step at a time or the whole lesson, and the look: paper (the default), dark, or the chat's own. Kept
-  // between lessons where the frame may store them.
-  const settings = { view: null, look: 'paper' };
+  // Settings: one step at a time or the whole lesson; light, dark or the chat's own; and the style, the paper (the page
+  // colour in light mode), the text size and the font. The first choice of each is the default. Kept between lessons
+  // where the frame may store them.
+  const CHOICES = {
+    view: ['steps', 'whole'],
+    look: ['paper', 'dark', 'auto'],
+    style: ['bold', 'clean'],
+    paper: ['yellow', 'cream', 'white', 'blue'],
+    text: ['normal', 'large', 'larger'],
+    font: ['plain', 'wide', 'book'],
+  };
+  const settings = { ...Object.fromEntries(Object.entries(CHOICES).map(([k, v]) => [k, v[0]])), view: null };
   try {
     const kept = JSON.parse(localStorage.getItem('learn-settings') ?? '{}');
-    if (['steps', 'whole'].includes(kept.view)) settings.view = kept.view;
-    if (['paper', 'dark', 'auto'].includes(kept.look)) settings.look = kept.look;
+    for (const [k, v] of Object.entries(CHOICES)) if (v.includes(kept[k])) settings[k] = kept[k];
   } catch {
     // a sandboxed frame may have no storage: the settings last for this lesson
   }
@@ -149,8 +157,12 @@ export function start({ font }) {
   let hostTheme = null;
   const syncTheme = () => {
     const look = settings.look === 'auto' ? hostTheme ?? (darkQuery.matches ? 'dark' : 'light') : settings.look === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = look;
-    for (const r of document.querySelectorAll('input[name="look"]')) r.checked = r.value === settings.look;
+    const root = document.documentElement;
+    root.dataset.theme = look;
+    for (const k of ['style', 'paper', 'text', 'font']) root.dataset[k] = settings[k];
+    for (const k of ['look', 'style', 'paper', 'text', 'font']) {
+      for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === settings[k];
+    }
   };
   darkQuery.addEventListener('change', syncTheme);
   syncTheme();
@@ -1239,9 +1251,9 @@ export function start({ font }) {
       setView(r.value === 'steps');
     });
   }
-  for (const r of document.querySelectorAll('input[name="look"]')) {
+  for (const r of document.querySelectorAll('input[name="look"], input[name="style"], input[name="paper"], input[name="text"], input[name="font"]')) {
     r.addEventListener('change', () => {
-      settings.look = r.value;
+      settings[r.name] = r.value;
       keepSettings();
       syncTheme();
     });
