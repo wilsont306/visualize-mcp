@@ -179,3 +179,45 @@ test("the run's columns pass under the step bar, which stays on top: its buttons
     }
   }
 });
+
+test('a round to trace by hand always changes the list, so copying the question is never the answer', { timeout: 90000 }, async () => {
+  // A topic whose review problem was, before, a list the round leaves as it is: its pivot, the last number, the largest.
+  // The review's problem comes from the lesson's topic, so it is the same on every load.
+  const lesson = structuredClone(lessonOf('quicksort'));
+  for (let k = 0; ; k++) {
+    const first = freshArray(6, rng(hashSeed(`Quicksort ${k}:run:0:review`)));
+    if (first.at(-1) === Math.max(...first)) {
+      lesson.topic = `Quicksort ${k}`;
+      break;
+    }
+  }
+  const { tab, frame, seen } = await show('quicksort', { lesson });
+  try {
+    await press(frame);
+    await press(frame);
+    assert.equal(await at(frame), 'step-run');
+    // The run's practice missed twice, so it comes back in the review.
+    await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
+    const list = async () => (await now(frame).locator('.q').first().textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
+    const field = now(frame).getByLabel('Your answer');
+    const shown = await list();
+    const right = trace('quick', shown).rounds[0];
+    const wrong = [shown, [...right].reverse(), right.slice(1).concat(right[0])].filter((a) => a.join() !== right.join());
+    await field.fill(wrong[0].join(', '));
+    await press(frame);
+    await press(frame); // Try again
+    await field.fill(wrong[1].join(', '));
+    await press(frame);
+    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    await chip(frame, -1).click();
+    await press(frame); // Review the 1 I missed
+    assert.equal(await at(frame), 'step-run-0-review');
+    const again = await list();
+    const answer = trace('quick', again).rounds[0];
+    assert.notDeepEqual(answer, again, `the round changes [${again.join(', ')}]`);
+    assert.notEqual(again.at(-1), Math.max(...again), 'the pivot is not the largest');
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});

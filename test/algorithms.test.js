@@ -24,6 +24,17 @@ test('no practice kind has the same answer every time, for any algorithm', () =>
   }
 });
 
+test('a round to trace by hand always changes the list, so copying the question is never the answer', () => {
+  const rand = rng(17);
+  for (const name of Object.keys(ALGORITHMS)) {
+    for (let k = 0; k < 1000; k++) {
+      const p = practiceProblem(name, rand, { kind: 'round' });
+      assert.notDeepEqual(p.answer, p.input, `${name}: [${p.input.join(', ')}] is its own answer`);
+      assert.deepEqual(p.answer, trace(name, p.input).rounds[0], `${name}: the answer is the round the run makes`);
+    }
+  }
+});
+
 test('practice starts with one round traced by hand, and New problem gets the other kinds', () => {
   const rand = rng(5);
   for (const name of Object.keys(ALGORITHMS)) {
