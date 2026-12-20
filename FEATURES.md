@@ -97,6 +97,20 @@ Claude to make it again".
 - Driver: `page-tests/host-tutor.js`, "Ask sends one full request in one press"
 - Screenshots: `tutor.png`, `tutor-check.png`, `tutor-retry.png`, `tutor-loading.png`
 
+## robust
+
+The page holds up when things go wrong, and on small screens.
+- Code wider than its box fades at the right edge, with a note to swipe.
+- Esc, then Tab, leaves the code editor.
+- When Python can't load, a code step says so in one line, can try again, and can ask Claude to check the guess.
+- A loop that never ends is stopped after 5 seconds, even one that catches the stop.
+- Larger text scales the answers, code and tables too.
+- On a phone, long words wrap and diagram labels stay at 13px or more.
+
+- Driver: `page-tests/host-robust.js`, "code wider than its box shows a fade"
+- Also: `page-tests/python.js` (`npm run test:python`), with real Python
+- Screenshots: `robust.png` (code on a phone), `robust-python-failed.png`, `robust-diagram-phone.png`
+
 ## Also checked
 
 `page-tests/host.js` covers the main paths: the bridge, the step bar, the review, the recap, the chat look, and the

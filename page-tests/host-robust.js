@@ -150,7 +150,7 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
       ta.scrollLeft = 0;
     });
     await until(cue, (c) => c.fade && c.note, 'the fade with the line start in view');
-    await shoot(tab, frame, 'robust-code-phone');
+    await shoot(tab, frame, 'robust');
     await code.fill('for n in range(1, 6):\n    print(n * n)');
     assert.deepEqual(await cue(), { fade: false, note: false });
     assert.deepEqual(seen.errors, []);
