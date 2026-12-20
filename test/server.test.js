@@ -180,8 +180,70 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     assert.deepEqual(baked.brief.sources, ex.research.sources);
     assert.deepEqual(r.data, baked, 'the result carries what the page shows, for hosts that render it inline');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
+    assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
   });
 }
+
+test('teach names the questions with no "because" and the blocks with no title, one line each', async () => {
+  const id = (await call('save_research', QUICK.research)).data.research;
+  const lesson = structuredClone(QUICK.lesson);
+  lesson.blocks.forEach((b, i) => (b.title = `Idea ${i + 1}`));
+  const quiz = lesson.blocks.find((b) => b.type === 'quiz');
+  const { because: _reason, ...predict } = quiz.questions[0];
+  quiz.questions = [
+    { ...predict, because: 'With the largest item as the pivot, each split removes only one item.' },
+    { kind: 'choice', q: 'Which pivot rule makes a list already in order the slowest case?', options: ['the last item', 'a random item'], answer: 0, why: [null, 'A random pivot is rarely the largest item.'] },
+    { kind: 'order', q: 'Put one partition in order.', items: ['Take the last item as the pivot', 'Move the smaller items to its left', 'Put the pivot just after them'] },
+    predict,
+  ];
+  delete lesson.blocks[0].title;
+  delete quiz.title;
+  const r = await call('teach', { research: id, lesson });
+  assert.equal(r.refused, false, r.text);
+  assert.match(r.text, new RegExp(`^No "because" on 2 questions: "${quiz.id}" #2, "${quiz.id}" #4\\. Next time give every choice and predict question one`, 'm'));
+  assert.match(r.text, new RegExp(`^No "title" on 2 blocks: "${lesson.blocks[0].id}", "${quiz.id}"\\. Next time give every block a few words`, 'm'));
+  assert.equal(r.text.split('\n').filter((line) => /^No "because"/.test(line)).length, 1, 'one line for all of them');
+});
+
+test('the teach tool asks for lessons that teach', async () => {
+  const { tools } = await client.listTools();
+  const teach = tools.find((t) => t.name === 'teach').description;
+  for (const rule of [
+    /words a newcomer knows/,
+    /explain each term .* the first time it appears/i,
+    /predict question before the block that shows its answer/,
+    /quiz and practice ask only about what an earlier block taught/i,
+    /one goal/i,
+    /about ten minutes/,
+    /4 to 8 blocks/,
+    /one idea per note/i,
+    /last question or problem the goal itself, on a new case/,
+    /"title" .*names its idea/,
+    /"level"/,
+    /"because"/,
+    /"again"/,
+  ]) assert.match(teach, rule);
+  assert.match(client.getInstructions(), /come back/);
+});
+
+// teach's input is strict, so an "again" where the schema has none refuses the whole lesson. The guidance names the
+// kinds that take one, and each "again" names what it leaves out of its question or problem.
+test('the "again" rule names the questions and problems that take one, and each "again" names the fields it does not take', async () => {
+  const teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
+  const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
+  const takers = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf.filter((k) => k.properties.again);
+  const questions = takers('quiz', 'questions');
+  const problems = takers('practice', 'problems');
+  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(' and ');
+  assert.equal(`${kinds(questions)} questions and ${kinds(problems)} problems`, 'choice and predict questions and number and text problems');
+  assert.match(teach.description, /^- Add "again" to choice and predict questions and number and text problems\b/m);
+  for (const k of [...questions, ...problems]) {
+    const { again, ...own } = k.properties;
+    for (const field of Object.keys(own).filter((f) => !(f in again.properties))) {
+      assert.match(again.description, new RegExp(`\\b${field}\\b`), `a ${k.properties.kind.const}'s "again" says it has no ${field}`);
+    }
+  }
+});
 
 test('practice sets new problems from saved research, and refuses copies of its examples', async () => {
   const brief = { ...structuredClone(QUICK.research), examples: [{ text: 'Count the comparisons Lomuto quicksort makes on the sorted array [1, 2, 3, 4].', source: 2 }] };
