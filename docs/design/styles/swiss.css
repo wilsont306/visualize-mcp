@@ -1,0 +1,10 @@
+/* Swiss: strict and minimal. Black on white, square corners, big tight type, one red dot. */
+:root { --bg: #FFFFFF; --surface: #FFFFFF; --sunk: #F2F2F2; --ink: #000000; --ink-2: #1F1F1F; --ink-3: #4D4D4D; --line: #000000; --line-strong: #000000;
+  --accent: #000000; --accent-ink: #FFFFFF; --accent-soft: #EFEFEF; --lift: none; --font-ui: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; }
+html body { background: #FFFFFF !important; }
+.cell { border: 0; border-top: 1px solid #000; border-radius: 0; }
+#bar { border: 1px solid #000; border-radius: 0; box-shadow: none; }
+.chip, .opt, .btn-go, .ask, .btn-sure, .seg { border-radius: 0 !important; }
+.opt { border: 1px solid #000; }
+h1 { font-size: 40px; letter-spacing: -0.03em; line-height: 1; font-weight: 700; }
+.kind::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: #E30613; }

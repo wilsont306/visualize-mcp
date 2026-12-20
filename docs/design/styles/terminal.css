@@ -1,0 +1,9 @@
+/* Terminal: a dark screen, green type, everything in monospace. Made for code lessons. */
+:root { color-scheme: dark; --bg: #0B0F0C; --surface: #0F1511; --sunk: #08100B; --ink: #C8F7C5; --ink-2: #A3DCA4; --ink-3: #86BE89; --line: #1F3A26; --line-strong: #3E7250;
+  --accent: #39FF88; --accent-ink: #04130A; --accent-soft: #10301C; --focus: #39FF88; --right: #39FF88; --right-soft: #0F2C18; --wrong: #FF7070; --wrong-soft: #351414;
+  --notyet: #FFD166; --notyet-soft: #30260E; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; --font-ui: "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
+html body { background: #0B0F0C !important; }
+.cell, #bar, .settings { border: 1px solid #1F3A26; border-radius: 4px; }
+.btn-go, .opt, .ask, .btn-sure, .chip, .seg { border-radius: 4px !important; }
+h1::before { content: '> '; color: #39FF88; }
+.kind { color: #39FF88; }

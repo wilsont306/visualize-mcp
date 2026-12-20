@@ -1,0 +1,12 @@
+/* Pastel: soft and friendly, like an aesthetic study page. Lavender, mint and peach, very round. */
+:root { --bg: #F6F0FF; --surface: #FFFFFF; --sunk: #F7F3FF; --ink: #2D2540; --ink-2: #4A4060; --ink-3: #62577A; --line: #E7DDF7; --line-strong: #9187AE;
+  --accent: #7C5CE0; --accent-ink: #FFFFFF; --accent-soft: #EEE7FF; --right: #1C7F53; --right-soft: #DDF7EA; --wrong: #B23452; --wrong-soft: #FFE4EA;
+  --notyet: #8F5400; --notyet-soft: #FFF0D9; --lift: 0 6px 20px rgba(124, 92, 224, 0.12); }
+html body { background: radial-gradient(#E6DAFF 1.2px, transparent 1.4px) 0 0 / 22px 22px, #F6F0FF !important; }
+.cell { border: 0; border-radius: 28px; }
+#bar { border: 0; border-radius: 999px; }
+.btn-go { border-radius: 999px !important; }
+.opt { border-radius: 20px; }
+.ask, .btn-sure, .seg { border-radius: 999px; }
+.chip { border-color: #D8CCF2; }
+.photo img { border-radius: 22px; }

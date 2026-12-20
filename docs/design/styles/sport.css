@@ -1,0 +1,10 @@
+/* Sport: high energy. Charcoal, a bright orange stripe, bold italic capitals. */
+:root { color-scheme: dark; --bg: #16181C; --surface: #1F2228; --sunk: #15171B; --ink: #F5F5F5; --ink-2: #D0D3D8; --ink-3: #A9AEB6; --line: #2E323A; --line-strong: #5F6570;
+  --accent: #FF6A13; --accent-ink: #111111; --accent-soft: #3A2414; --focus: #FF6A13; --right: #3DDC84; --right-soft: #15301F; --wrong: #FF6161; --wrong-soft: #3A1717;
+  --notyet: #FFC24B; --notyet-soft: #3A2E12; --lift: none; --info: #CDB4F7; --info-soft: #2A2240; }
+html body { background: #16181C !important; }
+h1, h2, .goal-text { font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: -0.01em; }
+.cell { border: 0; border-left: 6px solid #FF6A13; border-radius: 6px; }
+#bar { border: 0; border-radius: 6px; }
+.btn-go { border-radius: 6px !important; text-transform: uppercase; font-weight: 900; font-style: italic; }
+.opt, .btn-sure, .ask { border-radius: 6px; }

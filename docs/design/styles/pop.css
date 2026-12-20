@@ -1,0 +1,13 @@
+/* Pop: loud and confident. Bright yellow page, thick black outlines with hard shadows, pink buttons, a cyan bar. */
+:root { --bg: #FFE45C; --surface: #FFFFFF; --sunk: #FFF6CC; --ink: #111111; --ink-2: #222222; --ink-3: #3D3D3D; --line: #111111; --line-strong: #111111;
+  --accent: #FF4FA3; --accent-ink: #111111; --accent-soft: #FFE0F0; --focus: #1D4ED8; --right: #0B6E35; --right-soft: #C8F7D8; --wrong: #B0111A; --wrong-soft: #FFD6D3;
+  --notyet: #7A4F00; --notyet-soft: #FFEFB3; --lift: 5px 5px 0 #111111; }
+html body { background: #FFE45C !important; }
+.cell { border: 3px solid #111; border-radius: 14px; }
+#bar { border: 3px solid #111; background: #7CE0FF; box-shadow: 4px 4px 0 #111; border-radius: 14px; }
+.btn-go { border: 3px solid #111 !important; box-shadow: 3px 3px 0 #111; border-radius: 12px !important; font-weight: 800; }
+.opt, .btn-sure { border: 3px solid #111; border-radius: 12px; }
+.chip { border: 2.5px solid #111; color: #111; }
+h1, h2, .goal-text { font-weight: 900; }
+.photo img { border: 3px solid #111; border-radius: 12px; }
+.kind.try { color: #A3125E; }
