@@ -526,12 +526,13 @@ figure { margin: 0; }
 /* The steps' 3D model and its key, with Play this step under them: beside the list where there is room (inline in a
    chat too), so each step and its moment are seen together. On a phone the model sits above the list and stays in view
    under the step bar while the list and Next scroll (lesson.js sets --bar-h and --rig-h, the bar's height and the
-   model's); Play this step scrolls with the list. */
+   model's); Play this step scrolls with the list. The model is solid in every style, so the steps don't show through
+   it: a see-through card colour (Glass) goes over the page's colour. */
 .steps-body > .rig-acts { margin-top: 0; }
 @media (max-width: 599px) {
   .steps-body:has(> .steps-rig) { display: block; }
-  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; padding: 6px 0 8px; background: var(--surface);
-    border-bottom: 1px solid var(--line); }
+  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; padding: 6px 0 8px;
+    background: linear-gradient(var(--surface), var(--surface)), var(--bg); border-bottom: 1px solid var(--line); }
   .steps-rig .rig-stage { height: 160px; }
   .steps-body > .rig-acts { margin-bottom: 12px; }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + 8px); }

@@ -1,7 +1,8 @@
 // npm run test:host (this file: node --test page-tests/host-walk-skill.js)
 //
 // The 3D move and the footage step, for a learner on a phone and at first sight: on a phone the model stays in view
-// under the step bar while the steps, Next and Previous scroll, and Previous keeps the keyboard's place; each step
+// under the step bar while the steps, Next and Previous scroll, solid in every style so the steps don't show through
+// it, and Previous keeps the keyboard's place; each step
 // lights the parts it is about, and a key under the model names them, readably; the rig's own card opens with its
 // caption and Play in view; and on a phone the footage step says that Load my clip can film.
 import { test } from 'node:test';
@@ -133,6 +134,145 @@ test('on a phone the model stays in view under the step bar while the steps and 
     assert.ok(shown(w, 'stage') && shown(w, 'key'), `the model and its key are in view ${said}`);
     assert.ok(shown(w, 'step') && w.step[0] >= w.key[1], `step 3 is in view, not under the model, ${said}`);
     assert.equal(await frame.evaluate(() => document.activeElement.closest('li')?.querySelector('.step-extra')?.innerText ?? ''), `Common mistake: ${how.items[2].mistake}`, 'the keyboard goes on from step 3');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The stuck model on a phone and what scrolls under it: whether it sticks, the step bar's foot, the model's box and its
+// stage's, and each line of text in the card that scrolls (Play this step and the list), as [top, bottom] in the view.
+const underModel = (frame) =>
+  frame.evaluate(() => {
+    const card = document.querySelector('.step[data-state="now"]');
+    const rig = card.querySelector('.steps-rig');
+    const box = (r) => [Math.round(r.top), Math.round(r.bottom)];
+    const lines = [];
+    for (const part of card.querySelectorAll('.steps-body > :not(.steps-rig)')) {
+      const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+        if (!t.textContent.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push({ at: box(r), text: t.textContent.trim().slice(0, 24) });
+      }
+    }
+    return { sticky: getComputedStyle(rig).position, bar: Math.round(document.getElementById('bar').getBoundingClientRect().bottom), rig: box(rig.getBoundingClientRect()), stage: box(rig.querySelector('.rig-stage').getBoundingClientRect()), lines };
+  });
+// How many pixels differ between two shots of the same part, by more than a rounding step, and by how much at most.
+// Only the part's inside counts: a shot rounds the part's box out to whole pixels, so its outer pixels can be what lies
+// beside the part.
+const differ = (tab, a, b) =>
+  tab.evaluate(async (pngs) => {
+    const pixels = async (b64) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, img.width, img.height);
+    };
+    const [p, q] = await Promise.all(pngs.map(pixels));
+    if (p.width !== q.width || p.height !== q.height) return { count: Infinity, most: 255, sizes: [p.width, p.height, q.width, q.height] };
+    const edge = Math.ceil(devicePixelRatio);
+    let [count, most] = [0, 0];
+    for (let y = edge; y < p.height - edge; y++) {
+      for (let x = edge; x < p.width - edge; x++) {
+        const i = 4 * (y * p.width + x);
+        const d = Math.max(...[0, 1, 2].map((k) => Math.abs(p.data[i + k] - q.data[i + k])));
+        if (d > 4) count += 1;
+        most = Math.max(most, d);
+      }
+    }
+    return { count, most };
+  }, [a.toString('base64'), b.toString('base64')]);
+// Whether text shows through the stuck model in the page's look now. With step 3 in play (as after Next), a line of the
+// list is scrolled to sit under the model's key, between its stage and its foot. The model is shot with that text under
+// it and again with the text hidden (its stage, where the 3D model is drawn, masked in both): a solid model comes out
+// the same. Returns what differs, or null.
+async function showsThrough(tab, frame, look) {
+  // The page has caught up with the look: the model sticks at the step bar's foot, and the list scrolls into view
+  // under the model's height.
+  const caughtUp = () =>
+    frame.evaluate(() => {
+      const body = document.querySelector('.step[data-state="now"] .steps-body');
+      const px = (e) => `${e.offsetHeight}px`;
+      return body.style.getPropertyValue('--bar-h') === px(document.getElementById('bar')) && body.style.getPropertyValue('--rig-h') === px(body.querySelector('.steps-rig'));
+    });
+  await until(caughtUp, Boolean, `${look}: the model's place under the step bar`);
+  await now(frame).locator('.step-list button').nth(2).evaluate((b) => b.click());
+  await until(() => inPlay(frame), (k) => k === 2, `${look}: step 3 in play`);
+  const before = await underModel(frame);
+  const key = [before.stage[1], before.rig[1]];
+  const mid = (at) => (at[0] + at[1]) / 2;
+  const nearest = before.lines.map((l) => mid(l.at) - mid(key)).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+  await frame.evaluate((by) => scrollBy({ top: by, behavior: 'instant' }), Math.round(nearest));
+  const u = await underModel(frame);
+  const under = u.lines.filter((l) => l.at[0] < u.rig[1] - 2 && l.at[1] > u.stage[1] + 2);
+  const said = `${look}: ${JSON.stringify({ ...u, lines: under })}`;
+  assert.equal(u.sticky, 'sticky', said);
+  assert.ok(Math.abs(u.rig[0] - u.bar) <= 1, `the model is stuck under the step bar: ${said}`);
+  assert.ok(under.length > 0, `a line of the steps is under the model's key: ${said}`);
+  const rig = now(frame).locator('.steps-rig');
+  const shot = () => rig.screenshot({ mask: [rig.locator('.rig-stage')] });
+  // The card's parts that scroll under the model: Play this step and the list.
+  const others = (visibility) => frame.evaluate((v) => document.querySelectorAll('.step[data-state="now"] .steps-body > :not(.steps-rig)').forEach((e) => (e.style.visibility = v)), visibility);
+  const withText = await shot();
+  await others('hidden');
+  const without = await shot();
+  await others('');
+  const d = await differ(tab, withText, without);
+  return d.count ? `${look}: ${d.count} pixels differ, by up to ${d.most}, with "${under.map((l) => l.text).join('", "')}" under the key` : null;
+}
+
+test('on a phone the stuck model hides the steps that scroll under it: in the chat, light and dark, and in full screen in every style, light and dark', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, PHONE, { width: 390, touch: true });
+  try {
+    const { args, result } = balisong();
+    const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
+    await teach(bridge, { args, result });
+    await opened(frame);
+    await walkTo(frame, how.id);
+    await settled(tab, frame);
+    const through = [];
+    // In the chat, in Claude's own look.
+    for (const theme of ['light', 'dark']) {
+      setContext({ theme });
+      await until(() => frame.evaluate(() => document.documentElement.dataset.theme), (t) => t === theme, `the chat's ${theme} look`);
+      through.push(await showsThrough(tab, frame, `in the chat, ${theme}`));
+    }
+    // In full screen, on a phone-sized screen, in each style the student can pick, light and dark (most styles bring
+    // their own mode, whatever the setting).
+    await tab.setViewportSize({ width: 800, height: 700 });
+    await frame.locator('#full-btn').click();
+    await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === 700, 'the frame in full screen');
+    const styles = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
+    assert.equal(styles.length, 16);
+    const looks = new Set();
+    for (const style of styles) {
+      for (const look of ['paper', 'dark']) {
+        const theme = await frame.evaluate(([s, l]) => {
+          const pick = document.getElementById('style-pick');
+          pick.value = s;
+          pick.dispatchEvent(new Event('change'));
+          const radio = document.querySelector(`input[name="look"][value="${l}"]`);
+          radio.checked = true;
+          radio.dispatchEvent(new Event('change'));
+          return document.documentElement.dataset.theme;
+        }, [style, look]);
+        if (looks.has(`${style} ${theme}`)) continue;
+        looks.add(`${style} ${theme}`);
+        through.push(await showsThrough(tab, frame, `${style}, ${theme}`));
+      }
+    }
+    assert.equal(looks.size, 20, [...looks].join(', '));
+    assert.deepEqual(through.filter(Boolean), []);
+    // Glass's cards are see-through: the model stays solid on them, with a line of the list under its key.
+    await frame.evaluate(() => {
+      const pick = document.getElementById('style-pick');
+      pick.value = 'glass';
+      pick.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await showsThrough(tab, frame, 'glass'), null);
+    await snap(tab, 'walk-skill-glass');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
