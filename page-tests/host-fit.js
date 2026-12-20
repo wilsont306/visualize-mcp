@@ -59,3 +59,134 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
     await tab.close();
   }
 });
+
+test('the opening card offers full screen where the host does; once started, the step bar has it', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
+  try {
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    assert.ok(await frame.locator('#bar').isHidden(), 'no step bar on the opening card');
+    const top = frame.locator('#full-top');
+    assert.ok(await top.isVisible(), 'a full screen button on the opening card');
+    assert.equal(await top.getAttribute('aria-label'), 'Full screen');
+    await top.click();
+    await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
+    assert.equal(seen.modes[0], 'fullscreen');
+    assert.equal(await top.getAttribute('aria-label'), 'Back to the chat');
+    await top.click();
+    await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
+    assert.equal(seen.modes[1], 'inline');
+    await press(frame);
+    assert.ok(await top.isHidden(), 'one full screen button at a time');
+    assert.ok(await frame.locator('#full-btn').isVisible(), 'the step bar has it once started');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+  // A host without fullscreen: no button.
+  const plain = await openHost({ updateModelContext: { text: {} } });
+  try {
+    await teach(plain.bridge, 'quicksort');
+    await opened(plain.frame);
+    assert.ok(await plain.frame.locator('#full-top').isHidden());
+  } finally {
+    await plain.tab.close();
+  }
+});
+
+test('inline, a step taller than the chat lets the view be says so at its top, with one button to full screen', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen, setContext } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, containerDimensions: { maxHeight: 600 } });
+  try {
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    const room = frame.locator('#room');
+    assert.ok(await room.isHidden(), 'the opening card fits');
+    await press(frame);
+    assert.ok(await room.isHidden(), 'the first step fits');
+    await press(frame);
+    assert.equal(await at(frame), 'step-run');
+    assert.ok(await room.isVisible(), 'the algorithm step is taller than 600px');
+    assert.match(await room.textContent(), /^This step needs more room\./);
+    assert.equal(await room.getByRole('button').textContent(), 'Open full screen');
+    // At the top of the step: under the step bar, right above the card.
+    const where = await frame.evaluate(() => ({ bar: document.getElementById('bar').getBoundingClientRect().bottom, line: document.getElementById('room').getBoundingClientRect(), card: document.querySelector('.step[data-state="now"] .cell').getBoundingClientRect().top }));
+    assert.ok(where.line.top >= where.bar && where.line.bottom <= where.card, JSON.stringify(where));
+    // The chat clips the frame at its cap.
+    await until(() => frameHeight(tab), (h) => h === 600, 'the frame at the cap');
+    await shoot(tab, frame, 'fit-more-room');
+
+    // A step that fits has no line.
+    await press(frame);
+    assert.equal(await at(frame), 'step-vs');
+    assert.ok(await room.isHidden(), 'the compare step fits');
+
+    // Larger text makes a step taller: with the cap just under its foot, the line comes with Larger and goes with Normal.
+    const bottom = () => frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
+    await frame.locator('#settings-btn').click();
+    setContext({ containerDimensions: { maxHeight: 2000 } });
+    await until(() => room.isHidden(), Boolean, 'no line under a tall cap');
+    const cap = (await bottom()) + 10;
+    setContext({ containerDimensions: { maxHeight: cap } });
+    await until(() => frameHeight(tab), (h) => h === cap, 'the cap under the step');
+    assert.ok(await room.isHidden(), 'the step fits under it');
+    await frame.locator('label.seg', { hasText: 'Larger' }).click();
+    await until(() => room.isVisible(), Boolean, 'the line once larger text makes the step taller');
+    await frame.locator('label.seg', { hasText: 'Normal' }).click();
+    await until(() => room.isHidden(), Boolean, 'no line at the normal size');
+    await frame.locator('#settings-btn').click();
+
+    // A step that grows past the cap gets the line then: the quiz, with the chat's cap just under its foot.
+    await press(frame);
+    assert.equal(await at(frame), 'step-check');
+    const foot = await bottom();
+    setContext({ containerDimensions: { maxHeight: foot + 10 } });
+    await until(() => frameHeight(tab), (h) => h <= foot + 10, 'the new cap');
+    assert.ok(await room.isHidden(), 'the quiz fits under the new cap');
+    const q = results.quicksort.result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz').questions[0];
+    await now(frame).locator('.opt').nth(q.answer).click();
+    await press(frame);
+    await until(() => room.isVisible(), Boolean, 'the line, once the answer shows below the question');
+    // A cap the step fits under takes the line away.
+    setContext({ containerDimensions: { maxHeight: 2000 } });
+    await until(() => room.isHidden(), Boolean, 'the line to go under a taller cap');
+
+    // The line's button asks for full screen; there, no line.
+    setContext({ containerDimensions: { maxHeight: 600 } });
+    await frame.locator('.chip').nth(2).click();
+    assert.equal(await at(frame), 'step-run');
+    await until(() => room.isVisible(), Boolean, 'the line on the algorithm step');
+    await room.getByRole('button', { name: 'Open full screen' }).click();
+    await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
+    assert.equal(seen.modes[0], 'fullscreen');
+    assert.ok(await room.isHidden(), 'no line in full screen');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('without a cap from the host, the algorithm, 3D and footage steps offer full screen at their top, and the rest do not', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
+  try {
+    const shown = async () => ({ step: await at(frame), line: await frame.locator('#room').isVisible() });
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    const quick = [];
+    for (let k = 0; k < 3; k++) {
+      await press(frame);
+      quick.push(await shown());
+    }
+    assert.deepEqual(quick, [{ step: 'step-idea', line: false }, { step: 'step-run', line: true }, { step: 'step-vs', line: false }]);
+    await teach(bridge, 'balisong-y2k');
+    await until(() => frame.locator('#title').textContent(), (t) => t === results['balisong-y2k'].args.lesson.topic, 'the second lesson');
+    const balisong = [];
+    for (let k = 0; k < 5; k++) {
+      await press(frame);
+      balisong.push(await shown());
+    }
+    assert.deepEqual(balisong.map((s) => s.line), [false, false, true, false, true], JSON.stringify(balisong));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});

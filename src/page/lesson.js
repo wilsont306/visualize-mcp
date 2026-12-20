@@ -89,6 +89,7 @@ const DEFAULT_TITLE = { diagram: '', steps: 'How to do it', cycle: 'In order', c
 // What a finished step's line says when there was nothing to mark.
 const SEEN = { note: 'read', diagram: 'seen', steps: 'seen', cycle: 'seen', compare: 'read', algorithm: 'watched', rig: 'watched', footage: 'seen' };
 const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where you do something: the eyebrow is in blue ink
+const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a chat shows inline, at any width
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
 
@@ -177,7 +178,8 @@ export function start({ font }) {
   // Inline in the chat, the page wears Claude's own look ("native"), as the chat platforms' guidelines ask; the chosen
   // style shows in fullscreen, and when the page is open on its own. __DISPLAY__: tests and screenshots set the mode.
   let display = globalThis.__DISPLAY__ ?? 'inline';
-  const shownStyle = () => ((host || globalThis.__DISPLAY__) && display === 'inline' ? 'native' : settings.style);
+  const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__) && display === 'inline';
+  const shownStyle = () => (inlineInChat() ? 'native' : settings.style);
   const syncTheme = () => {
     const style = shownStyle();
     const chat = hostTheme ?? (darkQuery.matches ? 'dark' : 'light');
@@ -213,27 +215,34 @@ export function start({ font }) {
     takeDisplay(ctx);
     syncTheme();
   };
-  // Fullscreen, where the host offers it: a button in the step bar, pressed by the student (Claude refuses a request
-  // that does not come from a click).
+  // Full screen, where the host offers it: a button in the step bar, and in the title row while the opening card shows
+  // (the step bar comes once the student starts).
+  let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
-    const can = Array.isArray(ctx?.availableDisplayModes) ? ctx.availableDisplayModes.includes('fullscreen') : null;
-    if (can !== null) $('full-btn').hidden = !can;
-    document.documentElement.dataset.display = display;
-    $('full-btn').replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
-    $('full-btn').setAttribute('aria-label', display === 'fullscreen' ? 'Back to the chat' : 'Fullscreen');
-    $('full-btn').title = display === 'fullscreen' ? 'Back to the chat' : 'Fullscreen';
-  };
-  const toggleFull = async () => {
-    if (!host) return;
-    try {
-      const r = await host.requestDisplayMode({ mode: display === 'fullscreen' ? 'inline' : 'fullscreen' });
-      takeDisplay({ displayMode: r?.mode ?? display });
-      syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
-    } catch {
-      say('Fullscreen is not available here.');
+    if (Array.isArray(ctx?.availableDisplayModes)) canFull = ctx.availableDisplayModes.includes('fullscreen');
+    $('full-btn').hidden = !canFull;
+    const root = document.documentElement;
+    root.dataset.display = display;
+    const name = display === 'fullscreen' ? 'Back to the chat' : 'Full screen';
+    for (const b of [$('full-btn'), $('full-top')]) {
+      b.replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
+      b.setAttribute('aria-label', name);
+      b.title = name;
     }
+    fit();
   };
+  // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
+  // page is now shown that way; a request the host turns down or fails leaves the mode as it was.
+  const askMode = async (mode) => {
+    if (!host) return false;
+    const r = await host.requestDisplayMode({ mode }).catch(() => null);
+    takeDisplay({ displayMode: r?.mode ?? display });
+    syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
+    if (display !== mode && mode === 'fullscreen') say('Full screen is not available here.');
+    return display === mode;
+  };
+  const toggleFull = () => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen');
 
   const draw = (diagramId, opts = {}) => {
     const { svg, highlight } = drawDiagram(diagrams.get(diagramId), { seed, ...opts });
@@ -1461,6 +1470,10 @@ export function start({ font }) {
   $('settings-btn').append(icon('sliders'));
   $('full-btn').append(icon('expand'));
   $('full-btn').addEventListener('click', toggleFull);
+  $('full-top').append(icon('expand'));
+  $('full-top').addEventListener('click', toggleFull);
+  $('room-btn').prepend(icon('expand'));
+  $('room-btn').addEventListener('click', () => askMode('fullscreen'));
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
   $('settings-btn').addEventListener('click', () => {
@@ -1508,6 +1521,34 @@ export function start({ font }) {
     layoutBar();
     window.dispatchEvent(new Event('resize'));
   }
+
+  // ---- The page in its frame ---------------------------------------------------------------------------------------
+  // On the opening card the full screen button is in the title row, and in the chat, a step taller than Claude lets
+  // the view be gets a line at its top with a button to full screen. Claude gives that height as
+  // containerDimensions.maxHeight. Without it, the steps that are tall at any width get the line: the algorithm, the
+  // 3D model and the footage (TALL).
+  function fit() {
+    $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
+    const room = $('room');
+    const step = steps[at];
+    let tooTall = false;
+    if (lesson && paced && step && canFull && inlineInChat() && host) {
+      const box = host.getHostContext()?.containerDimensions ?? {};
+      const cap = box.maxHeight ?? box.height;
+      // Where the step ends, without the line (which sits above it).
+      const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
+      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line > cap : TALL.has(step.block?.type);
+    }
+    if (room.hidden === tooTall) room.hidden = !tooTall;
+  }
+  // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the step
+  // bar or the settings come or go, the text size, font or style changes, or the frame changes size. The host's
+  // context changes go through takeDisplay.
+  const refit = new MutationObserver(fit);
+  refit.observe($('steps'), { subtree: true, childList: true, attributes: true, characterData: true });
+  for (const id of ['bar', 'settings']) refit.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
+  refit.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-font', 'data-style'] });
+  addEventListener('resize', fit);
 
   $('fold-line').addEventListener('click', () => {
     const open = !$('nb').classList.contains('unfolded');
