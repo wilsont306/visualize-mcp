@@ -153,13 +153,13 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     await until(() => frame.evaluate(() => document.querySelector('#step-move canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
     const readout = () => frame.locator('#step-move').textContent();
     assert.match(await readout(), /0\.00 s of/);
-    // The steps block's last step names a later rig time: clicking it moves the 3D model there, though its cell is folded.
+    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there.
     await press(frame);
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
-    await until(readout, (t) => !/0\.00 s of/.test(t), 'the rig to jump to the step');
+    await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
     await press(frame);
-    assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'both clip pickers show');
+    assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'a clip picker for each side, behind its Load button');
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
   } finally {
@@ -348,12 +348,14 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
     await full.click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
-    assert.equal(await full.getAttribute('aria-label'), 'Back to the chat');
+    // The host records the request before it answers; the page changes once the answer arrives.
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Back to the chat', 'the button to offer the way back');
     // Fullscreen shows the chosen style; back in the chat, Claude's look again.
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'playful');
     await full.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Full screen', 'the button to offer fullscreen again');
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     assert.deepEqual(seen.errors, []);
   } finally {

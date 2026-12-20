@@ -223,9 +223,12 @@ test('without a cap from the host, the algorithm, 3D and footage steps offer ful
     assert.deepEqual(quick, [{ step: 'step-idea', line: false }, { step: 'step-run', line: true }, { step: 'step-check', line: false }]);
     await teach(bridge, 'balisong-y2k');
     await until(() => frame.locator('#title').textContent(), (t) => t === results['balisong-y2k'].args.lesson.topic, 'the second lesson');
+    // Step to step with the bar's arrow: Next inside the how-to steps goes from one of its steps to the next.
     const balisong = [];
-    for (let k = 0; k < 5; k++) {
-      await press(frame);
+    await press(frame);
+    balisong.push(await shown());
+    for (let k = 0; k < 4; k++) {
+      await frame.locator('#onward').click();
       balisong.push(await shown());
     }
     assert.deepEqual(balisong.map((s) => s.line), [false, false, true, false, true], JSON.stringify(balisong));

@@ -19,6 +19,7 @@ export const LIMITS = {
   shapes: 40,
   points: 40, // points in one path, arrow or region
   steps: 15,
+  tries: 30, // how many times "Try it" asks for the move
   stages: 10,
   columns: 4,
   rows: 12,
@@ -111,8 +112,10 @@ export function lessonNotes(lesson) {
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
-// question or problem is shown without it. It shows nothing when there is no topic or no block left, or when the lesson
-// does not match its research: a block cites a source, or footage a reference, that the research does not have.
+// question or problem is shown without it; so is an optional field on a block that the page can do without (a steps
+// block's tries), and the block is shown without it. It shows nothing when there is no topic or no block left, or when
+// the lesson does not match its research: a block cites a source, or footage a reference, that the research does not
+// have.
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
@@ -139,7 +142,7 @@ export function readLesson(given, { brief } = {}) {
         if (!DROPPABLE.includes(field)) return nothing();
         delete lesson[field];
       } else if (p.drop) dropFrom(lesson, p.block, p.item, p.drop);
-      else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined)) out.add(`${p.block}`);
+      else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined && !q.drop)) out.add(`${p.block}`);
       else out.add(`${p.block}:${p.item}`);
     }
     // A quiz or practice block with none of its questions or problems left is left out as a whole.
@@ -180,21 +183,26 @@ function itemsOf(b) {
   const items = b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : null;
   return Array.isArray(items) ? items : null;
 }
-// Drops a field from quiz question or practice problem k of block i. The lesson is readLesson's own copy; the block and
-// the item are copied before the field goes, so the lesson it was given is not changed.
+// Drops a field from block i, or from its quiz question or practice problem k. The lesson is readLesson's own copy; the
+// block and the item are copied before the field goes, so the lesson it was given is not changed.
 function dropFrom(lesson, i, k, field) {
   const b = lesson.blocks[i];
+  const without = (x) => {
+    const { [field]: _dropped, ...kept } = x;
+    return kept;
+  };
   const key = b.type === 'quiz' ? 'questions' : 'problems';
-  const { [field]: _dropped, ...kept } = b[key][k];
-  lesson.blocks = lesson.blocks.map((x, j) => (j === i ? { ...b, [key]: b[key].map((y, n) => (n === k ? kept : y)) } : x));
+  const next = k === undefined ? without(b) : { ...b, [key]: b[key].map((y, n) => (n === k ? without(y) : y)) };
+  lesson.blocks = lesson.blocks.map((x, j) => (j === i ? next : x));
 }
 const say = (p) => `${p.where}: ${p.what}`;
 
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
-// its research, and drop names the field of the question or problem it is in ("again"), which the page can do without.
-// lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
-// lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
+// its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
+// ("again"), or of the block (a steps block's "tries"). lenient and out are for readLesson: lenient ignores fields it
+// does not know, and takes any number of blocks and a lesson with no goal; out holds what was left out, which is not
+// checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
@@ -226,6 +234,13 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     const extra = Object.keys(v).filter((k) => !keys.includes(k));
     if (extra.length && !lenient) bad(where, `has fields it does not take: ${extra.join(', ')} (it takes ${keys.join(', ')})`);
     return true;
+  };
+  // An optional field the page can do without: what is wrong in it is put down to the field, which the page drops.
+  const droppable = (field, check) => {
+    const was = unit;
+    unit = { ...unit, drop: field };
+    check();
+    unit = was;
   };
   const oneOf = (where, v, options, { optional = false } = {}) => {
     if (v === undefined && optional) return true;
@@ -383,7 +398,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
 
   const FIELDS = {
     diagram: ['title', 'view', 'shapes', 'labels'],
-    steps: ['title', 'diagram', 'items'],
+    steps: ['title', 'diagram', 'items', 'tries'],
     cycle: ['title', 'loop', 'stages'],
     compare: ['title', 'columns', 'rows'],
     flashcards: ['title', 'cards'],
@@ -483,6 +498,17 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
           }
         });
       }
+      // Try it: do the move count times, and say how many worked; target is how many should.
+      if (b.tries !== undefined) droppable('tries', () => {
+        const where = `${at}.tries`;
+        if (!table(where, b.tries, ['count', 'target', 'what'])) return;
+        const { count, target, what } = b.tries;
+        const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+        const counted = whole(count, 2, LIMITS.tries);
+        if (!counted) bad(`${where}.count`, `must be a whole number from 2 to ${LIMITS.tries}: how many times to do the move`);
+        if (!whole(target, 1, counted ? count : LIMITS.tries)) bad(`${where}.target`, `must be a whole number from 1 to ${counted ? count : 'count'}: how many of the tries should work`);
+        text(`${where}.what`, what, LIMITS.step, { optional: true });
+      });
     }
 
     if (b.type === 'cycle') {

@@ -1,8 +1,9 @@
-// The footage block: the student's attempt beside a professional's. The research's references say which pro videos
-// and which seconds to study; the student loads that clip (or any clip of a pro) and films or loads their own. Compare
-// tracks the hands or body in both, lines the two attempts up move for move, and reports timing and joint-angle
-// differences, each with a button that shows both videos at that moment. Playing them together keeps the student's
-// video in step with the pro's through the alignment, at full, half or quarter speed.
+// The footage block: the student's attempt beside a professional's. It starts with what to look for and the pro moments
+// the research names (links that open at the right second). Then the student films or loads their own try and watches
+// it back. Comparing with a pro waits, folded, until they want it: it needs a clip of the pro too. Compare tracks the
+// hands or body in both, lines the two attempts up move for move, and reports timing and joint-angle differences, each
+// with a button that shows both videos at that moment. Playing them together keeps the student's video in step with
+// the pro's through the alignment, at full, half or quarter speed. A player is made only when its clip is there.
 import { compareAttempts, frameFeatures } from '../engines/motion.js';
 import { loadTracker, trackVideo, BONES } from './tracker.js';
 
@@ -18,6 +19,30 @@ const button = (text, props = {}) => {
 };
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+// Calls back with a clip's length once the video knows it. A clip recorded in the browser (MediaRecorder's webm) has no
+// length in its header: asked for a time past its end, the browser reads to the end and finds it.
+function whenTimed(video, done) {
+  video.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(video.duration)) return done(video.duration);
+    const found = () => {
+      if (!Number.isFinite(video.duration)) return;
+      video.removeEventListener('durationchange', found);
+      video.currentTime = 0;
+      done(video.duration);
+    };
+    video.addEventListener('durationchange', found);
+    video.currentTime = 1e9;
+  }, { once: true });
+}
+
+// Whether this page may film: false where the frame's permissions policy refuses the camera, or the browser can't
+// record; otherwise filming is tried, and a refusal explained.
+function canFilm() {
+  const policy = document.permissionsPolicy ?? document.featurePolicy;
+  if (policy?.allowsFeature && !policy.allowsFeature('camera')) return false;
+  return Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
+}
+
 // A YouTube link that starts at the given second; other links as they are.
 export function atTime(url, seconds) {
   try {
@@ -32,53 +57,73 @@ export function atTime(url, seconds) {
 export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
+  let result = null;
 
-  // One side: a video, a canvas over it for the tracked skeleton, a file input, and the part of the clip to use.
-  function side(who) {
-    const video = el('video', { playsInline: true, muted: true, preload: 'auto', controls: true });
-    const overlay = el('canvas', { className: 'skeleton', ariaHidden: 'true' });
-    const file = el('input', { type: 'file', accept: 'video/*' });
-    const from = el('input', { type: 'number', min: 0, step: 0.1, value: 0, className: 'secs' });
-    const to = el('input', { type: 'number', min: 0, step: 0.1, value: '', className: 'secs', placeholder: 'end' });
-    const status = el('p', { className: 'count' }, 'No clip yet.');
-    const s = { video, overlay, file, from, to, status, frames: null, url: null };
-    const load = (blob, name) => {
+  // One side: a slot that gets a player when the clip comes (a video, a canvas over it for the tracked skeleton, and the
+  // part of the clip to use), and a hidden file picker that its button opens.
+  function side(who, extra = null) {
+    const s = { video: null, overlay: null, from: null, to: null, status: null, frames: null, url: null };
+    s.slot = el('div', { className: 'clip-slot' });
+    s.file = el('input', { type: 'file', accept: 'video/*', hidden: true });
+    s.file.addEventListener('change', () => s.file.files[0] && s.load(s.file.files[0], s.file.files[0].name));
+    s.player = () => {
+      if (s.video) return;
+      s.video = el('video', { playsInline: true, muted: true, preload: 'auto', controls: true });
+      s.overlay = el('canvas', { className: 'skeleton', ariaHidden: 'true' });
+      s.from = el('input', { type: 'number', min: 0, step: 0.1, value: 0, className: 'secs' });
+      s.to = el('input', { type: 'number', min: 0, step: 0.1, value: '', className: 'secs', placeholder: 'end' });
+      s.status = el('p', { className: 'count' });
+      for (const e of ['timeupdate', 'seeked']) s.video.addEventListener(e, () => drawSkeleton(s, s.video.currentTime));
+      s.video.addEventListener('error', () => {
+        if (!s.video.getAttribute('src')) return;
+        s.status.textContent = 'This clip can’t be played here. Try another file.';
+        updateCompare();
+      });
+      s.slot.replaceChildren(el('figure', { className: 'clip' }, el('figcaption', {}, who), el('div', { className: 'clip-stage' }, s.video, s.overlay), el('div', { className: 'range-row' }, el('label', {}, 'From ', s.from, ' s'), el('label', {}, 'to ', s.to, ' s')), s.status, extra));
+    };
+    s.load = (blob, name) => {
+      s.player();
       if (s.url) URL.revokeObjectURL(s.url);
       s.url = URL.createObjectURL(blob);
-      video.src = s.url;
+      const clip = (s.clip = {}); // the clip now loading: a slower one loaded before it doesn't overwrite it
+      s.video.srcObject = null;
+      s.video.src = s.url;
       s.frames = null;
-      video.addEventListener('loadedmetadata', () => {
-        if (!to.value || Number(to.value) > video.duration) to.value = video.duration.toFixed(1);
-        status.textContent = `${name}: ${video.duration.toFixed(1)} s.`;
+      s.to.value = '';
+      s.status.textContent = `${name}: loading…`;
+      forget();
+      whenTimed(s.video, (length) => {
+        if (s.clip !== clip) return;
+        s.to.value = length.toFixed(1);
+        s.status.textContent = `${name}: ${length.toFixed(1)} s.`;
         updateCompare();
-      }, { once: true });
+      });
+      updateCompare();
     };
-    file.addEventListener('change', () => file.files[0] && load(file.files[0], file.files[0].name));
-    s.load = load;
-    s.range = () => [Math.max(0, Number(from.value) || 0), Math.min(video.duration || 0, Number(to.value) || video.duration || 0)];
-    s.view = el(
-      'figure',
-      { className: 'clip' },
-      el('figcaption', {}, who),
-      el('div', { className: 'clip-stage' }, video, overlay),
-      el('label', { className: 'file' }, `Load ${who === 'Pro' ? 'the pro clip' : 'your clip'}: `, file),
-      el('div', { className: 'range-row' }, el('label', {}, 'From ', from, ' s'), el('label', {}, 'to ', to, ' s')),
-      status,
-    );
+    s.range = () => [Math.max(0, Number(s.from.value) || 0), Math.min(s.video.duration || 0, Number(s.to.value) || s.video.duration || 0)];
     return s;
   }
+  const mirror = el('input', { type: 'checkbox' });
+  const you = side('You', el('label', { className: 'inline' }, mirror, ' Mirrored (filmed with the selfie camera)'));
   const pro = side('Pro');
-  const you = side('You');
+  const ready = (s) => Boolean(s.video?.src) && Number.isFinite(s.video.duration);
 
-  // Filming with the camera, where the page may use it.
-  const record = button('Film with camera');
+  // Your try: filmed with the camera, where the page may use it, or loaded from the device.
+  const PHONE = 'Film your try on your phone, then press Load my clip.';
+  const tryNote = el('p', { className: 'small-note try-note', ariaLive: 'polite' });
+  const film = button('Film my try');
+  if (!canFilm()) {
+    film.disabled = true;
+    tryNote.textContent = `This chat can’t use your camera. ${PHONE}`;
+  }
+  const load = button('Load my clip');
+  load.addEventListener('click', () => you.file.click());
   let recorder = null;
-  record.addEventListener('click', async () => {
+  film.addEventListener('click', async () => {
     if (recorder) return recorder.stop();
+    let stream = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-      you.video.srcObject = stream;
-      you.video.play();
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
       const chunks = [];
       recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (e) => chunks.push(e.data);
@@ -86,29 +131,53 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
         stream.getTracks().forEach((t) => t.stop());
         you.video.srcObject = null;
         recorder = null;
-        record.querySelector('.label-text').textContent = 'Film with camera';
+        film.querySelector('.label-text').textContent = 'Film my try';
         you.load(new Blob(chunks, { type: chunks[0]?.type || 'video/webm' }), 'Your recording');
         mirror.checked = true;
       };
+      you.player();
+      you.clip = null;
+      you.video.removeAttribute('src');
+      you.video.srcObject = stream;
+      you.video.play().catch(() => {}); // the preview only: the recording runs either way
+      you.status.textContent = 'Filming…';
+      forget();
+      updateCompare();
       recorder.start();
-      record.querySelector('.label-text').textContent = 'Stop filming';
+      film.querySelector('.label-text').textContent = 'Stop filming';
+      tryNote.textContent = '';
       say('Filming. Press Stop filming when you are done.');
-    } catch (err) {
-      say(`The camera is not available here (${err.message}). Film on your phone and load the clip instead.`);
-      you.status.textContent = `The camera is not available here (${err.message}). Film on your phone and load the clip instead.`;
+    } catch {
+      stream?.getTracks().forEach((t) => t.stop());
+      recorder = null;
+      tryNote.textContent = `The camera can’t be used here. ${PHONE}`;
+      say(tryNote.textContent);
     }
   });
 
-  const mirror = el('input', { type: 'checkbox' });
+  // Comparing with a pro: Track and compare once both clips are in, saying what is missing until then; Play both once
+  // they are compared.
+  const loadPro = button('Load the pro clip');
+  loadPro.addEventListener('click', () => pro.file.click());
   const compare = button('Track and compare');
+  const compareWhy = el('span', { className: 'off-why' });
   const progress = el('progress', { max: 1, value: 0, hidden: true });
   const report = el('div', { className: 'report', ariaLive: 'polite' });
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']].map(([v, t]) => el('option', { value: v, selected: v === '0.5' }, t)));
-  const together = button('Play both', { disabled: true });
-  const updateCompare = () => (compare.disabled = !(pro.video.src && you.video.src));
+  const together = button('Play both');
+  const playRow = el('div', { className: 'actions', hidden: true }, together, el('label', { className: 'inline' }, 'Speed ', speed));
+  // A new clip makes a comparison made before it stale.
+  const forget = () => {
+    result = null;
+    playRow.hidden = true;
+    report.replaceChildren();
+  };
+  const updateCompare = () => {
+    const missing = [!ready(you) && 'your clip', !ready(pro) && 'the pro clip'].filter(Boolean);
+    compare.disabled = missing.length > 0 || !progress.hidden;
+    compareWhy.textContent = missing.length ? `Load ${missing.join(' and ')} first.` : '';
+  };
   updateCompare();
-  let result = null;
-
   // The skeleton nearest time t, drawn over a video.
   function drawSkeleton(s, t) {
     const c = s.overlay;
@@ -137,9 +206,6 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
       g.stroke();
     }
   }
-  for (const s of [pro, you]) s.video.addEventListener('timeupdate', () => drawSkeleton(s, s.video.currentTime));
-  for (const s of [pro, you]) s.video.addEventListener('seeked', () => drawSkeleton(s, s.video.currentTime));
-
   // The student's time for a pro time, through the alignment.
   const yourTime = (pt) => {
     const sync = result?.sync ?? [];
@@ -156,8 +222,9 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
   };
 
   compare.addEventListener('click', async () => {
-    compare.disabled = true;
     progress.hidden = false;
+    playRow.hidden = true;
+    updateCompare();
     report.replaceChildren(el('p', {}, `Loading the ${b.track === 'hands' ? 'hand' : 'body'} tracker…`));
     try {
       const tracker = await loadTracker(b.track);
@@ -181,7 +248,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
   });
 
   function showReport() {
-    together.disabled = !result?.ok;
+    playRow.hidden = !result?.ok;
     if (!result.ok) {
       report.replaceChildren(el('p', { className: 'wrong' }, result.why));
       say(result.why);
@@ -261,14 +328,26 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome }) {
   const checkpoints = b.checkpoints ? el('ul', { className: 'checkpoints' }, ...b.checkpoints.map((c) => el('li', {}, el('strong', {}, `${c.name}: `), c.what))) : null;
 
   return [
-    el('h3', {}, 'The pro footage to study'),
-    refList,
-    el('p', { className: 'meta' }, 'Watch the moments above. To compare, load a clip of the pro (a screen recording of just that moment, or any clip you have) and a clip of your attempt, filmed from the same side. Both stay on your device: tracking runs in this page.'),
     checkpoints && el('h3', {}, 'What to look for'),
     checkpoints,
-    el('div', { className: 'clips' }, pro.view, you.view),
-    el('div', { className: 'actions' }, record, el('label', { className: 'inline' }, mirror, ' My clip is mirrored (selfie camera)'), compare, el('label', { className: 'inline' }, 'Speed ', speed), together),
-    progress,
-    report,
+    el('h3', {}, 'Watch a pro'),
+    refList,
+    el('h3', {}, 'Your try'),
+    el('p', { className: 'meta' }, 'Film your try, or load a clip of it, and watch it back slowly. It stays on this device.'),
+    el('div', { className: 'actions' }, film, load, you.file),
+    tryNote,
+    you.slot,
+    el(
+      'details',
+      { className: 'pro-compare' },
+      el('summary', {}, 'Compare with a pro clip'),
+      el('p', { className: 'meta' }, 'Load a clip of the pro: a screen recording of a moment above, or any clip of the move, filmed from the same side as yours. Track and compare lines the two up and shows where they differ. Both stay on this device.'),
+      el('div', { className: 'actions' }, loadPro, pro.file),
+      pro.slot,
+      el('div', { className: 'actions' }, compare, compareWhy),
+      playRow,
+      progress,
+      report,
+    ),
   ];
 }

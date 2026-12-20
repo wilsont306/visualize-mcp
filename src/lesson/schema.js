@@ -132,6 +132,14 @@ const block = z.discriminatedUnion('type', [
         t: z.number().optional().describe('That moment, in seconds'),
       }),
     ),
+    tries: z
+      .strictObject({
+        count: z.number().int().describe('How many times to do the whole move, 2 to 30, e.g. 10'),
+        target: z.number().int().describe('How many of them should work: the goal, e.g. 8 for "8 times out of 10"'),
+        what: z.string().optional().describe('What counts as a try that worked, e.g. "The handle lands back in your grip, fingers clear"'),
+      })
+      .optional()
+      .describe('Skills: after the last step, "Try it" asks the student to do the whole move count times and say how many worked, against the target. Below it, they pick the step that went wrong and go over it'),
     sources,
   }),
   z.strictObject({
