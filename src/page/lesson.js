@@ -215,6 +215,9 @@ export function start({ font }) {
   const SCHEME = { terminal: 'dark', sport: 'dark', blueprint: 'dark', chalkboard: 'dark', pop: 'light', glass: 'light', editorial: 'light', pastel: 'light', comic: 'light', swiss: 'light', sage: 'light', retro: 'light' };
   // Inline in the chat, the page wears Claude's own look ("native"), as the chat platforms' guidelines ask; the chosen
   // style shows in fullscreen, and when the page is open on its own. __DISPLAY__: tests and screenshots set the mode.
+  // The mode says where the page is, not how much room it has: Claude reports fullscreen for its side panel too, which
+  // can be 320px wide. So the mode picks the look, and the layout follows the frame's width (the stylesheet's width
+  // rules), whatever the mode.
   let display = globalThis.__DISPLAY__ ?? 'inline';
   const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__) && display === 'inline';
   const shownStyle = () => (inlineInChat() ? 'native' : settings.style);

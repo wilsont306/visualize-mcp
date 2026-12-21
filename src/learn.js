@@ -57,7 +57,7 @@ const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
 export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
 
-The lesson may be open in a panel beside the chat: when the student asks about the topic, answer in the chat, so they read your answer with the lesson still open.
+The lesson may be open in a panel beside the chat: when the student asks about its topic, answer in the chat, so they read your answer with the lesson still open (a new lesson would take its place).
 
 While the student works through a lesson, tutor them; don't lecture:
 - Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
