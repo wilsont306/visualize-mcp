@@ -95,6 +95,7 @@ const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where
 const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a chat shows inline, at any width
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
+const VERSION = '0.5.0'; // the page's own, as the host and "About this view" hear it
 
 export function start({ font }) {
   const chrome = createChrome();
@@ -252,12 +253,17 @@ export function start({ font }) {
     takeDisplay(ctx);
     syncTheme();
   };
-  // Full screen, where the host offers it: a button in the step bar, and in the title row while the opening card shows
-  // (the step bar comes once the student starts). The host's safe area pads the page.
+  // The display modes this page supports, as the server declares them for its address (learn.js): the lesson page
+  // both, the practice page inline only, so it stays in the chat. The host hears the same list when the page connects.
+  // A mode this page does not know is left out: a host may refuse a view that names one.
+  const declared = (document.documentElement.dataset.modes ?? '').split(/\s+/).filter((m) => m === 'inline' || m === 'fullscreen');
+  const MODES = declared.length ? declared : ['inline', 'fullscreen'];
+  // Full screen, where the host offers it and the page supports it: a button in the step bar, and in the title row
+  // while the opening card shows (the step bar comes once the student starts). The host's safe area pads the page.
   let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
-    if (Array.isArray(ctx?.availableDisplayModes)) canFull = ctx.availableDisplayModes.includes('fullscreen');
+    if (Array.isArray(ctx?.availableDisplayModes)) canFull = MODES.includes('fullscreen') && ctx.availableDisplayModes.includes('fullscreen');
     $('full-btn').hidden = !canFull;
     const root = document.documentElement;
     root.dataset.display = display;
@@ -2638,7 +2644,7 @@ export function start({ font }) {
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.5.0' }, { availableDisplayModes: ['inline', 'fullscreen'] });
+    const app = new ExtApps.App({ name: 'Lesson', version: VERSION }, { availableDisplayModes: MODES });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name. Until then,
     // the arguments give its topic and goal: as they stream in, where the host sends them, then whole.
