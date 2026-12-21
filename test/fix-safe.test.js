@@ -250,3 +250,28 @@ test('code in a line of a message cannot close its backticks either', () => {
   assert.equal(coded('`quoted`'), '`` `quoted` ``', 'a space inside when it starts or ends with one');
   assert.equal(coded('a\nb'), '`a b`', 'on one line');
 });
+
+// ---- What each page asks of the host ---------------------------------------------------------------------------
+
+test('the practice page asks only for what it uses: no camera, nothing to fetch, and the host’s font', async () => {
+  const { client } = await server();
+  try {
+    const { tools } = await client.listTools();
+    const address = (name) => tools.find((t) => t.name === name)._meta.ui.resourceUri;
+    const read = async (uri) => (await client.readResource({ uri })).contents[0]._meta.ui;
+    const { resources } = await client.listResources();
+    const practice = await read(address('practice'));
+    assert.deepEqual(practice.permissions, {}, 'no camera: nothing on it films');
+    assert.deepEqual(practice.csp, { connectDomains: [], resourceDomains: ['https://assets.claude.ai'] }, 'nothing to fetch; the host’s font to load');
+    assert.deepEqual(resources.find((r) => r.uri === address('practice'))._meta.ui, practice, 'its entry in the list says the same');
+    assert.deepEqual(await read('ui://learn/practice-0123456789ab.html'), practice, 'and so does an earlier address');
+    // The lesson page keeps what it uses: the tracker and Python to fetch, photos and the font to load, the camera.
+    const lesson = await read(address('teach'));
+    assert.deepEqual(lesson.permissions, { camera: {} });
+    assert.deepEqual(lesson.csp.connectDomains, ['https://cdn.jsdelivr.net', 'https://storage.googleapis.com']);
+    for (const host of ['https://upload.wikimedia.org', 'https://assets.claude.ai']) assert.ok(lesson.csp.resourceDomains.includes(host), host);
+    assert.equal(practice.prefersBorder, lesson.prefersBorder);
+  } finally {
+    await client.close();
+  }
+});

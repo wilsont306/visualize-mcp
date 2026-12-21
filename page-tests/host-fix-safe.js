@@ -330,3 +330,63 @@ test('About this view shows a sensible length of what the host sends, so a huge 
     await tab.close();
   }
 });
+
+// The practice page as a host serves it: its own address, and its own policy, laid over the harness's (a page under two
+// policies gets what both allow), so it shows that what it asks for is enough.
+async function practicePage() {
+  const { tools } = await client.listTools();
+  const r = (await client.readResource({ uri: tools.find((t) => t.name === 'practice')._meta.ui.resourceUri })).contents[0];
+  const { csp, permissions } = r._meta.ui;
+  const from = (list) => list.join(' ');
+  const policy = [
+    "default-src 'none'",
+    `script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: ${from(csp.resourceDomains)}`,
+    "style-src 'unsafe-inline'",
+    `font-src data: ${from(csp.resourceDomains)}`,
+    `img-src data: blob: ${from(csp.resourceDomains)}`,
+    `media-src blob: data: ${from(csp.resourceDomains)}`,
+    `connect-src ${from(csp.connectDomains) || "'none'"}`,
+    'worker-src blob:',
+  ].join('; ');
+  return { html: r.text.replace(/<head>/i, (head) => `${head}<meta http-equiv="Content-Security-Policy" content="${policy}">`), csp, permissions };
+}
+// More practice, as Claude asks for it: new problems from the quicksort research.
+async function morePractice() {
+  const quick = await load('quicksort');
+  research.quicksort ??= (await client.callTool({ name: 'save_research', arguments: quick.research })).structuredContent.research;
+  const block = quick.lesson.blocks.find((b) => b.type === 'practice');
+  const args = { research: research.quicksort, problems: block.problems, sources: block.sources };
+  const result = await client.callTool({ name: 'practice', arguments: args });
+  assert.notEqual(result.isError, true, result.content?.[0]?.text);
+  return { args, result };
+}
+
+test('the practice page works with only what it asks for: nothing fetched, no camera', { timeout: 120000 }, async () => {
+  const page = await practicePage();
+  assert.deepEqual(page.permissions, {});
+  assert.deepEqual(page.csp.connectDomains, []);
+  const { tab, frame, bridge, seen } = await openHost(BOTH, inline('light'), { width: 760, page: page.html });
+  try {
+    await show(bridge, await morePractice());
+    await opened(frame);
+    await press(frame);
+    // Work the first problem: wrong, then right.
+    const field = now(frame).locator('input.answer');
+    await field.fill('12');
+    await press(frame);
+    const sure = now(frame).locator('.btn-sure[data-sure="think"]');
+    if (await sure.isVisible()) await sure.click();
+    await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite|Not yet/.test(t ?? ''), 'the miss');
+    await field.fill('15');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /Right|Correct/.test(t ?? ''), 'the right answer');
+    assert.deepEqual(seen.violations, [], 'nothing the policy refused');
+    assert.deepEqual(seen.errors, []);
+    const away = seen.requests.filter((url) => !url.startsWith('https://host.test/') && !url.startsWith('https://sandbox.test/') && !url.startsWith('data:'));
+    assert.deepEqual(away, [], 'no request left the page');
+    // The policy is in force: a fetch is refused.
+    assert.equal(await frame.evaluate(() => fetch('https://cdn.jsdelivr.net/npm/x.js').then(() => 'fetched', () => 'refused')), 'refused');
+  } finally {
+    await tab.close();
+  }
+});

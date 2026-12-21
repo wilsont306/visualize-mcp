@@ -280,11 +280,16 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
     );
 
     // What each page asks of the host, on its entry in resources/list and on the page itself (which hosts read first).
-    // The page may fetch only the tracker for footage comparison, and use the camera to film an attempt. No border:
-    // the page is transparent by default, so it sits in the chat like the chat's own content.
+    // The lesson page may fetch the tracker for footage comparison and Python for code, load photos, and use the camera
+    // to film an attempt. The practice page shows practice problems only: it fetches nothing and films nothing, and
+    // loads only the host's font. No border: the page is transparent by default, so it sits in the chat like the chat's
+    // own content.
+    const ACCESS = {
+      lesson: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} } },
+      practice: { csp: { connectDomains: [], resourceDomains: HOST_FONTS }, permissions: {} },
+    };
     const ui = (name) => ({
-      csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS },
-      permissions: { camera: {} },
+      ...ACCESS[name],
       prefersBorder: false,
       availableDisplayModes: MODES[name],
       ...(PREFERRED[name] ? { preferredDisplayMode: PREFERRED[name] } : {}),
