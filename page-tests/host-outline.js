@@ -405,6 +405,9 @@ test('inline with no room beside the card, the frame grows to show an outline op
     assert.ok(under <= 26, `the frame ends just under the box: ${under}px under it`);
     assert.deepEqual(await fades(frame, '#step-map'), { above: false, below: false, mask: true });
     assert.ok(await inView(frame, '#map-list [aria-current="step"]', '#step-map'), 'the step you are on is in view');
+    // Here too the box has a card's own colour behind its rows, whatever the cards have where they sit in the chat.
+    const fill = await frame.evaluate(() => getComputedStyle(document.getElementById('ol-box')).backgroundColor);
+    assert.ok((fill.match(/[\d.]+/g).map(Number)[3] ?? 1) >= 0.6, `the box is filled: ${fill}`);
     await tab.keyboard.press('Escape');
     const back = await fitted(frame, seen);
     assert.ok(Math.abs(back.asked - short.asked) <= 2, `closed, the frame fits the card again: ${back.asked}px, was ${short.asked}px`);
