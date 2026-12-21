@@ -160,7 +160,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     }
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    const marked = [plural(count('quiz', 'questions'), 'quiz question'), plural(count('practice', 'problems'), 'practice problem')].filter((n) => !n.startsWith('0 '));
+    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
     const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
     const problemCount = count('practice', 'problems');
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
