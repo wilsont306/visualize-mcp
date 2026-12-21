@@ -5,7 +5,7 @@
 // round it; every message is one Claude takes, and a box whose text is sent stops at what it holds, with a note.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, client, until, now, press, label, opened, shoot } from './harness.js';
+import { useHost, results, load, openHost as open, client, until, now, at, press, label, opened, shoot } from './harness.js';
 import { photoRefs } from '../src/media/commons.js';
 
 useHost();
@@ -558,5 +558,40 @@ test('the practice page reads as a set of problems: how many, no list of one ste
     assert.equal(await now(host.frame).locator('.plan-more').count(), 0);
   } finally {
     await host.tab.close();
+  }
+});
+
+test('a lesson that starts with a quiz still offers “I can already: test me”, which skips the steps that teach', { timeout: 120000 }, async () => {
+  const quick = await load('quicksort');
+  const lessonOf = (ids) => ({ ...copy(quick.lesson), blocks: ids.map((id) => copy(quick.lesson.blocks.find((b) => b.id === id))) });
+  const testMe = (frame) => now(frame).getByRole('button', { name: 'I can already: test me' });
+  // The quiz first, then a note, the compare, the run and the practice.
+  const lesson = lessonOf(['check', 'idea', 'vs', 'run', 'practice']);
+  const { tab, frame, bridge, seen } = await openHost(BOTH, inline('light'), { width: 760 });
+  try {
+    await show(bridge, await teachVia('quicksort', lesson));
+    await opened(frame);
+    assert.equal(await testMe(frame).count(), 1, 'the way straight to the checks');
+    assert.equal(await label(frame), 'Show me step 1');
+    await testMe(frame).click();
+    assert.equal(await at(frame), 'step-check');
+    await now(frame).locator('.opt').nth(lesson.blocks[0].questions[0].answer).click();
+    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await press(frame);
+    assert.equal(await at(frame), 'step-run', 'past the note and the compare, to the next check');
+    await until(() => now(frame).locator('.algo-practice .q').isVisible(), Boolean, 'the run open on its practice');
+
+    // Where every step is a check and none a run, the checks are the whole path: the main button goes the same way.
+    const shown = async (ids) => {
+      await show(bridge, await teachVia('quicksort', lessonOf(ids)));
+      await until(() => at(frame), (id) => id === 'step-goal', 'the opening card again');
+      return testMe(frame).count();
+    };
+    assert.equal(await shown(['check', 'practice']), 0, 'a quiz and a practice: one button');
+    // A run among them opens on its practice on the test path, unlike on the main one.
+    assert.equal(await shown(['check', 'run']), 1, 'a quiz and a run: both buttons');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
   }
 });
