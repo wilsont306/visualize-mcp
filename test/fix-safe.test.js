@@ -6,10 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, readLesson, cleanText } from '../src/lesson/check.js';
-import { createLearn } from '../src/learn.js';
+import { checkLesson, readLesson, cleanText, lessonNotes } from '../src/lesson/check.js';
+import { lessonSchema } from '../src/lesson/schema.js';
+import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
-import { tidy, quoted, coded, fenced } from '../src/page/asks.js';
+import { tidy, quoted, coded, fenced, PRACTICE_ASKS } from '../src/page/asks.js';
 import { photoRefs, findPhotos } from '../src/media/commons.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
@@ -311,4 +312,85 @@ test('the lesson’s photo and a note called "lesson" each keep their own', asyn
   const { media } = await findPhotos(l, { fetch: async () => { throw new Error('offline'); } });
   assert.deepEqual(Object.values(media).map((m) => m.file).sort(), ['Goal.jpg', 'Note.jpg']);
   assert.equal(media.lesson.file, 'Goal.jpg', 'the lesson’s photo where it always was');
+});
+
+// ---- What Claude reads ------------------------------------------------------------------------------------------
+
+// The two rules for answering, as the instructions give them.
+const rules = () => {
+  const lines = INSTRUCTIONS.split('\n');
+  return { topic: lines.find((l) => /question about the topic/.test(l)), hint: lines.find((l) => /one hint/.test(l)) };
+};
+
+test('the instructions say each rule once: a question about the topic in full, what the lesson asks a hint first', () => {
+  const { topic, hint } = rules();
+  assert.match(topic, /^- A question about the topic gets a full answer\b/);
+  assert.match(topic, /from the lesson's Ask list or typed in the chat/);
+  assert.match(topic, /beside the chat/, 'where the lesson may be');
+  assert.match(hint, /^- Ask before you tell\b/);
+  assert.match(hint, /questions, problems and code exercises/);
+  assert.match(hint, /or if they ask again\.$/);
+  assert.equal(INSTRUCTIONS.match(/hint/g).length, 1, 'the hint rule once');
+  assert.equal(INSTRUCTIONS.match(/full answer|in full/g).length, 2, 'a full answer for the topic, and once they have tried');
+  assert.equal(INSTRUCTIONS.match(/beside the chat|panel/g).length, 1, 'where the lesson is, once');
+});
+
+test('teach’s result: the same two rules word for word, how the page’s summary reaches Claude, and counts that read right', async () => {
+  const { client, call, idOf } = await server();
+  try {
+    const { topic, hint } = rules();
+    const r = await call('teach', { research: idOf(QUICK), lesson: QUICK.lesson });
+    assert.ok(r.text.includes(topic.slice(2)), 'the topic rule, as the instructions say it');
+    assert.ok(r.text.includes(hint.slice(2)), 'the hint rule, as the instructions say it');
+    assert.match(r.text, /in others \(Claude among them\) you read it through a tool call/);
+    assert.doesNotMatch(r.text, /reach you separately/);
+    assert.match(r.text, /The page marks 1 quiz question and 2 practice problems by itself/);
+    const one = copy(QUICK.lesson);
+    one.blocks = one.blocks.filter((b) => b.type !== 'practice');
+    assert.match((await call('teach', { research: idOf(QUICK), lesson: one })).text, /The page marks 1 quiz question by itself/);
+    const { tools } = await client.listTools();
+    const description = tools.find((t) => t.name === 'teach').description;
+    assert.doesNotMatch(description, /The context tells you/);
+    assert.match(description, /through a tool call/);
+  } finally {
+    await client.close();
+  }
+});
+
+test('a block with no title is asked one for the outline of steps, as the title’s own description says', () => {
+  const l = copy(QUICK.lesson);
+  delete l.blocks[0].title;
+  assert.match(lessonNotes(l).join('\n'), /in the outline of steps\./);
+  const title = lessonSchema.shape.blocks.element.options.find((o) => o.shape.type.value === 'note').shape.title.description;
+  assert.match(title, /in the outline of steps$/);
+});
+
+test('the practice tool’s result reads as practice: no photo advice it cannot act on, nothing about a goal’s photo', async () => {
+  const { client, call, idOf } = await server();
+  try {
+    const block = QUICK.lesson.blocks.find((b) => b.type === 'practice');
+    const r = await call('practice', { research: idOf(QUICK), problems: block.problems, sources: block.sources });
+    assert.equal(r.refused, false, r.text);
+    assert.match(r.text, /^Practice: Quicksort.* \(from research r-[0-9a-f]+\): 2 problems$/m);
+    assert.doesNotMatch(r.text, /photo/i);
+    assert.doesNotMatch(r.text, /opens on the goal/);
+    assert.doesNotMatch(r.text, /0 quiz questions/);
+    assert.match(r.text, /The page shows the 2 problems one at a time and marks them by itself/);
+    const { hint } = rules();
+    assert.ok(r.text.includes(hint.slice(2)), 'the same tutoring rules');
+    const one = await call('practice', { research: idOf(QUICK), problems: block.problems.slice(0, 1), sources: block.sources });
+    assert.match(one.text, /: 1 problem$/m);
+    assert.match(one.text, /The page shows the problem and marks it by itself/);
+  } finally {
+    await client.close();
+  }
+});
+
+test('a set of practice problems opens with questions about the problems, each a whole question', () => {
+  assert.equal(PRACTICE_ASKS.length, 3);
+  for (const q of PRACTICE_ASKS) {
+    assert.match(q, /^[A-Z].*\?$/, q);
+    assert.ok(q.length <= 48, `${q}: short enough for a button`);
+  }
+  assert.equal(new Set(PRACTICE_ASKS).size, 3);
 });

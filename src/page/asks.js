@@ -28,6 +28,8 @@ export const STEP_ASKS = {
 // A move of the run on screen; a card that couldn't be shown.
 export const MOVE_ASKS = ['Why does it make this move?', 'Can you explain the idea in plain words?', 'What should I watch for here?'];
 export const UNSHOWN_ASKS = ['Can you walk me through this step?'];
+// The opening card of a set of practice problems (a lesson that is only practice, as the practice tool sends).
+export const PRACTICE_ASKS = ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?'];
 // How-to steps at Try it: before a count, and once the count fell short of its target or met it.
 export const TRIES_ASKS = {
   open: ['How do I know I did it right?', 'What is the most common mistake here?'],

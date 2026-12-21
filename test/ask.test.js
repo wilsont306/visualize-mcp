@@ -145,10 +145,11 @@ test('the tutor instructions: a question about the topic gets a full answer, and
   const line = INSTRUCTIONS.split('\n').find((l) => /question about the topic/.test(l));
   assert.match(line, /^- A question about the topic gets a full answer\b/);
   assert.match(line, /from the lesson's Ask list or typed in the chat/);
-  assert.match(line, /is not a request for the answer to something the lesson asks them/);
-  assert.match(line, /keep to a hint first\.$/);
   assert.ok(line.split(/(?<=\.)\s/).length <= 2, 'a sentence or two');
-  assert.match(INSTRUCTIONS, /Ask before you tell/, 'the rest stays');
+  // The lesson's own checks, a hint first: said once, in a line of its own.
+  const hint = INSTRUCTIONS.split('\n').find((l) => /one hint/.test(l));
+  assert.match(hint, /^- Ask before you tell on what the lesson asks them \(its questions, problems and code exercises\)/);
+  assert.match(hint, /or if they ask again\.$/);
 });
 
 // ---- What the page offers under Ask ------------------------------------------------------------------------------

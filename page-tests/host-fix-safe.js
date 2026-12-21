@@ -499,3 +499,37 @@ test('a lesson taught before keeps its notes’ photos; a note called lesson nev
     await tab.close();
   }
 });
+
+test('the practice page reads as a set of problems: how many, no list of one step, one way in, and Ask fits it', { timeout: 120000 }, async () => {
+  const page = await practicePage();
+  const { tab, frame, bridge, seen } = await openHost(BOTH, inline('dark'), { width: 717, page: page.html });
+  try {
+    await inChat(tab, 'dark');
+    await show(bridge, await morePractice());
+    await opened(frame);
+    const card = now(frame);
+    assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 2 min');
+    assert.equal(await card.locator('.plan-more').count(), 0, 'no list of the one step');
+    assert.equal(await card.getByRole('button', { name: 'I can already: test me' }).count(), 0, 'no second button to the same step');
+    await shoot(tab, frame, 'fix-safe-practice');
+    assert.deepEqual(await ask(frame), ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?']);
+    assert.equal(await tap(frame, seen, 0), 'I’m starting the lesson “Practice: Quicksort”. It has 2 problems to work out. Which ideas do I need for these?');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+
+  // A lesson of one step says so in the singular, and lists no steps.
+  const quick = await load('quicksort');
+  const one = copy(quick.lesson);
+  one.blocks = one.blocks.slice(0, 1);
+  const host = await openHost(BOTH, inline('light'), { width: 717 });
+  try {
+    await host.bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson: one } });
+    await opened(host.frame);
+    assert.match(await now(host.frame).locator('.plan-h').textContent(), /^1 step · about \d+ min/);
+    assert.equal(await now(host.frame).locator('.plan-more').count(), 0);
+  } finally {
+    await host.tab.close();
+  }
+});

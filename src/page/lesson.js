@@ -15,7 +15,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
 import { createRunner } from './python.js';
 import { createChrome } from './chrome.js';
-import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, quoted, fenced, sentences, tidy } from './asks.js';
+import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, quoted, fenced, sentences, tidy } from './asks.js';
 import { holds } from './holds.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
@@ -1569,6 +1569,9 @@ export function start({ font }) {
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
   const TESTS = new Set(['quiz', 'practice', 'code', 'algorithm']); // the checks; an algorithm's is its practice
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  // A lesson that is only practice problems (as the practice tool sends) opens as a set of problems: it says how many,
+  // and Ask offers questions about them, not about a goal.
   function introStep() {
     const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', verb: 'Goal', mark: 'flag', acts: false });
     step.build = () => {
@@ -1582,13 +1585,16 @@ export function start({ font }) {
       const shape = media.lesson?.width / media.lesson?.height;
       if (p && shape > 0 && Number.isFinite(shape)) c.body.style.setProperty('--photo-shape', shape);
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
-      c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
+      const problems = lesson.blocks.every((b) => b.type === 'practice') ? lesson.blocks.reduce((n, b) => n + b.problems.length, 0) : 0;
+      c.body.append(el('p', { className: 'plan-h' }, `${problems ? plural(problems, 'problem') : plural(lesson.blocks.length, 'step')} · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
-      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
+      // A list of one step would only repeat the button to it.
+      if (lesson.blocks.length > 1) c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
-      c.asks = () => ({ about: `Its goal: ${quoted(goal)}` });
+      c.asks = () => (problems ? { about: `It has ${plural(problems, 'problem')} to work out.`, list: PRACTICE_ASKS } : { about: `Its goal: ${quoted(goal)}` });
+      // Straight to the questions, where they don't start at step 1: there it would do what the main button does.
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
-      const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
+      const test = firstTest > 1 ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
         testPath = true;
         go(firstTest);
