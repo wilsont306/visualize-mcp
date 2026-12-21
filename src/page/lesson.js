@@ -178,6 +178,7 @@ export function start({ font }) {
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo once the frame has grown (see inView)
   let landing = null; // the step whose heading is being looked for on the screen (see land)
+  let typing = null; // the field the student is typing in (see keepTyping)
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -276,6 +277,7 @@ export function start({ font }) {
   let canFull = false;
   const insets = { top: 0, right: 0, bottom: 0, left: 0 };
   const takeDisplay = (ctx) => {
+    const was = display;
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
     if (Array.isArray(ctx?.availableDisplayModes)) canFull = MODES.includes('fullscreen') && ctx.availableDisplayModes.includes('fullscreen');
     $('full-btn').hidden = !canFull;
@@ -298,18 +300,38 @@ export function start({ font }) {
     $('show-row').hidden = !wholeFits() && !canFull;
     if (lesson && paced === showsWhole()) setView(!showsWhole());
     fit();
+    if (display !== was) {
+      modeNote(null);
+      $('tutor-back').hidden = true; // the way back to the chat is for full screen
+      syncTheme(); // the style follows, before what the student was typing in is brought into view
+      keepTyping();
+    }
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
-  // page is now shown that way; a request the host turns down or fails leaves the mode as it was.
-  const askMode = async (mode) => {
+  // page is now shown that way. A request the host turns down, or that fails, leaves the mode as it was, and a line by
+  // the button that asked (from) says so: the page can't tell why, so the line doesn't guess.
+  const askMode = async (mode, from = null) => {
     if (!host) return false;
+    modeNote(null);
     const r = await host.requestDisplayMode({ mode }).catch(() => null);
     takeDisplay({ displayMode: r?.mode ?? display });
     syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
-    if (display !== mode && mode === 'fullscreen') say('Full screen is not available here.');
+    if (display !== mode) modeNote(from);
     return display === mode;
   };
-  const toggleFull = () => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen');
+  const toggleFull = (e) => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen', e?.currentTarget);
+  // The line that says a request to change the view was turned down: just under the row of the button that asked (the
+  // title and the bar, the "needs more room" line, a choice in the settings). null puts it away.
+  function modeNote(from) {
+    const note = $('mode-note');
+    if (!from) {
+      note.hidden = true;
+      return;
+    }
+    (from.closest('.top-row, .room, fieldset, .tutor') ?? $('settings')).after(note);
+    note.hidden = false;
+    noteOn(note, 'The chat didn’t move the lesson.');
+  }
 
   const draw = (diagramId, opts = {}) => {
     const { svg, highlight } = drawDiagram(diagrams.get(diagramId), { seed, ...opts });
@@ -2132,6 +2154,7 @@ export function start({ font }) {
       $('nb').append(box);
     }
     showAgain = null; // a scroll still to redo was for the step left
+    modeNote(null);
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
       inView(() => land(step));
@@ -2446,7 +2469,9 @@ export function start({ font }) {
   $('full-top').append(icon('expand'));
   $('full-top').addEventListener('click', toggleFull);
   $('room-btn').prepend(icon('expand'));
-  $('room-btn').addEventListener('click', () => askMode('fullscreen'));
+  $('room-btn').addEventListener('click', (e) => askMode('fullscreen', e.currentTarget));
+  // After a question sent from full screen on a phone, the way back to the chat, where Claude answers.
+  $('tutor-back').addEventListener('click', (e) => askMode('inline', e.currentTarget));
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
   $('settings-btn').addEventListener('click', () => {
@@ -2459,7 +2484,7 @@ export function start({ font }) {
       const was = settings.view;
       settings.view = r.value;
       // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone.
-      if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen'))) settings.view = was;
+      if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen', r))) settings.view = was;
       keepSettings();
       setView(!showsWhole());
     });
@@ -2651,13 +2676,14 @@ export function start({ font }) {
   // Brings part of the page into view: show() scrolls it there. Inline in the chat the host grows the frame to fit the
   // page only once it hears the new height, and a scroll made before that can come undone (the page scrolled inside the
   // frame, which then fits it). So when the frame next grows, show() runs again, unless the student has scrolled,
-  // tapped or gone to another step since.
-  function inView(show) {
+  // tapped or gone to another step since. After a move to or from full screen (any), it runs again when the frame takes
+  // its new size, taller or shorter.
+  function inView(show, { any = false } = {}) {
     show();
-    showAgain = { show, height: innerHeight };
+    showAgain = { show, height: innerHeight, any };
   }
   addEventListener('resize', () => {
-    if (!showAgain || innerHeight <= showAgain.height) return;
+    if (!showAgain || (showAgain.any ? innerHeight === showAgain.height : innerHeight <= showAgain.height)) return;
     const { show } = showAgain;
     showAgain = null;
     show();
@@ -2730,6 +2756,27 @@ export function start({ font }) {
       }, { threshold: 1 });
       watch.observe(part);
     });
+
+  // The field the student is typing in, in the open card. When the view moves to full screen or back while they are on
+  // it (it has the keyboard, or the page's own button that moved the view took it), the field keeps the keyboard and
+  // comes into view with the card's actions, once the frame has its new size: a field with the keyboard is one the
+  // student can see. A field they left for something else is left as it is.
+  const VIEW_BUTTONS = '#full-btn, #full-top, #room-btn';
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t === typing || t.closest?.(VIEW_BUTTONS)) return;
+    typing = t.matches?.('input:not([type="radio"]):not([type="checkbox"]):not([readonly]), textarea:not([readonly])') && steps[at]?.cell.contains(t) ? t : null;
+  });
+  function keepTyping() {
+    const field = typing;
+    const now = document.activeElement;
+    if (!field || !steps[at]?.cell.contains(field) || field.readOnly || !(now === field || now?.closest?.(VIEW_BUTTONS))) return;
+    const acts = steps[at].cell.querySelector(':scope > .acts');
+    inView(() => {
+      field.focus({ preventScroll: true });
+      showPart(field, acts);
+    }, { any: true });
+  }
 
   $('fold-line').addEventListener('click', () => {
     const open = !$('nb').classList.contains('unfolded');
@@ -3027,6 +3074,13 @@ export function start({ font }) {
     node.textContent = text;
     say(text);
   };
+  // Whether the lesson covers the chat: in full screen on a phone (the host says so, or the frame is a phone's width
+  // and the host doesn't say), where Claude's answer is behind it. Beside the chat (Claude's side panel on a computer)
+  // the chat is in sight.
+  const coversChat = () => {
+    const platform = host?.getHostContext()?.platform;
+    return display === 'fullscreen' && (platform === 'mobile' || (!platform && !ROOMY.matches));
+  };
   // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
   // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a
   // message the host took says to check the chat, and one it turned down or didn't answer in time may still be there,
@@ -3040,11 +3094,15 @@ export function start({ font }) {
     sending = true;
     // A box left open by an earlier message belongs to that one.
     if (!$('tutor').contains(note)) $('tutor').hidden = true;
+    $('tutor-back').hidden = true;
     noteOn(note, 'Sending to the chat…');
     try {
       const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
       if (result?.isError) return offerCopy(text, note);
-      noteOn(note, 'Check the chat: send it there if Claude asks.');
+      // In full screen on a phone the lesson covers the chat: the note says where the answer is, with the way back.
+      const covered = coversChat();
+      noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.');
+      $('tutor-back').hidden = !covered || !$('tutor').contains(note);
       return true;
     } catch {
       return offerCopy(text, note);

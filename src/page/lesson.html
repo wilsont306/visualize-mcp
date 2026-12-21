@@ -324,6 +324,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .room span { flex: 1; min-width: 0; text-wrap: balance; }
 .room .btn { position: relative; flex: none; min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
 .room .btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; margin-top: -22px; }
+/* A request to change the view the host turned down: one line under the row of the button that asked (lesson.js). */
+.mode-note { margin: 6px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
 /* A step brought into view, or the line at its top, comes to rest under what covers the top of the view: the host's
  * top inset, and on a phone the step bar, which sticks under it (lesson.js sets --bar-h, the bar's height). */
 .step, .room { scroll-margin-top: calc(var(--safe-top, 0px) + 8px); }
@@ -958,6 +960,9 @@ progress { width: 100%; margin-top: 8px; }
 .tutor-note { margin-top: 8px; color: var(--ink-3); font-size: var(--t-sm); }
 .tutor .tutor-note { margin: 0; color: var(--info); }
 .tutor-note:empty { display: none; }
+/* After a question sent from full screen on a phone, the way back to the chat, where Claude answers (lesson.js). */
+.tutor-back { margin: 8px 0 0; }
+.tutor-back:has(> [hidden]) { display: none; }
 #copy { margin-top: 6px; }
 #copy-text { min-height: 0; color: var(--ink-2); }
 .msg-acts + .tutor { margin-top: -6px; }
@@ -1375,6 +1380,8 @@ progress { width: 100%; margin-top: 8px; }
     </details>
   </div>
   <div class="room" id="room" hidden><span id="room-text">This step needs more room.</span><button class="btn" id="room-btn" type="button">Expand</button></div>
+  <!-- A request to change the view the host turned down: lesson.js puts this under the row of the button that asked. -->
+  <p class="mode-note" id="mode-note" hidden></p>
   <!-- Narrow: the title and the older steps fold under this line. -->
   <div class="row fold" id="fold"><div class="mg"><span class="num range" id="fold-num"></span></div>
     <button class="trail-line" id="fold-line" type="button" aria-expanded="false"></button>
@@ -1400,6 +1407,7 @@ progress { width: 100%; margin-top: 8px; }
        the text to copy when the page can't post it or can't be sure it reached the chat. -->
   <div class="tutor" id="tutor" hidden>
     <p class="tutor-note" id="tutor-note"></p>
+    <p class="tutor-back" id="tutor-back-row"><button class="btn" id="tutor-back" type="button" hidden>Back to the chat</button></p>
     <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>
   </div>
 </main>

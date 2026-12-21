@@ -1,13 +1,14 @@
 // npm run test:host (this file: node --test page-tests/host-fix-frame.js)
 //
-// Each card lands in view. Inline, the chat scrolls a frame as tall as the page, so only the screen can say where a
-// card opened: here the frame sits in a chat with messages above and below it, scrolled as the window (a phone's
-// browser) or as a box (Claude's chat column), and the student presses each button where a thumb reaches it. Every new
-// card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it opens under the step
-// bar, and the steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with
-// the step in play; under a cap the main button is in reach and Try it shows its Check; the practice page says a long
-// step goes on and keeps to one step at a time; and the buttons that change the view are named for what they do in
-// any host.
+// Each card lands in view, and the host's modes behave. Inline, the chat scrolls a frame as tall as the page, so only
+// the screen can say where a card opened: here the frame sits in a chat with messages above and below it, scrolled as
+// the window (a phone's browser) or as a box (Claude's chat column), and the student presses each button where a thumb
+// reaches it. Every new card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it
+// opens under the step bar, and the steps card's last controls stay above the host's bottom inset; inline on a phone
+// the 3D model goes with the step in play; under a cap the main button is in reach and Try it shows its Check; going
+// to full screen keeps the field being typed in; the practice page says a long step goes on and keeps to one step at
+// a time; the buttons that change the view are named for what they do in any host, and say so when the host turns
+// them down; and in full screen on a phone a question sent to the chat offers the way back to it.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -384,6 +385,54 @@ test('under a cap at 717px, Try it brings its count box and Check into view toge
   }
 });
 
+// ---- chat-2: going to full screen mid-answer keeps the field ----------------------------------------------------
+
+// The open card's field and main button in the frame's view, and whether the field has the keyboard.
+const fieldNow = (frame, field) =>
+  frame.evaluate((s) => {
+    const f = document.querySelector(`.step[data-state="now"] ${s}`);
+    const r = f.getBoundingClientRect();
+    const go = document.querySelector('.step[data-state="now"] .acts [data-primary]').getBoundingClientRect();
+    return { view: innerHeight, field: [Math.round(r.top), Math.round(r.bottom)], main: [Math.round(go.top), Math.round(go.bottom)], focused: document.activeElement === f, value: f.value };
+  }, field);
+
+test('going to full screen in the middle of an answer keeps the field being typed in on the screen, with the keyboard: when the host moves the view and from the page\'s own button', { timeout: 120000 }, async () => {
+  const cases = [
+    { name: 'quicksort', to: 'step-run', field: '.algo-practice input', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .acts button', { hasText: 'Try one yourself' }).click() },
+    { name: 'balisong-y2k', to: 'step-how', field: '.try-it input', typed: '7', open: async (frame) => {
+      for (let i = 0; i < 3; i++) await frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+      await frame.locator('.step[data-state="now"] .acts [data-primary]', { hasText: 'Try it' }).click();
+    } },
+  ];
+  for (const c of cases) {
+    for (const by of ['host', 'page']) {
+      const h = await inChat({ screen: { width: 760, height: 800 }, width: 717, touch: false });
+      try {
+        await teach(h, c.name);
+        while ((await at(h.frame)) !== c.to) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+        await c.open(h.frame);
+        const field = h.frame.locator(`.step[data-state="now"] ${c.field}`);
+        await field.fill(c.typed);
+        await settled(h);
+        if (by === 'host') h.setContext({ displayMode: 'fullscreen' });
+        else await h.frame.locator('#full-btn').click();
+        await until(() => h.tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (px) => px === 800, 'the frame in full screen');
+        await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'the page in full screen');
+        await frames(h.frame, 4);
+        const f = await fieldNow(h.frame, c.field);
+        const said = `${c.name}, full screen from the ${by}: ${JSON.stringify(f)}`;
+        assert.equal(f.value, c.typed, said);
+        assert.ok(f.field[0] >= 0 && f.field[1] <= f.view, `the field is in view: ${said}`);
+        assert.ok(f.main[1] <= f.view, `its button is in view with it: ${said}`);
+        assert.ok(f.focused, `the field has the keyboard: ${said}`);
+        assert.deepEqual(errors(h), []);
+      } finally {
+        await h.tab.close();
+      }
+    }
+  }
+});
+
 // ---- code-3: the practice page ------------------------------------------------------------------------------------
 
 test('the practice page in the chat says a step taller than the cap goes on below, with no button to full screen, and keeps to one step at a time', { timeout: 90000 }, async () => {
@@ -433,7 +482,7 @@ test('the practice page in the chat says a step taller than the cap goes on belo
   }
 });
 
-// ---- panel-10: the buttons that change the view -----------------------------------------------------------------
+// ---- panel-9 and panel-10: the buttons that change the view -----------------------------------------------------
 
 test('the buttons that change the view are named for what happens in any host: Expand, and Back to the chat', { timeout: 60000 }, async () => {
   const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, context: { containerDimensions: { maxHeight: 600 } } });
@@ -455,5 +504,85 @@ test('the buttons that change the view are named for what happens in any host: E
     assert.deepEqual(errors(h), []);
   } finally {
     await h.tab.close();
+  }
+});
+
+test('a request to change the view that the host turns down says so by the button: to expand, and back to the chat', { timeout: 60000 }, async () => {
+  const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false });
+  try {
+    await teach(h, 'quicksort');
+    let refuse = true;
+    let shown = 'inline';
+    h.bridge.onrequestdisplaymode = async ({ mode }) => {
+      h.seen.modes.push(mode);
+      if (refuse) return { mode: shown };
+      shown = mode;
+      h.setContext({ displayMode: mode });
+      return { mode };
+    };
+    const note = () => h.frame.evaluate(() => {
+      const n = document.getElementById('mode-note');
+      if (!n || n.hidden || !n.getClientRects().length) return null;
+      const r = n.getBoundingClientRect();
+      return { text: n.textContent, top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    });
+    // Turned down from the chat: a line by the button says so.
+    await h.frame.locator('#full-top').click();
+    await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+    const refused = await until(note, Boolean, 'a note by the button');
+    assert.match(refused.text, /^The chat didn’t move the lesson\./);
+    const button = await h.frame.evaluate(() => document.getElementById('full-top').getBoundingClientRect().bottom);
+    assert.ok(refused.top >= button - 1 && refused.top - button < 60, `the note is just under the button: ${JSON.stringify({ refused, button })}`);
+    if (SHOTS) await h.tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-refused.png') });
+    // Granted, the note goes; turned down on the way back, it shows again.
+    refuse = false;
+    await h.frame.locator('#full-top').click();
+    await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+    assert.equal(await note(), null, 'no note once the view moved');
+    refuse = true;
+    await h.frame.locator('#full-top').click();
+    await until(() => h.seen.modes, (m) => m.length === 3, 'the request to go back');
+    assert.match((await until(note, Boolean, 'a note by the button in full screen')).text, /^The chat didn’t move the lesson\./);
+    assert.equal(await h.frame.evaluate(() => document.documentElement.dataset.display), 'fullscreen');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+// ---- phone-12: in full screen on a phone, the way back to the answer ------------------------------------------
+
+test('in full screen on a phone, a question sent to the chat says the answer is there and offers the way back to it; beside the chat it does not', { timeout: 60000 }, async () => {
+  const h = await fullScreen({ insets: CLAUDE_BARS });
+  try {
+    await teach(h, 'quicksort');
+    await tap(h, ['main']);
+    await h.frame.locator('.step[data-state="now"] .ask').click();
+    await h.frame.locator('.step[data-state="now"] .ask-list button').first().click();
+    await until(() => h.seen.messages, (m) => m.length === 1, 'the question in the chat');
+    const tutor = h.frame.locator('#tutor');
+    await until(() => tutor.locator('#tutor-note').textContent(), (t) => /^Claude answers in the chat/.test(t), 'where the answer is');
+    const back = tutor.getByRole('button', { name: 'Back to the chat' });
+    assert.ok(await back.isVisible(), 'a button back to the chat');
+    await snap(h, 'fix-frame-asked');
+    await back.click();
+    await until(() => h.seen.modes, (m) => m.at(-1) === 'inline', 'the request to go back to the chat');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+  // Beside the chat (a side panel on a computer), the chat is in sight: the note says to check it, as before.
+  const side = await openHost(CAPS, { displayMode: 'fullscreen', availableDisplayModes: BOTH, platform: 'web', deviceCapabilities: { touch: false, hover: true }, containerDimensions: { width: 420, height: 900 } }, { width: 420 });
+  try {
+    side.tab.setDefaultTimeout(15000);
+    await side.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+    await teach({ ...side, full: true }, 'quicksort');
+    await side.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    await side.frame.locator('.step[data-state="now"] .ask').click();
+    await side.frame.locator('.step[data-state="now"] .ask-list button').first().click();
+    await until(() => side.frame.locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note');
+    assert.ok(await side.frame.locator('#tutor').getByRole('button', { name: 'Back to the chat' }).isHidden());
+  } finally {
+    await side.tab.close();
   }
 });

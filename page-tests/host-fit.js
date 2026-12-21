@@ -344,14 +344,14 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     await frame.locator('#full-btn').click();
     await until(view, (v) => v.open === 1, 'one step in the chat again');
 
-    // A host that says no: the lesson stays one step at a time, and the student hears why.
+    // A host that says no: the lesson stays one step at a time, and a line under the choice says so.
     bridge.onrequestdisplaymode = async ({ mode }) => {
       seen.modes.push(mode);
       return { mode: 'inline' };
     };
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
     await until(() => seen.modes, (m) => m.length === 5, 'the refused request');
-    await until(() => frame.locator('#announce').textContent(), (s) => /not available here/.test(s), 'the reason');
+    await until(() => frame.locator('#settings #mode-note').textContent(), (s) => /^The chat didn’t move the lesson\./.test(s), 'the line');
     assert.deepEqual(await view(), { open: 1, picked: 'steps' });
     assert.deepEqual(seen.errors, []);
   } finally {
