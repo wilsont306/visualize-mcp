@@ -145,7 +145,8 @@ function keeps(c, last, next) {
   if (c === '\n' || c === '\t' || PRINTED.test(c)) return true;
   if (isJoiner(c)) {
     // One joiner beside a letter or mark of a script that joins or stacks letters: after it (Persian میخواهم, Hindi
-    // क्ष), or before one the page shows (an Arabic letter's middle or last form shown alone, ‍ب‍ or ‍ب)...
+    // क्ष), or before it, unless that is taken out too (an Arabic letter's middle or last form on its own:
+    // \u200Dب\u200D, \u200Dب)...
     if (isJoined(last) || (!isJoiner(last) && isJoined(next) && !UNSEEN.test(next))) return true;
     // ...or a zero-width joiner that links two emoji into one (👨‍👩‍👧), after the first one's selector or skin tone.
     return c === '\u200D' && (isPicture(last) || isModifier(last) || last === '\uFE0F') && isPicture(next);
