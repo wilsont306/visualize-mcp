@@ -204,7 +204,7 @@
         "type": "note",
         "id": "intro",
         "title": "Three rules that trip up beginners",
-        "summary": "Count from 0, ends left out, shared lists.",
+        "summary": "From 0, ends left out, shared lists.",
         "text": "Python works on values: numbers like `7` and `2.5`, strings like `'kiwi'`, and lists like `['fig', 'kiwi', 'lime']` that hold other values in order. A variable is a name for a value. Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.",
         "sources": [
           1,

@@ -821,6 +821,33 @@ test('content-17: a summary or a question in a right-to-left script reads from t
   }
 });
 
+test('content-14: at 1200px, the open outline shows each example step’s summary on one line', { timeout: 90000 }, async () => {
+  for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) {
+    const host = await openHost(BOTH, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('dark') }, { width: 1200 });
+    const { tab, frame, bridge, seen, setContext } = host;
+    try {
+      await tab.setViewportSize({ width: 1200, height: 800 });
+      setContext({});
+      await inChat(tab, 'dark');
+      await tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+      const result = name === 'python-basics' ? await taught(name) : results[name].result;
+      await bridge.sendToolResult(result);
+      await opened(frame);
+      await press(frame);
+      const rows = await frame.evaluate(() =>
+        [...document.querySelectorAll('#step-map .map-row .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
+      );
+      const { blocks } = result.structuredContent.lesson;
+      assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: the open outline shows every summary`);
+      assert.deepEqual(rows.slice(1, -1).filter((r) => r.lines !== 1), [], `${name}: each on one line`);
+      if (name === 'quicksort') await shoot(tab, frame, 'fix-ask-outline');
+      assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
 test('panel-5: a page of practice opens on “1 step”, with one way in', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {

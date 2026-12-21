@@ -102,7 +102,7 @@
         "type": "algorithm",
         "id": "run",
         "title": "Watch each pivot land in place",
-        "summary": "See 8 numbers sorted, one move at a time.",
+        "summary": "See 8 numbers sorted, move by move.",
         "algorithm": "quick",
         "input": [
           38,
