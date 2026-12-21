@@ -150,11 +150,13 @@ test('Arabic letters shown alone in their joined forms keep their joiners, on th
   assert.doesNotMatch(taught.result.content[0].text, /can’t see/, 'nothing was taken out');
   const { tab, frame, bridge, seen } = await openHost(BOTH, inline('light'), { width: 760 });
   try {
+    await inChat(tab, 'light');
     await show(bridge, taught);
     await opened(frame);
     await press(frame);
     assert.equal(await now(frame).locator('.body p').first().textContent(), FORMS);
     assert.equal(await frame.locator(`#${lesson.blocks[0].id}-title`).textContent(), TITLE);
+    await shoot(tab, frame, 'fix-safe-arabic');
     await ask(frame);
     const sent = await tap(frame, seen, 0);
     assert.ok(sent.startsWith(`I’m on step 1 of ${lesson.blocks.length}, “${TITLE}”, in the lesson “${lesson.topic}”.`), sent);
