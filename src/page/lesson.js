@@ -2296,15 +2296,19 @@ export function start({ font }) {
   // ---- The outline, by the room the frame has -----------------------------------------------------------------------
   // Under 600px (ROOMY) there is none: the bar's segments open the rows in place of the open card. Wider, the outline
   // is open if the student opened it, and from 1050px (WIDE) unless they folded it. Open, it sits beside the cards
-  // ('side') where that leaves the open card CARD_LEAST wide; with less room it stays the strip ('strip'), which opens
-  // over the card ('over') until a step is picked, Esc, or a press outside it.
+  // ('side') where it has its 320px (CSS) and the open card keeps CARD_LEAST; with less room it stays the strip
+  // ('strip'), which opens over the card ('over') until a step is picked, Esc, or a press outside it. Opened over the
+  // card, or in its place on a phone, it moves beside the card once the frame has room for it there.
   const ROOMY = matchMedia('(min-width: 600px)');
   const WIDE = matchMedia('(min-width: 1050px)');
   const CARD_LEAST = 520;
   let outline = null; // 'strip', 'side' or 'over'; null on a phone, and before the lesson starts
   const rowsShow = () => outline === 'side' || listing;
+  // Whether the outline open as the student left it (auto: open where the frame is wide).
+  const keptOpen = () => (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open');
   // Whether the open card keeps its least width with the outline open beside it: measured, as the page would lay it
-  // out.
+  // out. Where the frame has a height of its own, the page keeps its scrollbar's room at the widths where this can be
+  // true (CSS: scrollbar-gutter), so a short step and a tall one get the same answer.
   function fitsBeside() {
     const nb = $('nb');
     const was = nb.dataset.outline;
@@ -2317,7 +2321,12 @@ export function start({ font }) {
   function layoutOutline() {
     const nb = $('nb');
     const on = !$('bar').hidden && ROOMY.matches;
-    const open = on && (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open') && fitsBeside();
+    const open = on && (listing || keptOpen()) && fitsBeside();
+    // A list the student opened over the card or in its place, with room beside the card now: open there, as kept.
+    if (open && listing && !keptOpen()) {
+      settings.outline = 'open';
+      keepSettings();
+    }
     if (open || $('bar').hidden) listing = false;
     const mode = !on ? null : open ? 'side' : listing ? 'over' : 'strip';
     if (mode) nb.dataset.outline = mode;

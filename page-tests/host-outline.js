@@ -2,11 +2,12 @@
 //
 // The steps on the side, like a document's outline, laid out by the frame's width. At 1050px and wider the outline is
 // open beside the cards: a row a step, with its number, its name, a line that says what it is for, and its mark. From
-// 600px it is folded to a strip of numbers, which opens beside the card where the card keeps 520px, and over the card
-// where it can't. Under 600px a thin bar of segments opens the same rows in place of the card. The outline never makes
-// the frame taller than the open card needs. A step's line is the lesson's own summary of the block, or one the page
-// makes up from what the block has. Under it, a row of the outline says how its step went where there is a result to
-// tell; a phone's list and the opening card's say it for every step, beside the name.
+// 600px it is folded to a strip of numbers, which opens beside the card where the outline has its 320px and the card
+// keeps 520px (930px and wider in the chat), and over the card where they can't. Under 600px a thin bar of segments
+// opens the same rows in place of the card. Folded, the outline never makes the frame taller than the open card needs;
+// open in the chat, it makes the frame as tall as its rows need, up to 640px. A step's line is the lesson's own summary
+// of the block, or one the page makes up from what the block has. Under it, a row of the outline says how its step went
+// where there is a result to tell; a phone's list and the opening card's say it for every step, beside the name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, SHOTS } from './harness.js';
@@ -114,6 +115,17 @@ const outline = (frame) =>
   });
 const toggle = (frame) => frame.locator('#map-btn');
 const row = (frame, k) => frame.locator('#map-list .map-row').nth(k);
+// The narrowest chat where the outline opens beside the card: its 320px, the gap, a 520px card and the page's margins.
+const BESIDE = 930;
+// To step k (0 is the goal), as a student would: its row where the outline is open, else its number in the strip, else
+// (a number the strip leaves out, in a chat) its row in the outline, opened for it.
+async function goTo(frame, k) {
+  if (await frame.locator('#step-map').isVisible()) return row(frame, k).click();
+  const chip = frame.locator('#chips .chip').nth(k);
+  if (await chip.isVisible()) return chip.click();
+  await toggle(frame).click();
+  await row(frame, k).click();
+}
 // The height the page last asked the host for, once it is what the open card needs and no more: the foot of the card
 // (or of the Next line under it, where that shows) plus the page's own padding below.
 const fitted = (frame, seen) =>
@@ -240,10 +252,11 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
   }
 });
 
-test('at 760px inline it is folded to a strip of numbers; opened, the names sit beside the card, which keeps 520px; the choice is kept', { timeout: 90000 }, async () => {
+test('at 760px inline it is folded to a strip of numbers, and opens over the card with every name and summary; where the card keeps 520px it opens beside it, and the choice is kept', { timeout: 120000 }, async () => {
   for (const look of ['dark', 'light']) {
     const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE[look].context });
     try {
+      await tab.setViewportSize({ width: 1280, height: 1000 });
       await inChat(tab, look);
       const { lesson } = results.quicksort.result.structuredContent;
       const n = lesson.blocks.length + 2;
@@ -271,25 +284,36 @@ test('at 760px inline it is folded to a strip of numbers; opened, the names sit 
       await fitted(frame, seen);
       await shoot(tab, frame, look === 'dark' ? 'outline-chat' : 'outline-chat-light');
 
-      // Opened: the names beside the card, which keeps 520px. The keyboard is on the step you are on.
+      // Opened: no room beside the card for the outline's 320px and a 520px card, so it opens over the card, with every
+      // name and what each step is for. The card waits under it. The keyboard is on the step you are on.
       await toggle(frame).click();
       const o = await outline(frame);
-      assert.equal(o.mode, 'side');
+      assert.equal(o.mode, 'over');
       assert.ok(o.open && o.list && !o.strip);
-      assert.ok(o.card.width >= 520, `the card is still ${o.card.width}px wide`);
-      assert.ok(o.box.right < o.card.left, 'the outline is beside the card');
+      assert.ok(Math.abs(o.box.width - 320) < 1 && o.box.right > o.card.left + 200, `the outline is over the card: ${JSON.stringify(o.box)}`);
+      assert.equal(await frame.evaluate(() => document.getElementById('cards').inert), true, 'the card waits');
       assert.deepEqual(o.rows.map((r) => r.name), ['Goal', ...lesson.blocks.map((b) => b.title), 'Recap']);
-      assert.ok(o.rows.every((r) => r.summary === null), 'the names, with no room for the summaries');
+      assert.deepEqual(o.rows.map((r) => r.summary).slice(1, -1), lesson.blocks.map((b) => b.summary), 'with room for what each step is for');
       // Under its name, the question that was missed still says how it went, and all of it shows.
       assert.deepEqual(o.rows.map((r) => r.said), [null, null, null, '0 of 1 right first time · 1 back in Review', 'you are here', 'next', null]);
       assert.ok(o.rows.every((r) => !r.cut), 'none of it cut off');
       assert.deepEqual(o.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', null, null, null]);
-      assert.equal(o.next, null);
       assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', 'focus on the step you are on');
-      await fitted(frame, seen);
+      await until(async () => (await outline(frame)).box.bottom <= (await tab.locator('#f').boundingBox()).height, Boolean, 'the frame to hold the outline');
       await shoot(tab, frame, look === 'dark' ? 'outline-chat-open' : 'outline-chat-open-light');
+      // A row opens its step and folds it.
+      await row(frame, 1).click();
+      assert.equal(await at(frame), 'step-idea');
+      assert.equal((await outline(frame)).mode, 'strip');
 
-      // It stays open from step to step, by a row and by Continue.
+      // A chat wide enough for both: the outline opens beside the card, which keeps 520px, and stays open from step to
+      // step, by a row and by Continue.
+      await setWidth(tab, frame, BESIDE);
+      await toggle(frame).click();
+      const beside = await outline(frame);
+      assert.equal(beside.mode, 'side');
+      assert.ok(beside.card.width >= 520 && beside.box.right < beside.card.left, `beside the card, which is ${beside.card.width}px wide`);
+      assert.ok(beside.rows.every((r) => r.summary), 'with what each step is for');
       await row(frame, 1).click();
       assert.equal(await at(frame), 'step-idea');
       assert.equal((await outline(frame)).mode, 'side');
@@ -545,10 +569,10 @@ test('back on the opening card, its list says how each step went beside its name
       await listed(px, mode);
       if (px === 760) await shoot(tab, frame, 'outline-goal');
     }
-    // And beside the outline opened at 760px, where the card is at its narrowest.
-    await setWidth(tab, frame, 760);
+    // And beside the outline opened where the card is at its narrowest.
+    await setWidth(tab, frame, BESIDE);
     await toggle(frame).click();
-    await listed(760, 'side');
+    await listed(BESIDE, 'side');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -672,6 +696,7 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
 test('marks, "you are here", Esc and focus: the rows show each step as its number does, on a phone and in the outline', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS, INLINE);
   try {
+    await tab.setViewportSize({ width: 1280, height: 1000 });
     const { lesson } = results.quicksort.result.structuredContent;
     const blocks = lesson.blocks;
     const quiz = blocks.findIndex((b) => b.type === 'quiz');
@@ -695,7 +720,7 @@ test('marks, "you are here", Esc and focus: the rows show each step as its numbe
     assert.deepEqual(chips, ['ok', 'ok', 'todo', 'miss', 'ok', 'now', 'todo']);
     const line = (id) => frame.locator(`#step-${id} .trail-line .o`).textContent();
     const went = [await line('goal'), await line('idea'), 'not started', await line('check'), await line('vs'), 'you are here', 'next, after the review'];
-    for (const [px, opens, mode] of [[760, '#map-btn', 'side'], [620, '#map-btn', 'over'], [390, '#segs', null]]) {
+    for (const [px, opens, mode] of [[BESIDE, '#map-btn', 'side'], [620, '#map-btn', 'over'], [390, '#segs', null]]) {
       await setWidth(tab, frame, px);
       const opener = frame.locator(opens);
       assert.equal(await opener.getAttribute('aria-expanded'), 'false', `${px}px: closed`);
@@ -1019,9 +1044,10 @@ test('at 600px and wider full screen and settings sit beside the title, and Alt+
   }
 });
 
-test('beside an open outline at 760px the 3D steps card and the algorithm run still fit the card', { timeout: 90000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context });
+test('beside an open outline at its narrowest (930px in the chat) the 3D steps card and the algorithm run still fit the card', { timeout: 90000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: BESIDE });
   try {
+    await tab.setViewportSize({ width: 1280, height: 1000 });
     await inChat(tab, 'dark');
     // What is wider than the open card or runs out of it, and whether the page scrolls sideways.
     const spill = () =>
