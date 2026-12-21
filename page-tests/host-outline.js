@@ -112,6 +112,22 @@ const inView = (frame, part, scroller) =>
     const b = document.querySelector(s).getBoundingClientRect();
     return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
   }, [part, scroller]);
+// Where the strip's numbers or the list's rows fade out, to show there is more to scroll to: the height of the fade at
+// the top and at the bottom of the box, as its style has it.
+const fades = (frame, scroller) =>
+  frame.evaluate((s) => {
+    const style = getComputedStyle(document.querySelector(s));
+    return { above: style.getPropertyValue('--above').trim() !== '0px', below: style.getPropertyValue('--below').trim() !== '0px', mask: style.maskImage !== 'none' };
+  }, scroller);
+// How many numbers or rows the top edge of the box that scrolls them cuts through: none, once it has come to rest on a
+// whole one. Scrolled to its very end it rests on the last one instead, so there it is not asked.
+const cutAtTop = (frame, scroller, parts) =>
+  frame.evaluate(([s, p]) => {
+    const box = document.querySelector(s);
+    const top = box.getBoundingClientRect().top;
+    if (box.scrollTop >= box.scrollHeight - box.clientHeight - 1) return 0;
+    return [...box.querySelectorAll(p)].map((e) => e.getBoundingClientRect()).filter((r) => r.top < top - 0.5 && r.bottom > top + 0.5).length;
+  }, [scroller, parts]);
 
 test('at 1200px the outline is open with a summary on every row, the card keeps its width, and a row opens its step', { timeout: 90000 }, async () => {
   for (const look of ['dark', 'light']) {
@@ -148,6 +164,9 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
       await press(frame);
       await press(frame);
       assert.equal(await at(frame), 'step-check');
+      // A letter pressed on the outline is not an answer to the card's question.
+      await row(frame, 3).press('b');
+      assert.equal(await now(frame).locator('.opt input:checked').count(), 0, 'a letter on a row picks no answer');
       await now(frame).locator('.opt').nth(1).click();
       await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
       // A row opens its step, and the outline stays.
@@ -173,6 +192,19 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
       assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'the keyboard stays on the button');
       await toggle(frame).click();
       assert.equal((await outline(frame)).mode, 'side');
+      // By keyboard, the first row is next after the button, and its focus ring shows whole inside the list.
+      await toggle(frame).focus();
+      await tab.keyboard.press('Tab');
+      const ring = await frame.evaluate(() => {
+        const on = document.activeElement;
+        const list = document.getElementById('step-map').getBoundingClientRect();
+        const r = on.getBoundingClientRect();
+        const s = getComputedStyle(on);
+        const out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+        return { row: on.matches('#map-list li:first-child .map-row'), visible: on.matches(':focus-visible'), room: Math.min(r.top - list.top, list.bottom - r.bottom, r.left - list.left, list.right - r.right) - out };
+      });
+      assert.ok(ring.row && ring.visible, JSON.stringify(ring));
+      assert.ok(ring.room >= 0, `the ring is not cut off by the list: ${JSON.stringify(ring)}`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -207,6 +239,7 @@ test('at 760px inline it is folded to a strip of numbers; opened, the names sit 
       assert.ok(folded.box.width <= 48 && folded.box.right < folded.card.left, `a narrow strip beside the card: ${JSON.stringify(folded.box)}`);
       assert.match(folded.next, /^Next: /, 'the Next line under the card');
       assert.deepEqual(folded.bar, { segments: false, back: false, on: false }, 'no row of chips or arrows as well');
+      assert.deepEqual(await fades(frame, '#chips'), { above: false, below: false, mask: true }, 'every number is in sight, so the strip does not fade out');
       await fitted(frame, seen);
       await shoot(tab, frame, look === 'dark' ? 'outline-chat' : 'outline-chat-light');
 
@@ -425,41 +458,50 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
     assert.equal((await outline(frame)).chips.length, 24, '12 steps, 10 review cards, the goal and the recap');
 
     // Folded: on the first step, a review card in the middle, and the recap at the end.
-    const strip = async (what) => {
+    // more: where numbers are out of sight, above and below; the strip fades out at those edges to say so.
+    const strip = async (what, more) => {
       const fit = await fitted(frame, seen);
       const o = await outline(frame);
       assert.equal(o.mode, 'strip', what);
       assert.ok(o.box.bottom <= fit.needs, `${what}: the strip ends inside the page (${Math.round(o.box.height)}px beside a ${Math.round(o.card.height)}px card)`);
       assert.ok(await inView(frame, '#chips [aria-current="step"]', '#chips'), `${what}: the number of the step you are on is in view`);
+      assert.equal(await cutAtTop(frame, '#chips', '.chip'), 0, `${what}: no number is cut off at the top of the strip`);
+      assert.deepEqual(await fades(frame, '#chips'), { ...more, mask: true }, `${what}: the strip fades out where there are more numbers`);
       return fit;
     };
-    await strip('on a review card');
+    await strip('on a review card', { above: true, below: true });
     assert.ok(await frame.evaluate(() => document.getElementById('chips').scrollHeight > document.getElementById('chips').clientHeight), 'the numbers scroll inside the strip');
     await chip(1).click();
     assert.equal(await at(frame), `step-${blocks[0].id}`);
-    await strip('on the first step');
+    await strip('on the first step', { above: false, below: true });
     await chip(23).click();
     assert.equal(await at(frame), 'step-recap');
-    await strip('on the recap');
+    await strip('on the recap', { above: true, below: false });
 
     // Open beside the card: the same, with the rows.
     await chip(13).click();
     await toggle(frame).click();
-    const rows = async (what) => {
+    const rows = async (what, more) => {
       const fit = await fitted(frame, seen);
       const o = await outline(frame);
       assert.equal(o.mode, 'side', what);
       assert.ok(o.card.width >= 520, `${what}: the card is ${o.card.width}px wide`);
       assert.ok(o.box.bottom <= fit.needs, `${what}: the outline ends inside the page (${Math.round(o.box.height)}px beside a ${Math.round(o.card.height)}px card)`);
       assert.ok(await inView(frame, '#map-list [aria-current="step"]', '#step-map'), `${what}: the row of the step you are on is in view`);
+      assert.equal(await cutAtTop(frame, '#step-map', '.map-row'), 0, `${what}: no row is cut off at the top of the list`);
+      assert.deepEqual(await fades(frame, '#step-map'), { ...more, mask: true }, `${what}: the list fades out where there are more rows`);
     };
-    await rows('on a review card, open');
+    await rows('on a review card, open', { above: true, below: true });
     assert.ok(await frame.evaluate(() => document.getElementById('step-map').scrollHeight > document.getElementById('step-map').clientHeight), 'the rows scroll inside the outline');
     await row(frame, 23).click();
     assert.equal(await at(frame), 'step-recap');
-    await rows('on the recap, open');
+    await rows('on the recap, open', { above: true, below: false });
     await row(frame, 1).click();
-    await rows('on the first step, open');
+    await rows('on the first step, open', { above: false, below: true });
+    // Folded on a later step, the strip opens on that step's number.
+    await row(frame, 14).click();
+    await toggle(frame).click();
+    await strip('folded on a review card', { above: true, below: true });
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

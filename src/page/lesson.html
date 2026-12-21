@@ -150,7 +150,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 
 /* ---- One column -------------------------------------------------------------------------------------------- */
 /* The host's safe area (a phone's notch, or the chat's box over the page) pads the column: lesson.js sets --safe-*.
- * --aside: the room the outline of steps takes beside the cards, so the cards keep their width where the frame has it. */
+ * --aside is the room the outline of steps takes beside the cards, so they keep their width where the frame has it. */
 .nb { --px: 20px; position: relative; max-width: calc(760px + var(--aside, 0px)); margin: 0 auto;
   padding: var(--safe-top, 0px) calc(16px + var(--safe-right, 0px)) calc(24px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px)); }
 /* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
@@ -218,17 +218,17 @@ a { color: var(--accent); text-underline-offset: 3px; }
 
 /* ---- The outline: the steps down the side, at 600px and wider (lesson.js sets data-outline on .nb) ----------------
  * Folded ("strip"), it is a strip of the steps' numbers, each coloured by how the step went, under a button that opens
- * it. Open, each step is a row: its number, its name, a line that says what it is for, how it went, and its mark. It
- * opens beside the cards and pushes them ("side") while that leaves the open card about 520px; with less room it opens
- * over the card ("over"), until a step is picked. On a phone there is no outline: the bar's segments open the same
- * rows in place of the open card (.listing). The box is a card itself, so it takes each style's look. */
+ * it. Open, each step is a row: its number, its name, a line that says what it is for, and its mark. It opens beside
+ * the cards and pushes them ("side") while that leaves the open card about 520px; with less room it opens over the
+ * card ("over"), until a step is picked. On a phone there is no outline: the bar's segments open the same rows in
+ * place of the open card (.listing). The box is a card itself, so it takes each style's look. */
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); }
 .cards { min-width: 0; }
 .ol-cell { display: none; min-width: 0; }
 .ol-head, .chips { display: none; }
 .cell.ol-box { margin-top: 12px; padding: 6px; }
 .nb.listing .ol-cell { display: block; }
-.nb.listing .cards, .nb.listing > .tutor { display: none; }
+.nb.listing .cards, .nb.listing .room, .nb.listing > .tutor { display: none; }
 .nb[data-outline] { --ol: 48px; --gap: 12px; --aside: calc(var(--ol) + var(--gap)); }
 .nb[data-outline="side"] { --ol: 320px; }
 .nb[data-outline] .cols { grid-template-columns: var(--ol) minmax(0, 1fr); column-gap: var(--gap); margin-top: 14px; }
@@ -261,14 +261,24 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* The strip. Its numbers are --chip-gap apart, and a tap anywhere between two goes to the nearer (::after, placed from
  * the number's list item, so from the outside of its ring); on a touch screen they are 44px apart. The room round
  * them is for the focus ring. */
-.nb[data-outline="strip"] .chips { --chip-gap: 4px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: 6px 0;
-  scroll-padding-block: 6px; overflow: hidden auto; scrollbar-width: none; }
+.nb[data-outline="strip"] .chips { --chip-gap: 6px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: 6px 0;
+  scroll-padding-block: 6px; overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y mandatory; }
 .chips > li { position: relative; display: flex; }
+/* Where the strip or the open list scrolls, it comes to rest with a number or a row whole at its top. The one above is
+ * then wholly out of sight: the gap to it is no less than the room kept for the focus ring. */
+.chips > li, .nb[data-outline] .map-list > li { scroll-snap-align: start; }
+.chips > li:last-child, .nb[data-outline] .map-list > li:last-child { scroll-snap-align: end; }
+/* Where numbers or rows go on past the top or the bottom of their box, they fade out at that edge, so it shows there is
+ * more to scroll to (lesson.js sets .more-above and .more-below). */
+.nb[data-outline] :is(.chips, .step-map) { --above: 0px; --below: 0px; --fade: linear-gradient(#0000, #000 var(--above), #000 calc(100% - var(--below)), #0000);
+  -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.nb[data-outline] .more-above { --above: 18px; }
+.nb[data-outline] .more-below { --below: 18px; }
 .chip::after { content: ""; position: absolute; left: -9px; right: -9px; top: calc(var(--chip-gap) / -2); bottom: calc(var(--chip-gap) / -2); }
 @media (pointer: coarse) { .nb[data-outline="strip"] .chips { --chip-gap: 14px; } }
 /* Open: the list scrolls in the box. Over the card, the box is wider than its column and has a card's own colour,
  * whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it inert). */
-.nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; overflow: hidden auto; scrollbar-width: thin; }
+.nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; scroll-padding-block: 2px 4px; overflow: hidden auto; scrollbar-width: thin; scroll-snap-type: y mandatory; }
 .nb[data-outline="over"] .ol-box { width: 300px; z-index: 6; background-color: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); }
 .nb[data-outline="over"] .ol-cell { --least: min(440px, calc(var(--n, 7) * 62px + 52px)); } /* about what its rows need */
 .nb[data-outline="over"] .cards { opacity: .45; }
@@ -294,8 +304,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .room span { flex: 1; min-width: 0; text-wrap: balance; }
 .room .btn { position: relative; flex: none; min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
 .room .btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; margin-top: -22px; }
-/* One step at a time: only the open step shows, and the step bar is the way around. Claude caps the height of a view
- * in the chat and clips the rest, so the page must not keep growing. */
+/* One step at a time: only the open step shows, and the outline of steps is the way around. Claude caps the height
+ * of a view in the chat and clips the rest, so the page must not keep growing. */
 .nb:not(.whole) .step:not([data-state="now"]) { display: none; }
 .nb:not(.whole) .fold { display: none !important; }
 /* The whole lesson at once: every card open, nothing to press to move on. */
@@ -311,7 +321,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* Title block: the top of the page. Once a step is done it folds into the trail's first line (narrow). */
 .title-block .main { padding: 20px 0 0; min-width: 0; }
 h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spacing: -.01em; margin: 0 0 4px; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
-/* The title row holds the full screen button while the opening card shows, before the step bar does. The button is
+/* The title row holds the full screen button while the opening card shows, before the bar does. The button is
  * centred on the title's first line and no taller than it. */
 .title-row { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; }
 .title-row h1 { flex: 1; min-width: 0; margin: 0; }
@@ -961,6 +971,7 @@ progress { width: 100%; margin-top: 8px; }
  * pointer: only the row you are on, and the one Continue goes to, say so under their line. */
 .nb[data-outline] .map-row { --row: 30px; display: grid; grid-template-columns: 30px minmax(0, 1fr) 16px; column-gap: 8px; padding: 7px 6px 7px 5px; }
 .nb[data-outline] .map-row[aria-current="step"] { box-shadow: inset 3px 0 0 var(--accent); }
+.nb[data-outline] .map-row:focus-visible { outline-offset: -3px; } /* inside the row: the list that scrolls the rows would cut a ring round it */
 .nb[data-outline] .map-row .n { grid-area: 1 / 1; min-width: 0; justify-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--surface); font: 600 calc(14px * var(--k) * var(--kf))/1 var(--font-ui); }
 .nb[data-outline] .map-row .n .ic { width: 14px; height: 14px; color: inherit; }
 .nb[data-outline] .map-row .what { grid-area: 1 / 2; padding-top: calc((30px - 15px * var(--k) * var(--kf) * 1.35) / 2); }
