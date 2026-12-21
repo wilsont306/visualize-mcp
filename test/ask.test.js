@@ -8,6 +8,8 @@ import { checkLesson, readLesson, LIMITS } from '../src/lesson/check.js';
 import { lessonSchema } from '../src/lesson/schema.js';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
+import { STEP_ASKS, MOVE_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, CODE_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, clip, fenced, sentences, tidy } from '../src/page/asks.js';
+import { BLOCK_TYPES } from '../src/lesson/check.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
@@ -95,7 +97,7 @@ test('teach asks for them: its description in a sentence, and its input schema o
     for (const block of blocks) {
       const { ask } = block.properties;
       assert.equal(ask?.type, 'array', `a ${block.properties.type.const} block takes "ask"`);
-      assert.match(ask.description, /Up to 2 questions .* at most 120 characters/);
+      assert.match(ask.description, /Up to 2 questions .* at most 120 characters each/);
       assert.ok(!block.required.includes('ask'), 'and does not need it');
     }
     const l = copy(QUICK.lesson);
@@ -135,4 +137,101 @@ test('the tutor instructions: a question about the topic gets a full answer, and
   assert.match(line, /keep to a hint first\.$/);
   assert.ok(line.split(/(?<=\.)\s/).length <= 2, 'a sentence or two');
   assert.match(INSTRUCTIONS, /Ask before you tell/, 'the rest stays');
+});
+
+// ---- What the page offers under Ask ------------------------------------------------------------------------------
+
+const HINT_FIRST = 'A hint first, please.';
+const words = (q) => (Array.isArray(q) ? q[0] : q);
+
+test('every list the page makes is one to four whole questions, each said once', () => {
+  const lists = {
+    ...Object.fromEntries(Object.entries(STEP_ASKS).map(([k, v]) => [`a ${k} step`, v])),
+    'a move of the run': MOVE_ASKS,
+    'a step that could not be shown': UNSHOWN_ASKS,
+    'tries that fell short': TRIES_ASKS,
+    'the recap': recapAsks(false),
+    'the recap, with something to put right': recapAsks(true),
+    ...Object.fromEntries(Object.entries(CARD_ASKS).map(([k, v]) => [`a flashcard (${k})`, v])),
+    ...Object.fromEntries(Object.entries(CODE_ASKS).map(([k, v]) => [`a code exercise (${k})`, v])),
+    ...Object.fromEntries(Object.entries(WHY_ASKS).map(([k, v]) => [`why it printed that (${k})`, v])),
+    'a check not answered': checkAsks('The question: “Q”', null, false).list,
+    'a check missed': checkAsks('The question: “Q”', { right: false, said: 'x', truth: 'y' }, false).list,
+    'a check missed, the answer shown': checkAsks('The question: “Q”', { right: false, said: 'x', truth: 'y' }, true).list,
+    'a check right': checkAsks('The question: “Q”', { right: true, said: 'y', truth: 'y' }, true).list,
+    'a check shown before a try': checkAsks('The question: “Q”', null, true).list,
+  };
+  for (const [name, list] of Object.entries(lists)) {
+    assert.ok(list.length >= 1 && list.length <= 4, `${name}: ${list.length} questions`);
+    for (const q of list) {
+      assert.match(words(q), /^[A-Z][^?]{8,58}\?$/, `${name}: “${words(q)}” is a whole, short question`);
+      if (Array.isArray(q)) assert.equal(q[1], HINT_FIRST, `${name}: what goes with “${q[0]}”`);
+    }
+    assert.equal(new Set(list.map(words)).size, list.length, `${name}: each question once`);
+  }
+  // A step with nothing to answer falls back on its kind's list; the kinds with an answer make their own.
+  for (const type of BLOCK_TYPES.filter((t) => !['quiz', 'practice', 'code', 'flashcards'].includes(t))) assert.ok(STEP_ASKS[type], `a list for a ${type} step`);
+  assert.ok(STEP_ASKS.intro, 'and for the opening card');
+  assert.ok(recapAsks(true).includes('Can you go over what I got wrong?') && !recapAsks(false).includes('Can you go over what I got wrong?'));
+});
+
+test('the list under Ask: the step’s first question, then the lesson’s own, then the step’s others, four at most', () => {
+  const own = ['Why is the sky blue?', 'Why is it red at dusk?'];
+  assert.deepEqual(askList(['A?', 'B?', 'C?'], own), [['A?', ''], [own[0], ''], [own[1], ''], ['B?', '']]);
+  assert.deepEqual(askList(['A?', 'B?', 'C?'], [own[0]]), [['A?', ''], [own[0], ''], ['B?', ''], ['C?', '']]);
+  assert.deepEqual(askList(['A?', 'B?', 'C?']), [['A?', ''], ['B?', ''], ['C?', '']], 'no questions from the lesson');
+  assert.deepEqual(askList(['A?', 'B?', 'C?'], undefined), [['A?', ''], ['B?', ''], ['C?', '']]);
+  assert.deepEqual(askList([['A?', HINT_FIRST], 'B?'], []), [['A?', HINT_FIRST], ['B?', '']], 'what goes with a question stays with it');
+  assert.deepEqual(askList(['Can you give me an example?', 'B?'], ['can you give me an example? ', 'L?']), [['Can you give me an example?', ''], ['L?', ''], ['B?', '']], 'the same words show once');
+  assert.deepEqual(askList(['A?', 'B?', 'C?', 'D?', 'E?'], own).length, 4);
+});
+
+test('a question with an answer to give: a hint first, and the lesson’s own wait, until the answer is on the card', () => {
+  const what = 'The question: “Faster or slower?”';
+  const todo = checkAsks(what, null, false);
+  assert.equal(todo.about, `${what} I haven’t answered it yet.`);
+  assert.equal(todo.list[0], 'Can you give me a hint?');
+  assert.equal(todo.sealed, true);
+
+  const miss = checkAsks(what, { right: false, said: 'about the same', truth: 'slower' }, false);
+  assert.equal(miss.about, `${what} I answered “about the same”, but it wasn’t right.`);
+  assert.deepEqual(miss.list[0], ['Why is my answer wrong?', HINT_FIRST]);
+  assert.equal(miss.sealed, true);
+  assert.ok(!miss.about.includes('slower”'), 'the answer stays out of the message while it is still to give');
+  assert.equal(checkAsks(what, { right: false, said: 'faster', truth: 'slower', sure: 'sure' }, false).about, `${what} I answered “faster” and was sure, but it wasn’t right.`);
+
+  const shown = checkAsks(what, { right: false, said: 'about the same', truth: 'slower' }, true);
+  assert.equal(shown.about, `${what} I answered “about the same”, but it wasn’t right. The answer was “slower”.`);
+  assert.equal(shown.list[0], 'Why is my answer wrong?');
+  assert.ok(!shown.sealed);
+
+  const right = checkAsks(what, { right: true, said: 'slower', truth: 'slower' }, true);
+  assert.equal(right.about, `${what} I answered “slower” and it was right.`);
+  assert.equal(right.list[0], 'Why is that the right answer?');
+  assert.ok(!right.sealed);
+  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, false).about, `${what} I guessed “slower” and it was right.`);
+
+  // The solution opened before a try; a skip leaves the answer still to give.
+  assert.equal(checkAsks(what, { right: false, said: null, truth: null }, true).about, `${what} I saw the answer before I tried it.`);
+  assert.equal(checkAsks(what, null, false).sealed, true);
+  // A long answer is cut.
+  const long = checkAsks(what, { right: false, said: 'x'.repeat(900), truth: 'y'.repeat(900) }, true).about;
+  assert.ok(long.length < what.length + 500, `${long.length} characters`);
+});
+
+test('a message’s parts: cut to length, code as a block of its own, sentences joined, and tidied as Claude takes it', () => {
+  assert.equal(clip('  short  ', 10), 'short');
+  assert.equal(clip('x'.repeat(50), 10), `${'x'.repeat(9)}…`);
+  assert.equal(clip('word '.repeat(10), 11), 'word word…', 'no space before the mark');
+  assert.equal(clip(`${'x'.repeat(8)}😀tail`, 10), `${'x'.repeat(8)}…`, 'not half a character');
+  assert.equal(fenced('print(1)\n', 100, 'python'), '\n```python\nprint(1)\n```\n');
+  assert.equal(fenced('', 100), '\n```\n(nothing)\n```\n');
+  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length);
+  assert.equal(sentences('I’m on step 1.', '', 'The question: “Q”', null, 'Why?', undefined), 'I’m on step 1. The question: “Q” Why?');
+  assert.equal(sentences('Here is my code:\n```\nx\n```\n', 'Why?'), 'Here is my code:\n```\nx\n```\nWhy?', 'no space after a line break');
+  assert.equal(tidy('a\r\nb\rc'), 'a\nb\nc');
+  assert.equal(tidy(`a${'\n'.repeat(9)}b`), 'a\n\n\nb', 'three line breaks at most');
+  assert.equal(tidy(`a${' '.repeat(100)}b${'\t'.repeat(70)}c`), `a${' '.repeat(64)}b${'\t'.repeat(64)}c`, '64 spaces or tabs at most');
+  assert.equal(tidy('so\u00ADft ze\u200Bro jo\u2060in bo\uFEFFm'), 'soft zero join bom', 'no invisible characters');
+  assert.equal(tidy('نمی\u200Cخواهم 👨\u200D👩\u200D👧'), 'نمی\u200Cخواهم 👨\u200D👩\u200D👧', 'joiners a script or an emoji needs stay');
 });

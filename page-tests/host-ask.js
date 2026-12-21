@@ -1,0 +1,654 @@
+// node --test page-tests/host-ask.js
+//
+// Ask opens a short list of questions to tap, in the card under its header: first the one for where the student is
+// (a hint on a check, why after a miss), which Enter or a second press on Ask sends; then the lesson's own for the
+// step (a block's "ask"); then the page's for the kind of step and what the student has done there. One tap sends one
+// message, which says the lesson, the step and what the student did, so it stands on its own in the chat. The list
+// fits the frame under the chat's height cap and on a phone, and never lies over the step.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at } from './harness.js';
+
+useHost();
+
+// The stand-in host, failing fast when something the test waits for never shows.
+async function openHost(...args) {
+  const host = await open(...args);
+  host.tab.setDefaultTimeout(10000);
+  return host;
+}
+
+const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
+const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
+const CHECK = 'Check the chat: send it there if Claude asks.';
+const FOOT = 'Claude answers in the chat. Ask anything else in its message box.';
+const HINT = 'Can you give me a hint?';
+const SAY = 'Can you say the question another way?';
+const NEEDED = 'Which idea do I need here?';
+const IDEA = 'Can you explain the idea behind this?';
+
+// Claude's look: the style variables its design guidelines list, each as [light, dark], passed as Claude passes them.
+const TOKENS = {
+  '--color-background-primary': ['#FFFFFF', '#30302E'],
+  '--color-background-secondary': ['#F5F4ED', '#262624'],
+  '--color-background-tertiary': ['#FAF9F5', '#141413'],
+  '--color-text-primary': ['#141413', '#FAF9F5'],
+  '--color-text-secondary': ['#3D3D3A', '#C2C0B6'],
+  '--color-text-tertiary': ['#73726C', '#9C9A92'],
+  '--color-border-primary': ['rgba(31, 30, 29, 0.4)', 'rgba(222, 220, 209, 0.4)'],
+  '--color-border-secondary': ['rgba(31, 30, 29, 0.3)', 'rgba(222, 220, 209, 0.3)'],
+  '--color-border-tertiary': ['rgba(31, 30, 29, 0.15)', 'rgba(222, 220, 209, 0.15)'],
+  '--color-ring-primary': ['rgba(20, 20, 19, 0.7)', 'rgba(250, 249, 245, 0.7)'],
+};
+const claude = (theme) => ({ theme, styles: { variables: Object.fromEntries(Object.entries(TOKENS).map(([k, [light, dark]]) => [k, `light-dark(${light}, ${dark})`])) } });
+// The chat around the frame, which the page lets show through: painted, so a screenshot shows the lesson as it sits.
+const CHAT = { dark: '#181818', light: '#FAF9F5' };
+const inChat = (tab, theme) => tab.evaluate((bg) => (document.body.style.background = bg), CHAT[theme]);
+
+const teach = async (bridge, name = 'quicksort') => {
+  await bridge.sendToolInput({ arguments: results[name].args });
+  await bridge.sendToolResult(results[name].result);
+};
+// The structured content of an example the harness does not teach, as teach would send it (no photos).
+async function taught(name) {
+  const ex = await load(name);
+  const r = ex.research;
+  return { content: [{ type: 'text', text: `Lesson: ${ex.lesson.topic}` }], structuredContent: { brief: { topic: r.topic, kind: r.kind, sources: r.sources, references: r.references ?? [], safety: r.safety ?? [] }, lesson: ex.lesson, media: {} } };
+}
+const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson } });
+
+// The open card's list of questions, and its questions as the student reads them.
+const list = (frame) => now(frame).locator('.ask-list');
+const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
+// Presses Ask on the open card and gives the questions its list shows.
+async function ask(frame) {
+  await now(frame).locator('.ask').click();
+  await list(frame).waitFor();
+  return questions(frame);
+}
+// Taps a question in the open list and gives the one message it sent.
+async function tap(frame, seen, words) {
+  const before = seen.messages.length;
+  await list(frame).getByRole('button', { name: words, exact: true }).click();
+  await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, `the note after “${words}”`);
+  assert.equal(seen.messages.length, before + 1, 'one tap, one message');
+  assert.ok(await list(frame).isHidden(), 'the list closes');
+  assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'what happened to it shows under the card’s header, by Ask');
+  return seen.messages.at(-1);
+}
+// How a message from a step starts.
+const from = (k, n, block, topic) => `I’m on step ${k} of ${n}, “${block.title}”, in the lesson “${topic}”.`;
+// A message that stands on its own in the chat: it starts with where the student is, ends on its question, has no
+// JSON in it, and is well under the 8,000 characters Claude takes.
+function assertStands(m, start) {
+  assert.ok(m.startsWith(start), `${m}\n  should start: ${start}`);
+  assert.match(m, /\?( A hint first, please\.)?$/, `it ends on its question: ${m}`);
+  assert.doesNotMatch(m, /JSON|\{"|"\w+":|undefined|\[object/, `no JSON: ${m}`);
+  assert.ok(m.length < 4000, `well under 8,000 characters: ${m.length}`);
+}
+
+test('Ask opens a list that fits the step: the opening card, a reading step, the algorithm run, a quiz before and after a miss, the recap and a code step, with the lesson’s own questions where the block has them', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const { topic, goal, blocks } = results.quicksort.result.structuredContent.lesson;
+    const [idea, run, check] = blocks;
+    const n = blocks.length;
+    const q = check.questions[0];
+    const wrong = q.answer === 0 ? 1 : 0;
+    assert.ok(idea.ask.length === 2 && run.ask.length === 1 && check.ask.length === 2, 'the example gives questions on these steps');
+    await teach(bridge);
+    await opened(frame);
+
+    // The opening card: about the goal. The list names itself, Ask says it is open, and a line says where anything
+    // else goes.
+    const button = now(frame).locator('.ask');
+    assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.equal(await button.getAttribute('aria-label'), 'Ask the tutor about this step');
+    assert.deepEqual(await ask(frame), ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?']);
+    assert.equal(await button.getAttribute('aria-expanded'), 'true');
+    assert.equal(await button.getAttribute('aria-controls'), await list(frame).getAttribute('id'));
+    assert.equal(await button.getAttribute('aria-label'), 'Ask: Can you explain this goal?', 'open, Ask is named by what a press of it does');
+    assert.equal(await now(frame).getByRole('group', { name: 'Questions to ask Claude' }).count(), 1, 'the list has a name');
+    assert.equal(await list(frame).locator('p').textContent(), FOOT);
+    assert.equal(await list(frame).locator('input, textarea').count(), 0, 'no box to type in: Claude’s own takes anything else');
+    assert.deepEqual(seen.messages, [], 'opening the list sends nothing');
+    assert.equal(await tap(frame, seen, 'What should I know before I start?'), `I’m starting the lesson “${topic}”. Its goal: “${goal}” What should I know before I start?`);
+    assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.equal(await button.getAttribute('aria-label'), 'Ask the tutor about this step');
+
+    // A reading step: the lesson's own two come after the first.
+    await press(frame);
+    assert.equal(await at(frame), `step-${idea.id}`);
+    assert.deepEqual(await ask(frame), ['Can you explain this another way?', ...idea.ask, 'Can you give me an example?']);
+    assert.equal(await tap(frame, seen, idea.ask[0]), `${from(1, n, idea, topic)} ${idea.ask[0]}`);
+
+    // The algorithm run: what to watch for before it starts, then the move on screen. Its own question has code in it.
+    await frame.locator('.chip').nth(2).click();
+    assert.equal(await at(frame), `step-${run.id}`);
+    const own = run.ask[0].replace(/`/g, '');
+    assert.deepEqual(await ask(frame), ['What should I watch for here?', own, 'Can you explain the idea in plain words?', 'Where is this used?']);
+    assert.equal(await list(frame).locator('code').textContent(), 'i', 'code in a question shows as code');
+    await now(frame).getByRole('button', { name: 'Next move' }).click();
+    assert.ok(await list(frame).isHidden(), 'a press elsewhere closes the list');
+    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Can you explain the idea in plain words?', 'What should I watch for here?']);
+    const move = await tap(frame, seen, 'Why does it make this move?');
+    assertStands(move, from(2, n, run, topic));
+    assert.match(move, new RegExp(`In the quicksort run on ${run.input.join(', ')}, move 1 of \\d+: “[^”]+” Why does it make this move\\?$`));
+    await ask(frame);
+    assert.ok((await tap(frame, seen, own)).endsWith(` ${run.ask[0]}`), 'its own question goes as the lesson wrote it');
+    // Its practice has an answer to give: a hint first, and the lesson's own wait.
+    await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
+    assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
+    const problem = await now(frame).locator('.algo-practice .q').textContent();
+    assert.equal(await tap(frame, seen, HINT), `${from(2, n, run, topic)} The practice problem: “${problem}” I haven’t answered it yet. ${HINT}`);
+
+    // A quiz before an answer: a hint first, and nothing that could give the answer away.
+    await frame.locator('.chip').nth(3).click();
+    assert.equal(await at(frame), `step-${check.id}`);
+    assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
+    const asked = `${from(3, n, check, topic)} The question: “${q.q}”`;
+    assert.equal(await tap(frame, seen, HINT), `${asked} I haven’t answered it yet. ${HINT}`);
+    // After a miss, with a try left: why, with a hint first.
+    await now(frame).locator('.opt').nth(wrong).click();
+    await press(frame);
+    assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+    const missed = await tap(frame, seen, 'Why is my answer wrong?');
+    assert.equal(missed, `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. Why is my answer wrong? A hint first, please.`);
+    assertStands(missed, from(3, n, check, topic));
+    // Once the answer is on the card, the lesson's own questions join, and the answer goes with the message.
+    await press(frame);
+    await now(frame).locator('.opt').nth(wrong).click();
+    await press(frame);
+    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...check.ask, IDEA]);
+    assert.equal(await tap(frame, seen, check.ask[0]), `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. The answer was “${q.options[q.answer]}”. ${check.ask[0]}`);
+
+    // The recap: a question to check the lesson, and what was missed.
+    await frame.locator('.chip').last().click();
+    assert.equal(await at(frame), 'step-recap');
+    assert.deepEqual(await ask(frame), ['Can you quiz me on this lesson?', 'Can you go over what I got wrong?', 'What should I learn next?', 'Where is this used in real life?']);
+    assert.equal(
+      await tap(frame, seen, 'Can you go over what I got wrong?'),
+      `I’ve finished the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
+    );
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+
+  // A code step (Python is not loaded here: Ask does not need it): a hint first, and the lesson's own wait for the
+  // answer.
+  const code = await openHost(BOTH);
+  try {
+    await code.tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+    const result = await taught('python-basics');
+    const { topic, blocks } = result.structuredContent.lesson;
+    const predict = blocks.find((b) => b.id === 'predict-list');
+    const modify = blocks.find((b) => b.id === 'squares');
+    assert.ok(predict.ask.length && modify.ask.length, 'the example gives questions on these steps');
+    await code.bridge.sendToolResult(result);
+    await opened(code.frame);
+    await press(code.frame);
+    await code.frame.locator('.chip').nth(blocks.indexOf(predict) + 1).click();
+    assert.deepEqual(await ask(code.frame), [HINT, 'Which line should I look at first?']);
+    assert.equal(await tap(code.frame, code.seen, HINT), `${from(blocks.indexOf(predict) + 1, blocks.length, predict, topic)} The code exercise: “${predict.prompt}” I haven’t run it yet. ${HINT}`);
+    await code.frame.locator('.chip').nth(blocks.indexOf(modify) + 1).click();
+    assert.deepEqual(await ask(code.frame), [HINT, 'What is wrong with my code?', 'Can you say the task another way?']);
+    const mine = await tap(code.frame, code.seen, 'What is wrong with my code?');
+    assertStands(mine, from(blocks.indexOf(modify) + 1, blocks.length, modify, topic));
+    assert.ok(mine.endsWith(` The code exercise: “${modify.prompt}” Here is my code:\n\`\`\`python\n${modify.code}\n\`\`\`\nWhat is wrong with my code? A hint first, please.`), mine);
+    // Nothing went wrong but the Python download this test blocks.
+    assert.deepEqual(code.seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
+  } finally {
+    await code.tab.close();
+  }
+});
+
+test('the list follows what the student has done: the how-to step in play and the count of tries, the stage picked, the card in play, a question in the review', { timeout: 120000 }, async () => {
+  // How-to steps: the step in play, then the count once Try it fell short.
+  const skill = await openHost(BOTH);
+  try {
+    const { topic, blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+    const how = blocks.find((b) => b.type === 'steps');
+    const k = blocks.indexOf(how) + 1;
+    const start = from(k, blocks.length, how, topic);
+    await teach(skill.bridge, 'balisong-y2k');
+    await opened(skill.frame);
+    await press(skill.frame);
+    await skill.frame.locator('.chip').nth(k).click();
+    assert.equal(await at(skill.frame), `step-${how.id}`);
+    assert.deepEqual(await ask(skill.frame), ['Can you explain this another way?', ...how.ask, 'What is the most common mistake here?']);
+    assert.equal(await tap(skill.frame, skill.seen, 'Can you explain this another way?'), `${start} I’m at part 1 of ${how.items.length} there: “${how.items[0].text}” Can you explain this another way?`);
+    await press(skill.frame);
+    await ask(skill.frame);
+    assert.equal(await tap(skill.frame, skill.seen, how.ask[0]), `${start} I’m at part 2 of ${how.items.length} there: “${how.items[1].text}” ${how.ask[0]}`);
+    for (let i = 2; i < how.items.length; i++) await press(skill.frame);
+    await press(skill.frame); // Try it
+    const short = how.tries.target - 2;
+    await now(skill.frame).locator('.try-it input').fill(String(short));
+    await press(skill.frame);
+    assert.match(await now(skill.frame).locator('.band').textContent(), /Not yet at your target/);
+    assert.deepEqual(await ask(skill.frame), ['How can I make more tries work?', ...how.ask, 'What is the most common mistake here?']);
+    assert.equal(
+      await tap(skill.frame, skill.seen, 'How can I make more tries work?'),
+      `${start} I did it ${how.tries.count} times and ${short} worked; my target is ${how.tries.target}. How can I make more tries work?`,
+    );
+    assert.deepEqual(skill.seen.errors, []);
+  } finally {
+    await skill.tab.close();
+  }
+
+  // A cycle's stage once one is picked, and the flashcard in play: a hint before it is turned, its answer after.
+  const py = await openHost(BOTH);
+  try {
+    await py.tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+    const result = await taught('python-basics');
+    const { topic, blocks } = result.structuredContent.lesson;
+    const loop = blocks.find((b) => b.type === 'cycle');
+    const cards = blocks.find((b) => b.type === 'flashcards');
+    const where = (b) => from(blocks.indexOf(b) + 1, blocks.length, b, topic);
+    await py.bridge.sendToolResult(result);
+    await opened(py.frame);
+    await press(py.frame);
+    await py.frame.locator('.chip').nth(blocks.indexOf(loop) + 1).click();
+    assert.deepEqual(await ask(py.frame), ['Can you explain this another way?', ...loop.ask, 'Why does it happen in this order?', 'Can you give me an example?']);
+    assert.equal(await tap(py.frame, py.seen, 'Why does it happen in this order?'), `${where(loop)} Why does it happen in this order?`);
+    await now(py.frame).locator('.stage-card').nth(1).click();
+    await ask(py.frame);
+    assert.equal(await tap(py.frame, py.seen, 'Why does it happen in this order?'), `${where(loop)} I’m looking at stage 2, “${loop.stages[1].name}”. Why does it happen in this order?`);
+
+    await py.frame.locator('.chip').nth(blocks.indexOf(cards) + 1).click();
+    const [card] = cards.cards;
+    assert.deepEqual(await ask(py.frame), [HINT, 'How can I remember these?']);
+    assert.equal(await tap(py.frame, py.seen, HINT), `${where(cards)} The card: “${card.front}” I haven’t turned it over yet. ${HINT}`);
+    await press(py.frame); // Show the back
+    assert.deepEqual(await ask(py.frame), ['Can you explain this answer?', 'How can I remember this one?', 'Can you quiz me another way?']);
+    assert.equal(await tap(py.frame, py.seen, 'How can I remember this one?'), `${where(cards)} The card: “${card.front}” Its back: “${card.back}” How can I remember this one?`);
+    assert.deepEqual(py.seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
+  } finally {
+    await py.tab.close();
+  }
+
+  // A review card: the question as the review asks it, a hint first, and the step it came from. The lesson's own
+  // questions stay with that step.
+  const review = await openHost(BOTH);
+  try {
+    const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
+    const check = blocks.find((b) => b.type === 'quiz');
+    const q = check.questions[0];
+    const wrong = q.answer === 0 ? 1 : 0;
+    await teach(review.bridge);
+    await opened(review.frame);
+    await press(review.frame);
+    await review.frame.locator('.chip').nth(blocks.indexOf(check) + 1).click();
+    // Missed twice, so the answer is shown and the question comes back in the review.
+    await now(review.frame).locator('.opt').nth(wrong).click();
+    await press(review.frame);
+    await press(review.frame);
+    await now(review.frame).locator('.opt').nth(wrong).click();
+    await press(review.frame);
+    assert.match(await now(review.frame).locator('.band').textContent(), /The answer is/);
+    await review.frame.locator('.chip').last().click();
+    await review.frame.locator('.chip').nth(blocks.length + 1).click();
+    assert.equal(await at(review.frame), `step-${check.id}-0-review`);
+    assert.deepEqual(await ask(review.frame), [HINT, SAY, NEEDED]);
+    assert.equal(
+      await tap(review.frame, review.seen, HINT),
+      `I’m reviewing step ${blocks.indexOf(check) + 1} of ${blocks.length}, “${check.title}”, in the lesson “${topic}”. I’m going over a question I missed. The question: “${q.again.q}” I haven’t answered it yet. ${HINT}`,
+    );
+    assert.deepEqual(review.seen.errors, []);
+  } finally {
+    await review.tab.close();
+  }
+});
+
+test('Enter sends the first question, and so does a second press on Ask; Esc closes the list and gives the keyboard back to Ask; a held key sends nothing', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
+    const [idea] = blocks;
+    const first = `${from(1, blocks.length, idea, topic)} Can you explain this another way?`;
+    await teach(bridge);
+    await opened(frame);
+    await press(frame);
+    const button = now(frame).locator('.ask');
+    const focused = () => frame.evaluate(() => {
+      const e = document.activeElement;
+      return e.classList.contains('ask') ? 'Ask' : e.closest('.ask-list') ? `question ${[...e.parentElement.children].indexOf(e) + 1}` : e.tagName;
+    });
+
+    // By keyboard: Enter on Ask opens the list on its first question, marked ↵; Enter again sends it.
+    await button.focus();
+    await tab.keyboard.press('Enter');
+    await list(frame).waitFor();
+    assert.equal(await focused(), 'question 1', 'the keyboard is on the first question');
+    assert.deepEqual(await list(frame).locator('button').evaluateAll((all) => all.map((b) => b.querySelector('.kbd')?.textContent ?? '')), ['↵', '', '', ''], 'the first is the one Enter sends');
+    assert.deepEqual(seen.messages, []);
+    await tab.keyboard.press('Enter');
+    await until(() => seen.messages, (m) => m.length === 1, 'the first question');
+    assert.equal(seen.messages[0], first);
+    assert.ok(await list(frame).isHidden());
+    assert.equal(await focused(), 'Ask', 'the keyboard goes back to Ask');
+    await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, 'the note');
+
+    // Ask pressed twice: the same question, for someone who wants just that.
+    await button.click();
+    assert.ok(await frame.locator('#tutor').isHidden(), 'what happened to the last question gives way to the list');
+    await button.click();
+    await until(() => seen.messages, (m) => m.length === 2, 'the first question again');
+    assert.equal(seen.messages[1], first);
+    assert.ok(await list(frame).isHidden());
+    await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, 'the note');
+
+    // Tab moves through the questions; Esc closes the list and Ask has the keyboard again. Nothing is sent.
+    await button.click();
+    await tab.keyboard.press('Tab');
+    assert.equal(await focused(), 'question 2');
+    await tab.keyboard.press('Escape');
+    assert.ok(await list(frame).isHidden(), 'Esc closes it');
+    assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.equal(await focused(), 'Ask');
+
+    // A key held down on Ask opens the list, and sends nothing.
+    await tab.keyboard.down('Enter');
+    await tab.keyboard.down('Enter');
+    await tab.keyboard.down('Enter');
+    await tab.keyboard.up('Enter');
+    assert.ok(await list(frame).isVisible(), 'the list is open');
+    assert.equal(await focused(), 'question 1');
+    assert.equal(seen.messages.length, 2, 'nothing sent by a held key');
+    await tab.keyboard.press('Escape');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a tap outside closes the list and still does what it was for; so does leaving the step; one list is open at a time', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const { blocks } = results.quicksort.result.structuredContent.lesson;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    await teach(bridge);
+    await opened(frame);
+    await press(frame);
+    await frame.locator('.chip').nth(quiz + 1).click();
+
+    // A tap on an answer: the answer is picked, and the list is gone.
+    await ask(frame);
+    await now(frame).locator('.opt').nth(1).click();
+    assert.ok(await list(frame).isHidden(), 'closed by a tap outside it');
+    assert.equal(await now(frame).locator('.opt input').evaluateAll((all) => all.findIndex((r) => r.checked)), 1, 'and the tap picked the answer');
+    // A tap on the card's own text closes it too.
+    await ask(frame);
+    await now(frame).locator('.q').click();
+    assert.ok(await list(frame).isHidden());
+
+    // Leaving the step by the keyboard (no tap): the list goes with its step, and is closed on coming back.
+    await ask(frame);
+    await frame.locator('body').press('Alt+ArrowRight');
+    assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
+    await frame.locator('body').press('Alt+ArrowLeft');
+    assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+    assert.ok(await list(frame).isHidden(), 'closed with its step');
+    assert.equal(await now(frame).locator('.ask').getAttribute('aria-expanded'), 'false');
+
+    // The whole lesson on one page: opening one card's list closes another's.
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('#settings-btn').click();
+    const open = () => frame.locator('.ask-list:not([hidden])');
+    await frame.locator(`#step-${blocks[0].id} .ask`).click();
+    assert.equal(await open().count(), 1);
+    assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[0].id}`);
+    await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
+    assert.equal(await open().count(), 1, 'one list at a time');
+    assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[quiz].id}`);
+    assert.deepEqual(seen.messages, [], 'none of this sends anything');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// Waits until the frame is as tall as the page asks (up to the chat's cap), once something has made the page taller
+// than it was when it asked for `from`.
+async function grown(tab, seen, from, cap = Infinity) {
+  await until(() => seen.sizes.at(-1), (asked) => asked > from, 'the page to ask for more room');
+  await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === Math.min(cap, seen.sizes.at(-1)), 'the frame to follow');
+}
+
+// Where the open list sits in the frame, with the step bar, the Ask button and what the student is on (the question,
+// or on a reading step its heading).
+const placed = (frame) =>
+  frame.evaluate(() => {
+    const box = (e) => {
+      const r = e.getBoundingClientRect();
+      return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+    };
+    const open = document.querySelector('.step[data-state="now"]');
+    const bar = document.getElementById('bar');
+    return {
+      view: { width: innerWidth, height: innerHeight },
+      page: document.documentElement.scrollWidth,
+      under: bar.hidden ? 0 : box(bar).bottom,
+      ask: box(open.querySelector('.ask')),
+      list: box(open.querySelector('.ask-list')),
+      buttons: [...open.querySelectorAll('.ask-list button')].map(box),
+      q: box(open.querySelector('.q') ?? open.querySelector('.body > h2')),
+      room: !document.getElementById('room').hidden,
+    };
+  });
+// The list is whole inside the frame, under the step bar and Ask, and the question comes after it: nothing lies over
+// the question.
+function assertFits(p, what) {
+  const at = `${what}: ${JSON.stringify(p)}`;
+  assert.ok(p.page <= p.view.width, `nothing wider than the frame, ${at}`);
+  assert.ok(p.list.left >= 0 && p.list.right <= p.view.width, `inside the frame’s width, ${at}`);
+  assert.ok(p.list.top >= p.under && p.list.bottom <= p.view.height, `inside the frame’s height, under the step bar, ${at}`);
+  assert.ok(p.ask.top >= p.under && p.ask.bottom <= p.list.top, `under Ask, which stays in view, ${at}`);
+  assert.ok(p.q.top >= p.list.bottom, `the question comes after the list, not under it, ${at}`);
+}
+
+test('the list fits inside the frame at 760px under a 600px cap, with the question still in view, and a step is not said to need more room for it', { timeout: 60000 }, async () => {
+  for (const theme of ['dark', 'light']) {
+    const { tab, frame, bridge, seen, setContext } = await openHost(BOTH, { ...FULL, ...claude(theme), containerDimensions: { maxHeight: 600 } });
+    try {
+      await inChat(tab, theme);
+      const { blocks } = results.quicksort.result.structuredContent.lesson;
+      const quiz = blocks.findIndex((b) => b.type === 'quiz');
+      const q = blocks[quiz].questions[0];
+      await teach(bridge);
+      await opened(frame);
+      await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', 'Claude’s colours');
+      await press(frame);
+
+      // A reading step that fits under the cap with little to spare: the list opens in the frame, and the step is not
+      // said to need more room because of it.
+      const room = frame.locator('#room');
+      const height = async () => (await tab.locator('#f').boundingBox()).height;
+      const spare = 30;
+      const foot = await frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
+      setContext({ containerDimensions: { maxHeight: foot + spare } });
+      await until(height, (h) => h === foot + spare, 'the cap just under the step');
+      assert.ok(await room.isHidden(), 'the step fits');
+      assert.equal((await ask(frame)).length, 4);
+      const reading = await placed(frame);
+      assert.ok(reading.list.bottom - reading.list.top > spare, `the list is taller than the room that was left: ${JSON.stringify(reading)}`);
+      assert.ok(reading.list.top >= reading.under && reading.list.bottom <= reading.view.height && reading.ask.bottom <= reading.list.top, `the list is in view under Ask: ${JSON.stringify(reading)}`);
+      assert.ok(await room.isHidden(), 'no “needs more room” for the list');
+      assert.equal(await height(), foot + spare, 'the frame stays at its cap');
+      await frame.locator('body').press('Escape');
+      setContext({ containerDimensions: { maxHeight: 600 } });
+      await until(() => seen.sizes.at(-1), (asked) => asked <= 600, 'the page to ask for the step’s height again');
+      if (theme === 'light') {
+        const before = seen.sizes.at(-1);
+        await ask(frame);
+        await grown(tab, seen, before, 600);
+        await shoot(tab, frame, 'ask-light');
+        await frame.locator('body').press('Escape');
+      }
+
+      // The quiz after a miss is taller than the cap, and the page has scrolled to what the check said. Ask brings the
+      // list into view under the card's header: two questions to a row, and the whole question the student is on still
+      // in view under it.
+      await frame.locator('.chip').nth(quiz + 1).click();
+      await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
+      await press(frame);
+      assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+      await until(height, (h) => h === 600, 'the frame at the cap');
+      assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+      const p = await placed(frame);
+      assert.deepEqual(p.view, { width: 760, height: 600 });
+      assertFits(p, `760px under a 600px cap, ${theme}`);
+      assert.equal(p.buttons[0].top, p.buttons[1].top, 'two questions to a row');
+      assert.ok(p.q.bottom <= p.view.height, `the whole question is still in view: ${JSON.stringify(p)}`);
+      assert.equal(await height(), 600, 'the frame stays at the cap');
+      if (theme === 'dark') await shoot(tab, frame, 'ask');
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('on a phone the list is one question to a row, each tall enough to tap, inside the frame with and without a cap', { timeout: 60000 }, async () => {
+  const phone = { ...FULL, ...claude('dark'), platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
+  const { tab, frame, bridge, seen, setContext } = await openHost(BOTH, phone, { width: 390, touch: true });
+  try {
+    await inChat(tab, 'dark');
+    // A window taller than the card: a screenshot of more than the window shows the page as a mouse would see it.
+    await tab.setViewportSize({ width: 800, height: 1400 });
+    const { blocks } = results.quicksort.result.structuredContent.lesson;
+    const quiz = blocks.findIndex((b) => b.type === 'quiz');
+    const q = blocks[quiz].questions[0];
+    await teach(bridge);
+    await opened(frame);
+    await press(frame);
+    await frame.locator('#segs').click();
+    await frame.locator('#step-map button').nth(quiz + 1).click();
+    await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
+    await now(frame).locator('.btn-sure[data-sure="think"]').click();
+    assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+
+    const before = seen.sizes.at(-1);
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+    await grown(tab, seen, before);
+    const p = await placed(frame);
+    assert.equal(p.view.width, 390);
+    assertFits(p, '390px');
+    for (const b of p.buttons) {
+      assert.ok(b.bottom - b.top >= 44, `a question is at least 44px tall to tap: ${JSON.stringify(p.buttons)}`);
+      assert.deepEqual([b.left, b.right], [p.list.left, p.list.right], `one question to a row: ${JSON.stringify(p.buttons)}`);
+    }
+    assert.equal(await list(frame).locator('.kbd').evaluateAll((all) => all.filter((k) => k.getClientRects().length).length), 0, 'no ↵ on a touch screen');
+    await shoot(tab, frame, 'ask-phone');
+
+    // Under a cap, as a phone's chat sets one: the list is whole in the frame, and the question starts in view.
+    await frame.locator('body').press('Escape');
+    setContext({ containerDimensions: { maxHeight: 600 } });
+    await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === 600, 'the frame at the cap');
+    await ask(frame);
+    const capped = await placed(frame);
+    assertFits(capped, '390px under a 600px cap');
+    assert.ok(capped.q.top < capped.view.height, `the question starts in view: ${JSON.stringify(capped)}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('in a host that takes no messages, a tap shows the question to copy', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({});
+  try {
+    const { topic, goal, blocks } = results.quicksort.result.structuredContent.lesson;
+    await bridge.sendToolResult(results.quicksort.result);
+    await opened(frame);
+    const copy = () => frame.evaluate(() => (document.getElementById('copy').hidden || document.getElementById('tutor').hidden ? null : document.getElementById('copy-text').value));
+    assert.equal((await ask(frame)).length, 3);
+    assert.equal(await copy(), null, 'nothing to copy until a question is picked');
+    await list(frame).getByRole('button', { name: 'Why is this worth learning?', exact: true }).click();
+    await until(copy, Boolean, 'the question to copy');
+    assert.equal(await copy(), `I’m starting the lesson “${topic}”. Its goal: “${goal}” Why is this worth learning?`);
+    assert.equal(await frame.locator('#tutor-note').textContent(), 'Copy this into the chat to send it.');
+    assert.equal(await frame.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
+    assert.ok(await list(frame).isHidden());
+    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'under the card’s header, by Ask');
+
+    // Ask again: the list takes the box's place, and the next question picked is the one to copy.
+    await ask(frame);
+    assert.equal(await copy(), null, 'the box gives way to the list');
+    await list(frame).locator('button').first().click();
+    await until(copy, Boolean, 'the next question to copy');
+    assert.match(await copy(), /Can you explain this goal\?$/);
+    await press(frame);
+    await ask(frame);
+    await list(frame).locator('button').nth(1).click();
+    await until(copy, Boolean, 'a step’s question to copy');
+    assert.equal(await copy(), `${from(1, blocks.length, blocks[0], topic)} ${blocks[0].ask[0]}`);
+    assert.deepEqual(seen.messages, []);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a block with an "ask" the page cannot read is shown without it; a good one beside it is kept', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    const [idea, run, check, vs] = lesson.blocks;
+    idea.ask = 'Why does the pivot end up in its final place?'; // a question, not a list of them
+    run.ask = ['Why?', 'How?', 'When?']; // too many
+    check.ask = [`${'Why '.repeat(30)}?`]; // too long
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    assert.equal(await now(frame).locator('.plan li').count(), lesson.blocks.length, 'every step is there');
+    await press(frame);
+    assert.equal(await now(frame).locator('h2').textContent(), idea.title);
+    assert.equal(await frame.locator('.left-out').count(), 0, 'nothing is left out of the lesson');
+    assert.deepEqual(await ask(frame), ['Can you explain this another way?', 'Can you give me an example?', 'Why does this matter?']);
+    await frame.locator('.chip').nth(2).click();
+    assert.deepEqual(await ask(frame), ['What should I watch for here?', 'Can you explain the idea in plain words?', 'Where is this used?']);
+    await frame.locator('.chip').nth(4).click();
+    assert.equal(await at(frame), `step-${vs.id}`);
+    assert.deepEqual(await ask(frame), ['Can you explain the difference?', ...vs.ask, 'When would I use each one?']);
+    // The model hears what the page dropped.
+    const told = await until(() => seen.context, (c) => c.some((t) => /"leftOut":\[/.test(t)), 'what was dropped, in the context');
+    assert.match(told.at(-1), /blocks\[0\]\.ask: must be a list of 0 to 2/);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a message is in a form Claude takes: long code is cut, runs of blank lines and of spaces are shortened, and it stays well under 8,000 characters', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    await tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+    const result = await taught('python-basics');
+    const { topic, blocks } = result.structuredContent.lesson;
+    const modify = blocks.find((b) => b.id === 'squares');
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await press(frame);
+    await frame.locator('.chip').nth(blocks.indexOf(modify) + 1).click();
+    // 20,000 characters of code, with ten blank lines in a row, a run of 200 spaces and a zero-width space.
+    const line = `total = total + 1${'\n'.repeat(10)}label = "${' '.repeat(200)}"\u200B\n`;
+    const code = line.repeat(Math.ceil(20000 / line.length));
+    await now(frame).locator('.code-edit').fill(code);
+    await ask(frame);
+    const m = await tap(frame, seen, HINT);
+    assertStands(m, from(blocks.indexOf(modify) + 1, blocks.length, modify, topic));
+    assert.ok(m.length < 4000, `${m.length} characters`);
+    assert.match(m, /Here is my code:\n```python\ntotal = total \+ 1\n/);
+    assert.match(m, /…\n```\nCan you give me a hint\?$/, 'cut, and said so');
+    assert.doesNotMatch(m, /\n{4}/, 'at most three line breaks in a row');
+    assert.doesNotMatch(m, /[ \t]{65}/, 'at most 64 spaces in a row');
+    assert.doesNotMatch(m, /[\u00AD\u200B\u2060\uFEFF]/, 'no invisible characters');
+    assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
+  } finally {
+    await tab.close();
+  }
+});

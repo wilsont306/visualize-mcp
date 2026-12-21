@@ -188,6 +188,45 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   assert.equal(await label(), 'Continue');
 });
 
+// Ask on a code step once its answer is out. This page is open on its own, with no chat to post to, so the question
+// picked is shown to copy: the message as the chat would get it.
+test('once a code step is answered, Ask is about what happened: why it printed that, with the prediction and the output; why the code works, with the code', { timeout: 60000 }, async () => {
+  const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+  const block = (id) => lesson.blocks.find((b) => b.id === id);
+  const where = (b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”.`;
+  const questions = () => now().locator('.ask-list button > span:first-child').allTextContents();
+  const pick = async (words) => {
+    await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
+    return page.locator('#copy-text').inputValue();
+  };
+  const plain = (q) => q.replace(/`/g, '');
+
+  // The prediction that matched: the lesson's own question joins the list now that Python's answer is out.
+  const predict = block('predict-list');
+  await jump(predict.id);
+  await now().locator('.ask').click();
+  assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
+  assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” I predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  // The one that did not: the prediction and what Python printed, side by side.
+  const copied = block('predict-copy');
+  await jump(copied.id);
+  await now().locator('.ask').click();
+  assert.equal(
+    await pick('Why does it print that?'),
+    `${where(copied)} The code exercise: “${copied.prompt}” I predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
+  );
+
+  // The change-it exercise, matched on the third try: the code that worked and what it printed go with the question.
+  const modify = block('squares');
+  await jump(modify.id);
+  await now().locator('.ask').click();
+  assert.deepEqual(await questions(), ['Can you explain why this works?', ...modify.ask.map(plain), 'Is there a better way to write it?', 'Can you ask me another one like this?']);
+  assert.equal(
+    await pick('Can you explain why this works?'),
+    `${where(modify)} The code exercise: “${modify.prompt}” Here is my code:\n\`\`\`python\nfor n in range(1, 6):\n    print(n ** 2)\n\`\`\`\nIt printed:\n\`\`\`\n1\n4\n9\n16\n25\n\`\`\`\nIt was right. Can you explain why this works?`,
+  );
+});
+
 test('a loop that never ends is stopped after 5 seconds without freezing the page, and Python restarts', { timeout: 90000 }, async () => {
   await now().locator('.code-edit').fill('while True:\n    pass');
   await now().getByRole('button', { name: 'Run', exact: true }).click();
