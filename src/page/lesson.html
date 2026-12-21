@@ -126,6 +126,11 @@
 
 * { box-sizing: border-box; }
 html, body { overflow-x: clip; }
+/* Inline, the frame has no scrollbar of its own. One that takes room (15px on Windows) shows while the frame is still
+ * shorter than the page, so the page is measured 15px narrower. Where that makes it shorter (a photo scales with the
+ * width), the frame gets that height, the page no longer fits without the bar, and the bar stays, with nothing to
+ * scroll. Where a host caps the frame, the page still scrolls by wheel, touch and keys. */
+:root[data-display="inline"] { scrollbar-width: none; }
 body {
   margin: 0; color: var(--ink);
   background-color: var(--bg);
@@ -155,11 +160,6 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
  * frame would hold the frame at its tallest, so only fullscreen fills it. */
 :root[data-display="fullscreen"] .nb { min-height: 100vh; }
-/* Inline, the frame has no scrollbar of its own. One that takes room (15px on Windows) shows while the frame is still
- * shorter than the page, so the page is measured 15px narrower. Where that makes it shorter (a photo or a diagram
- * scales with the width), the frame gets that height, the page no longer fits without the bar, and the bar stays, with
- * nothing to scroll. Where a host caps the frame, the page still scrolls by wheel, touch and keys. */
-:root[data-display="inline"] { scrollbar-width: none; }
 .row { display: block; }
 .mg { display: none; }
 
