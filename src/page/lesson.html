@@ -269,13 +269,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* Open: the list scrolls in the box. Over the card, the box is wider than its column and has a card's own colour,
  * whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it inert). */
 .nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; overflow: hidden auto; scrollbar-width: thin; }
-/* Where the numbers or the rows go on past the top or the bottom of their box, they fade out over --edge at that end,
- * so it shows there is more to scroll to (lesson.js sets .more-above and .more-below). The step you are on, and one the
- * keyboard moves to, come to rest clear of the fade: that is the scroll padding, which lesson.js reads too. */
-.nb[data-outline] :is(.chips, .step-map) { --edge: 18px; --above: 0px; --below: 0px; scroll-padding-block: var(--edge);
+/* Where the numbers or the rows go on past the top or the bottom of their box, they fade out at that end, so it shows
+ * there is more to scroll to. lesson.js sets how deep, --above and --below: up to the scroll padding, and no more than
+ * is out of sight past that end. The step you are on, and one the keyboard moves to, come to rest clear of the fade. */
+.nb[data-outline] :is(.chips, .step-map) { --above: 0px; --below: 0px; scroll-padding-block: 18px;
   --fade: linear-gradient(#0000, #000 var(--above), #000 calc(100% - var(--below)), #0000); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-.nb[data-outline] .more-above { --above: var(--edge); }
-.nb[data-outline] .more-below { --below: var(--edge); }
 .nb[data-outline="over"] .ol-box { width: 300px; z-index: 6; background-color: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); }
 .nb[data-outline="over"] .ol-cell { --least: min(440px, calc(var(--n, 7) * 62px + 52px)); } /* about what its rows need */
 .nb[data-outline="over"] .cards { opacity: .45; }

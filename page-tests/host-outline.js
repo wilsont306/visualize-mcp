@@ -470,6 +470,13 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
     await chip(23).click();
     assert.equal(await at(frame), 'step-recap');
     await strip('on the recap', { above: true, below: false });
+    // The fade is no deeper than what is out of sight past it: 5px short of the end, the last number shows whole.
+    const nearEnd = await frame.evaluate(() => {
+      const box = document.getElementById('chips');
+      box.scrollTop -= 5;
+      return new Promise((scrolled) => box.addEventListener('scroll', () => scrolled({ left: box.scrollHeight - box.clientHeight - box.scrollTop, fade: parseFloat(getComputedStyle(box).getPropertyValue('--below')) }), { once: true }));
+    });
+    assert.ok(nearEnd.left > 0 && nearEnd.fade <= nearEnd.left + 0.5, `no more fades than is hidden: ${JSON.stringify(nearEnd)}`);
 
     // Open beside the card: the same, with the rows.
     await chip(13).click();

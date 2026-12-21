@@ -2144,29 +2144,32 @@ export function start({ font }) {
     showCurrent();
   }
   // The strip's numbers and the outline's rows each scroll in a box of their own. The step you are on stays in view
-  // there. Where the numbers or the rows go on past the top or the bottom of the box, they fade out at that edge (CSS:
-  // .more-above, .more-below), so it shows there is more to scroll to.
+  // there. Where the numbers or the rows go on past the top or the bottom of the box, they fade out at that end, so it
+  // shows there is more to scroll to: as deeply as the box's scroll padding, and no deeper than what is out of sight
+  // past that end (CSS: --above, --below).
   const scrollers = [$('chips'), $('step-map')];
+  const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
   function showCurrent() {
     for (const box of scrollers) {
       keepInView(box, box.querySelector('[aria-current="step"]'));
-      edges(box);
+      fade(box);
     }
   }
   // Scrolls a box, and nothing around it, to bring a part of it into view: to the middle, when any of it is out of
-  // sight or in the fade at an end of the box (as deep as the box's scroll padding).
+  // sight or where an end of the box fades out.
   function keepInView(box, part) {
     if (!part || !box.clientHeight) return;
     const b = box.getBoundingClientRect();
     const r = part.getBoundingClientRect();
-    const edge = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
+    const edge = edgeOf(box);
     if (r.top < b.top + edge || r.bottom > b.bottom - edge) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
   }
-  function edges(box) {
-    box.classList.toggle('more-above', box.scrollTop > 1);
-    box.classList.toggle('more-below', box.scrollHeight - box.clientHeight - box.scrollTop > 1);
+  function fade(box) {
+    const edge = edgeOf(box);
+    box.style.setProperty('--above', `${Math.min(edge, box.scrollTop)}px`);
+    box.style.setProperty('--below', `${Math.min(edge, Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop))}px`);
   }
-  for (const box of scrollers) box.addEventListener('scroll', () => edges(box), { passive: true });
+  for (const box of scrollers) box.addEventListener('scroll', () => fade(box), { passive: true });
   // A box changes height with the open card and with the frame, and the rows change height with the text's size.
   const sized = new ResizeObserver(showCurrent);
   for (const part of [...scrollers, $('map-list')]) sized.observe(part);
