@@ -250,7 +250,7 @@ const SHAPE = Object.fromEntries(Object.entries(PHOTOS).map(([name, [w, h]]) => 
 // The photo is drawn in its own shape: nothing is cut off it and no band shows beside it.
 const assertWhole = (photo, shape, what) => assert.ok(Math.abs(photo.width / photo.height - SHAPE[shape]) < 0.02, `${what}: the photo keeps its shape: ${JSON.stringify(photo)}`);
 
-test('the goal photo is beside the goal at 720px, under it and held to 240px at 390px, and large in full screen', { timeout: 60000 }, async () => {
+test('the goal photo is beside the goal at 720px and at 600px, under it and held to 240px at 390px, and large in full screen', { timeout: 60000 }, async () => {
   for (const shape of ['landscape', 'portrait']) {
     const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: 720 });
     const { tab, frame, seen } = host;
@@ -262,6 +262,13 @@ test('the goal photo is beside the goal at 720px, under it and held to 240px at 
       assertBeside(wide, `${shape}, 720px`);
       assertWhole(wide.photo, shape, `${shape}, 720px`);
       assert.ok(wide.photo.height <= 240.5 && right(wide.photo) <= right(wide.card), `${shape}, 720px: ${JSON.stringify(wide.photo)}`);
+
+      // Beside it while the card has the room: in a frame 600px wide, not in one a little narrower.
+      await width(tab, frame, 600);
+      assertBeside(await opening(frame), `${shape}, 600px`);
+      await width(tab, frame, 580);
+      const narrow = await opening(frame);
+      assert.ok(narrow.photo.y >= bottom(narrow.goal), `${shape}, 580px: the photo is under the goal: ${JSON.stringify(narrow)}`);
 
       await width(tab, frame, 390);
       await fitted(tab, frame, seen);
