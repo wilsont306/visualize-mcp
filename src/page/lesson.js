@@ -2184,19 +2184,27 @@ export function start({ font }) {
   // other steps', which say it themselves.
   const hasResult = (s, state) => state === 'miss' || state === 'unsure' || (state === 'ok' && s.acts && s.kind !== 'recap') || itemKeys(s.block).some((key) => !isLeft(key));
   // mark: the step's state, or null on the opening card before the lesson starts. next: what the row Continue goes to
-  // says of itself. A row says how its step went; in the outline, only where there is a result to tell (CSS: .went).
+  // says of itself. A row says where it is on the path ("you are here", or next), then how its step went (.how; for the
+  // row Continue goes to, once the step has been opened). The outline shows how it went only where there is a result
+  // to tell (CSS: .went).
   function stepRow(s, j, mark, next = '') {
     const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
     const what = summaryOf(s);
     const here = mark === 'now';
-    const went = here ? 'you are here' : mark ? lineOf(s).text : '';
-    const said = next && !s.built ? next : [next, went].filter(Boolean).join(' · ');
+    const where = here ? 'you are here' : next;
+    const how = mark && !here && (!next || s.built) ? lineOf(s).text : '';
+    const said = [where, how].filter(Boolean).join(' · ');
     const row = el(
       'button',
-      { type: 'button', className: ['map-row', next && 'upnext', mark && !here && hasResult(s, mark) && 'went'].filter(Boolean).join(' '), title: [what, said].filter(Boolean).map(plain).join(' · ') },
+      { type: 'button', className: ['map-row', next && 'upnext', how && hasResult(s, mark) && 'went'].filter(Boolean).join(' '), title: [what, said].filter(Boolean).map(plain).join(' · ') },
       mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
       el('span', { className: `n ${mark ?? ''}`.trim() }, n || icon(CHIP[s.kind])),
-      el('span', { className: 'what' }, el('span', { className: 'name' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, rich(said)) : null), el('span', { className: 's' }, rich(what))),
+      el(
+        'span',
+        { className: 'what' },
+        el('span', { className: 'name' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, where, how ? el('span', { className: 'how' }, where ? ' · ' : '', rich(how)) : null) : null),
+        el('span', { className: 's' }, rich(what)),
+      ),
     );
     const state = mark && MARK[mark][1];
     row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));

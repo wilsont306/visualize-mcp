@@ -56,9 +56,9 @@ const windowed = async ({ tab, setContext }, size) => {
 };
 
 // The outline as it shows: how it is laid out, where its box and the open card are, and its numbers and rows as the
-// student reads them. A row's summary, its "said" (how its step went, or where it is on the path) and its mark are null
-// where the row does not show them. saidAt: beside the name, on its first line, or under it; cut: a "said" that is not
-// shown whole. ring: how the number is coloured, and ringed: whether it has a ring at all.
+// student reads them. A row's summary, its "said" (where it is on the path, and how its step went) and its mark are
+// what the row shows of them: null where it shows none. saidAt: beside the name, on its first line, or under it; cut:
+// a "said" that is not shown whole. ring: how the number is coloured, and ringed: whether it has a ring at all.
 const outline = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -68,7 +68,7 @@ const outline = (frame) =>
       const r = e.getBoundingClientRect();
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
     };
-    const text = (e) => (shows(e) ? e.textContent : null);
+    const text = (e) => (shows(e) ? e.innerText : null);
     const row = (b) => {
       const [n, t, s, o, mk] = ['.n', '.t', '.s', '.o', '.mk'].map((part) => b.querySelector(part));
       const r = (e) => e.getBoundingClientRect();
@@ -504,8 +504,8 @@ test('back on the opening card, its list says how each step went beside its name
       assert.deepEqual(o.plan.map((r) => r.summary), lesson.blocks.map((b) => b.summary), `${what}: what each step is for`);
       assert.ok(o.plan.every((r) => r.summaryUnder), `${what}: under the name`);
       // The outline open beside it says less: how a step went only where there is a result to tell (the question
-      // missed, and the practice with one of its two problems tried).
-      if (mode === 'side') assert.deepEqual(o.rows.map((r) => r.said), ['you are here', went[0], null, went[2], null, went[4], null], `${what}: the outline’s rows`);
+      // missed, and the practice with one of its two problems tried). Step 1, read, is next and says no more.
+      if (mode === 'side') assert.deepEqual(o.rows.map((r) => r.said), ['you are here', 'next', null, went[2], null, went[4], null], `${what}: the outline’s rows`);
     };
     for (const [px, mode] of [[1200, 'side'], [760, 'strip'], [620, 'strip'], [390, null]]) {
       await setWidth(tab, frame, px);
@@ -753,6 +753,11 @@ test('a row of the outline says how its step went where there is a result to tel
     assert.deepEqual(await rings(), ['ok', 'ok', 'todo', 'ok', 'now', 'miss', 'unsure', 'ok']);
     assert.deepEqual(await said(), [null, null, null, '1 of 1 right first time', 'you are here', 'next · 1 of 2 right first time · 1 still to put right', 'skipped', null]);
     assert.ok((await outline(frame)).rows.every((r) => !r.cut), 'none of it cut off');
+    // On the review card, the recap is next and says only that: its line, the lesson's score so far, is in its name.
+    await row(frame, 6).click();
+    const last = (await outline(frame)).rows.at(-1);
+    assert.equal(last.said, 'next');
+    assert.equal(last.called, 'Recap, done, next · questions: 1 of 1 right first time; practice problems: 1 of 2 right first time');
 
     // The balisong lesson: its how-to with two of its four steps seen, and its Try it skipped. Not a check, but a step
     // to look at again, so its row says why.

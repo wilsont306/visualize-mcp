@@ -28,7 +28,7 @@ const nextLine = (frame) =>
 const rows = (frame, list) =>
   frame.locator(`${list} button`).evaluateAll((all) => {
     const shows = (e) => Boolean(e) && e.getClientRects().length > 0;
-    const text = (e) => (shows(e) ? e.textContent : null);
+    const text = (e) => (shows(e) ? e.innerText : null);
     return all.map((b) => ({
       mark: shows(b.querySelector('.mk')) ? b.querySelector('.mk').className.replace(/^mk\s*/, '') : null,
       n: text(b.querySelector('.n')) ?? '',
