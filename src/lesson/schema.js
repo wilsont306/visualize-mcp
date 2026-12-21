@@ -40,7 +40,7 @@ const title = z.string().optional().describe('A few words that name this block\'
 const summary = z
   .string()
   .optional()
-  .describe(`One line, about 80 characters (${LIMITS.summary} at most), that says what this step is for, as you would say it to the student: "Guess first: what does a sorted list do?". The page shows it under the step's name in the outline of steps`);
+  .describe(`A short line, about 40 characters (${LIMITS.summary} at most), that says what this step is for, as you would say it to the student, without repeating its title: "Guess first: what does a sorted list do?". The page shows it under the step's name in the outline of steps from the start, so it must not give away the answer to a question the lesson asks`);
 const highlight = z.array(z.string()).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = z.string().optional().describe('The id of a diagram block in this lesson');
 const sources = cites.describe('Ids of the research brief sources this block comes from');
@@ -48,7 +48,7 @@ const sources = cites.describe('Ids of the research brief sources this block com
 const ask = z
   .array(z.string())
   .optional()
-  .describe('Up to 2 questions a curious student would ask here, at most 120 characters each, e.g. "Why does the duckling follow the first thing it sees?". The page offers them under Ask (on a quiz, practice or code block, once it is answered) and sends the one they tap to you');
+  .describe('Up to 2 questions a curious student would ask here, at most 120 characters each and best about 60 characters, two lines on a button, e.g. "Why does the duckling follow the first thing it sees?". The page offers them under Ask once the step opens (on a quiz, practice or code block, once it is answered; on flashcards, once the card is turned), so they must not give away the answer to a question the lesson asks, and sends the one they tap to you');
 
 const base = { id: z.string().describe('Unique id of this block'), title, summary, ask };
 const style = z.enum(SHAPE_STYLES).optional().describe('thin: a fine line; dashed; filled: solid ink; shaded: hatched');
@@ -211,11 +211,11 @@ const block = z.discriminatedUnion('type', [
           language: z.string().describe('The language, e.g. JavaScript, Java or C'),
           code: z.string().describe('The same program in that language, line for line where it can be'),
           match: z.array(z.strictObject({ python: z.number().int(), line: z.number().int() })).optional().describe('Lines that do the same job: a Python line and the line here'),
-          differs: z.array(z.strictObject({ line: z.number().int(), text: z.string() })).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "7 / 2 is 3 here (whole numbers); in Python it is 3.5"}'),
+          differs: z.array(z.strictObject({ line: z.number().int(), text: z.string() })).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. On a predict block they show after the guess, as its notes do'),
         }),
       )
       .optional()
-      .describe('The same program in up to 3 other languages, in tabs beside the Python to compare. They are shown, not run'),
+      .describe('The same program in up to 3 other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess'),
     sources,
   }),
 ]);

@@ -87,7 +87,7 @@
         "type": "note",
         "id": "idea",
         "title": "Partition around a pivot",
-        "summary": "Pick the last item; smaller ones go to its left.",
+        "summary": "Smaller ones go left of the last item.",
         "text": "Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, and put the pivot just after them. The pivot is now in its final place. Then partition each side the same way. Taking the last item as the pivot is called Lomuto partitioning.",
         "sources": [
           1,
@@ -102,7 +102,7 @@
         "type": "algorithm",
         "id": "run",
         "title": "Watch each pivot land in place",
-        "summary": "See 8 numbers sorted, one pivot at a time.",
+        "summary": "See 8 numbers sorted, one move at a time.",
         "algorithm": "quick",
         "input": [
           38,
@@ -121,40 +121,44 @@
       {
         "type": "quiz",
         "id": "check",
-        "title": "Sorted input: faster or slower?",
-        "summary": "Guess first: what does a sorted list do?",
+        "title": "Sorted input: how many comparisons?",
+        "summary": "Guess first, then see why.",
         "questions": [
           {
             "kind": "predict",
-            "q": "You run Lomuto quicksort on a list that is already in order. Compared with a shuffled list of the same size, it takes…",
+            "q": "Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in order (13, 14, 22, 38, 48, 69, 81, 93): how many comparisons does Lomuto quicksort make?",
             "options": [
-              "far more comparisons",
-              "about the same",
-              "fewer comparisons"
+              "8",
+              "17",
+              "28",
+              "64"
             ],
-            "answer": 0,
+            "answer": 2,
             "why": [
+              "A partition compares the pivot with every other item in its range, not one item per partition: the first one alone makes 7.",
+              "In order, the pivot is the largest item every time, so each partition peels off only one item instead of splitting the list.",
               null,
-              "The pivot is always the largest item, so each partition only peels off one item.",
-              "Being sorted does not help: every partition still compares every item with the pivot."
+              "That is 8 × 8, but each partition compares only the items left in its range, one fewer each time: 7 + 6 + 5 + 4 + 3 + 2 + 1."
             ],
-            "because": "With the largest item as the pivot every time, each partition removes only one item, so it makes about n²/2 comparisons instead of about n log n. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
-            "hint": "Think about where the pivot lands when the array is already in order, and how many items each split removes.",
+            "because": "In order, the last item is always the largest, so each partition compares every other item with it and peels off only the pivot: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+            "hint": "The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?",
             "again": {
-              "q": "You run Lomuto quicksort on a list in reverse order, largest first. Compared with a shuffled list of the same size, it takes…",
+              "q": "Lomuto quicksort gets 10 numbers that are already in order. How many comparisons does it make?",
               "options": [
-                "far more comparisons",
-                "about the same",
-                "fewer comparisons"
+                "10",
+                "45",
+                "55",
+                "100"
               ],
-              "answer": 0,
+              "answer": 1,
               "why": [
+                "A partition compares the pivot with every other item in its range, not one item per partition: the first one alone makes 9.",
                 null,
-                "Each pivot is the smallest or the largest item left, so each partition only peels off one item.",
-                "Order does not help here: one side of every split is empty, so the other side shrinks by only one item."
+                "That counts the pivot too, but it is not compared with itself: the first partition makes 9, then 8, down to 1.",
+                "That is 10 × 10, but each partition compares only the items left in its range, one fewer each time: 9 + 8 + … + 1."
               ],
-              "because": "Each pivot is the smallest or the largest item left, so one side of every split is empty and each partition removes only one item: about n²/2 comparisons, as for a list in order. To watch it, press Reversed under More controls in step 2.",
-              "hint": "Look at where each pivot lands in a list in reverse order: in the middle of its range, or at one end?"
+              "because": "Each pivot is the largest item left, so each partition compares all the others with it and peels off only the pivot: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
+              "hint": "The first partition compares the pivot with the other 9. How many are left for the next one?"
             }
           }
         ],
@@ -171,7 +175,7 @@
         "type": "compare",
         "id": "vs",
         "title": "A random pivot avoids the slow case",
-        "summary": "The last item as pivot, against a random one.",
+        "summary": "Two ways to choose, side by side.",
         "columns": [
           "Quicksort (last-item pivot)",
           "Quicksort (random pivot)"
@@ -206,7 +210,7 @@
         "type": "practice",
         "id": "practice",
         "title": "Count the cost of a sorted list",
-        "summary": "Count the comparisons yourself.",
+        "summary": "Two problems to work out by hand.",
         "problems": [
           {
             "kind": "number",

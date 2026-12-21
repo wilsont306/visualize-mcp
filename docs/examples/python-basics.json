@@ -204,7 +204,7 @@
         "type": "note",
         "id": "intro",
         "title": "Three rules that trip up beginners",
-        "summary": "Counting from 0, ends left out, and names that share a list.",
+        "summary": "Count from 0, ends left out, shared lists.",
         "text": "Python works on values: numbers like `7` and `2.5`, strings like `'kiwi'`, and lists like `['fig', 'kiwi', 'lime']` that hold other values in order. A variable is a name for a value. Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.",
         "sources": [
           1,
@@ -219,7 +219,7 @@
         "type": "diagram",
         "id": "indexes",
         "title": "A list and its indexes",
-        "summary": "See where indexes 0, 2 and -1 point.",
+        "summary": "See where 0, 2 and -1 point.",
         "view": [
           120,
           34
@@ -327,7 +327,7 @@
         "type": "code",
         "id": "predict-list",
         "title": "Grow a list, then read its end",
-        "summary": "Guess what it prints, then run it.",
+        "summary": "Guess what it prints, and run it.",
         "language": "python",
         "task": "predict",
         "prompt": "What does this print? Type the output exactly as you think Python shows it.",
@@ -405,7 +405,7 @@
           }
         ],
         "ask": [
-          "Why does `append` change the list instead of making a new one?"
+          "Why does `append` change the list, not make a new one?"
         ]
       },
       {
@@ -514,7 +514,7 @@
         "type": "code",
         "id": "predict-copy",
         "title": "Does the copy change?",
-        "summary": "Guess what a slice copy keeps, then run it.",
+        "summary": "Guess what a slice keeps, then run it.",
         "language": "python",
         "task": "predict",
         "prompt": "`backup` is made with a slice. What does the last line print?",
@@ -533,7 +533,7 @@
         "type": "compare",
         "id": "strlist",
         "title": "Strings can't change, lists can",
-        "summary": "What a list lets you do that a string does not.",
+        "summary": "Which one you can edit in place.",
         "sources": [
           1,
           3
@@ -587,7 +587,7 @@
         "type": "cycle",
         "id": "loop",
         "title": "How a for loop runs",
-        "summary": "Follow a loop round, one item at a time.",
+        "summary": "Follow it round, one item at a time.",
         "loop": true,
         "sources": [
           2
@@ -614,7 +614,7 @@
         "type": "code",
         "id": "squares",
         "title": "Make range reach 5",
-        "summary": "Change a loop so it prints the squares of 1 to 5.",
+        "summary": "Change the loop to print 1, 4, 9, 16, 25.",
         "language": "python",
         "task": "modify",
         "prompt": "Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25.",
@@ -638,7 +638,7 @@
         "type": "quiz",
         "id": "check",
         "title": "Ranges, copies, sort() and /",
-        "summary": "Four quick predictions on the rules so far.",
+        "summary": "Four quick predictions on the rules.",
         "sources": [
           1,
           2,
@@ -733,7 +733,7 @@
         "type": "practice",
         "id": "practice",
         "title": "Indexes, slices and loops by hand",
-        "summary": "Four to work out by hand, with no code to run.",
+        "summary": "Four to work out, with no code to run.",
         "sources": [
           1,
           2,
@@ -826,7 +826,7 @@
         "type": "code",
         "id": "total",
         "title": "Add up a list with a loop",
-        "summary": "Write the loop yourself: this is the goal.",
+        "summary": "Write it yourself: this is the goal.",
         "language": "python",
         "task": "make",
         "prompt": "Add up the prices with a `for` loop and print the total.",
@@ -845,7 +845,7 @@
         "type": "flashcards",
         "id": "cards",
         "title": "Each rule in one line",
-        "summary": "Eight cards to check each rule has stuck.",
+        "summary": "Eight cards to check what has stuck.",
         "sources": [
           1,
           2,
