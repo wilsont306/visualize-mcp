@@ -5,7 +5,7 @@
 // round it; every message is one Claude takes, and a box whose text is sent stops at what it holds, with a note.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, client, until, now, press, primary, opened, shoot } from './harness.js';
+import { useHost, results, load, openHost as open, client, until, now, press, label, opened, shoot } from './harness.js';
 import { photoRefs } from '../src/media/commons.js';
 
 useHost();
@@ -224,7 +224,7 @@ test('the recap’s box stops at what it holds and says so, and the message stay
     assert.equal((await box.inputValue()).length, 6000);
     await until(() => full.textContent(), (t) => t === 'This box holds up to 6,000 characters.', 'the note');
     assert.equal(await full.isVisible(), true);
-    await shoot(tab, frame, 'fix-safe-recap');
+    await shoot(tab, frame, 'fix-safe');
     await now(frame).getByRole('button', { name: 'Send to tutor' }).click();
     await until(() => Promise.resolve(seen.messages.length), (k) => k === 1, 'the message');
     const m = seen.messages[0];
@@ -511,6 +511,7 @@ test('the practice page reads as a set of problems: how many, no list of one ste
     assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 2 min');
     assert.equal(await card.locator('.plan-more').count(), 0, 'no list of the one step');
     assert.equal(await card.getByRole('button', { name: 'I can already: test me' }).count(), 0, 'no second button to the same step');
+    assert.equal(await label(frame), 'Show me problem 1');
     await shoot(tab, frame, 'fix-safe-practice');
     assert.deepEqual(await ask(frame), ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?']);
     assert.equal(await tap(frame, seen, 0), 'I’m starting the lesson “Practice: Quicksort”. It has 2 problems to work out. Which ideas do I need for these?');

@@ -1600,7 +1600,7 @@ export function start({ font }) {
         go(firstTest);
       });
       c.secondary(test);
-      c.primary('Show me step 1');
+      c.primary(problems ? 'Show me problem 1' : 'Show me step 1');
     };
     return step;
   }
