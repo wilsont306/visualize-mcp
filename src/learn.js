@@ -177,6 +177,7 @@ Make a lesson someone can learn from now:
 - Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
+- Give every block a "summary": one line, about 80 characters, that says what the step is for ("Guess first: what does a sorted list do?"). The page shows it under the step's name in the outline of steps.
 - One idea per note, and one action per step, starting with a verb.
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
 - Ask a predict question before the block that shows its answer, not after.

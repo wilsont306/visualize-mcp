@@ -19,7 +19,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Lesson (`teach`)
 
-`{ topic, goal, image?, level?, pace?, blocks: [1 to 12] }`. The page opens on the goal (one sentence, at most 160 characters: what the student will be able to do) and its photo, with **Show me step 1** and **I can already: test me**, which goes to the first quiz, practice or code block. The list of steps is folded under it. Every block has a unique `id` and an optional `title`: a few words that name its idea, shown as the step's heading and in the list of steps. Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
+`{ topic, goal, image?, level?, pace?, blocks: [1 to 12] }`. The page opens on the goal (one sentence, at most 160 characters: what the student will be able to do) and its photo, with **Show me step 1** and **I can already: test me**, which goes to the first quiz, practice or code block. The list of steps is folded under it. Every block has a unique `id`, an optional `title` (a few words that name its idea, shown as the step's heading and in the outline of steps) and an optional `summary` (one line, about 80 characters and at most 100, that says what the step is for, shown under its name in the outline). Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
 
 Write for someone who wants to learn this now:
 
@@ -27,6 +27,7 @@ Write for someone who wants to learn this now:
 - The goal in words a newcomer knows, and each term explained in plain words the first time it appears.
 - `level` (`beginner`, `intermediate` or `advanced`) is where the lesson really starts; if it builds on a skill, the first block says so.
 - A `title` on every block that names its idea: "Partition around a pivot", not "Quiz".
+- A `summary` on every block that says what the step is for: "Guess first: what does a sorted list do?".
 - One idea per note, and one action per step, starting with a verb. Short, direct sentences and no filler. A note is at most 360 characters and a step at most 200.
 - A path: a short idea, then something to do with it, then the next idea.
 - A predict question before the block that shows its answer. Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose `because` teaches it.
@@ -34,7 +35,7 @@ Write for someone who wants to learn this now:
 - A `because` on every choice and predict question.
 - An `again` on choice and predict questions and number and text problems where you can (see `quiz` and `practice` below).
 
-`title`, `because` and `again` are optional, so a lesson without them is shown. When `teach` shows a lesson, its result names the choice and predict questions with no `because` and the blocks with no `title`, one line each, so the next lesson has them. An `again` is checked like the question or problem it stands in for; the page drops one it cannot read and shows the question or problem without it. It does the same with an order or label question's `because` and a diagram's `text`.
+`title`, `summary`, `because` and `again` are optional, so a lesson without them is shown. When `teach` shows a lesson, its result names the choice and predict questions with no `because` and the blocks with no `title`, one line each, so the next lesson has them. A block with no `summary` gets a short line made from what it has, such as "2 problems to work out". An `again` is checked like the question or problem it stands in for; the page drops one it cannot read and shows the question or problem without it. It does the same with a block's `summary`, an order or label question's `because` and a diagram's `text`.
 
 **Photos.** The lesson, a `note`, and each item of a `steps` block can have an `image`: `{ file, alt, caption? }` or `{ search, alt, caption? }`. Photos come from Wikimedia Commons. `file` is the exact name of a file there (the part after "File:"); `search` is a few words, and the server picks the best match. `alt` says what the photo shows. When the lesson is taught, the server looks each photo up: a file that does not exist refuses the lesson, and the page gets a sized image with its author and licence for the credit line. If Commons cannot be reached, named photos are shown unchecked and searched ones are left out. Give the lesson a photo of the goal, and steps a photo where it shows the move or the state better than words.
 

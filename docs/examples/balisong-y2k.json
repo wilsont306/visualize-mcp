@@ -164,6 +164,7 @@
         "type": "note",
         "id": "intro",
         "title": "What the Y2K rollover is",
+        "summary": "One handle rolls round your thumb before you catch it.",
         "text": "A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade. The Y2K rollover (also called the thumb or zen rollover) is an opening where one handle rolls around your thumb and over your hand before you catch it. It builds on the basic opening, so learn that first if it is new to you.",
         "sources": [
           1,
@@ -174,6 +175,7 @@
         "type": "diagram",
         "id": "parts",
         "title": "The parts of a balisong",
+        "summary": "Tell the safe handle from the bite handle.",
         "view": [
           120,
           30
@@ -288,6 +290,7 @@
         "type": "rig",
         "id": "move",
         "title": "The rollover, slowly (an illustrative model)",
+        "summary": "Watch the whole move in 3D before you try it.",
         "parts": [
           {
             "id": "safe",
@@ -412,6 +415,7 @@
         "type": "steps",
         "id": "how",
         "title": "Roll the handle around your thumb",
+        "summary": "Four steps, then 10 tries on a trainer.",
         "diagram": "parts",
         "items": [
           {
@@ -468,6 +472,7 @@
         "type": "footage",
         "id": "you-vs-pro",
         "title": "Your try beside a pro's",
+        "summary": "Film a try and play it beside a pro's, slowed down.",
         "track": "hands",
         "references": [
           "pro-demo",
@@ -492,6 +497,7 @@
         "type": "quiz",
         "id": "check",
         "title": "Fingers, order and parts",
+        "summary": "Three questions: a pinched finger, the order, the parts.",
         "questions": [
           {
             "kind": "choice",
