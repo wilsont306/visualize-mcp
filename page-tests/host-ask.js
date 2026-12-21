@@ -142,11 +142,13 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.match(move, new RegExp(`In the quicksort run on ${run.input.join(', ')}, move 1 of \\d+: “[^”]+” Why does it make this move\\?$`));
     await ask(frame);
     assert.ok((await tap(frame, seen, own)).endsWith(` ${run.ask[0]}`), 'its own question goes as the lesson wrote it');
-    // Its practice has an answer to give: a hint first, and the lesson's own wait.
+    // Its practice has an answer to give: a hint first, and the lesson's own wait. Ask is far above it at the top of the
+    // card, so the questions name the practice problem.
     await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
-    assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
+    const named = ['Can you give me a hint for the practice problem?', 'Can you say the practice problem another way?', 'Which idea do I need for the practice problem?'];
+    assert.deepEqual(await ask(frame), named);
     const problem = await now(frame).locator('.algo-practice .q').textContent();
-    assert.equal(await tap(frame, seen, HINT), `${from(2, n, run, topic)} The practice problem: “${problem}” I haven’t answered it yet. ${HINT}`);
+    assert.equal(await tap(frame, seen, named[0]), `${from(2, n, run, topic)} The practice problem: “${problem}” I haven’t answered it yet. ${named[0]}`);
 
     // A quiz before an answer: a hint first, and nothing that could give the answer away.
     await frame.locator('.chip').nth(3).click();
@@ -172,13 +174,14 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...check.ask, IDEA]);
     assert.equal(await tap(frame, seen, check.ask[0]), `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. The answer was “${q.options[q.answer]}”. ${check.ask[0]}`);
 
-    // The recap: a question to check the lesson, and what was missed.
+    // The recap: a question to check the lesson, and what was missed. Not every step was opened, nor every check
+    // answered: the student is at the recap, not done.
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
     assert.deepEqual(await ask(frame), ['Can you quiz me on this lesson?', 'Can you go over what I got wrong?', 'What should I learn next?', 'Where is this used in real life?']);
     assert.equal(
       await tap(frame, seen, 'Can you go over what I got wrong?'),
-      `I’ve finished the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
+      `I’m at the recap of the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
     );
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -354,7 +357,7 @@ test('every question of every list, on every step of the three examples, sends o
       }
       await frame.locator('.chip').last().click();
       assert.equal(await at(frame), 'step-recap');
-      await each(`I’ve finished the lesson “${topic}”.`, `${name}, the recap`);
+      await each(`I’m at the recap of the lesson “${topic}”.`, `${name}, the recap`);
       // Nothing went wrong but the Python download this test blocks.
       assert.deepEqual(seen.errors.filter((e) => !(name === 'python-basics' && /^Failed to load resource/.test(e))), []);
     } finally {

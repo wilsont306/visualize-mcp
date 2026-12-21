@@ -112,7 +112,8 @@ test('Ask’s first question is one full request, for every kind of step, with n
     assert.equal(await at(frame), 'step-recap');
     const recap = await ask(frame, seen);
     assertRequest(recap, 'the recap');
-    assert.ok(recap.startsWith(`I’ve finished the lesson “${topic}”.`), recap);
+    // Not every check was answered: at the recap, not done.
+    assert.ok(recap.startsWith(`I’m at the recap of the lesson “${topic}”.`), recap);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

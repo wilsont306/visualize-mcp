@@ -118,6 +118,7 @@ export function algorithmBlock(b, ctx) {
   let moved = false; // the student has made a move, on any array
   let reachedEnd = false;
   const answered = new Set(); // the moves whose round question was answered, in this run
+  let posed = null; // the round question last asked, while it shows: for Ask
   let predictions = { right: 0, asked: 0 };
 
   const bars = el('div', { className: 'bars', role: 'img' });
@@ -232,6 +233,7 @@ export function algorithmBlock(b, ctx) {
 
   // The question for the round about to run: pick one, and the answer says why.
   function question(x) {
+    posed = x;
     ask.hidden = false;
     const options = x.options.map((o) => {
       const pick = button(o.text);
@@ -443,11 +445,15 @@ export function algorithmBlock(b, ctx) {
     if (skipped) return c.setOutcome(`${watched} · practice skipped`, 'unsure');
     c.setOutcome(watched, moved ? 'ok' : 'todo');
   }
-  // What Ask offers: about the practice problem and the student's latest answer to it, or the move on screen. Before
-  // the run starts, the step's own questions.
+  // What Ask offers: about the round question while it waits for an answer, which is a check like any other (a hint
+  // first, and the lesson's own questions wait); about the practice problem and the student's latest answer to it,
+  // named as the practice problem, since Ask is far above it at the top of the card; or the move on screen. Before the
+  // run starts, the step's own questions.
   c.asks = () => {
-    if (!practice.hidden && problem) return checkAsks(`The practice problem: “${problem.q}”`, answer, told);
-    return k < 0 ? null : { about: `In the ${info.short} run on ${run.input.join(', ')}, move ${k + 1} of ${run.steps.length}: “${run.steps[k].note}”`, list: MOVE_ASKS };
+    const move = k < 0 ? '' : `In the ${info.short} run on ${run.input.join(', ')}, move ${k + 1} of ${run.steps.length}: “${run.steps[k].note}”`;
+    if (posed && !ask.hidden && !answered.has(posed.at)) return checkAsks(`${move} The run asks: “${posed.q}”`.trim(), null, false);
+    if (!practice.hidden && problem) return checkAsks(`The practice problem: “${problem.q}”`, answer, told, 'the practice problem');
+    return move ? { about: move, list: MOVE_ASKS } : null;
   };
   c.secondary(tryOne);
   outcome();

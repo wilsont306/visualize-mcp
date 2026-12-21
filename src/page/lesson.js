@@ -15,7 +15,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
 import { createRunner } from './python.js';
 import { createChrome } from './chrome.js';
-import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, clip, fenced, sentences, tidy } from './asks.js';
+import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, unshownAsk, clip, fenced, sentences, tidy } from './asks.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
 
@@ -913,11 +913,12 @@ export function start({ font }) {
       flipped = false;
       show();
     });
-    // Ask is about the card in play: a hint before it is turned, its answer after.
+    // Ask is about the card in play: a hint before it is turned, its answer after. Face down, the lesson's own
+    // questions wait, as a check's do: one may say what is on the back.
     c.asks = () => {
       if (!queue.length) return { about: `I’ve learnt all ${b.cards.length} cards.`, list: CARD_ASKS.done };
       const card = b.cards[queue[0]];
-      return flipped ? { about: `The card: “${card.front}” Its back: “${card.back}”`, list: CARD_ASKS.back } : { about: `The card: “${card.front}” I haven’t turned it over yet.`, list: CARD_ASKS.front };
+      return flipped ? { about: `The card: “${card.front}” Its back: “${card.back}”`, list: CARD_ASKS.back } : { about: `The card: “${card.front}” I haven’t turned it over yet.`, list: CARD_ASKS.front, sealed: true };
     };
     show();
   }
@@ -1023,6 +1024,7 @@ export function start({ font }) {
     let locked = false;
     let marks = null; // per place: 'good' | 'pick'
     const v = {
+      q: q.q,
       node: el('div', {}, el('p', { className: 'q' }, el('span', { className: 'kind-of' }, 'Put in order'), rich(q.q)), list),
       needs: '',
       ready: () => true,
@@ -1085,6 +1087,7 @@ export function start({ font }) {
       return { select, slot, row: el('label', {}, el('span', { className: 'n', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), select, slot) };
     });
     const v = {
+      q: q.q,
       node: el('div', {}, el('p', { className: 'q' }, el('span', { className: 'kind-of' }, 'Label the diagram'), rich(q.q)), fig.svg, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row))),
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
@@ -1122,6 +1125,7 @@ export function start({ font }) {
     const field = el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: q.kind === 'number' ? 'decimal' : 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` });
     const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
     const v = {
+      q: q.q,
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), el('div', { className: 'answer-row' }, field, q.unit && q.kind === 'number' ? el('span', { className: 'unit' }, q.unit) : null)),
       needs: 'Type an answer first',
       ready: () => Boolean(field.value.trim()),
@@ -1282,7 +1286,7 @@ export function start({ font }) {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask the tutor to check it', 'quiet');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${clip(words, 1000)}`, c.step, ask));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: “${v.q}” The answer: ${r.truth}. My reason: ${clip(words, 1000)}`, c.step, ask));
         c.tell('unsure', 'Your reason', el('blockquote', { className: 'said' }, words), r.because ? el('p', {}, el('b', {}, 'Why it is right: '), rich(r.because)) : null, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
         c.secondary(ask);
@@ -1855,16 +1859,32 @@ export function start({ font }) {
       const note = el('p', { className: 'small-note', ariaLive: 'polite' });
       c.body.append(el('div', { className: 'recap-foot' }, sources, el('div', { className: 'restart' }, restart, confirm)), note);
 
+      // How the lesson went, in a line: each kind of check, the review, and Try it's counts against their targets.
       const results = () => {
         const met = [...outcomes.values()];
         const r = [...reviewed.values()];
         const count = (kind) => met.filter((o) => o.kind === kind);
-        return ['quiz', 'practice', 'code']
+        const counted = tried();
+        return ['quiz', 'practice', 'code', 'algorithm']
           .map((kind) => [kind, count(kind)])
           .filter(([, list]) => list.length)
-          .map(([kind, list]) => `${{ quiz: 'questions', practice: 'practice problems', code: 'code exercises' }[kind]}: ${list.filter((o) => o.right).length} of ${list.length} right first time`)
+          .map(([kind, list]) => `${{ quiz: 'questions', practice: 'practice problems', code: 'code exercises', algorithm: 'algorithm practice' }[kind]}: ${list.filter((o) => o.right).length} of ${list.length} right first time`)
           .concat(r.length ? [`in the review: ${r.filter((x) => x.right).length} of ${r.length} right`] : [])
+          .concat(counted.map((s) => `Try it${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}: ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked, target ${s.tries.target}`))
           .join('; ');
+      };
+      // What is still to put right, each with what the student gave, for practice aimed at it.
+      const toWorkOn = () => {
+        const owing = items().filter((item) => owed(item.key));
+        const each = owing.slice(0, 4).map(({ b, i, kind, o }) => {
+          const many = kind === 'quiz' ? b.questions.length > 1 : kind === 'practice' && b.problems.length > 1;
+          const which = many ? `, ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}` : '';
+          const said = o?.said == null ? '' : clip(String(o.said).replace(/\s+/g, ' '), 80);
+          const how = !o ? ', which I skipped' : o.said == null ? ', where I saw the answer first' : o.right ? `, where I guessed “${said}”` : `, where I answered “${said}”`;
+          const s = blockSteps().find((x) => x.block === b);
+          return `step ${blockSteps().indexOf(s) + 1}, “${s.title}”${which}${how}`;
+        });
+        return [...each, owing.length > 4 ? `and ${owing.length - 4} more` : ''].filter(Boolean).join('; ');
       };
       c.outcome = () => ({ text: results() || 'nothing answered yet', state: 'ok' });
       // Ask is about the whole lesson: how it went, and the steps with something still to put right.
@@ -1885,7 +1905,11 @@ export function start({ font }) {
         const s = blockSteps().find((x) => x.built && itemKeys(x.block).some(isLeft));
         if (s) jump(steps.indexOf(s));
       };
-      const practise = () => post([{ type: 'text', text: `Please give me more practice on ${lesson.topic} (use the practice tool), aimed at what I got wrong. My results: ${results() || 'none yet'}.` }], note);
+      // Aimed at what is still to put right only when something is.
+      const practise = () => {
+        const aim = toWorkOn();
+        post([{ type: 'text', text: sentences(`Please give me more practice on ${lesson.topic} (use the practice tool)${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], note);
+      };
       const beside = { review: btn('', 'quiet'), left: btn('', 'quiet'), more: btn('More practice', 'quiet') };
       beside.review.addEventListener('click', review);
       beside.left.addEventListener('click', answerLeft);
@@ -2777,11 +2801,14 @@ export function start({ font }) {
   // they did there, so it stands on its own: where they are also goes to the model's context (tellHost), but Claude
   // reads that through a tool call, not with the message.
 
-  // How a message from a step starts: the lesson, and the step's number and name.
+  // Every step opened, and every question, problem, code exercise and run's practice in them answered or skipped.
+  const finished = () => blockSteps().every((s) => s.built && !itemKeys(s.block).some(isLeft));
+  // How a message from a step starts: the lesson, and the step's number and name. On the opening card, whether the
+  // student is starting or has come back to it; at the recap, whether they are done with every step.
   function whereAt(step) {
     const topic = `the lesson “${lesson.topic}”`;
-    if (step.kind === 'intro') return `I’m starting ${topic}.`;
-    if (step.kind === 'recap') return `I’ve finished ${topic}.`;
+    if (step.kind === 'intro') return started ? `I’m back at the start of ${topic}.` : `I’m starting ${topic}.`;
+    if (step.kind === 'recap') return finished() ? `I’ve finished ${topic}.` : `I’m at the recap of ${topic}.`;
     const from = step.kind === 'review' ? blockSteps().find((s) => s.block === step.of) : step;
     return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, “${from.title}”, in ${topic}.`;
   }
@@ -2810,7 +2837,11 @@ export function start({ font }) {
   function asksFor(step) {
     const own = step.c.asks?.() ?? {};
     const list = own.list ?? STEP_ASKS[step.block?.type ?? step.kind] ?? STEP_ASKS.note;
-    return { about: own.about ?? '', questions: askList(list, own.sealed ? [] : step.ask) };
+    // The blocks left out just before this step (at the recap, after the last), which its card says to ask about.
+    const k = step.kind === 'recap' ? lesson.blocks.length : step.kind === 'block' ? lesson.blocks.indexOf(step.block) : -1;
+    const gone = leftOut.filter((x) => x.at === k && x.part === 'block');
+    const unshown = gone.length ? [unshownAsk(gone, step.kind === 'recap' ? 'after the last step' : 'just before this step')] : [];
+    return { about: own.about ?? '', questions: askList(list, [...unshown, ...(own.sealed ? [] : step.ask ?? [])]) };
   }
   function openAsk(step, button, list) {
     if (sending) return;

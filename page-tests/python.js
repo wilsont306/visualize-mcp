@@ -132,7 +132,9 @@ test('a line number opens its note (after the guess), and the same program shows
   assert.match(await now().locator('.lang-panel:not([hidden]) .code-alt').textContent(), /fruits\.push\('pear'\)/);
   assert.ok(await card().isHidden(), 'a new tab closes the card');
   await lines().nth(2).click();
-  assert.match(await card().textContent(), /JavaScript line 3.*Not like Python: There are no negative indexes.*Does the job of Python line 3/s);
+  // How the line differs from the Python can tell what the Python prints: on a predict step it waits for the guess too.
+  assert.match(await card().textContent(), /JavaScript line 3.*Does the job of Python line 3.*Its note opens after your guess/s);
+  assert.doesNotMatch(await card().textContent(), /Not like Python/);
   await now().getByRole('tab', { name: 'Python' }).click();
   assert.ok(await now().locator('.code-edit').isVisible(), 'back to the Python');
 });
@@ -201,9 +203,11 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   };
   const plain = (q) => q.replace(/`/g, '');
 
-  // The prediction that matched: the lesson's own question joins the list now that Python's answer is out.
+  // The prediction that matched: the lesson's own question joins the list now that Python's answer is out. With the
+  // code as the lesson wrote it (an earlier test changed it; once changed, Ask is about the code as it is now).
   const predict = block('predict-list');
   await jump(predict.id);
+  await now().getByRole('button', { name: 'Reset code' }).click();
   await now().locator('.ask').click();
   assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
   assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
@@ -366,9 +370,9 @@ test('in the review and at the recap, Ask says which step a card came from, what
     await pick('Why did it print that?'),
     `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
   );
-  // The recap: how it went, for a quiz that fits.
+  // The recap: how it went, for a quiz that fits. Some steps were never opened: the student is at the recap, not done.
   await jump('recap');
-  assert.match(await pick('Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${lesson.topic}”\\. My results: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Can you quiz me on this lesson\\?$`));
+  assert.match(await pick('Can you quiz me on this lesson?'), new RegExp(`^I’m at the recap of the lesson “${lesson.topic}”\\. My results: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Can you quiz me on this lesson\\?$`));
 });
 
 // content-2, content-3 (fix-ask): what shows and what Ask says once the guess is in and the code has been changed.
