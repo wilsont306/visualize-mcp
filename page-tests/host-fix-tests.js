@@ -1,8 +1,8 @@
 // npm run test:host (this file: node --test page-tests/host-fix-tests.js)
 //
 // The page tests themselves. FEATURES.md says to check one feature by running its driver alone, with
-// --test-name-pattern. A pattern that names no test in the file must end the run by itself, with nothing failed: the
-// stand-in host's server and browser are started for the file all the same, and have to be closed.
+// --test-name-pattern. A pattern that names no test in the file ends the run by itself, with nothing failed: the
+// stand-in host's server and browser are started for the file all the same, and are closed again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -22,7 +22,11 @@ function runAlone(file, pattern, ms) {
     run.stdout.on('data', (d) => (out += d));
     run.stderr.on('data', (d) => (out += d));
     const late = setTimeout(() => {
-      process.kill(-run.pid, 'SIGKILL');
+      try {
+        process.kill(-run.pid, 'SIGKILL');
+      } catch {
+        // nothing of it is left to stop
+      }
       resolve({ ended: false, out });
     }, ms);
     run.on('exit', (code) => {

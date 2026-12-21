@@ -163,7 +163,7 @@ function shownProblems() {
       if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: `${Math.round(by)}px` });
     }
   }
-  // Controls: what shows of each must not lie over what shows of another. A control none of which shows is left out.
+  // Controls: what shows of one lies over nothing that shows of another. A control none of which shows is left out.
   const controls = [];
   const rects = [];
   for (const e of document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')) {
