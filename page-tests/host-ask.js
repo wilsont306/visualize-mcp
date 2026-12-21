@@ -88,8 +88,10 @@ function assertStands(m, start) {
 }
 
 test('Ask opens a list that fits the step: the opening card, a reading step, the algorithm run, a quiz before and after a miss, the recap and a code step, with the lesson’s own questions where the block has them', { timeout: 120000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  // In Claude's dark look, for the screenshot.
+  const { tab, frame, bridge, seen } = await openHost(BOTH, { displayMode: 'inline', availableDisplayModes: ['inline'], ...claude('dark') });
   try {
+    await inChat(tab, 'dark');
     const { topic, goal, blocks } = results.quicksort.result.structuredContent.lesson;
     const [idea, run, check] = blocks;
     const n = blocks.length;
@@ -152,7 +154,10 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
+    const before = seen.sizes.at(-1);
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+    await grown(tab, seen, before);
+    await shoot(tab, frame, 'ask');
     const missed = await tap(frame, seen, 'Why is my answer wrong?');
     assert.equal(missed, `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. Why is my answer wrong? A hint first, please.`);
     assertStands(missed, from(3, n, check, topic));
@@ -580,7 +585,7 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       assert.equal(p.buttons[0].top, p.buttons[1].top, 'two questions to a row');
       assert.ok(p.q.bottom <= p.view.height, `the whole question is still in view: ${JSON.stringify(p)}`);
       assert.equal(await height(), 600, 'the frame stays at the cap');
-      if (theme === 'dark') await shoot(tab, frame, 'ask');
+      if (theme === 'dark') await shoot(tab, frame, 'ask-cap');
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
