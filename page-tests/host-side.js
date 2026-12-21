@@ -317,11 +317,16 @@ const errors = (seen) => seen.errors.filter((e) => !/ERR_FAILED|Failed to load r
 
 // Walks a lesson in a frame this wide and returns what did not show whole, each problem once: what it is, where it
 // was first seen and in which of the styles. In fullscreen each stop is looked at in every style of the settings'
-// list (or the ones named); inline the page wears Claude's look whatever the style, so once.
-async function shownWhole(lesson, context, width, { change, only = null } = {}) {
+// list (or the ones named); inline the page wears Claude's look whatever the style, so once. text: the settings' text
+// size, if not Normal.
+async function shownWhole(lesson, context, width, { change, only = null, text = null } = {}) {
   const { tab, frame, seen } = await openLesson(lesson, context, { width, change });
   try {
     assert.equal(await frame.evaluate(() => innerWidth), width);
+    if (text) {
+      await frame.evaluate((size) => document.querySelector(`input[name="text"][value="${size}"]`).click(), text);
+      assert.equal(await frame.evaluate(() => document.documentElement.dataset.text), text);
+    }
     const listed = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
     assert.ok(listed.length >= 16 && THREE.every((style) => listed.includes(style)), `the styles to pick from: ${listed}`);
     const styles = context.displayMode === 'fullscreen' ? only ?? listed : null;
@@ -375,6 +380,10 @@ test('a long word with no place to break still fits its card, in a narrow panel 
   for (const width of [320, 620]) {
     for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width, { change, only: THREE }), [], `${lesson} at ${width}px`);
   }
+});
+
+test('at the Larger text size every step still shows whole in the narrowest panel: a label or a count that is too long for one line wraps', { timeout: 300000 }, async () => {
+  for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(320), 320, { only: THREE, text: 'larger' }), [], `${lesson} at 320px`);
 });
 
 test("in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest", { timeout: 300000 }, async () => {
