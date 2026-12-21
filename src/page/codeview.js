@@ -9,6 +9,7 @@
 // help fades in as it is needed: a hint, then the worked solution after the hint or two misses.
 import { sameOutput, samePrediction } from './python.js';
 import { CODE_ASKS, clip, fenced } from './asks.js';
+import { asTyped } from './answers.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -18,12 +19,11 @@ function el(tag, props = {}, ...children) {
 const btn = (text, cls = 'outline') => el('button', { type: 'button', className: `btn ${cls}` }, text);
 
 // An editor: a textarea that keeps indentation (Tab indents, Shift+Tab outdents, Enter keeps the line's indent) and
-// runs on Ctrl+Enter or Cmd+Enter. Esc, then Tab or Shift+Tab, moves focus on as usual, so the keyboard can always
-// leave it; keys names a note that says so.
+// runs on Ctrl+Enter or Cmd+Enter, once however long it is held. Esc, then Tab or Shift+Tab, moves focus on as usual,
+// so the keyboard can always leave it; keys names a note that says so. A phone types into it as it is (asTyped).
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 function editor(code, { readOnly = false, onRun, label, keys }) {
-  const ta = el('textarea', { className: 'code-edit', value: code, readOnly, spellcheck: false, autocomplete: 'off', ariaLabel: label });
-  ta.setAttribute('autocapitalize', 'off');
+  const ta = asTyped(el('textarea', { className: 'code-edit', value: code, readOnly, autocomplete: 'off', ariaLabel: label }));
   ta.setAttribute('wrap', 'off');
   if (keys) ta.setAttribute('aria-describedby', keys);
   const fit = () => (ta.rows = Math.min(24, Math.max(2, ta.value.split('\n').length)));
@@ -101,6 +101,9 @@ const PLAIN = [
   [/^IndentationError: expected an indented block/, () => 'A line ending in : needs the lines under it indented, usually by 4 spaces.'],
   [/^IndentationError: unexpected indent/, () => "This line is indented, but nothing above it opens a block. Move it back to line up with the line above."],
   [/^IndentationError: unindent does not match/, () => "This line's indent doesn't line up with any line above it."],
+  [/^SyntaxError: invalid character '([‘’‚‛“”„‟])'/, (m) => `This line has a curly quote, \`${m[1]}\`, as phones and word processors type it. Python needs a straight one: \`'\` or \`"\`.`],
+  [/^SyntaxError: invalid character '(.+)' \(U\+/, (m) => `Python can't read \`${m[1]}\` on this line. Phones and pasted text bring in characters like it: type it again from the keyboard.`],
+  [/^SyntaxError: invalid non-printable character/, () => "This line has a hidden character Python can't read, often from pasted text. Delete the spaces round it and type them again."],
   [/^SyntaxError: expected ':'/, () => 'A line starting with if, for, while, def or else needs a : at the end.'],
   [/^SyntaxError: '(.)' was never closed/, (m) => `A bracket ${m[1]} was opened and never closed.`],
   [/^SyntaxError: unterminated string literal/, () => 'A quote was opened and never closed on this line.'],
@@ -328,8 +331,17 @@ export function codeBlock(b, ctx) {
   const out = el('pre', { className: 'code-out', ariaLive: 'polite', hidden: true });
   const status = el('p', { className: 'status', role: 'status' });
   const guessId = `guess-${b.id}`;
-  const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it' }) : null;
-  if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
+  const guess = predicting ? asTyped(el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it', autocomplete: 'off' })) : null;
+  const guessLabel = predicting ? el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?') : null;
+  if (predicting) c.body.append(guessLabel, guess);
+  // The guess box is as tall as what is typed in it, or as its hint while it is empty (a narrow panel at a larger text
+  // size wraps the hint), up to 8 lines. Its label takes the box's width and the text size, but not its height: when the
+  // label changes size, the box is fitted again.
+  const growGuess = () => {
+    guess.rows = 1;
+    while (guess.rows < 8 && guess.scrollHeight > guess.clientHeight) guess.rows += 1;
+  };
+  if (predicting && typeof ResizeObserver === 'function') new ResizeObserver(growGuess).observe(guessLabel);
   // When Python doesn't load (a blocked CDN, a network blip): one plain line, a way to try again, and meanwhile Claude
   // can check the guess or the code. What the browser said is folded away.
   const tryAgain = btn('Try again', 'quiet');

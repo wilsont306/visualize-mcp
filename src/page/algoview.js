@@ -7,6 +7,7 @@
 import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, answerShape } from '../engines/algorithms.js';
 import { rng } from './sketch/random.js';
 import { MOVE_ASKS, checkAsks } from './asks.js';
+import { asTyped } from './answers.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -67,7 +68,8 @@ function nudge(problem, typed) {
 export function practiceView(problem) {
   const id = `algo-answer-${Math.random().toString(36).slice(2, 8)}`;
   const list = Array.isArray(problem.answer);
-  const field = el('input', { type: 'text', className: 'answer', id, autocomplete: 'off', spellcheck: false, inputMode: list ? 'text' : 'numeric' });
+  // A position or a count is never negative: the digits keyboard has all it needs.
+  const field = asTyped(el('input', { type: 'text', className: 'answer', id, autocomplete: 'off', inputMode: list ? 'text' : 'numeric' }));
   const truth = list ? problem.answer.join(', ') : String(problem.answer);
   const v = {
     q: problem.q,

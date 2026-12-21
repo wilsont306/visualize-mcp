@@ -18,6 +18,7 @@ import { createChrome } from './chrome.js';
 import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, clip, fenced, sentences, tidy } from './asks.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
+import { sameText, readNumber, asTyped } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -665,7 +666,7 @@ export function start({ font }) {
       let skipped = false;
       c.step.tries = { count: times, target, rounds }; // for the recap and the tutor
       const id = `${b.id}-tries`;
-      const field = el('input', { type: 'text', className: 'answer', id, inputMode: 'numeric', autocomplete: 'off' });
+      const field = asTyped(el('input', { type: 'text', className: 'answer', id, inputMode: 'numeric', autocomplete: 'off' }));
       field.setAttribute('aria-describedby', `${id}-how`);
       const box = el(
         'section',
@@ -1115,10 +1116,11 @@ export function start({ font }) {
     return v;
   }
 
-  const normal = (t) => String(t).toLowerCase().replace(/[\s]+/g, ' ').replace(/^[\s.,;:!?'"]+|[\s.,;:!?'"]+$/g, '');
-  // A practice problem answered by a number or words (a choice uses optionView).
+  // A practice problem answered by a number or words (a choice uses optionView), read as a phone types it (answers.js).
+  // A number box has a keyboard with a minus key, which an iPhone's digits pad lacks: the same one for every number, so
+  // it says nothing of the answer's sign.
   function typedView(q) {
-    const field = el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: q.kind === 'number' ? 'decimal' : 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` });
+    const field = asTyped(el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` }));
     const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
     const v = {
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), el('div', { className: 'answer-row' }, field, q.unit && q.kind === 'number' ? el('span', { className: 'unit' }, q.unit) : null)),
@@ -1128,9 +1130,9 @@ export function start({ font }) {
         const typed = field.value.trim();
         let right;
         if (q.kind === 'number') {
-          const x = Number(typed.replace(/,/g, '').match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
+          const x = readNumber(typed);
           right = Number.isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(q.answer));
-        } else right = q.accept.some((a) => normal(a) === normal(typed));
+        } else right = q.accept.some((a) => sameText(typed, a));
         return { right, said: typed, truth: answer, why: '' };
       },
       mark: () => {},
