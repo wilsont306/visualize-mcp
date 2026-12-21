@@ -2614,9 +2614,11 @@ export function start({ font }) {
     button.removeAttribute('title');
     if (refocus) button.focus({ preventScroll: true });
   }
-  // A tap that is not on the list or on Ask closes the list, once the tap has done what it was for (on a click, not
-  // before it: the card moves up as the list closes). Esc closes it, and gives the keyboard back to Ask if it was there.
-  document.addEventListener('click', (e) => {
+  // A tap on the lesson that is not on the list or on Ask closes the list, once the tap has done what it was for (on a
+  // click, not before it: the card moves up as the list closes). The page's column listens, not the document: an
+  // iPhone sends no click for a tap on plain text unless an element inside the body listens for one. Esc closes the
+  // list too, and gives the keyboard back to Ask if it was there.
+  $('nb').addEventListener('click', (e) => {
     if (asking && !asking.list.contains(e.target) && !asking.button.contains(e.target)) closeAsk();
   });
   document.addEventListener('keydown', (e) => {

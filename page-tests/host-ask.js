@@ -312,6 +312,30 @@ test('the list follows what the student has done: the how-to step in play and th
   }
 });
 
+test('a step that could not be shown: Ask offers to be walked through it', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    // The 3D scene fails to build: a fault in the block's own code, not a missing WebGL.
+    await frame.evaluate(() => {
+      THREE.Scene = function () {
+        throw new Error('test: the scene could not be built');
+      };
+    });
+    const { topic, blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+    const move = blocks.find((b) => b.type === 'rig');
+    await teach(bridge, 'balisong-y2k');
+    await opened(frame);
+    await press(frame);
+    await frame.locator('.chip').nth(blocks.indexOf(move) + 1).click();
+    assert.match(await now(frame).locator('.left-out').textContent(), /couldn’t be shown on this page/);
+    assert.deepEqual(await ask(frame), ['Can you walk me through this step?']);
+    assert.equal(await tap(frame, seen, 'Can you walk me through this step?'), `${from(blocks.indexOf(move) + 1, blocks.length, move, topic)} It couldn’t be shown on my screen. Can you walk me through this step?`);
+    assert.ok(seen.errors.length > 0 && seen.errors.every((e) => /test: the scene could not be built/.test(e)), seen.errors.join('\n'));
+  } finally {
+    await tab.close();
+  }
+});
+
 test('Enter sends the first question, and so does a second press on Ask; Esc closes the list and gives the keyboard back to Ask; a held key sends nothing', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {

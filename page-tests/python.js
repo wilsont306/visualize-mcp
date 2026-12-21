@@ -352,6 +352,25 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 put right in review/);
 });
 
+test('in the review and at the recap, Ask says which step a card came from, what was predicted and printed, and how the lesson went', { timeout: 60000 }, async () => {
+  const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+  const copied = lesson.blocks.find((b) => b.id === 'predict-copy');
+  const pick = async (words) => {
+    await now().locator('.ask').click();
+    await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
+    return page.locator('#copy-text').inputValue();
+  };
+  // The wrong prediction's review card, once the student has written why: the lesson's notes are out, so why in full.
+  await jump(`${copied.id}-0-review`);
+  assert.equal(
+    await pick('Why did it print that?'),
+    `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” I predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
+  );
+  // The recap: how it went, for a quiz that fits.
+  await jump('recap');
+  assert.match(await pick('Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${lesson.topic}”\\. My results: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Can you quiz me on this lesson\\?$`));
+});
+
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
   const tab = await browser.newPage();
   try {
