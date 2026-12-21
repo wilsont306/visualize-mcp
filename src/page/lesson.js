@@ -2911,15 +2911,15 @@ export function start({ font }) {
   }
   // A tap on the lesson outside the open list and Ask only closes the list: it picks no answer, skips nothing and goes
   // to no other step (the card moves up under the finger as the list closes). Its press keeps the focus where it is,
-  // and its click goes no further. A press on the list other than on a question keeps the focus too. The page's column
-  // listens, not the document: an iPhone sends no click for a tap on plain text unless an element inside the body
-  // listens for one.
+  // and its click goes no further. A press on the list other than on a question keeps the focus too. A click the page
+  // makes itself (not the student's) goes on as usual. The page's column listens, not the document: an iPhone sends no
+  // click for a tap on plain text unless an element inside the body listens for one.
   const keepsFocus = (target) => asking && !asking.button.contains(target) && !(asking.list.contains(target) && target.closest('button'));
   $('nb').addEventListener('mousedown', (e) => keepsFocus(e.target) && e.preventDefault(), true);
   $('nb').addEventListener(
     'click',
     (e) => {
-      if (!asking || asking.list.contains(e.target) || asking.button.contains(e.target)) return;
+      if (!asking || !e.isTrusted || asking.list.contains(e.target) || asking.button.contains(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       closeAsk({ refocus: true });

@@ -393,6 +393,10 @@ test('phone-11: a tap outside the open list only closes it: it picks no answer, 
     await toStep(frame, quiz + 2);
     assert.equal(await at(frame), `step-${blocks[quiz].id}`, 'a click on the strip goes nowhere while the list is open');
     assert.ok(await list(frame).isHidden());
+    // A click the page makes itself, not the student's, goes on as usual.
+    await ask(frame);
+    await frame.evaluate(() => document.querySelector('.step[data-state="now"] .opt input').click());
+    assert.equal(await picked(frame), 0);
     assert.deepEqual(seen.messages, []);
     assert.deepEqual(seen.errors, []);
   } finally {
