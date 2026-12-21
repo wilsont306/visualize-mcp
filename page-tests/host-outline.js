@@ -58,7 +58,8 @@ const windowed = async ({ tab, setContext }, size) => {
 // The outline as it shows: how it is laid out, where its box and the open card are, and its numbers and rows as the
 // student reads them. A row's summary, its "said" (where it is on the path, and how its step went) and its mark are
 // what the row shows of them: null where it shows none. saidAt: beside the name, on its first line, or under it; cut:
-// a "said" that is not shown whole. ring: how the number is coloured, and ringed: whether it has a ring at all.
+// a "said" that is not shown whole. ring: how the number is coloured, and ringed: whether it has a ring at all. clear:
+// no line of the row's words runs into its mark.
 const outline = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -73,6 +74,12 @@ const outline = (frame) =>
       const [n, t, s, o, mk] = ['.n', '.t', '.s', '.o', '.mk'].map((part) => b.querySelector(part));
       const r = (e) => e.getBoundingClientRect();
       const firstLine = r(t).top + parseFloat(getComputedStyle(t).lineHeight);
+      const icon = shows(mk) ? r(mk.querySelector('svg')) : null;
+      const lines = [t, s, o].filter(shows).flatMap((e) => {
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        return [...words.getClientRects()];
+      });
       return {
         n: n.textContent,
         name: t.textContent,
@@ -82,6 +89,7 @@ const outline = (frame) =>
         saidAt: !shows(o) ? null : r(o).left >= r(t).right - 0.5 && r(o).top < firstLine ? 'beside' : r(o).top >= r(t).bottom - 0.5 ? 'under' : 'elsewhere',
         cut: shows(o) && o.scrollHeight > o.clientHeight + 1,
         mark: shows(mk) ? mk.className.replace(/^mk\s*/, '') : null,
+        clear: !icon || lines.every((l) => l.right <= icon.left + 1 || l.left >= icon.right - 1 || l.bottom <= icon.top + 1 || l.top >= icon.bottom - 1),
         ring: n.className.replace(/^n\s*/, ''),
         ringed: parseFloat(getComputedStyle(n).borderTopWidth) > 0,
         here: b.getAttribute('aria-current') === 'step',
@@ -185,6 +193,7 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
       assert.equal(walked.mode, 'side', 'still open');
       assert.deepEqual(walked.rows.map((r) => r.ring), ['ok', 'ok', 'todo', 'miss', 'now', 'todo', 'todo'], 'each ring coloured by how its step went');
       assert.deepEqual(walked.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', null, null, null], 'a mark at the end of each row whose step has one');
+      assert.ok(walked.rows.every((r) => r.clear), 'level with the name, and clear of the row’s words');
       // The question that was missed says how it went, in words, under its summary.
       assert.deepEqual(walked.rows.map((r) => r.said), [null, null, null, '0 of 1 right first time · 1 back in Review', 'you are here', 'next', null]);
       assert.deepEqual(walked.rows.map((r) => r.saidAt), [null, null, null, 'under', 'under', 'under', null]);
@@ -387,11 +396,20 @@ test('inline with no room beside the card, the frame grows to show an outline op
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
+    // The rows with the most to say: the question missed, one of the two problems right, and back on the comparison.
+    for (const _ of [1, 2, 3]) await press(frame);
+    await now(frame).locator('.opt').nth(1).click();
+    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await frame.locator('.chip').nth(5).click();
+    await now(frame).locator('.answer').fill('15');
     await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
+    await frame.locator('.chip').nth(4).click();
     const short = await fitted(frame, seen);
     await toggle(frame).click();
     const o = await outline(frame);
     assert.equal(o.mode, 'over', 'no room to push the card at 717px');
+    assert.deepEqual(o.rows.map((r) => r.said), [null, null, null, '0 of 1 right first time · 1 back in Review', 'you are here', 'next · 1 of 2 tried · 1 right first time', null]);
     // The frame grows to give the rows room, and the whole box is inside it: nothing of it is clipped.
     const frameHeight = async () => (await tab.locator('#f').boundingBox()).height;
     await until(frameHeight, (h) => h >= short.asked + 40, 'the frame to grow for the outline');
@@ -403,7 +421,8 @@ test('inline with no room beside the card, the frame grows to show an outline op
     assert.ok(whole.box.bottom <= (await frameHeight()), 'the outline is inside the frame');
     const under = (await frameHeight()) - whole.box.bottom;
     assert.ok(under <= 26, `the frame ends just under the box: ${under}px under it`);
-    assert.deepEqual(await fades(frame, '#step-map'), { above: false, below: false, mask: true });
+    // The page sets the fade as it draws its next frame at the new height.
+    await until(() => fades(frame, '#step-map'), (f) => !f.above && !f.below && f.mask, 'the list not to fade out, with every row in sight');
     assert.ok(await inView(frame, '#map-list [aria-current="step"]', '#step-map'), 'the step you are on is in view');
     // Here too the box has a card's own colour behind its rows, whatever the cards have where they sit in the chat.
     const fill = await frame.evaluate(() => getComputedStyle(document.getElementById('ol-box')).backgroundColor);
@@ -422,7 +441,21 @@ test('inline with no room beside the card, the frame grows to show an outline op
     const capped = await outline(frame);
     assert.equal(capped.mode, 'over');
     assert.ok(capped.box.bottom <= 560, `the outline is inside the frame: ${JSON.stringify(capped.box)}`);
-    assert.deepEqual(await fades(frame, '#step-map'), { above: false, below: true, mask: true });
+    // They are scrolled to keep the step you are on in view, the fifth row of seven, and once the page has drawn at
+    // the frame's new height the list fades out at each end that has rows out of sight past it, and only there. Which
+    // ends those are depends on where the list was as the frame changed height.
+    await until(() => inView(frame, '#map-list [aria-current="step"]', '#step-map'), Boolean, 'the step you are on to be in view');
+    const ends = await until(
+      () =>
+        frame.evaluate(() => {
+          const list = document.getElementById('step-map');
+          const fades = (end) => getComputedStyle(list).getPropertyValue(end).trim() !== '0px';
+          return { hidden: { above: list.scrollTop > 0, below: list.scrollHeight - list.clientHeight - list.scrollTop > 0 }, faded: { above: fades('--above'), below: fades('--below') } };
+        }),
+      ({ hidden, faded }) => hidden.above === faded.above && hidden.below === faded.below,
+      'the list to fade out where rows are out of sight, and only there',
+    );
+    assert.ok(ends.hidden.above, `rows are out of sight above the step you are on: ${JSON.stringify(ends)}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -677,6 +710,7 @@ test('marks, "you are here", Esc and focus: the rows show each step as its numbe
         assert.deepEqual(o.rows.map((r) => r.ring), chips, `${px}px: each number coloured as the strip has it`);
         assert.deepEqual(o.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', 'ok', null, null], `${px}px: a mark on each step done or missed`);
       }
+      assert.ok(o.rows.every((r) => r.clear), `${px}px: no mark has words run into it`);
       assert.deepEqual(o.rows.map((r) => r.here), chips.map((c) => c === 'now'), `${px}px: the step you are on`);
       assert.equal(o.rows[5].said, 'you are here', `${px}px`);
       assert.equal(o.rows[6].said, 'next, after the review', `${px}px: where Continue goes`);
@@ -713,7 +747,7 @@ test('a row of the outline says how its step went where there is a result to tel
   const host = await openHost(CAPS, FILLED, { width: 1200 });
   const { tab, frame, bridge, seen } = host;
   try {
-    await windowed(host, { width: 1200, height: 900 });
+    await windowed(host, { width: 1200, height: 800 });
     const said = async () => (await outline(frame)).rows.map((r) => r.said);
     const rings = async () => (await outline(frame)).rows.map((r) => r.ring);
 
@@ -741,6 +775,13 @@ test('a row of the outline says how its step went where there is a result to tel
     await row(frame, 4).click();
     assert.deepEqual(await rings(), ['ok', 'ok', 'todo', 'ok', 'now', 'miss', 'todo']);
     assert.deepEqual(await said(), [null, null, null, '1 of 1 right first time', 'you are here', 'next · 1 of 2 right first time · 1 back in Review', null]);
+    // On the goal, four rows have a line of their own under the summary. In a window 800px tall all seven rows still
+    // show: nothing to scroll to.
+    await row(frame, 0).click();
+    assert.deepEqual(await said(), ['you are here', 'next', null, '1 of 1 right first time', null, '1 of 2 right first time · 1 back in Review', null]);
+    const hidden = await frame.evaluate(() => document.getElementById('step-map').scrollHeight - document.getElementById('step-map').clientHeight);
+    assert.ok(hidden <= 1, `every row shows at 1200 by 800: ${hidden}px of the list is out of sight`);
+    await row(frame, 4).click();
     // From the last step, the row after it goes by way of the review, as Continue does. Its card skipped, the card
     // says so, and the practice says the problem is still to put right. The recap, opened and left, has no result of
     // its own.
@@ -773,6 +814,50 @@ test('a row of the outline says how its step went where there is a result to tel
     assert.equal(await at(frame), `step-${bali.blocks[how + 1].id}`, 'Skip moves on');
     assert.deepEqual(await rings(), ['ok', 'ok', 'todo', 'todo', 'unsure', 'now', 'todo', 'todo']);
     assert.deepEqual(await said(), [null, null, null, null, `2 of ${bali.blocks[how].items.length} seen · Try it skipped`, 'you are here', 'next', null]);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a name too long for its row breaks short of the row’s mark, and the lines under it run to the row’s end', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, FILLED, { width: 1200 });
+  const { tab, frame, bridge, seen } = host;
+  try {
+    await windowed(host, { width: 1200, height: 800 });
+    // The first step's name is one word, longer than a row is wide.
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    lesson.blocks[0].title = 'Partitioningaroundthelastitemasthepivot';
+    await bridge.sendToolResult(withLesson('quicksort', lesson));
+    await opened(frame);
+    await press(frame);
+    await press(frame);
+    const where = await frame.evaluate(() => {
+      const row = document.querySelectorAll('#map-list .map-row')[1];
+      const box = (e) => e.getBoundingClientRect();
+      const lines = (e) => {
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        return [...words.getClientRects()];
+      };
+      const icon = box(row.querySelector('.mk svg'));
+      const list = document.getElementById('step-map');
+      return {
+        mark: row.querySelector('.mk').className,
+        nameLines: lines(row.querySelector('.t')).length,
+        nameEnds: Math.max(...lines(row.querySelector('.t')).map((l) => l.right)),
+        markStarts: icon.left,
+        markEnds: icon.right,
+        summaryEnds: box(row.querySelector('.s')).right,
+        sideways: list.scrollWidth - list.clientWidth,
+      };
+    });
+    assert.equal(where.mark, 'mk ok', 'the step is read, so its row has a mark');
+    assert.ok(where.nameLines >= 2, 'the name breaks onto a second line');
+    assert.ok(where.nameEnds <= where.markStarts - 4, `the name stops short of the mark: ${JSON.stringify(where)}`);
+    assert.ok(where.summaryEnds >= where.markEnds - 1, `the summary’s line runs to the row’s end, under the mark’s column: ${JSON.stringify(where)}`);
+    assert.ok(where.sideways <= 0, 'and the list is no wider for it');
+    assert.ok((await outline(frame)).rows.every((r) => r.clear), 'no mark has words run into it');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -966,19 +966,20 @@ progress { width: 100%; margin-top: 8px; }
 .map-row .s code, .map-row .o code { font-size: 12px; padding: 0 4px; }
 /* The outline's rows (.map-list where lesson.js sets data-outline; a phone's list and the opening card's keep the row
  * above). A row starts with its number in a ring, coloured as in the strip, so the numbers stay where they are when
- * the outline opens, and its mark is at its end. A step not tried yet has no mark, and the one you are on is the row
- * picked out. Under its name and its summary a row says "you are here", where Continue goes, and how its step went
- * (.how), all of it, where there is a result to tell (.went, from lesson.js). For any other step the mark says it, and
- * the words are in the row's name for a screen reader and under the pointer. The rows go by the list's own width. */
+ * the outline opens, and its mark is at its end, level with the name, which stops short of it; the lines under the
+ * name run to the row's end. A step not tried yet has no mark, and the one you are on is the row picked out. Under its
+ * name and its summary a row says "you are here", where Continue goes, and how its step went (.how), all of it, where
+ * there is a result to tell (.went, from lesson.js). For any other step the mark says it, and the words are in the
+ * row's name for a screen reader and under the pointer. The rows go by the list's own width. */
 .nb[data-outline] .map-list { container-type: inline-size; }
 .nb[data-outline] .map-list .map-row { --row: 30px; display: grid; grid-template-columns: 30px minmax(0, 1fr) 16px; column-gap: 8px; padding: 7px 6px 7px 5px; }
 .nb[data-outline] .map-list .map-row[aria-current="step"] { box-shadow: inset 3px 0 0 var(--accent); }
 .nb[data-outline] .map-list .map-row:focus-visible { outline-offset: -3px; } /* inside the row: the list that scrolls the rows would cut a ring round it */
 .nb[data-outline] .map-list .n { grid-area: 1 / 1; min-width: 0; justify-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--surface); font: 600 calc(14px * var(--k) * var(--kf))/1 var(--font-ui); }
 .nb[data-outline] .map-list .n .ic { width: 14px; height: 14px; color: inherit; }
-.nb[data-outline] .map-list .what { grid-area: 1 / 2; padding-top: calc((30px - 15px * var(--k) * var(--kf) * 1.35) / 2); }
+.nb[data-outline] .map-list .what { grid-area: 1 / 2 / auto / -1; padding-top: calc((30px - 15px * var(--k) * var(--kf) * 1.35) / 2); }
 .nb[data-outline] .map-list .name { display: contents; }
-.nb[data-outline] .map-list .t { grid-row: 1; font-size: calc(15px * var(--k) * var(--kf)); }
+.nb[data-outline] .map-list .t { grid-row: 1; padding-right: 24px; font-size: calc(15px * var(--k) * var(--kf)); }
 .nb[data-outline] .map-list .s { grid-row: 2; }
 .nb[data-outline] .map-list .o { grid-row: 3; display: none; max-width: none; margin: 0; text-align: left; line-height: 1.4; }
 .nb[data-outline] .map-list :is([aria-current="step"], .upnext, .went) .o { display: block; }
@@ -988,6 +989,7 @@ progress { width: 100%; margin-top: 8px; }
 /* A narrow outline leaves out what each step is for, and the mark sits on the foot of the number's ring. */
 @container (max-width: 274px) {
   .nb[data-outline] .map-list .map-row { grid-template-columns: 30px minmax(0, 1fr); }
+  .nb[data-outline] .map-list .t { padding-right: 0; }
   .nb[data-outline] .map-list .s { display: none; }
   .nb[data-outline] .map-list .mk { grid-area: 1 / 1; place-self: start end; z-index: 1; width: 15px; height: 15px; margin: 19px -5px 0 0; border-radius: 50%; background: var(--surface); }
   .nb[data-outline] .map-list .mk .ic { width: 11px; height: 11px; stroke-width: 2.8; }
