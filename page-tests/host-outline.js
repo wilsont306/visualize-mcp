@@ -1009,16 +1009,22 @@ test('at 600px and wider full screen and settings sit beside the title, and Alt+
     await frame.locator('#settings-btn').click();
     assert.ok(await frame.locator('#settings').isHidden());
 
-    // No arrows to press: the keyboard goes back and on, from the card and from the outline.
+    // No arrows to press: Alt+← and → go back and on from the card. In the outline the arrows are its own: they move
+    // between the steps, and Enter opens one, while Alt+→ there does nothing.
     assert.equal(await at(frame), 'step-idea');
     await now(frame).locator('h2').focus();
     await tab.keyboard.press('Alt+ArrowRight');
     assert.equal(await at(frame), 'step-run');
-    await frame.locator('.chip').nth(2).focus();
     await tab.keyboard.press('Alt+ArrowRight');
     assert.equal(await at(frame), 'step-check');
     await tab.keyboard.press('Alt+ArrowLeft');
     assert.equal(await at(frame), 'step-run');
+    await frame.locator('.chip').nth(2).focus();
+    await tab.keyboard.press('Alt+ArrowRight');
+    assert.equal(await at(frame), 'step-run', 'Alt+→ in the outline acts there only');
+    await tab.keyboard.press('ArrowDown');
+    await tab.keyboard.press('Enter');
+    assert.equal(await at(frame), 'step-check', 'the outline’s own arrow, then Enter');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
