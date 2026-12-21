@@ -154,9 +154,8 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
-    const before = seen.sizes.at(-1);
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
-    await grown(tab, seen, before);
+    await settled(tab, frame, seen);
     await shoot(tab, frame, 'ask');
     const missed = await tap(frame, seen, 'Why is my answer wrong?');
     assert.equal(missed, `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. Why is my answer wrong? A hint first, please.`);
@@ -535,10 +534,17 @@ test('a tap outside closes the list and still does what it was for; so does leav
   }
 });
 
-// Waits until the frame is as tall as the page asks (up to the chat's cap), once something has made the page taller
-// than it was when it asked for `from`.
-async function grown(tab, seen, from, cap = Infinity) {
-  await until(() => seen.sizes.at(-1), (asked) => asked > from, 'the page to ask for more room');
+// The page as shown: the bottom of its last visible part, plus the column's padding below it.
+const content = (frame) =>
+  frame.evaluate(() => {
+    const nb = document.getElementById('nb');
+    const bottom = Math.max(...[...nb.children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom));
+    return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
+  });
+// Waits until the page has asked the host for the height of what it shows now, and the frame has followed, up to the
+// chat's cap.
+async function settled(tab, frame, seen, cap = Infinity) {
+  await until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 4, 'the page to ask for its height');
   await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === Math.min(cap, seen.sizes.at(-1)), 'the frame to follow');
 }
 
@@ -606,9 +612,8 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       setContext({ containerDimensions: { maxHeight: 600 } });
       await until(() => seen.sizes.at(-1), (asked) => asked <= 600, 'the page to ask for the step’s height again');
       if (theme === 'light') {
-        const before = seen.sizes.at(-1);
         await ask(frame);
-        await grown(tab, seen, before, 600);
+        await settled(tab, frame, seen, 600);
         await shoot(tab, frame, 'ask-light');
         await frame.locator('body').press('Escape');
       }
@@ -655,9 +660,8 @@ test('on a phone the list is one question to a row, each tall enough to tap, ins
     await now(frame).locator('.btn-sure[data-sure="think"]').click();
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
 
-    const before = seen.sizes.at(-1);
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
-    await grown(tab, seen, before);
+    await settled(tab, frame, seen);
     const p = await placed(frame);
     assert.equal(p.view.width, 390);
     assertFits(p, '390px');
