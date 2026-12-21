@@ -685,6 +685,59 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
+test("on a card with no fill, the Next line has none either, a table is filled whole, and a line's card has an outline", { timeout: 60000 }, async () => {
+  const SURFACE = 'rgb(48, 48, 46)'; // Claude's dark primary background, which fills what stands out from the chat
+  const css = (frame, selector, ...props) =>
+    frame.evaluate(([sel, names]) => names.map((name) => getComputedStyle(document.querySelector(sel))[name]), [`.step[data-state="now"] ${selector}`, props]);
+  const sort = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  try {
+    await paintChat(sort.tab, 'dark');
+    await teach(sort, { lesson: {} });
+    await press(sort.frame);
+    assert.deepEqual(await sort.frame.evaluate(() => [getComputedStyle(document.getElementById('next-text')).backgroundColor, document.getElementById('next').offsetParent !== null]), ['rgba(0, 0, 0, 0)', true], 'the Next line');
+    await goTo(sort.frame, 'vs');
+    assert.deepEqual(await css(sort.frame, '.table-scroll', 'backgroundColor'), [SURFACE], 'the table');
+    assert.deepEqual(await css(sort.frame, '.compare tbody th', 'backgroundColor', 'position'), [SURFACE, 'sticky'], "the table's first column, which stays put");
+    assert.deepEqual(sort.seen.errors, []);
+  } finally {
+    await sort.tab.close();
+  }
+  const python = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  try {
+    await paintChat(python.tab, 'dark');
+    await python.tab.route(/cdn\.jsdelivr\.net/, () => {});
+    await teach(python, { example: 'python-basics', photo: null, lesson: {} });
+    await press(python.frame);
+    await goTo(python.frame, 'predict-list');
+    await now(python.frame).locator('.code-gutter .ln.noted').first().click();
+    assert.deepEqual(await css(python.frame, '.line-card', 'borderTopWidth', 'borderTopStyle'), ['1px', 'solid'], "a line's card");
+    assert.deepEqual(python.seen.errors, []);
+  } finally {
+    await python.tab.close();
+  }
+});
+
+test("on a phone, on a card with no fill, the steps' 3D model keeps its own fill, as a panel", { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, { ...FULL, ...claude('dark'), platform: 'mobile', deviceCapabilities: { touch: true, hover: false } }, { width: 390, touch: true });
+  const { tab, frame, seen } = host;
+  try {
+    await paintChat(tab, 'dark');
+    await teach(host, { example: 'balisong-y2k', photo: null, lesson: {} });
+    await press(frame);
+    await goTo(frame, 'how');
+    const panel = await now(frame).locator('.steps-rig').evaluate((rig) => {
+      const s = getComputedStyle(rig);
+      return { stays: s.position, fill: s.backgroundImage, edges: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], corner: s.borderTopLeftRadius, card: getComputedStyle(rig.closest('.cell')).backgroundColor };
+    });
+    // It stays in view over the list as the page scrolls, so the list must not show through it: the chat's surface
+    // colour fills it (as the first layer of its background).
+    assert.deepEqual(panel, { stays: 'sticky', fill: 'linear-gradient(rgb(48, 48, 46), rgb(48, 48, 46)), none', edges: ['1px', '1px', '1px', '1px'], corner: '12px', card: 'rgba(0, 0, 0, 0)' });
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 // Look F, the one the owner picked: the main button in the product's green, cards with no fill and a clearer border,
 // Ask in the secondary text colour. From a host that sends light-dark() values, as Claude does, and from one that
 // sends the plain value for its mode.
