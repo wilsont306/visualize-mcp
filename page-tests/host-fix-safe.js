@@ -138,6 +138,32 @@ test('hidden text in the topic, the goal and a block’s own question reaches no
   }
 });
 
+test('Arabic letters shown alone in their joined forms keep their joiners, on the page and in a message', { timeout: 120000 }, async () => {
+  const quick = await load('quicksort');
+  const lesson = copy(quick.lesson);
+  // The forms a letter takes in a word, shown alone: a joiner after it (first), on both sides (middle), before it (last).
+  const FORMS = 'The letter ب in its four forms: alone ب, first ب\u200D, middle \u200Dب\u200D, last \u200Dب. And ع: alone ع, first ع\u200D, middle \u200Dع\u200D, last \u200Dع.';
+  const TITLE = 'First, middle, last: ع\u200D \u200Dع\u200D \u200Dع';
+  lesson.blocks[0].text = FORMS;
+  lesson.blocks[0].title = TITLE;
+  const taught = await teachVia('quicksort', lesson);
+  assert.doesNotMatch(taught.result.content[0].text, /can’t see/, 'nothing was taken out');
+  const { tab, frame, bridge, seen } = await openHost(BOTH, inline('light'), { width: 760 });
+  try {
+    await show(bridge, taught);
+    await opened(frame);
+    await press(frame);
+    assert.equal(await now(frame).locator('.body p').first().textContent(), FORMS);
+    assert.equal(await frame.locator(`#${lesson.blocks[0].id}-title`).textContent(), TITLE);
+    await ask(frame);
+    const sent = await tap(frame, seen, 0);
+    assert.ok(sent.startsWith(`I’m on step 1 of ${lesson.blocks.length}, “${TITLE}”, in the lesson “${lesson.topic}”.`), sent);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('lesson text stays inside the quotes and code fences a message puts round it', { timeout: 120000 }, async () => {
   const quick = await load('quicksort');
   const lesson = copy(quick.lesson);

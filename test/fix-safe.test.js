@@ -45,6 +45,12 @@ const WHOLE = {
   'a pirate flag': '\u{1F3F4}\u200D\u2620\uFE0F',
   'Persian with a non-joiner': 'می\u200Cخواهم کتاب\u200Cها را بخوانم',
   'Arabic with its vowel marks': 'السَّلَامُ عَلَيْكُمْ',
+  // An Arabic letter shown alone in its first, middle or last form: a joiner after it, on both sides, or before it.
+  'an Arabic letter’s first form': '\u0628\u200D',
+  'an Arabic letter’s middle form': '\u200D\u0628\u200D',
+  'an Arabic letter’s last form': '\u200D\u0628',
+  'two Arabic letters’ four forms, in a sentence': 'The letter ب in its four forms: alone ب, first ب\u200D, middle \u200Dب\u200D, last \u200Dب. And ع: alone ع, first ع\u200D, middle \u200Dع\u200D, last \u200Dع.',
+  'Syriac and Mongolian letters’ last forms': '\u200D\u0710 \u200D\u182E',
   'Arabic, the end of a verse': '\u06DD\u0661\u0662',
   'Hebrew with its points': 'שָׁלוֹם עוֹלָם',
   'Hindi with a joiner and a non-joiner': '\u0915\u094D\u200D\u0937 \u0915\u094D\u200C\u0937 नमस्ते',
@@ -76,6 +82,10 @@ const GOES = [
   ['invisible times and function application', 'x\u2062y\u2061z', 'xyz'],
   ['a joiner between English letters', 'pi\u200Dvot an\u200Cd', 'pivot and'],
   ['all but one of a run of joiners between emoji', '\u{1F44D}\u200D\u200D\u200D\u{1F44D}', '\u{1F44D}\u200D\u{1F44D}'],
+  ['all but one of a run of joiners after an Arabic letter', '\u0628\u200D\u200C\u200D \u0628', '\u0628\u200D \u0628'],
+  ['all but one of a run of joiners before an Arabic letter', ' \u200D\u200C\u200D\u0628', ' \u200D\u0628'],
+  ['all but one of a run of joiners between Arabic letters', '\u0628\u200D\u200B\u200C\u200D\u0628', '\u0628\u200D\u0628'],
+  ['a joiner before a selector that goes too', '\u200D\u180Bx', 'x'],
   ['a non-joiner between emoji', '\u{1F44D}\u200C\u{1F44D}', '\u{1F44D}\u{1F44D}'],
   ['a joiner after an emoji with no emoji after it', '\u{1F44D}\u200Da', '\u{1F44D}a'],
   ['a selector after a letter', 'a\uFE0Fb\uFE0E', 'ab'],
@@ -91,7 +101,8 @@ for (const [what, given, kept] of GOES) {
 
 test('cleaning makes every line break a \\n, and cleaning twice changes nothing more', () => {
   assert.equal(cleanText('a\r\nb\rc\u2028d\u2029e\u000Bf\u000Cg\u0085h'), 'a\nb\nc\nd\ne\nf\ng\nh');
-  for (const s of [...Object.values(WHOLE), ...GOES.map(([, given]) => given), 'x\uFE0F\u200D👍', '🏳\u200B\uFE0F\u200D🌈']) assert.equal(cleanText(cleanText(s)), cleanText(s), points(s));
+  const odd = ['x\uFE0F\u200D👍', '🏳\u200B\uFE0F\u200D🌈', '\u200D\u180B\u182E', '\u182E\u180B\u200D\u182E', '\u200D\u200B\u0628', '\u0628\u200B\u200D\u0628', '👍\u200D\u0628\u200D👍'];
+  for (const s of [...Object.values(WHOLE), ...GOES.map(([, given]) => given), ...odd]) assert.equal(cleanText(cleanText(s)), cleanText(s), points(s));
 });
 
 // ---- Where lesson text is read: on the page and on the server ---------------------------------------------------
@@ -185,6 +196,26 @@ test('the server still takes every example, says nothing about cleaning them, an
       assert.doesNotMatch(r.text, /can’t see/);
       assert.deepEqual(r.data.lesson, ex.lesson);
     }
+  } finally {
+    await client.close();
+  }
+});
+
+test('real writing comes through the server and the page as it is, with nothing said about cleaning it', async () => {
+  const l = copy(QUICK.lesson);
+  l.blocks[0].text = WHOLE['two Arabic letters’ four forms, in a sentence'];
+  l.blocks[0].title = `${WHOLE['an Arabic letter’s first form']} ${WHOLE['an Arabic letter’s middle form']} ${WHOLE['an Arabic letter’s last form']}`;
+  l.blocks[0].ask = [`${WHOLE['Persian with a non-joiner']}؟`];
+  const quiz = l.blocks.find((b) => b.type === 'quiz');
+  quiz.questions[0].q = `${WHOLE['Hindi with a joiner and a non-joiner']}: ${quiz.questions[0].q}`;
+  quiz.questions[0].options[1] = `${WHOLE['a family (joiners between emoji)']} ${WHOLE['Scotland, England and Wales (tag letters)']} ${WHOLE['Syriac and Mongolian letters’ last forms']}`;
+  assert.deepEqual(readLesson(l, { brief: QUICK.research }).lesson, l, 'the page reads it as it is');
+  const { client, call, idOf } = await server();
+  try {
+    const r = await call('teach', { research: idOf(QUICK), lesson: l });
+    assert.equal(r.refused, false, r.text);
+    assert.doesNotMatch(r.text, /can’t see/);
+    assert.deepEqual(r.data.lesson, l, 'the server sends it as it is');
   } finally {
     await client.close();
   }

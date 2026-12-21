@@ -137,13 +137,16 @@ const isPicture = is(/\p{Extended_Pictographic}/u);
 const isEmoji = is(/\p{Emoji}/u);
 const isModifier = is(/\p{Emoji_Modifier}/u);
 const isMongolian = (c) => /\p{L}/u.test(c) && /\p{scx=Mong}/u.test(c);
+const isJoiner = (c) => c === '\u200C' || c === '\u200D';
+const isJoined = (c) => isLetter(c) && JOINED.test(c);
 
 // Whether an unseen character c stays: last is the character kept before it, next the one after it.
 function keeps(c, last, next) {
   if (c === '\n' || c === '\t' || PRINTED.test(c)) return true;
-  if (c === '\u200C' || c === '\u200D') {
-    // A joiner after a letter or mark of a script that joins or stacks letters (Persian میخواهم, Hindi क्ष)...
-    if (isLetter(last) && JOINED.test(last)) return true;
+  if (isJoiner(c)) {
+    // One joiner beside a letter or mark of a script that joins or stacks letters: after it (Persian میخواهم, Hindi
+    // क्ष), or before one the page shows (an Arabic letter's middle or last form shown alone, ‍ب‍ or ‍ب)...
+    if (isJoined(last) || (!isJoiner(last) && isJoined(next) && !UNSEEN.test(next))) return true;
     // ...or a zero-width joiner that links two emoji into one (👨‍👩‍👧), after the first one's selector or skin tone.
     return c === '\u200D' && (isPicture(last) || isModifier(last) || last === '\uFE0F') && isPicture(next);
   }
