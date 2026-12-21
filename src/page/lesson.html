@@ -226,6 +226,18 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .seg:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* About this view, folded at the foot of the settings: what the host told the page, a row a fact, and a button that
+ * copies it. A long value (the page's address) breaks to fit. */
+.about { border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--ink-2); }
+.about > summary { cursor: pointer; width: fit-content; padding: 10px 0 4px; font: 600 var(--t-sm)/1.3 var(--font-ui); }
+.about-list { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; }
+.about-list > div { display: contents; }
+.about-list dt { font-weight: 600; }
+.about-list dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.about-acts { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; max-width: none; }
+.about-acts .btn { min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
+.about-acts .small-note { margin: 0; }
+#about-text { margin-top: 8px; min-height: 0; font: var(--t-xs)/1.5 var(--font-mono); color: var(--ink-2); }
 /* A step taller than the chat lets the view be: one line at its top, with a button to full screen (lesson.js, fit). */
 .room { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 6px 6px 6px 12px; border-left: 3px solid var(--accent);
   border-radius: 0 8px 8px 0; background: var(--sunk); font-size: var(--t-sm); line-height: 1.35; color: var(--ink-2); }
@@ -424,7 +436,7 @@ button { font: inherit; color: var(--ink); }
 .btn.quiet { border-color: transparent; color: var(--ink-2); padding: 0 12px; }
 /* The primary's label wraps where the card is narrower than it ("Answer the 10 you left" at 320px). */
 .btn-go { margin-left: auto; min-width: 140px; background: var(--accent) !important; color: var(--accent-ink) !important; border-color: transparent !important;
-  border-radius: 10px 8px 11px 9px / 9px 11px 8px 10px !important; box-shadow: var(--go-shadow); white-space: normal; line-height: 1.2; padding-block: 8px; }
+  border-radius: 10px 8px 11px 9px / 9px 11px 8px 10px !important; box-shadow: var(--go-shadow); white-space: normal; line-height: 1.2; padding-block: 6px; }
 .btn-go:hover { filter: brightness(1.08); }
 .btn-go[aria-disabled="true"] { background: var(--sunk) !important; color: var(--ink-3) !important; border: 1.5px dashed var(--line-strong) !important; box-shadow: none; cursor: not-allowed; filter: none; }
 .btn-go[aria-busy="true"] { cursor: progress; }
@@ -659,7 +671,7 @@ figure { margin: 0; }
 .py-down-h { font-weight: 600; }
 .py-down-acts { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -12px; }
 /* In a narrow card a long label wraps inside its button. */
-.py-down-acts .btn { white-space: normal; text-align: left; line-height: 1.25; padding-block: 8px; }
+.py-down-acts .btn { white-space: normal; text-align: left; line-height: 1.25; padding-block: 6px; }
 .py-down .small-note:empty { display: none; }
 .py-down details { font-size: var(--t-sm); color: var(--ink-2); }
 .py-down summary { cursor: pointer; width: fit-content; padding: 4px 0; }
@@ -1165,6 +1177,14 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="font" value="wide">Wide</label>
       <label class="seg"><input type="radio" name="font" value="book">Book</label>
     </fieldset>
+    <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
+    <details class="about" id="about">
+      <summary>About this view</summary>
+      <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
+      <dl class="about-list" id="about-list"></dl>
+      <p class="about-acts"><button class="btn" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
+      <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
+    </details>
   </div>
   <div class="room" id="room" hidden><span>This step needs more room.</span><button class="btn" id="room-btn" type="button">Open full screen</button></div>
   <!-- The Steps list, in place of the open card (a card itself, so it takes each style's look). -->

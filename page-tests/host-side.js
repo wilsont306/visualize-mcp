@@ -10,11 +10,11 @@
 // what the host told the page, to copy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at } from './harness.js';
+import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
 
 useHost();
 
-const CAPS = { openLinks: {}, serverTools: {}, message: { text: {} }, updateModelContext: { text: {} } };
+const CAPS = { openLinks: {}, serverTools: {}, message: { text: {} }, updateModelContext: { text: {} }, sandbox: { permissions: { camera: {} } }, logging: {} };
 const BOTH = ['inline', 'fullscreen'];
 // Claude's colours as it passes them (its design guidelines' colour tokens), each as light-dark(light, dark).
 const TOKENS = {
@@ -33,7 +33,7 @@ const claude = (theme) => ({ theme, styles: { variables: Object.fromEntries(Obje
 // The host's context for a view in Claude's side panel (or full screen: Claude reports both as fullscreen), this
 // wide; and for a view in the conversation, under the chat's cap.
 const HEIGHT = 1000; // the stand-in host shows a fullscreen view as tall as its tab
-const beside = (width, theme = 'dark') => ({ ...claude(theme), displayMode: 'fullscreen', availableDisplayModes: BOTH, containerDimensions: { width, height: HEIGHT }, platform: 'web', deviceCapabilities: { touch: false, hover: true } });
+const beside = (width, theme = 'dark', height = HEIGHT) => ({ ...claude(theme), displayMode: 'fullscreen', availableDisplayModes: BOTH, containerDimensions: { width, height }, platform: 'web', deviceCapabilities: { touch: false, hover: true } });
 const inChat = (width, theme = 'dark') => ({ ...claude(theme), displayMode: 'inline', availableDisplayModes: BOTH, containerDimensions: { width, maxHeight: 600 }, platform: 'web', deviceCapabilities: { touch: false, hover: true } });
 
 // The Python lesson too: the harness teaches the other two examples.
@@ -266,8 +266,8 @@ async function shownWhole(lesson, context, width) {
   }
 }
 
-// The side panel opens at about half the chat's width and can be dragged down to about 320px.
-for (const width of [760, 620, 480, 390, 320]) {
+// The side panel opens at about half the chat's width and can be dragged down to about 320px; full screen is wider.
+for (const width of [1200, 760, 620, 480, 390, 320]) {
   test(`beside the chat at ${width}px, every step of each example lesson shows whole in three styles: nothing past the frame, cut off or overlapping`, { timeout: 300000 }, async () => {
     for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width), [], `${lesson} at ${width}px`);
   });
@@ -342,9 +342,23 @@ const content = (frame) =>
   });
 const frameHeight = (tab) => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height));
 const frameWidth = (tab, px) => tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
+// A picture of the page beside the chat, saved when SHOTS names a folder. A panel scrolls a page taller than it; for
+// the picture the panel is as tall as the page, so the whole step shows.
+async function shootBeside({ tab, frame, setContext }, name, width) {
+  if (!SHOTS) return;
+  const panel = async (height) => {
+    await tab.setViewportSize({ width: 800, height });
+    setContext({ containerDimensions: { width, height } });
+    await until(() => frame.evaluate(() => innerHeight), (h) => h === height, `a panel ${height}px tall`);
+  };
+  await panel(Math.max(HEIGHT, await content(frame)));
+  await shoot(tab, frame, name);
+  await panel(HEIGHT);
+}
 
 test("a lesson that opens in the chat and is then shown beside it keeps its place and its answers; in the chat it wears Claude's look in a frame as tall as the step, and only there says a step needs more room", { timeout: 120000 }, async () => {
-  const { tab, frame, seen, setContext } = await openLesson('quicksort', inChat(760), { width: 760 });
+  const host = await openLesson('quicksort', inChat(760), { width: 760 });
+  const { tab, frame, seen, setContext } = host;
   try {
     const cap = inChat(760).containerDimensions.maxHeight;
     const quiz = results.quicksort.args.lesson.blocks.find((b) => b.type === 'quiz');
@@ -374,16 +388,20 @@ test("a lesson that opens in the chat and is then shown beside it keeps its plac
     assert.equal(await frame.evaluate(() => innerWidth), 620);
     assert.deepEqual(await problems(frame), []);
     assert.ok(await frame.evaluate(() => document.getElementById('nb').getBoundingClientRect().height >= innerHeight), 'the page fills the panel');
+    await shootBeside(host, 'side', 620);
+    // Dragged to its narrowest, the page follows: the phone's thin step bar, and the same step.
+    await frameWidth(tab, 320);
+    setContext(beside(320));
+    await until(() => frame.evaluate(() => innerWidth), (w) => w === 320, 'the narrowest panel');
+    assert.equal(await at(frame), `step-${quiz.id}`);
+    assert.deepEqual(await problems(frame), []);
+    assert.ok(await frame.locator('#segs').isVisible() && (await frame.locator('#chips').isHidden()), 'the thin bar of segments, by width');
+    await shootBeside(host, 'side-narrow', 320);
     // The run again, beside the chat: no line, whatever its height.
     await frame.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true })));
     await until(() => at(frame), (id) => id === 'step-run', 'the run');
     assert.ok(await frame.locator('#room').isHidden(), 'no "needs more room" line beside the chat');
-    // Dragged to its narrowest, the page follows.
-    await frameWidth(tab, 320);
-    setContext(beside(320));
-    await until(() => frame.evaluate(() => innerWidth), (w) => w === 320, 'the narrowest panel');
     assert.deepEqual(await problems(frame), []);
-    assert.ok(await frame.locator('#room').isHidden());
 
     // The page's own button goes back to the chat, on a click: Claude's look again, and the line on the run.
     const back = frame.locator('#full-btn');
@@ -486,6 +504,14 @@ test('the 3D move stays in its picture in a narrow panel, and the picture is dra
       assert.equal(await onEdges(narrow.tab, canvas), 0, `pose ${pose + 1} is clear of the picture's edges`);
       if (pose < rig.keyframes.length - 1) await now(narrow.frame).getByRole('button', { name: 'Next pose' }).click();
     }
+    // The how-to steps follow the width too, as on a phone: the model above the list, staying in view while it scrolls.
+    await walkTo(narrow.frame, results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps').id);
+    const how = await now(narrow.frame).evaluate((card) => {
+      const model = card.querySelector('.steps-rig').getBoundingClientRect();
+      const list = card.querySelector('.steps-walk').getBoundingClientRect();
+      return { sticks: getComputedStyle(card.querySelector('.steps-rig')).position, above: model.bottom <= list.top + 1, sameColumn: Math.abs(model.left - list.left) <= 1 };
+    });
+    assert.deepEqual(how, { sticks: 'sticky', above: true, sameColumn: true });
   } finally {
     await narrow.tab.close();
   }
@@ -501,6 +527,144 @@ test('the 3D move stays in its picture in a narrow panel, and the picture is dra
     const moved = await until(() => picture(frame), (p) => p.shown[1] > inline.shown[1], 'the taller stage');
     assert.equal(moved.shown[0], inline.shown[0], 'the same width');
     await until(() => picture(frame), (p) => p.drawn.join() === p.shown.join(), 'the model drawn again at its new shape');
+  } finally {
+    await tab.close();
+  }
+});
+
+// "About this view", open at the foot of the settings: its rows as { name: value }.
+async function about(frame) {
+  if (await frame.locator('#settings').isHidden()) await frame.locator('#settings-btn').click();
+  const fold = frame.locator('#about');
+  if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
+  await until(() => fold.locator('dt').count(), (n) => n > 0, 'the rows of About this view');
+  return Object.fromEntries(await fold.locator('#about-list > div').evaluateAll((rows) => rows.map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent])));
+}
+
+test('About this view, at the foot of the settings, lists what the host told the page and follows it as it changes; Copy gives it as text; nothing of the student is in it', { timeout: 120000 }, async () => {
+  const { tools } = await client.listTools();
+  const teach = tools.find((t) => t.name === 'teach');
+  const told = { ...inChat(760), safeAreaInsets: { top: 0, right: 0, bottom: 12, left: 0 }, userAgent: 'stand-in chat', locale: 'en-NZ', timeZone: 'Pacific/Auckland', toolInfo: { id: 7, tool: teach } };
+  const host = await openLesson('quicksort', told, { width: 760 });
+  const { tab, frame, bridge, seen, setContext } = host;
+  try {
+    await press(frame);
+    const rows = await about(frame);
+    assert.deepEqual(rows, {
+      Page: `learn lesson page ${bridge.getAppVersion().version}`,
+      Address: teach._meta.ui.resourceUri,
+      'Opened by': 'teach',
+      'Page can show': 'inline, fullscreen',
+      Host: 'host test 0.0.0 (stand-in chat)',
+      Platform: 'web · touch no · hover yes',
+      'Display mode': 'inline',
+      'Modes on offer': 'inline, fullscreen',
+      Container: 'width 760 · max height 600',
+      Window: `760 × ${await frame.evaluate(() => innerHeight)}`,
+      'Safe area': 'top 0 · right 0 · bottom 12 · left 0',
+      Theme: 'dark',
+      'Style variables': `${Object.keys(TOKENS).length}, fonts no`,
+      Messages: 'yes: text',
+      'Model context': 'yes: text',
+      'Server tools': 'yes',
+      Sampling: 'no',
+      'Open links': 'yes',
+      Permissions: 'camera',
+      'Also offered': 'logging',
+    });
+    assert.match(rows.Page, /\d+\.\d+\.\d+$/);
+    assert.deepEqual(await problems(frame), [], 'the open fold fits the frame');
+
+    // The host moves the view beside the chat and its window narrows: the rows follow.
+    await frameWidth(tab, 620);
+    setContext({ ...beside(620), safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 8 } });
+    await until(() => about(frame), (r) => r['Display mode'] === 'fullscreen' && r.Window.startsWith('620 '), 'the rows after the move');
+    const moved = await about(frame);
+    assert.equal(moved.Container, `width 620 · height ${HEIGHT}`);
+    assert.equal(moved['Safe area'], 'top 0 · right 0 · bottom 0 · left 8');
+    assert.equal(moved.Window, `620 × ${HEIGHT}`);
+    assert.deepEqual(await problems(frame), []);
+    await shootBeside(host, 'side-report', 620);
+
+    // Copy: this frame may not write to the clipboard, so the text shows in a box, selected, to copy by hand.
+    const text = ['About this view', ...Object.entries(moved).map(([name, value]) => `${name}: ${value}`)].join('\n');
+    const box = frame.locator('#about-text');
+    assert.ok(await box.isHidden(), 'no box before Copy');
+    await frame.locator('#about-copy').click();
+    await until(() => box.isVisible(), Boolean, 'the text to copy');
+    assert.equal(await box.inputValue(), text);
+    assert.deepEqual(await box.evaluate((b) => [document.activeElement === b, b.selectionStart, b.selectionEnd === b.value.length]), [true, 0, true], 'selected, ready to copy');
+    assert.match(await frame.locator('#about-note').textContent(), /Copy it from the box/);
+    assert.deepEqual(await problems(frame), []);
+    // Where the frame may, Copy puts the same text on the clipboard, and the box goes.
+    await frame.evaluate(() => {
+      const yes = { allowsFeature: (f) => f === 'clipboard-write' };
+      Object.defineProperty(document, 'permissionsPolicy', { value: yes });
+      Object.defineProperty(document, 'featurePolicy', { value: yes });
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => void (window.copied = t) } });
+    });
+    await frame.locator('#about-copy').click();
+    await until(() => frame.evaluate(() => window.copied ?? null), (t) => t !== null, 'the clipboard');
+    assert.equal(await frame.evaluate(() => window.copied), text);
+    await until(() => frame.locator('#about-note').textContent(), (t) => t === 'Copied.', 'the note');
+    assert.ok(await box.isHidden());
+
+    // Nothing of the student: not the lesson, the research, their language or their time zone.
+    const { args } = results.quicksort;
+    for (const mine of [args.lesson.topic, args.research, 'en-NZ', 'Auckland', 'Quicksort']) assert.ok(!text.includes(mine), `"${mine}" is not in it`);
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+
+  // A host that tells less, in the narrowest frame: each row says so, and the fold still fits.
+  const bare = await openHost({}, { displayMode: 'inline' }, { width: 320 });
+  try {
+    await bare.bridge.sendToolResult(results.quicksort.result);
+    await opened(bare.frame);
+    await press(bare.frame);
+    const rows = await about(bare.frame);
+    assert.equal(rows.Address, 'not given');
+    assert.equal(rows['Opened by'], 'not given');
+    assert.equal(rows.Container, 'not given');
+    assert.equal(rows['Safe area'], 'not given');
+    assert.equal(rows.Theme, 'not given');
+    assert.equal(rows.Platform, 'not given');
+    assert.equal(rows['Modes on offer'], 'not given');
+    assert.equal(rows['Style variables'], '0, fonts no');
+    assert.deepEqual([rows.Messages, rows['Model context'], rows['Server tools'], rows.Sampling, rows['Open links']], ['no', 'no', 'no', 'no', 'no']);
+    assert.deepEqual([rows.Permissions, rows['Also offered']], ['not given', 'nothing else']);
+    assert.deepEqual(await problems(bare.frame), [], 'the fold fits 320px');
+    assert.deepEqual(bare.seen.errors, []);
+  } finally {
+    await bare.tab.close();
+  }
+});
+
+test("beside a light chat the lesson takes Claude's light colours in the chosen style, and the settings with About this view read on them", { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await openLesson('quicksort', beside(620, 'light'), { width: 620 });
+  try {
+    const quiz = results.quicksort.args.lesson.blocks.find((b) => b.type === 'quiz');
+    await walkTo(frame, quiz.id);
+    await now(frame).locator('.opt').nth(quiz.questions[0].answer).click();
+    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the answer marked');
+    assert.deepEqual(await frame.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.style, document.documentElement.dataset.hostColors]), ['light', 'playful', 'on']);
+    assert.deepEqual(await problems(frame), []);
+    await shoot(tab, frame, 'side-light');
+    // The report's names and values against the settings panel behind them: 4.5:1 or better.
+    await about(frame);
+    const contrast = await frame.evaluate(() => {
+      const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = (c) => rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, k) => sum + v * [0.2126, 0.7152, 0.0722][k], 0);
+      const back = getComputedStyle(document.getElementById('settings')).backgroundColor;
+      return ['#about-list dt', '#about-list dd', '#about > summary', '#about .small-note'].map((sel) => {
+        const [hi, lo] = [lum(getComputedStyle(document.querySelector(sel)).color), lum(back)].sort((a, b) => b - a);
+        return [sel, +((hi + 0.05) / (lo + 0.05)).toFixed(2)];
+      });
+    });
+    for (const [what, ratio] of contrast) assert.ok(ratio >= 4.5, `${what} reads at ${ratio}:1`);
+    assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
   }

@@ -252,6 +252,7 @@ export function start({ font }) {
     }
     takeDisplay(ctx);
     syncTheme();
+    drawAbout();
   };
   // The display modes this page supports, as the server declares them for its address (learn.js): the lesson page
   // both, the practice page inline only, so it stays in the chat. The host hears the same list when the page connects.
@@ -2242,6 +2243,76 @@ export function start({ font }) {
       syncTheme();
     });
   }
+
+  // ---- About this view --------------------------------------------------------------------------------------------
+  // What the host told the page, to check a host by: who it is, how it shows the page, the room it gives and what it
+  // lets the page do. Folded at the foot of the settings, written when it opens and again whenever the host's context
+  // or the window changes. It names nothing of the student's: not the lesson, their answers, their language or their
+  // time zone.
+  const orNot = (text) => text || 'not given';
+  // The numbers a host gave of these, each with its name: "width 620 · height 900".
+  const measures = (given, names) => orNot(Object.entries(names).filter(([key]) => Number.isFinite(given?.[key])).map(([key, name]) => `${name} ${given[key]}`).join(' · '));
+  const yesNo = (flag) => (flag ? 'yes' : 'no');
+  // Whether the host takes these from the page, and in which forms (text, image).
+  const takes = (cap) => (cap ? ['yes', Object.keys(cap).join(', ')].filter(Boolean).join(': ') : 'no');
+  const TOLD = ['message', 'updateModelContext', 'serverTools', 'sampling', 'openLinks', 'sandbox']; // the capabilities with a row of their own
+  function aboutRows() {
+    const ctx = host?.getHostContext?.() ?? {};
+    const caps = host?.getHostCapabilities?.() ?? {};
+    const app = host?.getHostVersion?.();
+    const tool = ctx.toolInfo?.tool;
+    const device = ctx.deviceCapabilities ?? {};
+    const inputs = ['touch', 'hover'].filter((k) => typeof device[k] === 'boolean').map((k) => `${k} ${yesNo(device[k])}`);
+    return [
+      ['Page', `learn lesson page ${VERSION}`],
+      ['Address', orNot(tool?._meta?.ui?.resourceUri)],
+      ['Opened by', orNot(tool?.name)],
+      ['Page can show', MODES.join(', ')],
+      ['Host', host ? `${orNot([app?.name, app?.version].filter(Boolean).join(' '))}${ctx.userAgent ? ` (${ctx.userAgent})` : ''}` : 'none: the page is open on its own'],
+      ['Platform', orNot([ctx.platform, ...inputs].filter(Boolean).join(' · '))],
+      ['Display mode', orNot(ctx.displayMode)],
+      ['Modes on offer', Array.isArray(ctx.availableDisplayModes) ? ctx.availableDisplayModes.join(', ') || 'none' : 'not given'],
+      ['Container', measures(ctx.containerDimensions, { width: 'width', maxWidth: 'max width', height: 'height', maxHeight: 'max height' })],
+      ['Window', `${innerWidth} × ${innerHeight}`],
+      ['Safe area', measures(ctx.safeAreaInsets, { top: 'top', right: 'right', bottom: 'bottom', left: 'left' })],
+      ['Theme', orNot(ctx.theme)],
+      // Of the variables the protocol names, the ones the host gave a value.
+      ['Style variables', `${Object.values(ctx.styles?.variables ?? {}).filter(Boolean).length}, fonts ${yesNo(ctx.styles?.css?.fonts)}`],
+      ['Messages', takes(caps.message)],
+      ['Model context', takes(caps.updateModelContext)],
+      ['Server tools', yesNo(caps.serverTools)],
+      ['Sampling', yesNo(caps.sampling)],
+      ['Open links', yesNo(caps.openLinks)],
+      // What the host says it let the frame use, of what the page asks for (the camera, to film a try).
+      ['Permissions', caps.sandbox ? Object.keys(caps.sandbox.permissions ?? {}).join(', ') || 'none' : 'not given'],
+      ['Also offered', Object.keys(caps).filter((k) => !TOLD.includes(k)).join(', ') || 'nothing else'],
+    ];
+  }
+  const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name}: ${value}`)].join('\n');
+  function drawAbout() {
+    if (!$('about').open) return;
+    $('about-list').replaceChildren(...aboutRows().map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value))));
+    if (!$('about-text').hidden) $('about-text').value = aboutText();
+  }
+  $('about').addEventListener('toggle', drawAbout);
+  addEventListener('resize', drawAbout);
+  // Copy puts it on the clipboard. Where the page may not write there (the frame's permissions policy refuses it, or
+  // the browser does), the text shows in a box, selected, to copy by hand.
+  const mayCopy = () => {
+    const policy = document.permissionsPolicy ?? document.featurePolicy;
+    return Boolean(navigator.clipboard?.writeText) && !(policy?.allowsFeature && !policy.allowsFeature('clipboard-write'));
+  };
+  $('about-copy').addEventListener('click', async () => {
+    const text = aboutText();
+    const box = $('about-text');
+    const copied = mayCopy() && (await navigator.clipboard.writeText(text).then(() => true, () => false));
+    box.value = text;
+    box.hidden = copied;
+    noteOn($('about-note'), copied ? 'Copied.' : 'Copy it from the box below.');
+    if (copied) return;
+    box.focus();
+    box.select();
+  });
 
   // One step at a time, or every card open at once (nothing to press to move on, nothing folded).
   function setView(stepByStep) {
