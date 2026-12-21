@@ -177,6 +177,7 @@ export function start({ font }) {
   let listing = false; // the list of steps is open in place of the open card (a phone) or over it (no room beside it)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo once the frame has grown (see inView)
+  let landing = null; // the step whose heading is being looked for on the screen (see land)
 
   const say = (text) => {
     $('announce').textContent = '';
@@ -269,9 +270,11 @@ export function start({ font }) {
   const declared = (document.documentElement.dataset.modes ?? '').split(/\s+/).filter((m) => m === 'inline' || m === 'fullscreen');
   const MODES = declared.length ? declared : ['inline', 'fullscreen'];
   // Full screen, where the host offers it and the page supports it: a button in the bar, and in the title row
-  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page. Claude
-  // opens its side panel for the request where it has one, so the button is named for what happens in any host: Expand.
+  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page (insets:
+  // the same, in pixels, for what the page brings into view). Claude opens its side panel for the request where it has
+  // one, so the button is named for what happens in any host: Expand.
   let canFull = false;
+  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
     if (Array.isArray(ctx?.availableDisplayModes)) canFull = MODES.includes('fullscreen') && ctx.availableDisplayModes.includes('fullscreen');
@@ -285,7 +288,12 @@ export function start({ font }) {
       b.title = name;
     }
     const inset = ctx?.safeAreaInsets;
-    if (inset) for (const side of ['top', 'right', 'bottom', 'left']) root.style.setProperty(`--safe-${side}`, `${Math.max(0, Number(inset[side]) || 0)}px`);
+    if (inset) {
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        insets[side] = Math.max(0, Number(inset[side]) || 0);
+        root.style.setProperty(`--safe-${side}`, `${insets[side]}px`);
+      }
+    }
     if (lesson && paced === showsWhole()) setView(!showsWhole());
     fit();
   };
@@ -559,7 +567,8 @@ export function start({ font }) {
   // to it. The step in play lights its parts. When the steps name moments of a rig, the 3D model takes the flat
   // diagram's place (the diagram has a card of its own), with a key that names its parts, and each step plays its moment
   // there, from the step before. On a phone the model stays in view under the step bar while the list and Next scroll,
-  // and each step is brought into view under it. With tries, the walk ends with Try it.
+  // and each step is brought into view under it; where nothing scrolls the frame, it goes with the step in play
+  // instead (seat). With tries, the walk ends with Try it.
   function stepsBlock(b, c) {
     const n = b.items.length;
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
@@ -597,13 +606,14 @@ export function start({ font }) {
       // back again, or on to Next on the first step, where Previous goes. On a phone the page stays where show put it,
       // with the step's words under the model.
       if (prev.isConnected) prev.focus({ preventScroll: true });
-      else c.step.cell.querySelector('[data-primary]')?.focus({ preventScroll: stuck() });
+      else c.step.cell.querySelector('[data-primary]')?.focus({ preventScroll: stuck() || travels() });
     });
     function show(i, { quiet = false } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
       mark(i);
+      seat();
       const s = b.items[i];
       light(s.highlight ?? []);
       if (model && s.rig === rigId && typeof s.t === 'number') {
@@ -620,6 +630,7 @@ export function start({ font }) {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
         if (stuck()) inView(() => reveal(items[i].open));
+        else if (travels()) inView(() => toScreen(acts(), items[i].li));
       }
     }
     // The parts a step is about, lit on the model or the diagram; none lights none.
@@ -639,7 +650,7 @@ export function start({ font }) {
     const stuck = () => Boolean(model) && getComputedStyle(figure).position === 'sticky';
     function reveal(first) {
       const top = figure.getBoundingClientRect().bottom;
-      const foot = innerHeight - 8;
+      const foot = viewHeight() - 8;
       const step = first.getBoundingClientRect();
       const go = c.step.cell.querySelector('[data-primary]')?.getBoundingClientRect() ?? step;
       const least = go.bottom - foot; // down at least this far, to see Next
@@ -647,6 +658,20 @@ export function start({ font }) {
       const by = least <= most ? Math.min(Math.max(0, least), most) : most;
       if (Math.abs(by) >= 1) scrollBy(0, by);
     }
+    // Inline on a phone where the chat grows the frame to the page, nothing scrolls the frame, so the model can't stick:
+    // it goes with the step in play instead, just above it, or above Try it while that is open. Each step then comes
+    // into view on the screen with the model over it. Elsewhere the model is at the top of the card. The frame's width,
+    // its cap or its mode can change while the card is open: then the model goes where it belongs.
+    const travels = () => Boolean(model) && !ROOMY.matches && grows();
+    const acts = () => c.step.cell.querySelector(':scope > .acts');
+    function seat() {
+      if (!model) return;
+      const spot = !travels() ? null : trial && !trial.node.hidden ? trial.node : items[shown].open;
+      if (!spot) {
+        if (figure.parentElement !== body) body.prepend(figure, model.controls);
+      } else if (spot.previousElementSibling !== model.controls) spot.before(figure, model.controls);
+    }
+    const reseat = () => (body.isConnected ? seat() : removeEventListener('resize', reseat));
     // The step in play opens; k = -1 closes them all.
     function mark(k) {
       items.forEach((it, j) => {
@@ -687,6 +712,7 @@ export function start({ font }) {
         mark(-1);
         light([]);
         box.hidden = false;
+        seat();
         field.readOnly = false;
         field.value = '';
         c.clear();
@@ -695,8 +721,12 @@ export function start({ font }) {
         gate();
         // The whole move once more, start to finish, before doing it.
         model?.go(0, model.duration, { animate: !still() });
-        field.focus({ preventScroll: stuck() });
+        // The box comes into view with its Check: under the stuck model on a phone, on the screen where the chat scrolls
+        // the frame (with the model above it, where it goes along), else in the frame.
+        field.focus({ preventScroll: true });
         if (stuck()) inView(() => reveal(box));
+        else if (grows()) inView(() => toScreen(acts(), box, travels() ? figure : null));
+        else inView(() => showPart(box, acts()));
       }
       function check() {
         const worked = Number(field.value.trim());
@@ -712,7 +742,7 @@ export function start({ font }) {
             pick.addEventListener('click', () => {
               tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
               show(i);
-              items[i].open.focus({ preventScroll: stuck() });
+              items[i].open.focus({ preventScroll: stuck() || travels() });
             });
             return pick;
           }));
@@ -749,6 +779,7 @@ export function start({ font }) {
     const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
+    if (model) addEventListener('resize', reseat);
     // Where the model sticks on a phone, and what scrolls into view under it: the step bar's height and the model's.
     if (model) {
       const sizes = new ResizeObserver(() => {
@@ -2100,8 +2131,7 @@ export function start({ font }) {
     showAgain = null; // a scroll still to redo was for the step left
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
-      const r = step.row.getBoundingClientRect();
-      if (r.top < 0 || r.top > innerHeight - 120) step.row.scrollIntoView({ block: 'start' });
+      inView(() => land(step));
       (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
       say($('count').textContent + (step.title ? `, ${step.title}` : ''));
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
@@ -2598,30 +2628,74 @@ export function start({ font }) {
     showAgain = null;
     show();
   });
-  for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, () => (showAgain = null), { capture: true, passive: true });
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) {
+    addEventListener(type, () => {
+      showAgain = null;
+      landing = null;
+    }, { capture: true, passive: true });
+  }
   // How tall the view is once the chat has fitted the frame to the page: inline, where the chat caps the view
   // (containerDimensions.maxHeight), the page's height up to the cap, though the frame may not have grown yet; else the
-  // frame as it is. A scroll worked out for the frame as it will be does not come undone when it grows.
+  // frame as it is. A scroll worked out for the frame as it will be does not come undone when it grows. The host's
+  // bottom inset (Claude's message box over a phone's full screen) is not part of it.
   function viewHeight() {
     const cap = inlineInChat() && host ? host.getHostContext()?.containerDimensions?.maxHeight : 0;
-    return cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight;
+    return (cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight) - insets.bottom;
+  }
+  // What covers the top of the view: the host's top inset, and on a phone the step bar, which sticks under it.
+  function topClear() {
+    const bar = $('bar');
+    if (bar.hidden || getComputedStyle(bar).position !== 'sticky') return insets.top;
+    return parseFloat(getComputedStyle(bar).top) + bar.offsetHeight;
   }
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
-  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
-  // not shown (a row of actions with nothing in it) is left out. The bar is in the way only where it sticks to the top
-  // (a phone).
+  // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just
+  // under it. A part not shown (a row of actions with nothing in it) is left out.
   function showPart(first, last = first) {
     const shown = [last, first].filter((part) => part.getClientRects().length);
     if (!shown.includes(first)) return;
-    const bar = $('bar');
-    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
-    const under = (stuck ? parseFloat(getComputedStyle(bar).top) + bar.offsetHeight : 0) + 8;
+    const under = topClear() + 8;
     const view = viewHeight();
     const top = first.getBoundingClientRect().top;
     const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
     const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
     if (by) scrollBy(0, by);
   }
+  // Inline, where the chat gives no cap, the frame is as tall as the page and only the chat scrolls: nothing scrolls
+  // the frame, and nothing in it sticks.
+  const grows = () => inlineInChat() && !(host?.getHostContext()?.containerDimensions?.maxHeight > 0);
+  // Brings parts into view on the screen where the chat scrolls the frame: only scrollIntoView reaches the chat from
+  // inside the frame. Each comes into view scrolling as little as it can, in turn, so where they don't all fit the last
+  // wins: name the one that matters most last.
+  const toScreen = (...parts) => parts.filter((part) => part?.getClientRects().length).forEach((part) => part.scrollIntoView({ block: 'nearest' }));
+
+  // A step that opens comes into view with its heading at the top, clear of what covers the top of the view (CSS:
+  // .step's scroll margin): in the frame's own view (full screen, or a frame the chat caps), and on the screen. Inline
+  // the chat scrolls the frame, which the frame's own view can't see, so an IntersectionObserver from inside the frame
+  // looks at the screen, and scrollIntoView reaches the chat. A press, a scroll or another step since calls it off.
+  function land(step) {
+    landing = null;
+    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
+    // The line that says the step needs more room is at the step's top: it comes into view with it.
+    const lead = () => ($('room').getClientRects().length ? $('room') : step.row);
+    const y = lead().getBoundingClientRect().top;
+    if (y < topClear() || y > viewHeight() - 120) return lead().scrollIntoView({ block: 'start' });
+    if (!inlineInChat()) return;
+    const mine = (landing = {});
+    whollySeen(step.cell.querySelector('.cell-h')).then((seen) => {
+      if (!seen && landing === mine && steps[at] === step) lead().scrollIntoView({ block: 'start' });
+    });
+  }
+  // Whether all of a part of the page is on the screen: an IntersectionObserver with no root sees past the frame's own
+  // view, through every box the chat scrolls the frame in, to the screen.
+  const whollySeen = (part) =>
+    new Promise((done) => {
+      const watch = new IntersectionObserver(([seen]) => {
+        watch.disconnect();
+        done(seen.intersectionRatio > 0.99);
+      }, { threshold: 1 });
+      watch.observe(part);
+    });
 
   $('fold-line').addEventListener('click', () => {
     const open = !$('nb').classList.contains('unfolded');

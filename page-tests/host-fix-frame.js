@@ -1,0 +1,354 @@
+// npm run test:host (this file: node --test page-tests/host-fix-frame.js)
+//
+// Each card lands in view. Inline, the chat scrolls a frame as tall as the page, so only the screen can say where a
+// card opened: here the frame sits in a chat with messages above and below it, scrolled as the window (a phone's
+// browser) or as a box (Claude's chat column), and the student presses each button where a thumb reaches it. Every new
+// card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it opens under the step
+// bar, and the steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with
+// the step in play; under a cap Try it shows its Check; and the buttons that change the view are named for what they
+// do in any host.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { useHost, results, client, load, openHost, until, now, opened, at, SHOTS } from './harness.js';
+
+useHost();
+
+const CAPS = { updateModelContext: { text: {} }, message: { text: {} }, openLinks: {} };
+const BOTH = ['inline', 'fullscreen'];
+const MOBILE = { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
+const PHONE = { width: 390, height: 780 };
+// Claude's header and message box over a full-screen view on a phone, as its mobile guidelines describe them.
+const CLAUDE_BARS = { top: 100, right: 0, bottom: 110, left: 0 };
+// Claude's dark look, as it passes its colours (its design guidelines' tokens, each as light-dark()).
+const TOKENS = {
+  '--color-background-primary': ['#FFFFFF', '#30302E'],
+  '--color-background-secondary': ['#F5F4ED', '#262624'],
+  '--color-background-tertiary': ['#FAF9F5', '#141413'],
+  '--color-text-primary': ['#141413', '#FAF9F5'],
+  '--color-text-secondary': ['#3D3D3A', '#C2C0B6'],
+  '--color-text-tertiary': ['#73726C', '#9C9A92'],
+  '--color-border-primary': ['rgba(31, 30, 29, 0.4)', 'rgba(222, 220, 209, 0.4)'],
+  '--color-border-secondary': ['rgba(31, 30, 29, 0.3)', 'rgba(222, 220, 209, 0.3)'],
+  '--color-border-tertiary': ['rgba(31, 30, 29, 0.15)', 'rgba(222, 220, 209, 0.15)'],
+  '--color-ring-primary': ['rgba(20, 20, 19, 0.7)', 'rgba(250, 249, 245, 0.7)'],
+};
+const DARK = { theme: 'dark', styles: { variables: Object.fromEntries(Object.entries(TOKENS).map(([k, [light, dark]]) => [k, `light-dark(${light}, ${dark})`])) } };
+
+// The Python lesson too: the harness teaches the other two examples.
+before(async () => {
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const args = { research: saved.structuredContent.research, lesson: ex.lesson };
+  results['python-basics'] = { args, result: await client.callTool({ name: 'teach', arguments: args }) };
+  assert.notEqual(results['python-basics'].result.isError, true, results['python-basics'].result.content?.[0]?.text);
+});
+const LESSONS = ['quicksort', 'balisong-y2k', 'python-basics'];
+
+const frames = (frame, n = 2) =>
+  frame.evaluate(
+    (k) =>
+      new Promise((done) => {
+        const next = (left) => (left ? requestAnimationFrame(() => next(left - 1)) : done());
+        next(k);
+      }),
+    n,
+  );
+
+// The lesson in a chat on a screen this size: messages above the frame and below it, the chat scrolled as the window
+// or as a box. Python is not fetched: a code step then says so, and its Skip still moves on.
+async function inChat({ screen = PHONE, width = screen.width, context = {}, above = 140, below = 260, scroll = 'window', touch = true } = {}) {
+  const host = await openHost(CAPS, { ...DARK, displayMode: 'inline', availableDisplayModes: BOTH, ...(touch ? MOBILE : {}), ...context }, { width, touch });
+  host.tab.setDefaultTimeout(15000);
+  await host.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+  await host.tab.setViewportSize(screen);
+  await host.tab.evaluate(
+    ([up, down, box, phone]) => {
+      const f = document.getElementById('f');
+      const message = (px, text) => {
+        const m = document.createElement('div');
+        m.textContent = text;
+        m.style.cssText = `height:${px}px;overflow:hidden;box-sizing:border-box;padding:8px 14px;font:15px/1.45 sans-serif;color:#9C9A92`;
+        return m;
+      };
+      f.before(message(up, 'Teach me this, step by step. Here is a lesson: tap through it, and ask me anything as you go.'));
+      f.after(message(down, 'Take it a step at a time.'));
+      document.documentElement.style.colorScheme = 'dark';
+      document.body.style.background = '#262624';
+      if (box) {
+        document.documentElement.style.height = '100%';
+        document.documentElement.style.overflow = 'hidden';
+        Object.assign(document.body.style, { height: '100%', overflowY: 'auto', overflowX: 'hidden' });
+      }
+      // A phone's scrollbars take no room.
+      if (phone) (box ? document.body : document.documentElement).style.scrollbarWidth = 'none';
+      window.__chat = () => (box ? document.body : document.scrollingElement);
+    },
+    [above, below, scroll === 'box', touch],
+  );
+  return { ...host, screen, touch, cap: context.containerDimensions?.maxHeight ?? Infinity };
+}
+// The lesson in full screen on a phone: the frame is the screen. insets: the host's bars over it.
+async function fullScreen({ screen = PHONE, insets = null } = {}) {
+  const context = { ...DARK, displayMode: 'fullscreen', availableDisplayModes: BOTH, ...MOBILE, containerDimensions: { width: screen.width, height: screen.height }, ...(insets ? { safeAreaInsets: insets } : {}) };
+  const host = await openHost(CAPS, context, { width: screen.width, touch: true });
+  host.tab.setDefaultTimeout(15000);
+  await host.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+  await host.tab.setViewportSize(screen);
+  host.setContext({}); // the frame fills the screen
+  await until(() => host.tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (px) => px === screen.height, 'the frame to fill the screen');
+  // The host's bars, drawn over the view where they are.
+  if (insets) {
+    await host.tab.evaluate(([top, bottom]) => {
+      for (const [edge, px] of [['top', top], ['bottom', bottom]]) {
+        const bar = document.body.appendChild(document.createElement('div'));
+        bar.style.cssText = `position:fixed;left:0;right:0;${edge}:0;height:${px}px;background:rgba(120,120,120,.6);pointer-events:none;z-index:5`;
+      }
+    }, [insets.top, insets.bottom]);
+  }
+  return { ...host, screen, touch: true, full: true, insets: insets ?? { top: 0, bottom: 0 } };
+}
+async function teach(h, name, { lesson = results[name].result.structuredContent.lesson, media } = {}) {
+  const { args, result } = results[name];
+  await h.bridge.sendToolInput({ arguments: { ...args, lesson } });
+  await h.bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson, ...(media ? { media } : {}) } });
+  await opened(h.frame);
+  await settled(h);
+}
+// Drawn, with the frame as tall as the page asks (up to the cap), as the chat sizes it.
+async function settled(h) {
+  await frames(h.frame);
+  if (h.full) return frames(h.frame, 3);
+  await until(
+    async () => [h.seen.sizes.at(-1), await h.tab.evaluate(() => document.getElementById('f').getBoundingClientRect().height)],
+    ([asked, shown]) => asked !== undefined && Math.abs(Math.min(asked, h.cap) - shown) <= 1,
+    'the frame to take the height the page asks for',
+  );
+  await frames(h.frame, 3);
+}
+// Where a part of the page is on the screen: its top and bottom past the chat's scroll, and its middle across. null if
+// it isn't shown.
+async function onScreen(h, selector) {
+  const f = await h.tab.evaluate(() => {
+    const r = document.getElementById('f').getBoundingClientRect();
+    return { top: r.top, left: r.left };
+  });
+  const r = await h.frame.evaluate((s) => {
+    const e = document.querySelector(s);
+    if (!e || !e.getClientRects().length) return null;
+    const b = e.getBoundingClientRect();
+    return { top: b.top, bottom: b.bottom, x: (b.left + b.right) / 2 };
+  }, selector);
+  return r && { top: Math.round(f.top + r.top), bottom: Math.round(f.top + r.bottom), x: f.left + r.x };
+}
+const wholly = (h, box, top = 0, foot = h.screen.height) => Boolean(box) && box.top >= top - 0.5 && box.bottom <= foot + 0.5;
+// A button pressed as a thumb reaches it: what scrolls (the chat inline, the page in full screen) scrolls until the
+// button sits at 85% of the screen's height, and it is tapped there.
+async function thumb(h, selector) {
+  const r = await onScreen(h, selector);
+  assert.ok(r, `${selector} to press`);
+  const by = Math.round(r.bottom - h.screen.height * 0.85);
+  if (h.full) await h.frame.evaluate((px) => scrollBy(0, px), by);
+  else await h.tab.evaluate((px) => (window.__chat().scrollTop += px), by);
+  const s = await onScreen(h, selector);
+  if (h.touch) await h.tab.touchscreen.tap(s.x, (s.top + s.bottom) / 2);
+  else await h.tab.mouse.click(s.x, (s.top + s.bottom) / 2);
+  await settled(h);
+}
+// Marks a button of the open card to press: the first one, of these kinds, that is shown and on. Returns its selector
+// and its words.
+const mark = (frame, kinds) =>
+  frame.evaluate((want) => {
+    const card = document.querySelector('.step[data-state="now"]');
+    const shown = (b) => b && b.getClientRects().length > 0 && b.getAttribute('aria-disabled') !== 'true';
+    const find = {
+      skip: () => [...card.querySelectorAll('.acts .sec button')].find((b) => b.textContent.trim() === 'Skip' && shown(b)),
+      main: () => [card.querySelector('.acts [data-primary]')].find(shown),
+      // The bar's next step: its arrow on a phone, else the strip's next number.
+      onward: () => [document.getElementById('onward'), document.querySelector('#chips [aria-current="step"]')?.closest('li')?.nextElementSibling?.querySelector('button')].find(shown),
+    };
+    const pick = want.map((k) => find[k]?.() ?? (k.startsWith('text:') ? [...card.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(k.slice(5)) && shown(b)) : null)).find(Boolean);
+    if (!pick) return null;
+    const n = String(Number(document.body.dataset.presses ?? 0) + 1);
+    pick.dataset.press = n;
+    document.body.dataset.presses = n;
+    return { selector: `[data-press="${n}"]`, text: pick.textContent.trim() || pick.getAttribute('aria-label') };
+  }, kinds);
+async function tap(h, kinds) {
+  const press = await mark(h.frame, kinds);
+  assert.ok(press, `a button to press: ${kinds.join(' or ')}`);
+  await thumb(h, press.selector);
+  return press;
+}
+// Walks the lesson to its recap, pressing where a thumb reaches: Skip where the card has it, else its main button,
+// else the bar's next step. Each press: the card it left and the one open after it, what was pressed, and where the
+// open card's header, its main button and the step bar are on the screen.
+async function walk(h, { shot = null, record = null } = {}) {
+  const presses = [];
+  for (let n = 0; n < 90 && (await at(h.frame)) !== 'step-recap'; n++) {
+    const from = await at(h.frame);
+    const press = await tap(h, ['skip', 'main', 'onward']);
+    const to = await at(h.frame);
+    const head = await onScreen(h, `#${to} .cell-h`);
+    presses.push({ from, to, after: press.text, head, main: await onScreen(h, `#${to} .acts [data-primary]`), bar: await onScreen(h, '#bar'), room: await onScreen(h, '#room'), ...(record ? await record(to) : {}) });
+    if (shot && to === shot.at && from !== to) await snap(h, shot.name);
+  }
+  assert.equal(await at(h.frame), 'step-recap', 'the walk reaches the recap');
+  return presses;
+}
+const landings = (presses) => presses.filter((p) => p.to !== p.from);
+const brief = (p) => ({ to: p.to, after: p.after, head: p.head && [p.head.top, p.head.bottom] });
+// What went wrong on the page, past Python, which is not fetched here.
+const errors = (h) => h.seen.errors.filter((e) => !/ERR_FAILED|Failed to load resource|jsdelivr/.test(e));
+// The screen as the student sees it, saved when SHOTS names a folder.
+const snap = (h, name) => SHOTS && h.tab.screenshot({ path: join(SHOTS, `${name}.png`) });
+
+// ---- phone-1: inline, every card opens with its heading on the screen ------------------------------------------
+
+for (const [screen, width, scrolls] of [[PHONE, 390, ['window', 'box']], [{ width: 760, height: 700 }, 717, ['window']]]) {
+  for (const name of LESSONS) {
+    for (const scroll of scrolls) {
+      const below = scroll === 'box' ? 900 : 260;
+      test(`inline at ${width}px on a ${screen.height}px-tall screen, every card of ${name} opens with its heading on the screen (the chat scrolls as ${scroll === 'box' ? 'a box' : 'the window'}, with ${below}px of it under the lesson)`, { timeout: 180000 }, async () => {
+        const h = await inChat({ screen, width, scroll, below, touch: width < 600 });
+        try {
+          await teach(h, name);
+          const shot = width < 600 && scroll === 'box' && name === 'balisong-y2k' ? { at: 'step-you-vs-pro', name: 'fix-frame' } : null;
+          const cards = landings(await walk(h, { shot }));
+          assert.ok(cards.length >= 8, `the walk opened ${cards.length} cards`);
+          const off = cards.filter((p) => !wholly(h, p.head));
+          assert.deepEqual(off.map(brief), [], `cards that opened with their heading off the screen, of ${cards.length}`);
+          // The line at the top of a step that needs more room comes into view with it.
+          const cut = cards.filter((p) => p.room && !wholly(h, p.room));
+          assert.deepEqual(cut.map((p) => ({ ...brief(p), room: [p.room.top, p.room.bottom] })), [], 'cards that opened with the "needs more room" line off the screen');
+          assert.deepEqual(errors(h), []);
+        } finally {
+          await h.tab.close();
+        }
+      });
+    }
+  }
+}
+
+// ---- phone-3: in full screen on a phone, under the bar and above the host's bottom inset -----------------------
+
+for (const insets of [null, CLAUDE_BARS]) {
+  test(`in full screen on a phone${insets ? ", under Claude's header and message box," : ''} every card of balisong-y2k opens under the step bar, and the steps card brings Next or Check above the bottom inset wherever it fits with the step`, { timeout: 180000 }, async () => {
+    const h = await fullScreen({ insets });
+    try {
+      await teach(h, 'balisong-y2k');
+      // On the steps card: the stuck model, and the step in play (or the Try it box) under it.
+      const record = async (to) => (to !== 'step-how' ? {} : { model: await onScreen(h, '#step-how .steps-rig'), step: (await onScreen(h, '#step-how .try-it:not([hidden])')) ?? (await onScreen(h, '#step-how .step-list button[aria-current="step"]')) });
+      const presses = await walk(h, { record, ...(insets ? { shot: { at: 'step-how', name: 'fix-frame-full' } } : {}) });
+      const foot = h.screen.height - h.insets.bottom;
+      const under = landings(presses).filter((p) => !wholly(h, p.head, Math.max(h.insets.top, p.bar?.bottom ?? 0), foot));
+      assert.deepEqual(under.map((p) => ({ ...brief(p), bar: p.bar && [p.bar.top, p.bar.bottom] })), [], 'cards that opened with their header under a bar');
+      // After each Next and after Try it, the button for the next move is above the bottom inset where it fits there with
+      // the step in play (or the box) under the model; where they don't fit together, the step comes first, right under
+      // the model, and the button is a scroll away.
+      const steps = presses.filter((p) => p.from === 'step-how' && p.to === 'step-how');
+      assert.ok(steps.length >= 4, JSON.stringify(steps.map(brief)));
+      const missed = steps.filter((p) => !wholly(h, p.main, 0, foot) && !(Math.abs(p.step.top - p.model.bottom) <= 1 && p.main.bottom - p.step.top > foot - 8 - p.model.bottom));
+      const shown = (p) => ({ after: p.after, model: [p.model.top, p.model.bottom], step: [p.step.top, p.step.bottom], main: [p.main.top, p.main.bottom] });
+      assert.deepEqual(missed.map(shown), [], `the steps card's button under the bottom inset (from ${foot}px) where it fitted with the step`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  });
+}
+
+// ---- phone-5: inline on a phone, the 3D model goes with the step in play --------------------------------------
+
+test('inline on a phone with no cap, the 3D model goes with the step in play: after each Next, after Try it and after a pick of where it went wrong, the model and the step are on the screen together', { timeout: 120000 }, async () => {
+  const h = await inChat({ below: 900, scroll: 'box' });
+  try {
+    await teach(h, 'balisong-y2k');
+    const how = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps');
+    while ((await at(h.frame)) !== `step-${how.id}`) await tap(h, ['main']);
+    const card = `#step-${how.id}`;
+    const seen = async (what) => {
+      const parts = { model: await onScreen(h, `${card} .rig-stage`), step: await onScreen(h, `${card} .step-list button[aria-current="step"]`) };
+      const out = Object.entries(parts).filter(([, box]) => !wholly(h, box));
+      assert.deepEqual(out, [], `${what}: on the screen ${JSON.stringify(parts)}`);
+      return parts;
+    };
+    await seen('the card opened');
+    for (let i = 1; i < how.items.length; i++) {
+      await tap(h, ['main']);
+      const parts = await seen(`after Next to step ${i + 1}`);
+      assert.ok(parts.model.bottom <= parts.step.top + 1, `the model is above the step in play: ${JSON.stringify(parts)}`);
+      if (i === 2) await snap(h, 'fix-frame-model');
+    }
+    // Try it: the whole move once more, with the count box and its Check.
+    await tap(h, ['main']);
+    const tried = { model: await onScreen(h, `${card} .rig-stage`), field: await onScreen(h, `${card} .try-it input`), check: await onScreen(h, `${card} .acts [data-primary]`) };
+    assert.deepEqual(Object.entries(tried).filter(([, box]) => !wholly(h, box)), [], `Try it: on the screen ${JSON.stringify(tried)}`);
+    // Under the target, the step that went wrong opens again with the model above it.
+    await h.frame.locator(`${card} .try-it input`).fill('5');
+    await tap(h, ['main']);
+    await until(() => h.frame.locator(`${card} .band`).textContent(), (t) => /^5 of 10 worked/.test(t), 'the count marked');
+    await tap(h, ['text:3.']);
+    await until(() => h.frame.evaluate((c) => [...document.querySelectorAll(`${c} .step-list > li > button`)].findIndex((b) => b.getAttribute('aria-current') === 'step'), card), (k) => k === 2, 'step 3 in play again');
+    await settled(h);
+    const back = await seen('after picking step 3');
+    assert.ok(back.model.bottom <= back.step.top + 1, `the model is above step 3: ${JSON.stringify(back)}`);
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+// ---- chat-6: under a cap, Try it shows its count box and Check together ------------------------------------------
+
+test('under a cap at 717px, Try it brings its count box and Check into view together', { timeout: 90000 }, async () => {
+  for (const cap of [500, 600]) {
+    const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, context: { containerDimensions: { maxHeight: cap } } });
+    try {
+      await teach(h, 'balisong-y2k');
+      const how = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps');
+      while ((await at(h.frame)) !== `step-${how.id}`) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+      for (let i = 1; i < how.items.length; i++) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+      await h.frame.locator('.step[data-state="now"] .acts [data-primary]', { hasText: 'Try it' }).click();
+      await settled(h);
+      const shown = await h.frame.evaluate(() => {
+        const box = (s) => {
+          const r = document.querySelector(`.step[data-state="now"] ${s}`).getBoundingClientRect();
+          return [Math.round(r.top), Math.round(r.bottom)];
+        };
+        return { view: innerHeight, field: box('.try-it input'), check: box('.acts [data-primary]'), focused: document.activeElement.matches('.try-it input') };
+      });
+      const said = `under a ${cap}px cap: ${JSON.stringify(shown)}`;
+      assert.ok(shown.field[0] >= 0 && shown.check[1] <= shown.view, `the field and Check in view ${said}`);
+      assert.ok(shown.focused, `the field has the keyboard ${said}`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
+// ---- panel-10: the buttons that change the view -----------------------------------------------------------------
+
+test('the buttons that change the view are named for what happens in any host: Expand, and Back to the chat', { timeout: 60000 }, async () => {
+  const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, context: { containerDimensions: { maxHeight: 600 } } });
+  try {
+    await teach(h, 'quicksort');
+    const named = (sel) => h.frame.evaluate((s) => {
+      const b = document.querySelector(s);
+      return { name: b.getAttribute('aria-label') ?? b.textContent.trim(), title: b.title };
+    }, sel);
+    assert.deepEqual(await named('#full-top'), { name: 'Expand', title: 'Expand' });
+    for (let k = 0; k < 2; k++) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    assert.equal(await at(h.frame), 'step-run');
+    assert.deepEqual(await named('#full-btn'), { name: 'Expand', title: 'Expand' });
+    await until(() => h.frame.locator('#room').isVisible(), Boolean, 'the line on the run');
+    assert.equal((await h.frame.locator('#room-btn').textContent()).trim(), 'Expand');
+    await h.frame.locator('#room-btn').click();
+    await until(() => h.frame.evaluate(() => document.getElementById('full-btn').getAttribute('aria-label')), (n) => n === 'Back to the chat', 'the way back');
+    assert.deepEqual(await named('#full-btn'), { name: 'Back to the chat', title: 'Back to the chat' });
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});

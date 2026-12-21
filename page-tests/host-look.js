@@ -733,23 +733,28 @@ test("on a card with no fill, the Next line has none either, a table is filled w
 });
 
 test("on a phone, on a card with no fill, the steps' 3D model keeps its own fill, as a panel", { timeout: 60000 }, async () => {
-  const host = await openHost(CAPS, { ...FULL, ...claude('dark'), platform: 'mobile', deviceCapabilities: { touch: true, hover: false } }, { width: 390, touch: true });
-  const { tab, frame, seen } = host;
-  try {
-    await paintChat(tab, 'dark');
-    await teach(host, { example: 'balisong-y2k', photo: null, lesson: {} });
-    await press(frame);
-    await goTo(frame, 'how');
-    const panel = await now(frame).locator('.steps-rig').evaluate((rig) => {
-      const s = getComputedStyle(rig);
-      return { stays: s.position, fill: s.backgroundImage, edges: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], corner: s.borderTopLeftRadius, card: getComputedStyle(rig.closest('.cell')).backgroundColor };
-    });
-    // It stays in view over the list as the page scrolls, so the list must not show through it: the chat's surface
-    // colour fills it (as the first layer of its background).
-    assert.deepEqual(panel, { stays: 'sticky', fill: 'linear-gradient(rgb(48, 48, 46), rgb(48, 48, 46)), none', edges: ['1px', '1px', '1px', '1px'], corner: '12px', card: 'rgba(0, 0, 0, 0)' });
-    assert.deepEqual(seen.errors, []);
-  } finally {
-    await tab.close();
+  // Under the chat's cap the page scrolls in its frame, and the model stays in view over the list: the list must not
+  // show through it. With no cap nothing scrolls the frame, and the model goes with the step in play, still a panel.
+  for (const cap of [600, null]) {
+    const host = await openHost(CAPS, { ...FULL, ...claude('dark'), platform: 'mobile', deviceCapabilities: { touch: true, hover: false }, ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) }, { width: 390, touch: true });
+    const { tab, frame, seen } = host;
+    try {
+      await paintChat(tab, 'dark');
+      await teach(host, { example: 'balisong-y2k', photo: null, lesson: {} });
+      await press(frame);
+      await goTo(frame, 'how');
+      const panel = await now(frame).locator('.steps-rig').evaluate((rig) => {
+        const s = getComputedStyle(rig);
+        return { stays: s.position, fill: s.backgroundImage, edges: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], corner: s.borderTopLeftRadius, card: getComputedStyle(rig.closest('.cell')).backgroundColor, inList: Boolean(rig.closest('.step-list')) };
+      });
+      const edges = { edges: ['1px', '1px', '1px', '1px'], corner: '12px', card: 'rgba(0, 0, 0, 0)' };
+      // Stuck, the chat's surface colour fills it (as the first layer of its background).
+      if (cap) assert.deepEqual(panel, { stays: 'sticky', fill: 'linear-gradient(rgb(48, 48, 46), rgb(48, 48, 46)), none', ...edges, inList: false });
+      else assert.deepEqual({ ...panel, fill: undefined }, { stays: 'static', fill: undefined, ...edges, inList: true });
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
