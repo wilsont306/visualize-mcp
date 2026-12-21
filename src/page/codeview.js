@@ -616,9 +616,10 @@ export function codeBlock(b, ctx) {
   c.asks = () => {
     const what = `The code exercise: “${b.prompt}”`;
     if (predicting) {
-      if (!predicted) return { about: `${what} I haven’t run it yet.`, list: CODE_ASKS.guess, sealed: true };
+      const code = `${what} Here is the code:${fenced(b.code, 2400, 'python')}`;
+      if (!predicted) return { about: `${code}I haven’t run it yet.`, list: CODE_ASKS.guess, sealed: true };
       const printed = fenced(predicted.truth, 600);
-      return { about: `${what} ${predicted.right ? `I predicted what it printed:${printed}` : `I predicted:${fenced(predicted.said, 400)}It printed:${printed}`}`, list: CODE_ASKS.ran };
+      return { about: `${code}${predicted.right ? `I predicted what it printed:${printed}` : `I predicted:${fenced(predicted.said, 400)}It printed:${printed}`}`, list: CODE_ASKS.ran };
     }
     const about = `${what} Here is ${b.task === 'run' ? 'the' : 'my'} code:${fenced(ed.value, 2400, 'python')}${out.hidden ? '' : `It printed:${fenced(out.textContent, 600)}`}`;
     if (b.task === 'run') return { about, list: CODE_ASKS.play };

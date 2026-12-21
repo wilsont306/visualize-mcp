@@ -104,6 +104,18 @@ test('teach asks for them: its description in a sentence, and its input schema o
     l.blocks[0].ask = DUCK;
     assert.equal(lessonSchema.safeParse(l).success, false, 'a question alone is not a list');
     assert.match(client.getInstructions(), /question about the topic gets a full answer/);
+
+    // Through the tool: a lesson with questions is taught and reaches the page with them; one with too many is refused
+    // with the block named.
+    const research = (await client.callTool({ name: 'save_research', arguments: QUICK.research })).structuredContent.research;
+    const taught = await client.callTool({ name: 'teach', arguments: { research, lesson: QUICK.lesson } });
+    assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
+    assert.deepEqual(taught.structuredContent.lesson.blocks.map((b) => b.ask), QUICK.lesson.blocks.map((b) => b.ask));
+    const many = copy(QUICK.lesson);
+    many.blocks[0].ask = [DUCK, 'Why?', 'How?'];
+    const refused = await client.callTool({ name: 'teach', arguments: { research, lesson: many } });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /^- blocks\[0\]\.ask: must have 0 to 2 entries, not 3$/m);
   } finally {
     await client.close();
   }

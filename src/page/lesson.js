@@ -1700,8 +1700,9 @@ export function start({ font }) {
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
       box,
     );
-    // Ask is about the prediction and what Python printed: a hint first, until the student has written why.
-    c.asks = () => ({ about: `The code exercise: “${b.prompt}” I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
+    // Ask is about the code, the prediction and what Python printed: a hint first, until the student has written why.
+    const exercise = `The code exercise: “${b.prompt}” Here is the code:${fenced(b.code, 2400, 'python')}`;
+    c.asks = () => ({ about: `${exercise}I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
     const skip = btn('Skip', 'quiet');
     const notYet = btn('Not yet', 'quiet');
     const check = btn('Ask the tutor to check it', 'quiet');
@@ -1721,7 +1722,7 @@ export function start({ font }) {
         const words = box.value.trim();
         box.readOnly = true;
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
-        check.addEventListener('click', () => askTutor(`Is my reason right? The code exercise: “${b.prompt}” It printed:${fenced(o.truth, 600)}My reason: ${clip(words, 1000)}`, step, check));
+        check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${clip(words, 1000)}`, step, check));
         if (!reasons) {
           c.tell('hint', 'Check it with the tutor', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');

@@ -197,7 +197,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await press(code.frame);
     await code.frame.locator('.chip').nth(blocks.indexOf(predict) + 1).click();
     assert.deepEqual(await ask(code.frame), [HINT, 'Which line should I look at first?']);
-    assert.equal(await tap(code.frame, code.seen, HINT), `${from(blocks.indexOf(predict) + 1, blocks.length, predict, topic)} The code exercise: “${predict.prompt}” I haven’t run it yet. ${HINT}`);
+    assert.equal(await tap(code.frame, code.seen, HINT), `${from(blocks.indexOf(predict) + 1, blocks.length, predict, topic)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI haven’t run it yet. ${HINT}`);
     await code.frame.locator('.chip').nth(blocks.indexOf(modify) + 1).click();
     assert.deepEqual(await ask(code.frame), [HINT, 'What is wrong with my code?', 'Can you say the task another way?']);
     const mine = await tap(code.frame, code.seen, 'What is wrong with my code?');
@@ -314,6 +314,49 @@ test('the list follows what the student has done: the how-to step in play and th
     assert.deepEqual(review.seen.errors, []);
   } finally {
     await review.tab.close();
+  }
+});
+
+test('every question of every list, on every step of the three examples, sends one message that stands on its own', { timeout: 240000 }, async () => {
+  for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) {
+    const { tab, frame, bridge, seen } = await openHost(BOTH);
+    try {
+      await tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+      const result = name === 'python-basics' ? await taught(name) : results[name].result;
+      const { topic, blocks } = result.structuredContent.lesson;
+      await bridge.sendToolResult(result);
+      await opened(frame);
+      // Every question in the open card's list, each from a fresh opening of it.
+      const each = async (start, what) => {
+        const shown = await ask(frame);
+        assert.ok(shown.length >= 1 && shown.length <= 4, `${what}: ${shown.length} questions`);
+        assert.equal(new Set(shown).size, shown.length, `${what}: each question once`);
+        for (const [i, words] of shown.entries()) {
+          if (i > 0) assert.deepEqual(await ask(frame), shown, `${what}: the same list each time it opens`);
+          const m = await tap(frame, seen, words);
+          assertStands(m, start);
+          assert.match(m.replace(/`/g, ''), new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( A hint first, please\\.)?$`), `${what}: it ends on “${words}”`);
+        }
+        return shown;
+      };
+      await each(`I’m starting the lesson “${topic}”.`, `${name}, the opening card`);
+      await press(frame);
+      for (const [k, b] of blocks.entries()) {
+        await frame.locator('.chip').nth(k + 1).click();
+        assert.equal(await at(frame), `step-${b.id}`);
+        const shown = await each(from(k + 1, blocks.length, b, topic), `${name}, step ${k + 1} (${b.type})`);
+        // The lesson's own are all there, unless the step has an answer still to give.
+        const open = ['quiz', 'practice', 'code'].includes(b.type) && b.task !== 'run';
+        assert.deepEqual(shown.filter((q) => (b.ask ?? []).map((x) => x.replace(/`/g, '')).includes(q)), open ? [] : (b.ask ?? []).map((x) => x.replace(/`/g, '')), `${name}, step ${k + 1}: the lesson’s own`);
+      }
+      await frame.locator('.chip').last().click();
+      assert.equal(await at(frame), 'step-recap');
+      await each(`I’ve finished the lesson “${topic}”.`, `${name}, the recap`);
+      // Nothing went wrong but the Python download this test blocks.
+      assert.deepEqual(seen.errors.filter((e) => !(name === 'python-basics' && /^Failed to load resource/.test(e))), []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 

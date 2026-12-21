@@ -206,14 +206,14 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   await jump(predict.id);
   await now().locator('.ask').click();
   assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
-  assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” I predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   // The one that did not: the prediction and what Python printed, side by side.
   const copied = block('predict-copy');
   await jump(copied.id);
   await now().locator('.ask').click();
   assert.equal(
     await pick('Why does it print that?'),
-    `${where(copied)} The code exercise: “${copied.prompt}” I predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
+    `${where(copied)} The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
   );
 
   // The change-it exercise, matched on the third try: the code that worked and what it printed go with the question.
@@ -364,7 +364,7 @@ test('in the review and at the recap, Ask says which step a card came from, what
   await jump(`${copied.id}-0-review`);
   assert.equal(
     await pick('Why did it print that?'),
-    `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” I predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
+    `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
   );
   // The recap: how it went, for a quiz that fits.
   await jump('recap');
