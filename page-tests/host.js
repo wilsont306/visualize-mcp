@@ -329,12 +329,13 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
     const look = () =>
       frame.evaluate(() => {
         const cell = getComputedStyle(document.querySelector('.step[data-state="now"] .cell'));
-        return { body: getComputedStyle(document.body).backgroundColor, card: cell.backgroundColor, ink: cell.color, font: cell.fontFamily, colors: document.documentElement.dataset.hostColors };
+        return { body: getComputedStyle(document.body).backgroundColor, card: cell.backgroundColor, surface: cell.getPropertyValue('--surface').trim(), ink: cell.color, font: cell.fontFamily, colors: document.documentElement.dataset.hostColors };
       });
     // Inline, the page paints nothing behind the cards and wears the chat's own look: its colours and font (which
-    // arrive with the host's context, a moment after the lesson may have opened).
+    // arrive with the host's context, a moment after the lesson may have opened). A card has no fill, so the chat
+    // shows through it too; what is filled inside it (an option, a field) takes the chat's surface colour.
     await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', "the chat's colours");
-    assert.deepEqual(await look(), { body: 'rgba(0, 0, 0, 0)', card: 'rgb(1, 2, 3)', ink: 'rgb(4, 5, 6)', font: 'Georgia, serif', colors: 'on' });
+    assert.deepEqual(await look(), { body: 'rgba(0, 0, 0, 0)', card: 'rgba(0, 0, 0, 0)', surface: 'rgb(1, 2, 3)', ink: 'rgb(4, 5, 6)', font: 'Georgia, serif', colors: 'on' });
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     await press(frame);
     await frame.locator('#settings-btn').click();

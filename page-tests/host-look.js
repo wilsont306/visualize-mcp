@@ -3,10 +3,10 @@
 // The lesson's look inside Claude's chat. The stand-in host here sends Claude's own colour tokens, light and dark, and
 // paints the chat behind the frame, so the page is seen as a student sees it: no scrollbar of its own, an opening card
 // that fits in one view, and cards with no fill that read as part of the conversation.
-import { test } from 'node:test';
+import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, openHost as open, until, opened, SHOTS } from './harness.js';
+import { useHost, results, client, browser, load, openHost as open, until, now, press, at, opened, SHOTS } from './harness.js';
 
 useHost();
 
@@ -73,8 +73,10 @@ const claude = (theme, { plain = false } = {}) => ({
   },
 });
 // The chat behind the frame: the dark one as measured in the owner's screenshot of Claude, the light one Claude's
-// tertiary background.
+// tertiary background. The page is not told the chat's colour, so what it puts straight on the chat has to read on any
+// of Claude's backgrounds for that mode (CHATS).
 const CHAT = { dark: '#181818', light: '#FAF9F5' };
+const CHATS = { dark: ['#141413', CHAT.dark, '#262624', '#30302E'], light: ['#FFFFFF', CHAT.light, '#F5F4ED'] };
 const paintChat = (tab, theme) =>
   tab.evaluate(([scheme, colour]) => {
     document.documentElement.style.colorScheme = scheme;
@@ -400,5 +402,391 @@ test("safety notes go across the card under a wide photo and beside a tall one, 
     } finally {
       await tab.close();
     }
+  }
+});
+
+// How every piece of text in these parts of the page stands out from what is behind it, as WCAG counts contrast. What
+// is behind it: the chat's colour, then each background from the page down to the text, with every opacity on the way.
+// chats: the colours the chat may have behind a page that paints none; the lowest contrast over them is the one given.
+// Left out: text that is not shown, and controls that are switched off. Returns the texts under 4.5:1 (3:1 for large
+// text: 24px, or 18.66px bold), and how many texts it measured.
+const lowContrast = (frame, parts, chats) =>
+  frame.evaluate(
+    ([parts, chats]) => {
+      const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const read = (css) => {
+        for (const mark of ['#010203', '#040506']) {
+          pen.fillStyle = mark;
+          pen.fillStyle = css;
+          if (pen.fillStyle !== mark) break;
+          if (mark === '#040506') throw new Error(`a colour this test cannot read: ${css}`);
+        }
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+        return [r / 255, g / 255, b / 255, a / 255];
+      };
+      // One colour laid over another, each with its own alpha.
+      const over = ([r, g, b, a], [R, G, B, A]) => {
+        const out = a + A * (1 - a);
+        return out === 0 ? [0, 0, 0, 0] : [...[[r, R], [g, G], [b, B]].map(([top, under]) => (top * a + under * A * (1 - a)) / out), out];
+      };
+      const faded = ([r, g, b, a], by) => [r, g, b, a * by];
+      const lum = (c) => c.slice(0, 3).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (x, y) => {
+        const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p);
+        return (hi + 0.05) / (lo + 0.05);
+      };
+      // The text's colour and its background as drawn: each element is painted over its parent's background, and an
+      // element with an opacity fades with all it holds.
+      const drawn = (e, ink) => {
+        let bg = read(getComputedStyle(e).backgroundColor);
+        let text = over(ink, bg);
+        for (let n = e; n.parentElement; n = n.parentElement) {
+          const fade = Number(getComputedStyle(n).opacity);
+          const behind = read(getComputedStyle(n.parentElement).backgroundColor);
+          bg = over(faded(bg, fade), behind);
+          text = over(faded(text, fade), behind);
+        }
+        const fade = Number(getComputedStyle(document.documentElement).opacity);
+        return chats.map((chat) => [over(faded(text, fade), read(chat)), over(faded(bg, fade), read(chat))]);
+      };
+      const shown = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && [...e.getClientRects()].some((r) => r.width > 1 && r.height > 1);
+      const off = (e) => e.closest(':disabled, [aria-disabled="true"]') !== null;
+      const name = (e) => {
+        const path = [];
+        for (let n = e; n && n.id !== 'nb' && path.length < 4; n = n.parentElement) path.unshift(n.id ? `#${n.id}` : `${n.localName}${[...n.classList].map((c) => `.${c}`).join('')}`);
+        return path.join(' > ');
+      };
+      const low = [];
+      let texts = 0;
+      const measure = (e, words, style, ink) => {
+        const size = parseFloat(style.fontSize);
+        const least = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+        const worst = Math.min(...drawn(e, read(ink)).map(([text, bg]) => ratio(text, bg)));
+        texts += 1;
+        if (worst < least) low.push(`${name(e)} "${words.trim().replace(/\s+/g, ' ').slice(0, 40)}" ${worst.toFixed(2)}:1`);
+      };
+      for (const part of document.querySelectorAll(parts)) {
+        if (!shown(part)) continue;
+        for (const e of [part, ...part.querySelectorAll('*')]) {
+          if (!shown(e) || off(e) || e.closest('option')) continue;
+          const style = getComputedStyle(e);
+          const svg = e instanceof SVGElement;
+          // What it shows as text: its own words, what a field holds or asks for, and words its ::before or ::after adds.
+          const own = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data).join('');
+          if (own.trim()) measure(e, own, style, svg ? style.fill : style.color);
+          if (e.matches('input:not([type="radio"], [type="checkbox"], [type="range"]), textarea, select')) {
+            const held = e.matches('select') ? e.selectedOptions[0]?.textContent ?? '' : e.value;
+            if (held.trim()) measure(e, held, style, style.color);
+            else if (e.placeholder) measure(e, e.placeholder, style, getComputedStyle(e, '::placeholder').color);
+          }
+          for (const pseudo of ['::before', '::after']) {
+            const made = getComputedStyle(e, pseudo);
+            if (/[^\s"']/.test(made.content.replace(/^(none|normal)$/, '').replace(/counter\([^)]*\)/g, '1'))) measure(e, `${pseudo} ${made.content}`, made, made.color);
+          }
+        }
+      }
+      return { low, texts };
+    },
+    [parts, chats],
+  );
+
+// The Python lesson: its code, table, cycle and flashcards.
+before(async () => {
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const args = { research: saved.structuredContent.research, lesson: ex.lesson };
+  results['python-basics'] = { args, result: await client.callTool({ name: 'teach', arguments: args }) };
+  assert.notEqual(results['python-basics'].result.isError, true, results['python-basics'].result.content?.[0]?.text);
+});
+
+// On to a step by the keys, once a press in the lesson has given it the keyboard: Alt+→ goes to the step after this
+// one, whatever it asks (from outside a field, where the keys move the caret).
+async function goTo(frame, id) {
+  for (let k = 0; k < 30 && (await at(frame)) !== `step-${id}`; k++) {
+    await frame.evaluate(() => document.activeElement?.blur());
+    await frame.locator('body').press('Alt+ArrowRight');
+  }
+  assert.equal(await at(frame), `step-${id}`);
+}
+const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
+
+// Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
+// with the Next line under it, a run under way, the options with How sure, each band, a table, practice, the recap,
+// the Steps list, a review card, a diagram, code with a line's note, the same code in another language, a cycle,
+// flashcards front and back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage
+// step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
+const WALKS = {
+  quicksort: async ({ frame, card, look }) => {
+    await look('the opening card');
+    await press(frame);
+    await look('a note, with the Next line');
+    await goTo(frame, 'run');
+    for (let k = 0; k < 6; k++) await card.getByRole('button', { name: 'Next move' }).click();
+    await look('the algorithm run');
+    await goTo(frame, 'check');
+    const q = blockOf('quicksort', 'quiz').questions[0];
+    const wrong = q.answer === 0 ? 1 : 0;
+    await card.locator('.opt').nth(wrong).click();
+    await look('answer options and How sure');
+    await card.getByRole('button', { name: 'Sure', exact: true }).click();
+    await look('a wrong answer');
+    await card.getByRole('button', { name: 'Need a hint?' }).click();
+    await look('a hint');
+    await press(frame); // Try again
+    await card.locator('.opt').nth(q.answer).click();
+    await press(frame); // Check
+    await look('a right answer');
+    await goTo(frame, 'vs');
+    await look('a comparison table');
+    await goTo(frame, 'practice');
+    await card.locator('.answer').fill('1');
+    await press(frame);
+    await look('practice, after a miss');
+    await goTo(frame, 'recap');
+    await look('the recap');
+    await frame.locator('[aria-controls="step-map"]:visible').click();
+    await look('the Steps list');
+    await frame.locator('[aria-controls="step-map"]:visible').click();
+    await press(frame); // Review the 2 I missed
+    await look('a review card');
+  },
+  'python-basics': async ({ frame, card, look }) => {
+    await press(frame);
+    await goTo(frame, 'indexes');
+    await look('a diagram');
+    await goTo(frame, 'predict-list');
+    await card.locator('.code-gutter .ln.noted').first().click();
+    await look('code, with a line opened');
+    await card.getByRole('tab', { name: 'Java', exact: true }).click();
+    await look('code in another language');
+    await goTo(frame, 'loop');
+    await card.locator('.stage-card').first().click();
+    await look('a cycle');
+    await goTo(frame, 'cards');
+    await look('a flashcard');
+    await press(frame); // Show the back
+    await look('a flashcard, turned');
+  },
+  'balisong-y2k': async ({ frame, card, look }) => {
+    await press(frame);
+    await goTo(frame, 'how');
+    await look('how-to steps with the 3D model');
+    for (const aside of ['a common mistake', 'a why']) {
+      while ((await card.locator('.step-extra:visible').count()) === 0 || !(await card.locator('.step-extra:visible').textContent()).toLowerCase().startsWith(aside.slice(2))) await press(frame); // Next
+      await look(`how-to steps, ${aside}`);
+    }
+    await press(frame); // Try it
+    await look('how-to steps, Try it');
+    await goTo(frame, 'you-vs-pro');
+    await look('footage');
+    await frame.locator('body').press('Alt+ArrowLeft');
+    await frame.locator('body').press('Alt+ArrowLeft');
+    assert.equal(await at(frame), 'step-move');
+    await look('the 3D model');
+    await goTo(frame, 'check');
+    await card.locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
+    await card.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await look('a lucky guess, to explain');
+    await card.locator('.explain').fill('The fingertips sit where the handles close.');
+    await press(frame); // Explain
+    await look('a reason given');
+    await press(frame); // Next question
+    await look('a put-in-order question');
+    await press(frame); // Think so: the order it came in is not the right one
+    await look('a put-in-order question, checked');
+    await card.getByRole('button', { name: 'Show answer' }).click();
+    await press(frame); // Next question
+    await look('a label question');
+    for (const pick of await card.locator('.label-picks select').all()) await pick.selectOption({ index: 1 });
+    await press(frame); // Think so
+    await look('a label question, checked');
+  },
+};
+// Walks the examples in a chat of this theme, 717px wide, whose host gives this context. mode: the student's own choice
+// of Light or Dark, made in the settings before the walk. see(name, host) is called at each scene.
+async function everyStep({ theme, context = claude(theme), mode = null, examples = Object.keys(WALKS) }, see) {
+  for (const example of examples) {
+    const host = await openHost(CAPS, { ...FULL, ...context }, { width: OWNER.width });
+    const { tab, frame, seen } = host;
+    try {
+      await paintChat(tab, theme);
+      // Python is left loading: the code is looked at, not run.
+      await tab.route(/cdn\.jsdelivr\.net/, () => {});
+      await teach(host, { example, photo: example === 'quicksort' ? 'landscape' : null, lesson: {} });
+      if (mode) {
+        await press(frame);
+        await frame.locator('#settings-btn').click();
+        await frame.locator('#settings label.seg', { hasText: mode }).click();
+        await frame.locator('#settings-btn').click();
+        await frame.locator('body').press('Alt+ArrowLeft');
+        assert.equal(await at(frame), 'step-goal');
+      }
+      await WALKS[example]({ ...host, card: now(frame), look: async (name) => see(name, { ...host, sized: await fitted(tab, frame, seen) }) });
+      assert.deepEqual(seen.errors, [], `${example}, ${theme}`);
+    } finally {
+      await tab.close();
+    }
+  }
+}
+// The scenes whose text falls short, each line naming its scene, and how many texts each scene had.
+async function unclear(options, chats, parts = PARTS) {
+  const low = [];
+  const counts = [];
+  await everyStep(options, async (name, { frame }) => {
+    const found = await lowContrast(frame, parts, chats);
+    counts.push(`${name} ${found.texts}`);
+    low.push(...found.low.map((text) => `${name}: ${text}`));
+  });
+  return { low, counts };
+}
+// What a scene looks at: the open card and what the page puts around it on its own background.
+const PARTS = '#title-block, #room, .step[data-state="now"] .cell, #step-map, #next';
+// The frame as the student sees it, from its top to the end of the page, with the pointer off the card.
+const snap = async (tab, frame) => {
+  await tab.evaluate(() => scrollTo(0, 0));
+  await frame.evaluate(() => scrollTo(0, 0));
+  await tab.mouse.move(0, 0);
+  return tab.screenshot({ fullPage: true, clip: await tab.locator('#f').boundingBox() });
+};
+// The scenes on the sheet that SHOTS saves, in three columns, each under its name.
+const SHEET = ['answer options and How sure', 'a wrong answer', 'a hint', 'a right answer', 'a comparison table', 'a flashcard, turned', 'the recap', 'the Steps list', 'a note, with the Next line', 'code, with a line opened', 'how-to steps with the 3D model', 'the algorithm run'];
+async function saveSheet(name, shots) {
+  const page = await browser.newPage({ viewport: { width: 3 * OWNER.width + 4 * 24, height: 600 } });
+  try {
+    const cells = shots.map((shot) => `<figure><figcaption>${shot.name}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`);
+    await page.setContent(`<!doctype html><style>
+body { margin: 0; padding: 24px 24px 0; background: #6B6B6B; columns: 3; column-gap: 24px; }
+figure { margin: 0 0 24px; break-inside: avoid; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
+</style>${cells.join('')}`);
+    await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+  } finally {
+    await page.close();
+  }
+}
+
+for (const theme of ['dark', 'light']) {
+  test(`every kind of step reads clearly on a card with no fill, in Claude's ${theme} look`, { timeout: 120000 }, async (t) => {
+    const low = [];
+    const counts = [];
+    const shots = [];
+    await everyStep({ theme }, async (name, { tab, frame }) => {
+      const found = await lowContrast(frame, PARTS, CHATS[theme]);
+      counts.push(`${name} ${found.texts}`);
+      low.push(...found.low.map((text) => `${name}: ${text}`));
+      if (SHOTS && SHEET.includes(name)) shots.push({ name, png: await snap(tab, frame) });
+    });
+    t.diagnostic(`texts measured: ${counts.join('; ')}`);
+    for (const line of low) t.diagnostic(line);
+    assert.deepEqual(low, []);
+    assert.ok(counts.length >= 30, 'every scene was looked at');
+    if (SHOTS) await saveSheet(theme === 'dark' ? 'look-steps' : 'look-steps-light', SHEET.map((name) => shots.find((shot) => shot.name === name)));
+  });
+}
+
+// Look F, the one the owner picked: the main button in the product's green, cards with no fill and a clearer border,
+// Ask in the secondary text colour. From a host that sends light-dark() values, as Claude does, and from one that
+// sends the plain value for its mode.
+const LOOK_F = {
+  dark: { button: 'rgb(74, 222, 128)', label: 'rgb(5, 46, 22)', border: 'rgba(222, 220, 209, 0.3)', ask: 'rgb(194, 192, 182)' },
+  light: { button: 'rgb(21, 128, 61)', label: 'rgb(255, 255, 255)', border: 'rgba(31, 30, 29, 0.3)', ask: 'rgb(61, 61, 58)' },
+};
+test("in the chat the main button is the product's green, a card has no fill and a clearer border, and Ask is quiet, each reading at 4.5:1 or better", { timeout: 60000 }, async () => {
+  for (const theme of ['dark', 'light']) {
+    for (const plain of [false, true]) {
+      const host = await openHost(CAPS, { ...FULL, ...claude(theme, { plain }) }, { width: OWNER.width });
+      const { tab, frame, seen } = host;
+      try {
+        await paintChat(tab, theme);
+        await teach(host);
+        const what = `${theme}${plain ? ', plain values' : ''}`;
+        assert.deepEqual(await frame.evaluate(() => ({ style: document.documentElement.dataset.style, colours: document.documentElement.dataset.hostColors })), { style: 'native', colours: 'on' }, what);
+        const look = await frame.evaluate(() => {
+          const css = (selector) => getComputedStyle(document.querySelector(selector));
+          const [button, card, ask] = ['#cell-goal .btn-go', '#cell-goal', '#cell-goal .ask'].map(css);
+          return { button: button.backgroundColor, label: button.color, card: card.backgroundColor, border: card.borderTopColor, ask: ask.color, askFill: ask.backgroundColor, page: getComputedStyle(document.body).backgroundColor };
+        });
+        assert.deepEqual(look, { ...LOOK_F[theme], card: 'rgba(0, 0, 0, 0)', askFill: 'rgba(0, 0, 0, 0)', page: 'rgba(0, 0, 0, 0)' }, what);
+        for (const part of ['#cell-goal .btn-go', '#cell-goal .ask', '#cell-goal']) {
+          const found = await lowContrast(frame, part, CHATS[theme]);
+          assert.ok(found.texts > 0 && found.low.length === 0, `${what}: ${part} reads at 4.5:1 or better: ${found.low.join('; ')}`);
+        }
+        assert.deepEqual(seen.errors, []);
+      } finally {
+        await tab.close();
+      }
+    }
+  }
+});
+
+test('a host that sends no style variables gets cards with their fill, the green button, and steps that read clearly', { timeout: 120000 }, async (t) => {
+  for (const theme of ['dark', 'light']) {
+    let card = null;
+    const { low, counts } = await unclear({ theme, context: { theme }, examples: ['quicksort'] }, CHATS[theme]);
+    const host = await openHost(CAPS, { ...FULL, theme }, { width: OWNER.width });
+    try {
+      await teach(host);
+      card = await host.frame.evaluate(() => {
+        const css = (selector) => getComputedStyle(document.querySelector(selector));
+        return { colours: document.documentElement.dataset.hostColors, card: css('#cell-goal').backgroundColor, button: css('#cell-goal .btn-go').backgroundColor };
+      });
+    } finally {
+      await host.tab.close();
+    }
+    assert.equal(card.colours, 'off', theme);
+    assert.notEqual(card.card, 'rgba(0, 0, 0, 0)', `${theme}: the card keeps its fill`);
+    assert.equal(card.button, LOOK_F[theme].button, theme);
+    for (const line of low) t.diagnostic(`${theme}: ${line}`);
+    assert.deepEqual(low, [], theme);
+    assert.ok(counts.length >= 12, 'every scene was looked at');
+  }
+});
+
+// The student picks a mode the chat is not in: the page paints its own, in its own colours. A host that sends plain
+// values gives the colours of the chat's mode, which must not reach the page then: they made white buttons on white.
+test('a mode the chat is not in is drawn in the page\'s own colours, whatever the host sends', { timeout: 180000 }, async (t) => {
+  for (const [theme, mode] of [['dark', 'Light'], ['light', 'Dark']]) {
+    for (const plain of [true, false]) {
+      const what = `${mode} in a ${theme} chat${plain ? ', plain values' : ''}`;
+      const painted = [];
+      const low = [];
+      await everyStep({ theme, context: claude(theme, { plain }), mode, examples: ['quicksort'] }, async (name, { frame }) => {
+        painted.push(await frame.evaluate(() => ({ theme: document.documentElement.dataset.theme, colours: document.documentElement.dataset.hostColors, page: getComputedStyle(document.body).backgroundColor })));
+        low.push(...(await lowContrast(frame, `${PARTS}, #bar`, CHATS[theme])).low.map((text) => `${name}: ${text}`));
+      });
+      assert.ok(painted.length >= 12 && painted.every((p) => p.theme === mode.toLowerCase() && p.colours === 'off' && p.page !== 'rgba(0, 0, 0, 0)'), `${what}: ${JSON.stringify(painted[0])}`);
+      for (const line of low) t.diagnostic(`${what}: ${line}`);
+      assert.deepEqual(low, [], what);
+    }
+  }
+});
+
+test('a quiet button that starts the actions row lines up with the card\'s text', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const { tab, frame, seen } = host;
+  try {
+    await paintChat(tab, 'dark');
+    await teach(host, { lesson: {} });
+    // Where the words of each start, to the left.
+    const starts = (...selectors) =>
+      frame.evaluate((all) => all.map((selector) => {
+        const words = document.createRange();
+        words.selectNodeContents(document.querySelector(`.step[data-state="now"] ${selector}`));
+        return words.getBoundingClientRect().left;
+      }), selectors);
+    const lined = async (button, text, what) => {
+      const [b, t] = await starts(button, text);
+      assert.ok(Math.abs(b - t) <= 0.5, `${what}: the button's words start at ${b}px, the card's text at ${t}px`);
+    };
+    assert.equal(await now(frame).locator('.acts .sec .btn.quiet').textContent(), 'I can already: test me');
+    await lined('.acts .sec .btn.quiet', '.goal-text', 'I can already: test me');
+    await press(frame);
+    await goTo(frame, 'check');
+    assert.equal(await now(frame).locator('.acts .sec .btn.quiet').textContent(), 'Skip');
+    await lined('.acts .sec .btn.quiet', '.q', 'Skip');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
   }
 });

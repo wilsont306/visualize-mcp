@@ -961,18 +961,43 @@ progress { width: 100%; margin-top: 8px; }
 :where([data-style="playful"]) h1, :where([data-style="playful"]) h2, :where([data-style="playful"]) .goal-text { font-weight: 800; }
 /* Native: the page inside the chat, in Claude's own look (Claude's MCP Apps guidelines: the host's colours and font for
  * everything structural, the brand only on the main button, corners of 4 to 12 px, thin borders, no shadows). The
- * chosen style shows in fullscreen. */
-:root[data-style="native"] { --lift: none; --go-shadow: none;
+ * chosen style shows in fullscreen. The main button is the product's green: white on it is 5.0:1, and in dark the
+ * dark green on the light one is 8.5:1. */
+:root[data-style="native"] { --lift: none; --go-shadow: none; --go: #15803D; --go-ink: #FFFFFF;
+  --accent: #1F1E1D; --accent-ink: #FFFFFF; --accent-soft: #F0EEE6; --line: rgba(31, 30, 29, 0.15); --line-strong: rgba(31, 30, 29, 0.45); --focus: #2453D3; }
+:root[data-style="native"][data-theme="dark"] { --go: #4ADE80; --go-ink: #052E16;
+  --accent: #F5F4EE; --accent-ink: #1F1E1D; --accent-soft: #2B2A27; --line: rgba(245, 244, 238, 0.15); --line-strong: rgba(245, 244, 238, 0.45); --focus: #8FB0FF; }
+/* The chat's own colours, only while the page follows the chat (as for the cards' colours above). In a mode the chat
+ * is not in, a host that sends plain values gives the other mode's: white buttons on a white card. */
+:root[data-style="native"][data-host-colors="on"] {
   --accent: var(--color-text-primary, #1F1E1D); --accent-ink: var(--color-background-primary, #FFFFFF); --accent-soft: var(--color-background-secondary, #F0EEE6);
   --line: var(--color-border-tertiary, rgba(31, 30, 29, 0.15)); --line-strong: var(--color-border-primary, rgba(31, 30, 29, 0.45)); --focus: var(--color-ring-primary, #2453D3); }
-:root[data-style="native"][data-theme="dark"] {
+:root[data-style="native"][data-host-colors="on"][data-theme="dark"] {
   --accent: var(--color-text-primary, #F5F4EE); --accent-ink: var(--color-background-primary, #1F1E1D); --accent-soft: var(--color-background-secondary, #2B2A27);
-  --line: var(--color-border-tertiary, rgba(245, 244, 238, 0.15)); --line-strong: var(--color-border-primary, rgba(245, 244, 238, 0.45)); }
+  --line: var(--color-border-tertiary, rgba(245, 244, 238, 0.15)); --line-strong: var(--color-border-primary, rgba(245, 244, 238, 0.45)); --focus: var(--color-ring-primary, #8FB0FF); }
 :where([data-style="native"]) .cell { border: 1px solid var(--line); border-radius: 12px; }
+/* With the chat's colours, a card has no fill and a border clearer than a hairline, so the lesson reads as part of the
+ * conversation. The Next line under it has no fill either. A table is filled whole, as the column that stays put when
+ * it scrolls is; and a line's card gets an outline, since its tint may be the chat's own colour. */
+:where([data-style="native"][data-host-colors="on"]) .cell { background: transparent; border-color: var(--color-border-secondary, var(--line-strong)); }
+:where([data-style="native"][data-host-colors="on"]) .ghost { background: transparent; }
+:where([data-style="native"][data-host-colors="on"]) .table-scroll { background: var(--surface); }
+:where([data-style="native"][data-host-colors="on"]) .line-card { border: 1px solid var(--line); }
+/* On a phone the steps' 3D model stays in view over the list, so it keeps its fill: a panel of its own here. */
+@media (max-width: 599px) {
+  :where([data-style="native"][data-host-colors="on"]) .steps-body > .steps-rig { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+}
 :where([data-style="native"]) #bar, :where([data-style="native"]) .settings { border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
-:where([data-style="native"]) .btn-go { border-radius: 8px !important; }
+:where([data-style="native"]) .btn-go { background: var(--go) !important; color: var(--go-ink) !important; border-radius: 8px !important; }
+:where([data-style="native"]) .btn-go .kbd { opacity: 1; }
+/* A quiet button that starts the actions row (I can already: test me, Skip, Previous) lines its words up with the
+ * card's text: back by its padding and its border. */
+:where([data-style="native"]) .acts .sec > .btn.quiet:first-child { margin-left: calc(-12px - 1.5px); }
 :where([data-style="native"]) .opt { border-radius: 10px; }
 :where([data-style="native"]) .ask, :where([data-style="native"]) .btn-sure, :where([data-style="native"]) .seg { border-radius: 8px; }
+/* Ask is quiet here: the secondary text colour, no fill. */
+:where([data-style="native"]) .ask { color: var(--ink-2); background: transparent; }
+:where([data-style="native"]) .ask:hover { background: var(--accent-soft); }
 :where([data-style="native"]) .photo img { border-radius: 10px; }
 
 /* The fullscreen styles from docs/design/styles/, each scoped to its name. They bring their own light or dark colours
