@@ -477,9 +477,10 @@ export function start({ font }) {
   }
 
   // What a step's line says, and its mark. A step with questions, problems or a code exercise takes its mark from what
-  // became of them (itemState), and its line adds how the review went; any other step shows its own outcome.
+  // became of them (itemState), and its line adds how the review went; any other step shows its own outcome. A step the
+  // student has not had in front of them yet is not started, even where the whole lesson has every card drawn.
   function lineOf(step) {
-    if (!step.built) return { text: 'not started', state: 'todo' };
+    if (!step.built || !step.seen) return { text: 'not started', state: 'todo' };
     const own = step.c?.outcome?.() ?? { text: '', state: 'ok' };
     const keys = step.kind === 'block' ? itemKeys(step.block) : [];
     if (!keys.length) return own;
@@ -515,7 +516,8 @@ export function start({ font }) {
 
   // label: the step's number, or mark: an icon for a step without one (a review, the recap).
   function makeStep({ kind, id, title, verb, label = '', mark: markIcon = null, acts = false }) {
-    const step = { kind, id, title, verb, acts, built: false };
+    // seen: the student has had the step in front of them (see lineOf).
+    const step = { kind, id, title, verb, acts, built: false, seen: false };
     step.row = el('article', { className: 'row step', id: `step-${id}` });
     step.row.dataset.state = 'future';
     const mark = () => (markIcon ? icon(markIcon) : label);
@@ -2079,6 +2081,10 @@ export function start({ font }) {
     if (k > 0) started = true;
     if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
     const step = steps[k];
+    if (!step.seen) {
+      step.seen = true; // in front of the student now: once they leave it, its line says how it went
+      if (step.built) drawLine(step);
+    }
     build(step);
     step.refresh?.();
     steps.forEach((s, j) => {
@@ -2196,7 +2202,7 @@ export function start({ font }) {
       const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
       marks[j] = state || 'now';
       const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
-      const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
+      const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built && s.seen ? 'not tried' : 'not started' }[state];
       // The name starts with what the number stands for: a step, the goal, a review or the recap.
       chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
       if (j === at) chip.setAttribute('aria-current', 'step');
@@ -2471,9 +2477,55 @@ export function start({ font }) {
       return go(k);
     }
     at = k;
+    // The card picked is where the student is while the page scrolls to it, and the cards on the way are not read.
+    [jumpTo, readFrom] = [steps[k], null];
+    if (!steps[k].seen) {
+      steps[k].seen = true;
+      drawLine(steps[k]);
+    }
     steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     layoutBar();
     tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
+  }
+  // ---- The whole lesson: where the student is reading --------------------------------------------------------------
+  // With every card open, "you are here" goes with the card being read: the first while the page is at its top, the
+  // last in view at its foot, and between them the one across a line a third of the way down the view. The cards that
+  // line passes as the student scrolls are seen, as are the cards they act in; a card not seen yet is not marked done
+  // (lineOf). While a row's jump scrolls the page, the card it goes to stays where the student is, until the page gets
+  // there or the student scrolls, taps or presses a key. Inline in a chat the chat scrolls the frame, out of the page's
+  // sight: there the rows and what the student does say where they are.
+  let jumpTo = null; // the card a row's jump is scrolling to
+  let readFrom = null; // the card at the line when the page last looked, as the student scrolled
+  function follow() {
+    if (paced || !lesson || inlineInChat()) return;
+    const shown = steps.filter((s) => s.row.getClientRects().length);
+    const top = (s) => s.row.getBoundingClientRect().top;
+    const read = scrollY < 1 ? shown[0] : scrollY + innerHeight >= document.documentElement.scrollHeight - 1 ? shown.findLast((s) => top(s) < innerHeight) : shown.findLast((s) => top(s) <= innerHeight / 3) ?? shown[0];
+    if (!read || (jumpTo && read !== jumpTo)) return;
+    jumpTo = null;
+    const [from, to] = [readFrom ?? read, read].map((s) => steps.indexOf(s)).sort((a, b) => a - b);
+    readFrom = read;
+    const passed = steps.slice(from, to + 1).filter((s) => !s.seen);
+    for (const s of passed) s.seen = true;
+    if (read === steps[at] && !passed.length) return;
+    at = steps.indexOf(read);
+    progress();
+    tell({ type: 'step', step: stepName(), block: read.block?.id ?? null });
+  }
+  addEventListener('scroll', follow, { passive: true });
+  addEventListener('resize', follow);
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => (jumpTo = null), { capture: true, passive: true });
+  for (const type of ['pointerdown', 'focusin']) {
+    $('steps').addEventListener(
+      type,
+      (e) => {
+        const s = !paced && steps.find((x) => x.row.contains(e.target));
+        if (!s || s.seen) return;
+        s.seen = true;
+        progress();
+      },
+      true,
+    );
   }
   $('prev').append(icon('left'));
   $('onward').append(icon('onward'));
@@ -2604,6 +2656,8 @@ export function start({ font }) {
     $('next').hidden = true;
     progress();
     window.dispatchEvent(new Event('resize'));
+    [jumpTo, readFrom] = [null, null];
+    follow(); // where the student is: the card in view
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
   // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
@@ -2772,7 +2826,7 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
-    [drawn, keptAt] = [new WeakMap(), null]; // the outline starts afresh with the next lesson
+    [drawn, keptAt, jumpTo, readFrom] = [new WeakMap(), null, null, null]; // the outline starts afresh with the next lesson
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
