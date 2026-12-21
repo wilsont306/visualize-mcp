@@ -1574,13 +1574,15 @@ export function start({ font }) {
       const shape = media.lesson?.width / media.lesson?.height;
       if (p && shape > 0 && Number.isFinite(shape)) c.body.style.setProperty('--photo-shape', shape);
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
-      c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
+      const n = lesson.blocks.length;
+      c.body.append(el('p', { className: 'plan-h' }, `${n} ${n === 1 ? 'step' : 'steps'} · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
-      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
+      c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, n === 1 ? 'See the step' : `See the ${n} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
       c.asks = () => ({ about: `Its goal: “${goal}”` });
+      // Straight to the first check, unless step 1 is one: then Show me step 1 goes there already (a page of practice).
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
-      const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
+      const test = firstTest > 1 ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
         testPath = true;
         go(firstTest);
@@ -2288,7 +2290,8 @@ export function start({ font }) {
         'span',
         { className: 'what' },
         el('span', { className: 'name' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, where, how ? el('span', { className: 'how' }, where ? ' · ' : '', rich(how)) : null) : null),
-        el('span', { className: 's' }, rich(what)),
+        // In its own direction, as the lesson wrote it (a summary in a right-to-left script reads from the right).
+        el('span', { className: 's', dir: 'auto' }, rich(what)),
       ),
     );
     const state = mark && MARK[mark][1];
@@ -2298,8 +2301,8 @@ export function start({ font }) {
     return el('li', {}, row);
   }
   // What a step is for, in a line: the lesson's own summary of the block, else a short line made from what the block
-  // has (its kind and its size), never a piece cut from its text. The goal, a review card and the recap have lines of
-  // their own.
+  // has (its kind and its size), never a piece cut from its text, and none where that line would only say again what
+  // the step's name says. The goal, a review card and the recap have lines of their own.
   const some = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
   const MADE_UP = {
     note: () => 'One idea to read',
@@ -2312,11 +2315,26 @@ export function start({ font }) {
     practice: (b) => `${some(b.problems.length, 'A problem', 'problems')} to work out`,
     algorithm: (b) => `${ALGORITHMS[b.algorithm].short.replace(/^./, (c) => c.toUpperCase())}${b.input ? ` on ${b.input.length} numbers` : ''}, one move at a time`,
     rig: () => 'The move in 3D, to watch slowly',
-    footage: () => 'Your try beside the pro’s',
+    footage: () => 'Film a try and compare it',
     code: (b) => ({ predict: 'Code to predict, then run', run: 'Code to run and play with', modify: 'Code to change', make: 'Code to write' })[b.task],
   };
   const FIXED = { intro: 'What you will be able to do', review: 'Back for another try', recap: 'Say it in your own words, and see what to go over' };
-  const summaryOf = (s) => (s.kind === 'block' ? s.block.summary ?? MADE_UP[s.block.type](s.block) : FIXED[s.kind]);
+  // The words of a line that carry its meaning, each in one form ("pro's" is "pro", a drawing is a diagram, cards are
+  // flashcards), without the short words that join the others.
+  const SAME = { drawing: 'diagram', drawings: 'diagram', card: 'flashcards', cards: 'flashcards' };
+  const JOINING = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'at', 'by', 'for', 'and', 'or', 'it', 'its', 'is', 'then', 'that', 's']);
+  const meaning = (t) => new Set(words(plain(t)).split(' ').filter((w) => w && !JOINING.has(w)).map((w) => SAME[w] ?? w));
+  // A line says again what a name says when every word of one is in the other.
+  const restates = (line, name) => {
+    const [a, b] = [meaning(line), meaning(name)];
+    return a.size > 0 && b.size > 0 && ([...b].every((w) => a.has(w)) || [...a].every((w) => b.has(w)));
+  };
+  const summaryOf = (s) => {
+    if (s.kind !== 'block') return FIXED[s.kind];
+    if (s.block.summary) return s.block.summary;
+    const line = MADE_UP[s.block.type](s.block);
+    return restates(line, s.title) ? '' : line;
+  };
 
   // ---- The outline, by the room the frame has -----------------------------------------------------------------------
   // Under 600px (ROOMY) there is none: the bar's segments open the rows in place of the open card. Wider, the outline
