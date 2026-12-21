@@ -2446,7 +2446,12 @@ export function start({ font }) {
       $('settings-btn').setAttribute('aria-expanded', 'false');
     }
     layoutBar();
-    $('map-list').querySelector('[aria-current="step"]')?.focus();
+    const here = $('map-list').querySelector('[aria-current="step"]');
+    if (!here || outline) return here?.focus();
+    // On a phone the rows are in the page, in place of the card, and the list is taller than the frame was: the step
+    // you are on comes to the middle of the view, and again once the chat has made the frame as tall as the list.
+    here.focus({ preventScroll: true });
+    inView(() => here.scrollIntoView({ block: 'center' }));
   }
   $('segs').prepend(icon('list'));
   for (const b of toggles) b.addEventListener('click', () => showList(!rowsShow()));
