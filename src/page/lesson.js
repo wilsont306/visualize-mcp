@@ -2227,13 +2227,48 @@ export function start({ font }) {
   const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
   function showCurrent({ keep = true } = {}) {
     if (keep) keptAt = at;
-    // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
-    if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
+    // Over the card, or beside it in the chat, the frame grows to show the outline's box as tall as its rows need (CSS:
+    // --rows).
+    if (outline === 'over' || outline === 'side') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
+    fitNumbers();
     for (const box of scrollers) {
       if (keep) keepInView(box, box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
+  // In the chat the strip does not scroll in its box: Claude asks a view in the chat not to scroll inside itself, and
+  // there a swipe may scroll the chat instead. Where the numbers do not all fit beside the card, the strip shows the
+  // ones round the step you are on, and at each end with more, a button that says how many more and opens the outline,
+  // where every step is. So every step is a tap or two away.
+  const ends = [$('more-up'), $('more-down')];
+  function fitNumbers() {
+    const list = $('chips');
+    const items = [...list.children];
+    for (const item of items) item.hidden = false;
+    for (const end of ends) end.hidden = true;
+    if (outline !== 'strip' || !inlineInChat() || items.length < 2 || list.scrollHeight <= list.clientHeight + 1) return;
+    // How many numbers fit in the room the strip has, with this many ends.
+    const style = getComputedStyle(list);
+    const pitch = items[1].offsetTop - items[0].offsetTop;
+    const room = list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) + (parseFloat(style.rowGap) || 0);
+    ends[0].hidden = false;
+    const end = ends[0].offsetHeight;
+    ends[0].hidden = true;
+    const fits = (n) => Math.max(1, Math.floor((room - n * end) / pitch));
+    const k = items.findIndex((item) => item.querySelector('[aria-current="step"]'));
+    let shown = fits(2);
+    let first = Math.min(Math.max(0, k - Math.floor((shown - 1) / 2)), items.length - shown);
+    if (first <= 0) [first, shown] = [0, fits(1)];
+    else if (first + shown >= items.length) [first, shown] = [items.length - fits(1), fits(1)];
+    items.forEach((item, j) => (item.hidden = j < first || j >= first + shown));
+    for (const [button, more, where] of [[ends[0], first, 'above'], [ends[1], items.length - first - shown, 'below']]) {
+      button.hidden = more <= 0;
+      button.textContent = `+${more}`;
+      button.title = `${more} more ${where}: show every step`;
+      button.setAttribute('aria-label', button.title);
+    }
+  }
+  for (const end of ends) end.addEventListener('click', () => showList(true));
   // Scrolls a box, and nothing around it, to bring a part of it into view: to the middle, when any of it is out of
   // sight or where an end of the box fades out.
   function keepInView(box, part) {
@@ -2252,6 +2287,10 @@ export function start({ font }) {
   // A box changes height with the open card and with the frame, and the rows change height with the text's size.
   const sized = new ResizeObserver(() => showCurrent());
   for (const part of [...scrollers, $('map-list')]) sized.observe(part);
+  // The room the boxes have changes with the outline's cell, as tall as the card beside it, and with the view's height
+  // (in a chat, once the chat has heard the page's new height): what they show is laid out again, scrolled as it was.
+  new ResizeObserver(() => showCurrent({ keep: false })).observe($('outline'));
+  addEventListener('resize', () => showCurrent({ keep: false }));
 
   // ---- The rows: every step to jump from ----------------------------------------------------------------------------
   // In the open outline, in the list a phone's bar opens, and on the opening card: each step's mark, its number, its

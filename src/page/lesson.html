@@ -246,7 +246,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .cell.ol-box { margin-top: 12px; padding: 6px; }
 .nb.listing .ol-cell { display: block; }
 .nb.listing .cards, .nb.listing .room, .nb.listing > .tutor { display: none; }
-.nb[data-outline] { --ol: 48px; --gap: 12px; --aside: calc(var(--ol) + var(--gap)); }
+.nb[data-outline] { --ol: 48px; --gap: 12px; --aside: calc(var(--ol) + var(--gap)); --foot: 24px; }
 .nb[data-outline="side"] { --ol: 320px; }
 .nb[data-outline] .cols { grid-template-columns: var(--ol) minmax(0, 1fr); column-gap: var(--gap); margin-top: 14px; }
 .nb[data-outline] .ol-cell { display: block; grid-area: 1 / 1; }
@@ -254,7 +254,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* The first card starts level with the outline. */
 .nb[data-outline] .steps, .nb[data-outline]:not(.whole) .step[data-state="now"], .nb[data-outline] .steps > .step:first-child { margin-top: 0; }
 @media (min-width: 880px) {
-  .nb[data-outline] { --gap: 24px; }
+  .nb[data-outline] { --gap: 24px; --foot: 40px; }
   .nb[data-outline] .cols { margin-top: 16px; }
 }
 /* The outline never makes the page taller than the cards need: its cell adds nothing to the row's height, the box is
@@ -282,17 +282,20 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .ol-cell .map-btn[aria-expanded="true"]:not(:hover) { background: transparent; }
 /* The strip. Its numbers are --chip-gap apart, and a tap anywhere between two goes to the nearer (::after, placed from
  * the number's list item, so from the outside of its ring); on a touch screen they are 44px apart. The room round
- * them is for the focus ring. */
+ * them is for the focus ring. In the chat it does not scroll: where its numbers do not all fit beside the card,
+ * lesson.js shows the ones round the step you are on, and at each end with more, a button that says how many more and
+ * opens the outline (.more). */
 .nb[data-outline="strip"] .chips { --chip-gap: 4px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: 6px 0;
   overflow: hidden auto; scrollbar-width: none; }
 .chips > li { position: relative; display: flex; }
 .chip::after { content: ""; position: absolute; left: -9px; right: -9px; top: calc(var(--chip-gap) / -2); bottom: calc(var(--chip-gap) / -2); }
 @media (pointer: coarse) { .nb[data-outline="strip"] .chips { --chip-gap: 14px; } }
+.ol-cell .more { align-self: center; font: 600 calc(13px * var(--k) * var(--kf))/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 /* Open: the list scrolls in the box. Over the card, the box is as wide as the outline is where it has room, and has a
  * card's own colour, whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it
- * inert). Inline, the frame grows to show the box: as tall as its rows need (--rows, which lesson.js measures), up to
- * 640px, and to the height the chat lets a view be, where it says (--cap, from lesson.js; the 24px are the page's
- * own padding under the columns). */
+ * inert). Inline, open over the card or beside it, the frame grows to show the box: as tall as its rows need (--rows,
+ * which lesson.js measures), up to 640px, and to the height the chat lets a view be, where it says (--cap, from
+ * lesson.js; --foot is the page's own padding under the columns). */
 .nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; overflow: hidden auto; scrollbar-width: thin; }
 /* Where the numbers or the rows go on past the top or the bottom of their box, they fade out at that end, so it shows
  * there is more to scroll to. lesson.js sets how deep, --above and --below: up to the scroll padding, and no more than
@@ -300,7 +303,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nb[data-outline] :is(.chips, .step-map) { --above: 0px; --below: 0px; scroll-padding-block: 18px;
   --fade: linear-gradient(#0000, #000 var(--above), #000 calc(100% - var(--below)), #0000); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
 .nb[data-outline="over"] .ol-box { width: 320px; z-index: 6; background-color: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); }
-.nb[data-outline="over"] .ol-cell { --least: min(640px, var(--rows, 440px), calc(var(--cap, 9999px) - var(--from, 68px) - var(--safe-bottom, 0px) - 24px)); }
+.nb[data-outline="over"] .ol-cell, .nb.hugged[data-outline="side"] .ol-cell { --least: min(640px, var(--rows, 440px), calc(var(--cap, 9999px) - var(--from, 68px) - var(--safe-bottom, 0px) - var(--foot))); }
 .nb[data-outline="over"] .cards { opacity: .45; }
 .settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
 .settings[hidden] { display: none; }
@@ -1393,7 +1396,10 @@ progress { width: 100%; margin-top: 8px; }
     <nav class="ol-cell" id="outline" aria-label="Steps">
       <div class="cell ol-box" id="ol-box">
         <div class="ol-head"><span class="ol-title" aria-hidden="true">Steps</span><button class="nav-btn map-btn" id="map-btn" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"></button></div>
+        <!-- In the chat, where the strip has no room for every number: how many more there are above and below. -->
+        <button class="nav-btn more" id="more-up" type="button" aria-controls="step-map" hidden></button>
         <ol class="chips" id="chips"></ol>
+        <button class="nav-btn more" id="more-down" type="button" aria-controls="step-map" hidden></button>
         <div class="step-map" id="step-map" hidden><ol class="map-list" id="map-list"></ol></div>
       </div>
     </nav>
