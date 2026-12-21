@@ -287,6 +287,9 @@ test('the goal photo is beside the goal at 720px and at 600px, under it and held
       const full = await opening(frame);
       assert.ok(full.photo.y >= bottom(full.goal) && Math.abs(full.photo.width - full.goal.width) <= 0.5, `${shape}, full screen: the photo is under the goal and as wide: ${JSON.stringify(full)}`);
       assert.ok(shape === 'landscape' ? full.photo.height > 340 : Math.abs(full.photo.height - 360) <= 0.5, `${shape}, full screen: the large photo: ${JSON.stringify(full.photo)}`);
+      // And the chosen style, with its filled card: the chat's look is for the chat.
+      const look = await frame.evaluate(() => ({ style: document.documentElement.dataset.style, card: getComputedStyle(document.getElementById('cell-goal')).backgroundColor }));
+      assert.ok(look.style === 'playful' && look.card !== 'rgba(0, 0, 0, 0)', `${shape}, full screen: ${JSON.stringify(look)}`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
