@@ -586,6 +586,36 @@ test('content-4: with nothing done, the recap says the student is at it, and Mor
   }
 });
 
+test('content-4: in the whole lesson on one page, the opening card says the student is back at its start once they have answered something', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    // A lesson written to show whole: every card is open from the start, the opening card first.
+    const lesson = { ...quick(), pace: 'page' };
+    const { topic, blocks } = lesson;
+    const quiz = blocks.find((b) => b.type === 'quiz');
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2, 'every card is open');
+    const goalAsk = async () => {
+      const before = seen.messages.length;
+      await frame.locator('#step-goal .ask').click();
+      await frame.locator('#step-goal .ask-list').getByRole('button', { name: 'Can you explain this goal?', exact: true }).click();
+      await until(() => seen.messages.length, (n) => n === before + 1, 'the question about the goal');
+      return seen.messages.at(-1);
+    };
+    assert.ok((await goalAsk()).startsWith(`I’m starting the lesson “${topic}”.`), 'nothing done yet');
+    const card = frame.locator(`#step-${quiz.id}`);
+    await card.locator('.opt').nth(0).click();
+    await card.getByRole('button', { name: 'Think so' }).click();
+    assert.match(await card.locator('.band').textContent(), /^(Correct|Not quite)/);
+    const m = await goalAsk();
+    assert.ok(m.startsWith(`I’m back at the start of the lesson “${topic}”.`), m);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('content-5: with the run’s round question open, Ask treats it as a check: the question named, a hint first, the lesson’s own held back until it is answered', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {

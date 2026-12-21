@@ -2822,10 +2822,11 @@ export function start({ font }) {
   // Every step opened, and every question, problem, code exercise and run's practice in them answered or skipped.
   const finished = () => blockSteps().every((s) => s.built && !itemKeys(s.block).some(isLeft));
   // How a message from a step starts: the lesson, and the step's number and name. On the opening card, whether the
-  // student is starting or has come back to it; at the recap, whether they are done with every step.
+  // student is starting or has come back to it (they left it, or answered something in the whole lesson on one page);
+  // at the recap, whether they are done with every step.
   function whereAt(step) {
     const topic = `the lesson “${lesson.topic}”`;
-    if (step.kind === 'intro') return started ? `I’m back at the start of ${topic}.` : `I’m starting ${topic}.`;
+    if (step.kind === 'intro') return started || outcomes.size || skippedKeys.size ? `I’m back at the start of ${topic}.` : `I’m starting ${topic}.`;
     if (step.kind === 'recap') return finished() ? `I’ve finished ${topic}.` : `I’m at the recap of ${topic}.`;
     const from = step.kind === 'review' ? blockSteps().find((s) => s.block === step.of) : step;
     return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, “${from.title}”, in ${topic}.`;
