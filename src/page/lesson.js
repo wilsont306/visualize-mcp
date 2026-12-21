@@ -269,7 +269,8 @@ export function start({ font }) {
   const declared = (document.documentElement.dataset.modes ?? '').split(/\s+/).filter((m) => m === 'inline' || m === 'fullscreen');
   const MODES = declared.length ? declared : ['inline', 'fullscreen'];
   // Full screen, where the host offers it and the page supports it: a button in the bar, and in the title row
-  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page.
+  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page. Claude
+  // opens its side panel for the request where it has one, so the button is named for what happens in any host: Expand.
   let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
@@ -277,7 +278,7 @@ export function start({ font }) {
     $('full-btn').hidden = !canFull;
     const root = document.documentElement;
     root.dataset.display = display;
-    const name = display === 'fullscreen' ? 'Back to the chat' : 'Full screen';
+    const name = display === 'fullscreen' ? 'Back to the chat' : 'Expand';
     for (const b of [$('full-btn'), $('full-top')]) {
       b.replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
       b.setAttribute('aria-label', name);

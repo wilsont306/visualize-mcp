@@ -541,7 +541,7 @@ test("a lesson that opens in the chat and is then shown beside it keeps its plac
     setContext(inChat(760)); // the chat's width and cap come with the mode
     await until(() => shownStyle(frame), (style) => style === 'native', "Claude's look in the chat");
     await until(() => frame.locator('#room').isVisible(), Boolean, 'the line, back in the chat');
-    assert.equal(await back.getAttribute('aria-label'), 'Full screen');
+    assert.equal(await back.getAttribute('aria-label'), 'Expand');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
