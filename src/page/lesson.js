@@ -2131,9 +2131,7 @@ export function start({ font }) {
         return el('li', {}, chip);
       }),
     );
-    // --n, the number of steps: the gaps between the segments shrink with it, and an outline over the card is as tall
-    // as that many rows need.
-    for (const id of ['seg-track', 'outline']) $(id).style.setProperty('--n', marks.length);
+    $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
     $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');
     $('map-list').replaceChildren(...steps.map(row));
@@ -2150,6 +2148,8 @@ export function start({ font }) {
   const scrollers = [$('chips'), $('step-map')];
   const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
   function showCurrent() {
+    // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
+    if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
     for (const box of scrollers) {
       keepInView(box, box.querySelector('[aria-current="step"]'));
       fade(box);
@@ -2265,7 +2265,14 @@ export function start({ font }) {
   }
   // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from). It changes
   // with what is above them: the title as the frame gets narrower, the settings, the line for a step that needs room.
-  const place = () => $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY)}px`);
+  // And how tall the chat lets the view be, where it says (--cap): an outline over the card asks for no more.
+  function place() {
+    $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY)}px`);
+    const box = (inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
+    const cap = box.maxHeight ?? box.height;
+    if (cap > 0) $('outline').style.setProperty('--cap', `${cap}px`);
+    else $('outline').style.removeProperty('--cap');
+  }
   const above = new ResizeObserver(place);
   for (const id of ['title-block', 'settings', 'room']) above.observe($(id));
   // Opens the rows, or puts them away. Beside the cards the outline stays as the student leaves it, and the choice is

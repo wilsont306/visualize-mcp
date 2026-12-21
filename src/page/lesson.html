@@ -241,15 +241,16 @@ a { color: var(--accent); text-underline-offset: 3px; }
   .nb[data-outline] { --gap: 24px; }
   .nb[data-outline] .cols { margin-top: 16px; }
 }
-/* The outline never makes the page taller than the cards need: its cell adds nothing to the row's height past a least
- * height, the box is no taller than the cell, and the steps scroll inside the box. The box also fits in the view from
- * where the columns start (--from, which lesson.js measures), and stays in view while the cards scroll. Inline in a
- * chat the frame is as tall as the page (.hugged, from lesson.js), so the cell is as tall as the open card. Where the
- * frame has a height of its own (full screen, a side panel, a browser tab) the page fills it, and the columns take
- * what is left under the title. */
+/* The outline never makes the page taller than the cards need: its cell adds nothing to the row's height, the box is
+ * no taller than the cell, and the steps scroll inside the box. The box also fits in the view from where the columns
+ * start (--from, which lesson.js measures), and stays in view while the cards scroll. Inline in a chat the frame is as
+ * tall as the page (.hugged, from lesson.js), so the cell is as tall as the open card, or as a least height (--least)
+ * beside a shorter one. Where the frame has a height of its own (full screen, a side panel, a browser tab) the page
+ * fills it, and the columns take what is left under the title. */
 .nb[data-outline]:not(.hugged) { display: flex; flex-direction: column; min-height: 100vh; }
 .nb[data-outline]:not(.hugged) .cols { flex: 1 0 auto; }
-.nb[data-outline] .ol-cell { contain: size; min-height: var(--least, 232px); }
+.nb[data-outline] .ol-cell { contain: size; }
+.nb.hugged[data-outline] .ol-cell { min-height: var(--least, 232px); }
 .nb[data-outline] .ol-box { position: sticky; top: calc(var(--safe-top, 0px) + 8px); display: flex; flex-direction: column; margin: 0; padding: 4px 0;
   max-height: min(100%, calc(100vh - var(--from, 68px) - var(--safe-bottom, 0px) - 8px)); }
 .nb[data-outline] .ol-head { flex: none; display: flex; align-items: center; justify-content: center; }
@@ -266,16 +267,19 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .chips > li { position: relative; display: flex; }
 .chip::after { content: ""; position: absolute; left: -9px; right: -9px; top: calc(var(--chip-gap) / -2); bottom: calc(var(--chip-gap) / -2); }
 @media (pointer: coarse) { .nb[data-outline="strip"] .chips { --chip-gap: 14px; } }
-/* Open: the list scrolls in the box. Over the card, the box is wider than its column and has a card's own colour,
- * whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it inert). */
+/* Open: the list scrolls in the box. Over the card, the box is as wide as the outline is where it has room, and has a
+ * card's own colour, whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it
+ * inert). Inline, the frame grows to show the box: as tall as its rows need (--rows, which lesson.js measures), up to
+ * 640px, and to the height the chat lets a view be, where it says (--cap, from lesson.js; the 24px are the page's
+ * own padding under the columns). */
 .nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; overflow: hidden auto; scrollbar-width: thin; }
 /* Where the numbers or the rows go on past the top or the bottom of their box, they fade out at that end, so it shows
  * there is more to scroll to. lesson.js sets how deep, --above and --below: up to the scroll padding, and no more than
  * is out of sight past that end. The step you are on, and one the keyboard moves to, come to rest clear of the fade. */
 .nb[data-outline] :is(.chips, .step-map) { --above: 0px; --below: 0px; scroll-padding-block: 18px;
   --fade: linear-gradient(#0000, #000 var(--above), #000 calc(100% - var(--below)), #0000); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-.nb[data-outline="over"] .ol-box { width: 300px; z-index: 6; background-color: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); }
-.nb[data-outline="over"] .ol-cell { --least: min(440px, calc(var(--n, 7) * 62px + 52px)); } /* about what its rows need */
+.nb[data-outline="over"] .ol-box { width: 320px; z-index: 6; background-color: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); }
+.nb[data-outline="over"] .ol-cell { --least: min(640px, var(--rows, 440px), calc(var(--cap, 9999px) - var(--from, 68px) - var(--safe-bottom, 0px) - 24px)); }
 .nb[data-outline="over"] .cards { opacity: .45; }
 .settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
 .settings[hidden] { display: none; }

@@ -355,7 +355,7 @@ test('at 620px, as in a side panel, the strip shows; the outline opens over the 
 });
 
 test('inline with no room beside the card, the frame grows to show an outline opened over it, and shrinks back', { timeout: 60000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
+  const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
@@ -367,12 +367,31 @@ test('inline with no room beside the card, the frame grows to show an outline op
     // The frame grows to give the rows room, and the whole box is inside it: nothing of it is clipped.
     const frameHeight = async () => (await tab.locator('#f').boundingBox()).height;
     await until(frameHeight, (h) => h >= short.asked + 40, 'the frame to grow for the outline');
-    await until(async () => (await outline(frame)).box.height, (h) => h >= 400, 'the outline to take the room');
-    assert.ok((await outline(frame)).box.bottom <= (await frameHeight()), 'the outline is inside the frame');
+    // Every row of this lesson shows, with nothing to scroll to, and the frame is no taller than the box needs.
+    const hidden = () => frame.evaluate(() => document.getElementById('step-map').scrollHeight - document.getElementById('step-map').clientHeight);
+    await until(hidden, (px) => px <= 1, 'the outline to show every row');
+    const whole = await outline(frame);
+    assert.equal(whole.rows.length, 7);
+    assert.ok(whole.box.bottom <= (await frameHeight()), 'the outline is inside the frame');
+    const under = (await frameHeight()) - whole.box.bottom;
+    assert.ok(under <= 26, `the frame ends just under the box: ${under}px under it`);
+    assert.deepEqual(await fades(frame, '#step-map'), { above: false, below: false, mask: true });
     assert.ok(await inView(frame, '#map-list [aria-current="step"]', '#step-map'), 'the step you are on is in view');
     await tab.keyboard.press('Escape');
     const back = await fitted(frame, seen);
     assert.ok(Math.abs(back.asked - short.asked) <= 2, `closed, the frame fits the card again: ${back.asked}px, was ${short.asked}px`);
+
+    // Where the chat caps a view's height under what the rows need, the page asks for no more than the cap: the box
+    // fits the frame, and its rows scroll inside it.
+    setContext({ containerDimensions: { maxHeight: 560 } });
+    await toggle(frame).click();
+    await until(hidden, (px) => px > 20, 'the rows to scroll inside the outline');
+    await until(frameHeight, (h) => h === 560, 'the frame to be as tall as the cap lets it');
+    await until(() => seen.sizes.at(-1), (asked) => asked <= 560, 'the page to ask for no more than the cap');
+    const capped = await outline(frame);
+    assert.equal(capped.mode, 'over');
+    assert.ok(capped.box.bottom <= 560, `the outline is inside the frame: ${JSON.stringify(capped.box)}`);
+    assert.deepEqual(await fades(frame, '#step-map'), { above: false, below: true, mask: true });
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -501,6 +520,18 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
     await row(frame, 14).click();
     await toggle(frame).click();
     await strip('folded on a review card', { above: true, below: true });
+
+    // With no room beside the card, the outline opens over it. So many rows do not all show: the box stops at 640px,
+    // the frame grows to hold it, and the rows scroll inside it.
+    await setWidth(tab, frame, 717);
+    await toggle(frame).click();
+    const frameHeight = async () => (await tab.locator('#f').boundingBox()).height;
+    await until(async () => (await outline(frame)).box.height, (h) => Math.abs(h - 640) <= 1, 'the outline to be 640px tall');
+    const over = await outline(frame);
+    assert.equal(over.mode, 'over');
+    await until(frameHeight, (h) => h >= over.box.bottom, 'the frame to hold the outline');
+    assert.ok(await inView(frame, '#map-list [aria-current="step"]', '#step-map'), 'over the card: the row of the step you are on is in view');
+    assert.deepEqual(await fades(frame, '#step-map'), { above: true, below: true, mask: true });
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
