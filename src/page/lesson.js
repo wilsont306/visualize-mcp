@@ -2171,10 +2171,38 @@ export function start({ font }) {
   // at the top has a segment for each step, and opens the same rows in place of the open card. layoutBar draws the
   // numbers, the segments and the rows; layoutOutline picks what shows.
   const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
+  // The numbers and the rows are one Tab stop each: the step you are on, or the one the arrows moved to, takes Tab. The
+  // arrows, Home and End move between them, and Enter or Space opens a step. Each knows the step it opens (data-step),
+  // so the keyboard keeps its step when they are drawn again, or when the outline folds or opens. A step's number is
+  // named for the step and how it went, and described by what the step is for, as its row is.
+  const lists = [$('chips'), $('map-list')];
+  const itemsOf = (list) => [...list.querySelectorAll(':scope > li > button')];
+  const stepAt = (b) => (b?.dataset.step === undefined ? -1 : Number(b.dataset.step));
+  // Makes step j's button the list's Tab stop (else the step you are on's, else the first), and gives it back.
+  function rove(list, j = -1) {
+    const items = itemsOf(list);
+    const stop = items.find((b) => j >= 0 && stepAt(b) === j) ?? items.find((b) => b.getAttribute('aria-current') === 'step') ?? items[0];
+    for (const b of items) b.tabIndex = b === stop ? 0 : -1;
+    return stop;
+  }
+  for (const list of lists) {
+    list.addEventListener('keydown', (e) => {
+      const items = itemsOf(list);
+      const k = items.indexOf(e.target);
+      const to = { ArrowDown: k + 1, ArrowRight: k + 1, ArrowUp: k - 1, ArrowLeft: k - 1, Home: 0, End: items.length - 1 }[e.key];
+      if (k < 0 || to === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      const next = items[Math.max(0, Math.min(items.length - 1, to))];
+      for (const b of items) b.tabIndex = b === next ? 0 : -1;
+      next.focus();
+    });
+  }
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
     layoutOutline();
     if (!lesson) return;
+    const keys = lists.find((list) => list.contains(document.activeElement)); // the keyboard, in the numbers or the rows
+    const held = keys ? stepAt(document.activeElement) : -1;
     // Where Continue goes, for its row to say so: after the review, when one comes first.
     const next = paced ? pathFrom(at)[0] : null;
     const reviewFirst = next?.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
@@ -2188,6 +2216,8 @@ export function start({ font }) {
         const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
         // The name starts with what the number stands for: a step, the goal, a review or the recap.
         chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
+        chip.setAttribute('aria-description', plain(summaryOf(s))); // not the title, which says the name again
+        chip.dataset.step = j;
         if (j === at) chip.setAttribute('aria-current', 'step');
         chip.addEventListener('click', () => jump(j));
         return el('li', {}, chip);
@@ -2197,6 +2227,11 @@ export function start({ font }) {
     $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');
     $('map-list').replaceChildren(...steps.map(row));
+    // The keyboard keeps its step in the numbers and rows drawn afresh.
+    for (const list of lists) {
+      const stop = rove(list, held);
+      if (list === keys) stop?.focus({ preventScroll: true });
+    }
     // The opening card's list: what each step is for, and once the lesson has started, how it went.
     $('plan')?.replaceChildren(...blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
     $('prev').disabled = at <= 0;
@@ -2213,7 +2248,8 @@ export function start({ font }) {
     // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
     if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
     for (const box of scrollers) {
-      keepInView(box, box.querySelector('[aria-current="step"]'));
+      const keys = box.contains(document.activeElement) && document.activeElement !== box; // the step the keyboard is on
+      keepInView(box, keys ? document.activeElement : box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
@@ -2270,6 +2306,8 @@ export function start({ font }) {
     );
     const state = mark && MARK[mark][1];
     row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
+    row.setAttribute('aria-description', plain(what)); // what it is for: how it went is in its name already
+    row.dataset.step = j;
     if (mark === 'now') row.setAttribute('aria-current', 'step');
     row.addEventListener('click', () => jump(j));
     return el('li', {}, row);
@@ -2317,6 +2355,7 @@ export function start({ font }) {
     return fits;
   }
   function layoutOutline() {
+    const was = outlinePlace();
     const nb = $('nb');
     const on = !$('bar').hidden && ROOMY.matches;
     const open = on && (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open') && fitsBeside();
@@ -2333,11 +2372,26 @@ export function start({ font }) {
     $('map-btn').replaceChildren(icon(shown ? 'left' : 'list'));
     $('map-btn').title = shown ? 'Fold the steps' : 'Show the steps by name';
     $('cards').inert = mode === 'over'; // the card under an outline that is over it waits
+    keepPlace(was);
     place();
     if (mode === outline) return;
     outline = mode;
     showCurrent(); // the numbers or the rows have just come into sight
     fit(); // the open card is wider or narrower now, so taller or shorter
+  }
+  // Where the keyboard is in the outline: on a number or a row (and the step it opens), or on a button that opens the
+  // steps. Null where it is not in the outline.
+  function outlinePlace() {
+    const a = document.activeElement;
+    return lists.some((list) => list.contains(a)) || toggles.includes(a) ? { a, step: stepAt(a) } : null;
+  }
+  // When the outline changes by itself (the frame got wider or narrower) and hides what had the keyboard, the keyboard
+  // goes on from the same step in what shows now, its number or its row, else from the button that opens the steps.
+  function keepPlace(was) {
+    if (!was || was.a.getClientRects().length) return;
+    const shows = (b) => b?.getClientRects().length > 0;
+    const same = lists.flatMap(itemsOf).find((b) => was.step >= 0 && stepAt(b) === was.step && shows(b));
+    (same ?? toggles.find(shows))?.focus({ preventScroll: true });
   }
   // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from). It changes
   // with what is above them: the title as the frame gets narrower, the settings, the line for a step that needs room.
