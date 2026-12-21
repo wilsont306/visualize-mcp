@@ -8,7 +8,9 @@
 // block's solution prints, so nothing here trusts an expected output someone wrote. A guess comes before Run, and
 // help fades in as it is needed: a hint, then the worked solution after the hint or two misses.
 import { sameOutput, samePrediction } from './python.js';
-import { CODE_ASKS, clip, fenced } from './asks.js';
+import { CODE_ASKS, HOLDS, clip, quoted, coded, fenced } from './asks.js';
+import { holds } from './holds.js';
+import { LIMITS } from '../lesson/check.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -236,7 +238,7 @@ export function codeBlock(b, ctx) {
   function showLine(k, { lang = 'Python', text, note = null, extra = [], g, quiet = false }) {
     const code = String(text ?? '').trim();
     const ask = btn('Ask about this line', 'quiet');
-    ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, \`${clip(code, 200)}\`` : ''}?`, ask));
+    ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, ${coded(clip(code, 200))}` : ''}?`, ask));
     const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
     close.addEventListener('click', closeCard);
     const said = note ? el('p', {}, rich(note)) : null;
@@ -281,6 +283,7 @@ export function codeBlock(b, ctx) {
   const more = moreNote();
   moreCue(ed, wrap, more);
   const panels = [el('div', { className: 'lang-panel' }, wrap, more, keys)];
+  wrap.after(holds(ed, HOLDS.code));
   for (const a of b.also ?? []) {
     const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
     const lines = a.code.split('\n');
@@ -330,6 +333,7 @@ export function codeBlock(b, ctx) {
   const guessId = `guess-${b.id}`;
   const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it' }) : null;
   if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
+  if (predicting) guess.after(holds(guess, HOLDS.guess));
   // When Python doesn't load (a blocked CDN, a network blip): one plain line, a way to try again, and meanwhile Claude
   // can check the guess or the code. What the browser said is folded away.
   const tryAgain = btn('Try again', 'quiet');
@@ -409,7 +413,7 @@ export function codeBlock(b, ctx) {
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet');
-      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, \`${clip(ed.value.split('\n')[errLine - 1] ?? '', 200)}\`` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
+      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(ed.value.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
       errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
@@ -562,15 +566,16 @@ export function codeBlock(b, ctx) {
     gate();
   });
   askClaude?.addEventListener('click', () => {
-    const fence = (text, lang = '') => `\`\`\`${lang}\n${String(text).trimEnd()}\n\`\`\``;
     if (predicting && !guess.value.trim()) {
       ctx.say('Type a guess first');
       guess.focus();
       return;
     }
+    // The lesson's code and what the student wrote, each in a fence nothing in it can close, and each held to the size
+    // its box takes, so the message stays as Claude takes one.
     const text = predicting
-      ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n\n${fence(b.code, 'python')}\n\nMy guess at what it prints:\n${fence(guess.value)}`
-      : `Python didn't load in the lesson, so I can't run my code. The task: ${b.prompt}\nCan you check whether my code does it?\n\n${fence(ed.value, 'python')}`;
+      ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n${fenced(b.code, LIMITS.code, 'python')}\nMy guess at what it prints:${fenced(guess.value, HOLDS.guess)}`
+      : `Python didn't load in the lesson, so I can't run my code. The task: ${quoted(b.prompt)}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
     ctx.post([{ type: 'text', text }], sent);
   });
   runBtn.addEventListener('click', run);
@@ -614,9 +619,9 @@ export function codeBlock(b, ctx) {
   // answer is still to give (the prediction not run; the attempt not matched, nor the solution shown), a hint comes
   // first and the lesson's own questions wait.
   c.asks = () => {
-    const what = `The code exercise: “${b.prompt}”`;
+    const what = `The code exercise: ${quoted(b.prompt)}`;
     if (predicting) {
-      const code = `${what} Here is the code:${fenced(b.code, 2400, 'python')}`;
+      const code = `${what} Here is the code:${fenced(b.code, LIMITS.code, 'python')}`;
       if (!predicted) return { about: `${code}I haven’t run it yet.`, list: CODE_ASKS.guess, sealed: true };
       const printed = fenced(predicted.truth, 600);
       return { about: `${code}${predicted.right ? `I predicted what it printed:${printed}` : `I predicted:${fenced(predicted.said, 400)}It printed:${printed}`}`, list: CODE_ASKS.ran };

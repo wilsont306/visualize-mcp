@@ -6,7 +6,7 @@
 // page (codeview.js). Every written block shows the research sources it came from. What the student does is kept in
 // the host's model context, and their questions go to the chat from a short list under Ask, in plain words. ExtApps is
 // the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
-import { readLesson } from '../lesson/check.js';
+import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
@@ -15,7 +15,8 @@ import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
 import { createRunner } from './python.js';
 import { createChrome } from './chrome.js';
-import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, clip, fenced, sentences, tidy } from './asks.js';
+import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, quoted, fenced, sentences, tidy } from './asks.js';
+import { holds } from './holds.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
 
@@ -762,7 +763,7 @@ export function start({ font }) {
       const { count: times, target } = b.tries ?? {};
       const worked = c.step.tries?.rounds.at(-1);
       const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
-      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: “${b.items[shown].text}”`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
       return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
     show(0, { quiet: true });
@@ -801,7 +802,7 @@ export function start({ font }) {
     const cards = [];
     const list = el('ol', { className: 'stages' });
     let picked = -1; // the stage last pressed: what Ask is about
-    c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, “${b.stages[picked].name}”.` });
+    c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, ${quoted(b.stages[picked].name)}.` });
     b.stages.forEach((s, i) => {
       const card = el('button', { type: 'button', className: 'stage-card' }, el('span', { className: 'name' }, `${i + 1}. ${s.name}`), el('span', { className: 'text' }, rich(s.text)));
       card.setAttribute('aria-pressed', 'false');
@@ -916,7 +917,7 @@ export function start({ font }) {
     c.asks = () => {
       if (!queue.length) return { about: `I’ve learnt all ${b.cards.length} cards.`, list: CARD_ASKS.done };
       const card = b.cards[queue[0]];
-      return flipped ? { about: `The card: “${card.front}” Its back: “${card.back}”`, list: CARD_ASKS.back } : { about: `The card: “${card.front}” I haven’t turned it over yet.`, list: CARD_ASKS.front };
+      return flipped ? { about: `The card: ${quoted(card.front)} Its back: ${quoted(card.back)}`, list: CARD_ASKS.back } : { about: `The card: ${quoted(card.front)} I haven’t turned it over yet.`, list: CARD_ASKS.front };
     };
     show();
   }
@@ -1141,6 +1142,7 @@ export function start({ font }) {
       extras: () => [],
       onChange: null,
     };
+    field.parentElement.after(holds(field, HOLDS.answer)); // under the answer and its unit
     field.addEventListener('input', () => v.onChange?.());
     return v;
   }
@@ -1273,15 +1275,16 @@ export function start({ font }) {
       v.lock();
       const id = `why-${Math.random().toString(36).slice(2, 8)}`;
       const box = el('textarea', { className: 'explain', id, rows: 2, placeholder: 'It is right because…' });
+      const boxFull = holds(box, HOLDS.reason);
       const skipWhy = btn('Skip', 'quiet');
-      c.tell('unsure', 'Correct, but you weren’t sure', el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box);
+      c.tell('unsure', 'Correct, but you weren’t sure', el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box, boxFull);
       const off = () => (box.value.trim() ? '' : 'Write why first');
       box.addEventListener('input', () => c.gate(off()));
       c.primary('Explain', () => {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask the tutor to check it', 'quiet');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${clip(words, 1000)}`, c.step, ask));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q ?? '')}. The answer: ${quoted(r.truth)}. My reason: ${words}`, c.step, ask));
         c.tell('unsure', 'Your reason', el('blockquote', { className: 'said' }, words), r.because ? el('p', {}, el('b', {}, 'Why it is right: '), rich(r.because)) : null, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
         c.secondary(ask);
@@ -1372,7 +1375,7 @@ export function start({ font }) {
       c.asks = () => {
         const { r, shown } = state();
         const noun = kind === 'quiz' ? 'question' : 'problem';
-        const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: “${q.q}”`, r, shown);
+        const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
         return { ...a, sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
       if (j > 0) v.focus();
@@ -1573,7 +1576,7 @@ export function start({ font }) {
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
       c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
-      c.asks = () => ({ about: `Its goal: “${goal}”` });
+      c.asks = () => ({ about: `Its goal: ${quoted(goal)}` });
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
@@ -1689,7 +1692,7 @@ export function start({ font }) {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: “${asked.q}”`, r, shown);
+        return checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown);
       };
     };
     return step;
@@ -1709,15 +1712,17 @@ export function start({ font }) {
     const reasons = notes.length ? el('ul', { className: 'reasons' }, ...notes) : b.hint ? el('p', {}, rich(b.hint)) : null;
     const id = `${b.id}-reason`;
     const box = el('textarea', { className: 'reason', id, rows: 2, placeholder: 'It printed that because…' });
+    const boxFull = holds(box, HOLDS.reason);
     c.body.append(
       el('p', { className: 'was' }, icon('redo'), 'You predicted ', el('code', {}, o.said || '(nothing)'), '. Python printed ', el('code', {}, o.truth || '(nothing)'), '.'),
       el('p', { className: 'q' }, 'Why did it print that?'),
       el('pre', { className: 'code-show' }, b.code),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
       box,
+      boxFull,
     );
     // Ask is about the code, the prediction and what Python printed: a hint first, until the student has written why.
-    const exercise = `The code exercise: “${b.prompt}” Here is the code:${fenced(b.code, 2400, 'python')}`;
+    const exercise = `The code exercise: ${quoted(b.prompt)} Here is the code:${fenced(b.code, LIMITS.code, 'python')}`;
     c.asks = () => ({ about: `${exercise}I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
     const skip = btn('Skip', 'quiet');
     const notYet = btn('Not yet', 'quiet');
@@ -1738,7 +1743,7 @@ export function start({ font }) {
         const words = box.value.trim();
         box.readOnly = true;
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
-        check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${clip(words, 1000)}`, step, check));
+        check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
         if (!reasons) {
           c.tell('hint', 'Check it with the tutor', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
@@ -1796,6 +1801,7 @@ export function start({ font }) {
       // Explaining it back, for the tutor to check against the sources; then the key points. With a goal, the box asks
       // for the goal itself, just under it: explaining it is the one check of the goal.
       const words = el('textarea', { id: 'explain-text', rows: 3 });
+      const wordsFull = holds(words, HOLDS.explanation);
       const send = btn('Send to tutor');
       const sent = el('p', { className: 'small-note', ariaLive: 'polite' });
       const points = keyPoints();
@@ -1821,7 +1827,7 @@ export function start({ font }) {
         ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
         : [el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works')];
       const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?') : null;
-      const explain = el('details', { className: 'explain-back' }, ...ask, words, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
+      const explain = el('details', { className: 'explain-back' }, ...ask, words, wordsFull, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
       c.body.append(...[goal, explain, tally, look, keys].filter(Boolean));
       const sources = el(
         'details',
@@ -1869,7 +1875,7 @@ export function start({ font }) {
       // Ask is about the whole lesson: how it went, and the steps with something still to put right.
       c.asks = () => {
         const again = blockSteps().filter((s) => itemKeys(s.block).some(owed));
-        const still = again.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, “${s.title}”`).join('; ');
+        const still = again.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}`).join('; ');
         return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`), list: recapAsks(again.length > 0) };
       };
 
@@ -2752,7 +2758,7 @@ export function start({ font }) {
     clear();
     input = given;
     ({ lesson, leftOut, problems: notShown } = read);
-    brief = given.brief;
+    brief = cleanBrief(given.brief);
     seed = lesson.topic;
     for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
     showHeading(lesson.topic);
@@ -2776,13 +2782,14 @@ export function start({ font }) {
   // they did there, so it stands on its own: where they are also goes to the model's context (tellHost), but Claude
   // reads that through a tool call, not with the message.
 
-  // How a message from a step starts: the lesson, and the step's number and name.
+  // How a message from a step starts: the lesson, and the step's number and name. Lesson text in a message is in quotes
+  // it cannot close (quoted), and every message goes as Claude takes one (tidy, in post).
   function whereAt(step) {
-    const topic = `the lesson “${lesson.topic}”`;
+    const topic = `the lesson ${quoted(lesson.topic)}`;
     if (step.kind === 'intro') return `I’m starting ${topic}.`;
     if (step.kind === 'recap') return `I’ve finished ${topic}.`;
     const from = step.kind === 'review' ? blockSteps().find((s) => s.block === step.of) : step;
-    return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, “${from.title}”, in ${topic}.`;
+    return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, ${quoted(from.title)}, in ${topic}.`;
   }
   // A question from a step, sent from the student: where they are, then the question (text). What happened to it shows
   // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
@@ -2902,7 +2909,8 @@ export function start({ font }) {
   let lastTold = null;
   function tellHost() {
     if (!takesText(host?.getHostCapabilities()?.updateModelContext)) return;
-    const text = lesson ? `Where the student is in the lesson (JSON): ${JSON.stringify(snapshot())}` : `No lesson is shown.${unshown ? ` ${unshown}` : ''}`;
+    // The lesson's text is clean already; what the student typed is cleaned the same way.
+    const text = lesson ? `Where the student is in the lesson (JSON): ${JSON.stringify(snapshot(), (_, v) => (typeof v === 'string' ? cleanText(v) : v))}` : `No lesson is shown.${unshown ? ` ${cleanText(unshown)}` : ''}`;
     if (text === lastTold) return;
     lastTold = text;
     host.updateModelContext({ content: [{ type: 'text', text }] }).catch(() => {

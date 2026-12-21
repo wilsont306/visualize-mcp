@@ -2,7 +2,8 @@
 // brief; nothing here writes or fixes content, it only lists what is wrong, so the model can resend the whole lesson
 // at once. Written blocks must cite the brief's sources, practice must not copy the sources' own exercises, and the
 // computed blocks (algorithm) and drawn ones (diagram, rig) must hold together. The server checks every lesson with
-// this before it draws one; the page reads it again, leniently (readLesson). See docs/lesson-format.md for the format.
+// this before it draws one; the page reads it again, leniently (readLesson). Both read its text as the student reads
+// it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copiedFrom } from '../research/brief.js';
 
@@ -111,6 +112,104 @@ export function lessonNotes(lesson) {
   return notes;
 }
 
+// ---- Text as the student reads it --------------------------------------------------------------------------------
+// Lesson text comes from what the model read on the web, and a web page can hold text no one sees: zero-width and tag
+// characters, direction overrides, controls. The page sends lesson text to the chat inside the student's own message,
+// so text the student cannot read must not be in it. The server (teach) and the page (readLesson) clean lesson text
+// where they read it, so the page shows, tells the model and sends the same text; every message is cleaned again just
+// before it goes (tidy, in page/asks.js).
+
+// Every way of breaking a line.
+const BREAKS = /\r\n|[\r\v\f\u0085\u2028\u2029]/g;
+// What no one sees: controls (but a line break or a tab), format characters, the characters a font draws as nothing,
+// and half of a surrogate pair. A character is kept only where an emoji or a writing system needs it (keeps).
+const UNSEEN = /[^\P{Cc}\n\t]|[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cs}]/u;
+// Format characters that print: marks over the digits after them, such as Arabic's end of a verse (۝).
+const PRINTED = /[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}]/u;
+// The scripts where a zero-width joiner or non-joiner picks how letters join or stack: the joined ones (Arabic, Syriac,
+// N'Ko, Adlam, Hanifi Rohingya, Mongolian) and those of South and Southeast Asia.
+const JOINED = new RegExp(`[${['Arab', 'Syrc', 'Nkoo', 'Adlm', 'Rohg', 'Mong', 'Deva', 'Beng', 'Guru', 'Gujr', 'Orya', 'Taml', 'Telu', 'Knda', 'Mlym', 'Sinh', 'Tibt', 'Mymr', 'Khmr', 'Java', 'Bali', 'Sund', 'Lana'].map((s) => `\\p{scx=${s}}`).join('')}]`, 'u');
+// The three flags made of tag letters: Scotland, England and Wales. Other tag letters make no flag, only hidden text.
+const TAG_FLAG = /^\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0073}\u{E0063}\u{E0074}|\u{E0065}\u{E006E}\u{E0067}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}/u;
+const is = (re) => (c) => re.test(c);
+const isLetter = is(/[\p{L}\p{M}]/u);
+const isPicture = is(/\p{Extended_Pictographic}/u);
+const isEmoji = is(/\p{Emoji}/u);
+const isModifier = is(/\p{Emoji_Modifier}/u);
+const isMongolian = (c) => /\p{L}/u.test(c) && /\p{scx=Mong}/u.test(c);
+
+// Whether an unseen character c stays: last is the character kept before it, next the one after it.
+function keeps(c, last, next) {
+  if (c === '\n' || c === '\t' || PRINTED.test(c)) return true;
+  if (c === '\u200C' || c === '\u200D') {
+    // A joiner after a letter or mark of a script that joins or stacks letters (Persian میخواهم, Hindi क्ष)...
+    if (isLetter(last) && JOINED.test(last)) return true;
+    // ...or a zero-width joiner that links two emoji into one (👨‍👩‍👧), after the first one's selector or skin tone.
+    return c === '\u200D' && (isPicture(last) || isModifier(last) || last === '\uFE0F') && isPicture(next);
+  }
+  // One variation selector after an emoji or a keycap's digit: emoji or text style (❤️, ☺︎, 1️⃣).
+  if (c === '\uFE0E' || c === '\uFE0F') return isEmoji(last);
+  // One Mongolian variation selector or vowel separator after a Mongolian letter.
+  if (c >= '\u180B' && c <= '\u180F') return isMongolian(last);
+  return false;
+}
+
+// Text as the student reads it: every line break a \n, and no character that no one sees, except where an emoji or a
+// writing system needs it. Cleaning it again changes nothing.
+export function cleanText(text) {
+  const s = String(text).replace(BREAKS, '\n');
+  if (!UNSEEN.test(s)) return s;
+  const chars = [...s];
+  let out = '';
+  let last = ''; // the last character kept
+  for (let i = 0; i < chars.length; i++) {
+    const flag = chars[i] === '\u{1F3F4}' ? TAG_FLAG.exec(chars.slice(i, i + 7).join(''))?.[0] : null;
+    if (flag) {
+      out += flag;
+      last = chars[i];
+      i += 6;
+    } else if (!UNSEEN.test(chars[i]) || keeps(chars[i], last, chars[i + 1] ?? '')) {
+      out += chars[i];
+      last = chars[i];
+    }
+  }
+  return out;
+}
+
+// A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
+// space, as the page shows them. lines holds the paths of the texts that keep their lines; skip, the names of fields
+// left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
+function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
+  if (typeof v === 'string') {
+    const kept = cleanText(v);
+    if (kept !== v.replace(BREAKS, '\n')) found.push(where);
+    return lines.has(where) ? kept : kept.replace(/\s*\n\s*/g, ' ');
+  }
+  const at = (k) => (where ? `${where}.${k}` : k);
+  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
+  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, skip, found })]));
+  return v;
+}
+
+// A lesson with its text as the student reads it (cleanText). A note's text and code keep their lines; every other text
+// is shown on one line, so it is put on one. found gets where characters were taken out, worded as checkLesson words
+// where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
+export function cleanLesson(lesson, found = []) {
+  if (!isTable(lesson)) return lesson;
+  const lines = new Set();
+  (Array.isArray(lesson.blocks) ? lesson.blocks : []).forEach((b, i) => {
+    if (b?.type === 'note') lines.add(`blocks[${i}].text`);
+    if (b?.type !== 'code') return;
+    lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
+    (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
+  });
+  return cleanAll(lesson, '', { lines, found });
+}
+
+// The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
+// left as they are.
+export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
+
 // How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
@@ -123,12 +222,12 @@ export function lessonNotes(lesson) {
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
 // checkLesson words them. In the lesson returned, "again" is read only on the questions and problems that take it
-// (choice and predict questions, number and text problems); on any other, it is a field the page does not know. The
-// lesson given is not changed.
+// (choice and predict questions, number and text problems); on any other, it is a field the page does not know. Its
+// text is read as the student reads it (cleanLesson), and checked so. The lesson given is not changed.
 export function readLesson(given, { brief } = {}) {
   const problems = [];
   const nothing = () => ({ lesson: null, leftOut: [], problems });
-  const lesson = isTable(given) ? { ...given } : given;
+  const lesson = cleanLesson(given);
   const out = new Set(); // "2": blocks[2] is left out; "2:1": question or problem 1 in it is
   // Each round leaves out or drops what has a problem, then looks again, since what pointed at it has one now. Every
   // problem a round finds is in something not yet left out or dropped, so each round leaves out or drops something, or

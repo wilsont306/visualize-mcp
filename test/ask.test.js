@@ -238,7 +238,7 @@ test('a message’s parts: cut to length, code as a block of its own, sentences 
   assert.equal(clip(`${'x'.repeat(8)}😀tail`, 10), `${'x'.repeat(8)}…`, 'not half a character');
   assert.equal(fenced('print(1)\n', 100, 'python'), '\n```python\nprint(1)\n```\n');
   assert.equal(fenced('', 100), '\n```\n(nothing)\n```\n');
-  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length);
+  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length + '(There is more: this is the start.)\n'.length, 'cut, and a line says so');
   assert.equal(sentences('I’m on step 1.', '', 'The question: “Q”', null, 'Why?', undefined), 'I’m on step 1. The question: “Q” Why?');
   assert.equal(sentences('Here is my code:\n```\nx\n```\n', 'Why?'), 'Here is my code:\n```\nx\n```\nWhy?', 'no space after a line break');
   assert.equal(tidy('a\r\nb\rc'), 'a\nb\nc');

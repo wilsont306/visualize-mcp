@@ -2,7 +2,9 @@
 // line of a button. A question is its words, or [words, more] when something goes to the chat with it that the list
 // does not show ("A hint first, please."). The first question of a list is the one for where the student is: Enter, or
 // Ask pressed twice, sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what the student is
-// on and has done (about), and this says what to ask about it.
+// on and has done (about), and this says what to ask about it. Below, how a message is put together: lesson text in
+// quotes (quoted), code in a fence (fenced), and the whole as Claude takes it (tidy).
+import { cleanText } from '../lesson/check.js';
 
 const HINT_FIRST = 'A hint first, please.';
 const HINT = 'Can you give me a hint?';
@@ -63,14 +65,14 @@ export const WHY_ASKS = {
 // given). Until it is, a hint comes first and the lesson's own questions wait (sealed), since they may lean on the
 // answer.
 export function checkAsks(what, r, shown) {
-  const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} “${clip(r.said, 200)}”`;
+  const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} ${quoted(clip(r.said, 200))}`;
   if (!said) {
     if (shown) return { about: `${what} I saw the answer before I tried it.`, list: [WALK, IDEA, ANOTHER] };
     return { about: `${what} I haven’t answered it yet.`, list: [HINT, 'Can you say the question another way?', NEEDED], sealed: true };
   }
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
   if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], HINT, NEEDED], sealed: true };
-  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was “${clip(r.truth, 200)}”.`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
+  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${quoted(clip(r.truth, 200))}.`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
 // The list under Ask, four at most, each as [words, more]: the step's first question, then the lesson's own for the
@@ -91,17 +93,43 @@ export function clip(text, max) {
   const t = String(text).trim();
   return t.length <= max ? t : `${t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
 }
-// Code or output as a block of its own in a message, cut to max characters.
-export const fenced = (text, max, lang = '') => `\n\`\`\`${lang}\n${clip(text ?? '', max) || '(nothing)'}\n\`\`\`\n`;
+// Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
+// so nothing in it can close them and speak in the student's voice.
+export const quoted = (text) => `“${String(text).replace(/\s*\n\s*/g, ' ').replace(/[“”„‟]/g, '"').trim()}”`;
+// Code in a line of a message, `like this`: on one line, between runs of backticks longer than any in it, so nothing in
+// it can close them (with a space inside when it starts or ends with a backtick).
+export function coded(text) {
+  const t = String(text).replace(/\s*\n\s*/g, ' ');
+  const tick = '`'.repeat(Math.max(0, ...Array.from(t.matchAll(/`+/g), (run) => run[0].length)) + 1);
+  return /^`|`$/.test(t) ? `${tick} ${t} ${tick}` : `${tick}${t}${tick}`;
+}
+// Code or output as a block of its own in a message, with the spaces it starts with (printed output can start with
+// some). Its fence is one backtick longer than any run of backticks in it, so nothing in it can close the block. Past
+// max characters it is cut, and a line after the block says so.
+export function fenced(text, max, lang = '') {
+  const all = String(text ?? '').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+  const body = all.length <= max ? all || '(nothing)' : `${all.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
+  const fence = '`'.repeat(Math.max(3, ...Array.from(body.matchAll(/`+/g), (run) => run[0].length + 1)));
+  return `\n${fence}${lang}\n${body}\n${fence}\n${all.length > max ? '(There is more: this is the start.)\n' : ''}`;
+}
 
 // Sentences put together as one message: a space between them, none after a line break.
 export const sentences = (...parts) => parts.filter(Boolean).reduce((text, part) => `${text}${text && !text.endsWith('\n') ? ' ' : ''}${part}`, '');
 
-// A message as Claude takes one: no invisible characters, and at most three line breaks or 64 spaces or tabs in a row
-// (Claude can refuse a message that breaks these, or runs past 8,000 characters).
-export const tidy = (text) =>
-  String(text)
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u00AD\u200B\u2060\uFEFF]/g, '')
+// The most a message to Claude may hold, in characters.
+export const MESSAGE = 8000;
+// What each box whose text goes to the chat holds, in characters: the student's explanation in the recap, their code,
+// their guess at what code prints, a reason they give, and a typed answer. A message carries what the box holds whole and
+// stays within 8,000 with the rest of it, so nothing the student wrote is cut on its way (page/holds.js).
+export const HOLDS = { explanation: 6000, code: 6000, guess: 1000, reason: 1000, answer: 200 };
+// A message as Claude takes one (it can refuse one that breaks these): no character no one sees (cleanText, the rule the
+// lesson's own text is read with), no spaces at the end of a line, at most three line breaks and 64 spaces or tabs in a
+// row, and at most 8,000 characters. Each part of a message is held to its own length before it gets here, so the last
+// is only a guard: past it, the message is cut and marked.
+export function tidy(text) {
+  const t = cleanText(text)
+    .replace(/[\t\p{Zs}]+$/gmu, '')
     .replace(/\n{4,}/g, '\n\n\n')
-    .replace(/[ \t]{65,}/g, (run) => run.slice(0, 64));
+    .replace(/[\t\p{Zs}]{65,}/gu, (run) => run.slice(0, 64));
+  return t.length <= MESSAGE ? t : `${t.slice(0, MESSAGE - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
+}

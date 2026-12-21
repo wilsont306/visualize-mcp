@@ -805,7 +805,7 @@ test('a message is in a form Claude takes: long code is cut, runs of blank lines
     assertStands(m, from(blocks.indexOf(modify) + 1, blocks.length, modify, topic));
     assert.ok(m.length < 4000, `${m.length} characters`);
     assert.match(m, /Here is my code:\n```python\ntotal = total \+ 1\n/);
-    assert.match(m, /…\n```\nCan you give me a hint\?$/, 'cut, and said so');
+    assert.match(m, /…\n```\n\(There is more: this is the start\.\)\nCan you give me a hint\?$/, 'cut, and said so');
     assert.doesNotMatch(m, /\n{4}/, 'at most three line breaks in a row');
     assert.doesNotMatch(m, /[ \t]{65}/, 'at most 64 spaces in a row');
     assert.doesNotMatch(m, /[\u00AD\u200B\u2060\uFEFF]/, 'no invisible characters');
