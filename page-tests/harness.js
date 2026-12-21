@@ -68,7 +68,9 @@ export function useHost() {
       assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
       results[name] = { args: { research: saved.structuredContent.research, lesson: ex.lesson }, result: taught };
     }
-    browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+    // Scrollbars show and take room, as on Windows (Playwright hides them unless told not to): a frame shorter than
+    // its page loses 15px of width to one.
+    browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ignoreDefaultArgs: ['--hide-scrollbars'] });
   });
 
   after(async () => {

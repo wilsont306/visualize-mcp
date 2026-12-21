@@ -126,6 +126,11 @@
 
 * { box-sizing: border-box; }
 html, body { overflow-x: clip; }
+/* Inline, the frame has no scrollbar of its own. One that takes room (15px on Windows) shows while the frame is still
+ * shorter than the page, so the page is measured 15px narrower. Where that makes it shorter (a photo scales with the
+ * width), the frame gets that height, the page no longer fits without the bar, and the bar stays, with nothing to
+ * scroll. Where a host caps the frame, the page still scrolls by wheel, touch and keys. */
+:root[data-display="inline"] { scrollbar-width: none; }
 body {
   margin: 0; color: var(--ink);
   background-color: var(--bg);
@@ -865,6 +870,24 @@ progress { width: 100%; margin-top: 8px; }
 
 /* ---- The goal, first ------------------------------------------------------------------------------------------- */
 .goal-text { font: 650 calc(20px * var(--k) * var(--kf))/1.4 var(--font-ui); margin: 2px 0 14px; max-width: var(--measure); text-wrap: pretty; }
+/* Inline in the chat, the opening card fits in one view. A photo as wide as the card is up to 360px tall, which put
+ * "Show me step 1" under the chat's fold. Here the photo is at most 240px tall, and no wider than its shape allows at
+ * that height (--photo-shape is its width over its height, from lesson.js), so no bands show beside a tall one. Where
+ * the card has 520px or more inside (a frame of about 600px), the photo sits beside the goal and the steps line, which
+ * float to its left. The safety notes float too: beside a tall photo, in the text's column, and across the card under
+ * a wide one (a shape under 1 picks the first width, over 1 the second, which fits only under the photo). The list of
+ * steps clears the photo when it opens, while "See the steps" stays where it was. Full screen keeps the large photo. */
+:root[data-display="inline"] #cell-goal { container-type: inline-size; }
+:root[data-display="inline"] #cell-goal .body { --photo-fit: calc(240px * var(--photo-shape, 9)); --photo-col: clamp(160px, var(--photo-fit), 42%); --text-col: calc(100% - var(--photo-col) - 20px); }
+:root[data-display="inline"] #cell-goal .photo img { max-width: var(--photo-fit); max-height: 240px; }
+@container (min-width: 520px) {
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) { display: flow-root; }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > :is(.goal-text, .plan-h, .safety) { float: left; clear: left; width: var(--text-col); }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .photo { float: right; width: var(--photo-col); margin: 8px 0 0; }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .safety { width: clamp(var(--text-col), calc((var(--photo-shape, 9) - 1) * 9999px), 100%); }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .plan-more { clear: left; }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .plan-more > .plan { clear: right; }
+}
 .plan-h { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 16px 0 6px; }
 .plan-more { margin: 4px 0 0; }
 .plan-more > summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 8px 0; width: fit-content; }
@@ -939,18 +962,43 @@ progress { width: 100%; margin-top: 8px; }
 :where([data-style="playful"]) h1, :where([data-style="playful"]) h2, :where([data-style="playful"]) .goal-text { font-weight: 800; }
 /* Native: the page inside the chat, in Claude's own look (Claude's MCP Apps guidelines: the host's colours and font for
  * everything structural, the brand only on the main button, corners of 4 to 12 px, thin borders, no shadows). The
- * chosen style shows in fullscreen. */
-:root[data-style="native"] { --lift: none; --go-shadow: none;
+ * chosen style shows in fullscreen. The main button is the product's green: white on it is 5.0:1, and in dark the
+ * dark green on the light one is 8.5:1. */
+:root[data-style="native"] { --lift: none; --go-shadow: none; --go: #15803D; --go-ink: #FFFFFF;
+  --accent: #1F1E1D; --accent-ink: #FFFFFF; --accent-soft: #F0EEE6; --line: rgba(31, 30, 29, 0.15); --line-strong: rgba(31, 30, 29, 0.45); --focus: #2453D3; }
+:root[data-style="native"][data-theme="dark"] { --go: #4ADE80; --go-ink: #052E16;
+  --accent: #F5F4EE; --accent-ink: #1F1E1D; --accent-soft: #2B2A27; --line: rgba(245, 244, 238, 0.15); --line-strong: rgba(245, 244, 238, 0.45); --focus: #8FB0FF; }
+/* The chat's own colours, only while the page follows the chat (as for the cards' colours above). In a mode the chat
+ * is not in, a host that sends plain values gives the other mode's: white buttons on a white card. */
+:root[data-style="native"][data-host-colors="on"] {
   --accent: var(--color-text-primary, #1F1E1D); --accent-ink: var(--color-background-primary, #FFFFFF); --accent-soft: var(--color-background-secondary, #F0EEE6);
   --line: var(--color-border-tertiary, rgba(31, 30, 29, 0.15)); --line-strong: var(--color-border-primary, rgba(31, 30, 29, 0.45)); --focus: var(--color-ring-primary, #2453D3); }
-:root[data-style="native"][data-theme="dark"] {
+:root[data-style="native"][data-host-colors="on"][data-theme="dark"] {
   --accent: var(--color-text-primary, #F5F4EE); --accent-ink: var(--color-background-primary, #1F1E1D); --accent-soft: var(--color-background-secondary, #2B2A27);
-  --line: var(--color-border-tertiary, rgba(245, 244, 238, 0.15)); --line-strong: var(--color-border-primary, rgba(245, 244, 238, 0.45)); }
+  --line: var(--color-border-tertiary, rgba(245, 244, 238, 0.15)); --line-strong: var(--color-border-primary, rgba(245, 244, 238, 0.45)); --focus: var(--color-ring-primary, #8FB0FF); }
 :where([data-style="native"]) .cell { border: 1px solid var(--line); border-radius: 12px; }
+/* With the chat's colours, a card has no fill and a border clearer than a hairline, so the lesson reads as part of the
+ * conversation. The Next line under it has no fill either. A table is filled whole, as the column that stays put when
+ * it scrolls is; and a line's card gets an outline, since its tint may be the chat's own colour. */
+:where([data-style="native"][data-host-colors="on"]) .cell { background: transparent; border-color: var(--color-border-secondary, var(--line-strong)); }
+:where([data-style="native"][data-host-colors="on"]) .ghost { background: transparent; }
+:where([data-style="native"][data-host-colors="on"]) .table-scroll { background: var(--surface); }
+:where([data-style="native"][data-host-colors="on"]) .line-card { border: 1px solid var(--line); }
+/* On a phone the steps' 3D model stays in view over the list, so it keeps its fill: a panel of its own here. */
+@media (max-width: 599px) {
+  :where([data-style="native"][data-host-colors="on"]) .steps-body > .steps-rig { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+}
 :where([data-style="native"]) #bar, :where([data-style="native"]) .settings { border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
-:where([data-style="native"]) .btn-go { border-radius: 8px !important; }
+:where([data-style="native"]) .btn-go { background: var(--go) !important; color: var(--go-ink) !important; border-radius: 8px !important; }
+:where([data-style="native"]) .btn-go .kbd { opacity: 1; }
+/* A quiet button that starts the actions row (I can already: test me, Skip, Previous) lines its words up with the
+ * card's text: back by its padding and its border. */
+:where([data-style="native"]) .acts .sec > .btn.quiet:first-child { margin-left: calc(-12px - 1.5px); }
 :where([data-style="native"]) .opt { border-radius: 10px; }
 :where([data-style="native"]) .ask, :where([data-style="native"]) .btn-sure, :where([data-style="native"]) .seg { border-radius: 8px; }
+/* Ask is quiet here: the secondary text colour, no fill. */
+:where([data-style="native"]) .ask { color: var(--ink-2); background: transparent; }
+:where([data-style="native"]) .ask:hover { background: var(--accent-soft); }
 :where([data-style="native"]) .photo img { border-radius: 10px; }
 
 /* The fullscreen styles from docs/design/styles/, each scoped to its name. They bring their own light or dark colours
