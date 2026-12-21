@@ -327,7 +327,7 @@ export function codeBlock(b, ctx) {
   const out = el('pre', { className: 'code-out', ariaLive: 'polite', hidden: true });
   const status = el('p', { className: 'status', role: 'status' });
   const guessId = `guess-${b.id}`;
-  const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'Type the output, exactly as Python would show it' }) : null;
+  const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it' }) : null;
   if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
   // When Python doesn't load (a blocked CDN, a network blip): one plain line, a way to try again, and meanwhile Claude
   // can check the guess or the code. What the browser said is folded away.

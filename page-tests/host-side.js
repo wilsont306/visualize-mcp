@@ -85,7 +85,8 @@ const label = async (frame) => (await now(frame).locator('[data-primary] .go-lab
 
 // What does not show whole, with the page scrolled to its top: a box or a line of text past the frame's edge (where
 // nothing scrolls it into view), text cut by a box that clips without scrolling, a label that spills out of its
-// button, controls that overlap, and a page wider than its frame. Each is { kind, what, by } (by: how many px).
+// button, controls that overlap, a placeholder longer than its empty field shows, and a page wider than its frame.
+// Each is { kind, what, by } (by: how far, as "12px"; for a placeholder, the lines it needs).
 // problemsIn looks in each of the styles in turn, picked as the settings' list picks them (the list is there whether
 // the panel is open or not), and goes back to the first: [{ style: the look the page then wore, problems }].
 const problemsIn = (frame, styles) =>
@@ -111,7 +112,7 @@ const problemsIn = (frame, styles) =>
         if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
         const r = e.getBoundingClientRect();
         if (!r.width || !r.height || clipperOf(e)) continue;
-        if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'out of the frame', what: name(e), by: Math.round(Math.max(r.right - W, -r.left)) });
+        if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'out of the frame', what: name(e), by: `${Math.round(Math.max(r.right - W, -r.left))}px` });
       }
       const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
       const range = document.createRange();
@@ -124,18 +125,18 @@ const problemsIn = (frame, styles) =>
         const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
         const clip = clipperOf(e, e);
         if (!clip) {
-          if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - W, -r.left)) });
+          if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - W, -r.left))}px` });
         } else if (!scrolls(clip)) {
           // A line cut on purpose ends in "…" or is clamped to a few lines.
           const c = clip.getBoundingClientRect();
           const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
-          if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - c.right, c.left - r.left)) });
+          if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - c.right, c.left - r.left))}px` });
         }
         const box = e.closest('button, .btn, .seg, .opt, select, th, td');
         if (box && !e.closest('.chips')) {
           const b = box.getBoundingClientRect();
           const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
-          if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: Math.round(by) });
+          if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: `${Math.round(by)}px` });
         }
       }
       // Controls: what shows of each (the part inside the box that scrolls or clips it) must not lie over another.
@@ -150,10 +151,20 @@ const problemsIn = (frame, styles) =>
           if (controls[i].contains(controls[j]) || controls[j].contains(controls[i])) continue;
           const x = Math.min(rects[i].right, rects[j].right) - Math.max(rects[i].left, rects[j].left);
           const y = Math.min(rects[i].bottom, rects[j].bottom) - Math.max(rects[i].top, rects[j].top);
-          if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: Math.round(Math.min(x, y)) });
+          if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: `${Math.round(Math.min(x, y))}px` });
         }
       }
-      if (document.documentElement.scrollWidth > W + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: document.documentElement.scrollWidth - W });
+      // An empty field's placeholder fits the lines the field shows (one, for a box of one row).
+      const pen = document.createElement('canvas').getContext('2d');
+      for (const field of document.querySelectorAll('#nb input[placeholder], #nb textarea[placeholder]')) {
+        if (!shown(field) || field.value) continue;
+        const cs = getComputedStyle(field);
+        pen.font = cs.font;
+        const room = field.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const lines = Math.ceil(pen.measureText(field.placeholder).width / room);
+        if (lines > (field.rows ?? 1)) out.push({ kind: 'placeholder cut off', what: `${name(field)} "${field.placeholder.slice(0, 28)}"`, by: `${lines} lines` });
+      }
+      if (document.documentElement.scrollWidth > W + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: `${document.documentElement.scrollWidth - W}px` });
       return out;
     };
     const wear = async (style) => {
@@ -333,7 +344,7 @@ async function shownWhole(lesson, context, width, { change, only = null } = {}) 
     await walk(frame, look, results[lesson].args.lesson.blocks);
     assert.ok(stops >= results[lesson].args.lesson.blocks.length + 2, `every step was looked at (${stops} stops)`);
     assert.deepEqual(errors(seen), []);
-    return [...found].map(([key, f]) => `${key} (${f.by}px; first at ${f.where}; in ${[...f.styles].join(', ')})`);
+    return [...found].map(([key, f]) => `${key} (${f.by}; first at ${f.where}; in ${[...f.styles].join(', ')})`);
   } finally {
     await tab.close();
   }
