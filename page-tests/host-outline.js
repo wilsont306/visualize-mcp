@@ -5,7 +5,8 @@
 // 600px it is folded to a strip of numbers, which opens beside the card where the card keeps 520px, and over the card
 // where it can't. Under 600px a thin bar of segments opens the same rows in place of the card. The outline never makes
 // the frame taller than the open card needs. A step's line is the lesson's own summary of the block, or one the page
-// makes up from what the block has. A phone's list and the opening card's say beside each name how the step went.
+// makes up from what the block has. Under it, a row of the outline says how its step went where there is a result to
+// tell; a phone's list and the opening card's say it for every step, beside the name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, SHOTS } from './harness.js';
@@ -56,8 +57,8 @@ const windowed = async ({ tab, setContext }, size) => {
 
 // The outline as it shows: how it is laid out, where its box and the open card are, and its numbers and rows as the
 // student reads them. A row's summary, its "said" (how its step went, or where it is on the path) and its mark are null
-// where the row does not show them. saidAt: beside the name, on its first line, or under it. ring: how the number is
-// coloured, and ringed: whether it has a ring at all.
+// where the row does not show them. saidAt: beside the name, on its first line, or under it; cut: a "said" that is not
+// shown whole. ring: how the number is coloured, and ringed: whether it has a ring at all.
 const outline = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -79,6 +80,7 @@ const outline = (frame) =>
         summaryUnder: shows(s) ? r(s).top >= r(t).bottom - 0.5 : null,
         said: text(o),
         saidAt: !shows(o) ? null : r(o).left >= r(t).right - 0.5 && r(o).top < firstLine ? 'beside' : r(o).top >= r(t).bottom - 0.5 ? 'under' : 'elsewhere',
+        cut: shows(o) && o.scrollHeight > o.clientHeight + 1,
         mark: shows(mk) ? mk.className.replace(/^mk\s*/, '') : null,
         ring: n.className.replace(/^n\s*/, ''),
         ringed: parseFloat(getComputedStyle(n).borderTopWidth) > 0,
@@ -183,8 +185,18 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
       assert.equal(walked.mode, 'side', 'still open');
       assert.deepEqual(walked.rows.map((r) => r.ring), ['ok', 'ok', 'todo', 'miss', 'now', 'todo', 'todo'], 'each ring coloured by how its step went');
       assert.deepEqual(walked.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', null, null, null], 'a mark at the end of each row whose step has one');
+      // The question that was missed says how it went, in words, under its summary.
+      assert.deepEqual(walked.rows.map((r) => r.said), [null, null, null, '0 of 1 right first time · 1 back in Review', 'you are here', 'next', null]);
+      assert.deepEqual(walked.rows.map((r) => r.saidAt), [null, null, null, 'under', 'under', 'under', null]);
+      assert.ok(walked.rows.every((r) => !r.cut), 'none of it cut off');
+      assert.ok(walked.rows.every((r) => r.summary), 'and every row still has its summary');
+      // It is in the row's name too, for a screen reader, and under the pointer. A step with nothing marked in it (the
+      // idea read, the run walked past) says how it went only there: its row leaves that to the mark.
       assert.equal(walked.rows[3].called, `3. ${lesson.blocks[2].title}, not quite, 0 of 1 right first time · 1 back in Review`, 'how it went is in the row’s name');
       assert.match(walked.rows[3].tip, /0 of 1 right first time/, 'and under the pointer');
+      assert.equal(walked.rows[1].called, `1. ${lesson.blocks[0].title}, done, read`);
+      assert.match(walked.rows[1].tip, / · read$/);
+      assert.equal(walked.rows[2].called, `2. ${lesson.blocks[1].title}, not run yet`);
       assert.equal(await frame.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, 'the outline does not make the page taller than the frame');
       if (look === 'dark') await shoot(tab, frame, 'outline');
       else await shoot(tab, frame, 'outline-light');
@@ -258,8 +270,11 @@ test('at 760px inline it is folded to a strip of numbers; opened, the names sit 
       assert.ok(o.card.width >= 520, `the card is still ${o.card.width}px wide`);
       assert.ok(o.box.right < o.card.left, 'the outline is beside the card');
       assert.deepEqual(o.rows.map((r) => r.name), ['Goal', ...lesson.blocks.map((b) => b.title), 'Recap']);
-      assert.ok(o.rows.every((r) => r.summary === null), 'names only: no room for the summaries');
-      assert.deepEqual(o.rows.map((r) => r.said), [null, null, null, null, 'you are here', 'next', null]);
+      assert.ok(o.rows.every((r) => r.summary === null), 'the names, with no room for the summaries');
+      // Under its name, the question that was missed still says how it went, and all of it shows.
+      assert.deepEqual(o.rows.map((r) => r.said), [null, null, null, '0 of 1 right first time · 1 back in Review', 'you are here', 'next', null]);
+      assert.ok(o.rows.every((r) => !r.cut), 'none of it cut off');
+      assert.deepEqual(o.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', null, null, null]);
       assert.equal(o.next, null);
       assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', 'focus on the step you are on');
       await fitted(frame, seen);
@@ -485,6 +500,9 @@ test('back on the opening card, its list says how each step went beside its name
       assert.ok(o.plan.every((r) => r.saidAt === 'beside'), `${what}: on the name’s line: ${JSON.stringify(o.plan.map((r) => r.saidAt))}`);
       assert.deepEqual(o.plan.map((r) => r.summary), lesson.blocks.map((b) => b.summary), `${what}: what each step is for`);
       assert.ok(o.plan.every((r) => r.summaryUnder), `${what}: under the name`);
+      // The outline open beside it says less: how a step went only where there is a result to tell (the question
+      // missed, and the practice with one of its two problems tried).
+      if (mode === 'side') assert.deepEqual(o.rows.map((r) => r.said), ['you are here', went[0], null, went[2], null, went[4], null], `${what}: the outline’s rows`);
     };
     for (const [px, mode] of [[1200, 'side'], [760, 'strip'], [620, 'strip'], [390, null]]) {
       await setWidth(tab, frame, px);
@@ -580,6 +598,14 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
     };
     await rows('on a review card, open', { above: true, below: true });
     assert.ok(await frame.evaluate(() => document.getElementById('step-map').scrollHeight > document.getElementById('step-map').clientHeight), 'the rows scroll inside the outline');
+    // Each check that was skipped says so under its name, and that it comes back; a step not opened says nothing more.
+    const open = (await outline(frame)).rows;
+    for (const b of checks) assert.match(open[blocks.indexOf(b) + 1].said, /^\d+ skipped · \d+ back in Review$/, `how ${b.id} went`);
+    assert.deepEqual([open[12].ring, open[12].said], ['unsure', 'skipped'], 'the cards, skipped');
+    assert.deepEqual([open[23].ring, open[23].said], ['ok', null], 'the recap, opened before, has no result of its own: its card sums up the others');
+    assert.equal(open[14].said, 'next', 'the card Continue goes to says so');
+    assert.deepEqual(open.filter((r, k) => r.ring === 'todo' && k !== 14).map((r) => r.said), Array(16).fill(null), 'and the 8 steps and 8 cards not opened say nothing more');
+    assert.ok(open.every((r) => !r.cut), 'none of it cut off');
     await row(frame, 23).click();
     assert.equal(await at(frame), 'step-recap');
     await rows('on the recap, open', { above: true, below: false });
@@ -652,8 +678,15 @@ test('marks, "you are here", Esc and focus: the rows show each step as its numbe
       assert.equal(o.rows[5].said, 'you are here', `${px}px`);
       assert.equal(o.rows[6].said, 'next, after the review', `${px}px: where Continue goes`);
       assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', `${px}px: focus on the step you are on`);
-      // How each went: beside the name on a phone, and in every row's name for a screen reader.
+      // How each went. A phone's rows all say it, beside the name. The outline's say it under the name where there is
+      // a result to tell (the quiz that was missed), whole, and leave the rest to the mark. Every row has it in its
+      // name, for a screen reader.
+      assert.match(went[3], /^0 of 1 right first time/);
       if (mode === null) assert.deepEqual(o.rows.map((r) => [r.said, r.saidAt]), went.map((line) => [line, 'beside']), `${px}px`);
+      else {
+        assert.deepEqual(o.rows.map((r) => [r.said, r.saidAt]), went.map((line, k) => (k === 3 || k >= 5 ? [line, 'under'] : [null, null])), `${px}px`);
+        assert.ok(o.rows.every((r) => !r.cut), `${px}px: none of it cut off`);
+      }
       assert.equal(o.rows[3].called, `3. ${blocks[quiz].title}, not quite, ${went[3]}`);
       assert.equal(o.rows[5].called, `5. ${blocks[4].title}, you are here`);
       assert.equal(o.rows[2].called, `2. ${blocks[1].title}, not started`);
@@ -667,6 +700,71 @@ test('marks, "you are here", Esc and focus: the rows show each step as its numbe
       assert.equal((await outline(frame)).list, false, `${px}px: closed`);
       assert.equal(await opener.getAttribute('aria-expanded'), 'false');
     }
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a row of the outline says how its step went where there is a result to tell: a check answered, a card of the review, a step to look at again', { timeout: 90000 }, async () => {
+  const host = await openHost(CAPS, FILLED, { width: 1200 });
+  const { tab, frame, bridge, seen } = host;
+  try {
+    await windowed(host, { width: 1200, height: 900 });
+    const said = async () => (await outline(frame)).rows.map((r) => r.said);
+    const rings = async () => (await outline(frame)).rows.map((r) => r.ring);
+
+    // Quicksort: the idea read, the run walked past, the question right, the comparison read, one problem right and
+    // one missed.
+    const quick = results.quicksort.result.structuredContent.lesson;
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    for (const _ of [1, 2, 3]) await press(frame);
+    assert.equal(await at(frame), 'step-check');
+    await now(frame).locator('.opt').nth(quick.blocks[2].questions[0].answer).click();
+    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await press(frame);
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice');
+    await now(frame).locator('.answer').fill('15');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the first problem marked right');
+    await press(frame);
+    await now(frame).locator('.answer').fill('3');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the second marked wrong');
+    // Back on the comparison: the question says it went right, and the practice what became of its two problems. The
+    // steps with nothing marked in them say nothing more than their mark.
+    await row(frame, 4).click();
+    assert.deepEqual(await rings(), ['ok', 'ok', 'todo', 'ok', 'now', 'miss', 'todo']);
+    assert.deepEqual(await said(), [null, null, null, '1 of 1 right first time', 'you are here', 'next · 1 of 2 right first time · 1 back in Review', null]);
+    // From the last step, the row after it goes by way of the review, as Continue does. Its card skipped, the card
+    // says so, and the practice says the problem is still to put right. The recap, opened and left, has no result of
+    // its own.
+    await row(frame, 5).click();
+    await row(frame, 6).click();
+    assert.equal(await at(frame), 'step-practice-1-review');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), 'step-recap');
+    await row(frame, 4).click();
+    assert.deepEqual(await rings(), ['ok', 'ok', 'todo', 'ok', 'now', 'miss', 'unsure', 'ok']);
+    assert.deepEqual(await said(), [null, null, null, '1 of 1 right first time', 'you are here', 'next · 1 of 2 right first time · 1 still to put right', 'skipped', null]);
+    assert.ok((await outline(frame)).rows.every((r) => !r.cut), 'none of it cut off');
+
+    // The balisong lesson: its how-to with two of its four steps seen, and its Try it skipped. Not a check, but a step
+    // to look at again, so its row says why.
+    const bali = results['balisong-y2k'].result.structuredContent.lesson;
+    const how = bali.blocks.findIndex((b) => b.type === 'steps');
+    await teach(bridge, 'balisong-y2k');
+    await until(() => frame.locator('#title').textContent(), (t) => t === bali.topic, 'the balisong lesson');
+    await press(frame);
+    await row(frame, how + 1).click();
+    await now(frame).locator('.step-list button').last().click();
+    await press(frame);
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.equal(await at(frame), `step-${bali.blocks[how + 1].id}`, 'Skip moves on');
+    assert.deepEqual(await rings(), ['ok', 'ok', 'todo', 'todo', 'unsure', 'now', 'todo', 'todo']);
+    assert.deepEqual(await said(), [null, null, null, null, `2 of ${bali.blocks[how].items.length} seen · Try it skipped`, 'you are here', 'next', null]);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

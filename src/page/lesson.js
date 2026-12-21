@@ -2178,16 +2178,22 @@ export function start({ font }) {
   // In the open outline, in the list a phone's bar opens, and on the opening card: each step's mark, its number, its
   // name, how it went and what it is for. A row opens its step.
   const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
+  // Whether a step has a result of its own to tell, past what its mark (state) says: it needs another look (a miss, a
+  // skip, not sure), or it asked something of the student and an answer is in (a question, a problem, code or a run's
+  // practice answered or skipped; cards all learnt; a card of the review put right). The recap's line sums up the
+  // other steps', which say it themselves.
+  const hasResult = (s, state) => state === 'miss' || state === 'unsure' || (state === 'ok' && s.acts && s.kind !== 'recap') || itemKeys(s.block).some((key) => !isLeft(key));
   // mark: the step's state, or null on the opening card before the lesson starts. next: what the row Continue goes to
-  // says of itself.
+  // says of itself. A row says how its step went; in the outline, only where there is a result to tell (CSS: .went).
   function stepRow(s, j, mark, next = '') {
     const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
     const what = summaryOf(s);
-    const went = mark === 'now' ? 'you are here' : mark ? lineOf(s).text : '';
+    const here = mark === 'now';
+    const went = here ? 'you are here' : mark ? lineOf(s).text : '';
     const said = next && !s.built ? next : [next, went].filter(Boolean).join(' · ');
     const row = el(
       'button',
-      { type: 'button', className: `map-row${next ? ' upnext' : ''}`, title: [what, said].filter(Boolean).map(plain).join(' · ') },
+      { type: 'button', className: ['map-row', next && 'upnext', mark && !here && hasResult(s, mark) && 'went'].filter(Boolean).join(' '), title: [what, said].filter(Boolean).map(plain).join(' · ') },
       mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
       el('span', { className: `n ${mark ?? ''}`.trim() }, n || icon(CHIP[s.kind])),
       el('span', { className: 'what' }, el('span', { className: 'name' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, rich(said)) : null), el('span', { className: 's' }, rich(what))),
