@@ -2458,8 +2458,14 @@ export function start({ font }) {
     at = k;
     steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     layoutBar();
-    tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
+    // The keyboard goes with it, and the step is named, as one opened step by step is.
+    focusStep(steps[k]);
+    const name = stepName();
+    say(`${steps[k].kind === 'block' ? `Step ${name}` : steps[k].kind === 'review' ? name.replace(/^r/, 'R') : steps[k].kind === 'intro' ? 'Goal' : 'Done'}, ${plain(steps[k].title)}`);
+    tell({ type: 'step', step: name, block: steps[k].block?.id ?? null });
   }
+  // The keyboard on a step: its heading, or the line over it where it has none.
+  const focusStep = (step) => (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
   $('prev').append(icon('left'));
   $('onward').append(icon('onward'));
   $('settings-btn').append(icon('sliders'));
@@ -2637,8 +2643,10 @@ export function start({ font }) {
       // is reading: the page scrolls by as much as the line moved the step.
       const kept = step && step === roomFor ? step.row : null;
       const top = kept?.getBoundingClientRect().top;
+      const had = room.contains(document.activeElement); // the keyboard was on Open full screen
       room.hidden = !tooTall;
       if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
+      if (had && step) focusStep(step);
     }
     roomFor = step ?? null;
   }
