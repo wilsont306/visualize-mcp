@@ -371,6 +371,60 @@ test('in the review and at the recap, Ask says which step a card came from, what
   assert.match(await pick('Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${lesson.topic}”\\. My results: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Can you quiz me on this lesson\\?$`));
 });
 
+// content-2, content-3 (fix-ask): what shows and what Ask says once the guess is in and the code has been changed.
+test('after the guess, another language’s note on a line opens; once the code is changed and run, Ask is about the code as it is now and what it printed', { timeout: 120000 }, async () => {
+  const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+  const predict = lesson.blocks.find((b) => b.id === 'predict-list');
+  const differs = predict.also.find((a) => a.language === 'JavaScript').differs.find((d) => d.line === 3).text.replace(/`/g, '');
+  const where = `I’m on step ${lesson.blocks.indexOf(predict) + 1} of ${lesson.blocks.length}, “${predict.title}”, in the lesson “${lesson.topic}”.`;
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+    await tab.goto(`${base}lesson.html`);
+    await tab.waitForSelector('html[data-ready]');
+    await jump(predict.id, tab);
+    const card = now(tab).locator('.line-card');
+    // The JavaScript's line 3, open from before the guess: its note on how it differs waits, then opens.
+    await now(tab).getByRole('tab', { name: 'JavaScript' }).click();
+    await now(tab).locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(2).click();
+    assert.match(await card.textContent(), /Its note opens after your guess\./);
+    assert.ok(!(await card.textContent()).includes(differs));
+    await now(tab).locator('.code-guess').fill('4 pear');
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+    assert.ok((await card.textContent()).includes(`Not like Python: ${differs}`), await card.textContent());
+    assert.doesNotMatch(await card.textContent(), /Its note opens/);
+
+    // The Python changed and run again: Ask sends the code as it is now and what it printed.
+    await now(tab).getByRole('tab', { name: 'Python' }).click();
+    const mine = "fruits = ['fig', 'kiwi', 'lime']\nfruits.append('pear')\nfruits.append('plum')\nprint(len(fruits), fruits[0])";
+    await now(tab).locator('.code-edit').fill(mine);
+    await now(tab).getByRole('button', { name: 'Edit and run' }).click();
+    await settled(60000, tab);
+    assert.equal(await out(tab).textContent(), '5 fig\n');
+    const list = now(tab).locator('.ask-list');
+    const asked = async (words) => {
+      await list.getByRole('button', { name: words, exact: true }).click();
+      return tab.locator('#copy-text').inputValue();
+    };
+    const changed = `${where} The code exercise: “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now:\n\`\`\`python\n`;
+    await now(tab).locator('.ask').click();
+    assert.equal(await asked('Why does it print that?'), `${changed}${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5 fig\n\`\`\`\nWhy does it print that?`);
+    // Changed again and not run: it says so, and asks about the code, not about an output it has not printed.
+    await now(tab).locator('.code-edit').fill(`${mine}\nprint(fruits)`);
+    await now(tab).locator('.ask').click();
+    assert.deepEqual(await list.locator('button > span:first-child').allTextContents(), ['What does this code do?', predict.ask[0].replace(/`/g, ''), 'Can you explain it line by line?', 'What should I try changing?']);
+    assert.equal(await asked('What does this code do?'), `${changed}${mine}\nprint(fruits)\n\`\`\`\nI haven’t run it since I changed it. What does this code do?`);
+    // Back to the lesson's code: the prediction and what it printed, as before any change.
+    await now(tab).getByRole('button', { name: 'Reset code' }).click();
+    await now(tab).locator('.ask').click();
+    assert.equal(await asked('Why does it print that?'), `${where} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
   const tab = await browser.newPage();
   try {
