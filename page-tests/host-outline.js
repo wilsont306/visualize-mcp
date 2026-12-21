@@ -5,7 +5,7 @@
 // 600px it is folded to a strip of numbers, which opens beside the card where the card keeps 520px, and over the card
 // where it can't. Under 600px a thin bar of segments opens the same rows in place of the card. The outline never makes
 // the frame taller than the open card needs. A step's line is the lesson's own summary of the block, or one the page
-// makes up from what the block has.
+// makes up from what the block has. A phone's list and the opening card's say beside each name how the step went.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, SHOTS } from './harness.js';
@@ -55,7 +55,9 @@ const windowed = async ({ tab, setContext }, size) => {
 };
 
 // The outline as it shows: how it is laid out, where its box and the open card are, and its numbers and rows as the
-// student reads them. A row's summary and its "said" are null where the row does not show them.
+// student reads them. A row's summary, its "said" (how its step went, or where it is on the path) and its mark are null
+// where the row does not show them. saidAt: beside the name, on its first line, or under it. ring: how the number is
+// coloured, and ringed: whether it has a ring at all.
 const outline = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -66,6 +68,25 @@ const outline = (frame) =>
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
     };
     const text = (e) => (shows(e) ? e.textContent : null);
+    const row = (b) => {
+      const [n, t, s, o, mk] = ['.n', '.t', '.s', '.o', '.mk'].map((part) => b.querySelector(part));
+      const r = (e) => e.getBoundingClientRect();
+      const firstLine = r(t).top + parseFloat(getComputedStyle(t).lineHeight);
+      return {
+        n: n.textContent,
+        name: t.textContent,
+        summary: text(s),
+        summaryUnder: shows(s) ? r(s).top >= r(t).bottom - 0.5 : null,
+        said: text(o),
+        saidAt: !shows(o) ? null : r(o).left >= r(t).right - 0.5 && r(o).top < firstLine ? 'beside' : r(o).top >= r(t).bottom - 0.5 ? 'under' : 'elsewhere',
+        mark: shows(mk) ? mk.className.replace(/^mk\s*/, '') : null,
+        ring: n.className.replace(/^n\s*/, ''),
+        ringed: parseFloat(getComputedStyle(n).borderTopWidth) > 0,
+        here: b.getAttribute('aria-current') === 'step',
+        called: b.getAttribute('aria-label'),
+        tip: b.title,
+      };
+    };
     return {
       mode: $('nb').dataset.outline ?? null,
       open: $('map-btn').getAttribute('aria-expanded') === 'true',
@@ -76,17 +97,9 @@ const outline = (frame) =>
       bar: { segments: shows($('segs')), back: shows($('prev')), on: shows($('onward')) },
       next: shows($('next')) ? $('next-text').textContent : null,
       chips: [...document.querySelectorAll('#chips .chip')].map((c) => c.className.replace(/^chip\s*/, '') || 'now'),
-      rows: [...document.querySelectorAll('#map-list .map-row')].map((b) => ({
-        n: b.querySelector('.n').textContent,
-        name: b.querySelector('.t').textContent,
-        summary: text(b.querySelector('.s')),
-        said: text(b.querySelector('.o')),
-        mark: b.querySelector('.mk')?.className.replace(/^mk\s*/, '') ?? null,
-        ring: b.querySelector('.n').className.replace(/^n\s*/, ''),
-        here: b.getAttribute('aria-current') === 'step',
-        called: b.getAttribute('aria-label'),
-        tip: b.title,
-      })),
+      rows: [...document.querySelectorAll('#map-list .map-row')].map(row),
+      // The opening card's own list of the steps, where that card is the open one.
+      plan: [...document.querySelectorAll('.step[data-state="now"] .plan .map-row')].map(row),
     };
   });
 const toggle = (frame) => frame.locator('#map-btn');
@@ -169,7 +182,7 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
       const walked = await outline(frame);
       assert.equal(walked.mode, 'side', 'still open');
       assert.deepEqual(walked.rows.map((r) => r.ring), ['ok', 'ok', 'todo', 'miss', 'now', 'todo', 'todo'], 'each ring coloured by how its step went');
-      assert.deepEqual(walked.rows.map((r) => r.mark), ['ok', 'ok', 'todo', 'miss', 'now', 'todo', 'todo']);
+      assert.deepEqual(walked.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', null, null, null], 'a mark at the end of each row whose step has one');
       assert.equal(walked.rows[3].called, `3. ${lesson.blocks[2].title}, not quite, 0 of 1 right first time · 1 back in Review`, 'how it went is in the row’s name');
       assert.match(walked.rows[3].tip, /0 of 1 right first time/, 'and under the pointer');
       assert.equal(await frame.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, 'the outline does not make the page taller than the frame');
@@ -419,13 +432,69 @@ test('at 390px the thin bar shows, and its list has the summary lines', { timeou
     assert.ok(o.list && !o.strip);
     assert.equal(o.card, null, 'the list is in place of the card');
     assert.deepEqual(o.rows.map((r) => r.summary), ['What you will be able to do', ...lesson.blocks.map((b) => b.summary), 'Say it in your own words, and see what to go over'], 'a summary under every name');
+    assert.ok(o.rows.every((r) => r.summaryUnder), 'under the name');
     assert.deepEqual(o.rows.map((r) => r.said).slice(1), ['read', 'you are here', 'next', 'not started', 'not started', 'not started'], 'and how each went beside it');
+    assert.ok(o.rows.every((r) => r.saidAt === 'beside'), `on the name’s own line: ${JSON.stringify(o.rows.map((r) => r.saidAt))}`);
     assert.deepEqual(o.rows.map((r) => r.mark), ['ok', 'ok', 'now', 'todo', 'todo', 'todo', 'todo']);
     assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing wider than the phone');
     await shoot(tab, frame, 'outline-phone');
     await row(frame, 3).click();
     assert.equal(await at(frame), 'step-check');
     assert.equal((await outline(frame)).list, false, 'closed once a step is picked');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('back on the opening card, its list says how each step went beside its name, at every width, whatever the outline shows', { timeout: 90000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context });
+  try {
+    await tab.setViewportSize({ width: 1280, height: 1000 });
+    await inChat(tab, 'dark');
+    const { lesson } = results.quicksort.result.structuredContent;
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    // Step 1 read, the run walked past, the question missed, the comparison read, and one of the two problems right.
+    await press(frame);
+    await press(frame);
+    await press(frame);
+    await now(frame).locator('.opt').nth(1).click();
+    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await frame.locator('.chip').nth(4).click();
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice');
+    await now(frame).locator('.answer').fill('15');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
+    await frame.locator('.chip').first().click();
+    assert.equal(await at(frame), 'step-goal');
+    await now(frame).locator('.plan-more summary').click();
+
+    // The list's own row, whatever is beside the card: the mark (a ring for a step not done), the plain number, the
+    // name with how the step went on its line, and under them what the step is for. Show me step 1 goes to step 1.
+    const went = ['next · read', 'not run yet', '0 of 1 right first time · 1 back in Review', 'read', '1 of 2 tried · 1 right first time'];
+    const listed = async (px, mode) => {
+      const what = `${px}px, ${mode ?? 'no outline'}`;
+      const o = await outline(frame);
+      assert.equal(o.mode, mode, what);
+      assert.deepEqual(o.plan.map((r) => r.n), lesson.blocks.map((_, k) => String(k + 1)), what);
+      assert.ok(o.plan.every((r) => !r.ringed), `${what}: plain numbers, not the outline’s rings`);
+      assert.deepEqual(o.plan.map((r) => r.mark), ['ok', 'todo', 'miss', 'ok', 'todo'], `${what}: every step’s mark`);
+      assert.deepEqual(o.plan.map((r) => r.said), went, `${what}: how each step went`);
+      assert.ok(o.plan.every((r) => r.saidAt === 'beside'), `${what}: on the name’s line: ${JSON.stringify(o.plan.map((r) => r.saidAt))}`);
+      assert.deepEqual(o.plan.map((r) => r.summary), lesson.blocks.map((b) => b.summary), `${what}: what each step is for`);
+      assert.ok(o.plan.every((r) => r.summaryUnder), `${what}: under the name`);
+    };
+    for (const [px, mode] of [[1200, 'side'], [760, 'strip'], [620, 'strip'], [390, null]]) {
+      await setWidth(tab, frame, px);
+      await listed(px, mode);
+      if (px === 760) await shoot(tab, frame, 'outline-goal');
+    }
+    // And beside the outline opened at 760px, where the card is at its narrowest.
+    await setWidth(tab, frame, 760);
+    await toggle(frame).click();
+    await listed(760, 'side');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -572,13 +641,19 @@ test('marks, "you are here", Esc and focus: the rows show each step as its numbe
       assert.equal(await opener.getAttribute('aria-expanded'), 'true');
       const o = await outline(frame);
       assert.equal(o.mode, mode, `${px}px`);
-      assert.deepEqual(o.rows.map((r) => r.mark), chips, `${px}px: each mark as its number shows it`);
+      // A phone's rows start with the mark, whatever it is. The outline's start with the number, coloured as the strip
+      // has it, and end with the mark of a step that has one.
+      if (mode === null) assert.deepEqual(o.rows.map((r) => r.mark), chips, `${px}px: each mark as its number shows it`);
+      else {
+        assert.deepEqual(o.rows.map((r) => r.ring), chips, `${px}px: each number coloured as the strip has it`);
+        assert.deepEqual(o.rows.map((r) => r.mark), ['ok', 'ok', null, 'miss', 'ok', null, null], `${px}px: a mark on each step done or missed`);
+      }
       assert.deepEqual(o.rows.map((r) => r.here), chips.map((c) => c === 'now'), `${px}px: the step you are on`);
       assert.equal(o.rows[5].said, 'you are here', `${px}px`);
       assert.equal(o.rows[6].said, 'next, after the review', `${px}px: where Continue goes`);
       assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', `${px}px: focus on the step you are on`);
       // How each went: beside the name on a phone, and in every row's name for a screen reader.
-      if (mode === null) assert.deepEqual(o.rows.map((r) => r.said), went);
+      if (mode === null) assert.deepEqual(o.rows.map((r) => [r.said, r.saidAt]), went.map((line) => [line, 'beside']), `${px}px`);
       assert.equal(o.rows[3].called, `3. ${blocks[quiz].title}, not quite, ${went[3]}`);
       assert.equal(o.rows[5].called, `5. ${blocks[4].title}, you are here`);
       assert.equal(o.rows[2].called, `2. ${blocks[1].title}, not started`);
