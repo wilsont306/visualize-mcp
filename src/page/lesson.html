@@ -870,6 +870,23 @@ progress { width: 100%; margin-top: 8px; }
 
 /* ---- The goal, first ------------------------------------------------------------------------------------------- */
 .goal-text { font: 650 calc(20px * var(--k) * var(--kf))/1.4 var(--font-ui); margin: 2px 0 14px; max-width: var(--measure); text-wrap: pretty; }
+/* Inline in the chat, the opening card fits in one view. A photo as wide as the card is up to 360px tall, which put
+ * "Show me step 1" under the chat's fold. Here the photo is at most 240px tall, and no wider than its shape allows at
+ * that height (--photo-shape is its width over its height, from lesson.js), so no bands show beside a tall one. In a
+ * frame 600px or wider it sits beside the goal and the steps line, which float to its left. The safety notes float
+ * too: beside a tall photo, in the text's column, and across the card under a wide one (a shape under 1 picks the
+ * first width, over 1 the second, which fits only under the photo). The list of steps clears the photo when it opens,
+ * while "See the steps" stays where it was. Full screen keeps the large photo. */
+:root[data-display="inline"] #cell-goal .body { --photo-fit: calc(240px * var(--photo-shape, 9)); --photo-col: clamp(160px, var(--photo-fit), 42%); --text-col: calc(100% - var(--photo-col) - 20px); }
+:root[data-display="inline"] #cell-goal .photo img { max-width: var(--photo-fit); max-height: 240px; }
+@media (min-width: 600px) {
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) { display: flow-root; }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > :is(.goal-text, .plan-h, .safety) { float: left; clear: left; width: var(--text-col); }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .photo { float: right; width: var(--photo-col); margin: 8px 0 0; }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .safety { width: clamp(var(--text-col), calc((var(--photo-shape, 9) - 1) * 9999px), 100%); }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .plan-more { clear: left; }
+  :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) > .plan-more > .plan { clear: right; }
+}
 .plan-h { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); margin: 16px 0 6px; }
 .plan-more { margin: 4px 0 0; }
 .plan-more > summary { cursor: pointer; font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--ink-2); padding: 8px 0; width: fit-content; }

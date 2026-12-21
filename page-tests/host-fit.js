@@ -96,7 +96,8 @@ test('a photo that does not load leaves no blank space: the frame shrinks to the
     fail();
     await until(() => photo.isHidden(), Boolean, 'the photo to hide itself');
     const after = await fitted(frame, seen);
-    assert.ok(after.asked < before.asked - 200, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px`);
+    // In the chat the photo sits beside the goal, so it took about 150px of the card's height, not its own 360px.
+    assert.ok(after.asked < before.asked - 100, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px`);
     await until(() => frameHeight(tab), (h) => Math.abs(h - after.asked) <= 1, 'the frame to shrink');
   } finally {
     await tab.close();
