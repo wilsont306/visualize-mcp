@@ -25,14 +25,24 @@ const failure = (text) => ({ content: [{ type: 'text', text }], isError: true })
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
-// The lesson page's address carries a hash of the page. Hosts may keep a copy of a page under its address, so a page
-// that changes needs a new address to be fetched again. Chats keep the address they were given, so the page's earlier
+// A page's address carries a hash of the page. Hosts may keep a copy of a page under its address, so a page that
+// changes needs a new address to be fetched again. Chats keep the address they were given, so a page's earlier
 // addresses (lesson.html, from before the hash, and older hashes) answer too, with the current page.
-async function pageAddress(html) {
+async function pageAddress(name, html) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
-  return `ui://learn/lesson-${hex(new Uint8Array(digest)).slice(0, 12)}.html`;
+  return `ui://learn/${name}-${hex(new Uint8Array(digest)).slice(0, 12)}.html`;
 }
-const EARLIER = /^lesson(-[0-9a-f]{1,64})?\.html$/;
+const EARLIER = { lesson: /^lesson(-[0-9a-f]{1,64})?\.html$/, practice: /^practice-[0-9a-f]{1,64}\.html$/ };
+
+// Where each page may show. Claude opens a view that prefers fullscreen in the panel beside the chat, without a click,
+// so the student can ask about a step and read the answer next to it. It is a hint: Claude tries once, and other hosts
+// may ignore it. A later view from the same connector that supports fullscreen takes the panel, and the one in it goes
+// back into the conversation. So more practice shows on a page that supports inline only, at its own address: it
+// stays in the chat, and the lesson stays beside it. A page tells the host its modes itself too (lesson.js reads them
+// from data-modes on <html>), and the practice page is the lesson page with that one attribute changed.
+const MODES = { lesson: ['inline', 'fullscreen'], practice: ['inline'] };
+const PREFERRED = { lesson: 'fullscreen' };
+const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
 
 const ID = /^r-[0-9a-f]{8,32}$/;
 
@@ -46,6 +56,8 @@ const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS
 // Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
 export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
+
+The lesson may be open in a panel beside the chat: when the student asks about its topic, answer in the chat, so they read your answer with the lesson still open (a new lesson would take its place).
 
 While the student works through a lesson, tutor them; don't lecture:
 - Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
@@ -68,10 +80,11 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   let built;
-  // The page and its address: { html, uri }.
-  const lessonPage = () =>
+  // The lesson page and the practice page, each with its address: { lesson: { html, uri }, practice: { html, uri } }.
+  const addressed = async (name, html) => ({ html, uri: await pageAddress(name, html) });
+  const pages = () =>
     (built ??= Promise.resolve(page())
-      .then(async (html) => ({ html, uri: await pageAddress(html) }))
+      .then(async (html) => ({ lesson: await addressed('lesson', html), practice: await addressed('practice', withModes(html, MODES.practice)) }))
       .catch((err) => {
         built = undefined;
         throw err;
@@ -208,7 +221,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store and the same page.
   async function buildServer() {
-    const { html, uri } = await lessonPage();
+    const shown = await pages();
     const server = new McpServer({ name: 'learn-mcp', version: '0.5.0' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
@@ -239,7 +252,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
         inputSchema: z.strictObject({ research: z.string().describe('The id save_research returned'), lesson: lessonSchema }),
-        _meta: { ui: { resourceUri: uri } },
+        _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
       teach,
     );
@@ -256,39 +269,46 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
           problems: problemsSchema,
           sources: z.array(z.number().int()).describe('Ids of the research sources the problems draw on'),
         }),
-        _meta: { ui: { resourceUri: uri } },
+        _meta: { ui: { resourceUri: shown.practice.uri } },
       },
       practice,
     );
 
-    // The page may fetch only the tracker for footage comparison, and use the camera to film an attempt.
-    const read = (address) => ({
-      contents: [
-        {
-          uri: address.href,
-          mimeType: RESOURCE_MIME_TYPE,
-          text: html,
-          // No border: the page is transparent by default, so it sits in the chat like the chat's own content.
-          _meta: { ui: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} }, prefersBorder: false } },
-        },
-      ],
+    // What each page asks of the host, on its entry in resources/list and on the page itself (which hosts read first).
+    // The page may fetch only the tracker for footage comparison, and use the camera to film an attempt. No border:
+    // the page is transparent by default, so it sits in the chat like the chat's own content.
+    const ui = (name) => ({
+      csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS },
+      permissions: { camera: {} },
+      prefersBorder: false,
+      availableDisplayModes: MODES[name],
+      ...(PREFERRED[name] ? { preferredDisplayMode: PREFERRED[name] } : {}),
     });
+    const read = (name) => (address) => ({ contents: [{ uri: address.href, mimeType: RESOURCE_MIME_TYPE, text: shown[name].html, _meta: { ui: ui(name) } }] });
     registerAppResource(
       server,
       'Lesson',
-      uri,
-      { description: 'Interactive lesson: diagrams, 3D moves, algorithms, quizzes, practice and footage comparison' },
-      read,
+      shown.lesson.uri,
+      { description: 'Interactive lesson: diagrams, 3D moves, algorithms, quizzes, practice and footage comparison', _meta: { ui: ui('lesson') } },
+      read('lesson'),
     );
-    // The page's earlier addresses answer too, without being listed.
+    registerAppResource(
+      server,
+      'Practice',
+      shown.practice.uri,
+      { description: 'More practice problems, marked on the page, with each worked solution', _meta: { ui: ui('practice') } },
+      read('practice'),
+    );
+    // Each page's earlier addresses answer too, without being listed.
     registerAppResource(
       server,
       'Lesson at an earlier address',
       new ResourceTemplate('ui://learn/{file}', { list: undefined }),
-      { description: 'The lesson page, for chats from before its address changed' },
+      { description: 'The lesson and practice pages, for chats from before their addresses changed' },
       (address, { file }) => {
-        if (!EARLIER.test(file)) throw new ResourceNotFoundError(address.href);
-        return read(address);
+        const name = Object.keys(EARLIER).find((k) => EARLIER[k].test(file));
+        if (!name) throw new ResourceNotFoundError(address.href);
+        return read(name)(address);
       },
     );
 

@@ -203,7 +203,8 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     await room.getByRole('button', { name: 'Open full screen' }).click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
-    assert.ok(await room.isHidden(), 'no line in full screen');
+    // The line goes once the page has the host's answer.
+    await until(() => room.isHidden(), Boolean, 'no line in full screen');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-style="bold" data-paper="chat" data-text="normal" data-font="plain">
+<html lang="en" data-modes="inline fullscreen" data-style="bold" data-paper="chat" data-text="normal" data-font="plain">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -160,6 +160,9 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
  * frame would hold the frame at its tallest, so only fullscreen fills it. */
 :root[data-display="fullscreen"] .nb { min-height: 100vh; }
+/* The narrowest frames (Claude's side panel can be about 320px wide): less margin round the card and inside it, so
+ * the step gets the width. */
+@media (max-width: 360px) { .nb { --px: 14px; padding-left: calc(10px + var(--safe-left, 0px)); padding-right: calc(10px + var(--safe-right, 0px)); } }
 .row { display: block; }
 .mg { display: none; }
 
@@ -228,6 +231,18 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .seg:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* About this view, folded at the foot of the settings: what the host told the page, a row a fact, and a button that
+ * copies it. A long value (the page's address) breaks to fit. */
+.about { border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--ink-2); }
+.about > summary { cursor: pointer; width: fit-content; padding: 10px 0 4px; font: 600 var(--t-sm)/1.3 var(--font-ui); }
+.about-list { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; }
+.about-list > div { display: contents; }
+.about-list dt { font-weight: 600; }
+.about-list dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.about-acts { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; max-width: none; }
+.about-acts .btn { min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
+.about-acts .small-note { margin: 0; }
+#about-text { margin-top: 8px; min-height: 0; font: var(--t-xs)/1.5 var(--font-mono); color: var(--ink-2); }
 /* A step taller than the chat lets the view be: one line at its top, with a button to full screen (lesson.js, fit). */
 .room { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 6px 6px 6px 12px; border-left: 3px solid var(--accent);
   border-radius: 0 8px 8px 0; background: var(--sunk); font-size: var(--t-sm); line-height: 1.35; color: var(--ink-2); }
@@ -327,6 +342,10 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 /* A long link or name breaks to fit the card. break-word, not anywhere: a table keeps its words whole and scrolls. */
 .cell { position: relative; display: flow-root; min-width: 0; background: var(--surface); border: 1px solid var(--line);
   border-radius: 12px; box-shadow: var(--lift); padding: 12px var(--px) 0; overflow-wrap: break-word; }
+/* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
+ * longest word. In a narrow panel a name as short as print(len(fruits)) is that long. */
+.opts, .order-list, .steps-body, .step-list, .step-extra, .went-wrong, .card-face, .line-card, .err-card, .rig-caption, .rig-poses, .refs, .checkpoints, .moments,
+.key-points ul, .srcs ol, .band .reasons { grid-template-columns: minmax(0, 1fr); }
 .cell-h { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 4px; }
 .kind { font: 600 calc(12.5px * var(--k) * var(--kf))/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -404,7 +423,8 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .foot + .acts { margin-top: 0; border-top: 0; }
 .acts .sec { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
 .acts .sec:empty { display: none; }
-.why-off { margin-left: auto; font-size: var(--t-sm); color: var(--ink-3); white-space: nowrap; }
+/* Why the main button is off, beside it; in a narrow card a long reason wraps, still on the button's side. */
+.why-off { margin-left: auto; font-size: var(--t-sm); color: var(--ink-3); text-align: right; }
 .why-off:empty { display: none; }
 .why-off:not(:empty) + .btn-go { margin-left: 4px; }
 .step[data-state="done"] .btn-go { display: none; }
@@ -418,20 +438,25 @@ code { font: .88em/1.3 var(--font-mono); background: var(--sunk); padding: 1px 5
 .btn-sure:hover { background: var(--accent); color: var(--accent-ink); }
 .btn-sure[aria-disabled="true"] { border-style: dashed; border-color: var(--line-strong); color: var(--ink-3); background: transparent; cursor: not-allowed; }
 .btn-sure { justify-content: center; }
-@media (max-width: 420px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } .btn-sure { padding: 0 6px; white-space: normal; line-height: 1.1; } }
+/* Narrower, the question goes on a line of its own, over three buttons of the same width; narrower still, a label
+ * may wrap, and the ↵ hint gives its room to the words. */
+@media (max-width: 520px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } }
+@media (max-width: 420px) { .btn-sure { padding: 0 6px; white-space: normal; line-height: 1.1; } .btn-sure .kbd { display: none; } }
 
 /* Buttons: one filled primary; outlined or quiet secondaries. */
 button { font: inherit; color: var(--ink); }
-/* :where() keeps these at no specificity, so a block's own button rules win. */
+/* :where() keeps these at no specificity, so a block's own button rules win. A label wraps where one line of it does
+ * not fit the card (a narrow panel, larger text, a wide font), so a button stays inside its card. */
 :where(.btn, .cell button:not(.ask):not(.trail-line)) {
   font: 600 16px/1 var(--font-ui); min-height: var(--control-h); padding: 0 16px; border-radius: 9px; border: 1.5px solid var(--line-strong);
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; background: transparent; color: var(--ink); white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; background: transparent; color: var(--ink);
 }
 :where(.cell button:not(.ask):not(.trail-line):not(.btn-go)):hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
 .cell button:disabled { opacity: .5; cursor: not-allowed; }
 .btn.quiet { border-color: transparent; color: var(--ink-2); padding: 0 12px; }
+/* Where the primary's label wraps ("Answer the 10 you left" at 320px), its lines sit close, with room above and below. */
 .btn-go { margin-left: auto; min-width: 140px; background: var(--accent) !important; color: var(--accent-ink) !important; border-color: transparent !important;
-  border-radius: 10px 8px 11px 9px / 9px 11px 8px 10px !important; box-shadow: var(--go-shadow); }
+  border-radius: 10px 8px 11px 9px / 9px 11px 8px 10px !important; box-shadow: var(--go-shadow); line-height: 1.2; padding-block: 6px; }
 .btn-go:hover { filter: brightness(1.08); }
 .btn-go[aria-disabled="true"] { background: var(--sunk) !important; color: var(--ink-3) !important; border: 1.5px dashed var(--line-strong) !important; box-shadow: none; cursor: not-allowed; filter: none; }
 .btn-go[aria-busy="true"] { cursor: progress; }
@@ -489,10 +514,12 @@ textarea { height: auto; min-height: 76px; padding: 10px 12px; font: var(--t-bod
 .order-list li { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; }
 .order-list li.good { border-color: var(--right); background: var(--right-soft); }
 .order-list li.pick { border-color: var(--wrong); background: var(--wrong-soft); }
-.order-list .item { flex: 1; }
+.order-list .item { flex: 1; min-width: 0; }
 .cell .order-list button { min-height: 40px; min-width: 40px; padding: 0 8px; }
-.label-picks { display: grid; gap: 8px; margin-top: 12px; }
+/* A row is no wider than the card, and a long name's list fits beside its number (26px, and the 8px between). */
+.label-picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
 .label-picks label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.label-picks select { max-width: calc(100% - 34px); }
 .label-picks .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--surface); font: 16px/1 var(--font-ui); }
 .label-picks .good { color: var(--right); } .label-picks .pick { color: var(--wrong); }
 .was { font-size: var(--t-sm); color: var(--ink-2); }
@@ -534,7 +561,7 @@ figure { margin: 0; }
 .steps-body { display: grid; gap: 16px; }
 .step-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: s; }
 .step-list li { counter-increment: s; }
-.cell .step-list button { display: grid; grid-template-columns: 2em 1fr; align-items: baseline; gap: 8px; width: 100%; text-align: left; white-space: normal; justify-content: stretch;
+.cell .step-list button { display: grid; grid-template-columns: 2em minmax(0, 1fr); align-items: baseline; gap: 8px; width: 100%; text-align: left; white-space: normal; justify-content: stretch;
   padding: 8px 12px; line-height: 1.4; font-weight: 400; border-color: transparent; }
 .step-list button::before { content: counter(s) "."; color: var(--ink-3); font-weight: 600; }
 .cell .step-list button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent); }
@@ -570,7 +597,7 @@ figure { margin: 0; }
 .try-it .unit { white-space: nowrap; }
 /* Where it went wrong: a button per step, in the step's words, one under another, numbered as in the list. */
 .went-wrong { display: grid; gap: 6px; margin-top: 8px; }
-.cell .went-wrong .btn { display: grid; grid-template-columns: 1.6em 1fr; align-items: baseline; gap: 4px; min-height: 44px; padding: 9px 12px; text-align: left;
+.cell .went-wrong .btn { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); align-items: baseline; gap: 4px; min-height: 44px; padding: 9px 12px; text-align: left;
   white-space: normal; line-height: 1.35; font-weight: 500; }
 .went-wrong .n { color: var(--ink-3); font-weight: 600; }
 
@@ -592,10 +619,17 @@ figure { margin: 0; }
 .compare tr:last-child > * { border-bottom: 0; }
 .compare thead th { font: calc(19px * var(--k) * var(--kf))/1.2 var(--font-ui); border-bottom: 1.5px solid var(--line-strong); }
 .compare tbody th { color: var(--ink-2); font-weight: 600; position: sticky; left: 0; background: var(--surface); }
+/* In the narrowest frames a table of two things fits without scrolling: closer cells, headings no larger than the text. */
+@media (max-width: 360px) {
+  .compare th, .compare td { padding: 8px; }
+  .compare thead th { font-size: calc(16px * var(--k) * var(--kf)); }
+}
 
 /* Flashcards */
 .card-face { padding: 24px; min-height: 160px; display: grid; gap: 12px; align-content: center; text-align: center;
   border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
+/* Centred lines are as wide as their words, up to the card's width: a long word breaks there. */
+.card-face p { max-width: min(100%, var(--measure)); }
 .card-face .side { color: var(--ink-3); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; margin: 0 auto; }
 .card-face .front { font: 600 calc(20px * var(--k) * var(--kf))/1.35 var(--font-ui); margin: 0 auto; }
 .card-face .back { font-size: calc(18px * var(--k) * var(--kf)); color: var(--accent); margin: 0 auto; }
@@ -656,10 +690,12 @@ figure { margin: 0; }
 .lc-acts { display: flex; gap: 8px; }
 .lc-acts .btn { margin-left: -12px; }
 /* When Python doesn't load: one plain line, Try again and Ask Claude, and what the browser said folded under it. */
-.py-down { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--notyet-soft); display: grid; gap: 2px; }
+.py-down { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--notyet-soft); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .py-down p { margin: 0; }
 .py-down-h { font-weight: 600; }
 .py-down-acts { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -12px; }
+/* In a narrow card a long label wraps inside its button: from the left, like the line above it. */
+.py-down-acts .btn { text-align: left; line-height: 1.25; padding-block: 6px; }
 .py-down .small-note:empty { display: none; }
 .py-down details { font-size: var(--t-sm); color: var(--ink-2); }
 .py-down summary { cursor: pointer; width: fit-content; padding: 4px 0; }
@@ -733,7 +769,10 @@ figure { margin: 0; }
    what to press; in the chat the drawing is kept short for that. Under it, a key to the parts' colours (a step that
    lights some parts dims the rest there too), the scrubber, and a pose back or on with the time. */
 .rig-stage { position: relative; height: 360px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #F7F4EC; }
-:root[data-display="inline"] .body > .rig-stage { height: 220px; }
+/* In a narrow card the stage keeps a picture's shape, wider than it is tall: in a tall narrow one the move swings
+   out of its sides. */
+.body > .rig-stage { width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: 360px; }
+:root[data-display="inline"] .body > .rig-stage { height: 220px; aspect-ratio: auto; }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
 .rig-caption { display: grid; margin: 0; font: var(--t-lead)/1.4 var(--font-ui); }
@@ -750,6 +789,7 @@ figure { margin: 0; }
 .rig-scrub { margin-top: 6px; }
 .rig-scrub input { width: 100%; }
 .rig-poses-acts { margin-top: 4px; }
+.rig-poses-acts .count { white-space: normal; } /* the time and pose wrap in a narrow card, as the run's count does */
 .rig-poses { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
 
 /* Footage: what to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A
@@ -1177,7 +1217,7 @@ progress { width: 100%; margin-top: 8px; }
           <option value="terminal">Terminal</option><option value="sport">Sport</option><option value="blueprint">Blueprint</option><option value="chalkboard">Chalkboard</option>
         </optgroup>
       </select>
-      <span class="small-note" id="style-note">In the chat, lessons use Claude's own look. Your style shows in fullscreen.</span>
+      <span class="small-note" id="style-note">Inside the chat, lessons use Claude's own look. Your style shows beside the chat and in full screen.</span>
     </fieldset>
     <fieldset><legend>Mode</legend>
       <label class="seg"><input type="radio" name="look" value="auto" checked>Match the chat</label>
@@ -1205,6 +1245,14 @@ progress { width: 100%; margin-top: 8px; }
       <label class="seg"><input type="radio" name="font" value="wide">Wide</label>
       <label class="seg"><input type="radio" name="font" value="book">Book</label>
     </fieldset>
+    <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
+    <details class="about" id="about">
+      <summary>About this view</summary>
+      <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
+      <dl class="about-list" id="about-list"></dl>
+      <p class="about-acts"><button class="btn" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
+      <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
+    </details>
   </div>
   <div class="room" id="room" hidden><span>This step needs more room.</span><button class="btn" id="room-btn" type="button">Open full screen</button></div>
   <!-- The Steps list, in place of the open card (a card itself, so it takes each style's look). -->

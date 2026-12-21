@@ -97,6 +97,7 @@ const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a ch
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
 const ASK = 'Ask the tutor about this step'; // what the Ask button is called, until its list is open
+const VERSION = '0.5.0'; // the page's own, as the host and "About this view" hear it
 
 export function start({ font }) {
   const chrome = createChrome();
@@ -217,6 +218,9 @@ export function start({ font }) {
   const SCHEME = { terminal: 'dark', sport: 'dark', blueprint: 'dark', chalkboard: 'dark', pop: 'light', glass: 'light', editorial: 'light', pastel: 'light', comic: 'light', swiss: 'light', sage: 'light', retro: 'light' };
   // Inline in the chat, the page wears Claude's own look ("native"), as the chat platforms' guidelines ask; the chosen
   // style shows in fullscreen, and when the page is open on its own. __DISPLAY__: tests and screenshots set the mode.
+  // The mode says where the page is, not how much room it has: Claude reports fullscreen for its side panel too, which
+  // can be 320px wide. So the mode picks the look, and the layout follows the frame's width (the stylesheet's width
+  // rules), whatever the mode.
   let display = globalThis.__DISPLAY__ ?? 'inline';
   const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__) && display === 'inline';
   const shownStyle = () => (inlineInChat() ? 'native' : settings.style);
@@ -254,13 +258,19 @@ export function start({ font }) {
     }
     takeDisplay(ctx);
     syncTheme();
+    drawAbout();
   };
-  // Full screen, where the host offers it: a button in the step bar, and in the title row while the opening card shows
-  // (the step bar comes once the student starts). The host's safe area pads the page.
+  // The display modes this page supports, as the server declares them for its address (learn.js): the lesson page
+  // both, the practice page inline only, so it stays in the chat. The host hears the same list when the page connects.
+  // A mode this page does not know is left out: a host may refuse a view that names one.
+  const declared = (document.documentElement.dataset.modes ?? '').split(/\s+/).filter((m) => m === 'inline' || m === 'fullscreen');
+  const MODES = declared.length ? declared : ['inline', 'fullscreen'];
+  // Full screen, where the host offers it and the page supports it: a button in the step bar, and in the title row
+  // while the opening card shows (the step bar comes once the student starts). The host's safe area pads the page.
   let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
-    if (Array.isArray(ctx?.availableDisplayModes)) canFull = ctx.availableDisplayModes.includes('fullscreen');
+    if (Array.isArray(ctx?.availableDisplayModes)) canFull = MODES.includes('fullscreen') && ctx.availableDisplayModes.includes('fullscreen');
     $('full-btn').hidden = !canFull;
     const root = document.documentElement;
     root.dataset.display = display;
@@ -2287,6 +2297,77 @@ export function start({ font }) {
     });
   }
 
+  // ---- About this view --------------------------------------------------------------------------------------------
+  // What the host told the page, to check a host by: who it is, how it shows the page, the room it gives and what it
+  // lets the page do. Folded at the foot of the settings, written when it opens and again whenever the host's context
+  // or the window changes. It names nothing of the student's: not the lesson, their answers, their language or their
+  // time zone.
+  const orNot = (text) => text || 'not given';
+  // The numbers a host gave of these, each with its name: "width 620 · height 900".
+  const measures = (given, names) => orNot(Object.entries(names).filter(([key]) => Number.isFinite(given?.[key])).map(([key, name]) => `${name} ${given[key]}`).join(' · '));
+  const yesNo = (flag) => (flag ? 'yes' : 'no');
+  // Whether the host takes these from the page, and in which forms (text, image).
+  const takes = (cap) => (cap ? ['yes', Object.keys(cap).join(', ')].filter(Boolean).join(': ') : 'no');
+  const TOLD = ['message', 'updateModelContext', 'serverTools', 'sampling', 'openLinks', 'sandbox']; // the capabilities with a row of their own
+  function aboutRows() {
+    const ctx = host?.getHostContext?.() ?? {};
+    const caps = host?.getHostCapabilities?.() ?? {};
+    const app = host?.getHostVersion?.();
+    const tool = ctx.toolInfo?.tool;
+    const device = ctx.deviceCapabilities ?? {};
+    const inputs = ['touch', 'hover'].filter((k) => typeof device[k] === 'boolean').map((k) => `${k} ${yesNo(device[k])}`);
+    return [
+      ['Page', `learn lesson page ${VERSION}`],
+      ['Address', orNot(tool?._meta?.ui?.resourceUri)],
+      ['Opened by', orNot(tool?.name)],
+      ['Page can show', MODES.join(', ')],
+      ['Host', host ? `${orNot([app?.name, app?.version].filter(Boolean).join(' '))}${ctx.userAgent ? ` (${ctx.userAgent})` : ''}` : 'none: the page is open on its own'],
+      ['Platform', orNot([ctx.platform, ...inputs].filter(Boolean).join(' · '))],
+      ['Display mode', orNot(ctx.displayMode)],
+      ['Modes on offer', Array.isArray(ctx.availableDisplayModes) ? ctx.availableDisplayModes.join(', ') || 'none' : 'not given'],
+      ['Container', measures(ctx.containerDimensions, { width: 'width', maxWidth: 'max width', height: 'height', maxHeight: 'max height' })],
+      ['Window', `${innerWidth} × ${innerHeight}`],
+      ['Safe area', measures(ctx.safeAreaInsets, { top: 'top', right: 'right', bottom: 'bottom', left: 'left' })],
+      ['Theme', orNot(ctx.theme)],
+      // Of the variables the protocol names, the ones the host gave a value.
+      ['Style variables', `${Object.values(ctx.styles?.variables ?? {}).filter(Boolean).length}, fonts ${yesNo(ctx.styles?.css?.fonts)}`],
+      ['Messages', takes(caps.message)],
+      ['Model context', takes(caps.updateModelContext)],
+      ['Server tools', yesNo(caps.serverTools)],
+      ['Sampling', yesNo(caps.sampling)],
+      ['Open links', yesNo(caps.openLinks)],
+      // What the host says it let the frame use, of what the page asks for (the camera, to film a try).
+      ['Permissions', caps.sandbox ? Object.keys(caps.sandbox.permissions ?? {}).join(', ') || 'none' : 'not given'],
+      ['Also offered', Object.keys(caps).filter((k) => !TOLD.includes(k)).join(', ') || 'nothing else'],
+    ];
+  }
+  const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name}: ${value}`)].join('\n');
+  function drawAbout() {
+    if (!$('about').open) return;
+    $('about-list').replaceChildren(...aboutRows().map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value))));
+    if (!$('about-text').hidden) $('about-text').value = aboutText();
+  }
+  $('about').addEventListener('toggle', drawAbout);
+  addEventListener('resize', drawAbout);
+  // Copy puts it on the clipboard. Where the page may not write there (the frame's permissions policy refuses it, or
+  // the browser does), the text shows in a box, selected, to copy by hand.
+  const mayCopy = () => {
+    const policy = document.permissionsPolicy ?? document.featurePolicy;
+    return Boolean(navigator.clipboard?.writeText) && !(policy?.allowsFeature && !policy.allowsFeature('clipboard-write'));
+  };
+  $('about-copy').addEventListener('click', async () => {
+    const text = aboutText();
+    const box = $('about-text');
+    const copied = mayCopy() && (await navigator.clipboard.writeText(text).then(() => true, () => false));
+    box.value = text;
+    box.hidden = copied;
+    noteOn($('about-note'), copied ? 'Copied.' : 'Copy it from the box below.');
+    if (copied) return;
+    box.focus();
+    box.select();
+    box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
+  });
+
   // One step at a time, or every card open at once (nothing to press to move on, nothing folded).
   function setView(stepByStep) {
     paced = stepByStep;
@@ -2759,7 +2840,7 @@ export function start({ font }) {
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
-    const app = new ExtApps.App({ name: 'Lesson', version: '0.5.0' }, { availableDisplayModes: ['inline', 'fullscreen'] });
+    const app = new ExtApps.App({ name: 'Lesson', version: VERSION }, { availableDisplayModes: MODES });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name. Until then,
     // the arguments give its topic and goal: as they stream in, where the host sends them, then whole.

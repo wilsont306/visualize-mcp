@@ -59,13 +59,22 @@ test('in the Workers runtime the server offers the four tools and the lesson pag
     // The page's address carries a hash of the page built ahead of time.
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
-    assert.equal(tools.find((t) => t.name === 'practice')._meta.ui.resourceUri, uri);
     const { LESSON_PAGE } = await import(new URL('worker/lesson-page.js', ROOT));
     assert.ok(createHash('sha256').update(LESSON_PAGE).digest('hex').startsWith(uri.slice('ui://learn/lesson-'.length, -'.html'.length)), 'the start of the SHA-256 of the page the Worker serves');
     const r = await client.readResource({ uri });
     assert.equal(r.contents[0].text, LESSON_PAGE);
     assert.ok(r.contents[0].text.length > 1e6, 'the whole page, three.js and all');
     assert.deepEqual(r.contents[0]._meta.ui.permissions, { camera: {} });
+    // The lesson asks to open beside the chat; more practice shows on the same page at its own address, inline only.
+    assert.equal(r.contents[0]._meta.ui.preferredDisplayMode, 'fullscreen');
+    assert.deepEqual(r.contents[0]._meta.ui.availableDisplayModes, ['inline', 'fullscreen']);
+    const practice = tools.find((t) => t.name === 'practice')._meta.ui.resourceUri;
+    assert.match(practice, /^ui:\/\/learn\/practice-[0-9a-f]{6,}\.html$/);
+    const p = await client.readResource({ uri: practice });
+    assert.equal(p.contents[0].text, LESSON_PAGE.replace('data-modes="inline fullscreen"', 'data-modes="inline"'));
+    assert.notEqual(p.contents[0].text, LESSON_PAGE);
+    assert.deepEqual(p.contents[0]._meta.ui.availableDisplayModes, ['inline']);
+    assert.equal('preferredDisplayMode' in p.contents[0]._meta.ui, false);
     // The address from before the hash answers with the same page, for older chats.
     assert.equal((await client.readResource({ uri: 'ui://learn/lesson.html' })).contents[0].text, LESSON_PAGE);
   } finally {

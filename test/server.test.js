@@ -14,7 +14,9 @@ const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
 // The lesson page's address carries a hash of the page, so a host that keeps pages by address fetches a changed one:
 // the start of the page's SHA-256, in hex.
 const PAGE_URI = /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/;
-const names = (uri, html) => createHash('sha256').update(html).digest('hex').startsWith(uri.slice('ui://learn/lesson-'.length, -'.html'.length));
+// More practice shows on a page of its own, which stays in the chat. Its address carries its hash the same way.
+const PRACTICE_URI = /^ui:\/\/learn\/practice-[0-9a-f]{6,}\.html$/;
+const names = (uri, html) => createHash('sha256').update(html).digest('hex').startsWith(uri.slice(uri.lastIndexOf('-') + 1, -'.html'.length));
 const OLD_URI = 'ui://learn/lesson.html';
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
@@ -42,39 +44,89 @@ async function call(name, args) {
   }
 }
 
-test('the tools are research_plan, save_research, teach and practice; teach and practice show the lesson page', async () => {
+test('the tools are research_plan, save_research, teach and practice; teach shows the lesson page and practice the practice page', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
   assert.deepEqual(Object.keys(byName).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
   assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
-  assert.match(byName.practice._meta.ui.resourceUri, PAGE_URI);
+  assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);
   assert.match(client.getInstructions(), /Ask before you tell/);
+  assert.match(client.getInstructions(), /beside the chat/);
   assert.match(client.getInstructions(), /research_plan, then your own web search/);
   const { prompts } = await client.listPrompts();
   assert.deepEqual(prompts.map((p) => p.name), ['learn']);
 });
 
-test('every tool that shows the page names it by one address, which resources/list lists; the address from before the hash still answers', async () => {
+test('teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers', async () => {
   const { tools } = await client.listTools();
-  const showing = tools.filter((t) => t._meta?.ui);
-  assert.deepEqual(showing.map((t) => t.name).sort(), ['practice', 'teach']);
-  // The address and the older key some hosts read, on every tool.
-  const named = new Set(showing.flatMap((t) => [t._meta.ui.resourceUri, t._meta['ui/resourceUri']]));
-  assert.equal(named.size, 1, `one address everywhere, not ${[...named].join(', ')}`);
-  const [uri] = named;
+  const showing = Object.fromEntries(tools.filter((t) => t._meta?.ui).map((t) => [t.name, t]));
+  assert.deepEqual(Object.keys(showing).sort(), ['practice', 'teach']);
+  // The address and the older key some hosts read say the same, on each tool.
+  for (const t of Object.values(showing)) assert.equal(t._meta['ui/resourceUri'], t._meta.ui.resourceUri, `one address on ${t.name}`);
+  const uri = showing.teach._meta.ui.resourceUri;
+  const practice = showing.practice._meta.ui.resourceUri;
   assert.match(uri, PAGE_URI);
+  assert.match(practice, PRACTICE_URI);
   const { resources } = await client.listResources();
-  assert.deepEqual(resources.map((r) => r.uri), [uri]);
-  const page = await client.readResource({ uri });
-  assert.equal(page.contents[0].uri, uri);
-  assert.match(page.contents[0].text, /<title>Lesson<\/title>/);
-  assert.ok(names(uri, page.contents[0].text), 'the hash is of the page it serves');
+  assert.deepEqual(resources.map((r) => r.uri).sort(), [uri, practice].sort());
+  for (const address of [uri, practice]) {
+    const page = await client.readResource({ uri: address });
+    assert.equal(page.contents[0].uri, address);
+    assert.match(page.contents[0].text, /<title>Lesson<\/title>/);
+    assert.ok(names(address, page.contents[0].text), `the hash in ${address} is of the page it serves`);
+  }
   // A chat from before the address had a hash asks for the old one, and gets the current page.
+  const page = await client.readResource({ uri });
   const old = await client.readResource({ uri: OLD_URI });
   assert.equal(old.contents[0].uri, OLD_URI);
   assert.equal(old.contents[0].text, page.contents[0].text);
   assert.deepEqual(old.contents[0]._meta, page.contents[0]._meta);
+});
+
+// Claude opens a view that prefers fullscreen in its side panel, beside the chat, without a click. A later view from
+// the same connector that supports fullscreen takes the panel, and the one in it goes back into the conversation.
+test('the lesson asks to open beside the chat, on resources/read and resources/list; a practice page stays in the chat', async () => {
+  const { tools } = await client.listTools();
+  const address = (name) => tools.find((t) => t.name === name)._meta.ui.resourceUri;
+  const { resources } = await client.listResources();
+  const listed = (uri) => resources.find((r) => r.uri === uri)._meta.ui;
+  const read = async (uri) => (await client.readResource({ uri })).contents[0];
+
+  const lesson = await read(address('teach'));
+  for (const [where, ui] of [['resources/read', lesson._meta.ui], ['resources/list', listed(address('teach'))]]) {
+    assert.equal(ui.preferredDisplayMode, 'fullscreen', `the preference on ${where}`);
+    assert.deepEqual(ui.availableDisplayModes, ['inline', 'fullscreen'], `the modes on ${where}`);
+  }
+  assert.deepEqual(listed(address('teach')), lesson._meta.ui, 'the list says what the page itself says');
+
+  const practice = await read(address('practice'));
+  for (const [where, ui] of [['resources/read', practice._meta.ui], ['resources/list', listed(address('practice'))]]) {
+    assert.equal('preferredDisplayMode' in ui, false, `no preference on ${where}`);
+    assert.deepEqual(ui.availableDisplayModes, ['inline'], `inline only on ${where}`);
+  }
+  assert.deepEqual(listed(address('practice')), practice._meta.ui);
+  // The same page otherwise, with the same access.
+  const { availableDisplayModes: _modes, preferredDisplayMode: _preferred, ...rest } = lesson._meta.ui;
+  const { availableDisplayModes: _inline, ...same } = practice._meta.ui;
+  assert.deepEqual(same, rest);
+  assert.equal(same.prefersBorder, false);
+
+  // Each page tells the host the modes its address declares: the page reads them from its <html>.
+  const modes = (html) => html.match(/<html[^>]*\sdata-modes="([^"]*)"/)?.[1];
+  assert.equal(modes(lesson.text), 'inline fullscreen');
+  assert.equal(modes(practice.text), 'inline');
+  assert.equal(practice.text, lesson.text.replace('data-modes="inline fullscreen"', 'data-modes="inline"'), 'the same page otherwise');
+
+  // The addresses each page had before answer the same way.
+  for (const uri of [OLD_URI, 'ui://learn/lesson-0123456789ab.html']) {
+    const earlier = await read(uri);
+    assert.equal(earlier.text, lesson.text);
+    assert.deepEqual(earlier._meta, lesson._meta, `${uri} asks as the lesson does`);
+  }
+  const earlier = await read('ui://learn/practice-0123456789ab.html');
+  assert.equal(earlier.text, practice.text);
+  assert.deepEqual(earlier._meta, practice._meta);
 });
 
 // A server built with the page given, on an in-memory link.
@@ -98,6 +150,12 @@ test('a server built with a different page gives the page a different address; t
     assert.equal(a, b);
     assert.notEqual(a, c);
     assert.equal((await clients[2].readResource({ uri: c })).contents[0].text, two);
+    // The practice page's address changes with the page too.
+    const practiceOf = async (x) => (await x.listTools()).tools.find((t) => t.name === 'practice')._meta.ui.resourceUri;
+    const [pa, pb, pc] = await Promise.all(clients.map(practiceOf));
+    assert.match(pa, PRACTICE_URI);
+    assert.equal(pa, pb);
+    assert.notEqual(pa, pc);
   } finally {
     await Promise.all(clients.map((x) => x.close()));
   }
@@ -108,12 +166,12 @@ test('the addresses the page had before answer with the current page; other addr
   const c = await connectWith(() => html);
   try {
     // The plain address from before the hash, and an address an earlier deploy gave the page.
-    for (const uri of [OLD_URI, 'ui://learn/lesson-0123456789ab.html']) {
+    for (const uri of [OLD_URI, 'ui://learn/lesson-0123456789ab.html', 'ui://learn/practice-0123456789ab.html']) {
       const r = await c.readResource({ uri });
       assert.equal(r.contents[0].uri, uri);
       assert.equal(r.contents[0].text, html);
     }
-    await assert.rejects(c.readResource({ uri: 'ui://learn/notes.html' }), /not found/i);
+    for (const uri of ['ui://learn/notes.html', 'ui://learn/practice.html', 'ui://learn/practice-xyz.html']) await assert.rejects(c.readResource({ uri }), /not found/i, uri);
   } finally {
     await c.close();
   }

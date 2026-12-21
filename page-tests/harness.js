@@ -99,8 +99,8 @@ function cspHeader() {
 
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
-// frame's width; touch: a touch screen, as on a phone.
-export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, touch = false } = {}) {
+// frame's width; touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
+export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, touch = false, page = resource } = {}) {
   const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
@@ -110,7 +110,7 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   });
   tab.on('request', (req) => seen.requests.push(req.url()));
   await tab.route(HOST, (route) => route.fulfill({ contentType: 'text/html', body: hostPage(width) }));
-  await tab.route(FRAME, (route) => route.fulfill({ contentType: 'text/html', body: resource, headers: { 'content-security-policy': cspHeader() } }));
+  await tab.route(FRAME, (route) => route.fulfill({ contentType: 'text/html', body: page, headers: { 'content-security-policy': cspHeader() } }));
 
   const transport = { async start() {}, async send(m) { await tab.evaluate((msg) => window.__send(msg), m); }, async close() {} };
   await tab.exposeBinding('__toNode', (_src, json) => transport.onmessage?.(JSON.parse(json)));
