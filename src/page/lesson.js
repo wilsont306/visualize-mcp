@@ -335,8 +335,11 @@ export function start({ font }) {
     const ask = el('button', { type: 'button', className: 'ask', ariaLabel: ASK, ariaExpanded: 'false' }, icon('ask'), 'Ask');
     const asks = el('div', { className: 'ask-list', id: `${step.id}-asks`, role: 'group', ariaLabel: 'Questions to ask Claude', hidden: true });
     ask.setAttribute('aria-controls', asks.id);
+    asks.setAttribute('aria-describedby', `${asks.id}-note`); // where Claude answers, read with the questions
     const body = el('div', { className: 'body' });
-    const band = el('div', { className: 'band', role: 'status', hidden: true });
+    // What a check says is read out once, through #announce (tell): the band shows with its words, and a live region
+    // that appears with its words is often not read.
+    const band = el('div', { className: 'band', hidden: true });
     const foot = el('div', { className: 'foot' });
     const sec = el('span', { className: 'sec' });
     const why = el('span', { className: 'why-off' });
@@ -2961,7 +2964,7 @@ export function start({ font }) {
         });
         return q;
       }),
-      el('p', { className: 'small-note' }, 'Claude answers in the chat. Ask anything else in its message box.'),
+      el('p', { className: 'small-note', id: `${list.id}-note` }, 'Claude answers in the chat. Ask anything else in its message box.'),
     );
     list.hidden = false;
     button.setAttribute('aria-expanded', 'true');
@@ -3050,9 +3053,12 @@ export function start({ font }) {
     tellHost();
   }
 
+  // A note, and the same words aloud, once: a note that is a live region of its own says them itself, except words it
+  // already shows, which it would not say again.
   const noteOn = (node, text) => {
+    const again = node.textContent === text;
     node.textContent = text;
-    say(text);
+    if (again || !node.closest('[role="status"], [aria-live]:not([aria-live="off"])')) say(text);
   };
   // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
   // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a
