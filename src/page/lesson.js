@@ -744,11 +744,13 @@ export function start({ font }) {
       sizes.observe($('bar'));
       sizes.observe(figure);
     }
-    // Ask is about the step in play; once Try it was counted, about the count.
+    // Ask is about the step in play, or Try it while that is open, with the last count once there is one.
     c.asks = () => {
-      const rounds = c.step.tries?.rounds ?? [];
-      if (!rounds.length) return { about: `I’m at part ${shown + 1} of ${n} there: “${b.items[shown].text}”` };
-      return { about: `I did it ${b.tries.count} times and ${rounds.at(-1)} worked; my target is ${b.tries.target}.`, list: rounds.at(-1) < b.tries.target ? TRIES_ASKS : STEP_ASKS.steps };
+      const { count: times, target } = b.tries ?? {};
+      const worked = c.step.tries?.rounds.at(-1);
+      const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: “${b.items[shown].text}”`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
+      return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
     show(0, { quiet: true });
   }

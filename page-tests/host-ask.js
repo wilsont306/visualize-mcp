@@ -225,6 +225,8 @@ test('the list follows what the student has done: the how-to step in play and th
     assert.equal(await tap(skill.frame, skill.seen, how.ask[0]), `${start} I’m at part 2 of ${how.items.length} there: “${how.items[1].text}” ${how.ask[0]}`);
     for (let i = 2; i < how.items.length; i++) await press(skill.frame);
     await press(skill.frame); // Try it
+    assert.deepEqual(await ask(skill.frame), ['How do I know I did it right?', ...how.ask, 'What is the most common mistake here?']);
+    assert.equal(await tap(skill.frame, skill.seen, 'How do I know I did it right?'), `${start} I’m about to do it ${how.tries.count} times; my target is ${how.tries.target}. How do I know I did it right?`);
     const short = how.tries.target - 2;
     await now(skill.frame).locator('.try-it input').fill(String(short));
     await press(skill.frame);
@@ -233,6 +235,13 @@ test('the list follows what the student has done: the how-to step in play and th
     assert.equal(
       await tap(skill.frame, skill.seen, 'How can I make more tries work?'),
       `${start} I did it ${how.tries.count} times and ${short} worked; my target is ${how.tries.target}. How can I make more tries work?`,
+    );
+    // Back on the step where it went wrong: the count, and that step.
+    await now(skill.frame).locator('.went-wrong button').nth(2).click();
+    await ask(skill.frame);
+    assert.equal(
+      await tap(skill.frame, skill.seen, 'What is the most common mistake here?'),
+      `${start} I did it ${how.tries.count} times and ${short} worked; my target is ${how.tries.target}. I’m at part 3 of ${how.items.length} there: “${how.items[2].text}” What is the most common mistake here?`,
     );
     assert.deepEqual(skill.seen.errors, []);
   } finally {

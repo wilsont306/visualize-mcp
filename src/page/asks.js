@@ -26,8 +26,12 @@ export const STEP_ASKS = {
 // A move of the run on screen; a card that couldn't be shown.
 export const MOVE_ASKS = ['Why does it make this move?', 'Can you explain the idea in plain words?', 'What should I watch for here?'];
 export const UNSHOWN_ASKS = ['Can you walk me through this step?'];
-// How-to steps, once Try it was counted and fell short of its target.
-export const TRIES_ASKS = ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'];
+// How-to steps at Try it: before a count, and once the count fell short of its target or met it.
+export const TRIES_ASKS = {
+  open: ['How do I know I did it right?', 'What is the most common mistake here?'],
+  short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
+  met: ['What should I practise next?', 'How do I know I did it right?'],
+};
 // The recap; owed: something is still to put right.
 export const recapAsks = (owed) => ['Can you quiz me on this lesson?', ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
 // A flashcard: before it is turned, turned, and once all are learnt.
