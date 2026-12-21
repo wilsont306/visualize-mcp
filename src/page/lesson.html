@@ -155,8 +155,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
 
 /* ---- One column -------------------------------------------------------------------------------------------- */
 /* The host's safe area (a phone's notch, or the chat's box over the page) pads the column: lesson.js sets --safe-*.
- * --aside is the room the outline of steps takes beside the cards, so they keep their width where the frame has it. */
-.nb { --px: 20px; position: relative; max-width: calc(760px + var(--aside, 0px)); margin: 0 auto;
+ * --aside is the room the outline of steps takes beside the cards, so they keep their width where the frame has it.
+ * The column keeps its children's margins inside it (flow-root): under 600px the bar is its first box past the opening
+ * card, and the bar's top margin would otherwise push the whole column down, past the foot of a frame it fills. */
+.nb { --px: 20px; display: flow-root; position: relative; max-width: calc(760px + var(--aside, 0px)); margin: 0 auto;
   padding: var(--safe-top, 0px) calc(16px + var(--safe-right, 0px)) calc(24px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px)); }
 /* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
  * frame would hold the frame at its tallest, so only fullscreen fills it. */
@@ -213,7 +215,9 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .seg-step.unsure { background: var(--notyet); }
 .seg-step.now { min-width: 4px; height: 16px; background: var(--accent); }
 .seg-step.now.end { height: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
-@media (max-width: 599px) {
+/* Under 600px is written "not 600px and wider", here and below, so that a width between 599 and 600 (a zoomed page)
+ * gets one of the two layouts, the same one lesson.js picks (ROOMY). */
+@media not all and (min-width: 600px) {
   .top-row { display: contents; }
   #bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; gap: 6px; margin: 10px 0 0; padding: 1px 6px;
     background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); backdrop-filter: blur(6px); }
@@ -347,7 +351,7 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .title-row .nav-btn { margin: -3px 0; }
 /* On a phone the step gets the room: past the opening card, the title gives way (the step bar and the card's own
  * heading say where you are). */
-@media (max-width: 600px) { .nb.past-goal .title-block { display: none; } }
+@media not all and (min-width: 600px) { .nb.past-goal .title-block { display: none; } }
 .goal { font-size: 17px; line-height: 1.5; margin: 0 0 4px; max-width: var(--measure); text-wrap: pretty; }
 .meta { font-size: var(--t-sm); color: var(--ink-3); margin: 0; max-width: var(--measure); }
 .meta .level { text-transform: capitalize; }
@@ -649,7 +653,7 @@ figure { margin: 0; }
    model's); Play this step scrolls with the list. The model is solid in every style, so the steps don't show through
    it: a see-through card colour (Glass) goes over the page's colour. */
 .steps-body > .rig-acts { margin-top: 0; }
-@media (max-width: 599px) {
+@media not all and (min-width: 600px) {
   .steps-body:has(> .steps-rig) { display: block; }
   .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; padding: 6px 0 8px;
     background: linear-gradient(var(--surface), var(--surface)), var(--bg); border-bottom: 1px solid var(--line); }
@@ -957,7 +961,7 @@ progress { width: 100%; margin-top: 8px; }
 .line-card[hidden] + .tutor, .err-card[hidden] + .tutor { display: none; }
 
 /* ---- Narrow: the trail folds -------------------------------------------------------------------------------------- */
-@media (max-width: 879px) {
+@media not all and (min-width: 880px) {
   .nb.has-fold:not(.unfolded) .title-block, .nb.has-fold:not(.unfolded) .step.folded { display: none; }
   .nb.has-fold .fold { display: grid; }
   .nb.has-fold .step.bot.folded-none .trail-line { border-top-width: 0; }
@@ -1142,7 +1146,7 @@ progress { width: 100%; margin-top: 8px; }
 :where([data-style="native"][data-host-colors="on"]) .table-scroll { background: var(--surface); }
 :where([data-style="native"][data-host-colors="on"]) .line-card { border: 1px solid var(--line); }
 /* On a phone the steps' 3D model stays in view over the list, so it keeps its fill: a panel of its own here. */
-@media (max-width: 599px) {
+@media not all and (min-width: 600px) {
   :where([data-style="native"][data-host-colors="on"]) .steps-body > .steps-rig { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
 }
 :where([data-style="native"]) #bar, :where([data-style="native"]) .settings { border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
