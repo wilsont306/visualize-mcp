@@ -2758,19 +2758,21 @@ export function start({ font }) {
     });
 
   // The field the student is typing in, in the open card. When the view moves to full screen or back while they are on
-  // it (it has the keyboard, or the page's own button that moved the view took it), the field keeps the keyboard and
-  // comes into view with the card's actions, once the frame has its new size: a field with the keyboard is one the
-  // student can see. A field they left for something else is left as it is.
+  // it (it has the keyboard, or they pressed the page's own button that moves the view with the field in use), the
+  // field keeps the keyboard and comes into view with the card's actions, once the frame has its new size: a field
+  // with the keyboard is one the student can see. A field they left for something else, or for nothing, is left as it
+  // is. The press is what counts: a button the student presses may take the keyboard, or leave it to the page itself.
   const VIEW_BUTTONS = '#full-btn, #full-top, #room-btn';
+  let fromField = false; // the last press was on a button that moves the view, with the field in use
   document.addEventListener('focusin', (e) => {
     const t = e.target;
     if (t === typing || t.closest?.(VIEW_BUTTONS)) return;
     typing = t.matches?.('input:not([type="radio"]):not([type="checkbox"]):not([readonly]), textarea:not([readonly])') && steps[at]?.cell.contains(t) ? t : null;
   });
+  addEventListener('pointerdown', (e) => (fromField = Boolean(typing) && document.activeElement === typing && Boolean(e.target.closest?.(VIEW_BUTTONS))), { capture: true, passive: true });
   function keepTyping() {
     const field = typing;
-    const now = document.activeElement;
-    if (!field || !steps[at]?.cell.contains(field) || field.readOnly || !(now === field || now?.closest?.(VIEW_BUTTONS))) return;
+    if (!field || !steps[at]?.cell.contains(field) || field.readOnly || !(document.activeElement === field || fromField)) return;
     const acts = steps[at].cell.querySelector(':scope > .acts');
     inView(() => {
       field.focus({ preventScroll: true });

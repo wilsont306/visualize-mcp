@@ -396,16 +396,17 @@ const fieldNow = (frame, field) =>
     return { view: innerHeight, field: [Math.round(r.top), Math.round(r.bottom)], main: [Math.round(go.top), Math.round(go.bottom)], focused: document.activeElement === f, value: f.value };
   }, field);
 
-test('going to full screen in the middle of an answer keeps the field being typed in on the screen, with the keyboard: when the host moves the view and from the page\'s own button', { timeout: 120000 }, async () => {
+test('going to full screen in the middle of an answer keeps the field being typed in on the screen, with the keyboard: when the host moves the view and from the page\'s own button; a field the student left is left as it is', { timeout: 150000 }, async () => {
+  // text: plain words in the card, which a tap leaves the field for.
   const cases = [
-    { name: 'quicksort', to: 'step-run', field: '.algo-practice input', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .acts button', { hasText: 'Try one yourself' }).click() },
-    { name: 'balisong-y2k', to: 'step-how', field: '.try-it input', typed: '7', open: async (frame) => {
+    { name: 'quicksort', to: 'step-run', field: '.algo-practice input', text: '.algo-practice .q', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .acts button', { hasText: 'Try one yourself' }).click() },
+    { name: 'balisong-y2k', to: 'step-how', field: '.try-it input', text: '.try-it p', typed: '7', open: async (frame) => {
       for (let i = 0; i < 3; i++) await frame.locator('.step[data-state="now"] .acts [data-primary]').click();
       await frame.locator('.step[data-state="now"] .acts [data-primary]', { hasText: 'Try it' }).click();
     } },
   ];
   for (const c of cases) {
-    for (const by of ['host', 'page']) {
+    for (const by of ['host', 'page', 'left']) {
       const h = await inChat({ screen: { width: 760, height: 800 }, width: 717, touch: false });
       try {
         await teach(h, c.name);
@@ -414,17 +415,21 @@ test('going to full screen in the middle of an answer keeps the field being type
         const field = h.frame.locator(`.step[data-state="now"] ${c.field}`);
         await field.fill(c.typed);
         await settled(h);
+        if (by === 'left') await h.frame.locator(`.step[data-state="now"] ${c.text}`).first().click();
         if (by === 'host') h.setContext({ displayMode: 'fullscreen' });
         else await h.frame.locator('#full-btn').click();
         await until(() => h.tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (px) => px === 800, 'the frame in full screen');
         await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'the page in full screen');
         await frames(h.frame, 4);
         const f = await fieldNow(h.frame, c.field);
-        const said = `${c.name}, full screen from the ${by}: ${JSON.stringify(f)}`;
+        const said = `${c.name}, full screen from the ${by === 'left' ? 'page, the field left before' : by}: ${JSON.stringify(f)}`;
         assert.equal(f.value, c.typed, said);
-        assert.ok(f.field[0] >= 0 && f.field[1] <= f.view, `the field is in view: ${said}`);
-        assert.ok(f.main[1] <= f.view, `its button is in view with it: ${said}`);
-        assert.ok(f.focused, `the field has the keyboard: ${said}`);
+        if (by === 'left') assert.ok(!f.focused, `a field the student left doesn't take the keyboard back: ${said}`);
+        else {
+          assert.ok(f.field[0] >= 0 && f.field[1] <= f.view, `the field is in view: ${said}`);
+          assert.ok(f.main[1] <= f.view, `its button is in view with it: ${said}`);
+          assert.ok(f.focused, `the field has the keyboard: ${said}`);
+        }
         assert.deepEqual(errors(h), []);
       } finally {
         await h.tab.close();
