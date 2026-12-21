@@ -2,12 +2,12 @@
 //
 // The lesson beside the chat. Claude shows a view in the conversation (inline), in a side panel next to it, or full
 // screen, and reports the last two as "fullscreen": the panel opens at about half the chat's width and can be as narrow
-// as about 320px. So the page lays itself out by the width of its frame, whatever the mode: at 320 to 760px in
-// fullscreen every step of the example lessons shows whole, in the default style and two others, and at 1200px the
-// full screen layout is as before. Inline nothing changes: Claude's own look, a frame as tall as the step, and the
-// "needs more room" line, which shows only there. The lesson page tells the host it can show in both modes, and the
-// practice page inline only, so more practice stays in the chat. "About this view", at the foot of the settings, lists
-// what the host told the page, to copy.
+// as about 320px. So the page lays itself out by the width of its frame, whatever the mode: from 320 to 1200px in
+// fullscreen every step of the example lessons shows whole in the page's styles, with a long unbreakable word in its
+// texts too, and at 1200px the full screen layout is as before. Inline nothing changes: Claude's own look, a frame as
+// tall as the step, and the "needs more room" line, which shows only there. The lesson page tells the host it can show
+// in both modes, and the practice page inline only, so more practice stays in the chat. "About this view", at the
+// foot of the settings, lists what the host told the page, to copy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
@@ -318,9 +318,9 @@ async function shownWhole(lesson, context, width, { change, only = null } = {}) 
     let stops = 0;
     const look = async (where) => {
       stops += 1;
-      const seen = await problemsIn(frame, styles);
-      assert.deepEqual(seen.map((s) => s.style), styles ?? ['native'], `the look at ${where}`);
-      for (const { style, problems: here } of seen) {
+      const looks = await problemsIn(frame, styles);
+      assert.deepEqual(looks.map((l) => l.style), styles ?? ['native'], `the look at ${where}`);
+      for (const { style, problems: here } of looks) {
         for (const p of here) {
           const key = `${p.kind}: ${p.what}`;
           if (!found.has(key)) found.set(key, { where, by: p.by, styles: new Set() });
