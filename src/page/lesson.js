@@ -2453,13 +2453,16 @@ export function start({ font }) {
   // What the host told the page, to check a host by: who it is, how it shows the page, the room it gives and what it
   // lets the page do. Folded at the foot of the settings, written when it opens and again whenever the host's context
   // or the window changes. It names nothing of the student's: not the lesson, their answers, their language or their
-  // time zone.
+  // time zone. A host's value shows at most 1,000 characters and a list 20 entries, so a huge one cannot hold up the
+  // page while it is laid out; real values are far shorter.
   const orNot = (text) => text || 'not given';
+  const listed = (items) => (items.length <= 20 ? items.join(', ') : `${items.slice(0, 20).join(', ')} and ${(items.length - 20).toLocaleString('en')} more`);
+  const shortened = (text) => (text.length <= 1000 ? text : `${text.slice(0, 1000).replace(/[\uD800-\uDBFF]$/, '')}… (${text.length.toLocaleString('en')} characters)`);
   // The numbers a host gave of these, each with its name: "width 620 · height 900".
   const measures = (given, names) => orNot(Object.entries(names).filter(([key]) => Number.isFinite(given?.[key])).map(([key, name]) => `${name} ${given[key]}`).join(' · '));
   const yesNo = (flag) => (flag ? 'yes' : 'no');
   // Whether the host takes these from the page, and in which forms (text, image).
-  const takes = (cap) => (cap ? ['yes', Object.keys(cap).join(', ')].filter(Boolean).join(': ') : 'no');
+  const takes = (cap) => (cap ? ['yes', listed(Object.keys(cap))].filter(Boolean).join(': ') : 'no');
   const TOLD = ['message', 'updateModelContext', 'serverTools', 'sampling', 'openLinks', 'sandbox']; // the capabilities with a row of their own
   function aboutRows() {
     const ctx = host?.getHostContext?.() ?? {};
@@ -2468,7 +2471,7 @@ export function start({ font }) {
     const tool = ctx.toolInfo?.tool;
     const device = ctx.deviceCapabilities ?? {};
     const inputs = ['touch', 'hover'].filter((k) => typeof device[k] === 'boolean').map((k) => `${k} ${yesNo(device[k])}`);
-    return [
+    const rows = [
       ['Page', `learn lesson page ${VERSION}`],
       ['Address', orNot(tool?._meta?.ui?.resourceUri)],
       ['Opened by', orNot(tool?.name)],
@@ -2476,7 +2479,7 @@ export function start({ font }) {
       ['Host', host ? `${orNot([app?.name, app?.version].filter(Boolean).join(' '))}${ctx.userAgent ? ` (${ctx.userAgent})` : ''}` : 'none: the page is open on its own'],
       ['Platform', orNot([ctx.platform, ...inputs].filter(Boolean).join(' · '))],
       ['Display mode', orNot(ctx.displayMode)],
-      ['Modes on offer', Array.isArray(ctx.availableDisplayModes) ? ctx.availableDisplayModes.join(', ') || 'none' : 'not given'],
+      ['Modes on offer', Array.isArray(ctx.availableDisplayModes) ? listed(ctx.availableDisplayModes) || 'none' : 'not given'],
       ['Container', measures(ctx.containerDimensions, { width: 'width', maxWidth: 'max width', height: 'height', maxHeight: 'max height' })],
       ['Window', `${innerWidth} × ${innerHeight}`],
       ['Safe area', measures(ctx.safeAreaInsets, { top: 'top', right: 'right', bottom: 'bottom', left: 'left' })],
@@ -2489,9 +2492,10 @@ export function start({ font }) {
       ['Sampling', yesNo(caps.sampling)],
       ['Open links', yesNo(caps.openLinks)],
       // What the host says it let the frame use, of what the page asks for (the camera, to film a try).
-      ['Permissions', caps.sandbox ? Object.keys(caps.sandbox.permissions ?? {}).join(', ') || 'none' : 'not given'],
-      ['Also offered', Object.keys(caps).filter((k) => !TOLD.includes(k)).join(', ') || 'nothing else'],
+      ['Permissions', caps.sandbox ? listed(Object.keys(caps.sandbox.permissions ?? {})) || 'none' : 'not given'],
+      ['Also offered', listed(Object.keys(caps).filter((k) => !TOLD.includes(k))) || 'nothing else'],
     ];
+    return rows.map(([name, value]) => [name, shortened(String(value))]);
   }
   const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name}: ${value}`)].join('\n');
   function drawAbout() {

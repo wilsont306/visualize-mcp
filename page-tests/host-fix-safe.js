@@ -279,3 +279,54 @@ test('with Python not loaded, the guess and the code go to Claude whole, in a me
     await tab.close();
   }
 });
+
+// "About this view", open at the foot of the settings: its rows as { name: value }.
+async function about(frame) {
+  if (await frame.locator('#settings').isHidden()) await frame.locator('#settings-btn').click();
+  const fold = frame.locator('#about');
+  if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
+  await until(() => fold.locator('dt').count(), (n) => n > 0, 'the rows of About this view');
+  return Object.fromEntries(await fold.locator('#about-list > div').evaluateAll((rows) => rows.map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent])));
+}
+// How long the frame stays busy after a change of the host's context: until it has drawn twice.
+async function busy(frame, setContext, change) {
+  const t0 = Date.now();
+  setContext(change);
+  await frame.evaluate(() => new Promise((drawn) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(drawn)), 0)));
+  return Date.now() - t0;
+}
+
+test('About this view shows a sensible length of what the host sends, so a huge value cannot hold up the page', { timeout: 120000 }, async () => {
+  const unbroken = (n, c = 'A') => `Mozilla/5.0 ${c.repeat(n - 12)}`;
+  const modes = Array.from({ length: 500 }, () => 'inline');
+  const { tab, frame, bridge, seen, setContext } = await openHost(BOTH, inline('light', { userAgent: unbroken(100000), availableDisplayModes: modes }), { width: 760 });
+  try {
+    await inChat(tab, 'light');
+    await show(bridge, results.quicksort);
+    await opened(frame);
+    await press(frame);
+    const rows = await about(frame);
+    // A value is cut to 1,000 characters and says how long it was; a list shows 20 and says how many more.
+    assert.ok(rows.Host.length < 1100, `${rows.Host.length} characters shown`);
+    assert.ok(rows.Host.startsWith('host test 0.0.0 (Mozilla/5.0 AAAA'));
+    assert.match(rows.Host, /A… \(100,018 characters\)$/);
+    assert.equal(rows['Modes on offer'], `${Array(20).fill('inline').join(', ')} and 480 more`);
+    assert.equal(rows['Display mode'], 'inline', 'short values whole');
+
+    // While it is open, each change of the context is drawn again, and quickly.
+    const took = await busy(frame, setContext, { userAgent: unbroken(200000, 'B') });
+    assert.match((await about(frame)).Host, /B… \(200,018 characters\)$/);
+    assert.ok(took < 1500, `busy for ${took} ms`);
+
+    // The text to copy is cut the same way.
+    await frame.locator('#about-copy').click();
+    const text = await frame.locator('#about-text').inputValue();
+    assert.match(text, /\nHost: host test 0\.0\.0 \(Mozilla\/5\.0 B+… \(200,018 characters\)\n/);
+    assert.ok(text.length < 4000, `${text.length} characters to copy`);
+    await frame.evaluate(() => document.getElementById('about').scrollIntoView());
+    await shoot(tab, frame, 'fix-safe-about');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
