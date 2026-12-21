@@ -886,6 +886,8 @@ figure { margin: 0; }
 .off-why { font-size: var(--t-sm); color: var(--ink-3); }
 .range-row { display: flex; gap: 12px; margin-top: 4px; font-size: var(--t-sm); }
 .secs { width: 72px; font: inherit; font-size: var(--t-sm); }
+/* 16px or more on a touch screen, as .code-edit is: an iPhone zooms in on a smaller box when it is tapped. */
+@media (pointer: coarse) { .secs { font-size: max(16px, var(--t-sm)); } }
 .report { margin-top: 12px; }
 .similarity { font: 28px var(--font-ui); }
 .moments { padding-left: 24px; display: grid; gap: 8px; }

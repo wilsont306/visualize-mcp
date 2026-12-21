@@ -9,7 +9,7 @@
 // doesn't zoom in on them.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, back } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, back, SHOTS } from './harness.js';
 
 useHost();
 
@@ -638,15 +638,50 @@ const toStepByChips = async (frame, k) => {
   await until(open, (at) => at === k, `step ${k} to open`);
 };
 
-// The boxes text is typed in, as shown: their font size in pixels.
+// The boxes text is typed in, and the menus, as shown: their font size in pixels. A slider, a tick box or a choice is
+// not typed in, and a touch screen doesn't zoom in on one.
 const typedSizes = (frame) =>
   frame.evaluate(() =>
-    [...document.querySelectorAll('input:not([type="radio"]):not([type="checkbox"]), textarea, select')]
-      .filter((f) => f.getClientRects().length > 0)
+    [...document.querySelectorAll('input, textarea, select')]
+      .filter((f) => (f.tagName !== 'INPUT' || ['text', 'number', 'search', 'email', 'tel', 'url', 'password'].includes(f.type)) && f.getClientRects().length > 0)
       .map((f) => ({ what: `${f.tagName.toLowerCase()}${f.id ? `#${f.id}` : ''}.${f.className}`, px: parseFloat(getComputedStyle(f).fontSize) })),
   );
 
-test('phone-6: on a touch screen the code editor and every box to type in are 16px or more, so an iPhone does not zoom', { timeout: 90000 }, async () => {
+// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
+const recordClip = async (tab) =>
+  Buffer.from(
+    await tab.evaluate(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = () => {
+          const k = (performance.now() - t0) / 1000;
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, 160, 120);
+          g.fillStyle = '#d9733c';
+          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
+          if (k < 1) requestAnimationFrame(frame);
+          else resolve();
+        };
+        frame();
+      });
+      recorder.stop();
+      await stopped;
+      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    }),
+    'base64',
+  );
+
+test('phone-6: on a touch screen the code editor, the guess and answer boxes and About’s box are 16px or more, in the chat, full screen and a wider chat, so an iPhone does not zoom', { timeout: 90000 }, async () => {
   for (const [context, width] of [[inChat(390), 390], [filled(390, 800), 390], [inChat(760), 760]]) {
     const host = await lessonIn('python-basics', context, { width, height: 800, touch: true });
     const { frame } = host;
@@ -668,6 +703,49 @@ test('phone-6: on a touch screen the code editor and every box to type in are 16
       assert.deepEqual(small, [], `${context.displayMode} at ${width}px: boxes under 16px`);
     } finally {
       await host.tab.close();
+    }
+  }
+});
+
+test('phone-6: on a phone, every box to type in on every step of each lesson is 16px or more, the footage step’s From and To boxes too', { timeout: 120000 }, async () => {
+  for (const name of ['python-basics', 'quicksort', 'balisong-y2k']) {
+    const host = await lessonIn(name, inChat(390), { width: 390, touch: true });
+    const { tab, frame } = host;
+    try {
+      await press(frame);
+      const seenSizes = [];
+      const steps = await frame.locator('#steps > .step').count();
+      let footage = 0;
+      for (let k = 1; k < steps; k++) {
+        await toStepByChips(frame, k);
+        const card = now(frame);
+        const tryOne = card.getByRole('button', { name: 'Try one yourself' });
+        if (await tryOne.isVisible()) await tryOne.click();
+        // The footage step: the From and To boxes come with a clip, filmed or loaded. On a phone it is loaded, or
+        // filmed through Load my clip.
+        const loadClip = card.getByRole('button', { name: 'Load my clip' });
+        if (await loadClip.isVisible()) {
+          const clip = await recordClip(tab);
+          const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), loadClip.click()]);
+          await chooser.setFiles({ name: 'my-try.webm', mimeType: 'video/webm', buffer: clip });
+          await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^my-try\.webm: \d+\.\d s\.$/.test(t), 'your clip, with its length');
+          footage = k;
+        }
+        seenSizes.push(...(await typedSizes(frame)));
+      }
+      if (name === 'balisong-y2k') assert.equal(seenSizes.filter((s) => s.what === 'input.secs').length, 2, 'the From and To boxes were measured');
+      const small = seenSizes.filter((s) => s.px < 16);
+      assert.deepEqual(small, [], `${name}: boxes under 16px`);
+      // The screenshot: the footage step whole, in a window as tall as the frame. A full-page shot of a frame that goes
+      // on past the window is drawn with a fine pointer (so with 14px boxes), and leaves the tab with one.
+      if (footage && SHOTS) {
+        await toStepByChips(frame, footage);
+        await until(() => frame.evaluate(() => innerHeight >= document.documentElement.scrollHeight), Boolean, 'the frame to show the whole step');
+        await tab.setViewportSize({ width: 800, height: Math.ceil((await tab.locator('#f').boundingBox()).height) + 40 });
+        await shoot(tab, frame, 'fix-input-footage');
+      }
+    } finally {
+      await tab.close();
     }
   }
 });
