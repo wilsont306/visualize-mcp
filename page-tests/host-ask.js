@@ -312,6 +312,48 @@ test('the list follows what the student has done: the how-to step in play and th
   }
 });
 
+test('on a step with several problems, the lesson’s own questions wait until every one has its answer on the card', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    const practice = lesson.blocks.find((b) => b.type === 'practice');
+    const [first, second] = practice.problems;
+    assert.equal(practice.problems.length, 2);
+    practice.ask = ['Is there a formula for the number of comparisons?'];
+    await bridge.sendToolResult(withLesson(lesson));
+    await opened(frame);
+    await press(frame);
+    await frame.locator('.chip').nth(lesson.blocks.indexOf(practice) + 1).click();
+    const start = from(lesson.blocks.indexOf(practice) + 1, lesson.blocks.length, practice, lesson.topic);
+
+    // The first problem, answered right: its own "why" now, but the lesson's question could lean on the second.
+    assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
+    await now(frame).locator('.answer').fill(String(first.answer));
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the first problem marked right');
+    assert.deepEqual(await ask(frame), ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA]);
+    assert.equal(await tap(frame, seen, 'Why is that the right answer?'), `${start} Problem 1 of 2: “${first.q}” I answered “${first.answer}” and it was right. Why is that the right answer?`);
+
+    // The second, missed and then shown: with every answer out, the lesson's question joins.
+    await press(frame);
+    assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
+    await now(frame).locator('.answer').fill('no idea');
+    await press(frame);
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the second problem missed');
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED], 'a try is left: a hint first');
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
+    await now(frame).getByRole('button', { name: 'Show solution' }).click();
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...practice.ask, IDEA, 'Can you ask me another one like this?']);
+    assert.equal(
+      await tap(frame, seen, practice.ask[0]),
+      `${start} Problem 2 of 2: “${second.q}” I answered “no idea”, but it wasn’t right. The answer was “${second.accept[0]}”. ${practice.ask[0]}`,
+    );
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a step that could not be shown: Ask offers to be walked through it', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
