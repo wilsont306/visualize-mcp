@@ -3,8 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, sameText, straighten } from '../src/page/answers.js';
-import { samePrediction } from '../src/page/python.js';
+import { readNumber, sameText, straighten, samePrediction } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {

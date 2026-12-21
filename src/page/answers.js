@@ -14,6 +14,16 @@ export function straighten(typed, answer) {
   for (const [straight, has, all] of CURLY) if (!has.test(String(answer))) s = s.replace(all, straight);
   return s;
 }
+// Output as it is compared: lines without trailing spaces, no blank lines at the end. A prediction is compared more
+// loosely, ignoring all spaces, since "[1,2]" and "[1, 2]" mean the same to a student, and with the curly quotes a
+// phone types as the straight ones Python printed. Capitals count: Python prints what it prints.
+export const sameOutput = (a, b) => tidyOut(a) === tidyOut(b);
+export const samePrediction = (typed, out) => tidyOut(straighten(typed, out)).replace(/\s+/g, '') === tidyOut(out).replace(/\s+/g, '');
+function tidyOut(s) {
+  const lines = String(s).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd());
+  while (lines.length && !lines.at(-1)) lines.pop();
+  return lines.join('\n');
+}
 // Words as they are compared: any case, spaces run together, without the punctuation and quotes round them.
 export const normal = (t) => String(t).toLowerCase().replace(/[\s]+/g, ' ').replace(/^[\s.,;:!?'"]+|[\s.,;:!?'"]+$/g, '');
 // A typed answer against one the lesson accepts.

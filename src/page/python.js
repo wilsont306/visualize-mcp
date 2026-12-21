@@ -4,7 +4,6 @@
 // lesson. Where a worker cannot be made, it runs on the page itself, and is stopped at its next line or jump once the
 // time is up, even if it catches the stop; a loop outside the student's own code, such as sum(itertools.count()) in C,
 // runs on.
-import { straighten } from './answers.js';
 
 const VERSION = '314.0.8';
 export const PYTHON = {
@@ -255,15 +254,4 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
       throw Object.assign(new Error(`Python stopped: ${String(err.message).replace(/\.$/, '')}. Run it again to start Python afresh.`), { crashed: true });
     }
   };
-}
-
-// Output as it is compared: lines without trailing spaces, no blank lines at the end. A prediction is compared more
-// loosely, ignoring all spaces, since "[1,2]" and "[1, 2]" mean the same to a student, and with the curly quotes a
-// phone types as the straight ones Python printed. Capitals count: Python prints what it prints.
-export const sameOutput = (a, b) => tidyOut(a) === tidyOut(b);
-export const samePrediction = (typed, out) => tidyOut(straighten(typed, out)).replace(/\s+/g, '') === tidyOut(out).replace(/\s+/g, '');
-function tidyOut(s) {
-  const lines = String(s).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd());
-  while (lines.length && !lines.at(-1)) lines.pop();
-  return lines.join('\n');
 }

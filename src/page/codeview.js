@@ -7,9 +7,8 @@
 // Attempts are marked against real output: a prediction against what the code prints, an attempt against what the
 // block's solution prints, so nothing here trusts an expected output someone wrote. A guess comes before Run, and
 // help fades in as it is needed: a hint, then the worked solution after the hint or two misses.
-import { sameOutput, samePrediction } from './python.js';
 import { CODE_ASKS, clip, fenced } from './asks.js';
-import { asTyped } from './answers.js';
+import { asTyped, sameOutput, samePrediction } from './answers.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
