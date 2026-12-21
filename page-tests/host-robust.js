@@ -120,7 +120,8 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     // The Python fits the box here; the Java beside it doesn't.
     assert.deepEqual(await cue(), { fade: false, note: false });
     await step.getByRole('tab', { name: 'Java', exact: true }).click();
-    assert.deepEqual(await cue(), { fade: true, note: true });
+    // The page measures the code once the tab shows it.
+    await until(cue, (c) => c.fade && c.note, 'the fade and the note, once the Java shows');
     assert.match(await panel.locator('.code-more').textContent(), /^Swipe the code sideways/);
     // At the end of the line, nothing is hidden: the fade goes, the note stays.
     await panel.locator('.code-alt').evaluate((pre) => pre.scrollTo({ left: pre.scrollWidth }));

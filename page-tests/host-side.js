@@ -562,9 +562,9 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
   }
 });
 
-// The 3D model's picture, as shown: how many pixels along its edges are not its background (the corners are rounded
-// off, so left out). A move that swings out of the picture shows there.
-async function onEdges(tab, canvas) {
+// The 3D model's picture, as shown: how many of its pixels are not its background, along its edges (the corners are
+// rounded off, so left out) and in all. A move that swings out of the picture shows on its edges.
+async function drawnIn(tab, canvas) {
   const png = await canvas.screenshot();
   return tab.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
@@ -572,10 +572,13 @@ async function onEdges(tab, canvas) {
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
     const drawn = (x, y) => [247, 244, 236].some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
-    let n = 0;
-    for (let y = 14; y < img.height - 14; y++) for (const x of [1, 2, img.width - 3, img.width - 2]) n += drawn(x, y) ? 1 : 0;
-    for (let x = 14; x < img.width - 14; x++) for (const y of [1, 2, img.height - 3, img.height - 2]) n += drawn(x, y) ? 1 : 0;
-    return n;
+    let [edges, all] = [0, 0];
+    for (let y = 14; y < img.height - 14; y++) {
+      for (let x = 14; x < img.width - 14; x++) all += drawn(x, y) ? 1 : 0;
+      for (const x of [1, 2, img.width - 3, img.width - 2]) edges += drawn(x, y) ? 1 : 0;
+    }
+    for (let x = 14; x < img.width - 14; x++) for (const y of [1, 2, img.height - 3, img.height - 2]) edges += drawn(x, y) ? 1 : 0;
+    return { edges, all };
   }, png.toString('base64'));
 }
 // The picture's size on the page, and the size it was drawn at.
@@ -591,11 +594,13 @@ test('the 3D move stays in its picture in a narrow panel, and the picture is dra
     const rig = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'rig');
     await walkTo(narrow.frame, rig.id);
     const canvas = now(narrow.frame).locator('.rig-canvas');
-    const { shown } = await picture(narrow.frame);
+    const { shown } = await until(() => picture(narrow.frame), (p) => p.shown[1] > 0 && p.drawn.join() === p.shown.join(), 'the model drawn at its size');
     assert.ok(shown[0] > shown[1] && shown[1] >= 180, `a picture's shape, not a tall strip: ${shown.join(' by ')}px`);
     for (let pose = 0; pose < rig.keyframes.length; pose++) {
       await narrow.frame.evaluate(() => scrollTo(0, 0));
-      assert.equal(await onEdges(narrow.tab, canvas), 0, `pose ${pose + 1} is clear of the picture's edges`);
+      const { edges, all } = await drawnIn(narrow.tab, canvas);
+      assert.ok(all > 200, `pose ${pose + 1} is drawn (${all} pixels of it)`);
+      assert.equal(edges, 0, `pose ${pose + 1} is clear of the picture's edges`);
       if (pose < rig.keyframes.length - 1) await now(narrow.frame).getByRole('button', { name: 'Next pose' }).click();
     }
     // The how-to steps follow the width too, as on a phone: the model above the list, staying in view while it scrolls.
