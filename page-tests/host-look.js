@@ -657,8 +657,8 @@ async function saveSheet(name, shots) {
   try {
     const cells = shots.map((shot) => `<figure><figcaption>${shot.name}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`);
     await page.setContent(`<!doctype html><style>
-body { margin: 0; padding: 24px 24px 0; background: #6B6B6B; columns: 3; column-gap: 24px; }
-figure { margin: 0 0 24px; break-inside: avoid; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
+body { margin: 0; padding: 24px; background: #6B6B6B; columns: 3; column-gap: 24px; }
+figure { margin: 0; padding-bottom: 24px; break-inside: avoid; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
 </style>${cells.join('')}`);
     await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
   } finally {
