@@ -897,7 +897,8 @@ test('a block with no summary gets a made-up line; one with a bad summary is sho
     const bali = structuredClone(results['balisong-y2k'].result.structuredContent.lesson);
     for (const b of bali.blocks) delete b.summary;
     await start(withLesson('balisong-y2k', bali), bali.topic);
-    assert.deepEqual(await lines(), ['One idea to read', 'A drawing to look at', 'The move in 3D, to watch slowly', '4 steps to follow, then try it', 'Your try beside the pro’s', '3 questions to answer']);
+    // (Footage's line does not say again what its name, "Your try beside a pro's", says.)
+    assert.deepEqual(await lines(), ['One idea to read', 'A drawing to look at', 'The move in 3D, to watch slowly', '4 steps to follow, then try it', 'Film a try and compare it', '3 questions to answer']);
 
     const ex = await load('python-basics');
     const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
