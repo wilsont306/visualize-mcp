@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost as open, client, until, now, press, primary, opened, shoot } from './harness.js';
+import { photoRefs } from '../src/media/commons.js';
 
 useHost();
 
@@ -386,6 +387,114 @@ test('the practice page works with only what it asks for: nothing fetched, no ca
     assert.deepEqual(away, [], 'no request left the page');
     // The policy is in force: a fetch is refused.
     assert.equal(await frame.evaluate(() => fetch('https://cdn.jsdelivr.net/npm/x.js').then(() => 'fetched', () => 'refused')), 'refused');
+  } finally {
+    await tab.close();
+  }
+});
+
+// A picture of the given size, as Wikimedia's image host would send it, with its name written on it.
+const picture = (w, h, name) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#7a9bb8"/><text x="24" y="${h / 2}" font-size="${h / 8}" fill="#fff">${name}</text></svg>`;
+
+test('a block named like a part of the page (goal, recap, map, head, lesson, or a review card) shows and is named as any other', { timeout: 180000 }, async () => {
+  const quick = await load('quicksort');
+  const lesson = copy(quick.lesson);
+  const renamed = { idea: 'goal', run: 'map', vs: 'recap' };
+  for (const b of lesson.blocks) b.id = renamed[b.id] ?? b.id;
+  const note = (id, title, image) => ({ type: 'note', id, title, text: `A note called ${id}.`, sources: [1], ...(image ? { image } : {}) });
+  lesson.blocks.push(note('head', 'The head'), note('lesson', 'A note called lesson', { file: 'Note photo.jpg', alt: 'The note’s photo' }), note('check-0-review', 'A note like a review'));
+  lesson.image = { file: 'Goal photo.jpg', alt: 'The lesson’s photo' };
+  lesson.blocks[0].image = { file: 'Wide photo.jpg', alt: 'A wide photo' };
+  // The photos as teach sends them: under the keys the server gives them.
+  const media = Object.fromEntries(photoRefs(lesson).map(([key, image]) => [key, { file: image.file, src: `https://upload.wikimedia.org/x/${encodeURIComponent(image.file)}`, page: 'https://commons.wikimedia.org/wiki/File:x', width: 1200, height: 675, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: image.alt, caption: null }]));
+  const result = { ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson, media } };
+
+  const { tab, frame, bridge, seen } = await openHost(BOTH, inline('light', { availableDisplayModes: ['inline', 'fullscreen'] }), { width: 717 });
+  try {
+    await inChat(tab, 'light');
+    await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture(1200, 675, decodeURIComponent(route.request().url().split('/').pop())) }));
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // The opening card shows the lesson's photo, and the header the topic.
+    assert.equal(await now(frame).locator('.photo img').getAttribute('alt'), 'The lesson’s photo');
+    assert.equal(await frame.locator('#head-title').textContent(), lesson.topic);
+
+    // Every step opened once, the quiz missed so its review card comes, then the recap.
+    await press(frame);
+    const rows = await frame.locator('#steps > .step').count();
+    for (let k = 1; k < rows; k++) await frame.locator('.chip').nth(k).click();
+    const quiz = lesson.blocks.findIndex((b) => b.id === 'check');
+    await frame.locator('.chip').nth(quiz + 1).click();
+    const q = lesson.blocks[quiz].questions[0];
+    await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
+    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
+    await frame.locator('.chip').last().click();
+    await press(frame); // Review the one I missed
+    await until(() => now(frame).locator('.kind').textContent(), (t) => /Review/.test(t ?? ''), 'the review card');
+
+    // No two elements share an id, and each step is named by, and its Ask controls, something in its own row.
+    const found = await frame.evaluate(() => {
+      const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+      const twice = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+      const rows = [...document.querySelectorAll('#steps > .step')].map((row) => {
+        const by = document.getElementById(row.getAttribute('aria-labelledby'));
+        const ask = row.querySelector('.ask');
+        const list = ask && document.getElementById(ask.getAttribute('aria-controls'));
+        return { row: row.id, named: by ? (row.contains(by) ? by.textContent.trim() : `outside: ${by.textContent.trim()}`) : null, asks: Boolean(list && row.contains(list)) };
+      });
+      return { twice, rows };
+    });
+    assert.deepEqual(found.twice, [], 'every id once');
+    for (const r of found.rows) {
+      assert.ok(r.named && !r.named.startsWith('outside'), `${r.row} is named inside its row: ${r.named}`);
+      assert.ok(r.asks, `${r.row}: Ask controls its own list`);
+    }
+    const named = Object.fromEntries(found.rows.map((r) => [r.row, r.named]));
+    assert.equal(Object.values(named).filter((n) => n === 'Recap').length, 1, 'the recap is named Recap, once');
+    assert.ok(Object.values(named).includes(lesson.blocks[0].title), 'the block called goal by its own title');
+
+    // The note called goal shows its photo as any note does: across the card, not beside the text like the opening
+    // card's; the note called lesson shows its own photo.
+    await frame.locator('.chip').nth(1).click();
+    const wide = await now(frame).evaluate((row) => {
+      const fig = row.querySelector('.photo');
+      return { float: getComputedStyle(fig).float, width: fig.getBoundingClientRect().width, card: row.querySelector('.cell').getBoundingClientRect().width, container: getComputedStyle(row.querySelector('.cell')).containerType, alt: fig.querySelector('img').alt };
+    });
+    assert.equal(wide.alt, 'A wide photo');
+    assert.equal(wide.float, 'none');
+    assert.equal(wide.container, 'normal');
+    assert.ok(wide.width > wide.card * 0.8, `the photo across the card: ${wide.width} of ${wide.card}px`);
+    await shoot(tab, frame, 'fix-safe-goal-block');
+    await frame.locator('.chip').nth(lesson.blocks.findIndex((b) => b.id === 'lesson') + 1).click();
+    assert.equal(await now(frame).locator('.photo img').getAttribute('alt'), 'The note’s photo');
+    // The outline still opens on its own list.
+    assert.equal(await frame.locator('#step-map').count(), 1);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a lesson taught before keeps its notes’ photos; a note called lesson never shows the goal’s', { timeout: 120000 }, async () => {
+  const quick = await load('quicksort');
+  const photo = (file, alt) => ({ file, src: `https://upload.wikimedia.org/x/${encodeURIComponent(file)}`, page: 'https://commons.wikimedia.org/wiki/File:x', width: 1200, height: 675, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt, caption: null });
+  const sent = (lesson, media) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson, media } });
+  const { tab, frame, bridge } = await openHost(BOTH, inline('light'), { width: 717 });
+  try {
+    await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture(1200, 675, 'x') }));
+    // As teach sent it before: a note's photo under the note's id.
+    await bridge.sendToolResult(sent(quick.lesson, { lesson: photo('Goal.jpg', 'The goal'), idea: photo('Idea.jpg', 'The idea') }));
+    await opened(frame);
+    await press(frame);
+    assert.equal(await now(frame).locator('.photo img').getAttribute('alt'), 'The idea');
+
+    // A note called lesson, with no photo of its own, beside the lesson's photo.
+    const lesson = copy(quick.lesson);
+    lesson.blocks[0].id = 'lesson';
+    await bridge.sendToolResult(sent(lesson, { lesson: photo('Goal.jpg', 'The goal') }));
+    await until(() => now(frame).locator('.photo img').getAttribute('alt'), (alt) => alt === 'The goal', 'the opening card again');
+    await press(frame);
+    assert.equal(await now(frame).locator('.photo').count(), 0, 'no photo on the note');
   } finally {
     await tab.close();
   }

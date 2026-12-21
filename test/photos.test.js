@@ -65,7 +65,8 @@ test('notes and steps can have photos too, and every photo is found by where it 
   const note = l.blocks.find((b) => b.type === 'note');
   note.image = { file: 'File:Balisong_open.jpg', alt: 'An open trainer' };
   const steps = l.blocks.find((b) => b.type === 'steps');
-  assert.deepEqual(photoRefs(l).map(([key]) => key), ['lesson', note.id, `${steps.id}:0`]);
+  // A block's key has its id and a number, so none can be the goal's "lesson", whatever the block is called.
+  assert.deepEqual(photoRefs(l).map(([key]) => key), ['lesson', `${note.id}:0`, `${steps.id}:0`]);
 });
 
 test('named files are checked in one request, with a sized image, the author and the licence', async () => {

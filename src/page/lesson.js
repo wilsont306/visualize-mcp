@@ -513,6 +513,13 @@ export function start({ font }) {
     step.state = state;
   }
 
+  // The name a block's step takes its elements' ids from (step-<name>, cell-<name>, <name>-title and the rest): the
+  // block's id, unless the page uses that name for a part of its own: the opening card and the recap (goal, recap), the
+  // outline's list (step-map), the header's title (head-title) and a review card (<block>-<n>-review). A block called one
+  // of those is named with a dot in front, which no block id has, so the two never share an id. The block keeps its id
+  // everywhere else: in the model's context, its photos and what points at it.
+  const OWN = /^(?:goal|recap|map|head)$|-\d+-review$/;
+  const named = (id) => (OWN.test(id) ? `.${id}` : id);
   // label: the step's number, or mark: an icon for a step without one (a review, the recap).
   function makeStep({ kind, id, title, verb, label = '', mark: markIcon = null, acts = false }) {
     const step = { kind, id, title, verb, acts, built: false };
@@ -541,8 +548,11 @@ export function start({ font }) {
   // ---- Blocks ------------------------------------------------------------------------------------------------------
   // Each takes the block and its cell, fills the body and, if it needs more than Continue, works the primary.
 
+  // A note's photo, under "<id>:0" (photoRefs in src/media/commons.js). A lesson taught before that kept it under the
+  // note's id, unless the note was called "lesson", the goal's own key.
+  const notePhoto = (b) => media[`${b.id}:0`] ?? (b.id === 'lesson' ? null : media[b.id]);
   function noteBlock(b, c) {
-    const p = photo(media[b.id]);
+    const p = photo(notePhoto(b));
     if (p) c.body.append(p);
     String(b.text)
       .split(/\n{2,}/)
@@ -1407,11 +1417,11 @@ export function start({ font }) {
     return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
   };
   const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), post: postFrom(c.step), handheld: handheld() }));
-  // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under its
-  // own ids, and the first try there is how the review went.
+  // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under ids
+  // of its own that no block's can be (a dot is in them), and the first try there is how the review went.
   const codeView = (b, c, { review = null } = {}) => {
     const key = `${b.id}:0`;
-    codeBlock(review ? { ...b, id: `${b.id}-again` } : b, {
+    codeBlock(review ? { ...b, id: `${b.id}.again` } : b, {
       ...ctx(),
       post: postFrom(c.step),
       c,
@@ -1521,7 +1531,7 @@ export function start({ font }) {
 
   function blockStep(b, k) {
     const verb = b.type === 'code' ? CODE_VERB[b.task] : VERB[b.type];
-    const step = makeStep({ kind: 'block', id: b.id, title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
+    const step = makeStep({ kind: 'block', id: named(b.id), title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
     step.block = b;
     step.ask = b.ask; // the lesson's own questions for the step, for Ask
     step.build = () => {
@@ -1530,8 +1540,8 @@ export function start({ font }) {
       if (note) c.body.append(note);
       // The heading names the step (its title, or its kind's), unless the eyebrow above it already says the same.
       if (!sameWords(step.title, verb)) {
-        c.body.append(el('h2', { id: `${b.id}-title`, tabIndex: -1 }, rich(step.title)));
-      } else c.step.row.setAttribute('aria-labelledby', `${b.id}-kind`);
+        c.body.append(el('h2', { id: `${step.id}-title`, tabIndex: -1 }, rich(step.title)));
+      } else c.step.row.setAttribute('aria-labelledby', `${step.id}-kind`);
       if (SEEN[b.type]) c.setOutcome(SEEN[b.type]);
       c.primary('Continue');
       BLOCKS[b.type](b, c);
@@ -1650,7 +1660,7 @@ export function start({ font }) {
     const round = (cardsMade.get(key) ?? 0) + 1;
     cardsMade.set(key, round);
     const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
-    const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
+    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = key;
     step.of = b; // the block it came from
     step.build = () => {

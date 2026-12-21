@@ -10,6 +10,7 @@ import { checkLesson, readLesson, cleanText } from '../src/lesson/check.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 import { tidy, quoted, coded, fenced } from '../src/page/asks.js';
+import { photoRefs, findPhotos } from '../src/media/commons.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
@@ -274,4 +275,40 @@ test('the practice page asks only for what it uses: no camera, nothing to fetch,
   } finally {
     await client.close();
   }
+});
+
+// ---- Block ids that are names the page uses itself ---------------------------------------------------------------
+
+// The quicksort example with blocks named like the page's own parts: its opening card and recap, the outline's list,
+// the header, the lesson's photo, and a review card.
+function ownNames() {
+  const l = copy(QUICK.lesson);
+  const named = { idea: 'goal', run: 'map', vs: 'recap' };
+  for (const b of l.blocks) b.id = named[b.id] ?? b.id;
+  const note = (id, title) => ({ type: 'note', id, title, text: `A note called ${id}.`, sources: [1] });
+  l.blocks.push(note('head', 'The head'), note('lesson', 'The lesson'), note('check-0-review', 'A review'));
+  return l;
+}
+
+test('the server takes blocks named goal, recap, map, head, lesson or like a review card, as it did', async () => {
+  assert.deepEqual(checkLesson(ownNames(), { brief: QUICK.research }), []);
+  const { client, call, idOf } = await server();
+  try {
+    const r = await call('teach', { research: idOf(QUICK), lesson: ownNames() });
+    assert.equal(r.refused, false, r.text);
+    assert.deepEqual(r.data.lesson.blocks.map((b) => b.id), ['goal', 'map', 'check', 'recap', 'practice', 'head', 'lesson', 'check-0-review'], 'and keeps their ids');
+  } finally {
+    await client.close();
+  }
+});
+
+test('the lesson’s photo and a note called "lesson" each keep their own', async () => {
+  const l = ownNames();
+  l.image = { file: 'Goal.jpg', alt: 'The goal' };
+  l.blocks.find((b) => b.id === 'lesson').image = { file: 'Note.jpg', alt: 'The note' };
+  const keys = photoRefs(l).map(([key]) => key);
+  assert.equal(new Set(keys).size, keys.length, `every photo has a key of its own: ${keys.join(', ')}`);
+  const { media } = await findPhotos(l, { fetch: async () => { throw new Error('offline'); } });
+  assert.deepEqual(Object.values(media).map((m) => m.file).sort(), ['Goal.jpg', 'Note.jpg']);
+  assert.equal(media.lesson.file, 'Goal.jpg', 'the lesson’s photo where it always was');
 });
