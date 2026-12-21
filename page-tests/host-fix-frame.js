@@ -572,6 +572,8 @@ test('in full screen on a phone, a question sent to the chat says the answer is 
     await snap(h, 'fix-frame-asked');
     await back.click();
     await until(() => h.seen.modes, (m) => m.at(-1) === 'inline', 'the request to go back to the chat');
+    // Back in the chat once the host's answer is in (and nothing is still on its way when the tab closes).
+    await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'inline', 'the lesson back in the chat');
     assert.deepEqual(errors(h), []);
   } finally {
     await h.tab.close();
