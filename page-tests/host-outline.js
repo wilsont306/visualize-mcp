@@ -105,12 +105,15 @@ const fitted = (frame, seen) =>
     ({ asked, needs }) => Math.abs(asked - needs) <= 2,
     'the frame to be as tall as the open card needs, and no taller',
   );
-// Whether a part of the outline is wholly inside the box that scrolls it.
+// Whether a part of the outline is wholly in sight in the box that scrolls it: inside the box, and clear of the fade at
+// an end where the box fades out.
 const inView = (frame, part, scroller) =>
   frame.evaluate(([p, s]) => {
+    const box = document.querySelector(s);
     const r = document.querySelector(p).getBoundingClientRect();
-    const b = document.querySelector(s).getBoundingClientRect();
-    return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
+    const b = box.getBoundingClientRect();
+    const fade = (end) => parseFloat(getComputedStyle(box).getPropertyValue(end)) || 0;
+    return r.top >= b.top + fade('--above') - 0.5 && r.bottom <= b.bottom - fade('--below') + 0.5;
   }, [part, scroller]);
 // Where the strip's numbers or the list's rows fade out, to show there is more to scroll to: the height of the fade at
 // the top and at the bottom of the box, as its style has it.
@@ -119,15 +122,6 @@ const fades = (frame, scroller) =>
     const style = getComputedStyle(document.querySelector(s));
     return { above: style.getPropertyValue('--above').trim() !== '0px', below: style.getPropertyValue('--below').trim() !== '0px', mask: style.maskImage !== 'none' };
   }, scroller);
-// How many numbers or rows the top edge of the box that scrolls them cuts through: none, once it has come to rest on a
-// whole one. Scrolled to its very end it rests on the last one instead, so there it is not asked.
-const cutAtTop = (frame, scroller, parts) =>
-  frame.evaluate(([s, p]) => {
-    const box = document.querySelector(s);
-    const top = box.getBoundingClientRect().top;
-    if (box.scrollTop >= box.scrollHeight - box.clientHeight - 1) return 0;
-    return [...box.querySelectorAll(p)].map((e) => e.getBoundingClientRect()).filter((r) => r.top < top - 0.5 && r.bottom > top + 0.5).length;
-  }, [scroller, parts]);
 
 test('at 1200px the outline is open with a summary on every row, the card keeps its width, and a row opens its step', { timeout: 90000 }, async () => {
   for (const look of ['dark', 'light']) {
@@ -465,7 +459,6 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
       assert.equal(o.mode, 'strip', what);
       assert.ok(o.box.bottom <= fit.needs, `${what}: the strip ends inside the page (${Math.round(o.box.height)}px beside a ${Math.round(o.card.height)}px card)`);
       assert.ok(await inView(frame, '#chips [aria-current="step"]', '#chips'), `${what}: the number of the step you are on is in view`);
-      assert.equal(await cutAtTop(frame, '#chips', '.chip'), 0, `${what}: no number is cut off at the top of the strip`);
       assert.deepEqual(await fades(frame, '#chips'), { ...more, mask: true }, `${what}: the strip fades out where there are more numbers`);
       return fit;
     };
@@ -488,7 +481,6 @@ test('a 12-step lesson with review cards, inline at 760px: the frame is no talle
       assert.ok(o.card.width >= 520, `${what}: the card is ${o.card.width}px wide`);
       assert.ok(o.box.bottom <= fit.needs, `${what}: the outline ends inside the page (${Math.round(o.box.height)}px beside a ${Math.round(o.card.height)}px card)`);
       assert.ok(await inView(frame, '#map-list [aria-current="step"]', '#step-map'), `${what}: the row of the step you are on is in view`);
-      assert.equal(await cutAtTop(frame, '#step-map', '.map-row'), 0, `${what}: no row is cut off at the top of the list`);
       assert.deepEqual(await fades(frame, '#step-map'), { ...more, mask: true }, `${what}: the list fades out where there are more rows`);
     };
     await rows('on a review card, open', { above: true, below: true });

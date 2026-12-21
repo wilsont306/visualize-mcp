@@ -261,24 +261,21 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* The strip. Its numbers are --chip-gap apart, and a tap anywhere between two goes to the nearer (::after, placed from
  * the number's list item, so from the outside of its ring); on a touch screen they are 44px apart. The room round
  * them is for the focus ring. */
-.nb[data-outline="strip"] .chips { --chip-gap: 6px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: 6px 0;
-  scroll-padding-block: 6px; overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y mandatory; }
+.nb[data-outline="strip"] .chips { --chip-gap: 4px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: 6px 0;
+  overflow: hidden auto; scrollbar-width: none; }
 .chips > li { position: relative; display: flex; }
-/* Where the strip or the open list scrolls, it comes to rest with a number or a row whole at its top. The one above is
- * then wholly out of sight: the gap to it is no less than the room kept for the focus ring. */
-.chips > li, .nb[data-outline] .map-list > li { scroll-snap-align: start; }
-.chips > li:last-child, .nb[data-outline] .map-list > li:last-child { scroll-snap-align: end; }
-/* Where numbers or rows go on past the top or the bottom of their box, they fade out at that edge, so it shows there is
- * more to scroll to (lesson.js sets .more-above and .more-below). */
-.nb[data-outline] :is(.chips, .step-map) { --above: 0px; --below: 0px; --fade: linear-gradient(#0000, #000 var(--above), #000 calc(100% - var(--below)), #0000);
-  -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-.nb[data-outline] .more-above { --above: 18px; }
-.nb[data-outline] .more-below { --below: 18px; }
 .chip::after { content: ""; position: absolute; left: -9px; right: -9px; top: calc(var(--chip-gap) / -2); bottom: calc(var(--chip-gap) / -2); }
 @media (pointer: coarse) { .nb[data-outline="strip"] .chips { --chip-gap: 14px; } }
 /* Open: the list scrolls in the box. Over the card, the box is wider than its column and has a card's own colour,
  * whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it inert). */
-.nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; scroll-padding-block: 2px 4px; overflow: hidden auto; scrollbar-width: thin; scroll-snap-type: y mandatory; }
+.nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 2px 6px 4px; overflow: hidden auto; scrollbar-width: thin; }
+/* Where the numbers or the rows go on past the top or the bottom of their box, they fade out over --edge at that end,
+ * so it shows there is more to scroll to (lesson.js sets .more-above and .more-below). The step you are on, and one the
+ * keyboard moves to, come to rest clear of the fade: that is the scroll padding, which lesson.js reads too. */
+.nb[data-outline] :is(.chips, .step-map) { --edge: 18px; --above: 0px; --below: 0px; scroll-padding-block: var(--edge);
+  --fade: linear-gradient(#0000, #000 var(--above), #000 calc(100% - var(--below)), #0000); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.nb[data-outline] .more-above { --above: var(--edge); }
+.nb[data-outline] .more-below { --below: var(--edge); }
 .nb[data-outline="over"] .ol-box { width: 300px; z-index: 6; background-color: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); }
 .nb[data-outline="over"] .ol-cell { --least: min(440px, calc(var(--n, 7) * 62px + 52px)); } /* about what its rows need */
 .nb[data-outline="over"] .cards { opacity: .45; }

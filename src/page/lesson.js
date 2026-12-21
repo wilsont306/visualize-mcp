@@ -255,8 +255,8 @@ export function start({ font }) {
     takeDisplay(ctx);
     syncTheme();
   };
-  // Full screen, where the host offers it: a button in the step bar, and in the title row while the opening card shows
-  // (the step bar comes once the student starts). The host's safe area pads the page.
+  // Full screen, where the host offers it: a button in the bar, and in the title row while the opening card shows
+  // (the bar comes once the student starts). The host's safe area pads the page.
   let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
@@ -2154,12 +2154,13 @@ export function start({ font }) {
     }
   }
   // Scrolls a box, and nothing around it, to bring a part of it into view: to the middle, when any of it is out of
-  // sight.
+  // sight or in the fade at an end of the box (as deep as the box's scroll padding).
   function keepInView(box, part) {
     if (!part || !box.clientHeight) return;
     const b = box.getBoundingClientRect();
     const r = part.getBoundingClientRect();
-    if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+    const edge = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
+    if (r.top < b.top + edge || r.bottom > b.bottom - edge) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
   }
   function edges(box) {
     box.classList.toggle('more-above', box.scrollTop > 1);
@@ -2416,9 +2417,9 @@ export function start({ font }) {
     }
     roomFor = step ?? null;
   }
-  // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the step
-  // bar or the settings come or go, the text size, font or style changes, or the frame changes size. The host's
-  // context changes go through takeDisplay.
+  // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the bar
+  // or the settings come or go, the text size, font or style changes, or the frame changes size. The host's context
+  // changes go through takeDisplay, and the outline's through layoutOutline.
   const refit = new MutationObserver(fit);
   refit.observe($('steps'), { subtree: true, childList: true, attributes: true, characterData: true });
   for (const id of ['bar', 'settings']) refit.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
