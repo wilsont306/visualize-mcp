@@ -317,6 +317,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .about-acts .btn { min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
 .about-acts .small-note { margin: 0; }
 #about-text { margin-top: 8px; min-height: 0; font: var(--t-xs)/1.5 var(--font-mono); color: var(--ink-2); }
+/* A touch screen zooms in on a box under 16px when it is tapped (as by .code-edit). */
+@media (pointer: coarse) { #style-pick { font-size: max(16px, var(--t-sm)); } #about-text { font-size: max(16px, var(--t-xs)); } }
 /* A step taller than the chat lets the view be: one line at its top, with a button to full screen (lesson.js, fit). */
 .room { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 6px 6px 6px 12px; border-left: 3px solid var(--accent);
   border-radius: 0 8px 8px 0; background: var(--sunk); font-size: var(--t-sm); line-height: 1.35; color: var(--ink-2); }
@@ -330,6 +332,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* The whole lesson at once: every card open, nothing to press to move on. */
 .nb.whole .acts.is-next .btn-go { display: none; }
 .nb.whole .acts.is-next:has(.sec:empty) { display: none; }
+/* A card with nothing to press keeps the room under its last line that its row of buttons had under them. */
+.nb.whole .cell:has(> .acts.is-next > .sec:empty) { padding-bottom: 14px; }
 
 /* Where you are is in each card's header; the head line is not used. */
 .head { display: none; }
@@ -424,7 +428,7 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .kind { font: 600 calc(12.5px * var(--k) * var(--kf))/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .kind.try { color: var(--accent); }
-.kind .sub { letter-spacing: 0; text-transform: none; font-weight: 400; font-size: var(--t-sm); color: var(--ink-3); }
+.kind .sub { letter-spacing: 0; text-transform: none; font-weight: 400; font-size: var(--t-sm); color: var(--ink-3); min-width: 0; overflow-wrap: anywhere; }
 .subprog { display: inline-flex; gap: 5px; align-items: center; margin-left: 2px; }
 .subprog i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
 .subprog i.r { background: var(--right); border-color: var(--right); }
@@ -739,6 +743,8 @@ figure { margin: 0; }
 @media (pointer: coarse) { .code-keys { display: none; } }
 .code-alt { font: var(--code-size)/var(--code-row) var(--font-mono); padding: 10px 14px; white-space: pre; overflow-x: auto; color: var(--code-ink); }
 @media (max-width: 420px) { .code-edit, .code-alt { font-size: calc(13px * var(--k)); padding-inline: 10px; } }
+/* On a touch screen every box to type in is 16px or more: an iPhone zooms in on a smaller one when it is tapped. */
+@media (pointer: coarse) { .code-edit { font-size: max(16px, var(--code-size)); } }
 .code-gutter { flex: none; padding: 10px 0; display: flex; flex-direction: column; border-right: 1px solid var(--code-line); overflow: hidden; }
 .code-gutter .ln { all: unset; box-sizing: border-box; display: block; flex: none; height: var(--code-row); min-width: 34px; padding: 0 8px 0 6px;
   font: calc(12.5px * var(--k))/var(--code-row) var(--font-mono); text-align: right; color: var(--code-dim); cursor: pointer; }

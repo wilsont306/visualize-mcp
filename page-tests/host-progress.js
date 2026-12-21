@@ -358,7 +358,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     const review = frame.locator('#step-check-0-review');
     assert.ok(await review.isVisible(), 'the review question shows in the whole lesson');
     const title = lesson.blocks.find((b) => b.type === 'quiz').title;
-    assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title}, question 1`);
+    assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title} (question 1)`);
     // The review asks the question's new case.
     await review.locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await review.getByRole('button', { name: 'Think so' }).click();
