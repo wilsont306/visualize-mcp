@@ -149,11 +149,12 @@ export function algorithmBlock(b, ctx) {
   sameNumbers.setAttribute('aria-labelledby', sameId);
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['700', 'Slow'], ['300', 'Normal'], ['90', 'Fast']].map(([v, t]) => el('option', { value: v, selected: v === '300' }, t)));
   const predictBox = el('input', { type: 'checkbox' });
-  // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step.
+  // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step; once,
+  // however long it is held.
   predictBox.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    predictBox.click();
+    if (!e.repeat) predictBox.click();
   });
   const practice = el('section', { className: 'algo-practice', hidden: true, ariaLabel: 'Try one yourself' });
 

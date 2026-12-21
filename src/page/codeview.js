@@ -34,7 +34,7 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
   ta.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
-      onRun?.();
+      if (!e.repeat) onRun?.();
       return;
     }
     if (e.key === 'Escape') {
@@ -615,13 +615,13 @@ export function codeBlock(b, ctx) {
   ed.addEventListener('input', () => (reset.hidden = ed.readOnly || ed.value === b.code));
   guess?.addEventListener('input', gate);
   guess?.addEventListener('keydown', (e) => {
-    // Enter checks a one-line guess; Shift+Enter adds a line for output over several lines.
+    // Enter checks a one-line guess, once however long it is held; Shift+Enter adds a line for output over several lines.
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      c.press();
+      if (!e.repeat) c.press();
     }
   });
-  guess?.addEventListener('input', () => (guess.rows = Math.min(8, Math.max(1, guess.value.split('\n').length))));
+  guess?.addEventListener('input', growGuess);
   // What Ask offers: about the exercise and the student's prediction or code, by how far they are with it. While an
   // answer is still to give (the prediction not run; the attempt not matched, nor the solution shown), a hint comes
   // first and the lesson's own questions wait.

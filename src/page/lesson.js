@@ -1813,11 +1813,11 @@ export function start({ font }) {
         await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
       };
       send.addEventListener('click', sendIt);
-      // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button.
+      // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
       words.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
         e.preventDefault();
-        sendIt();
+        if (!e.repeat) sendIt();
       });
       const ask = lesson.goal
         ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
@@ -2422,7 +2422,19 @@ export function start({ font }) {
     $('settings').hidden = !open;
     $('settings-btn').setAttribute('aria-expanded', String(open));
   });
-  for (const r of document.querySelectorAll('input[name="view"]')) {
+  // The arrows move through the Show choices, and where the whole lesson would take the lesson out of the chat (it shows
+  // in full screen), they only move the keyboard to it: Space, Enter or a click picks it.
+  const views = [...document.querySelectorAll('input[name="view"]')];
+  for (const r of views) {
+    r.addEventListener('keydown', (e) => {
+      if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const to = views[(views.indexOf(r) + (/Up|Left/.test(e.key) ? views.length - 1 : 1)) % views.length];
+      if (to.value !== 'whole' || to.checked || wholeFits()) return;
+      e.preventDefault();
+      to.focus();
+    });
+  }
+  for (const r of views) {
     r.addEventListener('change', async () => {
       const was = settings.view;
       settings.view = r.value;
@@ -2630,40 +2642,59 @@ export function start({ font }) {
     $('fold-line').setAttribute('aria-expanded', String(open));
   });
 
-  // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
+  // ---- Keys --------------------------------------------------------------------------------------------------------
+  // The page's own keys work from the open card or from the page itself: Enter presses the card's main button (Ctrl or
+  // Cmd+Enter in a text box), A to H pick an option, and Alt+← → go to the step before or after. A key pressed in a
+  // control acts on that control only: a choice in the settings, a text box, a button other than the main one, the
+  // outline, Ask's list. Esc closes what is open, the innermost first. A key held down acts once.
+  const CONTROL = 'button, a[href], summary, select, input, textarea, [contenteditable]:not([contenteditable="false"])';
+  const TYPED = /^(INPUT|TEXTAREA|SELECT)$/;
+  // What a key pressed on t is pressed on, for the page's keys: the open card, and t's part in it ('page' for the page
+  // itself or the card's own words and heading, 'option', 'main' for its main button, 'box' for a one-line text box,
+  // 'lines' for a text box of lines). Null where t is a control with keys of its own, or is outside the open card.
+  function keyPlace(t) {
+    if (t === document.body || t === document.documentElement) return steps[at] ? { cell: steps[at].cell, is: 'page' } : null;
+    const cell = t.closest?.('.step .cell');
+    if (!cell || cell.closest('.step').dataset.state === 'done' || t.closest('.ask-list, .tutor')) return null;
+    if (!t.matches(CONTROL)) return { cell, is: 'page' };
+    if (t.matches('.opt input')) return { cell, is: 'option' };
+    if (t.matches('[data-primary]')) return { cell, is: 'main' };
+    if (t.matches('textarea')) return { cell, is: 'lines' };
+    if (t.matches('input:not([type="checkbox"], [type="radio"], [type="button"], [type="range"])')) return { cell, is: 'box' };
+    return null;
+  }
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !lesson) return;
-    // The rows are in place of the card or over it: Esc closes them, and the card's keys wait until then.
-    if (listing) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        showList(false, { refocus: true });
-      }
+    if (e.key === 'Escape') return escape(e);
+    // The rows are in place of the card or over it: the card's keys wait until they close.
+    if (listing) return;
+    const t = e.target;
+    // A choice in the settings: Enter picks it, as Space does, and does nothing else.
+    if (e.key === 'Enter' && t.matches?.('#settings input[type="radio"]')) {
+      e.preventDefault();
+      if (!t.checked && !e.altKey && !e.ctrlKey && !e.metaKey) t.click();
       return;
     }
-    const t = e.target;
-    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+    const place = keyPlace(t);
+    if (!place) return;
+    const { cell, is } = place;
+    const bare = !e.altKey && !e.ctrlKey && !e.metaKey;
+    const onCard = is === 'page' || is === 'option' || is === 'main';
+    if (onCard && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
       return;
     }
-    const cell = t.closest?.('.step .cell') ?? steps[at]?.cell;
-    if (!cell || cell.closest('.step')?.dataset.state === 'done') return;
     if (e.key === 'Enter') {
-      if (e.altKey || e.shiftKey) return;
-      if (t.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return;
-      if (/^(BUTTON|A|SUMMARY|SELECT)$/.test(t.tagName)) return;
-      if (t.closest?.('.tutor')) return;
+      // The main button presses itself; in a text box of lines, Enter is a new line.
+      if (e.altKey || e.shiftKey || is === 'main' || (is === 'lines' && !(e.ctrlKey || e.metaKey))) return;
       const go = cell.querySelector('[data-primary]');
       if (!go || go.offsetParent === null) return;
       e.preventDefault();
       go.click();
       return;
     }
-    // Letters only from inside a step's card or from the page itself, never from the outline, the bar or the settings,
-    // so a key pressed there can't change an answer. (The outline's box is a .cell too, for its look.)
-    if (!t.closest?.('.step .cell') && t !== document.body) return;
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.type === 'radio' && e.key.length === 1)) {
+    if (onCard && bare && e.key.length === 1) {
       const k = LETTERS.indexOf(e.key.toUpperCase());
       if (k < 0) return;
       const radios = [...cell.querySelectorAll('.opt input[type="radio"]:not(:disabled)')];
@@ -2674,6 +2705,47 @@ export function start({ font }) {
       radios[k].dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
+  // A key held down acts once: a repeated Enter presses nothing more, by the page's rule or on a button (the keyboard
+  // moves to what a press brings, such as Continue after a check, and the next repeat would press that). In a text box
+  // of lines it goes on making new lines.
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Enter' && e.repeat && !(e.target.matches?.('textarea:not([readonly])') && !e.ctrlKey && !e.metaKey)) e.preventDefault();
+    },
+    true,
+  );
+  // Esc closes what is open, the innermost first: Ask's list (its own listener, by openAsk), then the outline over the
+  // card or in its place, then the settings. The keyboard goes back to what opened it if it was in what closed, or on
+  // nothing. With nothing open, in full screen, Esc goes back to the chat. In a text box of the card, Esc is the box's
+  // own (in the code, it lets Tab leave).
+  function escape(e) {
+    if (asking) return;
+    const t = e.target;
+    const lost = t === document.body || t === document.documentElement;
+    const inside = (layer, ...openers) => lost || layer.contains(t) || openers.includes(t);
+    if (listing) {
+      e.preventDefault();
+      showList(false, { refocus: inside($('outline'), ...toggles) });
+      return;
+    }
+    const typing = TYPED.test(t.tagName) && t.type !== 'radio' && t.type !== 'checkbox';
+    if (!$('settings').hidden) {
+      if (typing && !$('settings').contains(t)) return;
+      e.preventDefault();
+      closeSettings({ refocus: inside($('settings'), $('settings-btn')) });
+      return;
+    }
+    if (display === 'fullscreen' && MODES.includes('inline') && !typing) {
+      e.preventDefault();
+      askMode('inline');
+    }
+  }
+  const closeSettings = ({ refocus = false } = {}) => {
+    $('settings').hidden = true;
+    $('settings-btn').setAttribute('aria-expanded', 'false');
+    if (refocus) $('settings-btn').focus();
+  };
 
   // ---- Showing a lesson --------------------------------------------------------------------------------------------
 
