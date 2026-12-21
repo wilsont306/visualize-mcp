@@ -2315,6 +2315,7 @@ export function start({ font }) {
     if (copied) return;
     box.focus();
     box.select();
+    box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
   });
 
   // One step at a time, or every card open at once (nothing to press to move on, nothing folded).

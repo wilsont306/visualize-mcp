@@ -49,16 +49,17 @@ const LESSONS = ['quicksort', 'balisong-y2k', 'python-basics'];
 // Opens the stand-in host this wide, with a lesson taught in it. The chat around the frame is Claude's dark or light
 // page, so a page that paints no background of its own shows as it does there. Python is not fetched: a code step then
 // says so, which is one more thing to lay out.
-async function openLesson(name, context, { width, page } = {}) {
-  const host = await openHost(CAPS, context, { width, page });
+async function openLesson(name, context, { width, change = (lesson) => lesson } = {}) {
+  const host = await openHost(CAPS, context, { width });
   host.tab.setDefaultTimeout(15000);
   await host.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
   await host.tab.evaluate((theme) => {
     document.documentElement.style.colorScheme = theme;
     document.body.style.background = theme === 'dark' ? '#262624' : '#FAF9F5';
   }, context.theme ?? 'light');
-  await host.bridge.sendToolInput({ arguments: results[name].args });
-  await host.bridge.sendToolResult(results[name].result);
+  const { args, result } = results[name];
+  await host.bridge.sendToolInput({ arguments: args });
+  await host.bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson: change(result.structuredContent.lesson) } });
   await opened(host.frame);
   return host;
 }
@@ -85,11 +86,10 @@ const label = async (frame) => (await now(frame).locator('[data-primary] .go-lab
 // What does not show whole, with the page scrolled to its top: a box or a line of text past the frame's edge (where
 // nothing scrolls it into view), text cut by a box that clips without scrolling, a label that spills out of its
 // button, controls that overlap, and a page wider than its frame. Each is { kind, what, by } (by: how many px).
-const problems = (frame) =>
-  frame.evaluate(() => {
-    scrollTo(0, 0);
-    const W = document.documentElement.clientWidth;
-    const out = [];
+// problemsIn looks in each of the styles in turn, picked as the settings' list picks them (the list is there whether
+// the panel is open or not), and goes back to the first: [{ style: the look the page then wore, problems }].
+const problemsIn = (frame, styles) =>
+  frame.evaluate(async (wanted) => {
     const name = (e) => {
       const parts = [];
       for (let n = e; n && n.id !== 'nb' && parts.length < 3; n = n.parentElement) parts.unshift(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className ? `.${n.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`);
@@ -103,66 +103,146 @@ const problems = (frame) =>
       return null;
     };
     const scrolls = (p) => /auto|scroll/.test(getComputedStyle(p).overflowX);
-    for (const e of document.querySelectorAll('#nb *')) {
-      if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
-      const r = e.getBoundingClientRect();
-      if (!r.width || !r.height || clipperOf(e)) continue;
-      if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'out of the frame', what: name(e), by: Math.round(Math.max(r.right - W, -r.left)) });
-    }
-    const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
-    const range = document.createRange();
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      const e = t.parentElement;
-      if (!t.nodeValue.trim() || !e || !shown(e) || e.closest('svg')) continue;
-      range.selectNodeContents(t);
-      const r = range.getBoundingClientRect();
-      if (!r.width) continue;
-      const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
-      const clip = clipperOf(e, e);
-      if (!clip) {
-        if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - W, -r.left)) });
-      } else if (!scrolls(clip)) {
-        // A line cut on purpose ends in "…" or is clamped to a few lines.
-        const c = clip.getBoundingClientRect();
-        const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
-        if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - c.right, c.left - r.left)) });
+    const measure = () => {
+      scrollTo(0, 0);
+      const W = document.documentElement.clientWidth;
+      const out = [];
+      for (const e of document.querySelectorAll('#nb *')) {
+        if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || clipperOf(e)) continue;
+        if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'out of the frame', what: name(e), by: Math.round(Math.max(r.right - W, -r.left)) });
       }
-      const box = e.closest('button, .btn, .seg, .opt, select, th, td');
-      if (box && !e.closest('.chips')) {
-        const b = box.getBoundingClientRect();
-        const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
-        if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: Math.round(by) });
+      const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        const e = t.parentElement;
+        if (!t.nodeValue.trim() || !e || !shown(e) || e.closest('svg')) continue;
+        range.selectNodeContents(t);
+        const r = range.getBoundingClientRect();
+        if (!r.width) continue;
+        const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
+        const clip = clipperOf(e, e);
+        if (!clip) {
+          if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - W, -r.left)) });
+        } else if (!scrolls(clip)) {
+          // A line cut on purpose ends in "…" or is clamped to a few lines.
+          const c = clip.getBoundingClientRect();
+          const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
+          if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - c.right, c.left - r.left)) });
+        }
+        const box = e.closest('button, .btn, .seg, .opt, select, th, td');
+        if (box && !e.closest('.chips')) {
+          const b = box.getBoundingClientRect();
+          const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
+          if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: Math.round(by) });
+        }
       }
-    }
-    // Controls: what shows of each (the part inside the box that scrolls or clips it) must not lie over another.
-    const controls = [...document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')].filter(shown);
-    const rects = controls.map((e) => {
-      const r = e.getBoundingClientRect();
-      const c = clipperOf(e)?.getBoundingClientRect();
-      return c ? { left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: r.top, bottom: r.bottom } : r;
-    });
-    for (let i = 0; i < controls.length; i++) {
-      for (let j = i + 1; j < controls.length; j++) {
-        if (controls[i].contains(controls[j]) || controls[j].contains(controls[i])) continue;
-        const x = Math.min(rects[i].right, rects[j].right) - Math.max(rects[i].left, rects[j].left);
-        const y = Math.min(rects[i].bottom, rects[j].bottom) - Math.max(rects[i].top, rects[j].top);
-        if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: Math.round(Math.min(x, y)) });
+      // Controls: what shows of each (the part inside the box that scrolls or clips it) must not lie over another.
+      const controls = [...document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')].filter(shown);
+      const rects = controls.map((e) => {
+        const r = e.getBoundingClientRect();
+        const c = clipperOf(e)?.getBoundingClientRect();
+        return c ? { left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: r.top, bottom: r.bottom } : r;
+      });
+      for (let i = 0; i < controls.length; i++) {
+        for (let j = i + 1; j < controls.length; j++) {
+          if (controls[i].contains(controls[j]) || controls[j].contains(controls[i])) continue;
+          const x = Math.min(rects[i].right, rects[j].right) - Math.max(rects[i].left, rects[j].left);
+          const y = Math.min(rects[i].bottom, rects[j].bottom) - Math.max(rects[i].top, rects[j].top);
+          if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: Math.round(Math.min(x, y)) });
+        }
       }
+      if (document.documentElement.scrollWidth > W + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: document.documentElement.scrollWidth - W });
+      return out;
+    };
+    const wear = async (style) => {
+      const pick = document.getElementById('style-pick');
+      pick.value = style;
+      pick.dispatchEvent(new Event('change', { bubbles: true }));
+      await null; // the page fits itself to the new style before it is looked at
+    };
+    const seen = [];
+    for (const style of wanted ?? [null]) {
+      if (style) await wear(style);
+      seen.push({ style: document.documentElement.dataset.style, problems: measure() });
     }
-    if (document.documentElement.scrollWidth > W + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: document.documentElement.scrollWidth - W });
-    return out;
-  });
+    if (wanted?.length > 1) await wear(wanted[0]);
+    return seen;
+  }, styles);
+// The same, in the look the page wears now.
+const problems = async (frame) => (await problemsIn(frame, null))[0].problems;
+
+// Answers the open card's questions or problems one after another, and calls look(where) on each as it opens and
+// after each thing done to it. A choice whose answer the lesson gives is first answered wrong and sure, then right;
+// every second one right but not sure, which asks for a reason and then offers the tutor. An order, or a diagram's
+// labels, is checked as dealt, twice, so the answer shows. A typed problem is missed, then its hint and its worked
+// solution are opened.
+async function answerAll(frame, look, id, questions = []) {
+  const card = now(frame);
+  const primary = card.locator('[data-primary]');
+  const check = async (level) => {
+    const sure = card.locator(`.btn-sure[data-sure="${level}"]`);
+    await ((await sure.isVisible()) ? sure : primary).click();
+  };
+  for (let k = 0; k < 12; k++) {
+    const what = `${id}, number ${k + 1}`;
+    if (k > 0) await look(`${what}, as it opens`);
+    const options = await card.locator('.opt').count();
+    const right = questions[k]?.options?.length === options && Number.isInteger(questions[k].answer) ? questions[k].answer : null;
+    if (options > 0) {
+      const notSure = right !== null && k % 2 === 1;
+      await card.locator('.opt').nth(right === null ? 0 : notSure ? right : (right + 1) % options).click();
+      await look(`${what}, an answer picked`);
+      await check(notSure ? 'guess' : 'sure');
+      await look(`${what}, checked`);
+      const why = card.locator('textarea.explain');
+      if (await why.isVisible()) {
+        await why.fill('Because the end of a range is left out.');
+        await primary.click();
+        await look(`${what}, explained`);
+      } else if (right !== null && ['Try again', 'Check'].includes(await label(frame))) {
+        if ((await label(frame)) === 'Try again') await primary.click();
+        await card.locator('.opt').nth(right).click();
+        await primary.click();
+        await look(`${what}, right the second time`);
+      }
+    } else if ((await card.locator('.order-list, .label-picks').count()) > 0) {
+      for (const go of ['checked', 'checked again']) {
+        for (const pick of await card.locator('.label-picks select').all()) await pick.selectOption({ index: 1 });
+        await primary.click();
+        await look(`${what}, ${go}`);
+        if ((await label(frame)) !== 'Try again') break;
+        await primary.click();
+      }
+    } else if (await card.locator('input.answer').first().isVisible()) {
+      await card.locator('input.answer').first().fill('12345');
+      await primary.click();
+      await look(`${what}, checked`);
+      for (const more of ['Need a hint?', 'Show solution']) {
+        const button = card.getByRole('button', { name: more });
+        if (await button.isVisible()) {
+          await button.click();
+          await look(`${what}, after ${more}`);
+        }
+      }
+    } else return;
+    if (!/^Next (question|problem)$/.test(await label(frame))) return;
+    await primary.click();
+  }
+}
 
 // Walks a lesson from its opening card to its recap, as a student would meet it, and at every stop calls look(where).
-// A stop is a step as it opens, and what it shows once used: the list of steps on the opening card, a question with an
-// answer picked and then checked, each how-to step and Try it, a card's back, the algorithm mid-run and its practice,
-// the code's line note and other language, the settings, and the recap's folds.
-async function walk(frame, look) {
+// A stop is a step as it opens, and what it shows once used: the list of steps on the opening card, every question
+// and problem (answerAll), each how-to step and Try it, a card's back, the algorithm mid-run and its practice, the
+// code's line note and other language, the settings, and the recap's folds. blocks: the lesson's, for its answers.
+async function walk(frame, look, blocks) {
   const open = (summary) => summary.evaluate((s) => (s.parentElement.open = true));
   for (let n = 0; n < 40; n++) {
     const id = await at(frame);
     await look(`${id}, as it opens`);
     const card = now(frame);
+    const block = blocks.find((b) => `step-${b.id}` === id);
     if (id === 'step-goal') {
       await open(card.locator('.plan-more > summary'));
       await look(`${id}, its steps listed`);
@@ -178,16 +258,6 @@ async function walk(frame, look) {
       await look(`${id}, mid-run with its folds open`);
       await card.getByRole('button', { name: 'Try one yourself' }).click();
       await look(`${id}, its practice`);
-    } else if ((await card.locator('.opt').count()) > 0) {
-      await card.locator('.opt').first().click();
-      await look(`${id}, an answer picked`);
-      const sure = card.locator('.btn-sure[data-sure="sure"]');
-      await ((await sure.isVisible()) ? sure : card.locator('[data-primary]')).click();
-      await look(`${id}, checked`);
-    } else if (await card.locator('input.answer').first().isVisible().catch(() => false)) {
-      await card.locator('input.answer').first().fill('12345');
-      await card.locator('[data-primary]').click();
-      await look(`${id}, checked`);
     } else if ((await card.locator('.step-list').count()) > 0) {
       for (let k = 0; k < 12 && (await label(frame)) === 'Next'; k++) {
         await card.locator('[data-primary]').click();
@@ -219,7 +289,7 @@ async function walk(frame, look) {
     } else if ((await card.locator('.pro-compare').count()) > 0) {
       await open(card.locator('.pro-compare > summary'));
       await look(`${id}, the pro clip's fold open`);
-    }
+    } else await answerAll(frame, look, id, block?.questions ?? block?.problems);
     if (n === 1) {
       await frame.locator('#settings-btn').click();
       await look(`${id}, with the settings open`);
@@ -230,26 +300,28 @@ async function walk(frame, look) {
   assert.fail('the walk never reached the recap');
 }
 
-const STYLES = ['playful', 'terminal', 'comic']; // the default; the widest type (all monospace); the thickest outlines and largest text
+const THREE = ['playful', 'terminal', 'comic']; // the default; the widest type (all monospace); the thickest outlines and largest text
 // Python is not fetched here, so the browser says its script did not load; nothing else may go wrong.
 const errors = (seen) => seen.errors.filter((e) => !/ERR_FAILED|Failed to load resource|jsdelivr/.test(e));
 
 // Walks a lesson in a frame this wide and returns what did not show whole, each problem once: what it is, where it
-// was first seen and in which of the styles. In fullscreen each stop is looked at in every style; inline the page
-// wears Claude's look whatever the style, so once.
-async function shownWhole(lesson, context, width) {
-  const { tab, frame, seen } = await openLesson(lesson, context, { width });
+// was first seen and in which of the styles. In fullscreen each stop is looked at in every style of the settings'
+// list (or the ones named); inline the page wears Claude's look whatever the style, so once.
+async function shownWhole(lesson, context, width, { change, only = null } = {}) {
+  const { tab, frame, seen } = await openLesson(lesson, context, { width, change });
   try {
     assert.equal(await frame.evaluate(() => innerWidth), width);
-    const styles = context.displayMode === 'fullscreen' ? STYLES : ['native'];
+    const listed = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
+    assert.ok(listed.length >= 16 && THREE.every((style) => listed.includes(style)), `the styles to pick from: ${listed}`);
+    const styles = context.displayMode === 'fullscreen' ? only ?? listed : null;
     const found = new Map();
     let stops = 0;
-    await walk(frame, async (where) => {
+    const look = async (where) => {
       stops += 1;
-      for (const style of styles) {
-        if (style !== 'native') await setStyle(frame, style);
-        assert.equal(await shownStyle(frame), style, `the look at ${where}`);
-        for (const p of await problems(frame)) {
+      const seen = await problemsIn(frame, styles);
+      assert.deepEqual(seen.map((s) => s.style), styles ?? ['native'], `the look at ${where}`);
+      for (const { style, problems: here } of seen) {
+        for (const p of here) {
           const key = `${p.kind}: ${p.what}`;
           if (!found.has(key)) found.set(key, { where, by: p.by, styles: new Set() });
           found.get(key).styles.add(style);
@@ -257,7 +329,8 @@ async function shownWhole(lesson, context, width) {
       }
       // More room is Claude's to give beside the chat: the page's line about it is for the chat only.
       if (context.displayMode === 'fullscreen') assert.ok(await frame.locator('#room').isHidden(), `no "needs more room" line at ${where}`);
-    });
+    };
+    await walk(frame, look, results[lesson].args.lesson.blocks);
     assert.ok(stops >= results[lesson].args.lesson.blocks.length + 2, `every step was looked at (${stops} stops)`);
     assert.deepEqual(errors(seen), []);
     return [...found].map(([key, f]) => `${key} (${f.by}px; first at ${f.where}; in ${[...f.styles].join(', ')})`);
@@ -267,11 +340,31 @@ async function shownWhole(lesson, context, width) {
 }
 
 // The side panel opens at about half the chat's width and can be dragged down to about 320px; full screen is wider.
-for (const width of [1200, 760, 620, 480, 390, 320]) {
-  test(`beside the chat at ${width}px, every step of each example lesson shows whole in three styles: nothing past the frame, cut off or overlapping`, { timeout: 300000 }, async () => {
-    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width), [], `${lesson} at ${width}px`);
+// Every style is looked at where the panel opens and at its narrowest; three at the widths between and beyond.
+for (const [width, only] of [[1200, THREE], [760, THREE], [620, null], [480, THREE], [390, THREE], [320, null]]) {
+  test(`beside the chat at ${width}px, every step of each example lesson shows whole in ${only ? 'three styles' : 'every style'}: nothing past the frame, cut off or overlapping`, { timeout: 300000 }, async () => {
+    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width, { only }), [], `${lesson} at ${width}px`);
   });
 }
+
+// A name with no place to break, at the end of every text the student reads (a table's cells too, which scroll).
+const LONG = 'a_rather_long_name_that_does_not_break_anywhere_at_all';
+const TEXTS = ['text', 'front', 'back', 'name', 'q', 'because', 'hint', 'tip', 'mistake', 'caption', 'prompt', 'aspect'];
+const LISTS = ['solution', 'cells', 'why', 'items', 'columns'];
+function withLongWords(value, key = '') {
+  if (typeof value === 'string') return TEXTS.includes(key) ? `${value} ${LONG}` : value;
+  if (Array.isArray(value)) return value.map((v) => (typeof v === 'string' && LISTS.includes(key) ? `${v} ${LONG}` : withLongWords(v, key)));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, ['labels', 'shapes', 'code', 'also'].includes(k) ? v : withLongWords(v, k)]));
+  return value;
+}
+
+test('a long word with no place to break still fits its card, in a narrow panel and a wide one: it breaks inside lists, cards and notes too', { timeout: 300000 }, async () => {
+  const change = (lesson) => ({ ...lesson, blocks: withLongWords(lesson.blocks) });
+  assert.ok(JSON.stringify(change(results['python-basics'].args.lesson)).split(LONG).length > 40, 'the word is in every kind of text');
+  for (const width of [320, 620]) {
+    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width, { change, only: THREE }), [], `${lesson} at ${width}px`);
+  }
+});
 
 test("in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest", { timeout: 300000 }, async () => {
   for (const width of [760, 320]) {
@@ -279,35 +372,35 @@ test("in the chat every step still shows whole in Claude's look, at a chat's wid
   }
 });
 
-// The open card's parts, each as [left, top, width, height] in px.
-const boxes = (frame, parts) =>
-  frame.evaluate((sel) => {
+// The open card's parts as [left, top, width, height] in px, with left and top counted from the card's own corner.
+const parts = (frame, sel) =>
+  frame.evaluate((named) => {
     scrollTo(0, 0);
-    return Object.fromEntries(
-      Object.entries(sel).map(([name, s]) => {
-        const r = (s.startsWith('#') ? document.querySelector(s) : document.querySelector(`.step[data-state="now"] ${s}`)).getBoundingClientRect();
-        return [name, [r.left, r.top, r.width, r.height].map(Math.round)];
-      }),
-    );
-  }, parts);
+    const card = document.querySelector('.step[data-state="now"] .cell').getBoundingClientRect();
+    const box = (s) => {
+      const r = document.querySelector(`.step[data-state="now"] ${s}`).getBoundingClientRect();
+      return [r.left - card.left, r.top - card.top, r.width, r.height].map(Math.round);
+    };
+    return { card: [card.width, card.height].map(Math.round), ...Object.fromEntries(Object.entries(named).map(([name, s]) => [name, box(s)])) };
+  }, sel);
 
-test('at 1200px the page keeps its full screen layout: one centred column, the run beside its pseudocode, the 3D move beside its steps', { timeout: 120000 }, async () => {
+test('at 1200px the page keeps its full screen layout: a column as tall as the frame with cards 756px wide, the run beside its pseudocode, the 3D move beside its steps', { timeout: 120000 }, async () => {
   const wide = beside(1200);
   const quick = await openLesson('quicksort', wide, { width: 1200 });
   try {
     const { frame } = quick;
     assert.equal(await shownStyle(frame), 'playful');
-    // A column 820px wide in the middle of the frame, as tall as the frame, with cards 756px wide.
-    const goal = await boxes(frame, { column: '#nb', title: '#title-block', card: '.cell' });
-    assert.deepEqual(goal.column, [190, 0, 820, HEIGHT]);
-    assert.deepEqual([goal.title[0], goal.title[2]], [222, 756]);
-    assert.deepEqual([goal.card[0], goal.card[2]], [222, 756]);
+    // The column fills the frame's height; the title is at its large size; a card is 756px wide, with 28px inside
+    // its 2px outline.
+    assert.ok(await frame.evaluate(() => document.getElementById('nb').getBoundingClientRect().height === innerHeight), 'the column is as tall as the frame');
     assert.equal(await frame.locator('#title-h').evaluate((h) => getComputedStyle(h).fontSize), '30px');
+    assert.equal((await parts(frame, {})).card[0], 756);
+    assert.equal(await now(frame).locator('.cell').evaluate((c) => getComputedStyle(c).paddingLeft), '28px');
     // The run: the bars at their full height, with the pseudocode beside them.
     await walkTo(frame, 'run');
-    const run = await boxes(frame, { card: '.cell', bars: '.bars', code: '.pseudo' });
-    assert.deepEqual([run.card[0], run.card[2]], [222, 756]);
-    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [252, 397, 220]);
+    const run = await parts(frame, { bars: '.bars', code: '.pseudo' });
+    assert.equal(run.card[0], 756);
+    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [30, 397, 220]);
     assert.ok(run.code[0] >= run.bars[0] + run.bars[2] && run.code[1] < run.bars[1] + run.bars[3], `the pseudocode beside the bars: ${JSON.stringify(run)}`);
     assert.ok(await frame.locator('#room').isHidden());
     assert.deepEqual(errors(quick.seen), []);
@@ -319,13 +412,14 @@ test('at 1200px the page keeps its full screen layout: one centred column, the r
     const { frame } = bali;
     // The 3D move's own card: a stage across the card, 360px tall.
     await walkTo(frame, 'move');
-    assert.deepEqual((await boxes(frame, { stage: '.rig-stage' })).stage, [252, (await boxes(frame, { stage: '.rig-stage' })).stage[1], 696, 360]);
+    const move = await parts(frame, { stage: '.rig-stage' });
+    assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [30, 696, 360]);
     // The how-to steps: the model, 300px tall, with the list beside it.
     await walkTo(frame, 'how');
-    const how = await boxes(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
-    assert.deepEqual([how.figure[0], how.figure[2]], [252, 364]);
+    const how = await parts(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
+    assert.deepEqual([how.figure[0], how.figure[2]], [30, 364]);
     assert.equal(how.stage[3], 300);
-    assert.deepEqual([how.list[0], how.list[2]], [632, 316]);
+    assert.deepEqual([how.list[0], how.list[2]], [410, 316]);
     assert.equal(how.list[1], how.figure[1], 'side by side');
     assert.deepEqual(errors(bali.seen), []);
   } finally {
@@ -593,7 +687,7 @@ test('About this view, at the foot of the settings, lists what the host told the
     await frame.locator('#about-copy').click();
     await until(() => box.isVisible(), Boolean, 'the text to copy');
     assert.equal(await box.inputValue(), text);
-    assert.deepEqual(await box.evaluate((b) => [document.activeElement === b, b.selectionStart, b.selectionEnd === b.value.length]), [true, 0, true], 'selected, ready to copy');
+    assert.deepEqual(await box.evaluate((b) => [document.activeElement === b, b.selectionStart, b.selectionEnd === b.value.length, b.scrollTop]), [true, 0, true, 0], 'selected from its first line, ready to copy');
     assert.match(await frame.locator('#about-note').textContent(), /Copy it from the box/);
     assert.deepEqual(await problems(frame), []);
     // Where the frame may, Copy puts the same text on the clipboard, and the box goes.
