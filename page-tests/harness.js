@@ -49,9 +49,12 @@ window.__send = (m) => f.contentWindow.postMessage(m, '*');
 let client, tmp, browser, resource, csp;
 export const results = {};
 
-// Starts the server and the browser for one test file, and teaches the example lessons once.
+// Starts the server and the browser for one test file, and teaches the example lessons once. When no test in the file
+// matches --test-name-pattern, node:test runs the after hook without waiting for the before hook: so after waits for
+// what before started, then closes it.
 export function useHost() {
-  before(async () => {
+  let started;
+  before(() => (started = (async () => {
     tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
     client = new Client({ name: 'learn-host-test', version: '0.0.0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
@@ -71,12 +74,13 @@ export function useHost() {
     // Scrollbars show and take room, as on Windows (Playwright hides them unless told not to): a frame shorter than
     // its page loses 15px of width to one.
     browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ignoreDefaultArgs: ['--hide-scrollbars'] });
-  });
+  })()));
 
   after(async () => {
+    await started?.catch(() => {}); // a failure to start is the before hook's to report
     await browser?.close();
     await client?.close();
-    await rm(tmp, { recursive: true, force: true });
+    if (tmp) await rm(tmp, { recursive: true, force: true });
   });
 }
 export { client, browser, resource };
