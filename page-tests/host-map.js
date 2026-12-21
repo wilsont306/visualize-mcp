@@ -22,18 +22,24 @@ const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent
 // The Next line under the open card, as shown (null when it is not).
 const nextLine = (frame) =>
   frame.evaluate(() => (document.getElementById('next').offsetParent === null ? null : document.getElementById('next-text').textContent));
-// A list's rows: the mark, the number, the name, the line that says what the step is for, and how it went.
+// A list's rows as the student reads them: the mark, the number and how its ring is coloured, the name, the line that
+// says what the step is for, and how it went. A part the row does not show is null. called: the row's name for a screen
+// reader.
 const rows = (frame, list) =>
-  frame.locator(`${list} button`).evaluateAll((all) =>
-    all.map((b) => ({
-      mark: b.querySelector('.mk')?.className.replace(/^mk\s*/, '') ?? null,
-      n: b.querySelector('.n')?.textContent ?? '',
+  frame.locator(`${list} button`).evaluateAll((all) => {
+    const shows = (e) => Boolean(e) && e.getClientRects().length > 0;
+    const text = (e) => (shows(e) ? e.textContent : null);
+    return all.map((b) => ({
+      mark: shows(b.querySelector('.mk')) ? b.querySelector('.mk').className.replace(/^mk\s*/, '') : null,
+      n: text(b.querySelector('.n')) ?? '',
+      ring: b.querySelector('.n')?.className.replace(/^n\s*/, '') ?? '',
       name: b.querySelector('.t').textContent,
-      summary: b.querySelector('.s').textContent,
-      said: b.querySelector('.o')?.textContent ?? '',
+      summary: text(b.querySelector('.s')),
+      said: text(b.querySelector('.o')),
+      called: b.getAttribute('aria-label'),
       here: b.getAttribute('aria-current') === 'step',
-    })),
-  );
+    }));
+  });
 // Each chip's state, as its class says ('' for the step you are on).
 const chips = (frame) => frame.locator('.chip').evaluateAll((all) => all.map((c) => c.className.replace(/^chip\s*/, '')));
 const kind = (frame) => now(frame).locator('.kind').evaluate((k) => k.textContent.replace(/\s+/g, ' ').trim());
@@ -123,7 +129,7 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     assert.deepEqual(plan.map((r) => r.n), blocks.map((_, k) => String(k + 1)));
     assert.ok(plan.every((r) => r.mark === null), 'no marks before the lesson starts');
     assert.deepEqual(plan.map((r) => r.summary), blocks.map((b) => b.summary), 'what each step is for');
-    assert.ok(plan.every((r) => r.said === ''), 'and nothing yet on how it went');
+    assert.ok(plan.every((r) => r.said === null), 'and nothing yet on how it went');
     await now(frame).locator('.plan button').nth(quiz - 1).click();
     assert.equal(await at(frame), `step-${blocks[quiz - 1].id}`);
     assert.ok(await frame.locator('#bar').isVisible(), 'full screen and settings, once started');
@@ -137,8 +143,7 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
 
-    // The outline's button opens it beside the card: every step, its mark as its number shows it, and the line the
-    // step folds to.
+    // The outline's button opens it beside the card: every step, its number coloured as the strip had it, and its mark.
     const toggle = frame.locator('#map-btn');
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     const numbers = (await chips(frame)).map((c) => c || 'now');
@@ -150,13 +155,20 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     const list = await rows(frame, '#step-map');
     const names = await frame.evaluate((ids) => ids.map((id) => document.querySelector(`#step-${id} .trail-line .t`).textContent), blocks.map((b) => b.id));
     assert.deepEqual(list.map((r) => r.name), ['Goal', ...names, 'Recap'], 'the goal, each step and the recap');
-    assert.deepEqual(list.map((r) => r.mark), numbers, 'each mark as its number shows it');
+    assert.deepEqual(list.map((r) => r.ring), numbers, 'each number coloured as the strip had it');
+    assert.deepEqual(list.map((r) => r.mark), numbers.map((state) => (state === 'ok' || state === 'miss' || state === 'unsure' ? state : null)), 'and a mark on each step that has one');
     assert.deepEqual(list.map((r) => r.here), list.map((_, j) => j === blocks.length), 'the step you are on');
+    // Under its name, a row says how its step went where there is a result to tell: here, the quiz that was missed, as
+    // the line the step folds to says it.
     const line = (id) => frame.locator(`#step-${id} .trail-line .o`).textContent();
     assert.equal(list[quiz + 1].mark, 'miss');
+    assert.match(list[quiz + 1].said, /^0 of 1 right first time/);
     assert.equal(list[quiz + 1].said, await line(blocks[quiz].id), 'how the quiz went, as its line says');
-    assert.equal(list[quiz].said, await line(blocks[quiz - 1].id));
-    assert.equal(list[1].said, 'not started');
+    // A step with nothing marked in it leaves it to its mark: the words are in the row's name, for a screen reader.
+    assert.equal(list[quiz].said, null, 'the run, walked past');
+    assert.equal(list[quiz].called, `${quiz}. ${names[quiz - 1]}, ${await line(blocks[quiz - 1].id)}`);
+    assert.equal(list[1].said, null, 'a step not opened yet');
+    assert.equal(list[1].called, `1. ${names[0]}, not started`);
     assert.equal(list.at(-2).said, 'you are here');
     assert.equal(list.at(-1).said, 'next, after the review', 'where Continue goes');
     await shoot(tab, frame, 'map');
@@ -170,11 +182,14 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'focus stays on the button');
 
-    // Back on the opening card, its list shows the marks too, as the numbers do, and how each step went.
+    // Back on the opening card, its list shows the marks too, as the numbers do, and beside each name how the step
+    // went. Show me step 1 goes to the first step, which was not opened.
     await frame.locator('.chip').first().click();
     const again = await rows(frame, '.step[data-state="now"] .plan');
     assert.deepEqual(again.map((r) => r.mark), (await chips(frame)).slice(1, -1));
-    assert.equal(again[quiz].said, await line(blocks[quiz].id));
+    assert.deepEqual(again.map((r) => r.said), ['next', ...(await Promise.all(blocks.slice(1).map((b) => line(b.id))))], 'how each step went, as its line says');
+    assert.match(again[quiz].said, /^0 of 1 right first time/);
+    assert.deepEqual(again.map((r) => r.summary), blocks.map((b) => b.summary), 'and what each is for');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -436,6 +451,7 @@ test('the Next line, the outline and a phone’s list of steps read clearly in e
       ['its mark', '#step-map li:nth-child(2) .mk', 3],
       ['the number of a step missed', '#step-map .n.miss', 4.5],
       ['its mark', '#step-map .mk.miss', 3],
+      ['how it went, under its line', '#step-map .went .o', 4.5],
       ['the "next" of the step Continue goes to', '#step-map .upnext .o', 4.5],
     ];
     const phone = [
