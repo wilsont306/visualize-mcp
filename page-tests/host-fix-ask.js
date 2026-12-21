@@ -882,6 +882,41 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
   }
 });
 
+test('content-14: each example’s own questions take at most two lines of a button, inline at 760px and on a 390px phone', { timeout: 120000 }, async () => {
+  const asks = [];
+  for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) for (const b of (await load(name)).lesson.blocks) asks.push(...(b.ask ?? []));
+  assert.ok(asks.length > 10, `${asks.length} questions`);
+  for (const [width, context, opts] of [[760, INLINE, {}], [390, PHONE, { touch: true }]]) {
+    const { tab, frame, bridge, seen } = await openHost(BOTH, context, { width, ...opts });
+    try {
+      await bridge.sendToolResult(results.quicksort.result);
+      await opened(frame);
+      // Two at a time, as a reading step's own questions, which show at once.
+      for (let i = 0; i < asks.length; i += 2) {
+        const lesson = quick();
+        lesson.blocks[0].ask = asks.slice(i, i + 2);
+        await bridge.sendToolResult(withLesson(lesson));
+        await until(() => frame.evaluate(() => document.querySelector('.step[data-state="now"]')?.id), (id) => id === 'step-goal', 'the lesson again');
+        await press(frame);
+        await ask(frame);
+        const lines = await list(frame).locator('button').evaluateAll((all) =>
+          all.map((b) => {
+            const words = b.querySelector('span');
+            return [words.textContent, Math.round(words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).lineHeight))];
+          }),
+        );
+        for (const q of asks.slice(i, i + 2)) {
+          const [, n] = lines.find(([text]) => text === q.replace(/`/g, '')) ?? [q, NaN];
+          assert.ok(n <= 2, `at ${width}px “${q}” takes ${n} lines`);
+        }
+      }
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
 test('panel-5: a page of practice opens on “1 step”, with one way in', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
