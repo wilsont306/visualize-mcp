@@ -6,7 +6,7 @@
 // case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward } from './harness.js';
 
 useHost();
 
@@ -52,7 +52,7 @@ test("walking on with the bar's arrow and answering nothing leaves every check g
     try {
       const lesson = lessonOf(name);
       await press(frame); // Show me step 1: the step bar appears
-      for (let k = 0; k < 30 && (await at(frame)) !== 'step-recap'; k++) await frame.locator('#onward').click();
+      for (let k = 0; k < 30 && (await at(frame)) !== 'step-recap'; k++) await onward(frame);
       assert.equal(await at(frame), 'step-recap');
       const marks = await bar(frame);
       lesson.blocks.forEach((b, k) => {
@@ -88,16 +88,16 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
   try {
     const lesson = lessonOf('python');
     const n = (id) => lesson.blocks.findIndex((b) => b.id === id) + 1; // the step's number, and its chip
-    const onward = () => frame.locator('#onward').click();
+    const on = () => onward(frame);
     await press(frame); // 1, a note
-    await onward(); // 2, a diagram
-    await onward(); // 3, a code exercise: skipped on purpose
+    await on(); // 2, a diagram
+    await on(); // 3, a code exercise: skipped on purpose
     assert.equal(await at(frame), 'step-predict-list');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-alias');
-    await onward(); // 5, a code exercise passed by
-    await onward(); // 6
-    await onward(); // 7
+    await on(); // 5, a code exercise passed by
+    await on(); // 6
+    await on(); // 7
     await chip(frame, n('check')).click(); // 9, the quiz, past 8 (never opened)
     // Every question right, and sure of it.
     for (const q of lesson.blocks[n('check') - 1].questions) {
@@ -111,8 +111,8 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     await now(frame).locator('.answer').fill('4');
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
-    await onward(); // 11, the last code exercise, passed by
-    await onward(); // 12, the flashcards: skipped
+    await on(); // 11, the last code exercise, passed by
+    await on(); // 12, the flashcards: skipped
     await now(frame).getByRole('button', { name: 'Skip the cards' }).click();
     // Past the last step: the exercise skipped on purpose and the missed problem come back, nothing else.
     assert.deepEqual(await reviewIds(frame), ['step-predict-list-0-review', 'step-practice-0-review']);
@@ -179,7 +179,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     await now(frame).locator('.answer').fill('15');
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
-    await frame.locator('#onward').click();
+    await onward(frame);
     assert.deepEqual(await reviewIds(frame), ['step-check-0-review']);
     await chip(frame, -1).click();
     assert.equal(await at(frame), 'step-recap');
@@ -249,7 +249,7 @@ test('a lesson with nothing to answer has no count of answers in its recap', { t
   const { tab, frame, seen } = await show('quicksort', lesson);
   try {
     await press(frame);
-    for (let k = 0; k < 10 && (await at(frame)) !== 'step-recap'; k++) await frame.locator('#onward').click();
+    for (let k = 0; k < 10 && (await at(frame)) !== 'step-recap'; k++) await onward(frame);
     assert.equal(await at(frame), 'step-recap');
     assert.doesNotMatch(await now(frame).locator('.tally').textContent(), /Answered/);
     assert.equal(await now(frame).locator('.look-again li').count(), 0, 'every step was seen: none needs another look');

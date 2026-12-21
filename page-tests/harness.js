@@ -190,9 +190,27 @@ export async function shoot(tab, frame, name) {
   await tab.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true, clip: { ...box, height: Math.min(box.height, Math.ceil(bottom) + 24) } });
 }
 export const at = (frame) => now(frame).getAttribute('id');
-// "I can already: test me", then on past the algorithm practice it opens on (with the step bar's arrow, which records
-// nothing), for tests that start at the questions.
+// Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself
+// out for it: its resize event comes with the next frame it draws.
+export async function setWidth(tab, frame, px) {
+  await tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
+  await until(() => frame.evaluate(() => innerWidth), (w) => w === px, `the frame to be ${px}px wide`);
+  await frame.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+}
+// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing.
+// A phone's bar has arrows for it. At 600px and wider the steps are down the side instead: the number beside the one
+// you are on in the strip, or its row when the outline is open.
+async function beside(frame, by) {
+  const arrow = frame.locator(by > 0 ? '#onward' : '#prev');
+  if (await arrow.isVisible()) return arrow.click();
+  const steps = frame.locator((await frame.locator('#chips').isVisible()) ? '#chips .chip' : '#map-list .map-row');
+  const k = await steps.evaluateAll((all) => all.findIndex((s) => s.getAttribute('aria-current') === 'step'));
+  await steps.nth(k + by).click();
+}
+export const onward = (frame) => beside(frame, 1);
+export const back = (frame) => beside(frame, -1);
+// "I can already: test me", then on past the algorithm practice it opens on, for tests that start at the questions.
 export async function toQuestions(frame) {
   await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
-  while ((await now(frame).locator('.algo').count()) > 0) await frame.locator('#onward').click();
+  while ((await now(frame).locator('.algo').count()) > 0) await onward(frame);
 }

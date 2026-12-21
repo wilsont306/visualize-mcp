@@ -47,12 +47,12 @@ const note = async (frame) => (await card(frame).locator('.algo-note').textConte
 const runs = (frame) => card(frame).locator('.algo-runs');
 const shownBars = (frame) => card(frame).evaluate((c) => [...c.querySelectorAll('.bars .slot .v')].map((v) => Number(v.textContent)));
 const focusedText = (frame) => frame.evaluate(() => document.activeElement?.textContent.trim() ?? null);
-// Whether a part of the page is wholly in the frame's view, below the sticky step bar.
+// Whether a part of the page is wholly in the frame's view: below the bar, where it sticks to the top (a phone).
 const inSight = (loc) =>
   loc.evaluate((e) => {
     const r = e.getBoundingClientRect();
     const bar = document.getElementById('bar');
-    const top = bar && !bar.hidden ? bar.getBoundingClientRect().bottom : 0;
+    const top = bar && !bar.hidden && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
     return r.height > 0 && r.top >= top - 1 && r.bottom <= innerHeight + 1;
   });
 // Plays the run to its end, fast.
