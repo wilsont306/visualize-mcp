@@ -344,6 +344,15 @@ h1 { font: 700 calc(24px * var(--k) * var(--kf))/1.25 var(--font-ui); letter-spa
 .ask::after { content: ""; position: absolute; inset: -5px -3px; }
 .ask .ic { width: 17px; height: 17px; stroke-width: 1.7; }
 .ask:hover { background: var(--info-soft); }
+/* Ask opens a few questions to tap, under the card's header and in the card's own flow: the chat sizes the frame to
+ * the page, so a list hung over the card could be cut off at the frame's edge. Two columns where each gets 260px or
+ * more, so the step under the list stays in view; one column in a narrower card. Its space is padding, so its height
+ * is all it adds to the card. */
+.ask-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(260px, 50% - 3px)), 1fr)); gap: 6px; padding: 2px 0 14px; }
+.cell .ask-list .btn { justify-content: space-between; min-height: 44px; padding: 8px 12px; text-align: left; white-space: normal;
+  font: 500 calc(16px * var(--k) * var(--kf))/1.35 var(--font-ui); }
+.ask-list .btn > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.ask-list .small-note { grid-column: 1 / -1; margin: 0; }
 
 h2 { font: 650 var(--t-h2)/1.25 var(--font-ui); letter-spacing: -.01em; margin: 2px 0 12px; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
 h3 { font: 600 var(--t-body)/1.3 var(--font-ui); margin: 12px 0 4px; color: var(--ink-2); }
@@ -1119,7 +1128,7 @@ progress { width: 100%; margin-top: 8px; }
 :where([data-style="chalkboard"]) .btn-go { border-radius: 6px !important; }
 
 @media print {
-  .nb::before, .ask, .acts, .tutor, .fold { display: none !important; }
+  .nb::before, .ask, .ask-list, .acts, .tutor, .fold { display: none !important; }
   .step[data-state] { display: grid !important; }
   .step .cell { display: block !important; }
   .step .trail-line { display: none !important; }

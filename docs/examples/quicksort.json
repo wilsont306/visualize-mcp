@@ -91,6 +91,10 @@
         "sources": [
           1,
           4
+        ],
+        "ask": [
+          "Why does the pivot end up in its final place?",
+          "What happens to items equal to the pivot?"
         ]
       },
       {
@@ -107,6 +111,9 @@
           69,
           93,
           14
+        ],
+        "ask": [
+          "What does `i` keep track of during a partition?"
         ]
       },
       {
@@ -151,6 +158,10 @@
         "sources": [
           2,
           4
+        ],
+        "ask": [
+          "Why does a sorted list make every split lopsided?",
+          "How often does a real list arrive already sorted?"
         ]
       },
       {
@@ -181,6 +192,10 @@
           1,
           2,
           4
+        ],
+        "ask": [
+          "Can a random pivot still hit the slow case?",
+          "What does O(n log n) mean in plain words?"
         ]
       },
       {

@@ -209,6 +209,9 @@
           1,
           2,
           3
+        ],
+        "ask": [
+          "Why does counting start at 0?"
         ]
       },
       {
@@ -313,6 +316,9 @@
         "sources": [
           1,
           3
+        ],
+        "ask": [
+          "What happens if I use an index that is too big?"
         ]
       },
       {
@@ -394,6 +400,9 @@
               }
             ]
           }
+        ],
+        "ask": [
+          "Why does `append` change the list instead of making a new one?"
         ]
       },
       {
@@ -492,6 +501,9 @@
         "sources": [
           1,
           3
+        ],
+        "ask": [
+          "Why doesn’t Python copy the list when I write `b = a`?"
         ]
       },
       {
@@ -560,6 +572,9 @@
               "both names see every change"
             ]
           }
+        ],
+        "ask": [
+          "Why can’t a string be changed in place?"
         ]
       },
       {
@@ -583,6 +598,9 @@
             "name": "Any items left?",
             "text": "If yes, go round again. If not, the loop ends; range(2, 5) stops after 4, never giving 5."
           }
+        ],
+        "ask": [
+          "What happens if the list is empty?"
         ]
       },
       {
@@ -603,6 +621,9 @@
             "line": 1,
             "text": "`range(1, 4)` gives 1, 2 and 3: it stops before the second number."
           }
+        ],
+        "ask": [
+          "Why does `range` leave out its end?"
         ]
       },
       {
@@ -694,6 +715,9 @@
             ],
             "because": "/ always gives a float, so 7 / 7 is 1.0; use // when you want a whole number."
           }
+        ],
+        "ask": [
+          "Why does `sort()` give back `None`?"
         ]
       },
       {
@@ -801,7 +825,10 @@
           3
         ],
         "solution": "prices = [3, 8, 5]\ntotal = 0\nfor p in prices:\n    total = total + p\nprint(total)",
-        "hint": "Inside the loop, add each price to `total`. Print once, after the loop (not indented)."
+        "hint": "Inside the loop, add each price to `total`. Print once, after the loop (not indented).",
+        "ask": [
+          "Is there a shorter way to add up a list?"
+        ]
       },
       {
         "type": "flashcards",

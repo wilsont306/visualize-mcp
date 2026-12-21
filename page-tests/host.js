@@ -90,10 +90,13 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
-    // Ask posts a request for this problem to the chat in one press (host-tutor.js covers every kind of step).
+    // Ask opens its list of questions, and pressed again posts the first, a request about this problem (host-ask.js
+    // covers the list, host-tutor.js every kind of step).
+    await now(frame).locator('.ask').click();
+    assert.deepEqual(seen.messages, [], 'the list first: nothing is sent yet');
     await now(frame).locator('.ask').click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
     await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');
 
     // "More problems" posts too.
@@ -176,8 +179,9 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     await bridge.sendToolResult(result);
     await opened(frame);
     await now(frame).locator('.ask').click();
+    await now(frame).locator('.ask-list button').first().click();
     await until(() => frame.evaluate(() => !document.getElementById('copy').hidden), Boolean, 'the copy box');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^Can you explain this lesson’s goal/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^I’m starting the lesson “[^”]+”\. .* Can you explain this goal\?$/);
     assert.deepEqual(seen.messages, []);
     assert.deepEqual(seen.context, [], 'no context updates to a host that does not take them');
     assert.deepEqual(seen.errors, []);

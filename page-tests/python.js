@@ -188,6 +188,45 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   assert.equal(await label(), 'Continue');
 });
 
+// Ask on a code step once its answer is out. This page is open on its own, with no chat to post to, so the question
+// picked is shown to copy: the message as the chat would get it.
+test('once a code step is answered, Ask is about what happened: why it printed that, with the prediction and the output; why the code works, with the code', { timeout: 60000 }, async () => {
+  const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+  const block = (id) => lesson.blocks.find((b) => b.id === id);
+  const where = (b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”.`;
+  const questions = () => now().locator('.ask-list button > span:first-child').allTextContents();
+  const pick = async (words) => {
+    await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
+    return page.locator('#copy-text').inputValue();
+  };
+  const plain = (q) => q.replace(/`/g, '');
+
+  // The prediction that matched: the lesson's own question joins the list now that Python's answer is out.
+  const predict = block('predict-list');
+  await jump(predict.id);
+  await now().locator('.ask').click();
+  assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
+  assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  // The one that did not: the prediction and what Python printed, side by side.
+  const copied = block('predict-copy');
+  await jump(copied.id);
+  await now().locator('.ask').click();
+  assert.equal(
+    await pick('Why does it print that?'),
+    `${where(copied)} The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
+  );
+
+  // The change-it exercise, matched on the third try: the code that worked and what it printed go with the question.
+  const modify = block('squares');
+  await jump(modify.id);
+  await now().locator('.ask').click();
+  assert.deepEqual(await questions(), ['Can you explain why this works?', ...modify.ask.map(plain), 'Is there a better way to write it?', 'Can you ask me another one like this?']);
+  assert.equal(
+    await pick('Can you explain why this works?'),
+    `${where(modify)} The code exercise: “${modify.prompt}” Here is my code:\n\`\`\`python\nfor n in range(1, 6):\n    print(n ** 2)\n\`\`\`\nIt printed:\n\`\`\`\n1\n4\n9\n16\n25\n\`\`\`\nIt was right. Can you explain why this works?`,
+  );
+});
+
 test('a loop that never ends is stopped after 5 seconds without freezing the page, and Python restarts', { timeout: 90000 }, async () => {
   await now().locator('.code-edit').fill('while True:\n    pass');
   await now().getByRole('button', { name: 'Run', exact: true }).click();
@@ -311,6 +350,25 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
   assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said .* · 1 explained in review/);
   assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 put right in review/);
+});
+
+test('in the review and at the recap, Ask says which step a card came from, what was predicted and printed, and how the lesson went', { timeout: 60000 }, async () => {
+  const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+  const copied = lesson.blocks.find((b) => b.id === 'predict-copy');
+  const pick = async (words) => {
+    await now().locator('.ask').click();
+    await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
+    return page.locator('#copy-text').inputValue();
+  };
+  // The wrong prediction's review card, once the student has written why: the lesson's notes are out, so why in full.
+  await jump(`${copied.id}-0-review`);
+  assert.equal(
+    await pick('Why did it print that?'),
+    `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
+  );
+  // The recap: how it went, for a quiz that fits.
+  await jump('recap');
+  assert.match(await pick('Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${lesson.topic}”\\. My results: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Can you quiz me on this lesson\\?$`));
 });
 
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {

@@ -1,9 +1,10 @@
 // npm run test:host (this file: node --test page-tests/host-tutor.js)
 //
-// Help from the tutor in one press, and a page that says honestly what happened to a message, by the button that sent
-// it: Ask sends a full request for the step to the chat, with no JSON in it (where the student is goes to the model's
-// context instead); a message the chat may not have taken is offered to copy; a lesson that can't be shown has a
-// one-press retry; the loading card shows the topic and goal; and the letter keys pick answers only from the open card.
+// Help from the tutor, and a page that says honestly what happened to a message, by the button that sent it: the
+// first question under Ask is a full request for the step, with no JSON in it (where the student is goes to the model's
+// context too); a message the chat may not have taken is offered to copy; a lesson that can't be shown has a one-press
+// retry; the loading card shows the topic and goal; and the letter keys pick answers only from the open card.
+// host-ask.js covers the list Ask opens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at, toQuestions } from './harness.js';
@@ -34,12 +35,18 @@ function answer(bridge, seen, fn) {
 const note = (frame) => frame.locator('#tutor-note').textContent();
 const copyShown = (frame) => frame.evaluate(() => !document.getElementById('copy').hidden && !document.getElementById('tutor').hidden);
 
-// Presses Ask in the open card and returns the one message it sent.
+// Ask, pressed twice in the open card: the first press opens its list of questions, the second sends the first of
+// them, the one for where the student is.
+async function askFirst(frame) {
+  await now(frame).locator('.ask').click();
+  await now(frame).locator('.ask').click();
+}
+// Sends Ask's first question in the open card and returns the one message that went.
 async function ask(frame, seen) {
   const before = seen.messages.length;
-  await now(frame).locator('.ask').click();
+  await askFirst(frame);
   await until(() => note(frame), (t) => t === CHECK, 'the note after Ask');
-  assert.equal(seen.messages.length, before + 1, 'one press, one message');
+  assert.equal(seen.messages.length, before + 1, 'one question, one message');
   assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'the note sits under the card’s header, by the Ask button');
   assert.equal(await copyShown(frame), false, 'no text box when the message went');
   return seen.messages.at(-1);
@@ -51,11 +58,11 @@ async function taught(name) {
   return { content: [{ type: 'text', text: `Lesson: ${ex.lesson.topic}` }], structuredContent: { brief: { topic: r.topic, kind: r.kind, sources: r.sources, references: r.references ?? [], safety: r.safety ?? [] }, lesson: ex.lesson, media: {} } };
 }
 
-test('Ask sends one full request in one press, for every kind of step, with no JSON; where the student is still goes to the model context', { timeout: 120000 }, async () => {
+test('Ask’s first question is one full request, for every kind of step, with no JSON; where the student is still goes to the model context', { timeout: 120000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { args, result } = results.quicksort;
-    const blocks = result.structuredContent.lesson.blocks;
+    const { topic, blocks } = result.structuredContent.lesson;
     const quiz = blocks.find((b) => b.type === 'quiz');
     const q = quiz.questions[0];
     const wrong = q.answer === 0 ? 1 : 0;
@@ -66,9 +73,10 @@ test('Ask sends one full request in one press, for every kind of step, with no J
     // The goal: what it means, in plain words.
     const goal = await ask(frame, seen);
     assertRequest(goal, 'the goal');
-    assert.ok(goal.includes(result.structuredContent.lesson.goal), goal);
+    assert.ok(goal.startsWith(`I’m starting the lesson “${topic}”.`) && goal.includes(result.structuredContent.lesson.goal), goal);
 
-    // Every block says which step it is; a quiz says the question and what was answered, and that it was not right.
+    // Every block says which step it is, by number and name, and the lesson; a quiz says the question and what was
+    // answered, and that it was not right.
     await press(frame);
     for (const [k, b] of blocks.entries()) {
       if (k > 0) await frame.locator('.chip').nth(k + 1).click();
@@ -80,7 +88,7 @@ test('Ask sends one full request in one press, for every kind of step, with no J
       }
       const m = await ask(frame, seen);
       assertRequest(m, `step ${k + 1} (${b.type})`);
-      assert.ok(m.startsWith(`I’m on step ${k + 1} of ${blocks.length}.`), m);
+      assert.ok(m.startsWith(`I’m on step ${k + 1} of ${blocks.length}, “${b.title}”, in the lesson “${topic}”.`), m);
       if (b === quiz) {
         assert.ok(m.includes(`“${q.q}”`), m);
         assert.ok(m.includes(`I answered “${q.options[wrong]}”, but it wasn’t right.`), m);
@@ -100,9 +108,12 @@ test('Ask sends one full request in one press, for every kind of step, with no J
     assertRequest(review, 'the review');
     // The question it asks: the missed one's new case.
     assert.ok(review.includes(`“${q.again.q}”`) && /missed/.test(review), review);
+    assert.ok(review.startsWith(`I’m reviewing step ${blocks.indexOf(quiz) + 1} of ${blocks.length}, “${quiz.title}”, in the lesson “${topic}”.`), review);
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
-    assertRequest(await ask(frame, seen), 'the recap');
+    const recap = await ask(frame, seen);
+    assertRequest(recap, 'the recap');
+    assert.ok(recap.startsWith(`I’ve finished the lesson “${topic}”.`), recap);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -115,7 +126,7 @@ test('Ask sends one full request in one press, for every kind of step, with no J
     try {
       await tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
       const result = name === 'python-basics' ? await taught(name) : results[name].result;
-      const blocks = result.structuredContent.lesson.blocks;
+      const { topic, blocks } = result.structuredContent.lesson;
       await bridge.sendToolResult(result);
       await opened(frame);
       await press(frame);
@@ -124,7 +135,7 @@ test('Ask sends one full request in one press, for every kind of step, with no J
         assert.equal(await at(frame), `step-${b.id}`);
         const m = await ask(frame, seen);
         assertRequest(m, `${name} step ${k + 1} (${b.type}${b.task ? ` ${b.task}` : ''})`);
-        assert.ok(m.startsWith(`I’m on step ${k + 1} of ${blocks.length}.`), m);
+        assert.ok(m.startsWith(`I’m on step ${k + 1} of ${blocks.length}, “${b.title}”, in the lesson “${topic}”.`), m);
         if (b.type === 'code') assert.ok(m.includes(`“${b.prompt}”`), m);
       }
       // Nothing went wrong but the Python download this test blocks.
@@ -144,7 +155,7 @@ test('after a send the page says to check the chat; a message turned down or not
 
     // Turned down: not called a failure, the words offered to copy, and Ask works again.
     answer(bridge, seen, () => ({ isError: true }));
-    await now(frame).locator('.ask').click();
+    await askFirst(frame);
     await until(() => note(frame), (t) => t === COPY, 'the copy note');
     assert.ok(await copyShown(frame), 'the text to copy');
     const words = await frame.locator('#copy-text').inputValue();
@@ -152,20 +163,20 @@ test('after a send the page says to check the chat; a message turned down or not
     assertRequest(words, 'the text to copy');
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
     assert.equal(await now(frame).locator('.ask').getAttribute('aria-disabled'), null);
-    await now(frame).locator('.ask').click();
+    await askFirst(frame);
     await until(() => seen.messages, (m) => m.length === 2, 'a second try');
 
     // Not answered (an error, or no answer in time): the same.
     answer(bridge, seen, () => {
       throw new Error('declined');
     });
-    await now(frame).locator('.ask').click();
+    await askFirst(frame);
     await until(() => seen.messages, (m) => m.length === 3, 'a third try');
     await until(() => note(frame), (t) => t === COPY, 'the copy note again');
 
     // Taken: check the chat, and the copy box goes.
     answer(bridge, seen, () => ({}));
-    await now(frame).locator('.ask').click();
+    await askFirst(frame);
     await until(() => note(frame), (t) => t === CHECK, 'the check-the-chat note');
     assert.equal(await copyShown(frame), false);
 
@@ -173,13 +184,14 @@ test('after a send the page says to check the chat; a message turned down or not
     // and Ask there does nothing until the first message is settled.
     let decline;
     answer(bridge, seen, () => new Promise((_, reject) => (decline = reject)));
-    await now(frame).locator('.ask').click();
+    await askFirst(frame);
     await until(() => seen.messages, (m) => m.length === 5, 'the waiting message');
     const waited = seen.messages.at(-1);
     await press(frame);
     assert.equal(await at(frame), `step-${result.structuredContent.lesson.blocks[0].id}`);
     await now(frame).locator('.ask').click();
-    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'Ask waits while a message is on its way');
+    assert.ok(await now(frame).locator('.ask-list').isHidden(), 'Ask waits while a message is on its way: no list');
+    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'and nothing under the header');
     decline(new Error('declined'));
     await until(() => copyShown(frame), Boolean, 'the copy box');
     assert.equal(await now(frame).locator('.cell-h + #tutor #copy-text').inputValue(), waited, 'under the open card, with the message that waited');
@@ -255,7 +267,7 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
     await until(() => note(frame), (t) => t === CHECK, 'the note');
     assert.equal(seen.messages.length, 1, 'one press, one message');
     assertRequest(seen.messages[0], 'the reason to check');
-    assert.ok(seen.messages[0].startsWith(`I’m on step ${k + 1} of ${blocks.length}.`) && seen.messages[0].includes(reason), seen.messages[0]);
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${k + 1} of ${blocks.length}, “${blocks[k].title}”, in the lesson “${result.structuredContent.lesson.topic}”. Is my reason right?`) && seen.messages[0].includes(reason), seen.messages[0]);
     await assertByButton(frame, 'Ask the tutor to check it');
     assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'not at the top of the card');
     await shoot(tab, frame, 'tutor-check');
@@ -287,7 +299,7 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
     await until(() => note(frame2), (t) => t === COPY, 'the copy note');
     const m = seen2.messages.at(-1);
     assertRequest(m, 'the line');
-    assert.ok(m.includes(`line ${n} of the Python code, \`${lines[n - 1].trim()}\``), m);
+    assert.ok(m.startsWith(`I’m on step ${k + 1} of ${blocks.length}, “${blocks[k].title}”, in the lesson “${result.structuredContent.lesson.topic}”. Can you explain line ${n} of the Python code, \`${lines[n - 1].trim()}\`?`), m);
     assert.equal(await frame2.locator('#copy-text').inputValue(), m, 'the words to copy, nothing more');
     assert.equal(await frame2.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
     await assertByButton(frame2, 'Ask about this line');
@@ -323,13 +335,13 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
   }
 });
 
-test('in a host that takes no messages, Ask shows the request to copy, and nothing else opens', { timeout: 60000 }, async () => {
+test('in a host that takes no messages, Ask’s first question is shown to copy, and nothing else opens', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({});
   try {
     await bridge.sendToolResult(results.quicksort.result);
     await opened(frame);
     assert.equal(await copyShown(frame), false, 'no text box before Ask');
-    await now(frame).locator('.ask').click();
+    await askFirst(frame);
     await until(() => copyShown(frame), Boolean, 'the copy box');
     assert.equal(await note(frame), 'Copy this into the chat to send it.');
     assertRequest(await frame.locator('#copy-text').inputValue(), 'the text to copy');

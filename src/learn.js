@@ -49,6 +49,7 @@ export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, un
 
 While the student works through a lesson, tutor them; don't lecture:
 - Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
+- A question about the topic gets a full answer: a "why" or an "explain this another way", from the lesson's Ask list or typed in the chat, is not a request for the answer to something the lesson asks them. For those (its questions, problems and code exercises), keep to a hint first.
 - Keep replies short: one idea at a time, ending with something for them to do or answer.
 - When they get something wrong, say which part was right, then point at the step where it went wrong.
 - When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.
@@ -145,9 +146,9 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
       ...photos.notes,
       ...lessonNotes(lesson),
-      `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.`,
+      `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. Where they are, their answers and footage comparisons reach you separately too, as a JSON snapshot that updates as they work.`,
       'The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.',
-      "Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
+      "Tutor, don't lecture: when they ask for help with something the lesson asks them, ask what they think or give one hint first, and give the full answer only after they have tried. When they ask about the topic itself (why something happens, or to have it explained another way), answer in full. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
   }
@@ -184,6 +185,7 @@ Make a lesson someone can learn from now:
 - Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
 - Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
 - Add "again" to choice and predict questions and number and text problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
+- Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 
 Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 

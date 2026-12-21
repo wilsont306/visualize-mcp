@@ -6,6 +6,7 @@
 // order or largest first, and the comparisons each order took show side by side: the best and worst cases, seen.
 import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, answerShape } from '../engines/algorithms.js';
 import { rng } from './sketch/random.js';
+import { MOVE_ASKS, checkAsks } from './asks.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -95,7 +96,7 @@ export function practiceView(problem) {
   return v;
 }
 
-// ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, askText), next (the primary that moves on),
+// ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary that moves on),
 // record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
 // problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown), say, tell,
 // chrome. It sets c.onTest, which the page calls when the test path opens the step.
@@ -312,6 +313,8 @@ export function algorithmBlock(b, ctx) {
   let result = ''; // how the first problem went: 'right first time', 'right on the second try', 'not quite'
   let skipped = false;
   let missed = null; // the answer just marked wrong: another try needs another answer
+  let answer = null; // the latest answer to the problem in play, as graded: for Ask
+  let told = false; // its answer is out: it was right, or given
   const tryOne = quiet('Try one yourself');
   const skip = quiet('Skip');
   const hint = quiet('Need a hint?');
@@ -344,6 +347,8 @@ export function algorithmBlock(b, ctx) {
     tries = 0;
     hinted = false;
     missed = null;
+    answer = null;
+    told = false;
     practice.replaceChildren(heading, view.node);
     c.clear();
     c.primary('Check', check);
@@ -354,6 +359,7 @@ export function algorithmBlock(b, ctx) {
   function check() {
     const r = view.grade();
     tries++;
+    answer = r;
     if (!first) {
       first = problem;
       ctx.record(r.right, { said: r.said, truth: r.truth, problem: problem.kind });
@@ -398,6 +404,7 @@ export function algorithmBlock(b, ctx) {
     reveal(view.box);
   }
   function finish(how) {
+    told = true;
     if (problem === first) result = how;
     c.primary('Continue', ctx.next);
     c.secondary(another);
@@ -436,11 +443,11 @@ export function algorithmBlock(b, ctx) {
     if (skipped) return c.setOutcome(`${watched} · practice skipped`, 'unsure');
     c.setOutcome(watched, moved ? 'ok' : 'todo');
   }
-  // What Ask sends: the practice problem, or the move on screen, as a whole question (nothing left for the student to
-  // finish). Before the run starts, the step's own question.
-  c.askText = () => {
-    if (!practice.hidden && problem) return `The practice problem: “${problem.q}” ${tries ? `I answered “${view.grade().said}”. ` : ''}Can you help me see it? A hint first, please.`;
-    return k >= 0 ? `In the ${info.short} run, move ${k + 1}: “${run.steps[k].note}” Can you help me see why it does that?` : null;
+  // What Ask offers: about the practice problem and the student's latest answer to it, or the move on screen. Before
+  // the run starts, the step's own questions.
+  c.asks = () => {
+    if (!practice.hidden && problem) return checkAsks(`The practice problem: “${problem.q}”`, answer, told);
+    return k < 0 ? null : { about: `In the ${info.short} run on ${run.input.join(', ')}, move ${k + 1} of ${run.steps.length}: “${run.steps[k].note}”`, list: MOVE_ASKS };
   };
   c.secondary(tryOne);
   outcome();

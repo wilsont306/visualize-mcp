@@ -4,8 +4,8 @@
 // presses. Diagrams are drawn by hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for
 // real (algoview.js); footage of the student is tracked and compared with a pro's (footage.js); Python runs in the
 // page (codeview.js). Every written block shows the research sources it came from. What the student does is kept in
-// the host's model context, and their questions go to the chat in one press, in plain words. ExtApps is the inlined
-// MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
+// the host's model context, and their questions go to the chat from a short list under Ask, in plain words. ExtApps is
+// the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
@@ -15,6 +15,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
 import { createRunner } from './python.js';
 import { createChrome } from './chrome.js';
+import { STEP_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, clip, fenced, sentences, tidy } from './asks.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
 
@@ -95,6 +96,7 @@ const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where
 const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a chat shows inline, at any width
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
+const ASK = 'Ask the tutor about this step'; // what the Ask button is called, until its list is open
 
 export function start({ font }) {
   const chrome = createChrome();
@@ -171,6 +173,7 @@ export function start({ font }) {
   let started = false; // the step bar and settings appear once the student leaves the opening card
   let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
   let listing = false; // the Steps list shows in place of the open card
+  let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo once the frame has grown (see inView)
 
   const say = (text) => {
@@ -314,7 +317,10 @@ export function start({ font }) {
     const extra = el('span', { className: 'sub' });
     const dots = el('span', { className: 'subprog', ariaHidden: 'true' });
     kind.append(step.verb, ' ', where, ' ', extra, dots);
-    const ask = el('button', { type: 'button', className: 'ask', ariaLabel: 'Ask the tutor about this step' }, icon('ask'), 'Ask');
+    // Ask opens a few questions to tap, under the header (openAsk).
+    const ask = el('button', { type: 'button', className: 'ask', ariaLabel: ASK, ariaExpanded: 'false' }, icon('ask'), 'Ask');
+    const asks = el('div', { className: 'ask-list', id: `${step.id}-asks`, role: 'group', ariaLabel: 'Questions to ask Claude', hidden: true });
+    ask.setAttribute('aria-controls', asks.id);
     const body = el('div', { className: 'body' });
     const band = el('div', { className: 'band', role: 'status', hidden: true });
     const foot = el('div', { className: 'foot' });
@@ -333,7 +339,7 @@ export function start({ font }) {
     const sureBox = el('span', { className: 'sure', role: 'group', ariaLabel: 'Check: how sure are you?', hidden: true }, el('span', { className: 'sure-q' }, 'How sure?'), ...sureBtns);
     let onSure = null;
     const acts = el('div', { className: 'acts' }, sec, why, sureBox, go);
-    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), body, band, foot, acts);
+    step.cell.append(el('div', { className: 'cell-h' }, kind, ask), asks, body, band, foot, acts);
 
     let onGo = NEXT;
     let off = '';
@@ -433,7 +439,9 @@ export function start({ font }) {
         progress();
       },
       redraw: null, // redraws what the block shows of its results (a quiz's dots) when any result changes
-      askText: null, // what Ask sends, when the block knows what the student is on better than the step's title does
+      // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
+      // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
+      asks: null,
       next: () => advance(step),
     };
     // A press while the primary is off says why and goes to the field that puts it right.
@@ -448,7 +456,9 @@ export function start({ font }) {
       else onGo?.();
     });
     for (const b of sureBtns) b.addEventListener('click', () => (off ? whyOff() : onSure?.(b.dataset.sure)));
-    ask.addEventListener('click', () => askTutor(c.askText?.() ?? null, step));
+    // Pressed again while its list is open, Ask sends the first question, as Enter does. A key held down does not.
+    ask.addEventListener('click', () => (asks.hidden ? openAsk(step, ask, asks) : asks.querySelector('button').click()));
+    asks.addEventListener('keydown', (e) => e.key === 'Enter' && e.repeat && e.preventDefault());
     return c;
   }
 
@@ -734,6 +744,14 @@ export function start({ font }) {
       sizes.observe($('bar'));
       sizes.observe(figure);
     }
+    // Ask is about the step in play, or Try it while that is open, with the last count once there is one.
+    c.asks = () => {
+      const { count: times, target } = b.tries ?? {};
+      const worked = c.step.tries?.rounds.at(-1);
+      const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: “${b.items[shown].text}”`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
+      return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
+    };
     show(0, { quiet: true });
   }
   // What Try it found: for the recap, each steps block's last count against its target; for the tutor, every count.
@@ -769,10 +787,13 @@ export function start({ font }) {
     const fig = withDiagram ? draw(withDiagram) : null;
     const cards = [];
     const list = el('ol', { className: 'stages' });
+    let picked = -1; // the stage last pressed: what Ask is about
+    c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, “${b.stages[picked].name}”.` });
     b.stages.forEach((s, i) => {
       const card = el('button', { type: 'button', className: 'stage-card' }, el('span', { className: 'name' }, `${i + 1}. ${s.name}`), el('span', { className: 'text' }, rich(s.text)));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
+        picked = i;
         cards.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
         if (fig && s.diagram === withDiagram) {
           fig.highlight(s.highlight ?? []);
@@ -878,6 +899,12 @@ export function start({ font }) {
       flipped = false;
       show();
     });
+    // Ask is about the card in play: a hint before it is turned, its answer after.
+    c.asks = () => {
+      if (!queue.length) return { about: `I’ve learnt all ${b.cards.length} cards.`, list: CARD_ASKS.done };
+      const card = b.cards[queue[0]];
+      return flipped ? { about: `The card: “${card.front}” Its back: “${card.back}”`, list: CARD_ASKS.back } : { about: `The card: “${card.front}” I haven’t turned it over yet.`, list: CARD_ASKS.front };
+    };
     show();
   }
 
@@ -1107,11 +1134,13 @@ export function start({ font }) {
 
   // Runs one question in a cell. hooks: first(result) on the first check, done(state) when it is over ('right',
   // 'miss' after a second miss or the answer shown, 'shown' for a worked solution); hint and solution for practice;
-  // later: say a miss comes back in Review.
+  // later: say a miss comes back in Review. Returns how far the student is with it, for Ask: their latest answer (r),
+  // and whether the answer is on the card (shown).
   function ask(c, v, { first, done, hint = null, solution = null, practice = false, later = false, onHint = () => {} }) {
     let tries = 0;
     let hinted = false;
     let over = false;
+    let shown = false;
     let last = null;
     const hintBtn = hint || v.canHint?.() ? btn('Need a hint?', 'quiet') : null;
     const solBtn = solution ? btn('Show solution', 'quiet') : null;
@@ -1152,6 +1181,7 @@ export function start({ font }) {
     };
     function finish(state) {
       over = true;
+      shown = state !== 'skipped';
       v.lock();
       secondaries();
       done(state, last);
@@ -1238,7 +1268,7 @@ export function start({ font }) {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask the tutor to check it', 'quiet');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${words}`, c.step, ask));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: "${v.q ?? ''}". The answer: ${r.truth}. My reason: ${clip(words, 1000)}`, c.step, ask));
         c.tell('unsure', 'Your reason', el('blockquote', { className: 'said' }, words), r.because ? el('p', {}, el('b', {}, 'Why it is right: '), rich(r.because)) : null, ...v.extras(true), later ? el('p', { className: 'later' }, icon('redo'), ' It comes back at the end, to be sure of it.') : null);
         finish('right');
         c.secondary(ask);
@@ -1251,6 +1281,7 @@ export function start({ font }) {
       box.focus();
     }
     askAgain();
+    return () => ({ r: last, shown });
   }
 
   // The view for a quiz question or a practice problem. again: a copy for the review, with the options in a new order.
@@ -1301,16 +1332,7 @@ export function start({ font }) {
       c.clear();
       c.extra(list.length > 1 ? `${kind === 'quiz' ? 'question' : 'problem'} ${j + 1} of ${list.length}` : '');
       c.redraw();
-      // Ask sends the question, and how the first answer went, in the student's words.
-      c.askText = () => {
-        const o = outcomes.get(`${b.id}:${j}`);
-        const said = o?.said == null ? null : `I ${o.sure === 'guess' ? 'guessed' : 'answered'} “${o.said}”`;
-        return [
-          `${list.length > 1 ? `${kind === 'quiz' ? 'Question' : 'Problem'} ${j + 1} of ${list.length}` : `The ${kind === 'quiz' ? 'question' : 'problem'}`}: “${q.q}”`,
-          !said ? 'Can you help me with it? A hint first, please.' : o.right ? `${said} and it was right. Can you help me see why?` : `${said}${o.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right. Can you help me see why? A hint first, please.`,
-        ].join(' ');
-      };
-      ask(c, v, {
+      const state = ask(c, v, {
         practice: kind === 'practice',
         hint: kind === 'practice' ? q.hint ?? null : null,
         solution: kind === 'practice' ? q.solution : null,
@@ -1332,6 +1354,14 @@ export function start({ font }) {
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
         },
       });
+      // Ask is about the question in play and the student's latest answer to it, in their words. The lesson's own
+      // questions for the block wait until every question in it has its answer on the card.
+      c.asks = () => {
+        const { r, shown } = state();
+        const noun = kind === 'quiz' ? 'question' : 'problem';
+        const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: “${q.q}”`, r, shown);
+        return { ...a, sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
+      };
       if (j > 0) v.focus();
     }
     c.body.append(note);
@@ -1360,13 +1390,14 @@ export function start({ font }) {
     const h = host?.getHostContext?.() ?? {};
     return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
   };
-  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), handheld: handheld() }));
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), post: postFrom(c.step), handheld: handheld() }));
   // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under its
   // own ids, and the first try there is how the review went.
   const codeView = (b, c, { review = null } = {}) => {
     const key = `${b.id}:0`;
     codeBlock(review ? { ...b, id: `${b.id}-again` } : b, {
       ...ctx(),
+      post: postFrom(c.step),
       c,
       rich,
       icon,
@@ -1476,6 +1507,7 @@ export function start({ font }) {
     const verb = b.type === 'code' ? CODE_VERB[b.task] : VERB[b.type];
     const step = makeStep({ kind: 'block', id: b.id, title: titleOf(b), verb, label: String(k + 1), acts: ACTS.has(b.type) });
     step.block = b;
+    step.ask = b.ask; // the lesson's own questions for the step, for Ask
     step.build = () => {
       const c = step.c;
       const note = leftOutNote(k);
@@ -1528,6 +1560,7 @@ export function start({ font }) {
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
       c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
+      c.asks = () => ({ about: `Its goal: “${goal}”` });
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
@@ -1603,6 +1636,7 @@ export function start({ font }) {
     const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
     const step = makeStep({ kind: 'review', id: `${b.id}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = key;
+    step.of = b; // the block it came from
     step.build = () => {
       const c = step.c;
       const reviews = steps.filter((s) => s.kind === 'review');
@@ -1623,8 +1657,7 @@ export function start({ font }) {
       const v = kind === 'algorithm' ? practiceView(asked) : viewFor(b, asked, i, { again: true });
       c.body.append(v.node);
       const noun = kind === 'quiz' ? 'question' : 'problem';
-      c.askText = () => `I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: “${asked.q}” Can you help me with it? A hint first, please.`;
-      ask(c, v, {
+      const state = ask(c, v, {
         practice: kind !== 'quiz',
         hint: kind !== 'quiz' ? asked.hint ?? null : null,
         solution: kind === 'practice' ? asked.solution : kind === 'algorithm' && asked.solution.length ? asked.solution : null,
@@ -1640,6 +1673,11 @@ export function start({ font }) {
           if (state === 'skipped') c.next();
         },
       });
+      // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
+      c.asks = () => {
+        const { r, shown } = state();
+        return checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: “${asked.q}”`, r, shown);
+      };
     };
     return step;
   }
@@ -1665,7 +1703,9 @@ export function start({ font }) {
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
       box,
     );
-    c.askText = () => `The code exercise: “${b.prompt}” I predicted:\n${o.said}\nIt printed:\n${o.truth}\nCan you help me see why? A hint first, please.`;
+    // Ask is about the code, the prediction and what Python printed: a hint first, until the student has written why.
+    const exercise = `The code exercise: “${b.prompt}” Here is the code:${fenced(b.code, 2400, 'python')}`;
+    c.asks = () => ({ about: `${exercise}I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
     const skip = btn('Skip', 'quiet');
     const notYet = btn('Not yet', 'quiet');
     const check = btn('Ask the tutor to check it', 'quiet');
@@ -1685,7 +1725,7 @@ export function start({ font }) {
         const words = box.value.trim();
         box.readOnly = true;
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
-        check.addEventListener('click', () => askTutor(`Is my reason right? The code exercise: “${b.prompt}” It printed:\n${o.truth}\nMy reason: ${words}`, step, check));
+        check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${clip(words, 1000)}`, step, check));
         if (!reasons) {
           c.tell('hint', 'Check it with the tutor', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
@@ -1813,6 +1853,12 @@ export function start({ font }) {
           .join('; ');
       };
       c.outcome = () => ({ text: results() || 'nothing answered yet', state: 'ok' });
+      // Ask is about the whole lesson: how it went, and the steps with something still to put right.
+      c.asks = () => {
+        const again = blockSteps().filter((s) => itemKeys(s.block).some(owed));
+        const still = again.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, “${s.title}”`).join('; ');
+        return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`), list: recapAsks(again.length > 0) };
+      };
 
       // What it offers, most useful first: the first is the main button (Enter), the next beside it.
       const review = () => {
@@ -2002,7 +2048,7 @@ export function start({ font }) {
     c.clear();
     c.secondary();
     c.primary('Continue');
-    c.askText = () => `About "${step.title}": it couldn’t be shown on my screen. Can you walk me through it?`;
+    c.asks = () => ({ about: 'It couldn’t be shown on my screen.', list: UNSHOWN_ASKS });
     c.setOutcome('couldn’t be shown', 'unsure');
     notShown.push(`${step.block ? `block "${step.block.id}" (${step.block.type})` : `the ${step.kind} card`}: couldn’t be shown on this page: ${err?.message ?? err}`);
     tellHost();
@@ -2030,6 +2076,7 @@ export function start({ font }) {
       }
     });
     layout();
+    closeAsk(); // Ask's list goes with the step it was opened on
     // What happened to a message for the tutor stays with the step it came from only while that step is open.
     const box = $('tutor');
     if (box.closest('.step') && box.closest('.step') !== step.row) {
@@ -2284,9 +2331,11 @@ export function start({ font }) {
     if (lesson && paced && step && canFull && inlineInChat() && host) {
       const box = host.getHostContext()?.containerDimensions ?? {};
       const cap = box.maxHeight ?? box.height;
-      // Where the step ends, without the line (which sits above it).
+      // Where the step ends, without the line (which sits above it), and without Ask's list while it is open: the list
+      // comes and goes, and the step is no taller for it.
       const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
-      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line > cap : TALL.has(step.block?.type);
+      const asked = asking?.list.offsetHeight ?? 0;
+      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked > cap : TALL.has(step.block?.type);
     }
     if (room.hidden === tooTall) {
       // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
@@ -2398,6 +2447,7 @@ export function start({ font }) {
   // ---- Showing a lesson --------------------------------------------------------------------------------------------
 
   function clear() {
+    closeAsk();
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
     $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
@@ -2493,25 +2543,93 @@ export function start({ font }) {
   }
 
   // ---- Talking to the chat -----------------------------------------------------------------------------------------
-  // The student's questions go to the chat as their own message, in plain words. Where they are in the lesson goes to
-  // the model's context (tellHost), not into the message.
+  // The student's questions go to the chat as their own message, in plain words. Each says where they are and what
+  // they did there, so it stands on its own: where they are also goes to the model's context (tellHost), but Claude
+  // reads that through a tool call, not with the message.
 
-  // Ask, in one press: what the block says the student is on (text), or a request for the step, sent from them.
-  // What happened to it shows by the button that sent it (from), where the student is looking: just below the part of
-  // the card that holds the button (its actions row, a line's card), or under the card's header, by Ask. A part, not
-  // the row inside it: a part stays in place while what is inside it is drawn again.
+  // How a message from a step starts: the lesson, and the step's number and name.
+  function whereAt(step) {
+    const topic = `the lesson “${lesson.topic}”`;
+    if (step.kind === 'intro') return `I’m starting ${topic}.`;
+    if (step.kind === 'recap') return `I’ve finished ${topic}.`;
+    const from = step.kind === 'review' ? blockSteps().find((s) => s.block === step.of) : step;
+    return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, “${from.title}”, in ${topic}.`;
+  }
+  // A question from a step, sent from the student: where they are, then the question (text). What happened to it shows
+  // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
+  // button (its actions row, a line's card), or under the card's header, by Ask. A part, not the row inside it: a part
+  // stays in place while what is inside it is drawn again.
   function askTutor(text, step = steps[at], from = null) {
     if (sending) return false;
-    const where = step.kind === 'block' ? `I’m on step ${blockSteps().indexOf(step) + 1} of ${blockSteps().length}. ` : '';
-    const request =
-      text ??
-      (step.kind === 'intro'
-        ? `Can you explain this lesson’s goal in plain words? “${lesson.goal ?? lesson.topic}”`
-        : step.kind === 'recap'
-          ? `I’ve finished the lesson on ${lesson.topic}. Can you ask me a question to check what I learned?`
-          : `Can you help me with “${step.title}”?${step.acts ? ' A hint first, please.' : ''}`);
-    return post([{ type: 'text', text: where + request }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector('.cell-h')));
+    return post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector('.cell-h')));
   }
+  // post for a block that sends messages of its own (a footage comparison, code Python couldn't run): they start with
+  // where the student is too.
+  const postFrom = (step) => (content, note) => post([{ type: 'text', text: sentences(whereAt(step), content.map((c) => c.text).join('\n\n')) }], note);
+
+  // Ask opens a few questions under the card's header, each a button to tap. They sit in the card's own flow, not over
+  // it: the chat sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. The
+  // first is the one for where the student is now (a hint on a check, why after a miss): Enter, or Ask pressed again,
+  // sends it, so someone who wants just that need not read the list. Then come the lesson's own for the step (none
+  // while an answer there is still to give), then the page's for the kind of step. One tap sends one question. Esc, a
+  // tap anywhere else or leaving the step closes the list.
+
+  // What Ask offers on a step now: what the student is on and did there, in their words (about), and the questions,
+  // each as [words, more].
+  function asksFor(step) {
+    const own = step.c.asks?.() ?? {};
+    const list = own.list ?? STEP_ASKS[step.block?.type ?? step.kind] ?? STEP_ASKS.note;
+    return { about: own.about ?? '', questions: askList(list, own.sealed ? [] : step.ask) };
+  }
+  function openAsk(step, button, list) {
+    if (sending) return;
+    closeAsk();
+    const header = button.parentElement;
+    // What happened to the last question gives way to the next one.
+    if ($('tutor').previousElementSibling === header) $('tutor').hidden = true;
+    list.replaceChildren(
+      ...asksFor(step).questions.map(([words, more], k) => {
+        const q = el('button', { type: 'button', className: 'btn' }, el('span', {}, rich(words)), k === 0 ? el('span', { className: 'kbd', ariaHidden: 'true' }, '↵') : null);
+        q.addEventListener('click', () => {
+          closeAsk({ refocus: true });
+          askTutor(sentences(asksFor(step).about, words, more), step);
+        });
+        return q;
+      }),
+      el('p', { className: 'small-note' }, 'Claude answers in the chat. Ask anything else in its message box.'),
+    );
+    list.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    // While the list is open, Ask is named by what a press of it now does.
+    button.title = `Ask: ${list.querySelector('button span').textContent}`;
+    button.setAttribute('aria-label', button.title);
+    asking = { button, list };
+    list.querySelector('button').focus({ preventScroll: true });
+    inView(() => showPart(header, list));
+  }
+  function closeAsk({ refocus = false } = {}) {
+    if (!asking) return;
+    const { button, list } = asking;
+    asking = null;
+    list.hidden = true;
+    list.replaceChildren();
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', ASK);
+    button.removeAttribute('title');
+    if (refocus) button.focus({ preventScroll: true });
+  }
+  // A tap on the lesson that is not on the list or on Ask closes the list, once the tap has done what it was for (on a
+  // click, not before it: the card moves up as the list closes). The page's column listens, not the document: an
+  // iPhone sends no click for a tap on plain text unless an element inside the body listens for one. Esc closes the
+  // list too, and gives the keyboard back to Ask if it was there.
+  $('nb').addEventListener('click', (e) => {
+    if (asking && !asking.list.contains(e.target) && !asking.button.contains(e.target)) closeAsk();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !asking) return;
+    const { button, list } = asking;
+    closeAsk({ refocus: list.contains(document.activeElement) || document.activeElement === button });
+  });
 
   // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box
   // for its text closed.
@@ -2571,14 +2689,14 @@ export function start({ font }) {
     node.textContent = text;
     say(text);
   };
-  // Posts to the chat as the student's message, and says on note what happened to it. The chat may put a message in
-  // the student's own message box, or ask them to allow it, before it is sent: so a message the host took says to check
-  // the chat, and one it turned down or didn't answer in time may still be there, so it is offered to copy rather than
-  // called a failure. With no host that takes messages, it is offered to copy straight away. The buttons that post stay
-  // usable throughout.
+  // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
+  // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a
+  // message the host took says to check the chat, and one it turned down or didn't answer in time may still be there,
+  // so it is offered to copy rather than called a failure. With no host that takes messages, it is offered to copy
+  // straight away. The buttons that post stay usable throughout.
   let sending = false;
   async function post(content, note) {
-    const text = content.map((c) => c.text).join('\n\n');
+    const text = tidy(content.map((c) => c.text).join('\n\n'));
     if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
     if (sending) return false;
     sending = true;
@@ -2586,7 +2704,7 @@ export function start({ font }) {
     if (!$('tutor').contains(note)) $('tutor').hidden = true;
     noteOn(note, 'Sending to the chat…');
     try {
-      const result = await host.sendMessage({ role: 'user', content });
+      const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
       if (result?.isError) return offerCopy(text, note);
       noteOn(note, 'Check the chat: send it there if Claude asks.');
       return true;
