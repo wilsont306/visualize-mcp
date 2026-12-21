@@ -317,7 +317,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .about-acts .btn { min-height: 36px; padding: 0 12px; font-size: var(--t-sm); }
 .about-acts .small-note { margin: 0; }
 #about-text { margin-top: 8px; min-height: 0; font: var(--t-xs)/1.5 var(--font-mono); color: var(--ink-2); }
-/* A step taller than the chat lets the view be: one line at its top, with a button to full screen (lesson.js, fit). */
+/* A step whose main button is past the height the chat lets the view be: one line at its top, with a button to expand
+ * (lesson.js, fit). Where the page can't expand (the practice page) it says the step goes on, with no button. */
 .room { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 6px 6px 6px 12px; border-left: 3px solid var(--accent);
   border-radius: 0 8px 8px 0; background: var(--sunk); font-size: var(--t-sm); line-height: 1.35; color: var(--ink-2); }
 .room span { flex: 1; min-width: 0; text-wrap: balance; }
@@ -1008,9 +1009,10 @@ progress { width: 100%; margin-top: 8px; }
  * the card has 520px or more inside (a frame of about 600px), the photo sits beside the goal and the steps line, which
  * float to its left. The safety notes float too: beside a tall photo, in the text's column, and across the card under
  * a wide one (a shape under 1 picks the first width, over 1 the second, which fits only under the photo). The list of
- * steps clears the photo when it opens, while "See the steps" stays where it was. Full screen keeps the large photo. */
-:root[data-display="inline"] #cell-goal { container-type: inline-size; }
-:root[data-display="inline"] #cell-goal .body { --photo-fit: calc(240px * var(--photo-shape, 9)); --photo-col: clamp(160px, var(--photo-fit), 42%); --text-col: calc(100% - var(--photo-col) - 20px); }
+ * steps clears the photo when it opens, while "See the steps" stays where it was. Full screen keeps the large photo. In
+ * a phone's frame the chat caps, where the card would be taller than the cap, the photo goes under the buttons
+ * (lesson.js, photoFor). */
+:root[data-display="inline"] #cell-goal { container-type: inline-size; --photo-fit: calc(240px * var(--photo-shape, 9)); --photo-col: clamp(160px, var(--photo-fit), 42%); --text-col: calc(100% - var(--photo-col) - 20px); }
 :root[data-display="inline"] #cell-goal .photo img { max-width: var(--photo-fit); max-height: 240px; }
 @container (min-width: 520px) {
   :root[data-display="inline"] #cell-goal .body:has(> .photo:not([hidden])) { display: flow-root; }
@@ -1316,7 +1318,7 @@ progress { width: 100%; margin-top: 8px; }
     </div>
   </div>
   <div class="settings" id="settings" hidden>
-    <fieldset><legend>Show</legend>
+    <fieldset id="show-row"><legend>Show</legend>
       <label class="seg"><input type="radio" name="view" value="steps" checked>One step at a time</label>
       <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
     </fieldset>
@@ -1372,7 +1374,7 @@ progress { width: 100%; margin-top: 8px; }
       <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
     </details>
   </div>
-  <div class="room" id="room" hidden><span>This step needs more room.</span><button class="btn" id="room-btn" type="button">Expand</button></div>
+  <div class="room" id="room" hidden><span id="room-text">This step needs more room.</span><button class="btn" id="room-btn" type="button">Expand</button></div>
   <!-- Narrow: the title and the older steps fold under this line. -->
   <div class="row fold" id="fold"><div class="mg"><span class="num range" id="fold-num"></span></div>
     <button class="trail-line" id="fold-line" type="button" aria-expanded="false"></button>

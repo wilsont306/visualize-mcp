@@ -294,6 +294,8 @@ export function start({ font }) {
         root.style.setProperty(`--safe-${side}`, `${insets[side]}px`);
       }
     }
+    // The whole lesson is offered where it can show whole (wholeFits), or open in full screen.
+    $('show-row').hidden = !wholeFits() && !canFull;
     if (lesson && paced === showsWhole()) setView(!showsWhole());
     fit();
   };
@@ -1597,9 +1599,10 @@ export function start({ font }) {
       c.body.append(el('p', { className: 'goal-text', id: 'goal-title', tabIndex: -1 }, rich(goal)));
       const p = photo(media.lesson);
       if (p) c.body.append(p);
-      // The photo's shape, its width over its height: in the chat the card holds the photo to a height by it (CSS).
+      // The photo's shape, its width over its height: in the chat the card holds the photo to a height by it (CSS), under
+      // the goal or under the buttons (photoFor).
       const shape = media.lesson?.width / media.lesson?.height;
-      if (p && shape > 0 && Number.isFinite(shape)) c.body.style.setProperty('--photo-shape', shape);
+      if (p && shape > 0 && Number.isFinite(shape)) c.step.cell.style.setProperty('--photo-shape', shape);
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       c.body.append(el('p', { className: 'plan-h' }, `${lesson.blocks.length} steps · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
       if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
@@ -2565,36 +2568,42 @@ export function start({ font }) {
     window.dispatchEvent(new Event('resize'));
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
-  // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
-  // lesson in the chat.
+  // full screen gets one step at a time, and the whole lesson opens in full screen. Where the page can't go full screen
+  // (the practice page stays in the chat), a chat that caps the view doesn't offer the whole lesson (takeDisplay), and
+  // one that grows the frame to the page shows it there.
   function wholeFits() {
-    return !(inlineInChat() && canFull);
+    return !inlineInChat() || (!canFull && grows());
   }
   function showsWhole() {
     return (settings.view ?? (lesson?.pace === 'page' ? 'whole' : 'steps')) === 'whole' && wholeFits();
   }
 
   // ---- The page in its frame ---------------------------------------------------------------------------------------
-  // On the opening card the full screen button is in the title row; past it, a narrow page lets the title go (CSS:
-  // .past-goal); and in the chat, a step taller than Claude lets the view be gets a line at its top with a button to
-  // full screen. Claude gives that height as containerDimensions.maxHeight. Without it, the steps that are tall at any
-  // width get the line: the algorithm, the 3D model and the footage (TALL).
+  // On the opening card the button to expand the view is in the title row; past it, a narrow page lets the title go
+  // (CSS: .past-goal); and in the chat, a step whose main button is past the height Claude lets the view be gets a line
+  // at its top with a button to expand. Claude gives that height as containerDimensions.maxHeight. Without it, the steps
+  // that are tall at any width get the line: the algorithm, the 3D model and the footage (TALL). Where the page can't
+  // expand (the practice page stays in the chat), the line says the step goes on below, under a cap, with no button.
   let roomFor = null; // the step the line was last fitted to
   function fit() {
     $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
     $('nb').classList.toggle('past-goal', Boolean(lesson) && paced && at > 0);
     const room = $('room');
     const step = steps[at];
+    const box = (lesson && paced && inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
+    const cap = box.maxHeight ?? box.height;
+    // How far past the cap the step's actions end (the row with its main button, which is what has to be in reach),
+    // without the line (which sits above the step) and without Ask's list while it is open: the list comes and goes,
+    // and the step is no taller for it.
+    const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
+    const past = () => actsEnd(step) - line - (asking?.list.offsetHeight ?? 0) - cap;
+    const goal = steps.find((s) => s.kind === 'intro' && s.built);
+    if (goal) photoFor(goal, goal === step && cap > 0 ? past : null);
     let tooTall = false;
-    if (lesson && paced && step && canFull && inlineInChat() && host) {
-      const box = host.getHostContext()?.containerDimensions ?? {};
-      const cap = box.maxHeight ?? box.height;
-      // Where the step ends, without the line (which sits above it), and without Ask's list while it is open: the list
-      // comes and goes, and the step is no taller for it.
-      const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
-      const asked = asking?.list.offsetHeight ?? 0;
-      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked > cap : TALL.has(step.block?.type);
-    }
+    if (lesson && paced && step && inlineInChat() && host) tooTall = cap > 0 ? past() > 0 : canFull && TALL.has(step.block?.type);
+    const says = canFull ? 'This step needs more room.' : 'This step goes on below: scroll to see the rest.';
+    if ($('room-text').textContent !== says) $('room-text').textContent = says;
+    $('room-btn').hidden = !canFull;
     if (room.hidden === tooTall) {
       // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
       // is reading: the page scrolls by as much as the line moved the step.
@@ -2604,6 +2613,31 @@ export function start({ font }) {
       if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
     }
     roomFor = step ?? null;
+  }
+  // Where a step's actions end down the page: the foot of the buttons in the row with its main button (not the room
+  // under them), or of the step itself where that row shows nothing.
+  function actsEnd(step) {
+    const acts = step.cell.querySelector(':scope > .acts');
+    if (!acts?.getClientRects().length) return step.row.getBoundingClientRect().bottom + scrollY;
+    const style = getComputedStyle(acts);
+    return acts.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) + scrollY;
+  }
+  // The opening card's photo sits under the goal. In a phone's frame that the chat caps (past: how far past the cap the
+  // card's actions end, as fit measures it), where the card is then taller than the cap, the photo goes under the
+  // actions, so Show me step 1 is in reach. It comes back under the goal once they would fit with it, and whenever
+  // there is no cap. A photo beside the goal (a wider card) takes no height from the card, and stays.
+  function photoFor(step, past) {
+    const photo = step.cell.querySelector('.photo:not([hidden])');
+    if (!photo) return;
+    const low = photo.parentElement === step.cell;
+    let put = false;
+    if (past && !ROOMY.matches) {
+      const style = getComputedStyle(photo);
+      put = low ? past() + photo.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom) > -8 : past() > 0 && style.float === 'none';
+    }
+    if (put === low) return;
+    if (put) step.cell.querySelector(':scope > .acts').after(photo);
+    else $('goal-title').after(photo);
   }
   // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the bar
   // or the settings come or go, the text size, font or style changes, or the frame changes size. The host's context

@@ -5,8 +5,9 @@
 // browser) or as a box (Claude's chat column), and the student presses each button where a thumb reaches it. Every new
 // card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it opens under the step
 // bar, and the steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with
-// the step in play; under a cap Try it shows its Check; and the buttons that change the view are named for what they
-// do in any host.
+// the step in play; under a cap the main button is in reach and Try it shows its Check; the practice page says a long
+// step goes on and keeps to one step at a time; and the buttons that change the view are named for what they do in
+// any host.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -299,6 +300,61 @@ test('inline on a phone with no cap, the 3D model goes with the step in play: af
   }
 });
 
+// ---- phone-2: under a cap, the main button is in reach ----------------------------------------------------------
+
+// The open card's main button in the frame's view: its top and bottom, the frame's height, and whether the "needs more
+// room" line shows.
+const mainInFrame = (frame) =>
+  frame.evaluate(() => {
+    const b = document.querySelector('.step[data-state="now"] .acts [data-primary]').getBoundingClientRect();
+    return { top: Math.round(b.top), bottom: Math.round(b.bottom), view: innerHeight, line: !document.getElementById('room').hidden };
+  });
+
+test('under a cap on a phone, the "needs more room" line shows only for a step whose actions are past the cap: it no longer pushes out a button that fit', { timeout: 60000 }, async () => {
+  const h = await inChat({ context: { containerDimensions: { maxHeight: 500 } } });
+  try {
+    await teach(h, 'quicksort');
+    await tap(h, ['main']);
+    assert.equal(await at(h.frame), 'step-idea');
+    const main = await mainInFrame(h.frame);
+    assert.ok(!main.line && main.bottom <= main.view, `Continue is in the 500px frame, with no line above it: ${JSON.stringify(main)}`);
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+// A stand-in for a Commons photo, as wide and tall as the lesson says.
+const picture = (w, h) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#6C8EA8"/><circle cx="${w / 2}" cy="${h / 2}" r="${Math.min(w, h) / 4}" fill="#D9A441"/></svg>`);
+const PHOTO = { lesson: { file: 'Stand-in.jpg', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Stand-in.jpg/960px-Stand-in.jpg', page: 'https://commons.wikimedia.org/wiki/File:Stand-in.jpg', width: 960, height: 540, author: 'A. Person', license: 'CC BY-SA 4.0', alt: 'What it looks like done', caption: 'What it looks like done' } };
+
+test('under a cap on a phone, the opening card with a photo keeps Show me step 1 in the cap: the photo goes under the buttons there, and back over them when the cap is gone', { timeout: 90000 }, async () => {
+  for (const name of ['quicksort', 'python-basics']) {
+    const h = await inChat({ context: { containerDimensions: { maxHeight: 600 } } });
+    try {
+      await h.tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture(960, 540) }));
+      await teach(h, name, { media: PHOTO });
+      await until(() => h.frame.evaluate(() => document.querySelector('#cell-goal .photo img')?.naturalWidth > 0), Boolean, 'the photo');
+      await settled(h);
+      const main = await mainInFrame(h.frame);
+      assert.ok(!main.line && main.bottom <= main.view, `${name}: Show me step 1 is in the 600px frame, with no line: ${JSON.stringify(main)}`);
+      const order = () => h.frame.evaluate(() => {
+        const top = (s) => document.querySelector(s).getBoundingClientRect().top;
+        return { photo: Math.round(top('#cell-goal .photo')), buttons: Math.round(top('#cell-goal .acts')), goal: Math.round(top('#goal-title')) };
+      });
+      const low = await order();
+      assert.ok(low.photo > low.buttons, `${name}: the photo is under the buttons: ${JSON.stringify(low)}`);
+      if (name === 'quicksort') await snap(h, 'fix-frame-opening');
+      // With room for it all, the photo is back over the buttons, under the goal.
+      h.setContext({ containerDimensions: { maxHeight: 2000 } });
+      await until(order, (o) => o.photo < o.buttons && o.photo > o.goal, `${name}: the photo back under the goal`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
 // ---- chat-6: under a cap, Try it shows its count box and Check together ------------------------------------------
 
 test('under a cap at 717px, Try it brings its count box and Check into view together', { timeout: 90000 }, async () => {
@@ -325,6 +381,55 @@ test('under a cap at 717px, Try it brings its count box and Check into view toge
     } finally {
       await h.tab.close();
     }
+  }
+});
+
+// ---- code-3: the practice page ------------------------------------------------------------------------------------
+
+test('the practice page in the chat says a step taller than the cap goes on below, with no button to full screen, and keeps to one step at a time', { timeout: 90000 }, async () => {
+  const { tools } = await client.listTools();
+  const page = (await client.readResource({ uri: tools.find((t) => t.name === 'practice')._meta.ui.resourceUri })).contents[0];
+  const args = {
+    research: results.quicksort.args.research,
+    problems: [
+      { kind: 'number', q: 'A coach lines up 5 runners already sorted by time and partitions them with the slowest as the pivot, again and again. How many comparisons with a pivot in all?', answer: 10, hint: 'Count the comparisons in each pass.', solution: ['The first pass compares 4 runners with the pivot.', 'The next passes compare 3, then 2, then 1.', 'So 4 + 3 + 2 + 1 = 10.'] },
+      { kind: 'number', q: 'The same coach lines up 7 runners already sorted by time. How many comparisons with a pivot now?', answer: 21, solution: ['6 + 5 + 4 + 3 + 2 + 1 = 21.'] },
+    ],
+    sources: [2],
+  };
+  const result = await client.callTool({ name: 'practice', arguments: args });
+  assert.notEqual(result.isError, true, result.content?.[0]?.text);
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: BOTH, containerDimensions: { maxHeight: 480 } }, { width: 717, page: page.text });
+  try {
+    await tab.setViewportSize({ width: 760, height: 900 });
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    const main = () => frame.locator('.step[data-state="now"] .acts [data-primary]');
+    await main().click();
+    assert.equal(await at(frame), 'step-practice');
+    // Missed twice: the hint, then the worked solution, make the step taller than the cap.
+    for (let k = 0; k < 2; k++) {
+      await frame.locator('.step[data-state="now"] input.answer').fill('3');
+      await main().click();
+      await until(() => frame.locator('.step[data-state="now"] .band').textContent(), (t) => /Not/.test(t), 'the miss marked');
+      if (k === 0) await main().click(); // Try again
+    }
+    const room = frame.locator('#room');
+    await until(() => room.isVisible(), Boolean, 'the line, once the step is taller than the cap');
+    assert.match(await room.textContent(), /^This step goes on below/);
+    assert.ok(await frame.locator('#room-btn').isHidden(), 'no button to full screen');
+    await frame.evaluate(() => scrollTo(0, 0));
+    if (SHOTS) await tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-practice.png') });
+    // The whole lesson is not offered in the chat, where it can't show whole: the page stays one step at a time.
+    await frame.locator('#settings-btn').click();
+    const rows = await frame.evaluate(() => [...document.querySelectorAll('#settings fieldset')].filter((f) => f.offsetParent).map((f) => f.querySelector('legend').textContent));
+    assert.ok(!rows.includes('Show'), `no choice of the whole lesson: ${rows}`);
+    assert.equal(await frame.locator('.step[data-state="now"]').count(), 1);
+    assert.deepEqual(seen.modes, [], 'no display mode was asked for');
+    assert.deepEqual(seen.errors.filter((e) => !/ERR_FAILED|Failed to load resource|jsdelivr/.test(e)), []);
+  } finally {
+    await tab.close();
   }
 });
 
