@@ -452,6 +452,7 @@ export function start({ font }) {
         progress();
       },
       redraw: null, // redraws what the block shows of its results (a quiz's dots) when any result changes
+      leave: null, // stops what the block has going (a run that plays) when its step is left
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
@@ -2081,6 +2082,7 @@ export function start({ font }) {
     build(step);
     step.refresh?.();
     steps.forEach((s, j) => {
+      if (j !== k) s.c.leave?.(); // what a step left has going (a run that plays) stops
       s.row.dataset.state = j < k ? 'done' : j === k ? 'now' : 'future';
       if (j < k) drawLine(s);
       else {
@@ -2169,6 +2171,18 @@ export function start({ font }) {
   // at the top has a segment for each step, and opens the same rows in place of the open card. layoutBar draws the
   // numbers, the segments and the rows; layoutOutline picks what shows.
   const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
+  // A box of numbers, segments or rows is drawn again only when what it shows changes (the markup it was last given is
+  // kept here): a press, the keyboard and the scroll in it are left alone while the cards change round it, as a run
+  // that plays does on every move.
+  let drawn = new WeakMap();
+  function fill(box, nodes) {
+    const html = nodes.map((node) => node.outerHTML).join('');
+    if (drawn.get(box) === html) return false;
+    drawn.set(box, html);
+    box.replaceChildren(...nodes);
+    return true;
+  }
+  let keptAt = null; // the step the boxes last brought into view
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
     layoutOutline();
@@ -2177,41 +2191,46 @@ export function start({ font }) {
     const next = paced ? pathFrom(at)[0] : null;
     const reviewFirst = next?.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
     const marks = []; // each step's state as its number shows it ('now' for the open one), for the segments and the rows
-    $('chips').replaceChildren(
-      ...steps.map((s, j) => {
-        const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
-        const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
-        marks[j] = state || 'now';
-        const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
-        const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
-        // The name starts with what the number stands for: a step, the goal, a review or the recap.
-        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
-        if (j === at) chip.setAttribute('aria-current', 'step');
-        chip.addEventListener('click', () => jump(j));
-        return el('li', {}, chip);
-      }),
-    );
+    const chips = steps.map((s, j) => {
+      const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
+      const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
+      marks[j] = state || 'now';
+      const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
+      const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
+      // The name starts with what the number stands for: a step, the goal, a review or the recap.
+      chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
+      if (j === at) chip.setAttribute('aria-current', 'step');
+      chip.addEventListener('click', () => jump(j));
+      return el('li', {}, chip);
+    });
     $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
-    $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');
-    $('map-list').replaceChildren(...steps.map(row));
+    const changed = [
+      fill($('chips'), chips),
+      fill($('seg-track'), marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` }))),
+      fill($('map-list'), steps.map(row)),
+    ];
     // The opening card's list: what each step is for, and once the lesson has started, how it went.
-    $('plan')?.replaceChildren(...blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
+    if ($('plan')) fill($('plan'), blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
-    showCurrent();
+    // The step you are on comes into view in the boxes when the student goes to another; otherwise they stay as the
+    // student left them, and only what they show is laid out again.
+    if (at !== keptAt) showCurrent();
+    else if (changed.some(Boolean)) showCurrent({ keep: false });
   }
   // The strip's numbers and the outline's rows each scroll in a box of their own. The step you are on stays in view
   // there. Where the numbers or the rows go on past the top or the bottom of the box, they fade out at that end, so it
   // shows there is more to scroll to: as deeply as the box's scroll padding, and no deeper than what is out of sight
-  // past that end (CSS: --above, --below).
+  // past that end (CSS: --above, --below). keep: false leaves the boxes scrolled where they are.
   const scrollers = [$('chips'), $('step-map')];
   const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
-  function showCurrent() {
+  function showCurrent({ keep = true } = {}) {
+    if (keep) keptAt = at;
     // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
     if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
     for (const box of scrollers) {
-      keepInView(box, box.querySelector('[aria-current="step"]'));
+      if (keep) keepInView(box, box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
@@ -2231,7 +2250,7 @@ export function start({ font }) {
   }
   for (const box of scrollers) box.addEventListener('scroll', () => fade(box), { passive: true });
   // A box changes height with the open card and with the frame, and the rows change height with the text's size.
-  const sized = new ResizeObserver(showCurrent);
+  const sized = new ResizeObserver(() => showCurrent());
   for (const part of [...scrollers, $('map-list')]) sized.observe(part);
 
   // ---- The rows: every step to jump from ----------------------------------------------------------------------------
@@ -2337,7 +2356,7 @@ export function start({ font }) {
     const shown = open || listing;
     $('step-map').hidden = !shown;
     for (const b of toggles) b.setAttribute('aria-expanded', String(shown));
-    $('map-btn').replaceChildren(icon(shown ? 'left' : 'list'));
+    fill($('map-btn'), [icon(shown ? 'left' : 'list')]);
     $('map-btn').title = shown ? 'Fold the steps' : 'Show the steps by name';
     $('cards').inert = mode === 'over'; // the card under an outline that is over it waits
     place();
@@ -2691,6 +2710,7 @@ export function start({ font }) {
 
   function clear() {
     closeAsk();
+    for (const s of steps) s.c.leave?.(); // a run of the lesson that goes stops with it
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
     $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
@@ -2713,6 +2733,7 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
+    [drawn, keptAt] = [new WeakMap(), null]; // the outline starts afresh with the next lesson
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';

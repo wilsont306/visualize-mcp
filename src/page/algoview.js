@@ -436,13 +436,17 @@ export function algorithmBlock(b, ctx) {
     begin();
   });
 
-  // The step's line and mark: the first practice problem when there was one, else how much of the run was watched.
+  // The step's line and mark: the first practice problem when there was one, else how much of the run was watched. Set
+  // when it changes, not on every move of a run that plays: the lines and the outline of steps are drawn from it.
+  let said = '';
   function outcome() {
-    if (result) return c.setOutcome(`practice: ${result}`, result === 'right first time' ? 'ok' : 'miss');
     const watched = reachedEnd ? 'watched to the end' : moved ? 'watched part of the run' : 'not run yet';
-    if (skipped) return c.setOutcome(`${watched} · practice skipped`, 'unsure');
-    c.setOutcome(watched, moved ? 'ok' : 'todo');
+    const [text, state] = result ? [`practice: ${result}`, result === 'right first time' ? 'ok' : 'miss'] : skipped ? [`${watched} · practice skipped`, 'unsure'] : [watched, moved ? 'ok' : 'todo'];
+    if (said === `${state} ${text}`) return;
+    said = `${state} ${text}`;
+    c.setOutcome(text, state);
   }
+  c.leave = () => timer && stop(); // left while it plays, the run stops where it is
   // What Ask offers: about the practice problem and the student's latest answer to it, or the move on screen. Before
   // the run starts, the step's own questions.
   c.asks = () => {
