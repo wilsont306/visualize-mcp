@@ -2909,13 +2909,14 @@ export function start({ font }) {
     e.preventDefault();
     items[(to + items.length) % items.length].focus();
   }
+  // While the list is open, a press anywhere on the lesson keeps the focus where it is. Safari, Claude's iPhone app and
+  // Firefox on a Mac focus no button that is pressed: they take the focus away from where it was, which would close the
+  // list (the focusout below) before the press's click reached a question or Ask.
+  $('nb').addEventListener('mousedown', (e) => asking && e.preventDefault(), true);
   // A tap on the lesson outside the open list and Ask only closes the list: it picks no answer, skips nothing and goes
-  // to no other step (the card moves up under the finger as the list closes). Its press keeps the focus where it is,
-  // and its click goes no further. A press on the list other than on a question keeps the focus too. A click the page
-  // makes itself (not the student's) goes on as usual. The page's column listens, not the document: an iPhone sends no
-  // click for a tap on plain text unless an element inside the body listens for one.
-  const keepsFocus = (target) => asking && !asking.button.contains(target) && !(asking.list.contains(target) && target.closest('button'));
-  $('nb').addEventListener('mousedown', (e) => keepsFocus(e.target) && e.preventDefault(), true);
+  // to no other step (the card moves up under the finger as the list closes); its click goes no further. A click the
+  // page makes itself (not the student's) goes on as usual. The page's column listens, not the document: an iPhone
+  // sends no click for a tap on plain text unless an element inside the body listens for one.
   $('nb').addEventListener(
     'click',
     (e) => {

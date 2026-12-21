@@ -3,7 +3,8 @@
 // Ask's list asks what helps at that moment and gives nothing away, every message says what the student really did,
 // and the list behaves like a small menu: a second press on Ask closes it, Enter or Space opens it on its first
 // question, the arrows move through it, Enter sends the one the keyboard is on, Esc and the keyboard leaving it close
-// it, a tap outside it only closes it, and a letter pressed in it picks no answer.
+// it, a tap outside it only closes it, and a letter pressed in it picks no answer. Presses are tried as Chromium makes
+// them and as WebKit does (Safari, Claude's iPhone app).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at } from './harness.js';
@@ -401,6 +402,101 @@ test('phone-11: a tap outside the open list only closes it: it picks no answer, 
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+// What WebKit does with a press the page lets through (Safari, and so Claude's iPhone app; Firefox on a Mac does the
+// same): a button, an option or a box takes no focus from the mouse or a finger, so the press moves the focus to the
+// nearest element around it with a tabindex, or takes the focus away (EventHandler::dispatchMouseEvent). Chromium
+// focuses the pressed control instead: this stops that and does what WebKit does. It listens on the frame's window,
+// so it acts after the page's own listeners, as WebKit acts once the press has gone through them, and only if none
+// of them prevented it.
+const pressLikeWebKit = (frame) =>
+  frame.evaluate(() =>
+    addEventListener('mousedown', (e) => {
+      const control = e.target.closest('button, select, input[type="radio"], input[type="checkbox"]');
+      if (e.defaultPrevented || !control) return;
+      e.preventDefault();
+      let up = control.parentElement;
+      while (up && !up.hasAttribute('tabindex')) up = up.parentElement;
+      if (up) up.focus();
+      else document.activeElement?.blur();
+    }),
+  );
+
+test('WebKit presses (Safari, Claude’s iPhone app): a tap on a question sends it, a second press on Ask closes its list, a press on its note keeps it open, and a tap outside only closes it', { timeout: 90000 }, async () => {
+  for (const phone of [false, true]) {
+    const { tab, frame, bridge, seen } = phone ? await openHost(BOTH, PHONE, { width: 390, touch: true }) : await openHost(BOTH);
+    const hit = (target) => (phone ? target.tap() : target.click());
+    const on = phone ? 'a phone' : 'a Mac';
+    try {
+      const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
+      const [idea] = blocks;
+      const quiz = blocks.findIndex((b) => b.type === 'quiz');
+      await teach(bridge);
+      await opened(frame);
+      await press(frame);
+      await pressLikeWebKit(frame);
+      const openList = async () => {
+        await hit(askButton(frame));
+        await list(frame).waitFor();
+        return questions(frame);
+      };
+      // What a press did: the messages it sent (waiting for one, if one comes, and then for the page to hear that it
+      // went, as Ask opens again only then), whether the list is open, where the keyboard is, and the step.
+      const after = async (before, waitForOne) => {
+        if (waitForOne) await until(() => seen.messages.length, (n) => n > before, 'a message', 3000).catch(() => {});
+        if (seen.messages.length > before) await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, 'the note that it went');
+        return { sent: seen.messages.slice(before), open: await list(frame).isVisible(), expanded: await askButton(frame).getAttribute('aria-expanded'), focus: await focused(frame), step: await at(frame) };
+      };
+      const did = {};
+      const words = await openList();
+      let before = seen.messages.length;
+      await hit(list(frame).getByRole('button', { name: words[1], exact: true }));
+      did.second = await after(before, true);
+      await openList();
+      before = seen.messages.length;
+      await hit(list(frame).getByRole('button', { name: words[0], exact: true }));
+      did.first = await after(before, true);
+      await openList();
+      before = seen.messages.length;
+      await hit(askButton(frame));
+      did.ask = await after(before, false);
+      if (!(await list(frame).isVisible())) await openList();
+      before = seen.messages.length;
+      await hit(list(frame).locator('p'));
+      did.note = await after(before, false);
+      const step = `step-${idea.id}`;
+      assert.deepEqual(
+        did,
+        {
+          second: { sent: [`${from(1, blocks.length, idea, topic)} ${words[1]}`], open: false, expanded: 'false', focus: 'Ask', step },
+          first: { sent: [`${from(1, blocks.length, idea, topic)} ${words[0]}`], open: false, expanded: 'false', focus: 'Ask', step },
+          ask: { sent: [], open: false, expanded: 'false', focus: 'Ask', step },
+          note: { sent: [], open: true, expanded: 'true', focus: 'question 1', step },
+        },
+        `on ${on}: a press on a question sends it, a second press on Ask closes the list, a press on its note keeps it open`,
+      );
+
+      // On a question, a tap outside the list only closes it, as in Chromium; then the next tap picks the answer. (Ask
+      // first closes the list the note kept open, so the strip can go to the question.)
+      await hit(askButton(frame));
+      assert.ok(await list(frame).isHidden());
+      if (phone) {
+        await frame.locator('#segs').tap();
+        await frame.locator('#step-map button').nth(quiz + 1).tap();
+      } else await toStep(frame, quiz + 1);
+      assert.equal(await at(frame), `step-${blocks[quiz].id}`);
+      await openList();
+      await hit(now(frame).locator('.opt').nth(1));
+      assert.ok(await list(frame).isHidden(), `on ${on}: the tap closes the list`);
+      assert.equal(await picked(frame), -1, 'and picks no answer');
+      await hit(now(frame).locator('.opt').nth(1));
+      assert.equal(await picked(frame), 1, 'with the list closed, a tap picks the answer');
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
