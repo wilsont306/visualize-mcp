@@ -1,0 +1,507 @@
+// npm run test:host (this file: node --test page-tests/host-side.js)
+//
+// The lesson beside the chat. Claude shows a view in the conversation (inline), in a side panel next to it, or full
+// screen, and reports the last two as "fullscreen": the panel opens at about half the chat's width and can be as narrow
+// as about 320px. So the page lays itself out by the width of its frame, whatever the mode: at 320 to 760px in
+// fullscreen every step of the example lessons shows whole, in the default style and two others, and at 1200px the
+// full screen layout is as before. Inline nothing changes: Claude's own look, a frame as tall as the step, and the
+// "needs more room" line, which shows only there. The lesson page tells the host it can show in both modes, and the
+// practice page inline only, so more practice stays in the chat. "About this view", at the foot of the settings, lists
+// what the host told the page, to copy.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at } from './harness.js';
+
+useHost();
+
+const CAPS = { openLinks: {}, serverTools: {}, message: { text: {} }, updateModelContext: { text: {} } };
+const BOTH = ['inline', 'fullscreen'];
+// Claude's colours as it passes them (its design guidelines' colour tokens), each as light-dark(light, dark).
+const TOKENS = {
+  '--color-background-primary': ['#FFFFFF', '#30302E'],
+  '--color-background-secondary': ['#F5F4ED', '#262624'],
+  '--color-background-tertiary': ['#FAF9F5', '#141413'],
+  '--color-text-primary': ['#141413', '#FAF9F5'],
+  '--color-text-secondary': ['#3D3D3A', '#C2C0B6'],
+  '--color-text-tertiary': ['#73726C', '#9C9A92'],
+  '--color-border-primary': ['rgba(31, 30, 29, 0.4)', 'rgba(222, 220, 209, 0.4)'],
+  '--color-border-secondary': ['rgba(31, 30, 29, 0.3)', 'rgba(222, 220, 209, 0.3)'],
+  '--color-border-tertiary': ['rgba(31, 30, 29, 0.15)', 'rgba(222, 220, 209, 0.15)'],
+  '--color-ring-primary': ['rgba(20, 20, 19, 0.7)', 'rgba(250, 249, 245, 0.7)'],
+};
+const claude = (theme) => ({ theme, styles: { variables: Object.fromEntries(Object.entries(TOKENS).map(([k, [light, dark]]) => [k, `light-dark(${light}, ${dark})`])) } });
+// The host's context for a view in Claude's side panel (or full screen: Claude reports both as fullscreen), this
+// wide; and for a view in the conversation, under the chat's cap.
+const HEIGHT = 1000; // the stand-in host shows a fullscreen view as tall as its tab
+const beside = (width, theme = 'dark') => ({ ...claude(theme), displayMode: 'fullscreen', availableDisplayModes: BOTH, containerDimensions: { width, height: HEIGHT }, platform: 'web', deviceCapabilities: { touch: false, hover: true } });
+const inChat = (width, theme = 'dark') => ({ ...claude(theme), displayMode: 'inline', availableDisplayModes: BOTH, containerDimensions: { width, maxHeight: 600 }, platform: 'web', deviceCapabilities: { touch: false, hover: true } });
+
+// The Python lesson too: the harness teaches the other two examples.
+before(async () => {
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const args = { research: saved.structuredContent.research, lesson: ex.lesson };
+  results['python-basics'] = { args, result: await client.callTool({ name: 'teach', arguments: args }) };
+  assert.notEqual(results['python-basics'].result.isError, true, results['python-basics'].result.content?.[0]?.text);
+});
+const LESSONS = ['quicksort', 'balisong-y2k', 'python-basics'];
+
+// Opens the stand-in host this wide, with a lesson taught in it. The chat around the frame is Claude's dark or light
+// page, so a page that paints no background of its own shows as it does there. Python is not fetched: a code step then
+// says so, which is one more thing to lay out.
+async function openLesson(name, context, { width, page } = {}) {
+  const host = await openHost(CAPS, context, { width, page });
+  host.tab.setDefaultTimeout(15000);
+  await host.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+  await host.tab.evaluate((theme) => {
+    document.documentElement.style.colorScheme = theme;
+    document.body.style.background = theme === 'dark' ? '#262624' : '#FAF9F5';
+  }, context.theme ?? 'light');
+  await host.bridge.sendToolInput({ arguments: results[name].args });
+  await host.bridge.sendToolResult(results[name].result);
+  await opened(host.frame);
+  return host;
+}
+// On to the next step, as Alt+→ goes (whatever the step bar looks like at this width).
+async function onward(frame) {
+  const from = await at(frame);
+  await frame.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true })));
+  await until(() => at(frame), (id) => id !== from, `the step after ${from}`);
+}
+const walkTo = async (frame, id) => {
+  for (let n = 0; n < 30 && (await at(frame)) !== `step-${id}`; n++) await onward(frame);
+  assert.equal(await at(frame), `step-${id}`);
+};
+// Picks a style as the settings do (the list is there whether the panel is open or not).
+const setStyle = (frame, style) =>
+  frame.evaluate((s) => {
+    const pick = document.getElementById('style-pick');
+    pick.value = s;
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  }, style);
+const shownStyle = (frame) => frame.evaluate(() => document.documentElement.dataset.style);
+const label = async (frame) => (await now(frame).locator('[data-primary] .go-label').textContent()).trim();
+
+// What does not show whole, with the page scrolled to its top: a box or a line of text past the frame's edge (where
+// nothing scrolls it into view), text cut by a box that clips without scrolling, a label that spills out of its
+// button, controls that overlap, and a page wider than its frame. Each is { kind, what, by } (by: how many px).
+const problems = (frame) =>
+  frame.evaluate(() => {
+    scrollTo(0, 0);
+    const W = document.documentElement.clientWidth;
+    const out = [];
+    const name = (e) => {
+      const parts = [];
+      for (let n = e; n && n.id !== 'nb' && parts.length < 3; n = n.parentElement) parts.unshift(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className ? `.${n.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`);
+      return parts.join(' > ');
+    };
+    // Drawn: not hidden, and not inside a closed <details>.
+    const shown = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && e.getClientRects().length > 0 && !e.closest('.sr-only');
+    // The nearest box around this one that scrolls or clips sideways; for a line of text, its own box counts.
+    const clipperOf = (e, from = e.parentElement) => {
+      for (let p = from; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return p;
+      return null;
+    };
+    const scrolls = (p) => /auto|scroll/.test(getComputedStyle(p).overflowX);
+    for (const e of document.querySelectorAll('#nb *')) {
+      if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || clipperOf(e)) continue;
+      if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'out of the frame', what: name(e), by: Math.round(Math.max(r.right - W, -r.left)) });
+    }
+    const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      const e = t.parentElement;
+      if (!t.nodeValue.trim() || !e || !shown(e) || e.closest('svg')) continue;
+      range.selectNodeContents(t);
+      const r = range.getBoundingClientRect();
+      if (!r.width) continue;
+      const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
+      const clip = clipperOf(e, e);
+      if (!clip) {
+        if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - W, -r.left)) });
+      } else if (!scrolls(clip)) {
+        // A line cut on purpose ends in "…" or is clamped to a few lines.
+        const c = clip.getBoundingClientRect();
+        const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
+        if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: Math.round(Math.max(r.right - c.right, c.left - r.left)) });
+      }
+      const box = e.closest('button, .btn, .seg, .opt, select, th, td');
+      if (box && !e.closest('.chips')) {
+        const b = box.getBoundingClientRect();
+        const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
+        if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: Math.round(by) });
+      }
+    }
+    // Controls: what shows of each (the part inside the box that scrolls or clips it) must not lie over another.
+    const controls = [...document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')].filter(shown);
+    const rects = controls.map((e) => {
+      const r = e.getBoundingClientRect();
+      const c = clipperOf(e)?.getBoundingClientRect();
+      return c ? { left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: r.top, bottom: r.bottom } : r;
+    });
+    for (let i = 0; i < controls.length; i++) {
+      for (let j = i + 1; j < controls.length; j++) {
+        if (controls[i].contains(controls[j]) || controls[j].contains(controls[i])) continue;
+        const x = Math.min(rects[i].right, rects[j].right) - Math.max(rects[i].left, rects[j].left);
+        const y = Math.min(rects[i].bottom, rects[j].bottom) - Math.max(rects[i].top, rects[j].top);
+        if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: Math.round(Math.min(x, y)) });
+      }
+    }
+    if (document.documentElement.scrollWidth > W + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: document.documentElement.scrollWidth - W });
+    return out;
+  });
+
+// Walks a lesson from its opening card to its recap, as a student would meet it, and at every stop calls look(where).
+// A stop is a step as it opens, and what it shows once used: the list of steps on the opening card, a question with an
+// answer picked and then checked, each how-to step and Try it, a card's back, the algorithm mid-run and its practice,
+// the code's line note and other language, the settings, and the recap's folds.
+async function walk(frame, look) {
+  const open = (summary) => summary.evaluate((s) => (s.parentElement.open = true));
+  for (let n = 0; n < 40; n++) {
+    const id = await at(frame);
+    await look(`${id}, as it opens`);
+    const card = now(frame);
+    if (id === 'step-goal') {
+      await open(card.locator('.plan-more > summary'));
+      await look(`${id}, its steps listed`);
+    } else if (id === 'step-recap') {
+      for (const fold of await card.locator('details > summary').all()) await open(fold);
+      await look(`${id}, its folds open`);
+      await card.getByRole('button', { name: 'Start over' }).click();
+      await look(`${id}, asking before it clears`);
+      return;
+    } else if ((await card.locator('.algo').count()) > 0) {
+      for (let k = 0; k < 6; k++) await card.getByRole('button', { name: 'Next move' }).click();
+      for (const fold of await card.locator('.algo-folds summary').all()) await open(fold);
+      await look(`${id}, mid-run with its folds open`);
+      await card.getByRole('button', { name: 'Try one yourself' }).click();
+      await look(`${id}, its practice`);
+    } else if ((await card.locator('.opt').count()) > 0) {
+      await card.locator('.opt').first().click();
+      await look(`${id}, an answer picked`);
+      const sure = card.locator('.btn-sure[data-sure="sure"]');
+      await ((await sure.isVisible()) ? sure : card.locator('[data-primary]')).click();
+      await look(`${id}, checked`);
+    } else if (await card.locator('input.answer').first().isVisible().catch(() => false)) {
+      await card.locator('input.answer').first().fill('12345');
+      await card.locator('[data-primary]').click();
+      await look(`${id}, checked`);
+    } else if ((await card.locator('.step-list').count()) > 0) {
+      for (let k = 0; k < 12 && (await label(frame)) === 'Next'; k++) {
+        await card.locator('[data-primary]').click();
+        await look(`${id}, how-to step ${k + 2}`);
+      }
+      if ((await label(frame)) === 'Try it') {
+        await card.locator('[data-primary]').click();
+        await look(`${id}, Try it`);
+        await card.locator('.try-it input').fill('1');
+        await card.locator('[data-primary]').click();
+        await look(`${id}, Try it counted`);
+      }
+    } else if ((await card.locator('.card-face').count()) > 0) {
+      await card.locator('[data-primary]').click();
+      await look(`${id}, a card's back`);
+    } else if ((await card.locator('.code-wrap').count()) > 0) {
+      await until(() => card.locator('.py-down').isVisible(), Boolean, 'the step to say Python did not load');
+      await look(`${id}, without Python`);
+      const noted = card.locator('.code-gutter .ln.noted');
+      if ((await noted.count()) > 0 && (await noted.first().isEnabled())) {
+        await noted.first().click();
+        await look(`${id}, a line's note`);
+      }
+      const tabs = card.locator('.lang-tabs [role="tab"]');
+      if ((await tabs.count()) > 1) {
+        await tabs.nth(1).click();
+        await look(`${id}, in another language`);
+      }
+    } else if ((await card.locator('.pro-compare').count()) > 0) {
+      await open(card.locator('.pro-compare > summary'));
+      await look(`${id}, the pro clip's fold open`);
+    }
+    if (n === 1) {
+      await frame.locator('#settings-btn').click();
+      await look(`${id}, with the settings open`);
+      await frame.locator('#settings-btn').click();
+    }
+    await onward(frame);
+  }
+  assert.fail('the walk never reached the recap');
+}
+
+const STYLES = ['playful', 'terminal', 'comic']; // the default; the widest type (all monospace); the thickest outlines and largest text
+// Python is not fetched here, so the browser says its script did not load; nothing else may go wrong.
+const errors = (seen) => seen.errors.filter((e) => !/ERR_FAILED|Failed to load resource|jsdelivr/.test(e));
+
+// Walks a lesson in a frame this wide and returns what did not show whole, each problem once: what it is, where it
+// was first seen and in which of the styles. In fullscreen each stop is looked at in every style; inline the page
+// wears Claude's look whatever the style, so once.
+async function shownWhole(lesson, context, width) {
+  const { tab, frame, seen } = await openLesson(lesson, context, { width });
+  try {
+    assert.equal(await frame.evaluate(() => innerWidth), width);
+    const styles = context.displayMode === 'fullscreen' ? STYLES : ['native'];
+    const found = new Map();
+    let stops = 0;
+    await walk(frame, async (where) => {
+      stops += 1;
+      for (const style of styles) {
+        if (style !== 'native') await setStyle(frame, style);
+        assert.equal(await shownStyle(frame), style, `the look at ${where}`);
+        for (const p of await problems(frame)) {
+          const key = `${p.kind}: ${p.what}`;
+          if (!found.has(key)) found.set(key, { where, by: p.by, styles: new Set() });
+          found.get(key).styles.add(style);
+        }
+      }
+      // More room is Claude's to give beside the chat: the page's line about it is for the chat only.
+      if (context.displayMode === 'fullscreen') assert.ok(await frame.locator('#room').isHidden(), `no "needs more room" line at ${where}`);
+    });
+    assert.ok(stops >= results[lesson].args.lesson.blocks.length + 2, `every step was looked at (${stops} stops)`);
+    assert.deepEqual(errors(seen), []);
+    return [...found].map(([key, f]) => `${key} (${f.by}px; first at ${f.where}; in ${[...f.styles].join(', ')})`);
+  } finally {
+    await tab.close();
+  }
+}
+
+// The side panel opens at about half the chat's width and can be dragged down to about 320px.
+for (const width of [760, 620, 480, 390, 320]) {
+  test(`beside the chat at ${width}px, every step of each example lesson shows whole in three styles: nothing past the frame, cut off or overlapping`, { timeout: 300000 }, async () => {
+    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width), [], `${lesson} at ${width}px`);
+  });
+}
+
+test("in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest", { timeout: 300000 }, async () => {
+  for (const width of [760, 320]) {
+    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, inChat(width), width), [], `${lesson} at ${width}px`);
+  }
+});
+
+// The open card's parts, each as [left, top, width, height] in px.
+const boxes = (frame, parts) =>
+  frame.evaluate((sel) => {
+    scrollTo(0, 0);
+    return Object.fromEntries(
+      Object.entries(sel).map(([name, s]) => {
+        const r = (s.startsWith('#') ? document.querySelector(s) : document.querySelector(`.step[data-state="now"] ${s}`)).getBoundingClientRect();
+        return [name, [r.left, r.top, r.width, r.height].map(Math.round)];
+      }),
+    );
+  }, parts);
+
+test('at 1200px the page keeps its full screen layout: one centred column, the run beside its pseudocode, the 3D move beside its steps', { timeout: 120000 }, async () => {
+  const wide = beside(1200);
+  const quick = await openLesson('quicksort', wide, { width: 1200 });
+  try {
+    const { frame } = quick;
+    assert.equal(await shownStyle(frame), 'playful');
+    // A column 820px wide in the middle of the frame, as tall as the frame, with cards 756px wide.
+    const goal = await boxes(frame, { column: '#nb', title: '#title-block', card: '.cell' });
+    assert.deepEqual(goal.column, [190, 0, 820, HEIGHT]);
+    assert.deepEqual([goal.title[0], goal.title[2]], [222, 756]);
+    assert.deepEqual([goal.card[0], goal.card[2]], [222, 756]);
+    assert.equal(await frame.locator('#title-h').evaluate((h) => getComputedStyle(h).fontSize), '30px');
+    // The run: the bars at their full height, with the pseudocode beside them.
+    await walkTo(frame, 'run');
+    const run = await boxes(frame, { card: '.cell', bars: '.bars', code: '.pseudo' });
+    assert.deepEqual([run.card[0], run.card[2]], [222, 756]);
+    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [252, 397, 220]);
+    assert.ok(run.code[0] >= run.bars[0] + run.bars[2] && run.code[1] < run.bars[1] + run.bars[3], `the pseudocode beside the bars: ${JSON.stringify(run)}`);
+    assert.ok(await frame.locator('#room').isHidden());
+    assert.deepEqual(errors(quick.seen), []);
+  } finally {
+    await quick.tab.close();
+  }
+  const bali = await openLesson('balisong-y2k', wide, { width: 1200 });
+  try {
+    const { frame } = bali;
+    // The 3D move's own card: a stage across the card, 360px tall.
+    await walkTo(frame, 'move');
+    assert.deepEqual((await boxes(frame, { stage: '.rig-stage' })).stage, [252, (await boxes(frame, { stage: '.rig-stage' })).stage[1], 696, 360]);
+    // The how-to steps: the model, 300px tall, with the list beside it.
+    await walkTo(frame, 'how');
+    const how = await boxes(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
+    assert.deepEqual([how.figure[0], how.figure[2]], [252, 364]);
+    assert.equal(how.stage[3], 300);
+    assert.deepEqual([how.list[0], how.list[2]], [632, 316]);
+    assert.equal(how.list[1], how.figure[1], 'side by side');
+    assert.deepEqual(errors(bali.seen), []);
+  } finally {
+    await bali.tab.close();
+  }
+});
+
+// The page as shown: the bottom of its last visible part, plus the column's padding below it.
+const content = (frame) =>
+  frame.evaluate(() => {
+    const nb = document.getElementById('nb');
+    const bottom = Math.max(...[...nb.children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom));
+    return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
+  });
+const frameHeight = (tab) => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height));
+const frameWidth = (tab, px) => tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
+
+test("a lesson that opens in the chat and is then shown beside it keeps its place and its answers; in the chat it wears Claude's look in a frame as tall as the step, and only there says a step needs more room", { timeout: 120000 }, async () => {
+  const { tab, frame, seen, setContext } = await openLesson('quicksort', inChat(760), { width: 760 });
+  try {
+    const cap = inChat(760).containerDimensions.maxHeight;
+    const quiz = results.quicksort.args.lesson.blocks.find((b) => b.type === 'quiz');
+    // In the chat: Claude's look, and a frame as tall as the card.
+    assert.equal(await shownStyle(frame), 'native');
+    await until(async () => ({ frame: await frameHeight(tab), page: await content(frame) }), (h) => Math.abs(h.frame - h.page) <= 4 && h.page < cap, 'the frame as tall as the opening card');
+    await press(frame);
+    await until(async () => ({ frame: await frameHeight(tab), page: await content(frame) }), (h) => Math.abs(h.frame - h.page) <= 4 && h.page < cap, 'the frame as tall as the first step');
+    assert.ok(await frame.locator('#room').isHidden(), 'a step that fits has no line');
+    // The run is taller than the chat lets a view be: the line, and the frame at the cap.
+    await walkTo(frame, 'run');
+    await until(() => frame.locator('#room').isVisible(), Boolean, 'the "needs more room" line on the run');
+    await until(() => frameHeight(tab), (h) => h === cap, 'the frame at the cap');
+    // An answer, to be kept.
+    await walkTo(frame, quiz.id);
+    await now(frame).locator('.opt').nth(quiz.questions[0].answer).click();
+    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the answer marked');
+
+    // Claude moves the view into its side panel: the mode reads fullscreen, at the panel's width and height.
+    await frameWidth(tab, 620);
+    setContext(beside(620));
+    await until(() => shownStyle(frame), (style) => style === 'playful', 'the chosen style beside the chat');
+    await until(() => frameHeight(tab), (h) => h === HEIGHT, "the panel's height");
+    assert.equal(await at(frame), `step-${quiz.id}`, 'the same step');
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct/, 'with its answer');
+    assert.equal(await frame.evaluate(() => innerWidth), 620);
+    assert.deepEqual(await problems(frame), []);
+    assert.ok(await frame.evaluate(() => document.getElementById('nb').getBoundingClientRect().height >= innerHeight), 'the page fills the panel');
+    // The run again, beside the chat: no line, whatever its height.
+    await frame.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true })));
+    await until(() => at(frame), (id) => id === 'step-run', 'the run');
+    assert.ok(await frame.locator('#room').isHidden(), 'no "needs more room" line beside the chat');
+    // Dragged to its narrowest, the page follows.
+    await frameWidth(tab, 320);
+    setContext(beside(320));
+    await until(() => frame.evaluate(() => innerWidth), (w) => w === 320, 'the narrowest panel');
+    assert.deepEqual(await problems(frame), []);
+    assert.ok(await frame.locator('#room').isHidden());
+
+    // The page's own button goes back to the chat, on a click: Claude's look again, and the line on the run.
+    const back = frame.locator('#full-btn');
+    assert.equal(await back.getAttribute('aria-label'), 'Back to the chat');
+    await frameWidth(tab, 760);
+    await back.click();
+    await until(() => seen.modes, (m) => m.length === 1, 'the request');
+    assert.deepEqual(seen.modes, ['inline']);
+    setContext(inChat(760)); // the chat's width and cap come with the mode
+    await until(() => shownStyle(frame), (style) => style === 'native', "Claude's look in the chat");
+    await until(() => frame.locator('#room').isVisible(), Boolean, 'the line, back in the chat');
+    assert.equal(await back.getAttribute('aria-label'), 'Full screen');
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('the lesson page tells the host it shows inline and in fullscreen; the practice page inline only, so it stays in the chat and offers no full screen', { timeout: 60000 }, async () => {
+  const offered = { ...inChat(760), availableDisplayModes: BOTH };
+  // The lesson, at the address teach names.
+  const lesson = await openLesson('quicksort', offered, { width: 760 });
+  try {
+    assert.deepEqual(lesson.bridge.getAppCapabilities().availableDisplayModes, BOTH);
+    assert.ok(await lesson.frame.locator('#full-top').isVisible(), 'a full screen button on the lesson');
+  } finally {
+    await lesson.tab.close();
+  }
+
+  // More practice, at the address practice names: the same page, told to stay in the chat.
+  const { tools } = await client.listTools();
+  const address = tools.find((t) => t.name === 'practice')._meta.ui.resourceUri;
+  const page = (await client.readResource({ uri: address })).contents[0];
+  assert.deepEqual(page._meta.ui.availableDisplayModes, ['inline']);
+  const args = {
+    research: results.quicksort.args.research,
+    problems: [
+      { kind: 'number', q: 'A coach lines up 5 runners already sorted by time and partitions them with the slowest as the pivot, again and again. How many comparisons with a pivot in all?', answer: 10, solution: ['4 + 3 + 2 + 1 = 10.'] },
+      { kind: 'number', q: 'The same coach lines up 7 runners already sorted by time. How many comparisons with a pivot now?', answer: 21, solution: ['6 + 5 + 4 + 3 + 2 + 1 = 21.'] },
+    ],
+    sources: [2],
+  };
+  const result = await client.callTool({ name: 'practice', arguments: args });
+  assert.notEqual(result.isError, true, result.content?.[0]?.text);
+  const { tab, frame, bridge, seen } = await openHost(CAPS, offered, { width: 760, page: page.text });
+  try {
+    assert.deepEqual(bridge.getAppCapabilities().availableDisplayModes, ['inline'], 'the page says what its address says');
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    assert.ok(await frame.locator('#full-top').isHidden(), 'no full screen button on the opening card');
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice');
+    assert.ok(await frame.locator('#full-btn').isHidden(), 'nor in the step bar');
+    assert.equal(await shownStyle(frame), 'native', "Claude's look, in the chat");
+    // The whole lesson shows in the chat: there is no fullscreen to open it in.
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => frame.locator('.step[data-state="now"]').count(), (n) => n === 3, 'the goal, the practice and the recap at once');
+    assert.deepEqual(seen.modes, [], 'no display mode was asked for');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The 3D model's picture, as shown: how many pixels along its edges are not its background (the corners are rounded
+// off, so left out). A move that swings out of the picture shows there.
+async function onEdges(tab, canvas) {
+  const png = await canvas.screenshot();
+  return tab.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    const drawn = (x, y) => [247, 244, 236].some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
+    let n = 0;
+    for (let y = 14; y < img.height - 14; y++) for (const x of [1, 2, img.width - 3, img.width - 2]) n += drawn(x, y) ? 1 : 0;
+    for (let x = 14; x < img.width - 14; x++) for (const y of [1, 2, img.height - 3, img.height - 2]) n += drawn(x, y) ? 1 : 0;
+    return n;
+  }, png.toString('base64'));
+}
+// The picture's size on the page, and the size it was drawn at.
+const picture = (frame) =>
+  now(frame)
+    .locator('.rig-canvas')
+    .evaluate((c) => ({ shown: [c.clientWidth, c.clientHeight], drawn: [c.width / devicePixelRatio, c.height / devicePixelRatio] }));
+
+test('the 3D move stays in its picture in a narrow panel, and the picture is drawn again when only its height changes', { timeout: 120000 }, async () => {
+  // At 320px the stage is wider than it is tall, and no pose reaches its edge.
+  const narrow = await openLesson('balisong-y2k', beside(320), { width: 320 });
+  try {
+    const rig = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'rig');
+    await walkTo(narrow.frame, rig.id);
+    const canvas = now(narrow.frame).locator('.rig-canvas');
+    const { shown } = await picture(narrow.frame);
+    assert.ok(shown[0] > shown[1] && shown[1] >= 180, `a picture's shape, not a tall strip: ${shown.join(' by ')}px`);
+    for (let pose = 0; pose < rig.keyframes.length; pose++) {
+      await narrow.frame.evaluate(() => scrollTo(0, 0));
+      assert.equal(await onEdges(narrow.tab, canvas), 0, `pose ${pose + 1} is clear of the picture's edges`);
+      if (pose < rig.keyframes.length - 1) await now(narrow.frame).getByRole('button', { name: 'Next pose' }).click();
+    }
+  } finally {
+    await narrow.tab.close();
+  }
+
+  // In the chat the stage is kept short. Moved beside the chat at the same width, in a style whose cards are as wide
+  // as Claude's, only its height changes: the model is drawn at the new shape, not stretched.
+  const { tab, frame, setContext } = await openLesson('balisong-y2k', inChat(760), { width: 760 });
+  try {
+    await setStyle(frame, 'clean');
+    await walkTo(frame, results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'rig').id);
+    const inline = await until(() => picture(frame), (p) => p.shown[1] > 0 && p.drawn.join() === p.shown.join(), 'the model drawn in the chat');
+    setContext(beside(760));
+    const moved = await until(() => picture(frame), (p) => p.shown[1] > inline.shown[1], 'the taller stage');
+    assert.equal(moved.shown[0], inline.shown[0], 'the same width');
+    await until(() => picture(frame), (p) => p.drawn.join() === p.shown.join(), 'the model drawn again at its new shape');
+  } finally {
+    await tab.close();
+  }
+});

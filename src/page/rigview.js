@@ -131,10 +131,12 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
   let yaw = 0.5;
   let pitch = 0.35;
   const dist = (radius / Math.sin(rad(35 / 2))) * 0.8;
+  let sized = ''; // the picture's size when it was last drawn: a new width or height is a new shape to draw at
   function draw() {
     const w = canvas.clientWidth || 600;
     const h = canvas.clientHeight || 360;
-    if (canvas.width !== Math.round(w * renderer.getPixelRatio())) {
+    if (sized !== `${w} ${h}`) {
+      sized = `${w} ${h}`;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
