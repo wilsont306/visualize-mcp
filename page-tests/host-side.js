@@ -4,10 +4,11 @@
 // screen, and reports the last two as "fullscreen": the panel opens at about half the chat's width and can be as narrow
 // as about 320px. So the page lays itself out by the width of its frame, whatever the mode: from 320 to 1200px in
 // fullscreen every step of the example lessons shows whole in the page's styles, with a long unbreakable word in its
-// texts too, and at 1200px the full screen layout is as before. Inline nothing changes: Claude's own look, a frame as
-// tall as the step, and the "needs more room" line, which shows only there. The lesson page tells the host it can show
-// in both modes, and the practice page inline only, so more practice stays in the chat. "About this view", at the
-// foot of the settings, lists what the host told the page, to copy.
+// texts, at the Larger text size and clear of a safe area at the panel's side too, and at 1200px the full screen
+// layout is as before. Inline nothing changes: Claude's own look, a frame as tall as the step, and the "needs more
+// room" line, which shows only there. The lesson page tells the host it can show in both modes, and the practice page
+// inline only, so more practice stays in the chat. "About this view", at the foot of the settings, lists what the host
+// told the page, to copy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
@@ -84,8 +85,9 @@ const shownStyle = (frame) => frame.evaluate(() => document.documentElement.data
 const label = async (frame) => (await now(frame).locator('[data-primary] .go-label').textContent()).trim();
 
 // What does not show whole, with the page scrolled to its top: a box or a line of text past the frame's edge (where
-// nothing scrolls it into view), text cut by a box that clips without scrolling, a label that spills out of its
-// button, controls that overlap, a placeholder longer than its empty field shows, and a page wider than its frame.
+// nothing scrolls it into view) or in the safe area the host keeps at a side, text cut by a box that clips without
+// scrolling, a label that spills out of its button, controls that overlap, a placeholder longer than its empty field
+// shows, and a page wider than its frame.
 // Each is { kind, what, by } (by: how far, as "12px"; for a placeholder, the lines it needs).
 // problemsIn looks in each of the styles in turn, picked as the settings' list picks them (the list is there whether
 // the panel is open or not), and goes back to the first: [{ style: the look the page then wore, problems }].
@@ -106,13 +108,18 @@ const problemsIn = (frame, styles) =>
     const scrolls = (p) => /auto|scroll/.test(getComputedStyle(p).overflowX);
     const measure = () => {
       scrollTo(0, 0);
-      const W = document.documentElement.clientWidth;
+      // The frame's sides, less the safe area the host asks the page to keep clear (the page holds what the host
+      // said in --safe-left and --safe-right).
+      const inset = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
+      const full = document.documentElement.clientWidth;
+      const L = inset('left');
+      const W = full - inset('right');
       const out = [];
       for (const e of document.querySelectorAll('#nb *')) {
         if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
         const r = e.getBoundingClientRect();
         if (!r.width || !r.height || clipperOf(e)) continue;
-        if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'out of the frame', what: name(e), by: `${Math.round(Math.max(r.right - W, -r.left))}px` });
+        if (r.right > W + 0.5 || r.left < L - 0.5) out.push({ kind: 'out of the frame', what: name(e), by: `${Math.round(Math.max(r.right - W, L - r.left))}px` });
       }
       const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
       const range = document.createRange();
@@ -125,7 +132,7 @@ const problemsIn = (frame, styles) =>
         const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
         const clip = clipperOf(e, e);
         if (!clip) {
-          if (r.right > W + 0.5 || r.left < -0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - W, -r.left))}px` });
+          if (r.right > W + 0.5 || r.left < L - 0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - W, L - r.left))}px` });
         } else if (!scrolls(clip)) {
           // A line cut on purpose ends in "…" or is clamped to a few lines.
           const c = clip.getBoundingClientRect();
@@ -164,7 +171,7 @@ const problemsIn = (frame, styles) =>
         const lines = Math.ceil(pen.measureText(field.placeholder).width / room);
         if (lines > (field.rows ?? 1)) out.push({ kind: 'placeholder cut off', what: `${name(field)} "${field.placeholder.slice(0, 28)}"`, by: `${lines} lines` });
       }
-      if (document.documentElement.scrollWidth > W + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: `${document.documentElement.scrollWidth - W}px` });
+      if (document.documentElement.scrollWidth > full + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: `${document.documentElement.scrollWidth - full}px` });
       return out;
     };
     const wear = async (style) => {
@@ -384,6 +391,13 @@ test('a long word with no place to break still fits its card, in a narrow panel 
 
 test('at the Larger text size every step still shows whole in the narrowest panel: a label or a count that is too long for one line wraps', { timeout: 300000 }, async () => {
   for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(320), 320, { only: THREE, text: 'larger' }), [], `${lesson} at 320px`);
+});
+
+// In the side panel Claude reports a safe area inset on the edge next to the conversation, and asks views to keep
+// their controls out of it. The page pads itself by the insets, so the narrowest panel is narrower still by that much.
+test('the page keeps clear of a safe area on the side next to the chat: at 320px every step still shows whole, inside it', { timeout: 300000 }, async () => {
+  const inset = { top: 0, right: 0, bottom: 0, left: 16 };
+  for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, { ...beside(320), safeAreaInsets: inset }, 320, { only: THREE }), [], `${lesson} at 320px, 16px kept clear on the left`);
 });
 
 test("in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest", { timeout: 300000 }, async () => {
