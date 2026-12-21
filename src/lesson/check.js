@@ -115,9 +115,9 @@ export function lessonNotes(lesson) {
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
 // question or problem is shown without it (so is an order or label question's "because"); so is an optional field on a
-// block that the page can do without (a steps block's tries, a diagram's text, any block's ask), and the block is shown without it. It
-// shows nothing when there is no topic or no block left, or when the lesson does not match its research: a block cites
-// a source, or footage a reference, that the research does not have.
+// block that the page can do without (a steps block's tries, a diagram's text, any block's ask), and the block is
+// shown without it. It shows nothing when there is no topic or no block left, or when the lesson does not match its
+// research: a block cites a source, or footage a reference, that the research does not have.
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as

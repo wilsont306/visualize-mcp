@@ -546,7 +546,7 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
   }
 });
 
-test('on a phone the list is one question to a row, each tall enough to tap, inside the frame with and without a cap', { timeout: 60000 }, async () => {
+test('on a phone the list is one question to a row, each tall enough to tap, inside the frame with and without a cap; a long question wraps, down to 320px', { timeout: 60000 }, async () => {
   const phone = { ...FULL, ...claude('dark'), platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
   const { tab, frame, bridge, seen, setContext } = await openHost(BOTH, phone, { width: 390, touch: true });
   try {
@@ -589,6 +589,41 @@ test('on a phone the list is one question to a row, each tall enough to tap, ins
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+
+  // A question as long as the lesson may write one, with a long name in it, at the largest text: it wraps inside its
+  // button, and nothing is wider than the frame.
+  const long = await openHost(BOTH, phone, { width: 390, touch: true });
+  try {
+    const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
+    lesson.blocks[0].ask = ['Why does `partition_around_the_last_item_of_the_list_each_time(items, low, high)` put the pivot in its place?', 'x'.repeat(120)];
+    assert.ok(lesson.blocks[0].ask.every((q) => q.length <= 120));
+    await long.bridge.sendToolResult(withLesson(lesson));
+    await opened(long.frame);
+    await press(long.frame);
+    await long.frame.locator('#settings-btn').click();
+    await long.frame.locator('label.seg', { hasText: 'Larger' }).click();
+    await long.frame.locator('#settings-btn').click();
+    assert.equal((await ask(long.frame)).length, 4);
+    const wide = await long.frame.evaluate(() => ({
+      page: document.documentElement.scrollWidth - innerWidth,
+      buttons: [...document.querySelectorAll('.step[data-state="now"] .ask-list button')].map((b) => [b.scrollWidth - b.clientWidth, Math.round(b.getBoundingClientRect().right - b.parentElement.getBoundingClientRect().right)]),
+    }));
+    assert.ok(wide.page <= 0, `nothing wider than the frame: ${JSON.stringify(wide)}`);
+    assert.deepEqual(wide.buttons, [[0, 0], [0, 0], [0, 0], [0, 0]], 'each question wraps inside its button, inside the list');
+
+    // As narrow as a frame gets (320px, a side panel pulled in): the questions keep to the card's column of text.
+    await long.tab.evaluate(() => (document.getElementById('f').style.width = '320px'));
+    await until(() => long.frame.evaluate(() => innerWidth), (w) => w === 320, 'the narrow frame');
+    const narrow = await long.frame.evaluate(() => {
+      const open = document.querySelector('.step[data-state="now"]');
+      const column = open.querySelector('.body').getBoundingClientRect();
+      return { page: document.documentElement.scrollWidth - innerWidth, out: [...open.querySelectorAll('.ask-list, .ask-list button, .ask-list p')].map((e) => Math.round(e.getBoundingClientRect().right - column.right)).filter((d) => d > 0) };
+    });
+    assert.deepEqual(narrow, { page: 0, out: [] }, 'at 320px the list is no wider than the card’s text');
+    assert.deepEqual(long.seen.errors, []);
+  } finally {
+    await long.tab.close();
   }
 });
 
