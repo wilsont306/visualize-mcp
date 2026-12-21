@@ -2730,7 +2730,8 @@ export function start({ font }) {
     return null;
   }
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || !lesson) return;
+    // A key that ends a composition (an IME, some phone keyboards) only ends it.
+    if (e.defaultPrevented || e.isComposing || !lesson) return;
     if (e.key === 'Escape') return escape(e);
     // The rows are in place of the card or over it: the card's keys wait until they close.
     if (listing) return;

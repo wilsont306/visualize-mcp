@@ -871,3 +871,37 @@ test('a keyboard-only walk of quicksort, in the chat at 717px and full screen at
     }
   }
 });
+
+test('an Enter that ends a composition (an IME, some phone keyboards) only ends it: no check, no new line in the code', { timeout: 60000 }, async () => {
+  const host = await lessonIn('quicksort', inChat(717));
+  const { frame } = host;
+  try {
+    const blocks = lessonOf('quicksort').blocks;
+    await start(host);
+    await toStep(frame, blocks.findIndex((b) => b.type === 'practice') + 1);
+    const box = now(frame).locator('input.answer');
+    await box.fill('15');
+    const composing = (sel) => frame.locator(sel).evaluate((t) => t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })));
+    await composing('.step[data-state="now"] input.answer');
+    await settle(frame);
+    assert.equal((await state(frame)).band, '', 'nothing checked');
+  } finally {
+    await host.tab.close();
+  }
+  const py = await lessonIn('python-basics', inChat(717));
+  try {
+    const blocks = lessonOf('python-basics').blocks;
+    await start(py);
+    await toStep(py.frame, blocks.findIndex((b) => b.id === 'squares') + 1);
+    const editor = now(py.frame).locator('.code-edit');
+    const before = await editor.inputValue();
+    await editor.evaluate((t) => {
+      t.focus();
+      t.setSelectionRange(t.value.length, t.value.length);
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
+    });
+    assert.equal(await editor.inputValue(), before, 'no new line from the code editor’s own Enter');
+  } finally {
+    await py.tab.close();
+  }
+});

@@ -32,6 +32,7 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
   let leaving = false; // Esc was pressed: the next Tab moves focus instead of indenting
   ta.addEventListener('blur', () => (leaving = false));
   ta.addEventListener('keydown', (e) => {
+    if (e.isComposing) return; // a key that ends a composition (an IME, some phone keyboards) only ends it
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       if (!e.repeat) onRun?.();
@@ -616,7 +617,7 @@ export function codeBlock(b, ctx) {
   guess?.addEventListener('input', gate);
   guess?.addEventListener('keydown', (e) => {
     // Enter checks a one-line guess, once however long it is held; Shift+Enter adds a line for output over several lines.
-    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
       e.preventDefault();
       if (!e.repeat) c.press();
     }
