@@ -97,7 +97,7 @@ const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where
 const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a chat shows inline, at any width
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
-const ASK = 'Ask the tutor about this step'; // what the Ask button is called, until its list is open
+const ASK = 'Ask about this step'; // what the Ask button is called, open or closed, in any host
 const VERSION = '0.5.0'; // the page's own, as the host and "About this view" hear it
 
 export function start({ font }) {
@@ -332,7 +332,7 @@ export function start({ font }) {
     kind.append(step.verb, ' ', where, ' ', extra, dots);
     // Ask opens a few questions to tap, under the header (openAsk).
     const ask = el('button', { type: 'button', className: 'ask', ariaLabel: ASK, ariaExpanded: 'false' }, icon('ask'), 'Ask');
-    const asks = el('div', { className: 'ask-list', id: `${step.id}-asks`, role: 'group', ariaLabel: 'Questions to ask Claude', hidden: true });
+    const asks = el('div', { className: 'ask-list', id: `${step.id}-asks`, role: 'group', ariaLabel: 'Questions to ask', hidden: true });
     ask.setAttribute('aria-controls', asks.id);
     const body = el('div', { className: 'body' });
     const band = el('div', { className: 'band', role: 'status', hidden: true });
@@ -469,9 +469,10 @@ export function start({ font }) {
       else onGo?.();
     });
     for (const b of sureBtns) b.addEventListener('click', () => (off ? whyOff() : onSure?.(b.dataset.sure)));
-    // Pressed again while its list is open, Ask sends the first question, as Enter does. A key held down does not.
-    ask.addEventListener('click', () => (asks.hidden ? openAsk(step, ask, asks) : asks.querySelector('button').click()));
-    asks.addEventListener('keydown', (e) => e.key === 'Enter' && e.repeat && e.preventDefault());
+    // Ask opens its list, and pressed again closes it. The keys on Ask and in its list are the list's own (askKeys).
+    ask.addEventListener('click', () => (asks.hidden ? openAsk(step, ask, asks) : closeAsk({ refocus: true })));
+    ask.addEventListener('keydown', (e) => askKeys(e, asks, null));
+    asks.addEventListener('keydown', (e) => askKeys(e, asks, [...asks.querySelectorAll('button')]));
     return c;
   }
 
@@ -2798,13 +2799,14 @@ export function start({ font }) {
 
   // Ask opens a few questions under the card's header, each a button to tap. They sit in the card's own flow, not over
   // it: the chat sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. The
-  // first is the one for where the student is now (a hint on a check, why after a miss): Enter, or Ask pressed again,
-  // sends it, so someone who wants just that need not read the list. Then come the lesson's own for the step (none
-  // while an answer there is still to give), then the page's for the kind of step. One tap sends one question. Esc, a
-  // tap anywhere else or leaving the step closes the list.
+  // first is the one for where the student is now (a hint on a check, why after a miss), and the keyboard starts on
+  // it, so Enter sends it and someone who wants just that need not read the list. Then come a part of the lesson the
+  // page could not show here, the lesson's own for the step (none while an answer there is still to give), and the
+  // page's for the kind of step. One tap sends one question. The list is a small menu: Ask pressed again, Esc, the
+  // keyboard leaving it, a tap anywhere else or leaving the step closes it.
 
   // What Ask offers on a step now: what the student is on and did there, in their words (about), and the questions,
-  // each as [words, more].
+  // each as [words, more] or [words, more, alone] (see askList).
   function asksFor(step) {
     const own = step.c.asks?.() ?? {};
     const list = own.list ?? STEP_ASKS[step.block?.type ?? step.kind] ?? STEP_ASKS.note;
@@ -2817,21 +2819,20 @@ export function start({ font }) {
     // What happened to the last question gives way to the next one.
     if ($('tutor').previousElementSibling === header) $('tutor').hidden = true;
     list.replaceChildren(
-      ...asksFor(step).questions.map(([words, more], k) => {
-        const q = el('button', { type: 'button', className: 'btn' }, el('span', {}, rich(words)), k === 0 ? el('span', { className: 'kbd', ariaHidden: 'true' }, '↵') : null);
+      // Each question reads in its own direction, as the lesson wrote it. The ↵ shows on the one the keyboard is on,
+      // which Enter sends (CSS).
+      ...asksFor(step).questions.map(([words, more, alone]) => {
+        const q = el('button', { type: 'button', className: 'btn', dir: 'auto' }, el('span', {}, rich(words)), el('span', { className: 'kbd', ariaHidden: 'true' }, '↵'));
         q.addEventListener('click', () => {
           closeAsk({ refocus: true });
-          askTutor(sentences(asksFor(step).about, words, more), step);
+          askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step);
         });
         return q;
       }),
-      el('p', { className: 'small-note' }, 'Claude answers in the chat. Ask anything else in its message box.'),
+      el('p', { className: 'small-note' }, 'The answer comes in the chat. Ask anything else in the chat’s message box.'),
     );
     list.hidden = false;
     button.setAttribute('aria-expanded', 'true');
-    // While the list is open, Ask is named by what a press of it now does.
-    button.title = `Ask: ${list.querySelector('button span').textContent}`;
-    button.setAttribute('aria-label', button.title);
     asking = { button, list };
     list.querySelector('button').focus({ preventScroll: true });
     inView(() => showPart(header, list));
@@ -2843,21 +2844,50 @@ export function start({ font }) {
     list.hidden = true;
     list.replaceChildren();
     button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-label', ASK);
-    button.removeAttribute('title');
     if (refocus) button.focus({ preventScroll: true });
   }
-  // A tap on the lesson that is not on the list or on Ask closes the list, once the tap has done what it was for (on a
-  // click, not before it: the card moves up as the list closes). The page's column listens, not the document: an
-  // iPhone sends no click for a tap on plain text unless an element inside the body listens for one. Esc closes the
-  // list too, and gives the keyboard back to Ask if it was there.
-  $('nb').addEventListener('click', (e) => {
-    if (asking && !asking.list.contains(e.target) && !asking.button.contains(e.target)) closeAsk();
+  // The keys on Ask and in its list (items: the list's questions; null on Ask). Enter held down presses once. While the
+  // list is open, a letter picks no answer (the page's letters for the options wait for the list to close), and the
+  // arrows, Home and End move through the questions, round from the last to the first.
+  function askKeys(e, list, items) {
+    if (e.key === 'Enter' && e.repeat) return e.preventDefault();
+    if (list.hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (/^\p{L}$/u.test(e.key)) return e.preventDefault();
+    const k = items ? items.indexOf(document.activeElement) : -1;
+    const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: items?.length - 1 }[e.key];
+    if (k < 0 || to === undefined) return;
+    e.preventDefault();
+    items[(to + items.length) % items.length].focus();
+  }
+  // A tap on the lesson outside the open list and Ask only closes the list: it picks no answer, skips nothing and goes
+  // to no other step (the card moves up under the finger as the list closes). Its press keeps the focus where it is,
+  // and its click goes no further. A press on the list other than on a question keeps the focus too. The page's column
+  // listens, not the document: an iPhone sends no click for a tap on plain text unless an element inside the body
+  // listens for one.
+  const keepsFocus = (target) => asking && !asking.button.contains(target) && !(asking.list.contains(target) && target.closest('button'));
+  $('nb').addEventListener('mousedown', (e) => keepsFocus(e.target) && e.preventDefault(), true);
+  $('nb').addEventListener(
+    'click',
+    (e) => {
+      if (!asking || asking.list.contains(e.target) || asking.button.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeAsk({ refocus: true });
+    },
+    true,
+  );
+  // The keyboard leaving the list and Ask closes it too, forward or back, as does the frame losing the focus.
+  $('nb').addEventListener('focusout', (e) => {
+    if (!asking || !(asking.list.contains(e.target) || asking.button === e.target)) return;
+    const to = e.relatedTarget;
+    if (to && (asking.list.contains(to) || asking.button === to)) return;
+    closeAsk();
   });
+  // Esc closes it, and gives the keyboard back to Ask.
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !asking) return;
-    const { button, list } = asking;
-    closeAsk({ refocus: list.contains(document.activeElement) || document.activeElement === button });
+    e.preventDefault();
+    closeAsk({ refocus: true });
   });
 
   // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box

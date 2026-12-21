@@ -90,11 +90,11 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the second problem marked right');
 
-    // Ask opens its list of questions, and pressed again posts the first, a request about this problem (host-ask.js
-    // covers the list, host-tutor.js every kind of step).
+    // Ask opens its list of questions, and the first posts a request about this problem (host-ask.js covers the list,
+    // host-tutor.js every kind of step).
     await now(frame).locator('.ask').click();
     assert.deepEqual(seen.messages, [], 'the list first: nothing is sent yet');
-    await now(frame).locator('.ask').click();
+    await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
     assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
     await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');

@@ -35,11 +35,10 @@ function answer(bridge, seen, fn) {
 const note = (frame) => frame.locator('#tutor-note').textContent();
 const copyShown = (frame) => frame.evaluate(() => !document.getElementById('copy').hidden && !document.getElementById('tutor').hidden);
 
-// Ask, pressed twice in the open card: the first press opens its list of questions, the second sends the first of
-// them, the one for where the student is.
+// Ask in the open card opens its list of questions, and a tap on the first sends it: the one for where the student is.
 async function askFirst(frame) {
   await now(frame).locator('.ask').click();
-  await now(frame).locator('.ask').click();
+  await now(frame).locator('.ask-list button').first().click();
 }
 // Sends Ask's first question in the open card and returns the one message that went.
 async function ask(frame, seen) {
