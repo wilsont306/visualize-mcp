@@ -259,16 +259,21 @@ a { color: var(--accent); text-underline-offset: 3px; }
 }
 /* The outline never makes the page taller than the cards need: its cell adds nothing to the row's height, the box is
  * no taller than the cell, and the steps scroll inside the box. The box also fits in the view from where the columns
- * start (--from, which lesson.js measures), and stays in view while the cards scroll. Inline in a chat the frame is as
- * tall as the page (.hugged, from lesson.js), so the cell is as tall as the open card, or as a least height (--least)
- * beside a shorter one. Where the frame has a height of its own (full screen, a side panel, a browser tab) the page
- * fills it, and the columns take what is left under the title. */
+ * start (--from, which lesson.js measures, leaving out the settings while they are open: they come and go above the
+ * columns, and take no room from the outline), and stays in view while the cards scroll. It is never less than its
+ * head and two numbers or a row. Inline in a chat the frame is as tall as the page (.hugged, from lesson.js), so the
+ * cell is as tall as the open card, or as a least height (--least) beside a shorter one. Where the frame has a height
+ * of its own (full screen, a side panel, a browser tab) the page fills it, and the columns take what is left under the
+ * title. */
 .nb[data-outline]:not(.hugged) { display: flex; flex-direction: column; min-height: 100vh; }
 .nb[data-outline]:not(.hugged) .cols { flex: 1 0 auto; }
 .nb[data-outline] .ol-cell { contain: size; }
 .nb.hugged[data-outline] .ol-cell { min-height: var(--least, 232px); }
 .nb[data-outline] .ol-box { position: sticky; top: calc(var(--safe-top, 0px) + 8px); display: flex; flex-direction: column; margin: 0; padding: 4px 0;
-  max-height: min(100%, calc(100vh - var(--from, 68px) - var(--safe-bottom, 0px) - 8px)); }
+  max-height: min(100%, max(140px, calc(100vh - var(--from, 68px) - var(--safe-bottom, 0px) - 8px))); }
+/* In a chat the page sets the frame's height, and the view is as tall as the page only once the chat has heard it: there
+ * the box goes by the card beside it, and by the height the chat lets a view be, where it says (--cap, from lesson.js). */
+.nb.hugged[data-outline] .ol-box { max-height: min(100%, max(140px, calc(var(--cap, 9999px) - var(--from, 68px) - var(--safe-bottom, 0px) - 8px))); }
 .nb[data-outline] .ol-head { flex: none; display: flex; align-items: center; justify-content: center; }
 .nb[data-outline="strip"] .ol-head { margin: 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .ol-title { display: none; font: 600 calc(12.5px * var(--k) * var(--kf))/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }

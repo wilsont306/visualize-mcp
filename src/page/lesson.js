@@ -2346,11 +2346,15 @@ export function start({ font }) {
     showCurrent(); // the numbers or the rows have just come into sight
     fit(); // the open card is wider or narrower now, so taller or shorter
   }
-  // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from). It changes
-  // with what is above them: the title as the frame gets narrower, the settings, the line for a step that needs room.
-  // And how tall the chat lets the view be, where it says (--cap): an outline over the card asks for no more.
+  // How far the open settings push down what is under them. They come and go above the columns and the open step, so
+  // they take no room from the outline (place) and do not make a step need more room (fit).
+  const settingsHeight = () => ($('settings').hidden ? 0 : $('settings').offsetHeight + parseFloat(getComputedStyle($('settings')).marginTop));
+  // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from), as if the
+  // settings were closed. It changes with what is above them: the title as the frame gets narrower, the line for a
+  // step that needs room. And how tall the chat lets the view be, where it says (--cap): an outline over the card asks
+  // for no more.
   function place() {
-    $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY)}px`);
+    $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY - settingsHeight())}px`);
     const box = (inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
     const cap = box.maxHeight ?? box.height;
     if (cap > 0) $('outline').style.setProperty('--cap', `${cap}px`);
@@ -2426,6 +2430,7 @@ export function start({ font }) {
   $('onward').addEventListener('click', () => jump(at + 1));
   $('settings-btn').addEventListener('click', () => {
     const open = $('settings').hidden;
+    if (open && listing) showList(false); // one panel over the card at a time: the settings close the list
     $('settings').hidden = !open;
     $('settings-btn').setAttribute('aria-expanded', String(open));
   });
@@ -2567,11 +2572,11 @@ export function start({ font }) {
     if (lesson && paced && step && canFull && inlineInChat() && host) {
       const box = host.getHostContext()?.containerDimensions ?? {};
       const cap = box.maxHeight ?? box.height;
-      // Where the step ends, without the line (which sits above it), and without Ask's list while it is open: the list
-      // comes and goes, and the step is no taller for it.
+      // Where the step ends, without the line (which sits above it), and without Ask's list or the settings while they
+      // are open: they come and go, and the step is no taller for them.
       const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
       const asked = asking?.list.offsetHeight ?? 0;
-      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked > cap : TALL.has(step.block?.type);
+      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked - settingsHeight() > cap : TALL.has(step.block?.type);
     }
     if (room.hidden === tooTall) {
       // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student

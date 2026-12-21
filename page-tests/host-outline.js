@@ -963,8 +963,9 @@ test('the strip’s numbers are easy to tap on a touch screen, close together wi
       await teach(bridge, 'quicksort');
       await opened(frame);
       await press(frame);
-      // Where a tap lands, up and down the middle of the strip: each number answers across its own height and half the
-      // gap to the next, and nothing else does.
+      // Once the chat has made the frame as tall as the page, where a tap lands, up and down the middle of the strip:
+      // each number answers across its own height and half the gap to the next, and nothing else does.
+      await until(() => frame.evaluate(() => innerHeight >= document.documentElement.scrollHeight), Boolean, 'the frame to show the whole page');
       const taps = await frame.evaluate(() => {
         // The numbers in view: the strip scrolls the rest.
         const strip = document.getElementById('chips').getBoundingClientRect();
