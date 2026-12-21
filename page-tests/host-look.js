@@ -635,7 +635,8 @@ async function everyStep({ theme, context = claude(theme), mode = null, examples
         await frame.locator('#settings-btn').click();
         await frame.locator('#settings label.seg', { hasText: mode }).click();
         await frame.locator('#settings-btn').click();
-        await frame.locator('body').press('Alt+ArrowLeft');
+        // Back to the goal from the card: Alt+arrows are the page's keys, not the Settings button's.
+        await now(frame).locator('h2').press('Alt+ArrowLeft');
         assert.equal(await at(frame), 'step-goal');
       }
       await WALKS[example]({ ...host, card: now(frame), look: async (name) => see(name, { ...host, sized: await fitted(tab, frame, seen) }) });
