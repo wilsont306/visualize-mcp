@@ -9,6 +9,7 @@ import { copiedFrom } from '../research/brief.js';
 export const LIMITS = {
   blocks: 12,
   title: 120, // a topic, a block's title, a column's name
+  summary: 100, // a block's summary: one line under its name in the outline of steps (lessons are asked for about 80)
   line: 400, // a step, a card's side, a quiz question, an option, an explanation
   short: 80, // a label, a stage's name, a list item
   note: 360, // a note: a few short sentences
@@ -115,9 +116,9 @@ export function lessonNotes(lesson) {
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
 // question or problem is shown without it (so is an order or label question's "because"); so is an optional field on a
-// block that the page can do without (a steps block's tries, a diagram's text, any block's ask), and the block is
-// shown without it. It shows nothing when there is no topic or no block left, or when the lesson does not match its
-// research: a block cites a source, or footage a reference, that the research does not have.
+// block that the page can do without (its summary, a steps block's tries, a diagram's text, any block's ask), and
+// the block is shown without it. It shows nothing when there is no topic or no block left, or when the lesson does
+// not match its research: a block cites a source, or footage a reference, that the research does not have.
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
@@ -202,8 +203,8 @@ const say = (p) => `${p.where}: ${p.what}`;
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
-// ("again", an order or label question's "because"), or of the block (a steps block's "tries", a diagram's "text", any
-// block's "ask").
+// ("again", an order or label question's "because"), or of the block (its "summary", a steps block's "tries", a
+// diagram's "text", any block's "ask").
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
@@ -455,7 +456,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     const at = `blocks[${i}]`;
     if (!isTable(b)) return bad(at, 'must be an object');
     if (!oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
-    table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], ...(CITED.includes(b.type) || b.type === 'diagram' ? ['sources'] : [])]);
+    table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], 'summary', ...(CITED.includes(b.type) || b.type === 'diagram' ? ['sources'] : [])]);
     if (CITED.includes(b.type) || (b.type === 'diagram' && b.sources !== undefined)) {
       if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
       else b.sources.forEach((id, k) => {
@@ -464,6 +465,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     }
     if (typeof b.id !== 'string' || !ID.test(b.id)) bad(`${at}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
     text(`${at}.title`, b.title, LIMITS.title, { optional: true });
+    // What the step is for, in a line: shown under its name in the outline of steps.
+    if (b.summary !== undefined) droppable('summary', () => text(`${at}.summary`, b.summary, LIMITS.summary));
     // Questions a curious student would ask at this step: the page offers them under Ask.
     if (b.ask !== undefined) droppable('ask', () => {
       if (list(`${at}.ask`, b.ask, 0, LIMITS.asks)) b.ask.forEach((q, k) => text(`${at}.ask[${k}]`, q, LIMITS.ask));

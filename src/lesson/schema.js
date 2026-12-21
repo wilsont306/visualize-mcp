@@ -3,7 +3,7 @@
 // checked by research/brief.js and lesson/check.js, whose messages name the field to fix. Server only: the page does
 // not load zod.
 import { z } from 'zod';
-import { BLOCK_TYPES, LEVELS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
+import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
 import { KINDS, SOURCE_TYPES } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
@@ -37,6 +37,10 @@ const id = z.string().describe('A name, unique among its kind: letters, digits, 
 const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram's units, y down");
 const triple = z.tuple([z.number(), z.number(), z.number()]);
 const title = z.string().optional().describe('A few words that name this block\'s idea, not its kind: "Partition around a pivot", not "Quiz". The page shows it as the step\'s heading and in the list of steps');
+const summary = z
+  .string()
+  .optional()
+  .describe(`One line, about 80 characters (${LIMITS.summary} at most), that says what this step is for, as you would say it to the student: "Guess first: what does a sorted list do?". The page shows it under the step's name in the outline of steps`);
 const highlight = z.array(z.string()).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = z.string().optional().describe('The id of a diagram block in this lesson');
 const sources = cites.describe('Ids of the research brief sources this block comes from');
@@ -46,7 +50,7 @@ const ask = z
   .optional()
   .describe('Up to 2 questions a curious student would ask here, at most 120 characters each, e.g. "Why does the duckling follow the first thing it sees?". The page offers them under Ask (on a quiz, practice or code block, once it is answered) and sends the one they tap to you');
 
-const base = { id: z.string().describe('Unique id of this block'), title, ask };
+const base = { id: z.string().describe('Unique id of this block'), title, summary, ask };
 const style = z.enum(SHAPE_STYLES).optional().describe('thin: a fine line; dashed; filled: solid ink; shaded: hatched');
 
 const shape = z.discriminatedUnion('kind', [

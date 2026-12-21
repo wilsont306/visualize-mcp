@@ -4,7 +4,7 @@
 // chat look and the screens for lessons that can't be shown. Other page-tests/host-*.js files cover one feature each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, HOST, FRAME, PIXEL, toQuestions } from './harness.js';
+import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, HOST, FRAME, PIXEL, toQuestions, onward, back } from './harness.js';
 
 useHost();
 
@@ -161,8 +161,8 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
     await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
-    // On past Try it, with the step bar's arrow, to the footage.
-    await frame.locator('#onward').click();
+    // On past Try it, by the next step's number in the outline, to the footage.
+    await onward(frame);
     assert.ok((await now(frame).locator('input[type="file"]').count()) >= 2, 'a clip picker for each side, behind its Load button');
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
@@ -286,7 +286,7 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
     // A question can be skipped without trying; Back returns, and Alt+Right goes on.
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
-    await frame.locator('#prev').click();
+    await back(frame);
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     await frame.locator('body').press('Alt+ArrowRight');
     assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
@@ -434,7 +434,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await now(frame).getByRole('button', { name: /Skip/ }).first().click();
     await frame.locator('.chip').last().click();
     const review = frame.locator('.step[data-state="now"]');
-    for (let k = 0; k < 3 && !(await at(frame)).endsWith('-review'); k++) await frame.locator('#prev').click();
+    for (let k = 0; k < 3 && !(await at(frame)).endsWith('-review'); k++) await back(frame);
     assert.match(await review.locator('.was').textContent(), /You guessed this one right before/);
     assert.deepEqual(seen.errors, []);
   } finally {

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, openHost, until, now, press, opened, at, shoot, client, SHOTS } from './harness.js';
+import { useHost, results, openHost, until, now, press, opened, at, shoot, client, SHOTS, onward } from './harness.js';
 
 useHost();
 
@@ -32,10 +32,10 @@ async function teach(bridge, { args, result }) {
   await bridge.sendToolInput({ arguments: args });
   await bridge.sendToolResult(result);
 }
-// From the opening card (Show me step 1), then through the step bar to the step with this id.
+// From the opening card (Show me step 1), then on from step to step to the one with this id.
 async function walkTo(frame, id) {
   if (await frame.locator('#bar').isHidden()) await press(frame);
-  for (let n = 0; n < 12 && (await at(frame)) !== `step-${id}`; n++) await frame.locator('#onward').click();
+  for (let n = 0; n < 12 && (await at(frame)) !== `step-${id}`; n++) await onward(frame);
   assert.equal(await at(frame), `step-${id}`);
 }
 // The frame as the chat shows it: grown to the cap, with the model drawn at its size.

@@ -87,6 +87,7 @@
         "type": "note",
         "id": "idea",
         "title": "Partition around a pivot",
+        "summary": "Pick the last item; smaller ones go to its left.",
         "text": "Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, and put the pivot just after them. The pivot is now in its final place. Then partition each side the same way. Taking the last item as the pivot is called Lomuto partitioning.",
         "sources": [
           1,
@@ -101,6 +102,7 @@
         "type": "algorithm",
         "id": "run",
         "title": "Watch each pivot land in place",
+        "summary": "See 8 numbers sorted, one pivot at a time.",
         "algorithm": "quick",
         "input": [
           38,
@@ -120,6 +122,7 @@
         "type": "quiz",
         "id": "check",
         "title": "Sorted input: faster or slower?",
+        "summary": "Guess first: what does a sorted list do?",
         "questions": [
           {
             "kind": "predict",
@@ -168,6 +171,7 @@
         "type": "compare",
         "id": "vs",
         "title": "A random pivot avoids the slow case",
+        "summary": "The last item as pivot, against a random one.",
         "columns": [
           "Quicksort (last-item pivot)",
           "Quicksort (random pivot)"
@@ -202,6 +206,7 @@
         "type": "practice",
         "id": "practice",
         "title": "Count the cost of a sorted list",
+        "summary": "Count the comparisons yourself.",
         "problems": [
           {
             "kind": "number",

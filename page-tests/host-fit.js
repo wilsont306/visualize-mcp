@@ -3,10 +3,10 @@
 // The lesson fits where Claude shows it. Inline, the frame is as tall as the step, so it shrinks after a tall one; a
 // step taller than the chat lets a view be says so at its top, with one button to full screen; the opening card offers
 // full screen too; the host's safe-area insets pad the page; on a phone the title gives way to the step; inline
-// settings leave out what does nothing there; and the step bar's buttons are big enough to tap.
+// settings leave out what does nothing there; and the bar's buttons are big enough to tap.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions, onward } from './harness.js';
 
 useHost();
 
@@ -225,12 +225,12 @@ test('without a cap from the host, the algorithm, 3D and footage steps offer ful
     assert.deepEqual(quick, [{ step: 'step-idea', line: false }, { step: 'step-run', line: true }, { step: 'step-check', line: false }]);
     await teach(bridge, 'balisong-y2k');
     await until(() => frame.locator('#title').textContent(), (t) => t === results['balisong-y2k'].args.lesson.topic, 'the second lesson');
-    // Step to step with the bar's arrow: Next inside the how-to steps goes from one of its steps to the next.
+    // Step to step by the outline's numbers: Next inside the how-to steps goes from one of its steps to the next.
     const balisong = [];
     await press(frame);
     balisong.push(await shown());
     for (let k = 0; k < 4; k++) {
-      await frame.locator('#onward').click();
+      await onward(frame);
       balisong.push(await shown());
     }
     assert.deepEqual(balisong.map((s) => s.line), [false, false, true, false, true], JSON.stringify(balisong));
@@ -250,7 +250,11 @@ test("the host's safe-area insets pad the page", { timeout: 60000 }, async () =>
     assert.deepEqual(await pad(), [20, 16 + 10, 24 + 40, 16 + 30]);
     await fitted(frame, seen);
     await press(frame);
-    assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('bar')).top), '20px', 'the step bar sticks below the top inset');
+    // What stays in view as the page scrolls stays below the top inset: the outline of steps, and on a phone the bar.
+    assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('ol-box')).top), '28px', 'the outline sticks 8px below the top inset');
+    await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
+    await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
+    assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('bar')).top), '20px', "a phone's bar sticks below the top inset");
     setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 } });
     await until(pad, (p) => p[0] === 0, 'the insets to change');
     assert.deepEqual(await pad(), [0, 16, 24, 16]);
@@ -355,21 +359,18 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
   }
 });
 
-test("the step bar's buttons are 44px tall to tap in a bar no taller than before, and focus rings show in full", { timeout: 60000 }, async () => {
+test("the bar's buttons are 44px tall to tap: beside the title, on the outline, and in a phone's thin bar", { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT }, { width: 600, touch: true });
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
     await press(frame);
     await press(frame);
-    // Each button in view answers a tap anywhere in 44px of height, centred on it, and not just past that.
+    // Each button in view answers a tap anywhere in 44px of height, centred on it, and not just past that. (The
+    // numbers in the outline's strip are 44px apart on a touch screen: page-tests/host-outline.js.)
     const reach = () =>
       frame.evaluate(() =>
-        [...document.querySelectorAll('#bar .nav-btn:not([hidden]), #chips .chip, #segs')].filter((b) => {
-          const row = document.getElementById('chips').getBoundingClientRect();
-          const r = b.getBoundingClientRect();
-          return b.offsetParent !== null && (!b.classList.contains('chip') || (r.left >= row.left && r.right <= row.right));
-        }).map((b) => {
+        [...document.querySelectorAll('#bar .nav-btn:not([hidden]), #map-btn, #segs')].filter((b) => b.offsetParent !== null).map((b) => {
           const r = b.getBoundingClientRect();
           const x = r.left + r.width / 2;
           const pad = (44 - r.height) / 2;
@@ -379,33 +380,17 @@ test("the step bar's buttons are 44px tall to tap in a bar no taller than before
       );
     const height = async () => Math.round((await frame.locator('#bar').boundingBox()).height);
 
-    // The chips, wider than a phone.
-    assert.equal(await height(), 52, 'the bar keeps its height');
-    const chips = await reach();
-    assert.ok(chips.filter((b) => b.button.startsWith('Step ')).length >= 3, JSON.stringify(chips));
-    assert.deepEqual(chips.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
+    // Wider than a phone: full screen and settings beside the title, and the button that opens the outline.
+    const wide = await reach();
+    assert.deepEqual(wide.map((b) => b.button), ['Full screen', 'Settings', 'Steps'], JSON.stringify(wide));
+    assert.deepEqual(wide.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
 
-    // A chip's focus ring fits inside the row of chips.
-    await frame.locator('#prev').focus();
-    await tab.keyboard.press('Tab');
-    const ring = await frame.evaluate(() => {
-      const chip = document.activeElement;
-      const row = document.getElementById('chips').getBoundingClientRect();
-      const r = chip.getBoundingClientRect();
-      const s = getComputedStyle(chip);
-      const out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
-      return { chip: chip.classList.contains('chip'), visible: chip.matches(':focus-visible'), room: Math.min(r.top - row.top, row.bottom - r.bottom, r.left - row.left, row.right - r.right) - out };
-    });
-    assert.ok(ring.chip && ring.visible, JSON.stringify(ring));
-    assert.ok(ring.room >= 0, `the ring fits round the chip: ${JSON.stringify(ring)}`);
-
-    // On a phone the bar of segments stands in for the chips: a thinner bar, and the same 44px to tap.
+    // On a phone the bar of segments stands in for the outline: a thin bar, and the same 44px to tap.
     await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
     await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
-    assert.ok((await height()) <= 52, `the bar no taller: ${await height()}px`);
+    assert.ok((await height()) <= 52, `the bar no taller than 52px: ${await height()}px`);
     const phone = await reach();
-    assert.deepEqual(phone.map((b) => b.button).filter((b) => b.startsWith('Step ')), [], 'no chips on a phone');
-    assert.ok(phone.some((b) => b.button === 'Steps'), JSON.stringify(phone));
+    assert.deepEqual(phone.map((b) => b.button), ['Previous step', 'Steps', 'Next step', 'Full screen', 'Settings'], JSON.stringify(phone));
     assert.deepEqual(phone.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap, the segments too');
     assert.deepEqual(seen.errors, []);
   } finally {

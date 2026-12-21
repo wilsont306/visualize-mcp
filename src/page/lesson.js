@@ -9,7 +9,7 @@
 import { readLesson } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
-import { PRACTICE, practiceProblem } from '../engines/algorithms.js';
+import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
 import { codeBlock } from './codeview.js';
@@ -44,6 +44,7 @@ const ICONS = {
   ask: '<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',
   redo: '<path d="M12.6 8.4A4.6 4.6 0 1 1 11.2 4.7"/><path d="M12.3 2.2v3h-3"/>',
   flag: '<path d="M4 14.5V2.5"/><path d="M4 3h8.5l-2 2.8 2 2.7H4"/>',
+  finish: '<path d="M4 14.5V2.5"/><path d="M4 3h8.5v5.5H4"/><path d="M8.2 3v5.5"/>', // the recap: a flag at the end, squared off
   hint: '<circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4"/><path d="M8 11.5v.1"/>',
   notyet: '<circle cx="8" cy="8" r="6.5"/><path class="fill" d="M8 1.5a6.5 6.5 0 0 1 0 13z"/>',
   right: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.3l2 2 4-4.3"/>',
@@ -171,9 +172,9 @@ export function start({ font }) {
   let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
   let at = -1;
   let reviewAdded = false;
-  let started = false; // the step bar and settings appear once the student leaves the opening card
+  let started = false; // the bar and the outline of steps appear once the student leaves the opening card
   let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
-  let listing = false; // the Steps list shows in place of the open card
+  let listing = false; // the list of steps is open in place of the open card (a phone) or over it (no room beside it)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo once the frame has grown (see inView)
 
@@ -184,9 +185,10 @@ export function start({ font }) {
 
   // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
   // Settings: one step at a time or the whole lesson; the chat's own mode, light or dark; and the style, the paper (none,
-  // so the chat shows through, or a page colour in light mode), the text size, the font, and whether questions ask how
-  // sure you are. The first choice of each is the default. Kept where the frame may store them (Claude gives each
-  // conversation a fresh frame, so mostly for this lesson).
+  // so the chat shows through, or a page colour in light mode), the text size, the font, whether questions ask how
+  // sure you are, and the outline of steps as the student left it (auto: open where the frame is wide). The first
+  // choice of each is the default. Kept where the frame may store them (Claude gives each conversation a fresh frame,
+  // so mostly for this lesson).
   const CHOICES = {
     view: ['steps', 'whole'],
     look: ['auto', 'paper', 'dark'],
@@ -196,6 +198,7 @@ export function start({ font }) {
     text: ['normal', 'large', 'larger'],
     font: ['plain', 'wide', 'book'],
     sure: ['on', 'off'],
+    outline: ['auto', 'open', 'folded'],
   };
   const settings = { ...Object.fromEntries(Object.entries(CHOICES).map(([k, v]) => [k, v[0]])), view: null };
   try {
@@ -265,8 +268,8 @@ export function start({ font }) {
   // A mode this page does not know is left out: a host may refuse a view that names one.
   const declared = (document.documentElement.dataset.modes ?? '').split(/\s+/).filter((m) => m === 'inline' || m === 'fullscreen');
   const MODES = declared.length ? declared : ['inline', 'fullscreen'];
-  // Full screen, where the host offers it and the page supports it: a button in the step bar, and in the title row
-  // while the opening card shows (the step bar comes once the student starts). The host's safe area pads the page.
+  // Full screen, where the host offers it and the page supports it: a button in the bar, and in the title row
+  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page.
   let canFull = false;
   const takeDisplay = (ctx) => {
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
@@ -1488,7 +1491,7 @@ export function start({ font }) {
   // A word a name does not end on: it leaves the name open ("The pivot is", "Move it to").
   const OPEN_END = /\s(?:a|an|the|to|of|in|on|at|by|for|with|from|into|like|as|and|or|but|is|are|was|be)$/i;
 
-  // What a step is called, in its heading, the step bar and the lists of steps: its title, else its kind's, else the
+  // What a step is called, in its heading, the outline and the lists of steps: its title, else its kind's, else the
   // start of its text. That is its first sentence. Of a long one, it is the part before a bracket, a dash, a semicolon
   // or a comma that starts a new clause (", then", ", which", ", also called"), else the first words and "…". A hyphen
   // is a minus there ("-1", "x - 1"), not a dash, and "e.g." does not end a sentence.
@@ -2017,7 +2020,7 @@ export function start({ font }) {
     fresh.row.dataset.state = 'now';
   }
 
-  // After anything that changes a result: every step's line and mark, the step bar and the recap follow, wherever the
+  // After anything that changes a result: every step's line and mark, the outline and the recap follow, wherever the
   // student is and whichever view is on.
   function progress() {
     for (const s of steps) {
@@ -2160,60 +2163,108 @@ export function start({ font }) {
     $('next-text').replaceChildren('Next: ', el('b', {}, review ? 'Review what you missed' : rich(next.title)), !review && ahead.length > 1 ? ` · then ${ahead.length - 1} more` : '');
   }
 
-  // ---- The step bar: every step, to go anywhere -------------------------------------------------------------------
-  // On a phone the chips give way to a bar of segments, one per step, that opens the Steps list.
-  const CHIP = { intro: 'flag', review: 'redo' };
+  // ---- The steps: every one, to go anywhere ------------------------------------------------------------------------
+  // At 600px and wider they are an outline down the side of the cards: folded, a strip of their numbers, each coloured
+  // by how the step went; open, a row a step, with its name and a line that says what it is for. Under 600px a thin bar
+  // at the top has a segment for each step, and opens the same rows in place of the open card. layoutBar draws the
+  // numbers, the segments and the rows; layoutOutline picks what shows.
+  const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
+    layoutOutline();
     if (!lesson) return;
-    let current = null;
-    const marks = []; // each step's state as its chip shows it ('now' for the open one), for the segments and the lists
+    // Where Continue goes, for its row to say so: after the review, when one comes first.
+    const next = paced ? pathFrom(at)[0] : null;
+    const reviewFirst = next?.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    const marks = []; // each step's state as its number shows it ('now' for the open one), for the segments and the rows
     $('chips').replaceChildren(
       ...steps.map((s, j) => {
         const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
         const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
         marks[j] = state || 'now';
-        const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? (s.kind === 'recap' ? 'Done' : icon(CHIP[s.kind])));
+        const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
         const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
-        // The name starts with what the chip shows: its number, the goal's flag or Done.
-        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'intro' ? 'Goal' : s.kind === 'review' ? `Review: ${s.title}` : 'Done: recap'}${said ? `, ${said}` : ''}`);
-        if (j === at) {
-          chip.setAttribute('aria-current', 'step');
-          current = chip;
-        }
+        // The name starts with what the number stands for: a step, the goal, a review or the recap.
+        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
+        if (j === at) chip.setAttribute('aria-current', 'step');
         chip.addEventListener('click', () => jump(j));
         return el('li', {}, chip);
       }),
     );
     $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
     $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
-    $('map-list').replaceChildren(...steps.map((s, j) => stepRow(s, j, marks[j])));
-    // The opening card's list: what each step asks of you, and once the lesson has started, how it went.
-    $('plan')?.replaceChildren(...blockSteps().map((s) => stepRow(s, steps.indexOf(s), started ? marks[steps.indexOf(s)] : null)));
+    const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');
+    $('map-list').replaceChildren(...steps.map(row));
+    // The opening card's list: what each step is for, and once the lesson has started, how it went.
+    $('plan')?.replaceChildren(...blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
-    // Keep the chip in play in view, scrolling only the bar (not the page around it).
-    if (current) {
-      const box = $('chips');
-      const left = current.offsetLeft - box.offsetLeft;
-      if (left < box.scrollLeft || left + current.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left - box.clientWidth / 2 + current.offsetWidth / 2;
+    showCurrent();
+  }
+  // The strip's numbers and the outline's rows each scroll in a box of their own. The step you are on stays in view
+  // there. Where the numbers or the rows go on past the top or the bottom of the box, they fade out at that end, so it
+  // shows there is more to scroll to: as deeply as the box's scroll padding, and no deeper than what is out of sight
+  // past that end (CSS: --above, --below).
+  const scrollers = [$('chips'), $('step-map')];
+  const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
+  function showCurrent() {
+    // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
+    if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
+    for (const box of scrollers) {
+      keepInView(box, box.querySelector('[aria-current="step"]'));
+      fade(box);
     }
   }
+  // Scrolls a box, and nothing around it, to bring a part of it into view: to the middle, when any of it is out of
+  // sight or where an end of the box fades out.
+  function keepInView(box, part) {
+    if (!part || !box.clientHeight) return;
+    const b = box.getBoundingClientRect();
+    const r = part.getBoundingClientRect();
+    const edge = edgeOf(box);
+    if (r.top < b.top + edge || r.bottom > b.bottom - edge) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+  }
+  function fade(box) {
+    const edge = edgeOf(box);
+    box.style.setProperty('--above', `${Math.min(edge, box.scrollTop)}px`);
+    box.style.setProperty('--below', `${Math.min(edge, Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop))}px`);
+  }
+  for (const box of scrollers) box.addEventListener('scroll', () => fade(box), { passive: true });
+  // A box changes height with the open card and with the frame, and the rows change height with the text's size.
+  const sized = new ResizeObserver(showCurrent);
+  for (const part of [...scrollers, $('map-list')]) sized.observe(part);
 
-  // ---- The Steps list: every step to jump from ---------------------------------------------------------------------
-  // In place of the open card, from the bar's Steps button (the segments on a phone): each step's mark, its number, its
-  // name and how it went. A row opens its step; the same button or Esc closes the list.
+  // ---- The rows: every step to jump from ----------------------------------------------------------------------------
+  // In the open outline, in the list a phone's bar opens, and on the opening card: each step's mark, its number, its
+  // name, how it went and what it is for. A row opens its step.
   const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
-  // mark: the step's state, or null on the opening card before the lesson starts, where the row says what you do there.
-  function stepRow(s, j, mark) {
+  // Whether a step has a result of its own to tell, past what its mark (state) says: it needs another look (a miss, a
+  // skip, not sure), or it asked something of the student and an answer is in (a question, a problem, code or a run's
+  // practice answered or skipped; cards all learnt; a card of the review put right). The recap's line sums up the
+  // other steps', which say it themselves.
+  const hasResult = (s, state) => state === 'miss' || state === 'unsure' || (state === 'ok' && s.acts && s.kind !== 'recap') || itemKeys(s.block).some((key) => !isLeft(key));
+  // mark: the step's state, or null on the opening card before the lesson starts. next: what the row Continue goes to
+  // says of itself. A row says where it is on the path ("you are here", or next), then how its step went (.how; for the
+  // row Continue goes to, once the step has been opened). The outline shows how it went only where there is a result
+  // to tell (CSS: .went).
+  function stepRow(s, j, mark, next = '') {
     const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
-    const said = mark === 'now' ? 'you are here' : mark ? lineOf(s).text : sameWords(s.verb, s.title) ? '' : s.verb;
+    const what = summaryOf(s);
+    const here = mark === 'now';
+    const where = here ? 'you are here' : next;
+    const how = mark && !here && (!next || s.built) ? lineOf(s).text : '';
+    const said = [where, how].filter(Boolean).join(' · ');
     const row = el(
       'button',
-      { type: 'button', className: 'map-row' },
+      { type: 'button', className: ['map-row', next && 'upnext', how && hasResult(s, mark) && 'went'].filter(Boolean).join(' '), title: [what, said].filter(Boolean).map(plain).join(' · ') },
       mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
-      el('span', { className: 'n' }, n || (CHIP[s.kind] ? icon(CHIP[s.kind]) : '')),
-      el('span', { className: 'what' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, rich(said)) : null),
+      el('span', { className: `n ${mark ?? ''}`.trim() }, n || icon(CHIP[s.kind])),
+      el(
+        'span',
+        { className: 'what' },
+        el('span', { className: 'name' }, el('span', { className: 't' }, rich(s.title)), said ? el('span', { className: 'o' }, where, how ? el('span', { className: 'how' }, where ? ' · ' : '', rich(how)) : null) : null),
+        el('span', { className: 's' }, rich(what)),
+      ),
     );
     const state = mark && MARK[mark][1];
     row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
@@ -2221,32 +2272,127 @@ export function start({ font }) {
     row.addEventListener('click', () => jump(j));
     return el('li', {}, row);
   }
-  // Shows or hides the list. Opened, it is drawn afresh and takes the focus; closed with Esc, the focus goes back to
-  // the button that opened it (the Steps button, or the segments on a phone).
+  // What a step is for, in a line: the lesson's own summary of the block, else a short line made from what the block
+  // has (its kind and its size), never a piece cut from its text. The goal, a review card and the recap have lines of
+  // their own.
+  const some = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+  const MADE_UP = {
+    note: () => 'One idea to read',
+    diagram: () => 'A drawing to look at',
+    steps: (b) => `${b.items.length} steps to follow${b.tries ? ', then try it' : ''}`,
+    cycle: (b) => `${b.stages.length} stages ${b.loop ? 'that repeat' : 'in order'}`,
+    compare: (b) => `${b.columns.length} things side by side`,
+    flashcards: (b) => `${some(b.cards.length, 'A card', 'cards')} to recall`,
+    quiz: (b) => `${some(b.questions.length, 'A question', 'questions')} to ${b.questions.every((q) => q.kind === 'predict') ? 'predict' : 'answer'}`,
+    practice: (b) => `${some(b.problems.length, 'A problem', 'problems')} to work out`,
+    algorithm: (b) => `${ALGORITHMS[b.algorithm].short.replace(/^./, (c) => c.toUpperCase())}${b.input ? ` on ${b.input.length} numbers` : ''}, one move at a time`,
+    rig: () => 'The move in 3D, to watch slowly',
+    footage: () => 'Your try beside the pro’s',
+    code: (b) => ({ predict: 'Code to predict, then run', run: 'Code to run and play with', modify: 'Code to change', make: 'Code to write' })[b.task],
+  };
+  const FIXED = { intro: 'What you will be able to do', review: 'Back for another try', recap: 'Say it in your own words, and see what to go over' };
+  const summaryOf = (s) => (s.kind === 'block' ? s.block.summary ?? MADE_UP[s.block.type](s.block) : FIXED[s.kind]);
+
+  // ---- The outline, by the room the frame has -----------------------------------------------------------------------
+  // Under 600px (ROOMY) there is none: the bar's segments open the rows in place of the open card. Wider, the outline
+  // is open if the student opened it, and from 1050px (WIDE) unless they folded it. Open, it sits beside the cards
+  // ('side') where that leaves the open card CARD_LEAST wide; with less room it stays the strip ('strip'), which opens
+  // over the card ('over') until a step is picked, Esc, or a press outside it.
+  const ROOMY = matchMedia('(min-width: 600px)');
+  const WIDE = matchMedia('(min-width: 1050px)');
+  const CARD_LEAST = 520;
+  let outline = null; // 'strip', 'side' or 'over'; null on a phone, and before the lesson starts
+  const rowsShow = () => outline === 'side' || listing;
+  // Whether the open card keeps its least width with the outline open beside it: measured, as the page would lay it
+  // out.
+  function fitsBeside() {
+    const nb = $('nb');
+    const was = nb.dataset.outline;
+    nb.dataset.outline = 'side';
+    const fits = $('cards').getBoundingClientRect().width >= CARD_LEAST - 0.5;
+    if (was === undefined) delete nb.dataset.outline;
+    else nb.dataset.outline = was;
+    return fits;
+  }
+  function layoutOutline() {
+    const nb = $('nb');
+    const on = !$('bar').hidden && ROOMY.matches;
+    const open = on && (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open') && fitsBeside();
+    if (open || $('bar').hidden) listing = false;
+    const mode = !on ? null : open ? 'side' : listing ? 'over' : 'strip';
+    if (mode) nb.dataset.outline = mode;
+    else delete nb.dataset.outline;
+    nb.classList.toggle('listing', listing && !mode);
+    // Inline in a chat the frame is as tall as the page: the outline is then no taller than the open card (CSS).
+    nb.classList.toggle('hugged', inlineInChat());
+    const shown = open || listing;
+    $('step-map').hidden = !shown;
+    for (const b of toggles) b.setAttribute('aria-expanded', String(shown));
+    $('map-btn').replaceChildren(icon(shown ? 'left' : 'list'));
+    $('map-btn').title = shown ? 'Fold the steps' : 'Show the steps by name';
+    $('cards').inert = mode === 'over'; // the card under an outline that is over it waits
+    place();
+    if (mode === outline) return;
+    outline = mode;
+    showCurrent(); // the numbers or the rows have just come into sight
+    fit(); // the open card is wider or narrower now, so taller or shorter
+  }
+  // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from). It changes
+  // with what is above them: the title as the frame gets narrower, the settings, the line for a step that needs room.
+  // And how tall the chat lets the view be, where it says (--cap): an outline over the card asks for no more.
+  function place() {
+    $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY)}px`);
+    const box = (inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
+    const cap = box.maxHeight ?? box.height;
+    if (cap > 0) $('outline').style.setProperty('--cap', `${cap}px`);
+    else $('outline').style.removeProperty('--cap');
+  }
+  const above = new ResizeObserver(place);
+  for (const id of ['title-block', 'settings', 'room']) above.observe($(id));
+  // Opens the rows, or puts them away. Beside the cards the outline stays as the student leaves it, and the choice is
+  // kept. Over the card, or in its place on a phone, the rows are open until a step is picked or they are closed: then
+  // they take the focus, and closed with Esc give it back to the button that opened them.
   const toggles = [$('map-btn'), $('segs')];
   function showList(open, { refocus = false } = {}) {
-    const was = listing;
-    listing = open;
-    $('nb').classList.toggle('listing', open);
-    $('step-map').hidden = !open;
-    for (const b of toggles) b.setAttribute('aria-expanded', String(open));
-    if (open && !was) {
-      $('settings').hidden = true; // one panel under the bar at a time
-      $('settings-btn').setAttribute('aria-expanded', 'false');
-      layoutBar();
-      $('map-list').querySelector('[aria-current="step"]')?.focus();
+    if (open === rowsShow()) return;
+    if (open ? ROOMY.matches && fitsBeside() : outline === 'side') {
+      settings.outline = open ? 'open' : 'folded';
+      keepSettings();
+    } else listing = open;
+    layoutOutline();
+    if (!open) {
+      if (refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+      return;
     }
-    if (!open && was && refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+    if (listing) {
+      $('settings').hidden = true; // one panel over the card at a time
+      $('settings-btn').setAttribute('aria-expanded', 'false');
+    }
+    layoutBar();
+    $('map-list').querySelector('[aria-current="step"]')?.focus();
   }
-  for (const b of toggles) {
-    b.prepend(icon('list'));
-    b.addEventListener('click', () => showList(!listing));
-  }
+  $('segs').prepend(icon('list'));
+  for (const b of toggles) b.addEventListener('click', () => showList(!rowsShow()));
+  // A press outside an outline that is open over the card closes it, and does nothing else.
+  $('cols').addEventListener(
+    'click',
+    (e) => {
+      if (outline !== 'over' || $('outline').contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      showList(false);
+    },
+    true,
+  );
+  // The room changes with the frame's width, with the host's safe area (the page's own padding) and with where the
+  // page is shown.
+  addEventListener('resize', layoutOutline);
+  new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display'] });
 
   // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
   function jump(k) {
     if (k < 0 || k >= steps.length) return;
-    showList(false);
+    if (listing) showList(false);
     if (paced) {
       // The bar's arrows go to the step beside this one, whatever the path; past the last block, the reviews go in
       // first, as Continue puts them.
@@ -2428,9 +2574,9 @@ export function start({ font }) {
     }
     roomFor = step ?? null;
   }
-  // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the step
-  // bar or the settings come or go, the text size, font or style changes, or the frame changes size. The host's
-  // context changes go through takeDisplay.
+  // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the bar
+  // or the settings come or go, the text size, font or style changes, or the frame changes size. The host's context
+  // changes go through takeDisplay, and the outline's through layoutOutline.
   const refit = new MutationObserver(fit);
   refit.observe($('steps'), { subtree: true, childList: true, attributes: true, characterData: true });
   for (const id of ['bar', 'settings']) refit.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
@@ -2461,12 +2607,14 @@ export function start({ font }) {
   }
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
-  // not shown (a row of actions with nothing in it) is left out.
+  // not shown (a row of actions with nothing in it) is left out. The bar is in the way only where it sticks to the top
+  // (a phone).
   function showPart(first, last = first) {
     const shown = [last, first].filter((part) => part.getClientRects().length);
     if (!shown.includes(first)) return;
     const bar = $('bar');
-    const under = (bar.hidden ? 0 : parseFloat(getComputedStyle(bar).top) + bar.offsetHeight) + 8;
+    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
+    const under = (stuck ? parseFloat(getComputedStyle(bar).top) + bar.offsetHeight : 0) + 8;
     const view = viewHeight();
     const top = first.getBoundingClientRect().top;
     const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
@@ -2483,7 +2631,7 @@ export function start({ font }) {
   // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !lesson) return;
-    // The Steps list is in place of the card: Esc closes it, and the card's keys wait until then.
+    // The rows are in place of the card or over it: Esc closes them, and the card's keys wait until then.
     if (listing) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -2497,7 +2645,7 @@ export function start({ font }) {
       jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
       return;
     }
-    const cell = t.closest?.('.cell') ?? steps[at]?.cell;
+    const cell = t.closest?.('.step .cell') ?? steps[at]?.cell;
     if (!cell || cell.closest('.step')?.dataset.state === 'done') return;
     if (e.key === 'Enter') {
       if (e.altKey || e.shiftKey) return;
@@ -2510,9 +2658,9 @@ export function start({ font }) {
       go.click();
       return;
     }
-    // Letters only from inside a card or from the page itself, never from the step bar or the settings, so a key
-    // pressed there can't change an answer.
-    if (!t.closest?.('.cell') && t !== document.body) return;
+    // Letters only from inside a step's card or from the page itself, never from the outline, the bar or the settings,
+    // so a key pressed there can't change an answer. (The outline's box is a .cell too, for its look.)
+    if (!t.closest?.('.step .cell') && t !== document.body) return;
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.type === 'radio' && e.key.length === 1)) {
       const k = LETTERS.indexOf(e.key.toUpperCase());
       if (k < 0) return;
@@ -2551,12 +2699,12 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
-    showList(false);
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
     $('bar').hidden = $('settings').hidden = true;
     $('settings-btn').setAttribute('aria-expanded', 'false');
+    layoutOutline();
   }
 
   const showHeading = (text) => {

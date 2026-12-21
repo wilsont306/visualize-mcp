@@ -1,6 +1,6 @@
 // npm run test:host (with the other page-tests/host*.js files)
 //
-// What learners hit on the lesson page, put right. The run's columns pass under the step bar, which stays on top.
+// What learners hit on the lesson page, put right. The run's columns pass under a phone's bar, which stays on top.
 // Under the chat's cap, How sure and the answer after a check come into view, and the "needs more room" line moves
 // nothing. A "Try these again" row gives a fresh try. A practice problem offers its worked solution where the band says
 // so. The recap asks for the goal itself, and counts in plain words. A round to trace always changes the list. A reason
@@ -109,17 +109,18 @@ async function settled({ tab, frame, seen }, cap = CAP) {
   );
 }
 // Where parts of the open card are in the frame ({ top, bottom }, or null when not shown), and what of the frame the
-// student sees: from under the step bar to the frame's foot.
+// student sees: down to the frame's foot, from its top, or from under the bar where it sticks there (a phone).
 const where = (frame, parts) =>
   frame.evaluate((parts) => {
     const card = document.querySelector('.step[data-state="now"]');
     const bar = document.getElementById('bar');
+    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
     const box = (node) => {
       if (!node || !node.getClientRects().length) return null;
       const r = node.getBoundingClientRect();
       return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
     };
-    return { seen: { top: bar.hidden ? 0 : Math.round(bar.getBoundingClientRect().bottom), foot: innerHeight }, ...Object.fromEntries(Object.entries(parts).map(([name, sel]) => [name, box(card.querySelector(sel))])) };
+    return { seen: { top: stuck ? Math.round(bar.getBoundingClientRect().bottom) : 0, foot: innerHeight }, ...Object.fromEntries(Object.entries(parts).map(([name, sel]) => [name, box(card.querySelector(sel))])) };
   }, parts);
 const inSight = (w, ...names) => {
   for (const name of names) assert.ok(w[name] && w[name].top >= w.seen.top - 1 && w[name].bottom <= w.seen.foot + 1, `${name} in view: ${JSON.stringify(w[name])}, where the student sees ${w.seen.top} to ${w.seen.foot}`);
@@ -148,7 +149,7 @@ async function missTwice(frame, q) {
 const tally = async (frame) => words(await now(frame).locator('.tally').textContent());
 const lists = (frame) => now(frame).locator('.look-again ul');
 
-test("the run's columns pass under the step bar, which stays on top: its buttons still answer", { timeout: 90000 }, async () => {
+test("what stays in view as the run scrolls stays on top: a phone's bar over the columns, and the outline beside them; their buttons still answer", { timeout: 90000 }, async () => {
   for (const [width, context] of SIZES) {
     const host = await show('quicksort', { context, width });
     const { tab, frame, seen } = host;
@@ -157,22 +158,33 @@ test("the run's columns pass under the step bar, which stays on top: its buttons
       await press(frame); // Watch it run
       assert.equal(await at(frame), 'step-run');
       await settled(host);
-      // Scrolled until the tallest column reaches up behind the bar, as when stepping through the run under the cap.
+      // Scrolled until the tallest column is at the top of the view, as when stepping through the run under the cap.
+      // On a phone it reaches up behind the bar, which sticks there; wider, nothing is over the columns, and the
+      // outline's strip of numbers stays in view beside them.
       const hit = await frame.evaluate(() => {
-        const bar = document.getElementById('bar');
+        const phone = innerWidth < 600;
+        const kept = document.getElementById(phone ? 'bar' : 'ol-box');
         const cols = [...document.querySelectorAll('.step[data-state="now"] .bars .bar')];
         const tallest = cols.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a));
         scrollBy(0, tallest.getBoundingClientRect().top - 4);
-        const b = bar.getBoundingClientRect();
+        const b = kept.getBoundingClientRect();
         const t = tallest.getBoundingClientRect();
-        const xs = Array.from({ length: 40 }, (_, k) => b.left + 2 + ((b.width - 4) * k) / 39);
-        return { under: t.top < b.bottom - 10 && t.bottom > b.bottom, missed: xs.filter((x) => !bar.contains(document.elementFromPoint(x, b.top + b.height / 2))).length };
+        // Points across the bar, or down the strip: each is the bar's or the strip's own, not a column's.
+        const points = Array.from({ length: 40 }, (_, k) => (phone ? [b.left + 2 + ((b.width - 4) * k) / 39, b.top + b.height / 2] : [b.left + b.width / 2, b.top + 2 + ((b.height - 4) * k) / 39]));
+        return {
+          scrolled: scrollY,
+          kept: b.top >= 0 && b.bottom <= innerHeight,
+          under: phone ? t.top < b.bottom - 10 && t.bottom > b.bottom : t.top < 10 && b.right < t.left,
+          missed: points.filter(([x, y]) => !kept.contains(document.elementFromPoint(x, y))).length,
+        };
       });
-      assert.ok(hit.under, `${width}px: a column reaches up behind the bar`);
-      assert.equal(hit.missed, 0, `${width}px: every point across the bar is the bar's, not a column's (${hit.missed} of 40 hit a column)`);
-      // The Steps list opens from the bar (from the segments, on a phone).
-      await frame.locator(width < 560 ? '#segs' : '#map-btn').click({ timeout: 3000 });
-      assert.ok(await frame.locator('#step-map').isVisible(), `${width}px: the Steps list opens`);
+      assert.ok(hit.scrolled > 100, `${width}px: the page scrolled under the cap`);
+      assert.ok(hit.kept, `${width}px: ${width < 600 ? 'the bar' : 'the outline'} is still in view`);
+      assert.ok(hit.under, `${width}px: ${width < 600 ? 'a column reaches up behind the bar' : 'the column is at the top of the view, beside the outline'}`);
+      assert.equal(hit.missed, 0, `${width}px: every point there answers for it, not for a column (${hit.missed} of 40 did not)`);
+      // The rows open from there: from the segments on a phone, from the outline's own button wider.
+      await frame.locator(width < 600 ? '#segs' : '#map-btn').click({ timeout: 3000 });
+      assert.ok(await frame.locator('#step-map').isVisible(), `${width}px: the rows open`);
       assert.deepEqual(errors(seen), []);
     } finally {
       await tab.close();
@@ -190,10 +202,19 @@ test('under the cap, How sure and the answer after a check come into view, and t
       await toQuestions(frame);
       assert.equal(await at(frame), 'step-check');
       await settled(host);
+      // At 760px the question fits under the chat's cap with room to spare (the steps are down the side, not in a row
+      // above the card). So there the cap is put just under the card's foot: How sure then takes the step past it.
+      let cap = CAP;
+      if (width === 760) {
+        cap = (await frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY))) + 10;
+        host.setContext({ containerDimensions: { maxHeight: cap } });
+        await settled(host, cap);
+        assert.ok(await frame.locator('#room').isHidden(), 'the question fits under the cap');
+      }
       const option = `.opts > .opt:nth-child(${wrong + 1})`;
       const before = await where(frame, { option });
       await now(frame).locator(option).click();
-      await settled(host);
+      await settled(host, cap);
       // How sure comes into view, whole; what was just picked is not pushed down (at 760 the line comes now).
       const sure = await where(frame, { option, sure: '.sure' });
       inSight(sure, 'sure');
@@ -202,7 +223,7 @@ test('under the cap, How sure and the answer after a check come into view, and t
       // Think so: the answer and the button after it come into view.
       await now(frame).getByRole('button', { name: 'Think so' }).click();
       assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
-      await settled(host);
+      await settled(host, cap);
       inSight(await where(frame, { band: '.band', go: '[data-primary]' }), 'band', 'go');
       assert.equal(await label(frame), 'Try again');
       assert.deepEqual(errors(seen), []);
