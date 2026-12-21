@@ -44,7 +44,7 @@ const sources = cites.describe('Ids of the research brief sources this block com
 const ask = z
   .array(z.string())
   .optional()
-  .describe('Up to 2 questions a curious student would ask at this step, each at most 120 characters, e.g. "Why does the duckling follow the first thing it sees?". The page offers them under Ask, and the one they tap comes to you in the chat. On a quiz, practice or code block they show once it is answered, so they may build on the answer');
+  .describe('Up to 2 questions a curious student would ask here, at most 120 characters each, e.g. "Why does the duckling follow the first thing it sees?". The page offers them under Ask (on a quiz, practice or code block, once it is answered) and sends the one they tap to you');
 
 const base = { id: z.string().describe('Unique id of this block'), title, ask };
 const style = z.enum(SHAPE_STYLES).optional().describe('thin: a fine line; dashed; filled: solid ink; shaded: hatched');
