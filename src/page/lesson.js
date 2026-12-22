@@ -309,28 +309,37 @@ export function start({ font }) {
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
   // page is now shown that way. A request the host turns down, or that fails, leaves the mode as it was, and a line by
-  // the button that asked (from) says so: the page can't tell why, so the line doesn't guess.
+  // the button that asked (from) says so, unless the student has gone on to another step since: the page can't tell
+  // why, so the line doesn't guess.
   const askMode = async (mode, from = null) => {
     if (!host) return false;
     modeNote(null);
+    const step = steps[at];
     const r = await host.requestDisplayMode({ mode }).catch(() => null);
     takeDisplay({ displayMode: r?.mode ?? display });
     syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
-    if (display !== mode) modeNote(from);
+    if (display !== mode && steps[at] === step) modeNote(from);
     return display === mode;
   };
   const toggleFull = (e) => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen', e?.currentTarget);
-  // The line that says a request to change the view was turned down: just under the row of the button that asked (the
-  // title and the bar, the "needs more room" line, a choice in the settings). null puts it away.
+  // The line that says a request to change the view was turned down: just under the button that asked (from), and in view
+  // as the button is. On a phone's width the step bar sticks to the top of the view, and a press there can come from
+  // anywhere in a card, so the line goes in the bar. Else it goes at the end of the settings' row or of the box that
+  // says what happened to a message, or under the title or the "needs more room" line: parts of the page that stay as
+  // cards come and go. It stays while the student is on the step. null puts it away.
   function modeNote(from) {
     const note = $('mode-note');
     if (!from) {
       note.hidden = true;
       return;
     }
-    (from.closest('.top-row, .room, fieldset, .tutor') ?? $('settings')).after(note);
+    const box = from.closest(barSticks() ? '#bar, fieldset, .tutor' : 'fieldset, .tutor');
+    if (box) box.append(note);
+    else from.closest('.top-row, .room').after(note);
     note.hidden = false;
     noteOn(note, 'The chat didn’t move the lesson.');
+    if (box !== $('bar')) showPart(note);
+    if (inlineInChat()) toScreen(note); // the chat scrolls the frame, too
   }
 
   const draw = (diagramId, opts = {}) => {
@@ -2131,6 +2140,7 @@ export function start({ font }) {
       addReviews();
       k = steps.findIndex((s) => s.kind === 'recap');
     }
+    const left = steps[at];
     at = k;
     if (k > 0) started = true;
     if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
@@ -2154,7 +2164,7 @@ export function start({ font }) {
       $('nb').append(box);
     }
     showAgain = null; // a scroll still to redo was for the step left
-    modeNote(null);
+    if (step !== left) modeNote(null); // the line about a request turned down goes with the step it was asked on
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
       inView(() => land(step));
@@ -2457,6 +2467,7 @@ export function start({ font }) {
       return go(k);
     }
     at = k;
+    modeNote(null);
     steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     layoutBar();
     tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
@@ -2483,6 +2494,7 @@ export function start({ font }) {
     r.addEventListener('change', async () => {
       const was = settings.view;
       settings.view = r.value;
+      modeNote(null); // a line there is about an earlier request
       // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone.
       if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen', r))) settings.view = was;
       keepSettings();
@@ -2703,10 +2715,9 @@ export function start({ font }) {
     return (cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight) - insets.bottom;
   }
   // What covers the top of the view: the host's top inset, and on a phone the step bar, which sticks under it.
+  const barSticks = () => !$('bar').hidden && getComputedStyle($('bar')).position === 'sticky';
   function topClear() {
-    const bar = $('bar');
-    if (bar.hidden || getComputedStyle(bar).position !== 'sticky') return insets.top;
-    return parseFloat(getComputedStyle(bar).top) + bar.offsetHeight;
+    return barSticks() ? parseFloat(getComputedStyle($('bar')).top) + $('bar').offsetHeight : insets.top;
   }
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just
@@ -2838,6 +2849,7 @@ export function start({ font }) {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
     $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
+    modeNote(null);
     $('steps').replaceChildren();
     media = {};
     lesson = null;
@@ -3097,6 +3109,7 @@ export function start({ font }) {
     // A box left open by an earlier message belongs to that one.
     if (!$('tutor').contains(note)) $('tutor').hidden = true;
     $('tutor-back').hidden = true;
+    if ($('tutor').contains($('mode-note'))) modeNote(null);
     noteOn(note, 'Sending to the chat…');
     try {
       const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });

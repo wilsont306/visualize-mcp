@@ -351,8 +351,11 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     };
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
     await until(() => seen.modes, (m) => m.length === 5, 'the refused request');
-    await until(() => frame.locator('#settings #mode-note').textContent(), (s) => /^The chat didn’t move the lesson\./.test(s), 'the line');
+    await until(view, (v) => v.picked === 'steps', 'the choice undone');
     assert.deepEqual(await view(), { open: 1, picked: 'steps' });
+    const said = frame.locator('#settings #mode-note');
+    assert.ok(await said.isVisible(), 'the line shows under the choice');
+    assert.match(await said.textContent(), /^The chat didn’t move the lesson\./);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

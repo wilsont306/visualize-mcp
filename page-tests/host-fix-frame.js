@@ -7,8 +7,9 @@
 // opens under the step bar, and the steps card's last controls stay above the host's bottom inset; inline on a phone
 // the 3D model goes with the step in play; under a cap the main button is in reach and Try it shows its Check; going
 // to full screen keeps the field being typed in; the practice page says a long step goes on and keeps to one step at
-// a time; the buttons that change the view are named for what they do in any host, and say so when the host turns
-// them down; and in full screen on a phone a question sent to the chat offers the way back to it.
+// a time; the buttons that change the view are named for what they do in any host, and a request the host turns down
+// says so by its button, wherever the card is scrolled to; and in full screen on a phone a question sent to the chat
+// offers the way back to it.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -90,10 +91,11 @@ async function inChat({ screen = PHONE, width = screen.width, context = {}, abov
   );
   return { ...host, screen, touch, cap: context.containerDimensions?.maxHeight ?? Infinity };
 }
-// The lesson in full screen on a phone: the frame is the screen. insets: the host's bars over it.
-async function fullScreen({ screen = PHONE, insets = null } = {}) {
-  const context = { ...DARK, displayMode: 'fullscreen', availableDisplayModes: BOTH, ...MOBILE, containerDimensions: { width: screen.width, height: screen.height }, ...(insets ? { safeAreaInsets: insets } : {}) };
-  const host = await openHost(CAPS, context, { width: screen.width, touch: true });
+// The lesson in full screen on a phone, or in a side panel on a computer (touch: false): the frame is the screen.
+// insets: the host's bars over it.
+async function fullScreen({ screen = PHONE, insets = null, touch = true } = {}) {
+  const context = { ...DARK, displayMode: 'fullscreen', availableDisplayModes: BOTH, ...(touch ? MOBILE : { platform: 'web', deviceCapabilities: { touch: false, hover: true } }), containerDimensions: { width: screen.width, height: screen.height }, ...(insets ? { safeAreaInsets: insets } : {}) };
+  const host = await openHost(CAPS, context, { width: screen.width, touch });
   host.tab.setDefaultTimeout(15000);
   await host.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
   await host.tab.setViewportSize(screen);
@@ -108,7 +110,7 @@ async function fullScreen({ screen = PHONE, insets = null } = {}) {
       }
     }, [insets.top, insets.bottom]);
   }
-  return { ...host, screen, touch: true, full: true, insets: insets ?? { top: 0, bottom: 0 } };
+  return { ...host, screen, touch, full: true, insets: insets ?? { top: 0, bottom: 0 } };
 }
 async function teach(h, name, { lesson = results[name].result.structuredContent.lesson, media } = {}) {
   const { args, result } = results[name];
@@ -152,6 +154,10 @@ async function thumb(h, selector) {
   const by = Math.round(r.bottom - h.screen.height * 0.85);
   if (h.full) await h.frame.evaluate((px) => scrollBy(0, px), by);
   else await h.tab.evaluate((px) => (window.__chat().scrollTop += px), by);
+  await pressHere(h, selector);
+}
+// A button pressed where it is on the screen now.
+async function pressHere(h, selector) {
   const s = await onScreen(h, selector);
   if (h.touch) await h.tab.touchscreen.tap(s.x, (s.top + s.bottom) / 2);
   else await h.tab.mouse.click(s.x, (s.top + s.bottom) / 2);
@@ -512,43 +518,272 @@ test('the buttons that change the view are named for what happens in any host: E
   }
 });
 
+const TURNED_DOWN = 'The chat didn’t move the lesson.';
+// A host that turns down every request to change the view, as Claude does while it waits for the student's OK in the
+// chat: the lesson stays as it is shown.
+const turnsDown = (h, shown) =>
+  (h.bridge.onrequestdisplaymode = async ({ mode }) => {
+    h.seen.modes.push(mode);
+    return { mode: shown };
+  });
+// The line that says so, as the student has it: its words, its top and bottom on the screen, and whether all of it is
+// in sight: in the frame's view, clear of the host's bars, and with nothing of the page over its words.
+async function line(h) {
+  const box = await onScreen(h, '#mode-note');
+  if (!box) return { seen: false };
+  const { text, open } = await h.frame.evaluate(() => {
+    const n = document.getElementById('mode-note');
+    const words = document.createRange();
+    words.selectNodeContents(n);
+    return { text: n.textContent, open: [...words.getClientRects()].every((r) => [r.left + 1, r.right - 1].every((x) => n.contains(document.elementFromPoint(x, (r.top + r.bottom) / 2)))) };
+  });
+  return { seen: open && wholly(h, box, h.insets?.top, h.screen.height - (h.insets?.bottom ?? 0)), text, top: box.top, bottom: box.bottom };
+}
+// Whether the line is gone: not drawn anywhere on the page, rather than out of sight.
+const gone = async (h) => (await onScreen(h, '#mode-note')) === null;
+// The line in sight just under the button that asked (or the row it is in), by the selector.
+async function saidUnder(h, selector, what) {
+  const said = await until(() => line(h), (l) => l.seen, `the line on the screen, ${what}`);
+  assert.equal(said.text, TURNED_DOWN, what);
+  const button = await onScreen(h, selector);
+  assert.ok(said.top >= button.bottom - 1 && said.top - button.bottom < 20, `the line is just under the button, ${what}: ${JSON.stringify({ said, button })}`);
+  return said;
+}
+
 test('a request to change the view that the host turns down says so by the button: to expand, and back to the chat', { timeout: 60000 }, async () => {
   const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false });
   try {
     await teach(h, 'quicksort');
-    let refuse = true;
-    let shown = 'inline';
-    h.bridge.onrequestdisplaymode = async ({ mode }) => {
-      h.seen.modes.push(mode);
-      if (refuse) return { mode: shown };
-      shown = mode;
-      h.setContext({ displayMode: mode });
-      return { mode };
-    };
-    const note = () => h.frame.evaluate(() => {
-      const n = document.getElementById('mode-note');
-      if (!n || n.hidden || !n.getClientRects().length) return null;
-      const r = n.getBoundingClientRect();
-      return { text: n.textContent, top: Math.round(r.top), bottom: Math.round(r.bottom) };
-    });
+    const grants = h.bridge.onrequestdisplaymode;
     // Turned down from the chat: a line by the button says so.
+    turnsDown(h, 'inline');
     await h.frame.locator('#full-top').click();
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
-    const refused = await until(note, Boolean, 'a note by the button');
-    assert.match(refused.text, /^The chat didn’t move the lesson\./);
-    const button = await h.frame.evaluate(() => document.getElementById('full-top').getBoundingClientRect().bottom);
-    assert.ok(refused.top >= button - 1 && refused.top - button < 60, `the note is just under the button: ${JSON.stringify({ refused, button })}`);
+    await saidUnder(h, '#full-top', 'from the opening card');
     if (SHOTS) await h.tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-refused.png') });
-    // Granted, the note goes; turned down on the way back, it shows again.
-    refuse = false;
+    // Granted, the line goes; turned down on the way back, it shows again.
+    h.bridge.onrequestdisplaymode = grants;
     await h.frame.locator('#full-top').click();
     await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
-    assert.equal(await note(), null, 'no note once the view moved');
-    refuse = true;
+    assert.ok(await gone(h), 'no line once the view moved');
+    turnsDown(h, 'fullscreen');
     await h.frame.locator('#full-top').click();
     await until(() => h.seen.modes, (m) => m.length === 3, 'the request to go back');
-    assert.match((await until(note, Boolean, 'a note by the button in full screen')).text, /^The chat didn’t move the lesson\./);
+    await saidUnder(h, '#full-top', 'from full screen');
     assert.equal(await h.frame.evaluate(() => document.documentElement.dataset.display), 'fullscreen');
+    // A new lesson in the frame starts without it.
+    await teach({ ...h, full: true }, 'balisong-y2k');
+    assert.ok(await gone(h), 'no line on a new lesson');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+// Inline, the chat scrolls the frame, so the button can be at the very foot of the screen with nothing under it in sight.
+for (const [chat, context] of [['grows the frame', {}], ['caps the frame', { containerDimensions: { maxHeight: 600 } }]]) {
+  test(`in a chat on a phone that ${chat}, a request turned down from a button at the foot of the screen brings its line onto the screen`, { timeout: 60000 }, async () => {
+    // Beside the title, which takes two lines here, and in the step bar.
+    for (const [button, row, step] of [['#full-top', '#title-block', 'step-goal'], ['#full-btn', '#full-btn', 'step-idea']]) {
+      const h = await inChat({ above: 740, below: 900, context });
+      try {
+        await teach(h, 'quicksort');
+        if (step !== 'step-goal') await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+        assert.equal(await at(h.frame), step);
+        turnsDown(h, 'inline');
+        const { bottom } = await onScreen(h, button);
+        await h.tab.evaluate((px) => (window.__chat().scrollTop += px), bottom - h.screen.height);
+        assert.equal((await onScreen(h, button)).bottom, h.screen.height, `${button} is at the foot of the screen`);
+        await pressHere(h, button);
+        await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+        await saidUnder(h, row, `from ${button}`);
+        assert.deepEqual(errors(h), []);
+      } finally {
+        await h.tab.close();
+      }
+    }
+  });
+}
+
+test('The whole lesson, turned down, says so under the choice: it stays while the step does, and goes with the next one', { timeout: 60000 }, async () => {
+  const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, context: { containerDimensions: { maxHeight: 600 } } });
+  try {
+    await teach(h, 'quicksort');
+    await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    turnsDown(h, 'inline');
+    await h.frame.locator('#settings-btn').click();
+    await h.frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+    // The choice goes back to one step at a time, and the line is still there once it has.
+    await until(() => h.frame.evaluate(() => document.querySelector('input[name="view"]:checked').value), (v) => v === 'steps', 'the choice undone');
+    await settled(h);
+    const said = await saidUnder(h, '#show-row .seg:has([value="whole"])', 'from the settings');
+    const next = await onScreen(h, '#settings fieldset:not(#show-row) .seg');
+    assert.ok(next.top >= said.bottom, `the line is above the next row of the settings: ${JSON.stringify({ said, next })}`);
+    if (SHOTS) await h.tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-refused-whole.png') });
+    await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    assert.equal(await at(h.frame), 'step-run');
+    assert.ok(await gone(h), 'the line goes with the step');
+    // In full screen the lesson shows whole without asking the host: a line about an earlier request goes with the choice.
+    h.setContext({ displayMode: 'fullscreen' });
+    await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+    turnsDown(h, 'fullscreen');
+    await h.frame.locator('#full-btn').click();
+    await until(() => h.seen.modes, (m) => m.length === 2, 'the request to go back');
+    await saidUnder(h, '#full-btn', 'from full screen');
+    await h.frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => h.frame.locator('.step[data-state="now"]').count(), (n) => n > 1, 'the whole lesson');
+    assert.ok(await gone(h), 'the line goes with a new choice');
+    assert.equal(h.seen.modes.length, 2, 'the host is not asked again');
+    // There it goes when the student goes to another step from the outline.
+    await h.frame.locator('#full-btn').click();
+    await saidUnder(h, '#full-btn', 'from the whole lesson');
+    await h.frame.locator('#chips .chip').nth(3).click();
+    assert.ok(await gone(h), 'the line goes with a step picked in the outline');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+// Under 600px the step bar sticks to the top of the view, and its button can be pressed from anywhere in a card.
+const STUCK = [
+  { where: 'in a 420px side panel', shot: 'fix-frame-refused-panel', shown: 'fullscreen', start: () => fullScreen({ screen: { width: 420, height: 800 }, touch: false }) },
+  { where: "in full screen on a phone, under Claude's header and message box", shot: 'fix-frame-refused-phone', shown: 'fullscreen', start: () => fullScreen({ insets: CLAUDE_BARS }) },
+  { where: 'in a chat on a phone that caps the view', shown: 'inline', start: () => inChat({ context: { containerDimensions: { maxHeight: 600 } } }) },
+];
+for (const { where, shot, shown, start } of STUCK) {
+  test(`${where}, a request turned down from the step bar with the card scrolled to its foot says so under the button, and the next card opens clear of the bar`, { timeout: 60000 }, async () => {
+    const h = await start();
+    try {
+      await teach(h, 'quicksort');
+      while ((await at(h.frame)) !== 'step-run') await tap(h, ['main']);
+      await h.frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await settled(h);
+      turnsDown(h, shown);
+      const parts = async () => ({ button: await onScreen(h, '#full-btn'), bar: await onScreen(h, '#bar'), acts: await onScreen(h, '.step[data-state="now"] .acts') });
+      const before = await parts();
+      await pressHere(h, '#full-btn');
+      await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+      await saidUnder(h, '#full-btn', where);
+      if (shot) await snap(h, shot);
+      // The button stays under the finger, and the card moves down as the bar grows: what was just under the bar still is.
+      const after = await parts();
+      assert.equal(after.button.top, before.button.top, 'the button has not moved');
+      assert.ok(Math.abs(after.acts.top - before.acts.top - (after.bar.bottom - before.bar.bottom)) <= 1, `the card moves as far as the bar grows: ${JSON.stringify({ before, after })}`);
+      // On to the next card: the line goes, and the card opens clear of the bar.
+      await pressHere(h, '#onward');
+      assert.equal(await at(h.frame), 'step-check');
+      assert.ok(await gone(h), 'the line goes with the step');
+      const [bar, head] = [await onScreen(h, '#bar'), await onScreen(h, '.step[data-state="now"] .cell-h')];
+      assert.ok(wholly(h, head, bar.bottom, h.screen.height - (h.insets?.bottom ?? 0)), `the next card's heading is clear of the bar: ${JSON.stringify({ bar, head })}`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  });
+}
+
+test('in full screen on a phone, a request turned down on the 3D steps leaves the step in play in sight under the model', { timeout: 60000 }, async () => {
+  const h = await fullScreen({ insets: CLAUDE_BARS });
+  try {
+    await teach(h, 'balisong-y2k');
+    while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+    await tap(h, ['main']); // step 2, right under the stuck model
+    const under = async (when) => {
+      const [model, step] = [await onScreen(h, '#step-how .steps-rig'), await onScreen(h, '#step-how .step-list button[aria-current="step"]')];
+      assert.ok(step.top >= model.bottom - 1, `the model covers none of the step in play, ${when}: ${JSON.stringify({ model, step })}`);
+    };
+    await under('before');
+    turnsDown(h, 'fullscreen');
+    await pressHere(h, '#full-btn');
+    await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+    await saidUnder(h, '#full-btn', 'on the 3D steps');
+    await under('with the line in the bar');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+test('a request the host turns down after the student has gone on to the next step says nothing there', { timeout: 60000 }, async () => {
+  const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, context: { containerDimensions: { maxHeight: 600 } } });
+  try {
+    await teach(h, 'quicksort');
+    while ((await at(h.frame)) !== 'step-run') await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    let answer;
+    h.bridge.onrequestdisplaymode = ({ mode }) => {
+      h.seen.modes.push(mode);
+      return new Promise((done) => (answer = () => done({ mode: 'inline' })));
+    };
+    await until(() => h.frame.locator('#room').isVisible(), Boolean, 'the line on the run');
+    await h.frame.locator('#room-btn').click();
+    await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+    await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    assert.equal(await at(h.frame), 'step-check');
+    await settled(h);
+    const top = await h.frame.evaluate(() => scrollY);
+    answer();
+    await settled(h);
+    assert.ok(await gone(h), 'no line on the next card');
+    assert.equal(await h.frame.evaluate(() => scrollY), top, 'the next card has not moved');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+test("in full screen on a phone, Back to the chat under a sent message, turned down, says so above Claude's message box, and the next message starts without it", { timeout: 60000 }, async () => {
+  const h = await fullScreen({ insets: CLAUDE_BARS });
+  try {
+    await teach(h, 'quicksort');
+    while ((await at(h.frame)) !== 'step-check') await tap(h, ['skip', 'main']);
+    // A right answer the student wasn't sure of, explained: the tutor can check the reason, from the foot of the card.
+    const card = h.frame.locator('.step[data-state="now"]');
+    await card.locator('.opt').first().click();
+    await card.locator('[data-sure="guess"]').click();
+    await card.locator('.explain').fill('The last number is the biggest, so nothing goes past it.');
+    await tap(h, ['main']);
+    await tap(h, ['text:Ask the tutor to check it']);
+    await until(() => h.frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
+    turnsDown(h, 'fullscreen');
+    await thumb(h, '#tutor-back');
+    await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+    await saidUnder(h, '#tutor-back', 'from under the message');
+    await snap(h, 'fix-frame-refused-asked');
+    // Sent again: what the box says is about this message.
+    await tap(h, ['text:Ask the tutor to check it']);
+    await until(() => h.seen.messages, (m) => m.length === 2, 'the second message');
+    await until(() => h.frame.locator('#tutor-back').isVisible(), Boolean, 'the way back again');
+    assert.ok(await gone(h), 'the line about the last request is gone');
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+test('a request turned down on a review card leaves the lesson working: Try again from the recap opens the card afresh, and a lesson that comes again opens', { timeout: 90000 }, async () => {
+  const h = await fullScreen({ insets: CLAUDE_BARS });
+  try {
+    await teach(h, 'quicksort');
+    while (!/-review$/.test(await at(h.frame))) await tap(h, ['skip', 'main', 'onward']);
+    const review = await at(h.frame);
+    await h.frame.locator('.step[data-state="now"] .ask').click();
+    await h.frame.locator('.step[data-state="now"] .ask-list button').first().click();
+    await until(() => h.frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
+    turnsDown(h, 'fullscreen');
+    await pressHere(h, '#tutor-back');
+    await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
+    await saidUnder(h, '#tutor-back', 'on the review card');
+    while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'main', 'onward']);
+    // Try again puts a fresh card in the old one's place.
+    await tap(h, ['text:Try again']);
+    assert.equal(await at(h.frame), review);
+    const [bar, head] = [await onScreen(h, '#bar'), await onScreen(h, '.step[data-state="now"] .cell-h')];
+    assert.ok(wholly(h, head, bar.bottom), `the fresh card opens with its heading on the screen: ${JSON.stringify({ bar, head })}`);
+    assert.deepEqual(errors(h), []);
+    await teach(h, 'balisong-y2k');
+    assert.equal(await at(h.frame), 'step-goal');
     assert.deepEqual(errors(h), []);
   } finally {
     await h.tab.close();
