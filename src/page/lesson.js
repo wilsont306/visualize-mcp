@@ -395,8 +395,10 @@ export function start({ font }) {
         }
         label.textContent = text;
         onGo = fn;
+        const held = document.activeElement === go;
         acts.classList.toggle('is-next', fn === NEXT);
         c.gate(offText);
+        if (held) c.refocus(); // in the whole lesson a Continue does not show
       },
       // The first check, as Guess / Think so / Sure; fn gets which.
       confident(fn, offText = '') {
@@ -427,20 +429,28 @@ export function start({ font }) {
         }
       },
       // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
-      // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
+      // on to the primary, so the keyboard keeps its place, or to the step's heading where the primary does not show (the
+      // whole lesson has no Continue). Focus the student put somewhere else stays there.
       refocus() {
         const a = document.activeElement;
         const kept = a && a !== document.body && !a.disabled && a.getAttribute('aria-disabled') !== 'true' && a.getClientRects().length > 0;
+        if (kept) return;
         const main = onSure ? sureBtns[1] : go;
-        if (!kept && main.getClientRects().length) main.focus({ preventScroll: true });
+        if (main.getClientRects().length) main.focus({ preventScroll: true });
+        else focusStep(step);
       },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
         else go.removeAttribute('aria-busy');
       },
       press: () => (onSure ? sureBtns[1] : go).click(),
+      // What stands beside the primary. A button that goes away as it is pressed (a hint opened, Not yet) leaves the
+      // keyboard on the primary; one put back in its row keeps it.
       secondary(...buttons) {
+        const held = sec.contains(document.activeElement) ? document.activeElement : null;
         sec.replaceChildren(...buttons.filter(Boolean));
+        if (held && sec.contains(held)) held.focus({ preventScroll: true });
+        else if (held) c.refocus();
       },
       // The output band: right, notyet, hint or plain; a heading, then at most a few short lines.
       tell(kindOf, head, ...rest) {
@@ -1385,9 +1395,10 @@ export function start({ font }) {
           progress();
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
-          if (state === 'skipped') return last ? c.next() : show(j + 1);
+          if (state === 'skipped' && !last) return show(j + 1);
           c.secondary(last ? more : null);
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
+          if (state === 'skipped') c.next();
         },
       });
       // Ask is about the question in play and the student's latest answer to it, in their words. The lesson's own

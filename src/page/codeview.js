@@ -143,6 +143,8 @@ function gutter(onPick) {
     on(k) {
       for (const b of node.children) b.classList.toggle('on', b.textContent === String(k));
     },
+    // The keyboard on line k's number, or on the last line's if the code no longer has line k.
+    focus: (k) => node.children[Math.min(k, node.children.length) - 1].focus(),
   };
 }
 
@@ -241,7 +243,10 @@ export function codeBlock(b, ctx) {
     const ask = btn('Ask about this line', 'quiet');
     ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, \`${clip(code, 200)}\`` : ''}?`, ask));
     const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
-    close.addEventListener('click', closeCard);
+    close.addEventListener('click', () => {
+      closeCard();
+      g.focus(k); // back to the line's number, which opened the card
+    });
     const said = note ? el('p', {}, rich(note)) : null;
     lineCard.replaceChildren(
       ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask)].filter(Boolean),
@@ -579,6 +584,7 @@ export function codeBlock(b, ctx) {
     down.hidden = true;
     watch(ctx.reload(ready));
     gate();
+    c.refocus(); // Try again goes with its message: the keyboard goes on to the main button
   });
   askClaude?.addEventListener('click', () => {
     const fence = (text, lang = '') => `\`\`\`${lang}\n${String(text).trimEnd()}\n\`\`\``;

@@ -286,6 +286,7 @@ export function algorithmBlock(b, ctx) {
     ask.hidden = true;
     k = Math.max(-1, k - 1);
     draw();
+    if (back.disabled) nextBtn.focus(); // at the start Back switches off: the keyboard goes on to Next move
     say(note.textContent);
   });
   nextBtn.addEventListener('click', () => {
