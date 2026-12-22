@@ -669,10 +669,12 @@ figure { margin: 0; }
   .steps-rig .rig-stage { height: 140px; }
   .steps-body > .rig-acts { margin-bottom: 12px; }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + 8px); }
-  /* Inline where the chat grows the frame to the page, nothing scrolls the frame and the model can't stick: it goes
-     with the step in play, above it in the list or above Try it (lesson.js, seat), with Play this step under it. */
+  /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
+     above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
+     and they come to rest under the step bar. */
   .steps-walk .steps-rig { padding: 6px 0 8px; }
-  .steps-walk .rig-acts { margin: 0 0 10px; }
+  .steps-walk .rig-acts { margin: 6px 0 10px; }
+  .steps-walk:has(.steps-rig) * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + 8px); }
 }
 @media (min-width: 600px) {
   .steps-body:has(> .steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; row-gap: 8px; align-items: start; }
@@ -1162,9 +1164,9 @@ progress { width: 100%; margin-top: 8px; }
 :where([data-style="native"][data-host-colors="on"]) .ghost { background: transparent; }
 :where([data-style="native"][data-host-colors="on"]) .table-scroll { background: var(--surface); }
 :where([data-style="native"][data-host-colors="on"]) .line-card { border: 1px solid var(--line); }
-/* On a phone the steps' 3D model stays in view over the list, so it keeps its fill: a panel of its own here. */
+/* On a phone the steps' 3D model goes with the step in play, between the steps' words: a panel of its own there. */
 @media (max-width: 599px) {
-  :where([data-style="native"][data-host-colors="on"]) :is(.steps-body, .steps-walk, .step-list > li) > .steps-rig { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+  :where([data-style="native"][data-host-colors="on"]) .steps-walk .steps-rig { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
 }
 :where([data-style="native"]) #bar, :where([data-style="native"]) .settings { border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
 :where([data-style="native"]) .btn-go { background: var(--go) !important; color: var(--go-ink) !important; border-radius: 8px !important; }
