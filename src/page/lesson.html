@@ -131,10 +131,6 @@ html, body { overflow-x: clip; }
  * width), the frame gets that height, the page no longer fits without the bar, and the bar stays, with nothing to
  * scroll. Where a host caps the frame, the page still scrolls by wheel, touch and keys. */
 :root[data-display="inline"] { scrollbar-width: none; }
-/* Where the frame has a height of its own (full screen, a side panel, a browser tab) and is wide enough for the
- * outline to open beside the cards, the page keeps the room of its scrollbar on every step: the column, and whether the
- * outline fits beside the card, do not change between a step shorter than the frame and a taller one. */
-@media (min-width: 880px) { :root:not([data-display="inline"]) { scrollbar-gutter: stable; } }
 body {
   margin: 0; color: var(--ink);
   background-color: var(--bg);
@@ -161,8 +157,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* The host's safe area (a phone's notch, or the chat's box over the page) pads the column: lesson.js sets --safe-*.
  * --aside is the room the outline of steps takes beside the cards, so they keep their width where the frame has it.
  * The column keeps its children's margins inside it (flow-root): under 600px the bar is its first box past the opening
- * card, and the bar's top margin would otherwise push the whole column down, past the foot of a frame it fills. */
-.nb { --px: 20px; display: flow-root; position: relative; max-width: calc(760px + var(--aside, 0px)); margin: 0 auto;
+ * card, and the bar's top margin would otherwise push the whole column down, past the foot of a frame it fills. It is
+ * centred in the frame's whole width (100vw), its scrollbar's too: centred in what a scrollbar leaves, it would move
+ * sideways between a step shorter than the frame and a taller one. */
+.nb { --px: 20px; --col: calc(760px + var(--aside, 0px)); display: flow-root; position: relative; max-width: var(--col); margin: 0 auto 0 max(0px, (100vw - var(--col)) / 2);
   padding: var(--safe-top, 0px) calc(16px + var(--safe-right, 0px)) calc(24px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px)); }
 /* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
  * frame would hold the frame at its tallest, so only fullscreen fills it. */
@@ -992,7 +990,7 @@ progress { width: 100%; margin-top: 8px; }
 
 /* ---- Wide: 880px and up (a browser tab): the same column, roomier ---------------------------------------------- */
 @media (min-width: 880px) {
-  .nb { --px: 28px; max-width: calc(820px + var(--aside, 0px)); padding: var(--safe-top, 0px) calc(32px + var(--safe-right, 0px)) calc(40px + var(--safe-bottom, 0px)) calc(32px + var(--safe-left, 0px)); }
+  .nb { --px: 28px; --col: calc(820px + var(--aside, 0px)); padding: var(--safe-top, 0px) calc(32px + var(--safe-right, 0px)) calc(40px + var(--safe-bottom, 0px)) calc(32px + var(--safe-left, 0px)); }
   .title-block .main { padding-top: 32px; }
   h1 { font-size: calc(30px * var(--k) * var(--kf)); }
   .title-row .nav-btn { margin: 1px 0 0; }

@@ -2371,13 +2371,16 @@ export function start({ font }) {
   // Whether the outline open as the student left it (auto: open where the frame is wide).
   const keptOpen = () => (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open');
   // Whether the open card keeps its least width with the outline open beside it: measured, as the page would lay it
-  // out. Where the frame has a height of its own, the page keeps its scrollbar's room at the widths where this can be
-  // true (CSS: scrollbar-gutter), so a short step and a tall one get the same answer.
+  // out, and as if the page's scrollbar took no room. Where the frame has a height of its own, a step taller than the
+  // frame brings one (15px where scrollbars take room) and a shorter step none, so a short step and a tall one get the
+  // same answer, and on a tall one the card gives the scrollbar its width. (A page zoomed in on a tablet can say its
+  // window is narrower than itself: no scrollbar then.)
   function fitsBeside() {
     const nb = $('nb');
     const was = nb.dataset.outline;
     nb.dataset.outline = 'side';
-    const fits = $('cards').getBoundingClientRect().width >= CARD_LEAST - 0.5;
+    const bar = Math.max(0, innerWidth - document.documentElement.clientWidth);
+    const fits = $('cards').getBoundingClientRect().width + bar >= CARD_LEAST - 0.5;
     if (was === undefined) delete nb.dataset.outline;
     else nb.dataset.outline = was;
     return fits;
