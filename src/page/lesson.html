@@ -280,10 +280,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .ol-cell .map-btn[aria-expanded="true"]:not(:hover) { background: transparent; }
 /* The strip. Its numbers are --chip-gap apart, and a tap anywhere between two goes to the nearer (::after, placed from
  * the number's list item, so from the outside of its ring); on a touch screen they are 44px apart. The room round
- * them is for the focus ring. In the chat it does not scroll: where its numbers do not all fit beside the card,
+ * them is for the focus ring, and for all of the first and the last number's tap area: past the list's edge, it would
+ * give the list a pixel to scroll. In the chat it does not scroll: where its numbers do not all fit beside the card,
  * lesson.js shows the ones round the step you are on, and at each end with more, a button that says how many more and
  * opens the outline (.more). */
-.nb[data-outline="strip"] .chips { --chip-gap: 4px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: 6px 0;
+.nb[data-outline="strip"] .chips { --chip-gap: 4px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none; margin: 0; padding: max(6px, var(--chip-gap) / 2) 0;
   overflow: hidden auto; scrollbar-width: none; }
 .chips > li { position: relative; display: flex; }
 .chip::after { content: ""; position: absolute; left: -9px; right: -9px; top: calc(var(--chip-gap) / -2); bottom: calc(var(--chip-gap) / -2); }
