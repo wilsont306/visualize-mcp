@@ -1043,3 +1043,63 @@ test('panel-5: a page of practice opens on “1 step”, with one way in', { tim
     await tab.close();
   }
 });
+
+test('panel-5: “I can already: test me” is offered where it goes a way of its own: in a lesson that opens with a question it goes from check to check, and one that opens with a run opens on its practice; where every step is a question, the main button goes the same way', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    // A lesson of these blocks of the example, open on its goal.
+    const show = async (ids) => {
+      const lesson = quick();
+      lesson.topic = ids.join(', ');
+      lesson.blocks = ids.map((id) => lesson.blocks.find((b) => b.id === id));
+      await bridge.sendToolResult(withLesson(lesson));
+      await until(() => frame.locator('#title').textContent(), (t) => t === lesson.topic, 'the lesson');
+      assert.equal(await at(frame), 'step-goal');
+    };
+    const testMe = () => now(frame).getByRole('button', { name: 'I can already: test me' });
+    const main = () => now(frame).getByRole('button', { name: 'Show me step 1' });
+    const practising = () => now(frame).locator('.algo-practice').isVisible();
+    // The steps a way in goes through, to the first that comes back in the review: Skip on each question of a step
+    // that has one open, else the main button.
+    const walk = async (way) => {
+      await way().click();
+      const path = [];
+      for (let id = await at(frame); !/-review$|^step-recap$/.test(id); id = await at(frame)) {
+        path.push(id.replace('step-', '') + ((await practising()) ? ' (its practice)' : ''));
+        while ((await at(frame)) === id) {
+          const skip = now(frame).getByRole('button', { name: 'Skip', exact: true });
+          await ((await skip.count()) ? skip.click() : press(frame));
+        }
+      }
+      return path;
+    };
+
+    // Opens with a question: test me skips the two steps that teach.
+    const question = ['check', 'idea', 'vs', 'practice'];
+    await show(question);
+    assert.equal(await testMe().count(), 1, 'a way past the steps that teach');
+    assert.deepEqual(await walk(testMe), ['check', 'practice']);
+    await show(question);
+    assert.deepEqual(await walk(main), question);
+
+    // Opens with a run: test me opens it on its practice, and goes on from check to check.
+    const run = ['run', 'idea', 'check', 'practice'];
+    await show(run);
+    assert.equal(await testMe().count(), 1);
+    assert.deepEqual(await walk(testMe), ['run (its practice)', 'check', 'practice']);
+    await show(run);
+    assert.deepEqual(await walk(main), run);
+    // The run alone: straight to its practice, or the run first.
+    await show(['run']);
+    assert.equal(await testMe().count(), 1);
+    assert.deepEqual(await walk(testMe), ['run (its practice)']);
+
+    // Only questions: both ways would go through them all, so there is one.
+    await show(['check', 'practice']);
+    assert.equal(await testMe().count(), 0, 'one way in');
+    assert.deepEqual(await walk(main), ['check', 'practice']);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});

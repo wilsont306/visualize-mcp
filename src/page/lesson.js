@@ -1580,9 +1580,11 @@ export function start({ font }) {
       c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, n === 1 ? 'See the step' : `See the ${n} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
       c.setOutcome(goal);
       c.asks = () => ({ about: `Its goal: “${goal}”` });
-      // Straight to the first check, unless step 1 is one: then Show me step 1 goes there already (a page of practice).
+      // Straight to the checks, past the steps that teach; a run opens on its practice. Where every step is a check and
+      // none is a run (a set of practice problems), the main button goes the same way, so there is no second one.
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
-      const test = firstTest > 1 ? btn('I can already: test me', 'quiet') : null;
+      const sameWay = lesson.blocks.every((b) => TESTS.has(b.type) && b.type !== 'algorithm');
+      const test = firstTest > 0 && !sameWay ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
         testPath = true;
         go(firstTest);
