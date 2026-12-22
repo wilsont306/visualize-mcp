@@ -49,9 +49,12 @@ window.__send = (m) => f.contentWindow.postMessage(m, '*');
 let client, tmp, browser, resource, csp;
 export const results = {};
 
-// Starts the server and the browser for one test file, and teaches the example lessons once.
+// Starts the server and the browser for one test file, and teaches the example lessons once. When no test in the file
+// matches --test-name-pattern, node:test runs the after hook without waiting for the before hook: so after waits for
+// what before started, then closes it.
 export function useHost() {
-  before(async () => {
+  let started;
+  before(() => (started = (async () => {
     tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
     client = new Client({ name: 'learn-host-test', version: '0.0.0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
@@ -71,12 +74,13 @@ export function useHost() {
     // Scrollbars show and take room, as on Windows (Playwright hides them unless told not to): a frame shorter than
     // its page loses 15px of width to one.
     browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ignoreDefaultArgs: ['--hide-scrollbars'] });
-  });
+  })()));
 
   after(async () => {
+    await started?.catch(() => {}); // a failure to start is the before hook's to report
     await browser?.close();
     await client?.close();
-    await rm(tmp, { recursive: true, force: true });
+    if (tmp) await rm(tmp, { recursive: true, force: true });
   });
 }
 export { client, browser, resource };
@@ -192,12 +196,45 @@ export async function shoot(tab, frame, name) {
   await tab.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true, clip: { ...box, height: Math.min(box.height, Math.ceil(bottom) + 24) } });
 }
 export const at = (frame) => now(frame).getAttribute('id');
+// In the page: waits until it has stopped moving. What the page does in answer to a change (a resize, a new style, a
+// part that grows) is done by the end of the next frame it draws, where its resize handlers and observers run. So this
+// waits for a frame to be drawn, and goes on while each one moves something: the frame's size, the scroll, the page's
+// height, the outline's mode, or the place of the column, the outline, its lists (and how far they are scrolled) or the
+// open card.
+export async function stopped() {
+  const where = (e) => {
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height, e.scrollTop];
+  };
+  const layout = () =>
+    JSON.stringify([
+      innerWidth,
+      innerHeight,
+      scrollX,
+      scrollY,
+      document.documentElement.scrollHeight,
+      document.getElementById('nb')?.dataset.outline ?? null,
+      ...['nb', 'cols', 'ol-box', 'chips', 'step-map', 'cards'].map((id) => where(document.getElementById(id))),
+      where(document.querySelector('.step[data-state="now"]')),
+    ]);
+  const drawn = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  const end = performance.now() + 5000;
+  for (let last = layout(); performance.now() < end; ) {
+    await drawn();
+    const now = layout();
+    if (now === last) return;
+    last = now;
+  }
+  throw new Error('the page was still moving after 5 seconds');
+}
+export const steady = (frame) => frame.evaluate(stopped);
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself
-// out for it: its resize event comes with the next frame it draws.
+// out for it: the frame is that wide inside, and the page has stopped moving.
 export async function setWidth(tab, frame, px) {
   await tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
   await until(() => frame.evaluate(() => innerWidth), (w) => w === px, `the frame to be ${px}px wide`);
-  await frame.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+  await steady(frame);
 }
 // To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing.
 // A phone's bar has arrows for it. At 600px and wider the steps are down the side instead: the number beside the one

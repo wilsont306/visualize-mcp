@@ -32,7 +32,9 @@ function answer(bridge, seen, fn) {
   };
 }
 
-const note = (frame) => frame.locator('#tutor-note').textContent();
+// What the note about the last message says, once it shows (null until then): the only sign on the page of what
+// happened to the message.
+const note = async (frame) => ((await frame.locator('#tutor-note').isVisible()) ? frame.locator('#tutor-note').textContent() : null);
 const copyShown = (frame) => frame.evaluate(() => !document.getElementById('copy').hidden && !document.getElementById('tutor').hidden);
 
 // Ask, pressed twice in the open card: the first press opens its list of questions, the second sends the first of
