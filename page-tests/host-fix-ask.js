@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -87,6 +87,21 @@ async function servePython(tab) {
       await route.fulfill({ status: 404, headers });
     }
   });
+}
+
+// A picture of the page (shoot) once the chat has sized the frame to all the page shows, as host-ask.js waits for it:
+// one taken sooner is cut short. What the page shows ends at the bottom of its last part, plus the column's padding.
+async function picture(tab, frame, seen, name) {
+  if (!SHOTS) return;
+  const content = () =>
+    frame.evaluate(() => {
+      const nb = document.getElementById('nb');
+      const bottom = Math.max(...[...nb.children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom));
+      return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
+    });
+  await until(async () => ({ asked: seen.sizes.at(-1), shows: await content() }), ({ asked, shows }) => Math.abs(asked - shows) <= 4, 'the page to ask for its height');
+  await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === seen.sizes.at(-1), 'the frame to follow');
+  await shoot(tab, frame, name);
 }
 
 // The open card's list of questions, its questions as the student reads them, and Ask.
@@ -547,7 +562,7 @@ test('content-1, chat-4: right but not sure, while the card asks why, Ask offers
     const shown = await ask(frame);
     assert.deepEqual(shown, [WHY_HINT, NEEDED], 'a hint toward the reason, not the reason');
     assert.ok(!shown.includes('Why is that the right answer?'));
-    await shoot(tab, frame, 'fix-ask');
+    await picture(tab, frame, seen, 'fix-ask');
     assert.equal(
       await tap(frame, seen, WHY_HINT),
       `${from(quiz + 1, blocks.length, check, topic)} The question: “${q.q}” I guessed “${q.options[q.answer]}” and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
@@ -593,7 +608,7 @@ test('content-2: before a predict step’s guess, Ask about a line asks not to b
     assert.match(text, /Its note opens after your guess\./);
     assert.doesNotMatch(text, /Not like Python/);
     assert.ok(!text.includes('undefined'), text);
-    await shoot(tab, frame, 'fix-ask-predict');
+    await picture(tab, frame, seen, 'fix-ask-predict');
     assert.equal(await sent(frame, seen, card.getByRole('button', { name: 'Ask about this line' })), `${from(k + 1, blocks.length, predict, topic)} Can you explain line 3 of the JavaScript code, \`${js.code.split('\n')[2]}\`? ${guessing}`);
     // A line with no note of its own says nothing about one.
     await line(1).click();
@@ -660,7 +675,7 @@ test('content-3: code changed while it was checked or run: Claude hears of the c
     await button('Run').click();
     await until(() => now(frame).locator('.code-out').textContent(), (t) => t === '5\n', 'what the student’s own code prints');
     assert.deepEqual(await ask(frame), ['Is my code right?', total.ask[0], 'Why does it print that?', 'Can you explain it line by line?']);
-    await shoot(tab, frame, 'fix-ask-changed');
+    await picture(tab, frame, seen, 'fix-ask-changed');
     assert.equal(
       await tap(frame, seen, 'Is my code right?'),
       `${from(blocks.indexOf(total) + 1, blocks.length, total, topic)} The code exercise: “${total.prompt}” I’ve seen the worked solution. Then I changed my code. Here is my code now:\n\`\`\`python\n${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5\n\`\`\`\nIs my code right?`,
@@ -1039,7 +1054,7 @@ test('content-17: a summary or a question in a right-to-left script reads from t
     assert.equal(w.dir, 'rtl', JSON.stringify(w));
     const button = await q.evaluate((b) => [b.getBoundingClientRect(), b.querySelector('span').getBoundingClientRect()].map((r) => [Math.round(r.left), Math.round(r.right)]));
     assert.ok(button[0][1] - button[1][1] <= 14, `the question starts at the button’s right: ${JSON.stringify(button)}`);
-    await shoot(tab, frame, 'fix-ask-rtl');
+    await picture(tab, frame, seen, 'fix-ask-rtl');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -1065,7 +1080,7 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
       const { blocks } = result.structuredContent.lesson;
       assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: the open outline shows every summary`);
       assert.deepEqual(rows.slice(1, -1).filter((r) => r.lines !== 1), [], `${name}: each on one line`);
-      if (name === 'quicksort') await shoot(tab, frame, 'fix-ask-outline');
+      if (name === 'quicksort') await picture(tab, frame, seen, 'fix-ask-outline');
       assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
     } finally {
       await tab.close();
