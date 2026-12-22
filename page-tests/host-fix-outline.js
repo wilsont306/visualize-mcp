@@ -180,6 +180,16 @@ async function wheelToTop(tab, frame) {
   const y = () => frame.evaluate(() => scrollY);
   while ((await y()) > 0) await wheel(tab, -400, y);
 }
+// Time goes on this much for the page, all at once: how long the student stays on a card is read off its clock.
+const goBy = (frame, ms) =>
+  frame.evaluate((by) => {
+    if (window.ahead === undefined) {
+      window.ahead = 0;
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + window.ahead;
+    }
+    window.ahead += by;
+  }, ms);
 // Two frames drawn: what a press or a new size brings has shown.
 const drawnTwice = (frame) => frame.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
 
@@ -941,14 +951,16 @@ test('in the whole lesson, "you are here" follows the card being read, and steps
   }
 });
 
-test('the whole lesson opens at the card the student is on, and each way back opens the step they were on, or have picked, answered or read to since', { timeout: 240000 }, async () => {
+test('the whole lesson opens at the card the student is on, and each way back opens the step they were on, or have picked, answered or read since', { timeout: 240000 }, async () => {
   // Where the student is in the chat; what they do in the whole lesson; the way back: the page's own button, its settings,
   // or the host's, which says the mode before it sizes the frame or after (sized: the size comes first, both ways); and
   // the step that opens then.
   const ways = [
     { on: 'check', back: 'button', opens: 'check' },
     { on: 'run', does: 'picks', back: 'settings', opens: 'vs' },
+    { on: 'run', does: 'picks', back: 'button', opens: 'goal' },
     { on: 'run', does: 'reads', back: 'button', opens: 'vs' },
+    { on: 'run', does: 'looks', back: 'button', opens: 'run' },
     { on: 'run', does: 'answers', back: 'settings', opens: 'check' },
     { on: 'idea', does: 'reads', back: 'host', opens: 'run' },
     { on: 'check', does: 'picks', back: 'host', sized: true, opens: 'practice' },
@@ -1005,15 +1017,26 @@ test('the whole lesson opens at the card the student is on, and each way back op
       }
 
       if (does === 'picks') await tap(tab, frame.locator('#map-list .map-row').nth(ids.indexOf(opens)), false);
-      if (does === 'reads') await wheelToCard(tab, frame, opens);
+      // To read a card takes a while. A look goes down over the cards to the lesson's end, however long it rests there.
+      if (does === 'reads') {
+        await wheelToCard(tab, frame, opens);
+        await until(() => hereIn(frame), (k) => k === ids.indexOf(opens), `${what}: "you are here" on ${opens}`);
+        await goBy(frame, 6000);
+      }
+      if (does === 'looks') {
+        const y = () => frame.evaluate(() => scrollY);
+        while (!(await frame.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1))) await wheel(tab, 400, y);
+        await until(() => hereIn(frame), (k) => k === 6, `${what}: "you are here" on the recap`);
+        await goBy(frame, 6000);
+      }
       // Into the middle of the run, which is taller than the chat lets a view be.
-      if (opens === 'run') await wheel(tab, 300, () => topOf(frame, opens));
+      if (does === 'reads' && opens === 'run') await wheel(tab, 300, () => topOf(frame, opens));
       if (does === 'answers') {
         await wheelToCard(tab, frame, 'check');
         await tap(tab, frame.locator('#step-check .opt').nth(2), false);
         await tap(tab, frame.locator('#step-check .btn-sure').nth(1), false);
       }
-      await until(() => hereIn(frame), (k) => k === ids.indexOf(opens), `${what}: "you are here" on ${opens}`);
+      if (does !== 'looks') await until(() => hereIn(frame), (k) => k === ids.indexOf(opens), `${what}: "you are here" on ${opens}`);
 
       if (back === 'host') {
         // The host may first make the frame as tall as it last heard the page to be: then nothing is left to scroll, and
@@ -1039,7 +1062,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
       assert.equal(await at(frame), `step-${opens}`, `${what}: back on ${opens}`);
       if (back !== 'settings') await until(() => frame.evaluate(() => [innerWidth, innerHeight]), ([w, h]) => w === 760 && h <= 500, `${what}: back in the chat`);
       const heading = await frame.evaluate(() => {
-        const r = document.querySelector('.step[data-state="now"] h2').getBoundingClientRect();
+        const r = document.querySelector('.step[data-state="now"] :is(h2, .goal-text)').getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, view: innerHeight };
       });
       assert.ok(heading.top >= 0 && heading.bottom <= heading.view, `${what}: its heading is in view: ${JSON.stringify(heading)}`);
@@ -1130,11 +1153,11 @@ test('in the whole lesson, going up the page marks only the cards the student st
     await windowed(host, { width: 1280, height: 800 });
     await teachWhole(bridge);
     await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
-    // Step 5 by its row, then up to step 4, to read it: more than two seconds. Then on up to the page's top.
+    // Step 5 by its row, then up to step 4, to read it. Then on up to the page's top.
     await tap(tab, frame.locator('#map-list .map-row').nth(5), false);
     await wheelToCard(tab, frame, 'vs');
     await until(() => hereIn(frame), (k) => k === 4, '"you are here" on step 4');
-    await frame.evaluate(() => new Promise((read) => setTimeout(read, 2100)));
+    await goBy(frame, 6000);
     await wheelToTop(tab, frame);
     await until(() => hereIn(frame), (k) => k === 0, 'the goal');
     assert.deepEqual(await marksOf(frame), ['here', 'todo', 'todo', 'todo', 'ok', 'todo', 'todo'], 'step 4 is done; step 1, gone past on the way to the top, is not');

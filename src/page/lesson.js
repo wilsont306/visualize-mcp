@@ -2511,22 +2511,23 @@ export function start({ font }) {
 
   // ---- The whole lesson: where the student is -----------------------------------------------------------------------
   // With every card open, "you are here" is the card the student picked (its row or its number), or pressed or typed in,
-  // and as they scroll, the one they are reading. A card is seen once they read down past it, or stay on it for two
-  // seconds; one not seen yet is not marked done (lineOf). What takes the page past a card without them reading it does
-  // not count: the page bringing a card up, the way back up the page, a key that goes to its other end at once, a chat
-  // that scrolls by itself.
-  let since = Infinity; // when the student came to the card they are on, by themselves (performance.now)
-  // The step to go back to from the page's top, where the goal and the ways back are (setView): the last one they picked,
-  // worked in or read. The goal only if they picked it, for they are on it whenever the page is at its top.
+  // and as they scroll, the one they are reading. A card is seen once they scroll down past it, or stay on it to read it
+  // (READS); one not seen yet is not marked done (lineOf). What takes the page past a card without them does not count:
+  // the page bringing a card up, the way back up the page, a key that goes to its other end at once, a chat that scrolls
+  // by itself.
+  const READS = 5000; // a card they stay on for 5 seconds is one they read
+  let since = Infinity; // when they came to the card they are on, by themselves (performance.now)
+  // The step to go back to from the page's top, where the ways back are (setView): the last one they picked, worked in or
+  // read, and not one they only looked at on the way. The goal and the recap, where a look at the whole lesson starts and
+  // ends, are not read by staying on them, and a press in the goal's card, up there too, is not work on a step.
   let returnTo = null;
-  function used(s) {
-    s.seen = true;
-    if (s.kind !== 'intro') returnTo = s;
-  }
   // The student is on step k now. theirs: they went there, and not the chat, scrolling by itself.
   function moveTo(k, theirs = true) {
-    const t = performance.now();
-    if (t - since > 2000) used(steps[at]);
+    const [t, left] = [performance.now(), steps[at]];
+    if (t - since > READS) {
+      left.seen = true;
+      if (left.kind !== 'intro' && left.kind !== 'recap') returnTo = left;
+    }
     [at, since] = [k, theirs ? t : Infinity];
   }
   const tellStep = () => tell({ type: 'step', step: stepName(), block: steps[at].block?.id ?? null });
@@ -2534,7 +2535,8 @@ export function start({ font }) {
   function workOn(k) {
     const known = k === at && steps[k].seen;
     if (k !== at) moveTo(k);
-    used(steps[k]);
+    steps[k].seen = true;
+    if (steps[k].kind !== 'intro') returnTo = steps[k];
     if (known) return;
     progress();
     tellStep();
@@ -2602,7 +2604,6 @@ export function start({ font }) {
     if (next === at && passed.every((s) => s.seen)) return;
     if (next !== at) moveTo(next, theirs);
     for (const s of passed) s.seen = true;
-    if (passed.length && at > steps.indexOf(returnTo)) returnTo = steps[at];
     progress();
     if (theirs) tellStep();
   }
