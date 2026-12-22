@@ -310,10 +310,9 @@ export function start({ font }) {
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
   // page is now shown that way. A request the host turns down, or that fails, leaves the mode as it was, and a line by
   // the button that asked (from) says so, unless the student has gone on to another step since: the page can't tell
-  // why, so the line doesn't guess.
+  // why, so the line doesn't guess. Asked again and turned down again, the line stays where it is, and so does the card.
   const askMode = async (mode, from = null) => {
     if (!host) return false;
-    modeNote(null);
     const step = steps[at];
     const r = await host.requestDisplayMode({ mode }).catch(() => null);
     takeDisplay({ displayMode: r?.mode ?? display });
@@ -813,15 +812,8 @@ export function start({ font }) {
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
     if (model) addEventListener('resize', reseat);
-    // Where the model sticks on a phone, and what scrolls into view under it: the step bar's height and the model's.
-    if (model) {
-      const sizes = new ResizeObserver(() => {
-        body.style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
-        body.style.setProperty('--rig-h', `${figure.offsetHeight}px`);
-      });
-      sizes.observe($('bar'));
-      sizes.observe(figure);
-    }
+    // What scrolls into view under the model, where it sticks on a phone, stops at its height.
+    if (model) new ResizeObserver(() => body.style.setProperty('--rig-h', `${figure.offsetHeight}px`)).observe(figure);
     // Ask is about the step in play, or Try it while that is open, with the last count once there is one.
     c.asks = () => {
       const { count: times, target } = b.tries ?? {};
@@ -2494,9 +2486,10 @@ export function start({ font }) {
     r.addEventListener('change', async () => {
       const was = settings.view;
       settings.view = r.value;
-      modeNote(null); // a line there is about an earlier request
-      // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone.
-      if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen', r))) settings.view = was;
+      // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone. A choice the page
+      // makes itself puts away a line about an earlier request.
+      if (r.value !== 'whole' || wholeFits()) modeNote(null);
+      else if (!(await askMode('fullscreen', r))) settings.view = was;
       keepSettings();
       setView(!showsWhole());
     });
@@ -2714,11 +2707,15 @@ export function start({ font }) {
     const cap = inlineInChat() && host ? host.getHostContext()?.containerDimensions?.maxHeight : 0;
     return (cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight) - insets.bottom;
   }
-  // What covers the top of the view: the host's top inset, and on a phone the step bar, which sticks under it.
+  // What covers the top of the view: the host's top inset, and on a phone the step bar, which sticks under it. What
+  // comes into view stops clear of it (CSS: --bar-h, the bar's height: it changes with the text's size, the style and
+  // the line about a request turned down).
   const barSticks = () => !$('bar').hidden && getComputedStyle($('bar')).position === 'sticky';
   function topClear() {
     return barSticks() ? parseFloat(getComputedStyle($('bar')).top) + $('bar').offsetHeight : insets.top;
   }
+  const measureBar = () => $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
+  new ResizeObserver(measureBar).observe($('bar'));
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just
   // under it. A part not shown (a row of actions with nothing in it) is left out.
@@ -2742,30 +2739,33 @@ export function start({ font }) {
 
   // A step that opens comes into view with its heading at the top, clear of what covers the top of the view (CSS:
   // .step's scroll margin): in the frame's own view (full screen, or a frame the chat caps), and on the screen. Inline
-  // the chat scrolls the frame, which the frame's own view can't see, so an IntersectionObserver from inside the frame
-  // looks at the screen, and scrollIntoView reaches the chat. A press, a scroll or another step since calls it off.
+  // the chat scrolls the frame, which the frame's own view can't see, so the page asks what of it is on the screen, and
+  // scrollIntoView reaches the chat. A press, a scroll or another step since calls it off.
   function land(step) {
     landing = null;
-    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
+    measureBar(); // the first step brings the bar
     // The line that says the step needs more room is at the step's top: it comes into view with it.
     const lead = () => ($('room').getClientRects().length ? $('room') : step.row);
     const y = lead().getBoundingClientRect().top;
     if (y < topClear() || y > viewHeight() - 120) return lead().scrollIntoView({ block: 'start' });
     if (!inlineInChat()) return;
     const mine = (landing = {});
-    whollySeen(step.cell.querySelector('.cell-h')).then((seen) => {
-      if (!seen && landing === mine && steps[at] === step) lead().scrollIntoView({ block: 'start' });
+    onScreen().then(({ top, bottom }) => {
+      if (landing !== mine || steps[at] !== step) return;
+      // The card slides in as it opens. Its row is where it comes to rest, and its header is that far down it.
+      const header = step.cell.querySelector('.cell-h').getBoundingClientRect().bottom - step.cell.getBoundingClientRect().top;
+      if (lead().getBoundingClientRect().top < top - 1 || step.row.getBoundingClientRect().top + header > bottom + 1) lead().scrollIntoView({ block: 'start' });
     });
   }
-  // Whether all of a part of the page is on the screen: an IntersectionObserver with no root sees past the frame's own
-  // view, through every box the chat scrolls the frame in, to the screen.
-  const whollySeen = (part) =>
+  // What of the frame's own view is on the screen, by its top and its bottom there: an IntersectionObserver with no root
+  // sees past that view, through every box the chat scrolls the frame in, to the screen.
+  const onScreen = () =>
     new Promise((done) => {
-      const watch = new IntersectionObserver(([seen]) => {
+      const watch = new IntersectionObserver(([page]) => {
         watch.disconnect();
-        done(seen.intersectionRatio > 0.99);
-      }, { threshold: 1 });
-      watch.observe(part);
+        done(page.intersectionRect);
+      });
+      watch.observe(document.documentElement);
     });
 
   // The field the student is typing in, in the open card. When the view moves to full screen or back while they are on
