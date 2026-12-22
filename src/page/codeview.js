@@ -218,6 +218,7 @@ export function codeBlock(b, ctx) {
   const keys = el('p', { className: 'code-keys', id: `${b.id}-keys` }, 'Esc, then Tab, leaves the code. Ctrl+Enter runs it.');
   const ed = editor(b.code, { readOnly: predicting, onRun: () => (predicting && !revealed ? c.press() : run()), label: 'Python code', keys: keys.id });
   ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines${predicting ? ', read only until you have guessed' : ''}`);
+  const start = ed.value; // the lesson's code as the box holds it (its line ends all one kind), to tell when it was changed
 
   // Tap a line number: its note, and Ask about this line. On a predict block, before the guess, a note waits for it
   // (the Python's, and another language's on how it differs, which can tell what the Python prints), and Ask about
@@ -528,7 +529,7 @@ export function codeBlock(b, ctx) {
     wrap.classList.add('edit');
     ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines`);
     predicted = { right, said: typed.trim(), truth: printed.trim() };
-    settled = { code: b.code };
+    settled = { code: start };
     once(right, predicted);
     c.setOutcome(right ? `you said \`${short(typed)}\` · matched` : `you said \`${short(typed)}\` · Python said \`${short(printed)}\``, right ? 'ok' : 'miss');
     ctx.tell({ block: b.id, type: 'code', task: 'predict', predicted: typed, printed: res.out, right });
@@ -639,9 +640,9 @@ export function codeBlock(b, ctx) {
     const here = (whose) => `Here is ${whose}:${fenced(now, 2400, 'python')}`;
     const itPrinted = (text) => `It printed:${fenced(text, 600)}`;
     const wasRun = ran?.code === now; // the last run was of the code as it is now
-    const did = now === b.code ? 'reset' : 'changed';
+    const did = now === start ? 'reset' : 'changed';
     const lastRun = wasRun ? itPrinted(ran.text) : ran || settled ? `I haven’t run it since I ${did} it.` : '';
-    if (b.task === 'run') return { about: sentences(what, here(now === b.code ? 'the code' : 'my code'), lastRun), list: CODE_ASKS.play };
+    if (b.task === 'run') return { about: sentences(what, here(now === start ? 'the code' : 'my code'), lastRun), list: CODE_ASKS.play };
     if (broken) return { about: sentences(what, here('my code'), lastRun, 'The lesson’s own solution does not run.'), list: CODE_ASKS.broken };
     if (!over) {
       if (predicting) return { about: sentences(what, here('the code'), 'I haven’t run it yet.'), list: CODE_ASKS.guess, sealed: true };

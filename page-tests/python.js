@@ -549,15 +549,20 @@ test('the worked solution seen, then the code written again as the card says to:
   }
 });
 
+// The page of the example lesson as a test changed it.
+function pageOf(lesson) {
+  const { topic, kind, sources } = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
+  return buildLesson({ brief: { topic, kind, sources, references: [], safety: [] }, lesson });
+}
+
 test('an exercise whose own solution does not run: Ask says so in a sentence of its own, with the code as it is now', { timeout: 120000 }, async () => {
-  const ex = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8'));
-  const { topic, kind, sources } = ex.research;
-  const b = ex.lesson.blocks.find((x) => x.id === 'squares');
+  const lesson = example();
+  const b = lesson.blocks.find((x) => x.id === 'squares');
   b.solution = 'print(squares)';
-  const tab = await alone(await buildLesson({ brief: { topic, kind, sources, references: [], safety: [] }, lesson: ex.lesson }));
+  const tab = await alone(await pageOf(lesson));
   try {
     await jump(b.id, tab);
-    const what = exercise(ex.lesson, b);
+    const what = exercise(lesson, b);
     await now(tab).locator('.code-edit').fill('print(1)');
     await primary(tab).click();
     await now(tab).locator('.band').waitFor({ timeout: 90000 });
@@ -567,6 +572,25 @@ test('an exercise whose own solution does not run: Ask says so in a sentence of 
     await now(tab).locator('.code-edit').fill('print(2)');
     got = await asked(tab);
     assert.equal(got.message, `${what} ${source('my code', 'print(2)')}I haven’t run it since I changed it. The lesson’s own solution does not run. Can you fix this exercise?`);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('code the lesson wrote with Windows line ends, not touched by the student: Ask does not say they changed it', { timeout: 120000 }, async () => {
+  const lesson = example();
+  const b = lesson.blocks.find((x) => x.id === 'predict-list');
+  const code = b.code;
+  b.code = code.replace(/\n/g, '\r\n');
+  const tab = await alone(await pageOf(lesson));
+  try {
+    await jump(b.id, tab);
+    await now(tab).locator('.code-guess').fill('4 pear');
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+    const got = await asked(tab);
+    assert.equal(got.message, `${exercise(lesson, b)} ${source('the code', code)}I predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   } finally {
     await tab.close();
   }
