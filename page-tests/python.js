@@ -487,8 +487,12 @@ test('a change-it exercise solved, then its code changed: Ask says it was right 
     // The code that was marked, typed again: it was right, and it printed what it did when it was checked.
     await code.fill(right);
     got = await asked(tab);
-    assert.equal(got.message, `${what} ${source('my code', right)}${printed('1\n4\n9\n16\n25')}It was right. Can you explain why this works?`);
+    const marked = `${what} ${source('my code', right)}${printed('1\n4\n9\n16\n25')}It was right. Can you explain why this works?`;
+    assert.equal(got.message, marked);
     assert.deepEqual(got.questions, ['Can you explain why this works?', own, 'Is there a better way to write it?', 'Can you ask me another one like this?']);
+    // An emptied box: the code that was right is still what there is to ask about.
+    await code.fill('\n');
+    assert.equal((await asked(tab)).message, marked);
     // Reset: the lesson's starting code is back, and the message says how it came there.
     await now(tab).getByRole('button', { name: 'Reset code' }).click();
     got = await asked(tab);
@@ -519,7 +523,20 @@ test('the worked solution seen, then the code written again as the card says to:
     const own = total.ask[0];
     // As it was when the solution was shown.
     let got = await asked(tab);
-    assert.equal(got.message, `${what} ${source('my code', 'print(2)')}${printed('2')}I’ve seen the worked solution. Can you walk me through it?`);
+    const seen = `${what} ${source('my code', 'print(2)')}${printed('2')}I’ve seen the worked solution. Can you walk me through it?`;
+    const explained = ['Can you walk me through it?', own, 'Can you explain the idea behind this?', 'Can you ask me another one like this?'];
+    assert.equal(got.message, seen);
+    assert.deepEqual(got.questions, explained);
+    // The box cleared, to write it without looking: there is nothing of theirs to check yet, so Ask is still about the
+    // solution. Emptied, and with the lesson's code put back.
+    await now(tab).locator('.code-edit').fill('');
+    got = await asked(tab);
+    assert.equal(got.message, seen);
+    assert.deepEqual(got.questions, explained);
+    await now(tab).getByRole('button', { name: 'Reset code' }).click();
+    got = await asked(tab);
+    assert.equal(got.message, `${what} ${source('my code', total.code)}I haven’t run it since I reset it. I’ve seen the worked solution. Can you walk me through it?`);
+    assert.deepEqual(got.questions, explained);
     // Written again, with a slip in it, and not run yet.
     const mine = 'prices = [3, 8, 5]\ntotal = 0\nfor p in prices:\n    total = p\nprint(total)';
     await now(tab).locator('.code-edit').fill(mine);
@@ -531,10 +548,9 @@ test('the worked solution seen, then the code written again as the card says to:
     got = await asked(tab);
     assert.equal(got.message, `${what} I’ve seen the worked solution. Then I changed my code. ${source('my code now', mine)}${printed('5')}Is my code right?`);
     assert.deepEqual(got.questions, ['Is my code right?', own, 'Why does it print that?', 'Can you explain it line by line?']);
-    // Reset, to write it from the start: it is the lesson's code again, not theirs to have checked.
-    await now(tab).getByRole('button', { name: 'Reset code' }).click();
-    got = await asked(tab);
-    assert.equal(got.message, `${what} I’ve seen the worked solution. Then I reset my code. ${source('my code now', total.code)}I haven’t run it since I reset it. What does this code do?`);
+    // Emptied again, after a run of its own: what is said is still true of the code there when the solution was shown.
+    await now(tab).locator('.code-edit').fill('');
+    assert.equal((await asked(tab)).message, seen);
 
     // Changed before the solution was shown, and not since: two sentences, with a space between them.
     await jump(squares.id, tab);

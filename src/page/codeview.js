@@ -368,8 +368,9 @@ export function codeBlock(b, ctx) {
   let solved = false; // the attempt matched
   let broken = false; // the lesson's own solution does not run
   let predicted = null; // the prediction, once it was run: { right, said, truth }
-  // The code the exercise was over with, so that what became of it is said of that code and no other: the lesson's own
-  // for a prediction, the attempt that matched (with what it printed: text), or the code there when the solution was shown.
+  // The code the exercise was over with, and what it printed if it was run (text), so that how it went is said of that
+  // code and no other: the lesson's own for a prediction, the attempt that matched, or the code there when the solution
+  // was shown.
   let settled = null;
   let loading = false;
   let ready = null; // the load this step waits on, or waited on last
@@ -608,7 +609,7 @@ export function codeBlock(b, ctx) {
     c.tell('hint', 'Worked solution', el('pre', { className: 'code-show' }, b.solution), 'Read it, then write it yourself without looking.');
     once(false, { said: null, truth: null });
     if (!misses) c.setOutcome('solution seen', 'miss');
-    settled = { code: ed.value };
+    settled = ran?.code === ed.value ? ran : { code: ed.value };
     finish();
   });
   reset.addEventListener('click', () => {
@@ -636,33 +637,34 @@ export function codeBlock(b, ctx) {
   // after that is the student's to play with, and the message says so rather than calling it right.
   c.asks = () => {
     const what = `The code exercise: “${b.prompt}”`;
-    const now = ed.value;
+    // Once the exercise is over, an emptied box leaves the code it was over with to ask about.
+    const now = settled && !ed.value.trim() ? settled.code : ed.value;
     const here = (whose) => `Here is ${whose}:${fenced(now, 2400, 'python')}`;
-    const itPrinted = (text) => `It printed:${fenced(text, 600)}`;
-    const wasRun = ran?.code === now; // the last run was of the code as it is now
+    const printed = [ran, settled].find((run) => run?.code === now)?.text; // what it printed, if it was run as it is now
     const did = now === start ? 'reset' : 'changed';
-    const lastRun = wasRun ? itPrinted(ran.text) : ran || settled ? `I haven’t run it since I ${did} it.` : '';
+    const lastRun = printed !== undefined ? `It printed:${fenced(printed, 600)}` : ran || settled ? `I haven’t run it since I ${did} it.` : '';
     if (b.task === 'run') return { about: sentences(what, here(now === start ? 'the code' : 'my code'), lastRun), list: CODE_ASKS.play };
     if (broken) return { about: sentences(what, here('my code'), lastRun, 'The lesson’s own solution does not run.'), list: CODE_ASKS.broken };
     if (!over) {
       if (predicting) return { about: sentences(what, here('the code'), 'I haven’t run it yet.'), list: CODE_ASKS.guess, sealed: true };
       return { about: sentences(what, here('my code'), lastRun), list: CODE_ASKS.open, sealed: true };
     }
-    if (now !== settled.code) {
+    const shown = !predicting && !solved; // the worked solution was shown
+    // Changed since. Under the worked solution it is the student's own go at it, as the card asks; with the lesson's
+    // code put back to start from, there is no go of theirs yet, and the solution is still what there is to ask about.
+    if (now !== settled.code && !(shown && now === start)) {
       const how = predicting
         ? `My prediction for the lesson’s code was ${predicted.right ? 'right' : 'wrong'}. Then I changed the code.`
-        : solved
-          ? `My code was right. Then I ${did} it.`
-          : `I’ve seen the worked solution. Then I ${did} my code.`;
-      const again = !predicting && !solved && did === 'changed'; // their own go at it, under the worked solution
-      return { about: sentences(what, how, here('my code now'), lastRun), list: changedAsks(wasRun, again) };
+        : shown
+          ? 'I’ve seen the worked solution. Then I changed my code.'
+          : `My code was right. Then I ${did} it.`;
+      return { about: sentences(what, how, here('my code now'), lastRun), list: changedAsks(printed !== undefined, shown) };
     }
     if (predicting) {
-      const guessed = predicted.right ? `I predicted what it printed:${fenced(predicted.truth, 600)}` : `I predicted:${fenced(predicted.said, 400)}${itPrinted(predicted.truth)}`;
-      return { about: sentences(what, here('the code'), guessed), list: CODE_ASKS.ran };
+      const truth = fenced(predicted.truth, 600);
+      return { about: sentences(what, here('the code'), predicted.right ? `I predicted what it printed:${truth}` : `I predicted:${fenced(predicted.said, 400)}It printed:${truth}`), list: CODE_ASKS.ran };
     }
-    if (solved) return { about: sentences(what, here('my code'), itPrinted(settled.text), 'It was right.'), list: CODE_ASKS.right };
-    return { about: sentences(what, here('my code'), lastRun, 'I’ve seen the worked solution.'), list: CODE_ASKS.shown };
+    return { about: sentences(what, here('my code'), lastRun, shown ? 'I’ve seen the worked solution.' : 'It was right.'), list: shown ? CODE_ASKS.shown : CODE_ASKS.right };
   };
 
   c.setOutcome('not tried', 'todo');
