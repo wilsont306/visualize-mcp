@@ -7,7 +7,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson, LIMITS } from '../src/lesson/check.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
-import { checkAsks } from '../src/page/asks.js';
+import { CODE_ASKS, changedAsks, checkAsks } from '../src/page/asks.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const EXAMPLES = [await load('balisong-y2k'), await load('quicksort'), await load('python-basics')];
@@ -43,6 +43,15 @@ test('chat-8: a check far from Ask can be named in its questions, so they read a
   // Without a name, the questions are as before.
   assert.deepEqual(checkAsks(what, null, false).list, ['Can you give me a hint?', 'Can you say the question another way?', 'Which idea do I need here?']);
   for (const q of [...checkAsks(what, null, false, noun).list, ...missed.list].map(words)) assert.match(q, /^[A-Z][^?]{8,58}\?$/, `“${q}” is a whole, short question`);
+});
+
+test('content-3: code changed once its exercise is over is code to play with: what it does, or why it prints that once it was run; under the worked solution, whether it is right comes first', () => {
+  assert.deepEqual(changedAsks(false, false), CODE_ASKS.play);
+  assert.deepEqual(changedAsks(true, false), CODE_ASKS.ran);
+  assert.deepEqual(changedAsks(false, true), ['Is my code right?', ...CODE_ASKS.play]);
+  assert.deepEqual(changedAsks(true, true), ['Is my code right?', ...CODE_ASKS.ran]);
+  // Nothing that takes the code for the one that was marked: that it works, or that a better way to write it is wanted.
+  for (const list of [changedAsks(false, false), changedAsks(true, false), changedAsks(false, true), changedAsks(true, true)]) for (const q of CODE_ASKS.right) assert.ok(!list.includes(q), q);
 });
 
 // ---- What teach asks for ------------------------------------------------------------------------------------------

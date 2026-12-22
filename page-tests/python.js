@@ -429,6 +429,149 @@ test('after the guess, another language’s note on a line opens; once the code 
   }
 });
 
+// Ask once an exercise is over, on a tab of its own (html: another lesson's page): the questions it shows on the open
+// step, and the message one sends, shown to copy.
+async function alone(html = null) {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+  if (html) await tab.route('**/lesson.html', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await tab.goto(`${base}lesson.html`);
+  await tab.waitForSelector('html[data-ready]');
+  return tab;
+}
+async function asked(tab) {
+  await now(tab).locator('.ask').click();
+  const questions = await now(tab).locator('.ask-list button > span:first-child').allTextContents();
+  await now(tab).locator('.ask-list button').first().click();
+  return { questions, message: await tab.locator('#copy-text').inputValue() };
+}
+const example = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+// The parts of a message from a code step: how it starts, a piece of code, and what it printed.
+const exercise = (lesson, b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”. The code exercise: “${b.prompt}”`;
+const source = (whose, code) => `Here is ${whose}:\n\`\`\`python\n${code.trim()}\n\`\`\`\n`;
+const printed = (text) => `It printed:\n\`\`\`\n${text}\n\`\`\`\n`;
+
+test('a change-it exercise solved, then its code changed: Ask says it was right and changed since, with the code as it is now and what that printed; the right code put back is right again', { timeout: 120000 }, async () => {
+  const lesson = example();
+  const b = lesson.blocks.find((x) => x.id === 'squares');
+  const what = exercise(lesson, b);
+  const own = b.ask[0].replace(/`/g, '');
+  const tab = await alone();
+  try {
+    await jump(b.id, tab);
+    const code = now(tab).locator('.code-edit');
+    const right = 'for n in range(1, 6):\n    print(n * n)';
+    const other = 'for n in range(3):\n    print(n)';
+    // Checked, and changed while the check still runs (in the same moment as the press, so no clock decides it): the
+    // code marked right is the one that was checked, not the one in the box by then.
+    await code.fill(right);
+    await now(tab).evaluate((step, text) => {
+      step.querySelector('[data-primary]').click();
+      const box = step.querySelector('.code-edit');
+      box.value = text;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    }, other);
+    await now(tab).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
+    // Changed and not run since: nothing is said to be right but the code that was.
+    let got = await asked(tab);
+    assert.equal(got.message, `${what} My code was right. Then I changed it. ${source('my code now', other)}I haven’t run it since I changed it. What does this code do?`);
+    assert.deepEqual(got.questions, ['What does this code do?', own, 'Can you explain it line by line?', 'What should I try changing?']);
+    // Run: what it printed, and a question about that.
+    await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+    await settled(60000, tab);
+    assert.equal(await out(tab).textContent(), '0\n1\n2\n');
+    got = await asked(tab);
+    assert.equal(got.message, `${what} My code was right. Then I changed it. ${source('my code now', other)}${printed('0\n1\n2')}Why does it print that?`);
+    assert.deepEqual(got.questions, ['Why does it print that?', own, 'Can you explain it line by line?', 'What would change what it prints?']);
+    // The code that was marked, typed again: it was right, and it printed what it did when it was checked.
+    await code.fill(right);
+    got = await asked(tab);
+    assert.equal(got.message, `${what} ${source('my code', right)}${printed('1\n4\n9\n16\n25')}It was right. Can you explain why this works?`);
+    assert.deepEqual(got.questions, ['Can you explain why this works?', own, 'Is there a better way to write it?', 'Can you ask me another one like this?']);
+    // Reset: the lesson's starting code is back, and the message says how it came there.
+    await now(tab).getByRole('button', { name: 'Reset code' }).click();
+    got = await asked(tab);
+    assert.equal(got.message, `${what} My code was right. Then I reset it. ${source('my code now', b.code)}I haven’t run it since I reset it. What does this code do?`);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('the worked solution seen, then the code written again as the card says to: Ask says so, with the code as it is now and what it printed, and offers to have it checked', { timeout: 120000 }, async () => {
+  const lesson = example();
+  const [total, squares] = ['total', 'squares'].map((id) => lesson.blocks.find((b) => b.id === id));
+  const tab = await alone();
+  try {
+    const miss = async (code) => {
+      await now(tab).locator('.code-edit').fill(code);
+      await primary(tab).click();
+      await settled(90000, tab);
+      assert.match(await now(tab).locator('.band').textContent(), /^Not quite/);
+    };
+    const showSolution = () => now(tab).getByRole('button', { name: 'Show solution' }).click();
+    await jump(total.id, tab);
+    await miss('print(1)');
+    await miss('print(2)');
+    await showSolution();
+    assert.match(await now(tab).locator('.band').textContent(), /^Worked solution.*Read it, then write it yourself without looking\.$/s);
+    const what = exercise(lesson, total);
+    const own = total.ask[0];
+    // As it was when the solution was shown.
+    let got = await asked(tab);
+    assert.equal(got.message, `${what} ${source('my code', 'print(2)')}${printed('2')}I’ve seen the worked solution. Can you walk me through it?`);
+    // Written again, with a slip in it, and not run yet.
+    const mine = 'prices = [3, 8, 5]\ntotal = 0\nfor p in prices:\n    total = p\nprint(total)';
+    await now(tab).locator('.code-edit').fill(mine);
+    got = await asked(tab);
+    assert.equal(got.message, `${what} I’ve seen the worked solution. Then I changed my code. ${source('my code now', mine)}I haven’t run it since I changed it. Is my code right?`);
+    assert.deepEqual(got.questions, ['Is my code right?', own, 'What does this code do?', 'Can you explain it line by line?']);
+    await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+    await settled(60000, tab);
+    got = await asked(tab);
+    assert.equal(got.message, `${what} I’ve seen the worked solution. Then I changed my code. ${source('my code now', mine)}${printed('5')}Is my code right?`);
+    assert.deepEqual(got.questions, ['Is my code right?', own, 'Why does it print that?', 'Can you explain it line by line?']);
+    // Reset, to write it from the start: it is the lesson's code again, not theirs to have checked.
+    await now(tab).getByRole('button', { name: 'Reset code' }).click();
+    got = await asked(tab);
+    assert.equal(got.message, `${what} I’ve seen the worked solution. Then I reset my code. ${source('my code now', total.code)}I haven’t run it since I reset it. What does this code do?`);
+
+    // Changed before the solution was shown, and not since: two sentences, with a space between them.
+    await jump(squares.id, tab);
+    await miss('print(1)');
+    await miss('print(2)');
+    await now(tab).locator('.code-edit').fill('print(3)');
+    await showSolution();
+    got = await asked(tab);
+    assert.equal(got.message, `${exercise(lesson, squares)} ${source('my code', 'print(3)')}I haven’t run it since I changed it. I’ve seen the worked solution. Can you walk me through it?`);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('an exercise whose own solution does not run: Ask says so in a sentence of its own, with the code as it is now', { timeout: 120000 }, async () => {
+  const ex = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8'));
+  const { topic, kind, sources } = ex.research;
+  const b = ex.lesson.blocks.find((x) => x.id === 'squares');
+  b.solution = 'print(squares)';
+  const tab = await alone(await buildLesson({ brief: { topic, kind, sources, references: [], safety: [] }, lesson: ex.lesson }));
+  try {
+    await jump(b.id, tab);
+    const what = exercise(ex.lesson, b);
+    await now(tab).locator('.code-edit').fill('print(1)');
+    await primary(tab).click();
+    await now(tab).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(tab).locator('.band').textContent(), /^This exercise has a mistake/);
+    let got = await asked(tab);
+    assert.equal(got.message, `${what} ${source('my code', 'print(1)')}${printed('1')}The lesson’s own solution does not run. Can you fix this exercise?`);
+    await now(tab).locator('.code-edit').fill('print(2)');
+    got = await asked(tab);
+    assert.equal(got.message, `${what} ${source('my code', 'print(2)')}I haven’t run it since I changed it. The lesson’s own solution does not run. Can you fix this exercise?`);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
   const tab = await browser.newPage();
   try {

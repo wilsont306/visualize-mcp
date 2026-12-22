@@ -52,6 +52,9 @@ export const CODE_ASKS = {
   shown: [WALK, IDEA, ANOTHER],
   broken: ['Can you fix this exercise?', 'What should the code do?'],
 };
+// Code the student changed once the exercise was over, to play with. wasRun: it was run as it is now. again: the worked
+// solution was shown and this is their own go at it, which the page no longer checks, so whether it is right comes first.
+export const changedAsks = (wasRun, again) => [...(again ? ['Is my code right?'] : []), ...(wasRun ? CODE_ASKS.ran : CODE_ASKS.play)];
 // A wrong prediction, back in the review: before the student has written why, and after.
 export const WHY_ASKS = {
   open: [['Why did it print that?', HINT_FIRST], 'Which line should I look at first?'],
