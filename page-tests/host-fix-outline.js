@@ -742,8 +742,9 @@ test('in the chat the strip does not scroll: it shows the numbers round the step
 
 test('an end of the strip opens the outline at the steps it counts: tapped, with nothing scrolled, they show, and the next tap opens one', { timeout: 240000 }, async () => {
   const long = await longLesson();
-  // The owner's chat (717px) with balisong, 8 steps: a mouse, and a touch screen (numbers 44px apart). The 12-step
-  // lesson at 760px with Larger text, and on a touch screen.
+  let ups = 0; // how many times the end above was tried: only where the strip has one on the recap
+  // The owner's chat (717px) with balisong, 6 steps (8 rows, with the goal and the recap): a mouse, and a touch screen
+  // (numbers 44px apart). The 12-step lesson at 760px with Larger text, and on a touch screen.
   for (const [name, width, touch, text] of [['balisong', 717, false, null], ['balisong', 717, true, null], ['long', 760, false, 'larger'], ['long', 760, true, null]]) {
     const what = `${name} at ${width}px${touch ? ', touch' : ''}${text ? `, ${text} text` : ''}`;
     const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width, touch });
@@ -799,6 +800,7 @@ test('an end of the strip opens the outline at the steps it counts: tapped, with
       await fitted(frame, seen);
       const back = await counted(frame);
       if (back.above.length) {
+        ups += 1;
         const up = await opens('#more-up', back.above);
         await tap(tab, rows.nth(up.fits[0]), touch);
         assert.equal(await at(frame), up.fits[0] ? `step-${(name === 'balisong' ? results['balisong-y2k'].args.lesson : long.lesson).blocks[up.fits[0] - 1].id}` : 'step-goal', `${what}: two taps away`);
@@ -808,6 +810,7 @@ test('an end of the strip opens the outline at the steps it counts: tapped, with
       await tab.close();
     }
   }
+  assert.ok(ups > 0, 'the end above was tried too');
 });
 
 test('opened beside the card from an end of the strip, the rows go back to keeping the step you are on in view once the student moves', { timeout: 120000 }, async () => {
