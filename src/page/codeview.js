@@ -328,7 +328,7 @@ export function codeBlock(b, ctx) {
   c.body.append(...panels, lineCard);
   const errCard = el('div', { className: 'err-card', hidden: true });
   let lastPlain = null;
-  const out = el('pre', { className: 'code-out', ariaLive: 'polite', hidden: true });
+  const out = el('pre', { className: 'code-out', hidden: true });
   const status = el('p', { className: 'status', role: 'status' });
   const guessId = `guess-${b.id}`;
   const guess = predicting ? asTyped(el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it', autocomplete: 'off' })) : null;
@@ -356,7 +356,9 @@ export function codeBlock(b, ctx) {
     sent,
     el('details', {}, el('summary', {}, 'Details'), why),
   );
-  c.body.append(status, down, out, errCard);
+  // The output is read aloud as it comes: from a box that is there before it, since one that comes with its words is
+  // often not read.
+  c.body.append(status, down, el('div', { ariaLive: 'polite' }, out), errCard);
   const runBtn = btn(predicting ? 'Edit and run' : 'Run');
   const reset = btn('Reset code', 'quiet');
   const hintBtn = b.hint ? btn('Need a hint?', 'quiet') : null;
@@ -405,8 +407,9 @@ export function codeBlock(b, ctx) {
     if (askClaude) askClaude.hidden = predicting && revealed; // once the guess is in, there is nothing to check
     down.hidden = false;
     gate();
-    ctx.say(down.firstChild.textContent);
-    if (retried) tryAgain.focus();
+    if (down.getClientRects().length) ctx.say(down.firstChild.textContent); // said where it shows, not on another card
+    // After Try again, the keyboard comes back to it, unless the student is typing meanwhile.
+    if (retried && ![guess, ed].includes(document.activeElement)) tryAgain.focus();
   }
   if (ctx.ready) watch(ctx.ready);
 
@@ -425,6 +428,8 @@ export function codeBlock(b, ctx) {
       errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
+  // Runs code. keep: a run of the page's own (the lesson's solution, to compare with), after the student's: what theirs
+  // printed stays, and nothing says it runs.
   async function exec(code, { keep = false } = {}) {
     if (busy) return null;
     if (failed) {
@@ -434,8 +439,10 @@ export function codeBlock(b, ctx) {
     }
     busy = true;
     c.busy(true);
-    if (!keep) out.hidden = true;
-    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Loading Python, then running…' : 'Running…');
+    if (!keep) {
+      out.hidden = true;
+      status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Loading Python, then running…' : 'Running…');
+    }
     try {
       const res = await ctx.run(code);
       status.replaceChildren();

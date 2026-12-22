@@ -179,9 +179,27 @@ export function start({ font }) {
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo once the frame has grown (see inView)
 
+  // Lines as sentences, to say aloud: no two run together.
+  const spoken = (lines) => sentences(...lines.map((line) => (/[.,:;!?…]$/.test(line) ? line : `${line}.`)));
+  // Says words aloud, through #announce: emptied first, so that the same words are read again. What is said in one frame
+  // is said together, the same words once (several code cards can wait on the same Python).
+  const saying = new Set();
   const say = (text) => {
     $('announce').textContent = '';
-    requestAnimationFrame(() => ($('announce').textContent = text));
+    if (!saying.size) {
+      requestAnimationFrame(() => {
+        const all = [...saying];
+        saying.clear();
+        $('announce').textContent = all.length > 1 ? spoken(all) : all[0];
+      });
+    }
+    saying.add(text);
+  };
+  // The words a part of the page shows, to say aloud, without what is folded away. A box's label is left out: it is read
+  // with the box, which takes the keyboard. A drawing has no words of its own.
+  const wordsShown = (node) => {
+    const parts = [...node.children].filter((part) => !part.matches('label'));
+    return spoken(parts.flatMap((part) => (part.innerText ?? '').split('\n')).map((line) => line.trim()).filter(Boolean));
   };
 
   // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
@@ -431,7 +449,7 @@ export function start({ font }) {
         const ic = { right: 'yes', wrong: 'no', unsure: 'maybe', notyet: 'notyet', hint: 'hint' }[kindOf];
         band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         chrome.scan(band);
-        say(band.textContent);
+        say(wordsShown(band));
         // It comes into view, with the main button after it where both fit: inline, the chat caps the view.
         inView(() => showPart(band, acts));
       },
@@ -2107,8 +2125,8 @@ export function start({ font }) {
     if (!quiet) {
       const r = step.row.getBoundingClientRect();
       if (r.top < 0 || r.top > innerHeight - 120) step.row.scrollIntoView({ block: 'start' });
-      (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
-      say($('count').textContent + (step.title ? `, ${step.title}` : ''));
+      focusStep(step);
+      sayStep(step, $('count').textContent);
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
       if (testPath) step.c?.onTest?.(); // a check that opens on its question there (a run, on its practice)
     }
@@ -2465,11 +2483,14 @@ export function start({ font }) {
     // The keyboard goes with it, and the step is named, as one opened step by step is.
     focusStep(steps[k]);
     const name = stepName();
-    say(`${steps[k].kind === 'block' ? `Step ${name}` : steps[k].kind === 'review' ? name.replace(/^r/, 'R') : steps[k].kind === 'intro' ? 'Goal' : 'Done'}, ${plain(steps[k].title)}`);
+    sayStep(steps[k], steps[k].kind === 'block' ? `Step ${name}` : steps[k].kind === 'review' ? name.replace(/^r/, 'R') : steps[k].kind === 'intro' ? 'Goal' : 'Done');
     tell({ type: 'step', step: name, block: steps[k].block?.id ?? null });
   }
-  // The keyboard on a step: its heading, or the line over it where it has none.
-  const focusStep = (step) => (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
+  // The keyboard on a step: its heading, or the line over it where it has none (the goal, whose card may head its safety
+  // notes).
+  const focusStep = (step) => (step.cell.querySelector('h2[tabindex]') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
+  // A step is named aloud as it opens: where it is, then its title, unless they are the same word (the goal).
+  const sayStep = (step, where) => say(where === step.title ? where : `${where}, ${plain(step.title)}`);
   $('prev').append(icon('left'));
   $('onward').append(icon('onward'));
   $('settings-btn').append(icon('sliders'));
