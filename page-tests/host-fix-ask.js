@@ -7,8 +7,14 @@
 // them and as WebKit does (Safari, Claude's iPhone app).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
+import { PYTHON } from '../src/page/python.js';
 
 useHost();
 
@@ -60,6 +66,28 @@ async function taught(name) {
 }
 const quick = () => structuredClone(results.quicksort.result.structuredContent.lesson);
 const withLesson = (lesson, name = 'quicksort') => ({ ...results[name].result, structuredContent: { ...results[name].result.structuredContent, lesson } });
+
+// Gives the frame Python from a local copy in place of the CDN: Pyodide's files, as page-tests/python.js gets them (from
+// npm the first time).
+async function servePython(tab) {
+  const dir = join(fileURLToPath(new URL('../', import.meta.url)), 'node_modules', '.cache', `pyodide-${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`);
+  const pkg = join(dir, 'package');
+  if (!existsSync(join(pkg, 'pyodide.mjs'))) {
+    mkdirSync(dir, { recursive: true });
+    execFileSync('npm', ['pack', `pyodide@${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
+    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
+  }
+  const TYPES = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
+  await tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop();
+    const headers = { 'access-control-allow-origin': '*' };
+    try {
+      await route.fulfill({ body: await readFile(join(pkg, file)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers });
+    } catch {
+      await route.fulfill({ status: 404, headers });
+    }
+  });
+}
 
 // The open card's list of questions, its questions as the student reads them, and Ask.
 const list = (frame) => now(frame).locator('.ask-list');
@@ -571,6 +599,73 @@ test('content-2: before a predict step’s guess, Ask about a line asks not to b
     await line(1).click();
     assert.doesNotMatch(await card.textContent(), /Its note opens/);
     assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// page-tests/python.js has the rest of content-3: the messages of every kind of code step, once its code is changed.
+test('content-3: code changed while it was checked or run: Claude hears of the code that was run, and what Ask sends says it was right and changed since; written again under the worked solution, Ask offers first to say if it is right', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH, { ...INLINE, ...claude('dark') });
+  try {
+    await inChat(tab, 'dark');
+    await servePython(tab);
+    const { topic, blocks } = (await load('python-basics')).lesson;
+    const [squares, total] = ['squares', 'total'].map((id) => blocks.find((b) => b.id === id));
+    await bridge.sendToolResult(await taught('python-basics'));
+    await opened(frame);
+    await press(frame);
+    await toStep(frame, blocks.indexOf(squares) + 1);
+    // Presses a button, and changes the code in the same moment: the run is of the code before the change.
+    const pressThenChange = (button, to) =>
+      button.evaluate((b, text) => {
+        b.click();
+        const box = b.closest('.step').querySelector('.code-edit');
+        box.value = text;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      }, to);
+    // What the page last told Claude of this step, once it has the part named.
+    const told = (part) => until(() => JSON.parse(seen.context.at(-1).replace(/^[^{]*/, '')).now, (now) => now?.[part] !== undefined, `“${part}” in the context`);
+    const code = now(frame).locator('.code-edit');
+    const right = 'for n in range(1, 6):\n    print(n * n)';
+    await code.fill(right);
+    await pressThenChange(now(frame).locator('[data-primary]'), 'print("not checked")');
+    await now(frame).locator('.band').waitFor({ timeout: 90000 });
+    assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
+    const check = await told('attempt');
+    assert.deepEqual([check.attempt, check.printed, check.right], [right, '1\n4\n9\n16\n25\n', true], 'the code that was checked, with what it printed');
+    // The student's message says the same: what was right is not what is in the box now.
+    const start = `${from(blocks.indexOf(squares) + 1, blocks.length, squares, topic)} The code exercise: “${squares.prompt}” My code was right. Then I changed it. Here is my code now:\n\`\`\`python\n`;
+    await ask(frame);
+    assert.equal(await tap(frame, seen, 'What does this code do?'), `${start}print("not checked")\n\`\`\`\nI haven’t run it since I changed it. What does this code do?`);
+    // Run, and changed again meanwhile.
+    await code.fill('print(1)');
+    await pressThenChange(now(frame).getByRole('button', { name: 'Run', exact: true }), 'print(2)');
+    const run = await told('ran');
+    assert.deepEqual([run.ran, run.printed], ['print(1)', '1\n'], 'the code that was run, with what it printed');
+    await ask(frame);
+    assert.equal(await tap(frame, seen, 'What does this code do?'), `${start}print(2)\n\`\`\`\nI haven’t run it since I changed it. What does this code do?`);
+
+    // Two misses, the worked solution, then the student's own go at it, which the page does not mark any more.
+    await toStep(frame, blocks.indexOf(total) + 1);
+    const button = (name) => now(frame).getByRole('button', { name, exact: true });
+    for (const [miss, help] of [['print(1)', 'Need a hint?'], ['print(2)', 'Show solution']]) {
+      await code.fill(miss);
+      await press(frame);
+      await button(help).waitFor();
+    }
+    await button('Show solution').click();
+    const mine = 'total = 0\nfor p in [3, 8, 5]:\n    total = p\nprint(total)';
+    await code.fill(mine);
+    await button('Run').click();
+    await until(() => now(frame).locator('.code-out').textContent(), (t) => t === '5\n', 'what the student’s own code prints');
+    assert.deepEqual(await ask(frame), ['Is my code right?', total.ask[0], 'Why does it print that?', 'Can you explain it line by line?']);
+    await shoot(tab, frame, 'fix-ask-changed');
+    assert.equal(
+      await tap(frame, seen, 'Is my code right?'),
+      `${from(blocks.indexOf(total) + 1, blocks.length, total, topic)} The code exercise: “${total.prompt}” I’ve seen the worked solution. Then I changed my code. Here is my code now:\n\`\`\`python\n${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5\n\`\`\`\nIs my code right?`,
+    );
+    assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
   }

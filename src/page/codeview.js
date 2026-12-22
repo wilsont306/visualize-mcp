@@ -422,7 +422,7 @@ export function codeBlock(b, ctx) {
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet');
-      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, \`${clip(ed.value.split('\n')[errLine - 1] ?? '', 200)}\`` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
+      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, \`${clip(code.split('\n')[errLine - 1] ?? '', 200)}\`` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
       errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
@@ -492,7 +492,7 @@ export function codeBlock(b, ctx) {
     show(res, code);
     reset.hidden = ed.value === b.code;
     ctx.say(res.error ? 'It stopped with an error.' : 'Ran.');
-    ctx.tell({ block: b.id, type: 'code', task: b.task, ran: ed.value, printed: res.out, error: res.error ?? null });
+    ctx.tell({ block: b.id, type: 'code', task: b.task, ran: code, printed: res.out, error: res.error ?? null });
     if (b.task === 'run' && !over) {
       once(true, { said: null, truth: null });
       c.setOutcome('ran it');
@@ -568,7 +568,7 @@ export function codeBlock(b, ctx) {
       c.setOutcome(`not yet · ${misses} ${misses === 1 ? 'try' : 'tries'}`, 'miss');
       secondaries();
     }
-    ctx.tell({ block: b.id, type: 'code', task: b.task, attempt: ed.value, printed: mine.out, error: mine.error ?? null, right, tries: misses + (right ? 1 : 0) });
+    ctx.tell({ block: b.id, type: 'code', task: b.task, attempt: code, printed: mine.out, error: mine.error ?? null, right, tries: misses + (right ? 1 : 0) });
   }
 
   tryAgain.addEventListener('click', () => {

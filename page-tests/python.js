@@ -572,6 +572,31 @@ test('an exercise whose own solution does not run: Ask says so in a sentence of 
   }
 });
 
+test('the card about an error asks about the line that stopped, also once the student has changed it', { timeout: 120000 }, async () => {
+  const lesson = example();
+  const b = lesson.blocks.find((x) => x.id === 'squares');
+  const tab = await alone();
+  try {
+    await jump(b.id, tab);
+    const code = now(tab).locator('.code-edit');
+    await code.fill('nums = [1, 2]\nprint(nums[5])');
+    await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
+    await settled(90000, tab);
+    const card = now(tab).locator('.err-card');
+    assert.match(await card.textContent(), /^What went wrong on line 2/);
+    const about = async () => {
+      await card.getByRole('button', { name: 'Ask about this line' }).click();
+      return (await tab.locator('#copy-text').inputValue()).slice(exercise(lesson, b).indexOf(' The code exercise'));
+    };
+    const stopped = ' My code stopped with an error on line 2, `print(nums[5])`: IndexError: list index out of range. Can you help me see why? A hint first, please.';
+    assert.equal(await about(), stopped);
+    await code.fill('nums = [1, 2]\nprint(nums[1])');
+    assert.equal(await about(), stopped, 'the line as it was when it stopped');
+  } finally {
+    await tab.close();
+  }
+});
+
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
   const tab = await browser.newPage();
   try {
