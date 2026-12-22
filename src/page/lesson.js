@@ -2745,23 +2745,19 @@ export function start({ font }) {
   // Cmd+Enter in a text box of lines), A to H pick an option, and Alt+← → go to the step before or after. A key pressed
   // in a control acts on that control only: a choice in the settings, a box, a clip, the 3D model, a button other than
   // the main one, the outline, Ask's list. Esc closes what is open, the innermost first. A key held down acts once.
-  // A control is what the student acts on, and what the page makes a Tab stop (tabindex 0): the 3D model and the code in
-  // another language, which take the arrows.
-  const CONTROL = 'button, a[href], summary, select, input, textarea, video, audio, [tabindex="0"], [contenteditable]:not([contenteditable="false"])';
-  // What a key pressed on t is pressed on, for the page's keys: the open card, and t's part in it ('page' for the page
-  // itself or the card's own words and heading, 'option', 'main' for its main button, 'box' for a one-line answer, which
-  // the main button checks, 'lines' for a text box of lines). Null where t is a control with keys of its own, or is
-  // outside the open card.
+  //
+  // What a key pressed on t is pressed on, for the page's keys: the open card, and t's part in it: 'option', 'main' for
+  // its main button, 'box' for a one-line answer, which the main button checks, 'lines' for a text box of lines, 'page'
+  // for the page itself or the card's own words, which only the page gives the keyboard to (tabindex -1: a heading).
+  // Null outside the open card, and at any other Tab stop: it has keys of its own, if only the arrows to scroll by (a
+  // table wider than the card, code in another language).
+  const PARTS = { option: '.opt input', main: '[data-primary]', box: 'input.answer', lines: 'textarea', page: '[tabindex="-1"]' };
   function keyPlace(t) {
     if (t === document.body || t === document.documentElement) return steps[at] ? { cell: steps[at].cell, is: 'page' } : null;
     const cell = t.closest?.('.step .cell');
     if (!cell || cell.closest('.step').dataset.state === 'done' || t.closest('.ask-list, .tutor')) return null;
-    if (!t.matches(CONTROL)) return { cell, is: 'page' };
-    if (t.matches('.opt input')) return { cell, is: 'option' };
-    if (t.matches('[data-primary]')) return { cell, is: 'main' };
-    if (t.matches('textarea')) return { cell, is: 'lines' };
-    if (t.matches('input.answer')) return { cell, is: 'box' };
-    return null;
+    const is = Object.keys(PARTS).find((part) => t.matches(PARTS[part]));
+    return is ? { cell, is } : null;
   }
   document.addEventListener('keydown', (e) => {
     // A key that ends a composition (an IME, some phone keyboards) only ends it.

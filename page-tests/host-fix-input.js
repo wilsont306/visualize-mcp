@@ -276,7 +276,7 @@ test('keys-1: Enter or Ctrl+Enter on a settings choice, or in About’s copy box
   }
 });
 
-test('keys-1: in the card, a key pressed in the footage step’s boxes, on its clip, on the 3D model or on another language’s code acts there only; Enter in an answer box still checks', { timeout: 120000 }, async () => {
+test('keys-1: in the card, a key pressed in the footage step’s boxes, on its clip, on the 3D model, on another language’s code or on a wide table acts there only; Enter in an answer box still checks', { timeout: 120000 }, async () => {
   const host = await lessonIn('balisong-y2k', inChat(717));
   const { tab, frame, seen } = host;
   try {
@@ -352,6 +352,31 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await until(() => said(f), (s) => s.some((x) => x.text === "Python isn't loaded"), 'Enter in the guess box to check it');
   } finally {
     await py.tab.close();
+  }
+
+  // A table wider than its card (on a phone, at a larger text size) is a Tab stop too, to scroll by the arrows. A click
+  // on it leaves the keyboard on the page, where Enter goes on.
+  const phone = await lessonIn('quicksort', inChat(390), { width: 390 });
+  try {
+    const { frame: f } = phone;
+    const { blocks } = lessonOf('quicksort');
+    const k = blocks.findIndex((b) => b.type === 'compare');
+    await press(f);
+    await f.locator('#settings-btn').click();
+    await f.locator('label.seg', { hasText: 'Larger' }).click();
+    await f.locator('#settings-btn').click();
+    await toStepByChips(f, k + 1);
+    const table = now(f).locator('.table-scroll');
+    assert.ok(await table.evaluate((t) => t.scrollWidth > t.clientWidth), 'a table wider than its card');
+    await now(f).locator('.ask').focus();
+    await key(phone, 'Tab', { focus: /: div / }, 'Tab from Ask to the table');
+    await key(phone, 'ArrowRight', {}, '→ on the table');
+    assert.ok((await table.evaluate((t) => t.scrollLeft)) > 0, '→ scrolls the table');
+    for (const press of ['Enter', 'Alt+ArrowRight', 'Alt+ArrowLeft']) await key(phone, press, {}, `${press} on the table`);
+    await table.click({ position: { x: 30, y: 30 } });
+    await key(phone, 'Enter', { step: `step-${blocks[k + 1].id}`, focus: /: h2/ }, 'Enter after a click on the table');
+  } finally {
+    await phone.tab.close();
   }
 });
 
