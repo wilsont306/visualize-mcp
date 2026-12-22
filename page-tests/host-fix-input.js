@@ -42,9 +42,9 @@ const inChat = (width, maxHeight = 0, look = DARK) => ({ ...look, displayMode: '
 const filled = (width, height, look = DARK) => ({ ...look, displayMode: 'fullscreen', availableDisplayModes: BOTH, containerDimensions: { width, height } });
 
 // Opens the stand-in host on a lesson (or a lesson made from one), in a chat of Claude's colour. A full-screen view gets
-// a window of its height. before: run in the frame before the lesson comes. Python is not fetched here: the code steps
-// say it didn't load, which none of these tests mind (one brings a stand-in).
-async function lessonIn(name, context, { width = context.containerDimensions?.width ?? 760, height = 900, touch = false, lesson = null, before: first = null } = {}) {
+// a window of its height. Python is not fetched here: the code steps say it didn't load, which most of these tests don't
+// mind. python: a stand-in for it, and how it answers (see PYTHON).
+async function lessonIn(name, context, { width = context.containerDimensions?.width ?? 760, height = 900, touch = false, lesson = null, python = null } = {}) {
   const host = await open(CAPS, context, { width, touch });
   host.tab.setDefaultTimeout(10000);
   await host.tab.route(/cdn\.jsdelivr\.net/, (r) => r.abort());
@@ -56,13 +56,31 @@ async function lessonIn(name, context, { width = context.containerDimensions?.wi
     await host.tab.setViewportSize({ width: width + 40, height });
     host.setContext({});
   }
-  if (first) await host.frame.evaluate(first);
+  if (python) await host.frame.evaluate(PYTHON, python);
   const { args, result } = results[name];
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult(lesson ? { ...result, structuredContent: { ...result.structuredContent, lesson } } : result);
   await opened(host.frame);
   return host;
 }
+// A stand-in for Python, in place of the worker it runs in. How it answers is the frame's __python: 'up', it prints a
+// line made from the code, so that two programs that differ print different lines; 'down', it fails to load; 'wait', it
+// fails to load when the test calls __fail.
+const PYTHON = (how) => {
+  globalThis.__python = how;
+  window.Worker = class {
+    constructor() {
+      setTimeout(() => this.onmessage({ data: { up: true } }));
+    }
+    postMessage({ id, load, code }) {
+      const answer = (reply) => this.onmessage({ data: { id, ...reply } });
+      const fail = () => answer({ fail: 'no network' });
+      if (globalThis.__python === 'wait') globalThis.__fail = fail;
+      else setTimeout(() => (globalThis.__python === 'down' ? fail() : answer(load ? { loaded: true } : { out: `${code.length} characters\n` })));
+    }
+    terminate() {}
+  };
+};
 const lessonOf = (name) => results[name].result.structuredContent.lesson;
 const plainText = (text) => text.replaceAll('`', ''); // a lesson's text as it reads, without its code marks
 // Python's failure to load (the CDN is blocked here) is the only error these lessons may log.
@@ -372,7 +390,7 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await key(phone, 'Tab', { focus: /: div / }, 'Tab from Ask to the table');
     await key(phone, 'ArrowRight', {}, '→ on the table');
     assert.ok((await table.evaluate((t) => t.scrollLeft)) > 0, '→ scrolls the table');
-    for (const press of ['Enter', 'Alt+ArrowRight', 'Alt+ArrowLeft']) await key(phone, press, {}, `${press} on the table`);
+    for (const stroke of ['Enter', 'Alt+ArrowRight', 'Alt+ArrowLeft']) await key(phone, stroke, {}, `${stroke} on the table`);
     await table.click({ position: { x: 30, y: 30 } });
     await key(phone, 'Enter', { step: `step-${blocks[k + 1].id}`, focus: /: h2/ }, 'Enter after a click on the table');
   } finally {
@@ -750,13 +768,16 @@ test('keys-13: each thing is said once; a row and a number are described by what
 });
 
 // A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
-// different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says.
+// different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says. It counts its starts
+// (__starts), and waits to start for __hold, a promise the test keeps.
 const TRACKER = `
 let n = 0;
 const hand = (k) => Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(k / 3 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(k / 4 + i * 1.3), z: 0 }));
 export const FilesetResolver = { forVisionTasks: async () => ({}) };
 export const HandLandmarker = {
   createFromOptions: async () => {
+    globalThis.__starts = (globalThis.__starts ?? 0) + 1;
+    await globalThis.__hold;
     if (globalThis.__tracker === 'down') throw new Error('The model did not load');
     return { detectForVideo: () => ({ landmarks: globalThis.__tracker === 'none' ? [] : [hand(n++)] }), close() {} };
   },
@@ -837,23 +858,6 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
   }
 });
 
-// A stand-in for Python, in place of the worker it runs in: it prints a line made from the code, so that two programs
-// that differ print different lines, or fails to load while the frame's __python is 'down' (or 'slow': in a while).
-const PYTHON = () => {
-  globalThis.__python = 'down';
-  window.Worker = class {
-    constructor() {
-      setTimeout(() => this.onmessage({ data: { up: true } }));
-    }
-    postMessage({ id, load, code }) {
-      const python = globalThis.__python;
-      const reply = python !== 'up' ? { fail: 'no network' } : load ? { loaded: true } : { out: `${code.length} characters\n` };
-      setTimeout(() => this.onmessage({ data: { id, ...reply } }), python === 'slow' ? 700 : 0);
-    }
-    terminate() {}
-  };
-};
-
 test('keys-7: when a button goes away or switches off as it is pressed, the keyboard goes on to the button that is left, not to the page', { timeout: 120000 }, async () => {
   // Presses the button named by keyboard, and checks where the keyboard is after (and what else the press changes).
   const pressed = async (host, name, focus, expect = {}) => {
@@ -883,7 +887,7 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     await quick.tab.close();
   }
 
-  const py = await lessonIn('python-basics', inChat(760), { before: PYTHON });
+  const py = await lessonIn('python-basics', inChat(760), { python: 'down' });
   try {
     const { frame } = py;
     const { blocks } = lessonOf('python-basics');
@@ -894,14 +898,15 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     const down = () => now(frame).locator('.py-down').isVisible();
     await toStep(frame, place((b) => b.task === 'predict'));
     await until(down, Boolean, 'Python to fail to load');
-    await frame.evaluate(() => (globalThis.__python = 'slow'));
+    await frame.evaluate(() => (globalThis.__python = 'wait'));
     await pressed(py, 'Try again', /: button "Run to check/);
+    await frame.evaluate(() => globalThis.__fail());
     await until(down, Boolean, 'Python to fail again');
     assert.match(await focusOf(frame), /: button "Try again"/, 'back on Try again');
     await pressed(py, 'Try again', /: button "Run to check/);
     await now(frame).locator('.code-guess').click();
     await py.tab.keyboard.type('4 pe');
-    assert.equal(await down(), false, 'typing before it fails');
+    await frame.evaluate(() => globalThis.__fail());
     await until(down, Boolean, 'Python to fail a third time');
     await py.tab.keyboard.type('ar');
     assert.equal(await now(frame).locator('.code-guess').inputValue(), '4 pear', 'the typing goes on in the guess box');
@@ -950,12 +955,16 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     await loadClip(skill);
     await card.locator('.pro-compare > summary').click();
     await loadClip(skill, 'Load the pro clip');
-    await frame.evaluate(() => (globalThis.__tracker = 'hands'));
+    await frame.evaluate(() => {
+      globalThis.__hold = new Promise((go) => (globalThis.__go = go));
+    });
     const compare = card.getByRole('button', { name: 'Track and compare' });
     await compare.focus();
     await key(skill, 'Enter', {}, 'Enter on Track and compare');
-    // Pressed again while it runs, it does nothing; the comparison comes once.
+    // Pressed again while it runs, it does nothing.
     await key(skill, 'Enter', {}, 'Enter on Track and compare while it runs');
+    assert.equal(await frame.evaluate(() => globalThis.__starts), 1, 'one comparison');
+    await frame.evaluate(() => globalThis.__go());
     await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
     assert.match(await focusOf(frame), /: button "Track and compare"/, 'still on the button');
     assert.equal(await compare.isEnabled(), true, 'it can run again');
@@ -995,7 +1004,7 @@ test('keys-8: in the whole lesson, where Continue does not show, the last answer
   } finally {
     await quick.tab.close();
   }
-  const py = await whole('python-basics', { before: PYTHON });
+  const py = await whole('python-basics', { python: 'down' });
   try {
     const { frame } = py;
     const modify = lessonOf('python-basics').blocks.find((b) => b.task === 'modify');
@@ -1037,18 +1046,6 @@ test('keys-13: Python is said once: that it didn’t load, on a card it is for, 
   const WORDS = "Python didn't load, so this can't run here.";
   const { blocks } = lessonOf('python-basics');
   const code = blocks.flatMap((b, k) => (b.type === 'code' ? [k + 1] : []));
-  // Python answers when the test says so (__fail), so that it fails with several code cards opened.
-  const LATE = () => {
-    window.Worker = class {
-      constructor() {
-        setTimeout(() => this.onmessage({ data: { up: true } }));
-      }
-      postMessage({ id }) {
-        globalThis.__fail = () => this.onmessage({ data: { id, fail: 'no network' } });
-      }
-      terminate() {}
-    };
-  };
   for (const [where, open, says] of [
     ['on a code card', async (f) => toStep(f, code[2]), [WORDS]],
     ['on a card to read', async (f) => toStep(f, 1), []],
@@ -1058,10 +1055,11 @@ test('keys-13: Python is said once: that it didn’t load, on a card it is for, 
       await until(() => state(f), (s) => s.whole, 'the whole lesson');
     }, [WORDS]],
   ]) {
-    const host = await lessonIn('python-basics', filled(1200, 800), { width: 1200, height: 800, before: LATE });
+    const host = await lessonIn('python-basics', filled(1200, 800), { width: 1200, height: 800, python: 'wait' });
     const { frame } = host;
     try {
       await start(host);
+      // Python fails with several code cards opened.
       for (const k of code.slice(0, 3)) await toStep(frame, k);
       await open(frame);
       await settle(frame, 200);
@@ -1075,7 +1073,7 @@ test('keys-13: Python is said once: that it didn’t load, on a card it is for, 
   }
 
   // Check on code to change: the student's code runs, then the lesson's own solution, to compare the two.
-  const host = await lessonIn('python-basics', inChat(760), { before: PYTHON });
+  const host = await lessonIn('python-basics', inChat(760), { python: 'down' });
   try {
     const { frame } = host;
     const modify = blocks.find((b) => b.task === 'modify');
