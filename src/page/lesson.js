@@ -2454,7 +2454,7 @@ export function start({ font }) {
   // they are opened from. They open at that end of the rows (showCurrent), and the focus goes, without scrolling them,
   // to the step the end counts that is nearest the strip's numbers and shows whole.
   const toggles = [$('map-btn'), $('segs')];
-  function showList(open, { refocus = false, from = null } = {}) {
+  function showList(open, { refocus = false, from = null, up = true } = {}) {
     if (open === rowsShow()) return;
     // The steps the end counts, the nearest to this one first: the strip shows its numbers again once the rows open.
     const counted = !from ? [] : steps.map((_, k) => k).filter((k) => $('chips').children[k].hidden && (from === ends[0] ? k < at : k > at));
@@ -2467,6 +2467,9 @@ export function start({ font }) {
     } else listing = open;
     layoutOutline();
     if (!open) {
+      // On a phone the cards are back in place of the rows: in the whole lesson, the one the student is on comes up, but
+      // not when the settings close the rows (up: false), for they are at the page's top.
+      if (up && !outline && !paced && at > 0) bringUp();
       if (refocus) [opener, ...toggles].find((b) => b?.offsetParent)?.focus();
       return;
     }
@@ -2666,7 +2669,7 @@ export function start({ font }) {
   $('onward').addEventListener('click', () => jump(at + 1));
   $('settings-btn').addEventListener('click', () => {
     const open = $('settings').hidden;
-    if (open && listing) showList(false); // one panel over the card at a time: the settings close the list
+    if (open && listing) showList(false, { up: false }); // one panel over the card at a time: the settings close the list
     $('settings').hidden = !open;
     $('settings-btn').setAttribute('aria-expanded', String(open));
   });
