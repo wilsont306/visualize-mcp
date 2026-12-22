@@ -343,11 +343,11 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     const recap = frame.locator('#step-recap');
     assert.match(await recap.locator('.tally').textContent(), /Answered 0 of 4/);
 
-    // A wrong answer: its chip turns red, and the recap counts it and lists it, at once.
+    // A wrong answer: the student is on that step now, and the recap counts it and lists it, at once.
     await quiz.locator('.opt').nth(wrong).click();
     await quiz.getByRole('button', { name: 'Think so' }).click();
     assert.match(await quiz.locator('.band').textContent(), /^Not quite/);
-    assert.equal((await bar(frame))[3].mark, 'miss');
+    assert.equal(await chip(frame, 3).getAttribute('aria-current'), 'step');
     assert.match(await frame.locator('#step-check .trail-line').textContent(), /0 of 1 right first time · 1 back in Review/);
     assert.match(await recap.locator('.tally').textContent(), /0 of 4\s*right first time\s*1\s*still to put right/);
     assert.match(await recap.locator('.look-again').textContent(), /Try these again.*Try again/s);
@@ -357,6 +357,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await recap.locator('[data-primary]').click();
     const review = frame.locator('#step-check-0-review');
     assert.ok(await review.isVisible(), 'the review question shows in the whole lesson');
+    assert.equal((await bar(frame))[3].mark, 'miss', 'left for the review, the question has turned red');
     const title = lesson.blocks.find((b) => b.type === 'quiz').title;
     assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title}, question 1`);
     // The review asks the question's new case.

@@ -537,6 +537,7 @@ export function start({ font }) {
       if (open) window.dispatchEvent(new Event('resize'));
     });
     step.c = makeCell(step);
+    watch.observe(step.row); // how much of it the screen shows, for the whole lesson in the chat (reading)
     return step;
   }
 
@@ -2503,6 +2504,141 @@ export function start({ font }) {
   addEventListener('resize', layoutOutline);
   new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display'] });
 
+  // ---- The whole lesson: where the student is -----------------------------------------------------------------------
+  // With every card open, "you are here" is the card the student picked (its row or its number), or pressed or typed in,
+  // and as they scroll, the one they are reading. A card is seen once they read down past it, or stay on it for two
+  // seconds; one not seen yet is not marked done (lineOf). What takes the page past a card without them reading it does
+  // not count: the page bringing a card up, the way back up the page, a key that goes to its other end at once, a chat
+  // that scrolls by itself.
+  let since = Infinity; // when the student came to the card they are on, by themselves (performance.now)
+  // The step to go back to from the page's top, where the goal and the ways back are (setView): the last one they picked,
+  // worked in or read. The goal only if they picked it, for they are on it whenever the page is at its top.
+  let returnTo = null;
+  function used(s) {
+    s.seen = true;
+    if (s.kind !== 'intro') returnTo = s;
+  }
+  // The student is on step k now. theirs: they went there, and not the chat, scrolling by itself.
+  function moveTo(k, theirs = true) {
+    const t = performance.now();
+    if (t - since > 2000) used(steps[at]);
+    [at, since] = [k, theirs ? t : Infinity];
+  }
+  const tellStep = () => tell({ type: 'step', step: stepName(), block: steps[at].block?.id ?? null });
+  // They picked step k, or pressed or typed in its card.
+  function workOn(k) {
+    const known = k === at && steps[k].seen;
+    if (k !== at) moveTo(k);
+    used(steps[k]);
+    if (known) return;
+    progress();
+    tellStep();
+  }
+  // Brings up the card the student is on. It stays the one they are on until they scroll, tap or press a key: a short
+  // card, or one near the lesson's end, comes up with the line they read at on another (reading). A chat can scroll
+  // without the page hearing it, so a card that was up is let go once it is off the screen, too. In a frame of a new size
+  // it comes up again.
+  let held = null; // 'coming', then 'up'
+  function bringUp(behavior = 'auto') {
+    held = 'coming';
+    const { row } = steps[at];
+    row.scrollIntoView({ block: 'start', behavior });
+    // Watched afresh, the observer reports on it even if as much of it shows as before.
+    watch.unobserve(row);
+    watch.observe(row);
+  }
+  // In full screen the page scrolls in its frame. Inline the chat scrolls the frame, out of the page's sight, but an
+  // observer in the frame sees how much of each card the screen cuts off, at its top and at its bottom. (A card that is
+  // off the screen has no entry.)
+  const cuts = new Map();
+  const watch = new IntersectionObserver(
+    (changes) => {
+      for (const { target, isIntersecting, boundingClientRect: card, intersectionRect: part } of changes) {
+        if (isIntersecting) cuts.set(target, { top: part.top - card.top, bottom: card.bottom - part.bottom });
+        else cuts.delete(target);
+      }
+      if (inlineInChat()) follow();
+    },
+    { threshold: Array.from({ length: 101 }, (_, k) => k / 100) },
+  );
+  // The card the student is reading: the one across a line a third of the way down the view, but the first while its top
+  // is in view, and the last in view once the lesson's end is. shows: every card in view; middle: how far down the page
+  // the middle of the view is; size: the frame's. Null while no card shows.
+  function reading() {
+    const cards = steps.map((s) => ({ s, row: s.row.getBoundingClientRect() })).filter(({ row }) => row.height);
+    let [top, bottom] = [0, innerHeight];
+    if (inlineInChat()) {
+      const parts = cards.filter(({ s }) => cuts.has(s.row)).map(({ s, row }) => [row.top + cuts.get(s.row).top, row.bottom - cuts.get(s.row).bottom]);
+      [top, bottom] = [Math.min(...parts.map((p) => p[0])), Math.max(...parts.map((p) => p[1]))];
+    }
+    const shows = cards.filter(({ row }) => row.bottom > top && row.top < bottom).map(({ s }) => s);
+    if (!shows.length) return null;
+    const line = cards.at(-1).row.bottom <= bottom + 1 ? bottom - 1 : top + (bottom - top) / 3;
+    const card = cards[0].row.top >= top - 1 ? cards[0] : cards.findLast(({ row }) => row.top <= line);
+    return { card: card.s, shows, middle: (top + bottom) / 2 + scrollY, size: `${innerWidth} ${innerHeight}` };
+  }
+  let read = null; // where the page last found them reading
+  function follow() {
+    if (paced || !lesson) return;
+    const [was, now] = [read, reading()];
+    const shows = Boolean(now?.shows.includes(steps[at])); // the card they are on
+    if (held && shows) held = 'up';
+    const by = was && now ? now.middle - was.middle : 0; // how far down they went
+    if (now?.card === was?.card && Math.abs(by) < 16) return; // no further than the observer can be off by
+    read = now;
+    if (!now || (was && was.size !== now.size) || (held && (shows || held === 'coming'))) return;
+    held = null;
+    // "You are here" goes to the card they read. While the card they are on still shows, it goes only the way they
+    // scroll: down, not back to a card over one they pressed; up, not on to the card under a short one they picked.
+    const to = steps.indexOf(now.card);
+    const next = !shows ? to : by > 0 ? Math.max(at, to) : by < 0 ? Math.min(at, to) : at;
+    const theirs = byHand();
+    const passed = by > 0 && theirs ? steps.slice(Math.min(at, steps.indexOf(was.card)), to + 1).filter((s) => was.shows.includes(s) || now.shows.includes(s)) : [];
+    if (next === at && passed.every((s) => s.seen)) return;
+    if (next !== at) moveTo(next, theirs);
+    for (const s of passed) s.seen = true;
+    if (passed.length && at > steps.indexOf(returnTo)) returnTo = steps[at];
+    progress();
+    if (theirs) tellStep();
+  }
+  addEventListener('scroll', () => inlineInChat() || follow(), { passive: true });
+  // A frame of a new size moves the cards, not the student. (The observer can see the new size before the page hears of
+  // it here.)
+  addEventListener('resize', () => {
+    if (paced || !lesson) return;
+    if (held) bringUp();
+    read = reading();
+  });
+  // Whether a scroll is the student's. In full screen it is. A chat also scrolls by itself, to Claude's answer: there it
+  // is theirs only just after a wheel, a finger or a scroll key on the lesson (a flick on a phone goes on for up to about
+  // 3 seconds).
+  let scrolledAt = -Infinity;
+  const byHand = () => !inlineInChat() || performance.now() - scrolledAt < 3000;
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
+    addEventListener(
+      type,
+      (e) => {
+        held = null;
+        const scrolls = type === 'keydown' ? /^((Arrow|Page)(Up|Down)|Home|End| )$/.test(e.key) : type !== 'pointerdown';
+        scrolledAt = scrolls ? performance.now() : -Infinity;
+      },
+      { capture: true, passive: true },
+    );
+  }
+  // A press counts once it is let go (a click), so that nothing the student presses is drawn again under it.
+  for (const type of ['click', 'input']) {
+    $('steps').addEventListener(
+      type,
+      (e) => {
+        const k = paced ? -1 : steps.findIndex((s) => s.row.contains(e.target));
+        if (k < 0) return;
+        held = null;
+        workOn(k);
+      },
+      true,
+    );
+  }
+
   // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
   function jump(k) {
     if (k < 0 || k >= steps.length) return;
@@ -2513,56 +2649,9 @@ export function start({ font }) {
       if (k === at + 1 && steps[at] === blockSteps().at(-1)) addReviews();
       return go(k);
     }
-    at = k;
-    // The card picked is where the student is while the page scrolls to it, and the cards on the way are not read.
-    [jumpTo, readFrom] = [steps[k], null];
-    if (!steps[k].seen) {
-      steps[k].seen = true;
-      drawLine(steps[k]);
-    }
-    steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    layoutBar();
-    tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
-  }
-  // ---- The whole lesson: where the student is reading --------------------------------------------------------------
-  // With every card open, "you are here" goes with the card being read: the first while the page is at its top, the
-  // last in view at its foot, and between them the one across a line a third of the way down the view. The cards that
-  // line passes as the student scrolls are seen, as are the cards they act in; a card not seen yet is not marked done
-  // (lineOf). While a row's jump scrolls the page, the card it goes to stays where the student is, until the page gets
-  // there or the student scrolls, taps or presses a key. Inline in a chat the chat scrolls the frame, out of the page's
-  // sight: there the rows and what the student does say where they are.
-  let jumpTo = null; // the card a row's jump is scrolling to
-  let readFrom = null; // the card at the line when the page last looked, as the student scrolled
-  function follow() {
-    if (paced || !lesson || inlineInChat()) return;
-    const shown = steps.filter((s) => s.row.getClientRects().length);
-    const top = (s) => s.row.getBoundingClientRect().top;
-    const read = scrollY < 1 ? shown[0] : scrollY + innerHeight >= document.documentElement.scrollHeight - 1 ? shown.findLast((s) => top(s) < innerHeight) : shown.findLast((s) => top(s) <= innerHeight / 3) ?? shown[0];
-    if (!read || (jumpTo && read !== jumpTo)) return;
-    jumpTo = null;
-    const [from, to] = [readFrom ?? read, read].map((s) => steps.indexOf(s)).sort((a, b) => a - b);
-    readFrom = read;
-    const passed = steps.slice(from, to + 1).filter((s) => !s.seen);
-    for (const s of passed) s.seen = true;
-    if (read === steps[at] && !passed.length) return;
-    at = steps.indexOf(read);
-    progress();
-    tell({ type: 'step', step: stepName(), block: read.block?.id ?? null });
-  }
-  addEventListener('scroll', follow, { passive: true });
-  addEventListener('resize', follow);
-  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => (jumpTo = null), { capture: true, passive: true });
-  for (const type of ['pointerdown', 'focusin']) {
-    $('steps').addEventListener(
-      type,
-      (e) => {
-        const s = !paced && steps.find((x) => x.row.contains(e.target));
-        if (!s || s.seen) return;
-        s.seen = true;
-        progress();
-      },
-      true,
-    );
+    workOn(k);
+    returnTo = steps[k]; // the goal too, picked
+    bringUp(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   }
   $('prev').append(icon('left'));
   $('onward').append(icon('onward'));
@@ -2675,13 +2764,23 @@ export function start({ font }) {
     box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
   });
 
-  // One step at a time, or every card open at once (nothing to press to move on, nothing folded).
+  // One step at a time, or every card open at once (nothing to press to move on, nothing folded). The student keeps their
+  // place: the whole lesson opens with the card they are on up, and back from it, the step they are on opens, or from
+  // the page's top the one to go back to (returnTo).
   function setView(stepByStep) {
+    const whole = !paced;
+    const k = whole && steps[at]?.kind === 'intro' ? steps.indexOf(returnTo) : at;
     paced = stepByStep;
     $('nb').classList.toggle('whole', !paced);
     for (const r of document.querySelectorAll('input[name="view"]')) r.checked = r.value === (paced ? 'steps' : 'whole');
     if (!lesson) return;
-    if (paced) return go(Math.max(0, at), { quiet: true });
+    if (paced) {
+      go(Math.max(0, k), { quiet: true });
+      if (whole) scrollTo(0, 0);
+      return;
+    }
+    [since, returnTo, held, read] = [Infinity, steps[at], null, null];
+    steps[at].seen = true;
     for (const s of steps) {
       build(s);
       s.refresh?.();
@@ -2693,8 +2792,11 @@ export function start({ font }) {
     $('next').hidden = true;
     progress();
     window.dispatchEvent(new Event('resize'));
-    [jumpTo, readFrom] = [null, null];
-    follow(); // where the student is: the card in view
+    if (at === 0) return;
+    syncTheme(); // the style goes by where the page is now, and how tall the cards are by the style
+    bringUp();
+    // The keyboard goes along from the setting that opened the whole lesson: an arrow key there, to scroll, would change it.
+    if ($('settings').contains(document.activeElement)) (steps[at].cell.querySelector('h2') ?? $(`${steps[at].id}-kind`))?.focus({ preventScroll: true });
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
   // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
@@ -2863,7 +2965,8 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
-    [drawn, keptAt, rowsFrom, jumpTo, readFrom] = [new WeakMap(), null, null, null, null]; // the outline starts afresh with the next lesson
+    [drawn, keptAt, rowsFrom] = [new WeakMap(), null, null]; // the outline starts afresh with the next lesson
+    [since, returnTo, held, read] = [Infinity, null, null, null];
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
