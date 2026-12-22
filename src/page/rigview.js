@@ -51,15 +51,16 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // animate), and light the parts each is about with highlight(ids). names: what each part is called, by id, for the
 // key. drawn is false where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat
 // diagram.
-export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {}) {
+export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
   const T = duration(b);
   const frames = filled(b);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${b.title ?? b.id}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
   if (!renderer) return { nodes: compact ? [] : posesList(frames), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
-  // The pose's caption. It sits above the drawing and keeps the height of the longest one (each is under the shown one,
-  // out of sight), so the drawing stays put as the captions change.
+  // The pose's caption, said aloud as it changes (a live region), from the buttons and the slider as while it plays. It
+  // sits above the drawing and keeps the height of the longest one (each is under the shown one, out of sight), so the
+  // drawing stays put as the captions change.
   const caption = el('span', { className: 'now', ariaLive: 'polite' });
   const captions = el('p', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, f.caption)));
   const play = button('Play');
@@ -151,7 +152,7 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
   let playing = false;
   let lastIndex = -1;
   let moment = null; // compact: the step in play's part of the move, [from, to], for Play this step
-  function show(time, { quiet = false } = {}) {
+  function show(time) {
     t = Math.max(0, Math.min(T, time));
     const f = pose(t);
     stage.dataset.t = t.toFixed(2);
@@ -160,7 +161,6 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
     if (f.index !== lastIndex) {
       lastIndex = f.index;
       caption.textContent = f.caption;
-      if (!quiet && f.caption && !playing) say(f.caption);
     }
     draw();
   }
@@ -172,11 +172,11 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // a frame's time can be a little before playFrom's
     last = now;
     if (t >= end) return stop();
-    show(Math.min(end, t + dt * Number(speed.value)), { quiet: true });
+    show(Math.min(end, t + dt * Number(speed.value)));
     requestAnimationFrame(tick);
   }
   function playFrom(from, to) {
-    show(from, { quiet: true });
+    show(from);
     end = to;
     playing = true;
     stage.dataset.playing = 'true';
@@ -231,7 +231,7 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
     draw();
   });
   new ResizeObserver(() => draw()).observe(canvas);
-  show(0, { quiet: true });
+  show(0);
   stop();
 
   // The key under the drawing: each part's colour and name.
@@ -266,7 +266,7 @@ export function rigBlock(b, { say, tell }, { compact = false, names = {} } = {})
       stop();
       moment = from < to ? [from, to] : null;
       if (animate && moment) playFrom(from, to);
-      else show(to, { quiet: true });
+      else show(to);
       play.querySelector('.label-text').textContent = playText();
     };
     highlight();
