@@ -2,11 +2,11 @@
 //
 // Keys, focus, and answers typed on a phone. Each key does one thing, where the student expects it: the page's own keys
 // (Enter for the main button, A to H, Alt+← →) work from the open card or the page itself, and a key pressed in a
-// control anywhere else acts on that control only. Esc closes the innermost open layer and gives the keyboard back to
-// what opened it. A held key acts once. When the page moves or hides what has the keyboard, the keyboard lands on the
-// step, or on the button that is left. The outline is one Tab stop, with the arrows inside it. Nothing is said twice.
-// A right answer typed on a phone keyboard is marked right, and the boxes it is typed in are big enough that an iPhone
-// doesn't zoom in on them.
+// control acts on that control only, in the card (a clip, the 3D model, a box the main button does not check) as in the
+// settings and the outline. Esc closes the innermost open layer and gives the keyboard back to what opened it. A held
+// key acts once. When the page moves or hides what has the keyboard, the keyboard lands on the step, or on the button
+// that is left. The outline is one Tab stop, with the arrows inside it. Nothing is said twice. A right answer typed on a
+// phone keyboard is marked right, and the boxes it is typed in are big enough that an iPhone doesn't zoom in on them.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, back, SHOTS } from './harness.js';
@@ -42,9 +42,9 @@ const inChat = (width, maxHeight = 0, look = DARK) => ({ ...look, displayMode: '
 const filled = (width, height, look = DARK) => ({ ...look, displayMode: 'fullscreen', availableDisplayModes: BOTH, containerDimensions: { width, height } });
 
 // Opens the stand-in host on a lesson (or a lesson made from one), in a chat of Claude's colour. A full-screen view gets
-// a window of its height. Python is not fetched here: the code steps say it didn't load, which none of these tests
-// mind.
-async function lessonIn(name, context, { width = context.containerDimensions?.width ?? 760, height = 900, touch = false, lesson = null } = {}) {
+// a window of its height. before: run in the frame before the lesson comes. Python is not fetched here: the code steps
+// say it didn't load, which none of these tests mind (one brings a stand-in).
+async function lessonIn(name, context, { width = context.containerDimensions?.width ?? 760, height = 900, touch = false, lesson = null, before: first = null } = {}) {
   const host = await open(CAPS, context, { width, touch });
   host.tab.setDefaultTimeout(10000);
   await host.tab.route(/cdn\.jsdelivr\.net/, (r) => r.abort());
@@ -56,6 +56,7 @@ async function lessonIn(name, context, { width = context.containerDimensions?.wi
     await host.tab.setViewportSize({ width: width + 40, height });
     host.setContext({});
   }
+  if (first) await host.frame.evaluate(first);
   const { args, result } = results[name];
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult(lesson ? { ...result, structuredContent: { ...result.structuredContent, lesson } } : result);
@@ -63,6 +64,7 @@ async function lessonIn(name, context, { width = context.containerDimensions?.wi
   return host;
 }
 const lessonOf = (name) => results[name].result.structuredContent.lesson;
+const plainText = (text) => text.replaceAll('`', ''); // a lesson's text as it reads, without its code marks
 // Python's failure to load (the CDN is blocked here) is the only error these lessons may log.
 const errorsOf = (seen) => seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource/i.test(e));
 // Two frames drawn and a little more: long enough for a key's effects, the ones that should not happen included.
@@ -78,8 +80,9 @@ const focusOf = (frame) =>
     const name = (f.getAttribute('aria-label') ?? (radio || f.textContent)).trim().replace(/\s+/g, ' ').slice(0, 50);
     return `${where}: ${f.tagName.toLowerCase()}${f.id ? `#${f.id}` : ''} ${radio ? `(${radio})` : JSON.stringify(name)}`;
   });
-// Where the lesson is, as the student sees it: the open step, the answer picked there and what its band says, what is
-// open over or beside it, the view and its display mode, and the choices in the settings.
+// Where the lesson is, as the student sees it: the open step, the part of it in play (a how-to card's "2 of 4"), the
+// answer picked there and what its band says, what is open over or beside it, the view and its display mode, and the
+// choices in the settings.
 const state = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -87,6 +90,7 @@ const state = (frame) =>
     const opts = [...(card?.querySelectorAll('.opt') ?? [])];
     return {
       step: card?.id ?? null,
+      part: card?.querySelector('.acts .count')?.textContent ?? '',
       picked: 'ABCDEFGH'[opts.findIndex((o) => o.querySelector('input').checked)] ?? '',
       band: card?.querySelector('.band:not([hidden]) .band-h')?.textContent.trim() ?? '',
       settings: !$('settings').hidden,
@@ -189,6 +193,49 @@ const toStep = async (frame, k) => {
   await until(open, (at) => at === k, `step ${k} to open`);
 };
 
+// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
+const recordClip = async (tab) =>
+  Buffer.from(
+    await tab.evaluate(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = () => {
+          const k = (performance.now() - t0) / 1000;
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, 160, 120);
+          g.fillStyle = '#d9733c';
+          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
+          if (k < 1) requestAnimationFrame(frame);
+          else resolve();
+        };
+        frame();
+      });
+      recorder.stop();
+      await stopped;
+      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    }),
+    'base64',
+  );
+// Gives the open footage step a clip: the student's, through Load my clip, or the pro's, through its button in the fold.
+const CLIPS = { 'Load my clip': [0, 'my-try'], 'Load the pro clip': [1, 'pro'] };
+const loadClip = async ({ tab, frame }, name = 'Load my clip') => {
+  const [slot, file] = CLIPS[name];
+  const buffer = await recordClip(tab);
+  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), now(frame).getByRole('button', { name }).click()]);
+  await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
+  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm: \\d+\\.\\d s\\.$`).test(t), `the clip from ${name}, with its length`);
+};
+
 test('keys-1: Enter or Ctrl+Enter on a settings choice, or in About’s copy box, acts there only: no check, no step change', { timeout: 90000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717));
   const { frame, seen } = host;
@@ -227,6 +274,159 @@ test('keys-1: Enter or Ctrl+Enter on a settings choice, or in About’s copy box
   } finally {
     await host.tab.close();
   }
+});
+
+test('keys-1: in the card, a key pressed in the footage step’s boxes, on its clip, on the 3D model or on another language’s code acts there only; Enter in an answer box still checks', { timeout: 120000 }, async () => {
+  const host = await lessonIn('balisong-y2k', inChat(717));
+  const { tab, frame, seen } = host;
+  try {
+    const blocks = lessonOf('balisong-y2k').blocks;
+    const place = (type) => blocks.findIndex((b) => b.type === type) + 1;
+    await press(frame);
+    // The 3D model, on its own card and beside the how-to steps: the arrows turn it, and no key on it leaves the step or
+    // goes on to the next part.
+    for (const type of ['rig', 'steps']) {
+      await toStep(frame, place(type));
+      const model = now(frame).locator('canvas.rig-canvas');
+      await model.focus();
+      const before = await model.screenshot();
+      await key(host, 'ArrowRight', {}, `→ on the 3D model (${type})`);
+      assert.ok(!before.equals(await model.screenshot()), `→ turns the 3D model (${type})`);
+      for (const k of ['Enter', 'Control+Enter', 'Alt+ArrowRight', 'Alt+ArrowLeft']) await key(host, k, {}, `${k} on the 3D model (${type})`);
+    }
+
+    // Try it, after the last part: its box is one the main button checks, and Enter checks it.
+    const { items, tries } = blocks.find((b) => b.type === 'steps');
+    for (let k = 0; k < items.length; k++) await press(frame);
+    await now(frame).locator('input.answer').fill(String(tries.target));
+    await key(host, 'Enter', { band: `${tries.target} of ${tries.count} worked` }, 'Enter in Try it’s box');
+
+    // The footage step: From and To take a number, and Enter leaves it there.
+    await toStep(frame, place('footage'));
+    const card = now(frame);
+    await loadClip(host);
+    const [from, to] = [card.locator('input.secs').nth(0), card.locator('input.secs').nth(1)];
+    await from.click();
+    await tab.keyboard.press('Control+a');
+    await tab.keyboard.type('0.2');
+    await key(host, 'Enter', {}, 'Enter in From');
+    assert.equal(await from.inputValue(), '0.2');
+    await to.focus();
+    await tab.keyboard.press('ArrowDown');
+    const less = await to.inputValue();
+    await key(host, 'Enter', {}, 'Enter in To');
+    assert.equal(await to.inputValue(), less);
+
+    // The clip, the next Tab stop after Load my clip: Alt+arrows leave the step where it is, and Enter plays the clip.
+    await card.getByRole('button', { name: 'Load my clip' }).focus();
+    await key(host, 'Tab', { focus: /: video / }, 'Tab from Load my clip');
+    for (const k of ['Alt+ArrowRight', 'Alt+ArrowLeft']) await key(host, k, {}, `${k} on the clip`);
+    const clip = card.locator('video');
+    await clip.evaluate((v) => v.addEventListener('play', () => (v.dataset.played = Number(v.dataset.played ?? 0) + 1)));
+    await key(host, 'Enter', {}, 'Enter on the clip');
+    assert.equal(await clip.getAttribute('data-played'), '1', 'Enter plays the clip');
+    assert.deepEqual(errorsOf(seen), []);
+  } finally {
+    await tab.close();
+  }
+
+  // The same program in another language: its code is a Tab stop, to scroll by the arrows. Enter there does not check a
+  // guess typed above; Enter in the guess box does (Python doesn't load here, so the check says so).
+  const py = await lessonIn('python-basics', inChat(717));
+  try {
+    const { frame: f } = py;
+    const b = lessonOf('python-basics').blocks.find((x) => x.also);
+    await press(f);
+    await toStep(f, lessonOf('python-basics').blocks.indexOf(b) + 1);
+    await until(() => now(f).locator('.py-down').isVisible(), Boolean, 'Python to fail to load');
+    const guess = now(f).locator('.code-guess');
+    await guess.fill('4 pear');
+    await now(f).getByRole('tab', { name: b.also[0].language }).click();
+    await now(f).locator('.code-alt').filter({ visible: true }).focus();
+    await listen(f);
+    await key(py, 'Enter', {}, `Enter on the ${b.also[0].language} code`);
+    await key(py, 'Alt+ArrowRight', {}, `Alt+→ on the ${b.also[0].language} code`);
+    assert.deepEqual(await said(f), [], 'nothing checked');
+    await guess.focus();
+    await py.tab.keyboard.press('Enter');
+    await until(() => said(f), (s) => s.some((x) => x.text === "Python isn't loaded"), 'Enter in the guess box to check it');
+  } finally {
+    await py.tab.close();
+  }
+});
+
+// Which keys the page takes from the Tab stops of the open card: Enter where it presses the main button though it should
+// not (or does not though it should), and a letter or Alt+arrows where one picks an answer or leaves the step. The keys
+// are events made here, so a control's own action is not set off, and presses of the main button are caught, so the card
+// stays as it is. Returns how many stops there are, and the keys that did something they should not.
+const keysTaken = (frame) =>
+  frame.evaluate(() => {
+    const open = () => document.querySelector('.step[data-state="now"]');
+    const card = open();
+    const stops = [...card.querySelectorAll('a[href], button, input, select, textarea, summary, video, [tabindex="0"]')].filter((s) => s.getClientRects().length && !s.disabled && !s.matches('[data-primary]'));
+    const named = (s) => `${s.tagName.toLowerCase()}.${s.className} ${JSON.stringify((s.getAttribute('aria-label') ?? s.textContent).trim().slice(0, 40))}`;
+    const send = (s, init) => s.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+    const wrong = [];
+    let pressed = false;
+    const caught = (e) => {
+      if (e.target.closest?.('[data-primary]')) pressed = true;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    addEventListener('click', caught, true);
+    for (const s of stops) {
+      const was = s.value;
+      pressed = false;
+      send(s, { key: 'Enter' });
+      if (s.value !== was) s.value = was; // the code editor's new line
+      if (pressed !== s.matches('.opt input, .answer, .code-guess')) wrong.push(`Enter on ${named(s)} ${pressed ? 'presses' : 'does not press'} the main button`);
+    }
+    removeEventListener('click', caught, true);
+    const picked = () => [...card.querySelectorAll('.opt input')].findIndex((r) => r.checked);
+    for (const s of stops.filter((x) => !x.matches('.opt input'))) {
+      for (const init of [{ key: 'b' }, { key: 'ArrowRight', altKey: true }, { key: 'ArrowLeft', altKey: true }]) {
+        const was = picked();
+        send(s, init);
+        if (picked() !== was) wrong.push(`${init.key} on ${named(s)} picks an answer`);
+        if (open() === card) continue;
+        wrong.push(`Alt+${init.key} on ${named(s)} leaves the step`);
+        return { stops: stops.length, wrong };
+      }
+    }
+    return { stops: stops.length, wrong };
+  });
+
+test('keys-1: on every card of each lesson, Enter presses the main button from an answer to pick or type in and from no other Tab stop, and letters and Alt+arrows act from none', { timeout: 240000 }, async () => {
+  const wrong = [];
+  for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) {
+    const host = await lessonIn(name, inChat(760));
+    const { tab, frame, seen } = host;
+    try {
+      await press(frame);
+      const count = await frame.locator('#steps > .step').count();
+      let stops = 0;
+      for (let k = 1; k < count; k++) {
+        await toStep(frame, k);
+        const card = now(frame);
+        // What the card holds back shows too: its folds, the run's practice, a clip, the other language's code. An
+        // answer is picked, so that the question has its main button.
+        await card.locator('details').evaluateAll((all) => all.forEach((d) => (d.open = true)));
+        if (await card.getByRole('button', { name: 'Try one yourself' }).isVisible()) await card.getByRole('button', { name: 'Try one yourself' }).click();
+        if (await card.getByRole('button', { name: 'Load my clip' }).isVisible()) await loadClip(host);
+        if (await card.getByRole('tab').count()) await card.getByRole('tab').nth(1).click();
+        if (await card.locator('.opt').count()) await card.locator('.opt').first().click();
+        const taken = await keysTaken(frame);
+        const id = await frame.evaluate((j) => document.querySelectorAll('#steps > .step')[j].id, k);
+        wrong.push(...taken.wrong.map((w) => `${name}, ${id}: ${w}`));
+        stops += taken.stops;
+      }
+      assert.ok(stops > 40, `${name}: ${stops} Tab stops tried`);
+      assert.deepEqual(errorsOf(seen), []);
+    } finally {
+      await tab.close();
+    }
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test('keys-3: Esc closes the innermost open layer and gives the keyboard back to what opened it; in full screen with nothing open it goes back to the chat', { timeout: 90000 }, async () => {
@@ -391,6 +591,38 @@ test('keys-9: a held Enter acts once: on Continue it goes one step, and on Think
   }
 });
 
+test('keys-9: a held Esc closes one layer, without going on to leave full screen, and a held Alt+→ goes one step', { timeout: 60000 }, async () => {
+  const host = await lessonIn('quicksort', filled(1200, 800), { width: 1200, height: 800 });
+  const { tab, frame } = host;
+  // Presses a key and keeps it down, as the system repeats it, then checks what changed: only what is expected.
+  const held = async (k, expect, why) => {
+    const was = await state(frame);
+    const keys = k.split('+');
+    for (const mod of keys.slice(0, -1)) await tab.keyboard.down(mod);
+    for (let n = 0; n < 6; n++) {
+      await tab.keyboard.down(keys.at(-1));
+      await settle(frame, 30);
+    }
+    for (const up of keys.reverse()) await tab.keyboard.up(up);
+    await settle(frame, 200);
+    assert.deepEqual(await state(frame), { ...was, ...expect }, why);
+  };
+  try {
+    const blocks = lessonOf('quicksort').blocks;
+    await start(host);
+    await frame.locator('#settings-btn').click();
+    await frame.locator('input[name="text"][value="normal"]').focus();
+    await held('Escape', { settings: false }, 'Esc held in the settings closes them and stays in full screen');
+    await now(frame).locator('.ask').click();
+    await held('Escape', { ask: false }, 'Esc held in Ask’s list closes it and stays in full screen');
+    await now(frame).locator('h2').focus();
+    await held('Alt+ArrowRight', { step: `step-${blocks[1].id}` }, 'Alt+→ held on the card goes one step');
+    await held('Alt+ArrowLeft', { step: `step-${blocks[0].id}` }, 'Alt+← held goes one back');
+  } finally {
+    await tab.close();
+  }
+});
+
 test('keys-10: Ctrl, Cmd or Alt with a letter never picks an answer; a plain letter does', { timeout: 60000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717));
   const { frame } = host;
@@ -416,6 +648,10 @@ test('keys-13: each thing is said once; a row and a number are described by what
     const quiz = blocks.findIndex((b) => b.type === 'quiz');
     await start(host);
     await listen(frame);
+    // A step is named as it opens, and the goal in one word.
+    await key(host, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: span/ }, 'Alt+← to the goal');
+    await key(host, 'Alt+ArrowRight', { step: `step-${blocks[0].id}`, focus: /: h2/ }, 'Alt+→ from the goal');
+    assert.deepEqual((await said(frame)).map((x) => x.text), ['Goal', `Step 1 of ${blocks.length}, ${plainText(blocks[0].title)}`]);
     // Copy in About this view: its note says so, once.
     await frame.locator('#settings-btn').click();
     await frame.locator('#about > summary').click();
@@ -435,8 +671,19 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await now(frame).getByRole('button', { name: 'Think so' }).click();
     await until(() => state(frame), (s) => s.band !== '', 'the result');
     await settle(frame, 200);
-    const result = (await said(frame)).filter((x) => /^Not quite/.test(x.text));
-    assert.equal(result.length, 1, `said once: ${JSON.stringify(result)}`);
+    const result = (await said(frame)).filter((x) => /Not quite/.test(x.text));
+    const { why, because } = blocks[quiz].questions[0];
+    // Its lines are said as they show: each on its own, not run into the next.
+    assert.deepEqual(result.map((x) => x.text), [`Not quite. ${plainText(why[wrong])} You'll get this one again at the end.`], 'said once');
+    // Right the second time: the reason, and not what is folded under it (why each wrong answer is wrong).
+    await press(frame);
+    await now(frame).locator('.opt').nth(blocks[quiz].questions[0].answer).click();
+    await settle(frame);
+    await said(frame);
+    await press(frame);
+    await until(() => state(frame), (s) => s.band === 'Correct', 'the second try');
+    await settle(frame, 200);
+    assert.deepEqual((await said(frame)).map((x) => x.text), [`Correct. Why: ${plainText(because)} Why each wrong answer is wrong.`]);
 
     // A number in the strip: named for its step and how it went, described by what the step is for.
     const chip = await ax(host, '#chips .chip[aria-current="step"]');
@@ -452,7 +699,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     assert.equal(group.description, (await now(frame).locator('.ask-list .small-note').textContent()).trim());
     await said(frame);
     await host.tab.keyboard.press('Enter');
-    await until(() => said(frame), (s) => s.some((x) => x.region === 'announce' && /^Check the chat/.test(x.text)), 'the sent note, aloud');
+    await until(() => said(frame), (s) => s.some((x) => x.region === 'announce' && /Check the chat/.test(x.text)), 'the sent note, aloud');
   } finally {
     await host.tab.close();
   }
@@ -470,6 +717,355 @@ test('keys-13: each thing is said once; a row and a number are described by what
     assert.ok(!goal.description.includes(lessonOf('quicksort').goal), `the goal said once: ${goal.description}`);
   } finally {
     await full.tab.close();
+  }
+});
+
+// A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
+// different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says.
+const TRACKER = `
+let n = 0;
+const hand = (k) => Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(k / 3 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(k / 4 + i * 1.3), z: 0 }));
+export const FilesetResolver = { forVisionTasks: async () => ({}) };
+export const HandLandmarker = {
+  createFromOptions: async () => {
+    if (globalThis.__tracker === 'down') throw new Error('The model did not load');
+    return { detectForVideo: () => ({ landmarks: globalThis.__tracker === 'none' ? [] : [hand(n++)] }), close() {} };
+  },
+};
+export const PoseLandmarker = HandLandmarker;`;
+
+test('keys-13: a pose of the 3D model, a refused camera and a comparison of two clips are each said once', { timeout: 120000 }, async () => {
+  const host = await lessonIn('balisong-y2k', inChat(760));
+  const { tab, frame, seen } = host;
+  // What is said by the time the page is quiet again, and that each of these is said once (words in two live regions at
+  // once are said twice).
+  const once = async (words, why) => {
+    await settle(frame, 300);
+    const all = (await said(frame)).map((x) => x.text);
+    for (const w of [words].flat()) assert.equal(all.filter((t) => t.includes(w)).length, 1, `${why}: “${w}” once: ${JSON.stringify(all, null, 1)}`);
+    return all;
+  };
+  try {
+    const { blocks } = lessonOf('balisong-y2k');
+    const place = (type) => blocks.findIndex((b) => b.type === type) + 1;
+    const rig = blocks.find((b) => b.type === 'rig');
+    await tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+    // A host that lets the page ask for the camera, and a student who refuses it.
+    await frame.evaluate(() => {
+      for (const policy of ['permissionsPolicy', 'featurePolicy']) Object.defineProperty(document, policy, { value: { allowsFeature: (f) => f === 'camera' } });
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException('Permission denied', 'NotAllowedError');
+      };
+    });
+    await press(frame);
+
+    // The 3D model: the caption of the pose it goes to, from each of its buttons and from the slider.
+    await toStep(frame, place('rig'));
+    await listen(frame);
+    const card = now(frame);
+    await card.getByRole('button', { name: 'Next pose' }).click();
+    await once(rig.keyframes[1].caption, 'Next pose');
+    await card.getByRole('button', { name: 'Next pose' }).click();
+    await once(rig.keyframes[2].caption, 'Next pose again');
+    await card.getByRole('button', { name: 'Previous pose' }).click();
+    await once(rig.keyframes[1].caption, 'Previous pose');
+    await card.locator('.rig-scrub input').focus();
+    await tab.keyboard.press('End');
+    await once(rig.keyframes.at(-1).caption, 'End on the slider');
+
+    // The camera refused: the note says so.
+    await toStep(frame, place('footage'));
+    await settle(frame, 200);
+    await said(frame);
+    await card.getByRole('button', { name: 'Film my try' }).click();
+    await until(() => card.locator('.try-note').textContent(), (t) => t.length > 0, 'the note on the camera');
+    await once('The camera can’t be used here. Film your try on your phone, then press Load my clip.', 'a refused camera');
+
+    // A comparison: what it is at, then how it ended. The tracker does not start; no hand is found; two clips compared.
+    await loadClip(host);
+    await card.locator('.pro-compare > summary').click();
+    await loadClip(host, 'Load the pro clip');
+    const compare = card.getByRole('button', { name: 'Track and compare' });
+    const at = ['Loading the hand tracker…', 'Tracking the pro clip…', 'Tracking your clip…'];
+    for (const [tracker, end, stages] of [
+      ['down', 'Could not track the clips: The model did not load.', at.slice(0, 1)],
+      ['none', 'had too few frames with a hand in view to compare.', at],
+      ['hands', 'On average your joint angles are', at],
+    ]) {
+      await frame.evaluate((t) => (globalThis.__tracker = t), tracker);
+      await compare.click();
+      await until(() => card.locator('.report').innerText(), (t) => t.includes(end), `the comparison to end (${tracker})`, 40000);
+      const all = await once([...stages, end], `the comparison (${tracker})`);
+      assert.deepEqual(all.filter((t) => t.startsWith('Match')).length, tracker === 'hands' ? 1 : 0, 'the match, once');
+    }
+    // A message sent from the report: what happened to it is said once too, now that the report is not read by itself.
+    await card.getByRole('button', { name: 'Ask the tutor about this', exact: true }).click();
+    await until(() => seen.messages, (m) => m.length === 1, 'the message');
+    await once('Check the chat: send it there if Claude asks.', 'the note under the report');
+    assert.deepEqual(errorsOf(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// A stand-in for Python, in place of the worker it runs in: it prints a line made from the code, so that two programs
+// that differ print different lines, or fails to load while the frame's __python is 'down' (or 'slow': in a while).
+const PYTHON = () => {
+  globalThis.__python = 'down';
+  window.Worker = class {
+    constructor() {
+      setTimeout(() => this.onmessage({ data: { up: true } }));
+    }
+    postMessage({ id, load, code }) {
+      const python = globalThis.__python;
+      const reply = python !== 'up' ? { fail: 'no network' } : load ? { loaded: true } : { out: `${code.length} characters\n` };
+      setTimeout(() => this.onmessage({ data: { id, ...reply } }), python === 'slow' ? 700 : 0);
+    }
+    terminate() {}
+  };
+};
+
+test('keys-7: when a button goes away or switches off as it is pressed, the keyboard goes on to the button that is left, not to the page', { timeout: 120000 }, async () => {
+  // Presses the button named by keyboard, and checks where the keyboard is after (and what else the press changes).
+  const pressed = async (host, name, focus, expect = {}) => {
+    const button = now(host.frame).getByRole('button', { name, exact: true });
+    await until(() => button.isEnabled(), Boolean, `${name} to be there`);
+    await button.focus();
+    await key(host, 'Enter', { ...expect, focus }, `Enter on ${name}`);
+  };
+
+  // The run: Back switches off at its start. The hint on its practice goes away as it opens.
+  const quick = await lessonIn('quicksort', inChat(760));
+  try {
+    const { frame } = quick;
+    await start(quick);
+    await toStep(frame, lessonOf('quicksort').blocks.findIndex((b) => b.type === 'algorithm') + 1);
+    await now(frame).getByRole('button', { name: 'Next move' }).click();
+    await pressed(quick, 'Back', /: button "Next move"/);
+    await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
+    const box = now(frame).locator('input.answer');
+    await box.fill('99');
+    const need = (await now(frame).locator('.why-off').textContent()).match(/\d+/)?.[0];
+    if (need) await box.fill(Array(Number(need)).fill(99).join(', '));
+    await press(frame);
+    await until(() => state(frame), (s) => s.band === 'Not quite', 'a wrong answer');
+    await pressed(quick, 'Need a hint?', /: button "Try again/, { band: 'Hint' });
+  } finally {
+    await quick.tab.close();
+  }
+
+  const py = await lessonIn('python-basics', inChat(760), { before: PYTHON });
+  try {
+    const { frame } = py;
+    const { blocks } = lessonOf('python-basics');
+    const place = (test) => blocks.findIndex(test) + 1;
+    await start(py);
+    // Python that didn't load: Try again goes with its message, and takes the keyboard back if Python fails again,
+    // unless the student is typing by then, as the page says to meanwhile.
+    const down = () => now(frame).locator('.py-down').isVisible();
+    await toStep(frame, place((b) => b.task === 'predict'));
+    await until(down, Boolean, 'Python to fail to load');
+    await frame.evaluate(() => (globalThis.__python = 'slow'));
+    await pressed(py, 'Try again', /: button "Run to check/);
+    await until(down, Boolean, 'Python to fail again');
+    assert.match(await focusOf(frame), /: button "Try again"/, 'back on Try again');
+    await pressed(py, 'Try again', /: button "Run to check/);
+    await now(frame).locator('.code-guess').click();
+    await py.tab.keyboard.type('4 pe');
+    assert.equal(await down(), false, 'typing before it fails');
+    await until(down, Boolean, 'Python to fail a third time');
+    await py.tab.keyboard.type('ar');
+    assert.equal(await now(frame).locator('.code-guess').inputValue(), '4 pear', 'the typing goes on in the guess box');
+    await toStep(frame, place((b) => b.task === 'modify'));
+    await until(down, Boolean, 'Python to be down here too');
+    await frame.evaluate(() => (globalThis.__python = 'up'));
+    await pressed(py, 'Try again', /: button "Check/);
+    // A miss, then its hint; a second, then the solution.
+    await press(frame);
+    await until(() => state(frame), (s) => s.band === 'Not quite', 'a miss');
+    await pressed(py, 'Need a hint?', /: button "Check/, { band: 'Hint' });
+    await pressed(py, 'Show solution', /: button "Continue/, { band: 'Worked solution' });
+    // The card on a line of code, for each language: closed with its ×, back on the line's number.
+    const other = blocks.find((b) => b.also);
+    await toStep(frame, blocks.indexOf(other) + 1);
+    for (const language of ['Python', other.also[0].language]) {
+      await now(frame).getByRole('tab', { name: language, exact: true }).click();
+      await now(frame).locator('.code-gutter').filter({ visible: true }).locator('.ln').nth(1).click();
+      await until(() => now(frame).locator('.line-card').isVisible(), Boolean, 'the card on line 2');
+      await pressed(py, 'Close', /: button "Line 2/);
+      assert.equal(await now(frame).locator('.line-card').isVisible(), false);
+    }
+    // The flashcards: Not yet, and Start over once all are learnt.
+    await toStep(frame, place((b) => b.type === 'flashcards'));
+    await press(frame);
+    await pressed(py, 'Not yet', /: button "Show the back/);
+    const last = now(frame).getByRole('button', { name: 'Start over' });
+    for (let k = 0; k < 40 && !(await last.isVisible()); k++) await press(frame);
+    await pressed(py, 'Start over', /: button "Show the back/);
+  } finally {
+    await py.tab.close();
+  }
+
+  // Track and compare waits while it runs, and keeps the keyboard. The goal of a lesson with safety notes takes the
+  // keyboard on its first line, as any other does.
+  const skill = await lessonIn('balisong-y2k', inChat(760));
+  try {
+    const { tab, frame } = skill;
+    const { blocks } = lessonOf('balisong-y2k');
+    await tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+    await start(skill);
+    await key(skill, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: span/ }, 'Alt+← to the goal');
+    await key(skill, 'Alt+ArrowRight', { step: `step-${blocks[0].id}`, focus: new RegExp(`^step-${blocks[0].id}: h2`) }, 'Alt+→ from the goal');
+    await toStep(frame, blocks.findIndex((b) => b.type === 'footage') + 1);
+    const card = now(frame);
+    await loadClip(skill);
+    await card.locator('.pro-compare > summary').click();
+    await loadClip(skill, 'Load the pro clip');
+    await frame.evaluate(() => (globalThis.__tracker = 'hands'));
+    const compare = card.getByRole('button', { name: 'Track and compare' });
+    await compare.focus();
+    await key(skill, 'Enter', {}, 'Enter on Track and compare');
+    // Pressed again while it runs, it does nothing; the comparison comes once.
+    await key(skill, 'Enter', {}, 'Enter on Track and compare while it runs');
+    await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
+    assert.match(await focusOf(frame), /: button "Track and compare"/, 'still on the button');
+    assert.equal(await compare.isEnabled(), true, 'it can run again');
+  } finally {
+    await skill.tab.close();
+  }
+});
+
+test('keys-8: in the whole lesson, where Continue does not show, the last answer on a card leaves the keyboard on that card', { timeout: 90000 }, async () => {
+  const whole = async (name, options = {}) => {
+    const host = await lessonIn(name, filled(1200, 800), { width: 1200, height: 800, ...options });
+    const { frame } = host;
+    await press(frame);
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => state(frame), (s) => s.whole, 'the whole lesson');
+    await frame.locator('#settings-btn').click();
+    return host;
+  };
+  // Presses a button of a block's card by keyboard; the keyboard ends on the card's heading.
+  const last = async ({ tab, frame }, b, name, done) => {
+    const card = frame.locator(`#step-${b.id}`);
+    await card.getByRole('button', { name, exact: true }).focus();
+    await tab.keyboard.press('Enter');
+    if (done) await until(() => card.locator('.band').textContent(), (t) => t.startsWith(done), `${b.id}: ${done}`);
+    await until(() => focusOf(frame), (f) => f.startsWith(`step-${b.id}: h2`), `${b.id}: the keyboard on its card after ${name}`);
+  };
+  const quick = await whole('quicksort');
+  try {
+    const { blocks } = lessonOf('quicksort');
+    const quiz = blocks.find((b) => b.type === 'quiz');
+    const practice = blocks.find((b) => b.type === 'practice');
+    await quick.frame.locator(`#step-${quiz.id} .opt input`).nth(quiz.questions.at(-1).answer).check();
+    await last(quick, quiz, 'Think so', 'Correct');
+    for (let k = 1; k < practice.problems.length; k++) await quick.frame.locator(`#step-${practice.id}`).getByRole('button', { name: 'Skip', exact: true }).click();
+    await last(quick, practice, 'Skip');
+  } finally {
+    await quick.tab.close();
+  }
+  const py = await whole('python-basics', { before: PYTHON });
+  try {
+    const { frame } = py;
+    const modify = lessonOf('python-basics').blocks.find((b) => b.task === 'modify');
+    const card = frame.locator(`#step-${modify.id}`);
+    await until(() => card.locator('.py-down').isVisible(), Boolean, 'Python to fail to load');
+    await frame.evaluate(() => (globalThis.__python = 'up'));
+    await card.getByRole('button', { name: 'Try again' }).click();
+    await card.locator('.code-edit').fill(modify.solution);
+    await last(py, modify, 'Check', 'Correct');
+  } finally {
+    await py.tab.close();
+  }
+});
+
+test('keys-1: back on a step whose last question was skipped, Enter goes on, and records no answer', { timeout: 60000 }, async () => {
+  const host = await lessonIn('quicksort', inChat(717));
+  const { frame, seen } = host;
+  try {
+    const { blocks } = lessonOf('quicksort');
+    const k = blocks.findIndex((b) => b.type === 'quiz');
+    assert.equal(blocks[k].questions.length, 1, 'its only question is its last');
+    await start(host);
+    await toStep(frame, k + 1);
+    await now(frame).locator('.opt').first().click();
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    await until(() => state(frame), (s) => s.step === `step-${blocks[k + 1].id}`, 'the next step');
+    await now(frame).locator('h2').press('Alt+ArrowLeft');
+    await until(() => state(frame), (s) => s.step === `step-${blocks[k].id}`, 'the skipped question again');
+    await key(host, 'Enter', { step: `step-${blocks[k + 1].id}`, picked: '', focus: /: h2/ }, 'Enter on the skipped question’s card');
+    const at = await frame.locator('#chips .chip').nth(k + 1).getAttribute('aria-label');
+    assert.match(at, /, not sure$/, `it stays skipped: ${at}`);
+    assert.deepEqual(errorsOf(seen), []);
+  } finally {
+    await host.tab.close();
+  }
+});
+
+test('keys-13: Python is said once: that it didn’t load, on a card it is for, however many cards wait on it; and that it runs, though Check runs the lesson’s solution too', { timeout: 90000 }, async () => {
+  const WORDS = "Python didn't load, so this can't run here.";
+  const { blocks } = lessonOf('python-basics');
+  const code = blocks.flatMap((b, k) => (b.type === 'code' ? [k + 1] : []));
+  // Python answers when the test says so (__fail), so that it fails with several code cards opened.
+  const LATE = () => {
+    window.Worker = class {
+      constructor() {
+        setTimeout(() => this.onmessage({ data: { up: true } }));
+      }
+      postMessage({ id }) {
+        globalThis.__fail = () => this.onmessage({ data: { id, fail: 'no network' } });
+      }
+      terminate() {}
+    };
+  };
+  for (const [where, open, says] of [
+    ['on a code card', async (f) => toStep(f, code[2]), [WORDS]],
+    ['on a card to read', async (f) => toStep(f, 1), []],
+    ['in the whole lesson', async (f) => {
+      await f.locator('#settings-btn').click();
+      await f.locator('label.seg', { hasText: 'The whole lesson' }).click();
+      await until(() => state(f), (s) => s.whole, 'the whole lesson');
+    }, [WORDS]],
+  ]) {
+    const host = await lessonIn('python-basics', filled(1200, 800), { width: 1200, height: 800, before: LATE });
+    const { frame } = host;
+    try {
+      await start(host);
+      for (const k of code.slice(0, 3)) await toStep(frame, k);
+      await open(frame);
+      await settle(frame, 200);
+      await listen(frame);
+      await frame.evaluate(() => globalThis.__fail());
+      await settle(frame, 200);
+      assert.deepEqual((await said(frame)).map((x) => x.text), says, where);
+    } finally {
+      await host.tab.close();
+    }
+  }
+
+  // Check on code to change: the student's code runs, then the lesson's own solution, to compare the two.
+  const host = await lessonIn('python-basics', inChat(760), { before: PYTHON });
+  try {
+    const { frame } = host;
+    const modify = blocks.find((b) => b.task === 'modify');
+    await start(host);
+    await toStep(frame, blocks.indexOf(modify) + 1);
+    await until(() => now(frame).locator('.py-down').isVisible(), Boolean, 'Python to fail to load');
+    await frame.evaluate(() => (globalThis.__python = 'up'));
+    await now(frame).getByRole('button', { name: 'Try again' }).click();
+    await now(frame).locator('.code-edit').fill(modify.solution);
+    // What it prints is read from a region that is there before the words: one that comes with them is often not read.
+    assert.ok(await now(frame).locator('.code-out').evaluate((out) => out.closest('[aria-live="polite"]').getClientRects().length > 0), 'a region for the output, before there is any');
+    await settle(frame, 200);
+    await listen(frame);
+    await press(frame);
+    await until(() => state(frame), (s) => s.band === 'Correct', 'the check');
+    await settle(frame, 200);
+    assert.deepEqual((await said(frame)).map((x) => x.text), ['Running…', `${modify.solution.length} characters`, 'Correct. Compare with the worked solution.']);
+  } finally {
+    await host.tab.close();
   }
 });
 
@@ -647,40 +1243,6 @@ const typedSizes = (frame) =>
       .map((f) => ({ what: `${f.tagName.toLowerCase()}${f.id ? `#${f.id}` : ''}.${f.className}`, px: parseFloat(getComputedStyle(f).fontSize) })),
   );
 
-// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
-const recordClip = async (tab) =>
-  Buffer.from(
-    await tab.evaluate(async () => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
-      const g = canvas.getContext('2d');
-      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
-      const chunks = [];
-      recorder.ondataavailable = (e) => chunks.push(e.data);
-      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-      recorder.start();
-      const t0 = performance.now();
-      await new Promise((resolve) => {
-        const frame = () => {
-          const k = (performance.now() - t0) / 1000;
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, 160, 120);
-          g.fillStyle = '#d9733c';
-          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
-          if (k < 1) requestAnimationFrame(frame);
-          else resolve();
-        };
-        frame();
-      });
-      recorder.stop();
-      await stopped;
-      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
-      let text = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return btoa(text);
-    }),
-    'base64',
-  );
-
 test('phone-6: on a touch screen the code editor, the guess and answer boxes and About’s box are 16px or more, in the chat, full screen and a wider chat, so an iPhone does not zoom', { timeout: 90000 }, async () => {
   for (const [context, width] of [[inChat(390), 390], [filled(390, 800), 390], [inChat(760), 760]]) {
     const host = await lessonIn('python-basics', context, { width, height: 800, touch: true });
@@ -723,12 +1285,8 @@ test('phone-6: on a phone, every box to type in on every step of each lesson is 
         if (await tryOne.isVisible()) await tryOne.click();
         // The footage step: the From and To boxes come with a clip, filmed or loaded. On a phone it is loaded, or
         // filmed through Load my clip.
-        const loadClip = card.getByRole('button', { name: 'Load my clip' });
-        if (await loadClip.isVisible()) {
-          const clip = await recordClip(tab);
-          const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), loadClip.click()]);
-          await chooser.setFiles({ name: 'my-try.webm', mimeType: 'video/webm', buffer: clip });
-          await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^my-try\.webm: \d+\.\d s\.$/.test(t), 'your clip, with its length');
+        if (await card.getByRole('button', { name: 'Load my clip' }).isVisible()) {
+          await loadClip(host);
           footage = k;
         }
         seenSizes.push(...(await typedSizes(frame)));
