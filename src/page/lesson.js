@@ -1582,7 +1582,9 @@ export function start({ font }) {
       const test = firstTest > 0 ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
         testPath = true;
-        go(firstTest);
+        if (paced) return go(firstTest);
+        jump(firstTest);
+        steps[firstTest].c.onTest?.();
       });
       c.secondary(test);
       c.primary('Show me step 1');
