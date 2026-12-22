@@ -1938,7 +1938,8 @@ export function start({ font }) {
         const again = marked.filter(([s, state]) => (itemKeys(s.block).length ? itemKeys(s.block).some(owed) : state === 'miss' || state === 'unsure'));
         const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
         const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
-        look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]));
+        // Drawn again only when what they show changes, so a press on one of them is not lost.
+        fill(look, [...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))])]);
 
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
