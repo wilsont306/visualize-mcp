@@ -2710,14 +2710,16 @@ export function start({ font }) {
 
   // ---- Keys --------------------------------------------------------------------------------------------------------
   // The page's own keys work from the open card or from the page itself: Enter presses the card's main button (Ctrl or
-  // Cmd+Enter in a text box), A to H pick an option, and Alt+← → go to the step before or after. A key pressed in a
-  // control acts on that control only: a choice in the settings, a text box, a button other than the main one, the
-  // outline, Ask's list. Esc closes what is open, the innermost first. A key held down acts once.
-  const CONTROL = 'button, a[href], summary, select, input, textarea, [contenteditable]:not([contenteditable="false"])';
-  const TYPED = /^(INPUT|TEXTAREA|SELECT)$/;
+  // Cmd+Enter in a text box of lines), A to H pick an option, and Alt+← → go to the step before or after. A key pressed
+  // in a control acts on that control only: a choice in the settings, a box, a clip, the 3D model, a button other than
+  // the main one, the outline, Ask's list. Esc closes what is open, the innermost first. A key held down acts once.
+  // A control is what the student acts on, and what the page makes a Tab stop (tabindex 0): the 3D model and the code in
+  // another language, which take the arrows.
+  const CONTROL = 'button, a[href], summary, select, input, textarea, video, audio, [tabindex="0"], [contenteditable]:not([contenteditable="false"])';
   // What a key pressed on t is pressed on, for the page's keys: the open card, and t's part in it ('page' for the page
-  // itself or the card's own words and heading, 'option', 'main' for its main button, 'box' for a one-line text box,
-  // 'lines' for a text box of lines). Null where t is a control with keys of its own, or is outside the open card.
+  // itself or the card's own words and heading, 'option', 'main' for its main button, 'box' for a one-line answer, which
+  // the main button checks, 'lines' for a text box of lines). Null where t is a control with keys of its own, or is
+  // outside the open card.
   function keyPlace(t) {
     if (t === document.body || t === document.documentElement) return steps[at] ? { cell: steps[at].cell, is: 'page' } : null;
     const cell = t.closest?.('.step .cell');
@@ -2726,13 +2728,16 @@ export function start({ font }) {
     if (t.matches('.opt input')) return { cell, is: 'option' };
     if (t.matches('[data-primary]')) return { cell, is: 'main' };
     if (t.matches('textarea')) return { cell, is: 'lines' };
-    if (t.matches('input:not([type="checkbox"], [type="radio"], [type="button"], [type="range"])')) return { cell, is: 'box' };
+    if (t.matches('input.answer')) return { cell, is: 'box' };
     return null;
   }
   document.addEventListener('keydown', (e) => {
     // A key that ends a composition (an IME, some phone keyboards) only ends it.
     if (e.defaultPrevented || e.isComposing || !lesson) return;
-    if (e.key === 'Escape') return escape(e);
+    if (e.key === 'Escape') {
+      if (!e.repeat) escape(e);
+      return;
+    }
     // The rows are in place of the card or over it: the card's keys wait until they close.
     if (listing) return;
     const t = e.target;
@@ -2749,7 +2754,7 @@ export function start({ font }) {
     const onCard = is === 'page' || is === 'option' || is === 'main';
     if (onCard && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
-      jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
+      if (!e.repeat) jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
       return;
     }
     if (e.key === 'Enter') {
@@ -2784,8 +2789,8 @@ export function start({ font }) {
   );
   // Esc closes what is open, the innermost first: Ask's list (its own listener, by openAsk), then the outline over the
   // card or in its place, then the settings. The keyboard goes back to what opened it if it was in what closed, or on
-  // nothing. With nothing open, in full screen, Esc goes back to the chat. In a text box of the card, Esc is the box's
-  // own (in the code, it lets Tab leave).
+  // nothing. With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the card, Esc is
+  // its own (in the code, it lets Tab leave).
   function escape(e) {
     if (asking) return;
     const t = e.target;
@@ -2796,7 +2801,7 @@ export function start({ font }) {
       showList(false, { refocus: inside($('outline'), ...toggles) });
       return;
     }
-    const typing = TYPED.test(t.tagName) && t.type !== 'radio' && t.type !== 'checkbox';
+    const typing = t.matches?.('textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])');
     if (!$('settings').hidden) {
       if (typing && !$('settings').contains(t)) return;
       e.preventDefault();
