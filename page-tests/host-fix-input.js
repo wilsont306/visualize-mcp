@@ -660,6 +660,10 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await settle(frame, 200);
     const copied = (await said(frame)).filter((x) => /^Cop/.test(x.text));
     assert.equal(copied.length, 1, `said once: ${JSON.stringify(copied)}`);
+    // Pressed again, the same words are said again, once.
+    await frame.locator('#about-copy').click();
+    await settle(frame, 200);
+    assert.deepEqual((await said(frame)).map((x) => x.text), [copied[0].text], 'said once more');
     await frame.locator('#settings-btn').click();
 
     // A check's result: said once.

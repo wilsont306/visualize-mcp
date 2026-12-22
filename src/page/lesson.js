@@ -3092,11 +3092,11 @@ export function start({ font }) {
     tellHost();
   }
 
-  // A note, and the same words aloud, once: a note that is a live region of its own says them itself, except words it
-  // already shows, which it would not say again.
+  // A note, and the same words aloud, once: a note that is a live region of its own says them itself. Words it already
+  // shows stay as they are, and are said here.
   const noteOn = (node, text) => {
     const again = node.textContent === text;
-    node.textContent = text;
+    if (!again) node.textContent = text;
     if (again || !node.closest('[role="status"], [aria-live]:not([aria-live="off"])')) say(text);
   };
   // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
