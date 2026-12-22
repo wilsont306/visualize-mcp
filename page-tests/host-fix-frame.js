@@ -543,10 +543,12 @@ async function line(h) {
 const gone = async (h) => (await onScreen(h, '#mode-note')) === null;
 // The line in sight just under the button that asked (or the row it is in), by the selector.
 async function saidUnder(h, selector, what) {
-  const said = await until(() => line(h), (l) => l.seen, `the line on the screen, ${what}`);
+  const { said } = await until(
+    async () => ({ said: await line(h), button: await onScreen(h, selector) }),
+    ({ said, button }) => said.seen && said.top >= button.bottom - 1 && said.top - button.bottom < 20,
+    `the line on the screen just under the button, ${what}`,
+  );
   assert.equal(said.text, TURNED_DOWN, what);
-  const button = await onScreen(h, selector);
-  assert.ok(said.top >= button.bottom - 1 && said.top - button.bottom < 20, `the line is just under the button, ${what}: ${JSON.stringify({ said, button })}`);
   return said;
 }
 
@@ -590,6 +592,7 @@ for (const [chat, context] of [['grows the frame', {}], ['caps the frame', { con
         await teach(h, 'quicksort');
         if (step !== 'step-goal') await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
         assert.equal(await at(h.frame), step);
+        await settled(h); // the card lands again when the frame takes its height: the chat scrolls after that
         turnsDown(h, 'inline');
         const { bottom } = await onScreen(h, button);
         await h.tab.evaluate((px) => (window.__chat().scrollTop += px), bottom - h.screen.height);
