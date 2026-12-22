@@ -2237,29 +2237,39 @@ export function start({ font }) {
     // --rows).
     if (outline === 'over' || outline === 'side') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
     fitNumbers();
+    // Rows opened from an end of the strip stay at that end until the student goes to another step.
+    if (rowsFrom?.at !== at) rowsFrom = null;
     for (const box of scrollers) {
-      if (keep) keepInView(box, box.querySelector('[aria-current="step"]'));
+      if (keep && box === $('step-map') && rowsFrom) box.scrollTop = rowsFrom.end === ends[0] ? 0 : box.scrollHeight;
+      else if (keep) keepInView(box, box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
   // In the chat the strip does not scroll in its box: Claude asks a view in the chat not to scroll inside itself, and
   // there a swipe may scroll the chat instead. Where the numbers do not all fit beside the card, the strip shows the
-  // ones round the step you are on, and at each end with more, a button that says how many more and opens the outline,
-  // where every step is. So every step is a tap or two away.
+  // ones round the step you are on, and at each end with more, a button that says how many more and opens the outline
+  // at that end of its rows (showList): with the recap below, or the goal above, and the steps the button counts, as
+  // many as the box has room for.
   const ends = [$('more-up'), $('more-down')];
+  let rowsFrom = null; // the end the rows were opened from, and the step they were opened on; null from a button
   function fitNumbers() {
     const list = $('chips');
     const items = [...list.children];
     for (const item of items) item.hidden = false;
-    for (const end of ends) end.hidden = true;
-    if (outline !== 'strip' || !inlineInChat() || items.length < 2 || list.scrollHeight <= list.clientHeight + 1) return;
-    // How many numbers fit in the room the strip has, with this many ends.
+    // The room the numbers have without the ends is the list's, with every number in it, and that of the ends that show.
+    // An end that shows is not taken away to measure, so the keyboard stays on it.
+    const freed = ends.reduce((px, button) => px + button.offsetHeight, 0);
+    if (outline !== 'strip' || !inlineInChat() || items.length < 2 || list.scrollHeight <= list.clientHeight + freed + 1) {
+      for (const end of ends) end.hidden = true;
+      return;
+    }
+    // How many numbers fit in that room, with this many ends.
     const style = getComputedStyle(list);
     const pitch = items[1].offsetTop - items[0].offsetTop;
-    const room = list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) + (parseFloat(style.rowGap) || 0);
-    ends[0].hidden = false;
-    const end = ends[0].offsetHeight;
-    ends[0].hidden = true;
+    const room = list.clientHeight + freed - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) + (parseFloat(style.rowGap) || 0);
+    if (!freed) ends[0].hidden = false;
+    const end = Math.max(...ends.map((button) => button.offsetHeight));
+    if (!freed) ends[0].hidden = true;
     const fits = (n) => Math.max(1, Math.floor((room - n * end) / pitch));
     const k = items.findIndex((item) => item.querySelector('[aria-current="step"]'));
     let shown = fits(2);
@@ -2274,7 +2284,7 @@ export function start({ font }) {
       button.setAttribute('aria-label', button.title);
     }
   }
-  for (const end of ends) end.addEventListener('click', () => showList(true));
+  for (const end of ends) end.addEventListener('click', () => showList(true, { from: end }));
   // Scrolls a box, and nothing around it, to bring a part of it into view: to the middle, when any of it is out of
   // sight or where an end of the box fades out.
   function keepInView(box, part) {
@@ -2283,6 +2293,13 @@ export function start({ font }) {
     const r = part.getBoundingClientRect();
     const edge = edgeOf(box);
     if (r.top < b.top + edge || r.bottom > b.bottom - edge) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+  }
+  // Whether a part of a box shows whole in it, clear of the ends where it fades out.
+  function inSight(box, part) {
+    const b = box.getBoundingClientRect();
+    const r = part.getBoundingClientRect();
+    const [above, below] = ['--above', '--below'].map((end) => parseFloat(box.style.getPropertyValue(end)) || 0);
+    return r.top >= b.top + above - 0.5 && r.bottom <= b.bottom - below + 0.5;
   }
   function fade(box) {
     const edge = edgeOf(box);
@@ -2431,17 +2448,24 @@ export function start({ font }) {
   for (const id of ['title-block', 'settings', 'room']) above.observe($(id));
   // Opens the rows, or puts them away. Beside the cards the outline stays as the student leaves it, and the choice is
   // kept. Over the card, or in its place on a phone, the rows are open until a step is picked or they are closed: then
-  // they take the focus, and closed with Esc give it back to the button that opened them.
+  // they take the focus, and closed with Esc give it back to the button that opened them. from: the end of the strip
+  // they are opened from. They open at that end of the rows (showCurrent), and the focus goes, without scrolling them,
+  // to the step the end counts that is nearest the strip's numbers and shows whole.
   const toggles = [$('map-btn'), $('segs')];
-  function showList(open, { refocus = false } = {}) {
+  function showList(open, { refocus = false, from = null } = {}) {
     if (open === rowsShow()) return;
+    // The steps the end counts, the nearest to this one first: the strip shows its numbers again once the rows open.
+    const counted = !from ? [] : steps.map((_, k) => k).filter((k) => $('chips').children[k].hidden && (from === ends[0] ? k < at : k > at));
+    if (from === ends[0]) counted.reverse();
+    const opener = rowsFrom?.end;
+    rowsFrom = from && { end: from, at };
     if (open ? ROOMY.matches && fitsBeside() : outline === 'side') {
       settings.outline = open ? 'open' : 'folded';
       keepSettings();
     } else listing = open;
     layoutOutline();
     if (!open) {
-      if (refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+      if (refocus) [opener, ...toggles].find((b) => b?.offsetParent)?.focus();
       return;
     }
     if (listing) {
@@ -2449,6 +2473,10 @@ export function start({ font }) {
       $('settings-btn').setAttribute('aria-expanded', 'false');
     }
     layoutBar();
+    if (from) {
+      const rows = counted.map((k) => $('map-list').children[k].querySelector('.map-row'));
+      return (rows.find((row) => inSight($('step-map'), row)) ?? rows.at(-1))?.focus({ preventScroll: true });
+    }
     const here = $('map-list').querySelector('[aria-current="step"]');
     if (!here || outline) return here?.focus();
     // On a phone the rows are in the page, in place of the card, and the list is taller than the frame was: the step
@@ -2834,7 +2862,7 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
-    [drawn, keptAt, jumpTo, readFrom] = [new WeakMap(), null, null, null]; // the outline starts afresh with the next lesson
+    [drawn, keptAt, rowsFrom, jumpTo, readFrom] = [new WeakMap(), null, null, null, null]; // the outline starts afresh with the next lesson
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';
