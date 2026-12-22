@@ -2549,6 +2549,7 @@ export function start({ font }) {
   function bringUp(behavior = 'auto') {
     held = 'coming';
     const { row } = steps[at];
+    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`); // a phone's step bar, for the card to clear (CSS)
     row.scrollIntoView({ block: 'start', behavior });
     // Watched afresh, the observer reports on it even if as much of it shows as before.
     watch.unobserve(row);

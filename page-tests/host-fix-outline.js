@@ -1375,8 +1375,10 @@ test('on a phone, in the whole lesson, the list of steps closed again leaves the
       assert.equal((await outline(frame)).list, true, 'the list, in place of the cards');
       await tab.keyboard.press('Escape');
       assert.equal((await outline(frame)).list, false);
+      // Up again, just under the step bar, which sticks to the top.
+      const bar = await frame.evaluate(() => document.getElementById('bar').getBoundingClientRect().bottom);
       const top = await topOf(frame, 'vs');
-      assert.ok(top >= -1 && top < 260, `step 4 is up again: ${top}px down the view`);
+      assert.ok(top >= bar && top < bar + 20, `step 4 is up again: ${top}px down the view, under the bar's ${bar}px`);
       await drawnTwice(frame);
       assert.equal(await hereIn(frame), 4, 'and is where they are');
       // The settings, which are at the page's top, close the list too: they are what shows then.

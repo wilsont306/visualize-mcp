@@ -342,8 +342,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
  * of a view in the chat and clips the rest, so the page must not keep growing. */
 .nb:not(.whole) .step:not([data-state="now"]) { display: none; }
 .nb:not(.whole) .fold { display: none !important; }
-/* In the whole lesson, a card brought up (lesson.js, bringUp) comes to rest level with the outline beside it. */
-@media (min-width: 600px) { .nb.whole .step { scroll-margin-top: calc(var(--safe-top, 0px) + 8px); } }
+/* In the whole lesson, a card brought up (lesson.js, bringUp) comes to rest level with the outline beside it, or on a
+ * phone just under the step bar, which sticks to the top. */
+.nb.whole .step { scroll-margin-top: calc(var(--safe-top, 0px) + 8px); }
+@media not all and (min-width: 600px) { .nb.whole .step { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + 8px); } }
 /* The whole lesson at once: every card open, nothing to press to move on. */
 .nb.whole .acts.is-next .btn-go { display: none; }
 .nb.whole .acts.is-next:has(.sec:empty) { display: none; }
