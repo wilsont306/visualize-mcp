@@ -154,6 +154,35 @@ async function rowsInView(tab, frame) {
   return { whole, focus: await frame.evaluate(() => [...document.querySelectorAll('#map-list .map-row')].indexOf(document.activeElement)) };
 }
 
+// The whole lesson on one page. Each step's mark in the outline's rows ('here' for the step you are on, else how it went),
+// and the step you are on: its place in the rows (0 is the goal).
+const marksOf = async (frame) => (await outline(frame)).rows.map((r) => (r.here ? 'here' : r.ring));
+const hereIn = async (frame) => (await marksOf(frame)).indexOf('here');
+// quicksort with every card open where it can be: in full screen, and in a chat that has none.
+const teachWhole = (bridge) => bridge.sendToolResult(withLesson('quicksort', { ...results.quicksort.result.structuredContent.lesson, pace: 'page' }));
+const topOf = (frame, id) => frame.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().top, `#step-${id}`);
+// Turns the wheel over the lesson, in the middle of the window, by this much, and waits for it to scroll: where() changes.
+async function wheel(tab, by, where) {
+  const box = await tab.locator('#f').boundingBox();
+  const { width, height } = tab.viewportSize();
+  await tab.mouse.move(Math.min(box.x + box.width, width) - 100, height / 2);
+  const was = await where();
+  await tab.mouse.wheel(0, by);
+  await until(where, (now) => now !== was, 'the page to scroll');
+}
+// To a card, about 100px down the screen: down() is how far down it is now.
+async function wheelTo(tab, down) {
+  for (let y = await down(); Math.abs(y - 100) > 50; y = await down()) await wheel(tab, Math.max(-400, Math.min(400, y - 100)), down);
+}
+const wheelToCard = (tab, frame, id) => wheelTo(tab, () => topOf(frame, id));
+// Back up to the page's own top, in full screen: its title row, with the ways back.
+async function wheelToTop(tab, frame) {
+  const y = () => frame.evaluate(() => scrollY);
+  while ((await y()) > 0) await wheel(tab, -400, y);
+}
+// Two frames drawn: what a press or a new size brings has shown.
+const drawnTwice = (frame) => frame.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+
 // The pixels of a PNG as Chromium saves a screenshot (8 bits a channel, RGB or RGBA, not interlaced): at(x, y) is its
 // [r, g, b].
 function pixels(png) {
@@ -879,11 +908,10 @@ test('in the whole lesson, "you are here" follows the card being read, and steps
   const { tab, frame, bridge, seen } = host;
   try {
     await windowed(host, { width: 1280, height: 800 });
-    const lesson = { ...results.quicksort.result.structuredContent.lesson, pace: 'page' };
-    const marks = async () => (await outline(frame)).rows.map((r) => (r.here ? 'here' : r.ring));
+    const marks = () => marksOf(frame);
     const start = async () => {
       await frame.evaluate(() => scrollTo(0, 0));
-      await bridge.sendToolResult(withLesson('quicksort', lesson));
+      await teachWhole(bridge);
       await until(marks, (m) => m.length === 7 && m[0] === 'here', 'the whole lesson, from its top');
       assert.equal((await outline(frame)).mode, 'side');
       assert.equal(await frame.evaluate(() => scrollY), 0);
@@ -892,17 +920,7 @@ test('in the whole lesson, "you are here" follows the card being read, and steps
     assert.deepEqual(await marks(), ['here', 'todo', 'todo', 'todo', 'todo', 'todo', 'todo'], 'on first sight the goal is where you are, and no step is done');
     // The wheel, down the page: "you are here" goes with the card at the top of the view, and the cards it passes are
     // read. The run has a result of its own: not run yet.
-    const scrollTo = async (id) => {
-      await tab.mouse.move(800, 400);
-      const top = () => frame.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().top, `#step-${id}`);
-      for (let k = 0; k < 40; k++) {
-        const was = await top();
-        if (was < 150 && was > -50) return;
-        await tab.mouse.wheel(0, Math.max(-400, Math.min(400, was - 100)));
-        await until(top, (t) => t !== was, 'the page to scroll');
-      }
-    };
-    await scrollTo('check');
+    await wheelToCard(tab, frame, 'check');
     await until(marks, (m) => m[3] === 'here', '"you are here" on the question');
     assert.deepEqual(await marks(), ['ok', 'ok', 'todo', 'here', 'todo', 'todo', 'todo'], 'the steps read are done, the run not run, and the rest not seen');
     await inChat(tab, 'dark');
@@ -917,6 +935,472 @@ test('in the whole lesson, "you are here" follows the card being read, and steps
     await until(marks, (m) => m[5] === 'here', '"you are here" on the practice');
     assert.ok((await frame.evaluate(() => scrollY)) > 0, 'the page scrolled to it');
     assert.deepEqual(await marks(), ['ok', 'todo', 'todo', 'todo', 'todo', 'here', 'todo'], 'none of the cards on the way is marked read');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('the whole lesson opens at the card the student is on, and each way back opens the step they were on, or have picked, answered or read to since', { timeout: 240000 }, async () => {
+  // Where the student is in the chat; what they do in the whole lesson; the way back: the page's own button, its settings,
+  // or the host's, which says the mode before it sizes the frame or after (sized: the size comes first, both ways); and
+  // the step that opens then.
+  const ways = [
+    { on: 'check', back: 'button', opens: 'check' },
+    { on: 'run', does: 'picks', back: 'settings', opens: 'vs' },
+    { on: 'run', does: 'reads', back: 'button', opens: 'vs' },
+    { on: 'run', does: 'answers', back: 'settings', opens: 'check' },
+    { on: 'idea', does: 'reads', back: 'host', opens: 'run' },
+    { on: 'check', does: 'picks', back: 'host', sized: true, opens: 'practice' },
+  ];
+  const ids = ['goal', 'idea', 'run', 'check', 'vs', 'practice', 'recap'];
+  for (const { on, does, back, sized = false, opens } of ways) {
+    const what = `${on}, ${does ?? 'nothing'}, ${back}${sized ? ', sized first' : ''}`;
+    // A chat 760px wide that lets a view be 500px tall, in a window 1280px by 800.
+    const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context, containerDimensions: { maxHeight: 500 } }, { width: 760 });
+    try {
+      await tab.setViewportSize({ width: 1280, height: 800 });
+      const size = async (width, height) => {
+        await tab.evaluate(([w, h]) => Object.assign(document.getElementById('f').style, { width: `${w}px`, height: `${h}px` }), [width, height]);
+        await until(() => frame.evaluate(() => `${innerWidth}, ${innerHeight}`), (now) => now === `${width}, ${height}`, `the frame to be ${width} by ${height}`);
+        await drawnTwice(frame);
+      };
+      bridge.onrequestdisplaymode = async ({ mode }) => {
+        const [width, height] = mode === 'fullscreen' ? [1280, 800] : [760, 500];
+        if (sized) await size(width, height);
+        setContext({ displayMode: mode });
+        if (!sized) await size(width, height);
+        return { mode };
+      };
+      // A lesson that opens whole in full screen; the first, step by step there too, opens whole from the settings.
+      if (does) await teachWhole(bridge);
+      else await teach(bridge, 'quicksort');
+      await opened(frame);
+      await press(frame);
+      await goTo(frame, ids.indexOf(on));
+      assert.equal(await at(frame), `step-${on}`, what);
+      if (does) await frame.locator('#full-btn').click();
+      else {
+        await frame.locator('#settings-btn').click();
+        await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+      }
+      await until(() => frame.evaluate(() => [innerWidth, innerHeight, document.getElementById('nb').classList.contains('whole')]), (v) => v.join() === '1280,800,true', `${what}: the whole lesson in full screen`);
+      await drawnTwice(frame);
+      const top = await topOf(frame, on);
+      assert.ok(top > -1 && top < 9, `${what}: the card they were on is up: ${top}px down the view`);
+      assert.equal(await hereIn(frame), ids.indexOf(on), `${what}: and is where they are`);
+
+      if (!does) {
+        // Level with the outline beside it.
+        assert.ok(Math.abs(top - (await outline(frame)).box.top) < 1, `${what}: ${top}px down, and the outline ${(await outline(frame)).box.top}px`);
+        // The keyboard went along from the setting: an arrow key scrolls the page, and does not change the setting back.
+        await tab.keyboard.press('ArrowDown');
+        await until(() => topOf(frame, on), (y) => y < top, `${what}: the arrow scrolls`);
+        assert.equal(await frame.locator('input[name="view"]:checked').getAttribute('value'), 'whole', what);
+        await tab.keyboard.press('ArrowUp');
+        await until(() => topOf(frame, on), (y) => y === top, `${what}: and back`);
+        await inChat(tab, 'dark');
+        await tab.mouse.move(1279, 799); // off the rows
+        await snap(tab, 'fix-outline-opens');
+      }
+
+      if (does === 'picks') await tap(tab, frame.locator('#map-list .map-row').nth(ids.indexOf(opens)), false);
+      if (does === 'reads') await wheelToCard(tab, frame, opens);
+      // Into the middle of the run, which is taller than the chat lets a view be.
+      if (opens === 'run') await wheel(tab, 300, () => topOf(frame, opens));
+      if (does === 'answers') {
+        await wheelToCard(tab, frame, 'check');
+        await tap(tab, frame.locator('#step-check .opt').nth(2), false);
+        await tap(tab, frame.locator('#step-check .btn-sure').nth(1), false);
+      }
+      await until(() => hereIn(frame), (k) => k === ids.indexOf(opens), `${what}: "you are here" on ${opens}`);
+
+      if (back === 'host') {
+        // The host may first make the frame as tall as it last heard the page to be: then nothing is left to scroll, and
+        // the page is at its top.
+        if (sized) {
+          await size(760, 3400);
+          assert.equal(await hereIn(frame), ids.indexOf(opens), `${what}: "you are here" stays`);
+          assert.deepEqual((await marksOf(frame)).slice(1, 5), ['ok', 'todo', 'todo', 'todo'], `${what}: no card the page moved past is marked read for that`);
+        }
+        setContext({ displayMode: 'inline' });
+        if (!sized) await tab.evaluate(() => (document.getElementById('f').style.width = '760px'));
+      } else {
+        // Up at the page's top, where its ways back are. A press in the goal's card there is not a step to go back to.
+        await wheelToTop(tab, frame);
+        await tap(tab, frame.locator('#step-goal summary'), false);
+        if (back === 'button') await tap(tab, frame.locator('#full-btn'), false);
+        else {
+          await tap(tab, frame.locator('#settings-btn'), false);
+          await tap(tab, frame.locator('label.seg', { hasText: 'One step at a time' }), false);
+        }
+      }
+      await until(() => frame.evaluate(() => document.getElementById('nb').classList.contains('whole')), (whole) => !whole, `${what}: one step at a time`);
+      assert.equal(await at(frame), `step-${opens}`, `${what}: back on ${opens}`);
+      if (back !== 'settings') await until(() => frame.evaluate(() => [innerWidth, innerHeight]), ([w, h]) => w === 760 && h <= 500, `${what}: back in the chat`);
+      const heading = await frame.evaluate(() => {
+        const r = document.querySelector('.step[data-state="now"] h2').getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, view: innerHeight };
+      });
+      assert.ok(heading.top >= 0 && heading.bottom <= heading.view, `${what}: its heading is in view: ${JSON.stringify(heading)}`);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('opened by the host in full screen, in a frame it sized first, the whole lesson has the student’s card level with the outline, in the style it has there', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 1280 });
+  try {
+    await tab.setViewportSize({ width: 1280, height: 800 });
+    await teachWhole(bridge);
+    await opened(frame);
+    await press(frame);
+    await goTo(frame, 5);
+    await tab.evaluate(() => (document.getElementById('f').style.height = '800px'));
+    await until(() => frame.evaluate(() => innerHeight), (h) => h === 800, 'the frame as tall as the window');
+    await drawnTwice(frame);
+    // The cards are taller in the page's own style than in the chat's look, and the frame does not change size after.
+    setContext({ displayMode: 'fullscreen' });
+    await until(() => frame.evaluate(() => document.documentElement.dataset.style), (style) => style === 'playful', 'the style of full screen');
+    await drawnTwice(frame);
+    const [card, box] = [await topOf(frame, 'practice'), (await outline(frame)).box.top];
+    assert.ok(Math.abs(card - box) < 1, `the card ${card}px down, the outline ${box}px`);
+    assert.equal(await hereIn(frame), 5);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('in the whole lesson, steps that were not on the screen are not marked done: opened again, or left by the keyboard for the page’s top', { timeout: 90000 }, async () => {
+  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
+  const { tab, frame, bridge, seen, setContext } = host;
+  try {
+    await windowed(host, { width: 1280, height: 800 });
+    await teachWhole(bridge);
+    await opened(frame);
+    const whole = (is) => until(() => frame.evaluate(() => document.getElementById('nb').classList.contains('whole')), (w) => w === is, is ? 'the whole lesson' : 'one step at a time');
+    // Step 5, by its row. The host closes full screen and opens it again.
+    const rows = frame.locator('#map-list .map-row');
+    await rows.nth(5).click();
+    const picked = ['ok', 'todo', 'todo', 'todo', 'todo', 'here', 'todo'];
+    await until(() => marksOf(frame), (m) => m[5] === 'here', '"you are here" on step 5');
+    for (const round of [1, 2]) {
+      setContext({ displayMode: 'inline' });
+      await whole(false);
+      setContext({ displayMode: 'fullscreen' });
+      await whole(true);
+      await drawnTwice(frame);
+      assert.deepEqual(await marksOf(frame), picked, `opened again, time ${round}: as it was`);
+    }
+    // The recap, by its row, then the settings by the keyboard: the page goes to its top at once, over the cards between.
+    await rows.nth(6).click();
+    await until(() => marksOf(frame), (m) => m[6] === 'here', '"you are here" on the recap');
+    const show = async (view) => {
+      await frame.locator(`input[name="view"][value="${view}"]`).focus();
+      await tab.keyboard.press('Space');
+      await whole(view === 'whole');
+      await drawnTwice(frame);
+    };
+    await frame.locator('#settings-btn').focus();
+    await until(() => frame.evaluate(() => scrollY), (y) => y < 100, 'the settings button in view');
+    await tab.keyboard.press('Enter');
+    await show('steps');
+    assert.equal(await at(frame), 'step-recap', 'back on the recap');
+    await show('whole');
+    assert.deepEqual(await marksOf(frame), ['ok', 'todo', 'todo', 'todo', 'todo', 'todo', 'here'], 'the steps between, not on the screen yet, are not marked done');
+    // The same on the way down: in a new lesson, the keyboard goes from the page's top to the recap's button.
+    await teachWhole(bridge);
+    await until(() => marksOf(frame), (m) => m.join() === 'here,todo,todo,todo,todo,todo,todo', 'the lesson from its top');
+    await frame.locator('#step-recap [data-primary]').focus();
+    await until(() => hereIn(frame), (k) => k === 6, '"you are here" on the recap');
+    assert.equal((await marksOf(frame))[4], 'todo', 'step 4, which did not show, is not marked done');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('in the whole lesson, going up the page marks only the cards the student stays on, and the last of them is the one to go back to', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
+  const { tab, frame, bridge, seen } = host;
+  try {
+    await windowed(host, { width: 1280, height: 800 });
+    await teachWhole(bridge);
+    await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
+    // Step 5 by its row, then up to step 4, to read it: more than two seconds. Then on up to the page's top.
+    await tap(tab, frame.locator('#map-list .map-row').nth(5), false);
+    await wheelToCard(tab, frame, 'vs');
+    await until(() => hereIn(frame), (k) => k === 4, '"you are here" on step 4');
+    await frame.evaluate(() => new Promise((read) => setTimeout(read, 2100)));
+    await wheelToTop(tab, frame);
+    await until(() => hereIn(frame), (k) => k === 0, 'the goal');
+    assert.deepEqual(await marksOf(frame), ['here', 'todo', 'todo', 'todo', 'ok', 'todo', 'todo'], 'step 4 is done; step 1, gone past on the way to the top, is not');
+    await tap(tab, frame.locator('#full-btn'), false);
+    await until(() => frame.evaluate(() => document.getElementById('nb').classList.contains('whole')), (whole) => !whole, 'back in the chat');
+    assert.equal(await at(frame), 'step-vs');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('in the whole lesson the first press on a row of the recap works, though the recap was not where the student was', { timeout: 120000 }, async () => {
+  // The mouse, held on a row's button while the page draws, and let go.
+  const hold = async (tab, frame, part) => {
+    const p = await onScreen(tab, part);
+    assert.ok(p.whole, `it shows whole, to press: ${JSON.stringify(p)}`);
+    await tab.mouse.move(p.x, p.y);
+    await tab.mouse.down();
+    await drawnTwice(frame);
+    await tab.mouse.up();
+    await drawnTwice(frame);
+  };
+  for (const [what, context, size] of [
+    ['a chat with no full screen', { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width: 760, height: 900 }],
+    ['full screen, a little short of the page’s foot', FILLED, { width: 1280, height: 1000 }],
+  ]) {
+    const host = await openHost(CAPS, { ...context, ...CLAUDE.dark.context }, { width: size.width });
+    const { tab, frame, bridge, seen } = host;
+    try {
+      if (context === FILLED) await windowed(host, size);
+      else await tab.setViewportSize(size);
+      await teachWhole(bridge);
+      await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
+      if (context !== FILLED) await until(() => frameHeight(tab), (h) => h > 2500, 'the frame to be as tall as the lesson');
+      // To the recap: the chat scrolls to its end, or the page stops 60px short of its foot.
+      const toRecap = async () => {
+        if (context !== FILLED) await tab.evaluate(() => scrollTo(0, document.body.scrollHeight));
+        else await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight - innerHeight - 60));
+        await drawnTwice(frame);
+        await drawnTwice(frame);
+      };
+      const recap = frame.locator('#step-recap');
+      await toRecap();
+      await hold(tab, frame, recap.getByRole('button', { name: 'Go to step 2' }));
+      await until(() => hereIn(frame), (k) => k === 2, `${what}: step 2, on the first press`, 2000);
+      // The rows are drawn again only when what they show changes: a press on the goal changes nothing there.
+      const row = await recap.getByRole('button', { name: 'Go to step 2' }).elementHandle();
+      await frame.locator('#step-goal .goal-text').click();
+      await until(() => hereIn(frame), (k) => k === 0, `${what}: the goal`);
+      assert.ok(await row.evaluate((button) => button.isConnected), `${what}: the recap keeps its rows`);
+      // Step 3 answered wrong: the recap has a row to try it again, which opens the review of it.
+      await frame.locator('#step-check .opt').nth(2).click();
+      await frame.locator('#step-check .btn-sure').nth(1).click();
+      assert.match(await frame.locator('#step-check .band').textContent(), /^Not quite/);
+      await toRecap();
+      await hold(tab, frame, recap.getByRole('button', { name: 'Try again' }));
+      await until(() => frame.evaluate(() => document.querySelector('#chips [aria-current="step"]').getAttribute('aria-label')), (name) => name.startsWith('Review'), `${what}: the review, on the first press`, 2000);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('in a chat with no full screen, "you are here" in the whole lesson goes with what the student does and what they read', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline'], ...CLAUDE.dark.context }, { width: 760 });
+  try {
+    await tab.setViewportSize({ width: 760, height: 800 });
+    await teachWhole(bridge);
+    const marks = () => marksOf(frame);
+    await until(marks, (m) => m.length === 7, 'the whole lesson');
+    await until(() => frameHeight(tab), (h) => h > 2500, 'the frame to be as tall as the lesson');
+    assert.deepEqual(await marks(), ['here', 'todo', 'todo', 'todo', 'todo', 'todo', 'todo'], 'on first sight the goal is where you are');
+    // The student picks an option in step 3 and checks it: they are on step 3, and the goal is seen.
+    const onPage = (id) => async () => (await tab.locator('#f').boundingBox()).y + (await topOf(frame, id));
+    await tab.evaluate(async (y) => scrollTo(0, y), (await onPage('check')()) - 350);
+    await tap(tab, frame.locator('#step-check .opt').nth(0), false);
+    assert.deepEqual(await marks(), ['ok', 'todo', 'todo', 'here', 'todo', 'todo', 'todo'], 'an option picked in step 3');
+    // The chat moves a little, with step 2 still over step 3 on the screen: they are on step 3 all the same.
+    await tab.evaluate(() => scrollBy(0, 40));
+    await drawnTwice(frame);
+    assert.equal(await hereIn(frame), 3, 'a little further on');
+    await tab.evaluate(() => scrollBy(0, 160));
+    await tap(tab, frame.locator('#step-check .btn-sure').nth(1), false);
+    assert.equal(await hereIn(frame), 3, 'and answered');
+    // They read on, with the wheel over the lesson: the chat scrolls it, and "you are here" goes with the card read.
+    await wheelTo(tab, onPage('vs'));
+    await until(() => hereIn(frame), (k) => k === 4, '"you are here" on the comparison');
+    assert.deepEqual((await marks()).slice(0, 4), ['ok', 'todo', 'todo', 'ok'], 'the goal and the question are done; steps 1 and 2 were not read');
+    await wheelTo(tab, onPage('idea'));
+    await until(() => hereIn(frame), (k) => k === 1, 'and back up to step 1');
+    await wheelTo(tab, onPage('run'));
+    await until(() => hereIn(frame), (k) => k === 2, 'and step 2');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('in a chat with no full screen, the whole lesson opens with the student’s card up on the screen; what the chat then scrolls past by itself is not read, nor gone back to', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline'], ...CLAUDE.dark.context }, { width: 760 });
+  try {
+    // The chat scrolls in a box of its own, as Claude's does, 60px down the window.
+    await tab.setViewportSize({ width: 760, height: 860 });
+    await tab.evaluate(() => {
+      document.documentElement.style.overflow = 'hidden';
+      Object.assign(document.body.style, { marginTop: '60px', height: '800px', overflow: 'auto' });
+    });
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    await press(frame);
+    await goTo(frame, 3);
+    assert.equal(await at(frame), 'step-check');
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => frameHeight(tab), (h) => h > 2500, 'the frame to be as tall as the lesson');
+    const down = async () => (await tab.locator('#f').boundingBox()).y + (await topOf(frame, 'check')) - 60;
+    await until(down, (y) => y > -1 && y < 9, 'step 3 at the top of the chat');
+    // Once an observer in the frame sees a card on the screen, the page's own, which is older, has seen it too.
+    const onScreenNow = (id) =>
+      frame.evaluate((sel) => new Promise((sees) => new IntersectionObserver(([card], observer) => card.isIntersecting && (observer.disconnect(), sees())).observe(document.querySelector(sel))), `#step-${id}`);
+    await onScreenNow('check');
+    assert.equal(await hereIn(frame), 3);
+    // Claude's answer comes under the lesson, and the chat scrolls to it, over as many frames as a chat takes.
+    await tab.evaluate(() => {
+      const chat = document.body;
+      chat.append(Object.assign(document.createElement('p'), { textContent: 'Claude’s answer', style: 'height: 300px' }));
+      const [from, end] = [chat.scrollTop, chat.scrollHeight - chat.clientHeight];
+      return new Promise((there) => {
+        let k = 0;
+        const move = () => {
+          k += 1;
+          chat.scrollTop = from + ((end - from) * k) / 20;
+          if (k < 20) requestAnimationFrame(move);
+          else requestAnimationFrame(() => requestAnimationFrame(there));
+        };
+        move();
+      });
+    });
+    await until(() => hereIn(frame), (k) => k === 6, 'the recap is on the screen');
+    assert.deepEqual((await marksOf(frame)).slice(0, 6), ['ok', 'ok', 'todo', 'todo', 'todo', 'todo'], 'the comparison, step 4, which the chat scrolled past, is not marked done');
+    // The student turns the wheel back up to the lesson's top, where its settings are.
+    const y = () => tab.evaluate(() => document.body.scrollTop);
+    while ((await y()) > 0) await wheel(tab, -400, y);
+    await until(() => hereIn(frame), (k) => k === 0, 'the goal is on the screen');
+    assert.deepEqual((await marksOf(frame)).slice(1, 6), ['ok', 'todo', 'todo', 'todo', 'todo'], 'nor for going past it again on the way up');
+    await tap(tab, frame.locator('label.seg', { hasText: 'One step at a time' }), false);
+    assert.equal(await at(frame), 'step-check', 'back on step 3');
+    // The same from the recap: its card comes up on the screen, and once the chat scrolls away from it, "you are here"
+    // goes with what is on the screen.
+    await goTo(frame, 6);
+    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await until(() => frameHeight(tab), (h) => h > 2500, 'the frame to be as tall as the lesson');
+    await until(async () => (await tab.locator('#f').boundingBox()).y + (await topOf(frame, 'recap')) - 60, (y) => y > -1 && y < 9, 'the recap at the top of the chat');
+    await onScreenNow('recap');
+    assert.equal(await hereIn(frame), 6);
+    await tab.evaluate(() => (document.body.scrollTop = 0));
+    await until(() => hereIn(frame), (k) => k === 0, 'the goal, on the screen');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('with a page that scrolls smoothly, a row’s card is where the student is once it is up: a short one, and one too near the lesson’s end to come to the top', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
+  const { tab, frame, bridge, seen } = host;
+  try {
+    // The tests' host asks for less motion; most students' does not.
+    await tab.emulateMedia({ reducedMotion: 'no-preference' });
+    await windowed(host, { width: 1280, height: 1000 });
+    await teachWhole(bridge);
+    await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
+    for (const [k, id] of [[1, 'idea'], [5, 'practice'], [1, 'idea']]) {
+      await tap(tab, frame.locator('#map-list .map-row').nth(k), false);
+      // At rest: at the top of the view, or as far as the page goes.
+      let was = null;
+      await until(
+        async () => {
+          const y = await frame.evaluate(() => scrollY);
+          const still = y === was && (Math.abs((await topOf(frame, id)) - 8) < 2 || (await frame.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1)));
+          was = y;
+          return still;
+        },
+        Boolean,
+        `step ${k} to come up`,
+      );
+      assert.equal(await hereIn(frame), k, `step ${k}, at rest`);
+    }
+    assert.deepEqual((await marksOf(frame)).slice(1, 6), ['here', 'todo', 'todo', 'todo', 'todo'], 'no other card is marked done: they only went by');
+    // A little back up, and they are still on it. On down, and the next card is where they are once they read it.
+    await wheel(tab, -40, () => topOf(frame, 'idea'));
+    await drawnTwice(frame);
+    assert.equal(await hereIn(frame), 1, 'a little back up');
+    await wheelToCard(tab, frame, 'run');
+    await until(() => hereIn(frame), (k) => k === 2, 'step 2, by the wheel');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone, in the whole lesson, the list of steps closed again leaves the card the student was on in view, and a row brings its card up in the chat too', { timeout: 90000 }, async () => {
+  {
+    const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context, platform: 'mobile' }, { width: 390 });
+    const { tab, frame, bridge, seen } = host;
+    try {
+      await windowed(host, { width: 390, height: 780 });
+      await teachWhole(bridge);
+      await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
+      await wheelToCard(tab, frame, 'vs');
+      await until(() => hereIn(frame), (k) => k === 4, 'step 4');
+      await frame.locator('#segs').click();
+      assert.equal((await outline(frame)).list, true, 'the list, in place of the cards');
+      await tab.keyboard.press('Escape');
+      assert.equal((await outline(frame)).list, false);
+      const top = await topOf(frame, 'vs');
+      assert.ok(top >= -1 && top < 260, `step 4 is up again: ${top}px down the view`);
+      await drawnTwice(frame);
+      assert.equal(await hereIn(frame), 4, 'and is where they are');
+      // The settings, which are at the page's top, close the list too: they are what shows then.
+      await frame.locator('#segs').click();
+      await frame.locator('#settings-btn').click();
+      const settings = await frame.evaluate(() => document.getElementById('settings').getBoundingClientRect().top);
+      assert.ok(settings >= 0 && settings < 400, `the settings are in view: ${settings}px down it`);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+  {
+    // In a chat with no full screen the frame grows again once the cards are back, and the card comes up on the screen.
+    const { tab, frame, bridge, seen } = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline'], ...CLAUDE.dark.context, platform: 'mobile' }, { width: 390, touch: true });
+    try {
+      await tab.setViewportSize({ width: 390, height: 780 });
+      await teachWhole(bridge);
+      await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
+      await until(() => frameHeight(tab), (h) => h > 3500, 'the frame to be as tall as the lesson');
+      await tap(tab, frame.locator('#segs'), true);
+      await until(() => frameHeight(tab), (h) => h < 1500, 'the frame to be as tall as the list');
+      await tap(tab, frame.locator('#map-list .map-row').nth(4), true);
+      await until(() => frameHeight(tab), (h) => h > 3500, 'the cards again');
+      const top = async () => (await tab.locator('#f').boundingBox()).y + (await topOf(frame, 'vs'));
+      const y = await until(top, (t) => t >= -1 && t < 260, 'step 4 to come up on the screen', 3000);
+      assert.ok(y < 260);
+      assert.equal(await hereIn(frame), 4);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('"I can already: test me" in the whole lesson brings up the first check, with every card still there', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
+  const { tab, frame, bridge, seen } = host;
+  try {
+    await windowed(host, { width: 1280, height: 800 });
+    await teachWhole(bridge);
+    await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
+    await tap(tab, frame.getByRole('button', { name: 'I can already: test me' }), false);
+    await until(() => hereIn(frame), (k) => k === 2, 'the run, the first check');
+    assert.equal(await frame.locator('.step .cell').evaluateAll((all) => all.filter((e) => e.getClientRects().length).length), 7, 'every card shows');
+    const answer = await onScreen(tab, frame.locator('#step-run .algo-practice .answer'));
+    assert.ok(answer.whole, `its question is open, with its answer box in view: ${JSON.stringify(answer)}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
