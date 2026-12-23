@@ -309,9 +309,10 @@ test('a photo that a low view leaves out of sight under the buttons has loaded b
       const { tab, frame, seen } = host;
       await show(host, { photo: 'landscape' }); // waits for the photo
       await fitted(tab, frame, seen, cap);
-      const { card, foot, photo } = await measure(frame);
-      assert.ok(photo.top > foot.bottom && card.top + photo.top >= cap, `all of the photo is under the view: ${JSON.stringify({ card, foot, photo })}`);
-      assert.equal(await frame.evaluate(() => scrollY), 0, 'which nobody scrolled');
+      const { foot, photo } = await measure(frame);
+      assert.ok(photo.top > foot.bottom, `the photo is under the buttons: ${JSON.stringify({ foot, photo })}`);
+      const [top, view] = await now(frame).locator('.photo img').evaluate((img) => [img.getBoundingClientRect().top, innerHeight]);
+      assert.ok(view === cap && top >= view, `and all of it is out of view: ${top}px down a view of ${view}px`);
     },
     { context: { containerDimensions: { maxHeight: cap } } },
   );

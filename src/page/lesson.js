@@ -609,12 +609,8 @@ export function start({ font }) {
       .join(' · ');
   }
   const setState = (step) => (step.state = lineOf(step).state);
-  // A step's mark, and what it means for a screen reader; one not tried has none.
-  const RESULT = { ok: ['right', 'Done. '], miss: ['wrong', 'Not quite. '], unsure: ['unsure', 'Not sure. '], todo: [null, 'Not tried. '] };
-  function markOf(state) {
-    const [kind, said] = RESULT[state];
-    return el('span', { className: 'mark' }, kind ? disc(kind) : null, el('span', { className: 'sr-only' }, said));
-  }
+  // A step's mark, and what it says; one not tried has none.
+  const RESULT = { ok: ['right', 'Done'], miss: ['wrong', 'Not quite'], unsure: ['unsure', 'Not sure'], todo: [null, 'Not tried'] };
   // How each of several went, in a row of 16px marks: a disc, a small ring for one not tried, and the one in play (now)
   // with its number.
   const track = (states, now) =>
@@ -1776,7 +1772,7 @@ export function start({ font }) {
     const asked = s.acts || itemKeys(s.block).length > 0;
     const more = [summaryOf(s), text].filter(Boolean).map(plain);
     const row = el('button', { type: 'button', className: 'btn-row', title: more.join('\n') }, el('span', { className: 'n' }, s.label), el('span', { className: 't' }, rich(s.title)), kind ? disc(state === 'ok' && !asked ? 'done' : kind) : null);
-    row.setAttribute('aria-label', `Step ${s.label}: ${plain(s.title)}${kind ? `, ${said.toLowerCase().replace('. ', '')}` : ''}`);
+    row.setAttribute('aria-label', `Step ${s.label}: ${plain(s.title)}${kind ? `, ${said.toLowerCase()}` : ''}`);
     row.setAttribute('aria-description', spoken(more));
     row.dataset.step = steps.indexOf(s);
     row.addEventListener('click', () => jump(steps.indexOf(s)));
@@ -2146,7 +2142,7 @@ export function start({ font }) {
         const owing = items().filter((item) => item.b === s.block && owed(item.key));
         const line = lineFor(s, owing);
         const [kind, word] = RESULT[lineOf(s).state];
-        const said = owing.length && owing.every((item) => !item.o && !reviewed.has(item.key)) ? 'Skipped' : word.replace('. ', '');
+        const said = owing.length && owing.every((item) => !item.o && !reviewed.has(item.key)) ? 'Skipped' : word;
         const to = el(
           'button',
           { type: 'button', className: 'btn-row', title: owing.length ? 'Try again' : `Go to step ${s.label}` },
