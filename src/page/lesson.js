@@ -1078,6 +1078,9 @@ export function start({ font }) {
   // for a screen reader alone (aside).
   const WORD = { right: 'correct', wrong: 'not quite', unsure: 'not sure' };
   const aside = (text) => el('span', { className: 'sr-only' }, `, ${text}`);
+  // How an answer went (r, as it was graded), or one row of it (right): ✓ right, ✗ wrong, and ? on every row of an answer
+  // that is right but not sure.
+  const resultOf = (r, right = r.right) => (!right ? 'wrong' : r.right && r.sure === 'guess' ? 'unsure' : 'right');
 
   const optionLabel = (text, k, name, mono) => {
     const radio = el('input', { type: 'radio', name, value: String(k) });
@@ -1119,7 +1122,7 @@ export function start({ font }) {
       // ✓ correct, ✗ wrong, ? correct but not sure: in the letter's place, so the mark sits where the eye already is.
       mark(r) {
         const k = v.picked();
-        const kind = r.right && r.sure === 'guess' ? 'unsure' : r.right ? 'right' : 'wrong';
+        const kind = resultOf(r);
         setMark(shown.find((x) => x.k === k), kind, aside(WORD[kind]));
         if (!r.right) lastWrong = k;
       },
@@ -1171,7 +1174,7 @@ export function start({ font }) {
     const list = el('ol', { className: 'answers order-list' });
     let moved = false; // the student has changed the order, since it was dealt or last marked
     let locked = false;
-    let marks = null; // per place: 'right' | 'wrong'
+    let marks = null; // per place: 'right' | 'wrong' | 'unsure'
     const v = {
       q: q.q,
       kind: 'Put in order',
@@ -1182,8 +1185,8 @@ export function start({ font }) {
         const right = order.every((item, k) => item === k);
         return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.', because: q.because ?? null };
       },
-      mark: () => {
-        marks = order.map((item, k) => (item === k ? 'right' : 'wrong'));
+      mark: (r) => {
+        marks = order.map((item, k) => resultOf(r, item === k));
         moved = false;
         render();
       },
@@ -1251,9 +1254,9 @@ export function start({ font }) {
         const right = each.every(Boolean);
         return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.`, because: q.because ?? null };
       },
-      mark: () =>
+      mark: (r) =>
         picks.forEach((p) => {
-          const kind = p.right() ? 'right' : 'wrong';
+          const kind = resultOf(r, p.right());
           p.row.className = kind;
           p.slot.replaceChildren(disc(kind), aside(WORD[kind]));
         }),

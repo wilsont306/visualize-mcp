@@ -184,10 +184,10 @@ function drawn({ phone, least }) {
 }
 
 // ---- Every kind of question, every way it can go ------------------------------------------------------------------------
-// A lesson that asks each kind of question once for each way it can go: an option missed twice, one right, one right but
-// not sure; an order and a drawing's names, missed twice and right; to practise, a number with its unit and words to type,
-// missed to the worked solution, and right, and options, missed twice. The questions are the examples' own; the first has
-// no hint of its own, so its hint rules an option out.
+// A lesson that asks each kind of question once for each way it can go: options, an order and a drawing's names, missed,
+// right, and right but not sure; to practise, a number with its unit and words to type, missed to the worked solution, and
+// right, and options, missed twice. The questions are the examples' own; the first has no hint of its own, so its hint
+// rules an option out.
 const PICK = () => ({ ...blockOf('quicksort', 'quiz').questions[0], hint: undefined });
 const [NUMBER, WORDS] = [0, 1].map((k) => () => ({ ...blockOf('quicksort', 'practice').problems[k], ...(k ? {} : { unit: 'comparisons' }) }));
 const TRIED = () => {
@@ -199,7 +199,7 @@ function everyKind() {
   const quiz = blockOf('balisong-y2k', 'quiz');
   const [, order, names] = quiz.questions;
   const practice = { ...blockOf('quicksort', 'practice'), sources: quiz.sources, problems: [NUMBER(), NUMBER(), WORDS(), WORDS(), TRIED()] };
-  return { blocks: [...blocks.filter((b) => ['note', 'diagram'].includes(b.type)), { ...quiz, questions: [PICK(), PICK(), PICK(), order, order, names, names] }, practice] };
+  return { blocks: [...blocks.filter((b) => ['note', 'diagram'].includes(b.type)), { ...quiz, questions: [PICK(), PICK(), PICK(), order, order, order, names, names, names] }, practice] };
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
 // Goes through them all. look(kind, state, rows, comments, sure) is called at each state, with what the card should show
@@ -250,14 +250,23 @@ async function everyState({ frame }, look) {
   await look('order', 'open', places, []);
   await move(0, 'down');
   await look('order', 'moved', places, [], ASKED);
-  await press(frame);
+  await checkAs(frame, 'Not sure'); // which changes no mark of an order that is wrong
   await look('order', 'missed', await marked(), [WRONG]);
   await beside(frame, 'Show answer').click();
   await look('order', 'the answer', await marked(), [WRONG, ANSWER]);
   await press(frame);
-  for (const [k, item] of items.entries()) for (let from = (await order()).indexOf(item); from > k; from--) await move(from, 'up');
+  const putRight = async () => {
+    for (const [k, item] of items.entries()) for (let from = (await order()).indexOf(item); from > k; from--) await move(from, 'up');
+  };
+  await putRight();
   await press(frame);
   await look('order', 'right', places.map(() => '✓, right rule'), [RIGHT]);
+  await press(frame);
+  await putRight();
+  await checkAs(frame, 'Not sure');
+  await look('order', 'right, not sure', places.map(() => '?, unsure rule'), [UNSURE]);
+  await beside(frame, 'Skip').click();
+  await look('order', 'not explained', places.map(() => '?, unsure rule'), [UNSURE]);
   await press(frame);
 
   // The names of a drawing's parts: the same one for all of them, so one is right and stays; then each its own.
@@ -284,6 +293,12 @@ async function everyState({ frame }, look) {
   await choose((k) => parts[k]);
   await press(frame);
   await look('names', 'right', parts.map((_, k) => `${k + 1} ✓, right rule`), [RIGHT]);
+  await press(frame);
+  await choose((k) => parts[k]);
+  await checkAs(frame, 'Not sure');
+  await look('names', 'right, not sure', parts.map((_, k) => `${k + 1} ?, unsure rule`), [UNSURE]);
+  await beside(frame, 'Skip').click();
+  await look('names', 'not explained', parts.map((_, k) => `${k + 1} ?, unsure rule`), [UNSURE]);
 
   // A number, and words, to type.
   await goTo(frame, 'practice');
@@ -321,7 +336,7 @@ async function everyState({ frame }, look) {
 
 // The sheet of them that SHOTS saves: a column for each kind, two for the options, which have the most states; the ones to
 // practise go under what is typed.
-const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order/, /^names/, /^a number|^practice options: (picked|missed|another try)$/, /^words|^practice options: (missed twice|the solution)$/];
+const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order: (?!not explained)/, /^names: (?!not explained)/, /^a number|^practice options: (picked|missed|another try)$/, /^words|^practice options: (missed twice|the solution)$/];
 const onSheet = (shots) => COLUMNS.map((column) => [...shots].filter(([name]) => column.test(name)).map(([name, png]) => ({ name, png })));
 // The lesson as it is without colour.
 const inGreys = (tab, on) => tab.evaluate((on) => (document.getElementById('f').style.filter = on ? 'grayscale(1)' : ''), on);

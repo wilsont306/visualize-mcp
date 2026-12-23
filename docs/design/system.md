@@ -367,9 +367,11 @@ Five kinds. One state set for all of them.
 
 - The result's word is in the comment right below, not on the row, so it is said once. (A screen reader hears it on the
   row too.)
-- The other kinds have the same states. An item in order: the disc takes the ring's place. A part to name: its number
-  stays in its ring, for the drawing, and the disc comes after the list, then "Answer: …" once the answer is shown, under
-  the list where the row has no room for it. A typed answer: the disc stands in the field's end, and the rule at its side.
+- The other kinds have the same states. An order and a drawing's parts have a mark on every row, ✓ or ✗ as that row went,
+  and ? on all of them where the answer is correct but not sure. An item in order: the disc takes the ring's place. A part
+  to name: its number stays in its ring, for the drawing, and the disc comes after the list, then "Answer: …" once the
+  answer is shown, under the list where the row has no room for it. A typed answer: the disc stands in the field's end, and
+  the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
   has no "Try again": it stays open. A typed answer's mark goes as the answer changes; an option that was tried keeps its ✗.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
