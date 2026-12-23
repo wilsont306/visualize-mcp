@@ -129,8 +129,11 @@ export function lessonNotes(lesson) {
   const picks = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.options);
   const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || o.length < q.options[q.answer].length)).map(([name]) => name);
   if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
-  const right = (q) => (q.options ? q.options[q.answer] : q.accept ? q.accept[0] : `${q.answer}`);
-  const repeated = asked.filter(([, q]) => q.again && sameText(right(q.again), right(q))).map(([name]) => name);
+  // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
+  // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
+  const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : `${q.answer}`);
+  const repeats = (q) => (q.options ? right(q.again) === right(q) : sameText(right(q.again), right(q)));
+  const repeated = asked.filter(([, q]) => q.again && repeats(q)).map(([name]) => name);
   if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
   if (lesson.keyPoints === undefined) notes.push(`No "keyPoints". Next time give the lesson 2 to ${LIMITS.keyPoints} things to remember: the rule, where it stops, any limit that keeps them safe. The recap shows them.`);
   return notes;

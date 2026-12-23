@@ -292,7 +292,8 @@ test('the right option is the longest: named from 3 questions with options on, w
 
 test('a new case with the right answer of its question is named: the option’s words, the number, or the first accepted answer', () => {
   const { kind: _kind, because: _because, ...again } = option(false, 1);
-  const moved = { ...again, options: ['no', 'a wrong one', 'Right one 1'], answer: 2, why: ['No.', 'No.', null] };
+  // The same words in another place, with spaces the page runs together.
+  const moved = { ...again, options: ['no', 'a wrong one', 'right  one 1 '], answer: 2, why: ['No.', 'No.', null] };
   const asked = (v) => quiz({ ...option(false, 1), again: v });
   const picked = { ...CHOICE, again: { ...CHOICE.again, options: [CHOICE.options[1], CHOICE.again.options[1]] } };
   const same = [{ ...NUMBER, again: { ...NUMBER.again, answer: 5 } }, { ...TEXT, again: { ...TEXT.again, accept: ['left join', 'HAVING'] } }, picked];
@@ -300,6 +301,19 @@ test('a new case with the right answer of its question is named: the option’s 
   const [line, ...more] = notes(lessonOf(asked(moved), practice(...same)));
   assert.match(line, /^The "again" of "quiz" #1, "set" #1, "set" #2, "set" #3 has the same right answer as its question\. Next time /);
   assert.deepEqual(more, []);
+});
+
+test('options that differ by a quote, a sign or a capital are different answers: a new case that goes from one to the other is not named', () => {
+  // Both are on offer each time, as where telling them apart is the point: str(3) shows '3', and int('3') shows 3.
+  const turned = (first, next) => {
+    const options = [first, next, 'an error'];
+    const ask = (q, answer) => ({ q, options, answer, why: options.map((_, k) => (k === answer ? null : 'No.')) });
+    const [q, again] = [ask('What does this one show?', 0), ask('And what does this one show?', 1)];
+    return lessonOf(quiz({ kind: 'predict', ...q, because: 'It does.', again }), practice({ kind: 'choice', ...q, solution: ['It does.'], again: { ...again, solution: ['It does.'] } }));
+  };
+  for (const [first, next] of [["'3'", '3'], ['!ready', 'ready'], ['5!', '5'], ["f'", 'f'], [';', ':'], ["'A'", "'a'"], ['True', 'true']]) {
+    assert.deepEqual(notes(turned(first, next)), [], `${first} and ${next}`);
+  }
 });
 
 test('the three examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
