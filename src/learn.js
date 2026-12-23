@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, lessonNotes, LIMITS } from './lesson/check.js';
-import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
+import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
@@ -45,6 +45,7 @@ const PREFERRED = { lesson: 'fullscreen' };
 const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
 
 const ID = /^r-[0-9a-f]{8,32}$/;
+const researchId = text(34).describe('The id save_research returned');
 
 // What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
 // Wikimedia Commons, which the page only loads as images.
@@ -228,19 +229,21 @@ Write like a coach standing next to them: short, direct sentences and no filler 
 
 Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Add "alt": what the photo shows. A file that does not exist is refused.
 
-Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
-- note: a few short sentences, with an optional photo.
+Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice, code) must cite the research's source ids in "sources".
+- note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces, as in every text but code.
 - diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand. Labels go in the margins.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
-- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. Use it to show a physical move, e.g. a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end.
+- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. It can be anything made of stiff parts that turn (gears, a lock, planets, a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end), and the whole of it can slide; not rope, cloth, dough, paper or a whole body. Tones: ink (dark blue-grey), metal (light grey), wood (brown), skin (tan), accent (orange), paper (cream). The key under it shows each part's id, or its label on the steps' diagram, so make ids words a student can read.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
-- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. No input(). Add notes on the lines that trip people up ({line, text}): the student taps a line number to read one (a predict block's open after the guess, and must not give away what it prints). When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to 3 other languages, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes; on a predict block they open after the guess). They are shown in tabs, not run.
-- cycle, compare, flashcards.
+- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up: the student taps a line number to read one. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages, in tabs and not run, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes).
+- cycle: stages in order, each with what happens in it; loop, when the last leads back to the first.
+- compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.
+- flashcards: cards to turn over, for what has to be known by heart: terms, signs, numbers.
 - quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
 
-A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
+The lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store and the same page.
@@ -275,7 +278,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       {
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
-        inputSchema: z.strictObject({ research: z.string().describe('The id save_research returned'), lesson: lessonSchema }),
+        inputSchema: z.strictObject({ research: researchId, lesson: lessonSchema }),
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
       teach,
@@ -288,10 +291,10 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
         title: 'More practice',
         description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. Same problem format as teach's practice block.",
         inputSchema: z.strictObject({
-          research: z.string().describe('The id save_research returned'),
-          title: z.string().optional(),
+          research: researchId,
+          title: text(LIMITS.title).optional(),
           problems: problemsSchema,
-          sources: z.array(z.number().int()).describe('Ids of the research sources the problems draw on'),
+          sources: sources.describe('Ids of the research sources the problems draw on'),
         }),
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },

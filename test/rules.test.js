@@ -60,6 +60,8 @@ test('a problem that copies a source exercise is caught; a new one is not', () =
   assert.equal(copiedFrom('Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.', EXAMPLES), EXAMPLES[0]);
   assert.equal(copiedFrom('Use quicksort with the last element as the pivot on [5, 3, 8, 1]: count the swaps.', EXAMPLES), EXAMPLES[0], 'same numbers, reworded');
   assert.equal(copiedFrom('A librarian partitions 7 returned books by height around the last one. How many books end up left of it if the heights are 12, 30, 9, 25, 14, 18, 20?', EXAMPLES), null);
+  const SHELF = [{ text: 'Sort a shelf of books by height with quicksort and say which book is the pivot.', source: 2 }];
+  assert.equal(copiedFrom('Sort a shelf of books by colour, then explain how you picked where to begin.', SHELF), null, 'a third of the words, and no numbers in either');
   assert.ok(overlap('a b c d', 'x y z') === 0);
 });
 
