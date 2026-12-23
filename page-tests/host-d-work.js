@@ -352,6 +352,20 @@ function measure({ width, touch, stands }) {
     if (w < least - 0.5 || h < least - 0.5) say(e, `is ${px(w)} by ${px(h)}px, under ${least}`);
   }
 
+  // A button is never squeezed under its words: they stand between its paddings.
+  for (const e of all('.btn, .seg')) {
+    const { paddingLeft, paddingRight } = getComputedStyle(e);
+    const { left: from, right: to } = e.getBoundingClientRect();
+    const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      if (!texts.currentNode.data.trim() || !shows(texts.currentNode.parentElement) || texts.currentNode.parentElement.closest('.sr-only')) continue;
+      const words = document.createRange();
+      words.selectNodeContents(texts.currentNode);
+      const { left: first, right: last } = words.getBoundingClientRect();
+      if (first < from + parseFloat(paddingLeft) - 1 || last > to - parseFloat(paddingRight) + 1) say(e, `is squeezed: ${px(first - from)}px before its words and ${px(to - last)} after`);
+    }
+  }
+
   // The card's heading and its foot are where a question's are. One main button, the only thing in its green, and one more
   // beside it at most.
   if (Math.abs(card.querySelector('.card-title').getBoundingClientRect().top - box.top - pad) > 1) say(card.querySelector('.card-title'), `is ${px(card.querySelector('.card-title').getBoundingClientRect().top - box.top)}px from the top of the card, not ${pad}`);
