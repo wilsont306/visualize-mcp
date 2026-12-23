@@ -299,14 +299,14 @@ function measure({ width, touch, stands }) {
       return first.getBoundingClientRect();
     }
   };
+  const column = (e) => e.closest('.algo-code, .steps-walk')?.getBoundingClientRect().left ?? left; // the edge of the text there
   const stood = [];
   for (const [by, [px0, parts]] of Object.entries(stands)) {
     for (const part of parts.split(', ')) {
       const seen = all(part);
       if (seen.length) stood.push(part);
       for (const e of seen) {
-        const from = e.closest('.algo-code, .steps-walk')?.getBoundingClientRect().left ?? left;
-        const at = (by === 'words' ? letter(e) : e.getBoundingClientRect()).left - from;
+        const at = (by === 'words' ? letter(e) : e.getBoundingClientRect()).left - column(e);
         if (Math.abs(at - px0) > 1) say(e, `is ${px(at)}px from the edge of the text, not ${px0}`);
       }
     }
@@ -318,10 +318,18 @@ function measure({ width, touch, stands }) {
     if (Math.abs(from - left + out) > 1 || Math.abs(to - right - out) > 1) say(e, `runs from ${px(from - left)}px to ${px(to - right)}px`);
   }
   if (phone) for (const e of all('.code-gutter .ln')) if (Math.abs(letter(e).left - left) > 1 && /^\d$/.test(e.textContent)) say(e, `is ${px(letter(e).left - left)}px from the edge of the text`);
-  // Nothing goes past the text on the right but what reaches into the margin, and what is in a box that scrolls.
+  // Nothing goes past the text on the right but a row, which reaches 12px into both margins, and what is in a box that
+  // scrolls.
+  const row = (e) => {
+    const { left: from, right: to } = e.getBoundingClientRect();
+    return Math.abs(from - column(e) + 12) <= 1 && Math.abs(to - right - 12) <= 1;
+  };
   for (const e of all('.body *, .band *, .acts *')) {
     const past = e.getBoundingClientRect().right - right;
-    if (past > (e.closest('.table-scroll, .stages, .step-list, .went-wrong, .refs, .steps-rig') ? 12.5 : 1) && !e.closest('.code-wrap, .table-scroll > *, svg')) say(e, `goes ${px(past)}px past the edge of the text`);
+    if (past <= 1 || e.closest('.code-wrap, .table-scroll > *, svg')) continue;
+    let holds = e;
+    while (holds !== card && !row(holds)) holds = holds.parentElement;
+    if (past > 13 || holds === card) say(e, `goes ${px(past)}px past the edge of the text`);
   }
 
   // Every word is in one of the system's sizes, and code in its own: 15px, which is 14 in small text and as large as the
@@ -607,7 +615,7 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
     await shows('with the second stage', { lit: [one], back: true });
     await goTo(frame, 'check');
     await card.locator('.opt').nth(1).click();
-    await button(card, 'Think so').click();
+    await press(frame); // checks it, as a Think so
     await shows('in the answer', { lit: [one], back: true });
     await press(frame);
     const number = (id) => [id, String([one, two].indexOf(id) + 1)];
