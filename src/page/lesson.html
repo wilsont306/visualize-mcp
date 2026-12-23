@@ -445,9 +445,13 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .settings fieldset { min-width: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); }
 .settings legend { float: left; width: 64px; padding: 0; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .settings .mode-note { flex-basis: 100%; }
-/* About this view, folded at the foot of the settings: what the host told the page, a row a fact, and a button that
- * copies it. A long value (the page's address) breaks to fit. */
-.about { border-top: var(--ds-line) solid var(--ds-hair); }
+/* The end of the settings: About this view, folded, and Start over, on one line until one of them opens. */
+.settings-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-s2); padding-top: var(--ds-s2); border-top: var(--ds-line) solid var(--ds-hair); }
+.settings-end > .about[open], .restart:has(> .confirm:not([hidden])) { flex-basis: 100%; }
+.restart > .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
+.restart > .confirm p { font-weight: var(--ds-strong); }
+/* About this view: what the host told the page, a row a fact, and a button that copies it. A long value (the page's
+ * address) breaks to fit. */
 .about-list { margin-top: var(--ds-s2); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ds-s1) var(--ds-s4); }
 .about-list > div { display: contents; }
 .about-list dt { font-weight: var(--ds-strong); }
@@ -889,35 +893,37 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .plan .disc { margin-block: calc((var(--ds-body-row) - var(--ds-mark)) / 2); }
 
 /* ---- The recap -------------------------------------------------------------------------------------------------------------- */
-/* The goal, the box to answer it in, then how it went and what needs another look, a row a step with a way to it. A
- * row's words wrap, so what is still to put right shows whole. */
+/* The goal asked back, with a box to answer in and its button; then how the questions went, in a line; what to go over,
+ * a row a step; and the folds. */
+#cell-recap .body > * + * { margin-top: var(--ds-s4); }
 .recap-goal { color: var(--ds-text-2); }
-.recap-goal b { color: var(--ds-text); }
-.tally { display: flex; flex-wrap: wrap; gap: var(--ds-s1) var(--ds-s4); align-items: center; max-width: none; }
+.explain-back textarea { margin-top: var(--ds-s2); }
+/* What became of the message has the rest of the button's line, or a line under it, and the text to copy a row of its
+ * own. */
+.inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s3); margin-top: var(--ds-s2); }
+.inline-acts > .small-note { flex: 1 1 calc(var(--ds-measure) / 2); margin: 0; }
+.inline-acts > .tutor { flex: 1 0 100%; margin: 0; }
+.tally { display: flex; flex-wrap: wrap; gap: var(--ds-s1) var(--ds-s4); max-width: none; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.tally:empty, .look-again:empty { display: none; }
 .tally .got { display: inline-flex; align-items: center; gap: var(--ds-s1); }
-.look-again h3 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.look-again ul + h3 { margin-top: var(--ds-s4); }
-.look-again ul { list-style: none; margin-top: var(--ds-s1); padding: 0; border-top: var(--ds-line) solid var(--ds-hair); }
-.look-again li { display: grid; grid-template-columns: var(--ds-mark) repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: var(--ds-s1) var(--ds-s2); padding-block: var(--ds-s1); border-bottom: var(--ds-line) solid var(--ds-hair); }
-.look-again li .t { font-weight: var(--ds-strong); }
-.look-again li .o { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.look-again li.more { display: block; border: 0; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-/* On a phone the title runs across the row, with its line and its button under it. */
-@media not all and (min-width: 600px) {
-  .look-again li { grid-template-columns: var(--ds-mark) minmax(0, 1fr) auto; }
-  .look-again li .t { grid-column: 2 / span 2; }
-  .look-again li .o { grid-column: 2; grid-row: 2; }
-  .look-again li .btn { grid-column: 3; grid-row: 2; }
+.tally b { color: var(--ds-text); }
+.look-again > * + h3 { margin-top: var(--ds-s4); }
+.look-again ul { list-style: none; padding: 0; }
+.look-again .btn-row { align-items: flex-start; border-bottom: var(--ds-line) solid var(--ds-hair); border-radius: 0; }
+.look-again li:first-child > .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.look-again .words { flex: 1; }
+.look-again .words > .caption { display: block; }
+.look-again .result { flex: none; display: flex; align-items: center; gap: var(--ds-s2); margin-block: calc((var(--ds-body-row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--of); }
+.look-again ul + .caption { margin-top: var(--ds-s2); }
+/* The folds share a line where there is room. The sources open under their own words; the key points take the row, and
+ * the sources go under them. */
+@media (min-width: 600px) {
+  .folds { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  .folds > :is(:only-child, .key-points[open], .key-points[open] + *) { grid-column: 1 / -1; }
 }
-.explain-back .field-label { margin-top: 0; }
-.inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .key-points ul { display: grid; gap: var(--ds-s1); max-width: var(--ds-measure); }
-.recap-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 var(--ds-s3); }
-.recap-foot .srcs { flex: 1 1 calc(var(--ds-measure) / 2); }
-.srcs ol { display: grid; gap: var(--ds-s2); }
+.srcs ol { display: grid; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .srcs li:target { background: var(--ds-fill); }
-.restart, .restart .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
-.restart .confirm p { font-weight: var(--ds-strong); }
 
 /* ---- Motion, and the reader's own colours ------------------------------------------------------------------------------------ */
 /* Only colour and opacity change, and with reduced motion nothing does (the tokens). */
@@ -991,14 +997,17 @@ progress { width: 100%; margin-top: var(--ds-s2); }
       <label class="seg"><input type="radio" name="font" value="wide">Wide</label>
       <label class="seg"><input type="radio" name="font" value="book">Book</label>
     </div></fieldset>
-    <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
-    <details class="about" id="about">
-      <summary>About this view</summary>
-      <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
-      <dl class="about-list" id="about-list"></dl>
-      <p class="about-acts"><button class="btn compact" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
-      <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
-    </details>
+    <div class="settings-end">
+      <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
+      <details class="about" id="about">
+        <summary>About this view</summary>
+        <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
+        <dl class="about-list" id="about-list"></dl>
+        <p class="about-acts"><button class="btn compact" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
+        <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
+      </details>
+      <div class="restart" id="restart"></div>
+    </div>
   </div>
   <div class="room" id="room" hidden><span id="room-text">This step needs more room.</span><button class="btn compact" id="room-btn" type="button">Expand</button></div>
   <!-- A request to change the view the host turned down: lesson.js puts this under the button that asked. -->

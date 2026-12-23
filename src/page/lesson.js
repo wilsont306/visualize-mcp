@@ -1980,25 +1980,39 @@ export function start({ font }) {
       .slice(0, 4);
   }
 
-  // The recap: the goal, with a box to show it in your own words, what was answered, and what needs another look with
-  // a way to each. Its main button is the one thing most worth doing next: the review, the questions left, or more
-  // practice. The box is there to open (folded, the recap stays short in the chat), and the key points open once the
-  // student has explained it, so they recall before they read. Start over asks first.
+  // The goal, asked back in the recap: "Explain why ice floats." is asked as "How would you explain why ice floats?". One
+  // that does not start with a verb this knows (it may be in another language) is said as it is, with a question after
+  // it. A set of practice problems has no goal: it asks about its problems.
+  const GOAL_VERBS =
+    /^(?:add|adjust|analy[sz]e|answer|apply|arrange|assemble|balance|bake|break|build|calculate|carry|catch|change|check|choose|classify|compare|complete|compose|compute|construct|convert|cook|count|cut|debug|decide|define|demonstrate|describe|design|diagnose|differentiate|divide|do|draw|estimate|evaluate|explain|factor|find|fix|flip|fold|follow|give|handle|hit|hold|identify|integrate|interpret|judge|jump|keep|kick|label|land|lift|list|make|match|measure|mix|model|move|multiply|name|order|organi[sz]e|outline|perform|pick|plan|play|plot|predict|prepare|pronounce|prove|put|read|recogni[sz]e|repair|ride|roll|run|say|separate|serve|set|show|simplify|sing|sketch|solve|sort|spell|spin|split|spot|start|state|stop|subtract|summari[sz]e|swap|swim|swing|take|tell|test|throw|tie|time|trace|translate|tune|turn|type|use|walk|work out|write)\b/i;
+  function goalAsked() {
+    if (isSet()) return 'How would you solve a problem like these?';
+    if (!lesson.goal) return 'What is it, and how does it work?';
+    const goal = lesson.goal.trim();
+    const does = goal.replace(/^(?:you(?:['’]ll| will| can)(?: be able to)?|be able to|learn(?: how)? to)\s+/i, '').replace(/[.!?]+$/, '');
+    if (GOAL_VERBS.test(does) && !/[.!?:;]\s/.test(does)) return `How would you ${does[0].toLowerCase()}${does.slice(1)}?`;
+    return `Your goal: ${goal}${/[.!?]$/.test(goal) ? '' : '.'} Can you do it now?`;
+  }
+
+  // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the
+  // key points and the sources, folded. Its one button is what is most worth doing next: the review, the questions left,
+  // a part not opened yet, or more practice. The key points open once the student has explained it, so they recall
+  // before they read.
   function recapStep() {
     const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', acts: true });
     step.build = () => {
       const c = step.c;
       const gap = leftOutNote(lesson.blocks.length);
-      if (gap) c.body.append(gap);
       const tally = el('p', { className: 'tally' });
       const look = el('div', { className: 'look-again' });
 
-      // Explaining it back, for the tutor to check against the sources; then the key points. With a goal, the box asks
-      // for the goal itself, just under it: explaining it is the one check of the goal.
-      const words = el('textarea', { id: 'explain-text', rows: 3 });
+      // Explaining it back, for Claude to check against the sources. What became of the message takes the place of the
+      // line beside the button, so nothing moves.
+      const words = el('textarea', { id: 'explain-text', rows: 3, placeholder: 'Two or three sentences' });
+      words.setAttribute('aria-labelledby', 'explain-title explain-goal');
       const wordsFull = holds(words, HOLDS.explanation);
-      const send = btn('Send to tutor');
-      const sent = el('p', { className: 'small-note', ariaLive: 'polite' });
+      const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), 'Send to Claude');
+      const sent = el('p', { className: 'small-note', ariaLive: 'polite' }, 'Claude checks it against the sources and answers in the chat.');
       const points = keyPoints();
       const keys = points.length ? el('details', { className: 'key-points' }, el('summary', {}, 'Key points'), el('ul', {}, ...points.map((p) => el('li', {}, rich(p))))) : null;
       const sendIt = async () => {
@@ -2008,7 +2022,11 @@ export function start({ font }) {
           return words.focus();
         }
         if (keys) keys.open = true; // recalled: now the key points
-        const what = lesson.goal ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:` : `Here is my explanation of ${lesson.topic}, in my own words:`;
+        const what = isSet()
+          ? `Here is how I solve problems on ${subject()}, in my own words:`
+          : lesson.goal
+            ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
+            : `Here is my explanation of ${lesson.topic}, in my own words:`;
         await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
       };
       send.addEventListener('click', sendIt);
@@ -2018,12 +2036,17 @@ export function start({ font }) {
         e.preventDefault();
         if (!e.repeat) sendIt();
       });
-      const ask = lesson.goal
-        ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
-        : [el('summary', {}, 'Explain it back in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences: what it is, and how it works')];
-      const goal = lesson.goal ? el('p', { className: 'recap-goal' }, el('b', {}, 'Your goal: '), rich(lesson.goal), /[.!?]$/.test(lesson.goal.trim()) ? ' ' : '. ', 'Can you do it now?') : null;
-      const explain = el('details', { className: 'explain-back' }, ...ask, words, wordsFull, el('p', { className: 'small-note' }, 'The tutor checks it against the sources and replies in the chat.'), el('div', { className: 'inline-acts' }, send), sent);
-      c.body.append(...[goal, explain, tally, look, keys].filter(Boolean));
+      const explain = el(
+        'section',
+        { className: 'explain-back' },
+        el('h3', { id: 'explain-title' }, 'Explain it in your own words'),
+        el('p', { className: 'recap-goal', id: 'explain-goal' }, rich(goalAsked())),
+        words,
+        wordsFull,
+        el('div', { className: 'inline-acts' }, send, sent),
+      );
+      explain.setAttribute('aria-labelledby', 'explain-title');
+
       const sources = el(
         'details',
         { className: 'srcs' },
@@ -2035,25 +2058,7 @@ export function start({ font }) {
           ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, s.note) : null)),
         ),
       );
-
-      // Start over clears every answer, so it asks first; keeping them is the default.
-      const restart = btn('Start over', 'compact');
-      const clearAll = btn('Clear and start again', 'compact');
-      const keep = btn('Keep my answers', 'compact');
-      const confirm = el('div', { className: 'confirm', hidden: true, role: 'group', ariaLabel: 'Start over' }, el('p', {}, 'Clear your answers and start again?'), clearAll, keep);
-      restart.addEventListener('click', () => {
-        restart.hidden = true;
-        confirm.hidden = false;
-        keep.focus();
-      });
-      keep.addEventListener('click', () => {
-        confirm.hidden = true;
-        restart.hidden = false;
-        restart.focus();
-      });
-      clearAll.addEventListener('click', () => open(input));
-      const note = el('p', { className: 'small-note', ariaLive: 'polite' });
-      c.body.append(el('div', { className: 'recap-foot' }, sources, el('div', { className: 'restart' }, restart, confirm)), note);
+      c.body.append(...[gap, explain, tally, look, el('div', { className: 'folds' }, keys, sources)].filter(Boolean));
 
       // How the lesson went, in a line: each kind of check, the review, and Try it's counts against their targets.
       const results = () => {
@@ -2069,26 +2074,31 @@ export function start({ font }) {
           .concat(counted.map((s) => `Try it${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}: ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked, target ${s.tries.target}`))
           .join('; ');
       };
-      // What the student did with one the first time, in their words: they skipped it, or gave an answer, a guess or a
+      // What the student did with one the first time, as they say it to Claude ("where I answered “12”") and as its row
+      // says it to them ("You said “12”."): they skipped it (the row's mark says so), or gave an answer, a guess or a
       // prediction. For code they changed or wrote, it is what that code did when it was first checked.
       const didWith = ({ b, kind, o }) => {
-        if (!o) return 'which I skipped';
-        if (o.stopped) return `where my code ${o.stopped === 'time' ? 'ran too long and was stopped' : 'stopped with an error'}`;
-        if (o.said == null) return 'where I saw the answer first';
-        const said = clip(String(o.said).replace(/\s+/g, ' '), 80);
-        if (kind !== 'code') return `where I ${o.right ? 'guessed' : 'answered'} ${quoted(said)}`;
-        if (b.task === 'predict') return `where I predicted ${quoted(said)}`;
-        return `where my code printed ${said ? quoted(said) : 'nothing'}`;
+        if (!o) return ['which I skipped', ''];
+        if (o.stopped) {
+          const how = o.stopped === 'time' ? 'ran too long and was stopped' : 'stopped with an error';
+          return [`where my code ${how}`, `Your code ${how}.`];
+        }
+        if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
+        const said = quoted(clip(String(o.said).replace(/\s+/g, ' '), 80));
+        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${said}.`];
+        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${said}.`];
+        const printed = String(o.said).trim() ? said : 'nothing';
+        return [`where my code printed ${printed}`, `Your code printed ${printed}.`];
       };
+      const NOUN = { quiz: 'Question', practice: 'Problem' };
       // What is still to put right, each with what the student did there, for practice aimed at it.
       const toWorkOn = () => {
         const owing = items().filter((item) => owed(item.key));
         const each = owing.slice(0, 4).map((item) => {
           const { b, i, kind } = item;
-          const many = kind === 'quiz' ? b.questions.length > 1 : kind === 'practice' && b.problems.length > 1;
-          const which = many ? `, ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}` : '';
+          const which = itemKeys(b).length > 1 ? `, ${NOUN[kind].toLowerCase()} ${i + 1}` : '';
           const s = blockSteps().find((x) => x.block === b);
-          return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}, ${didWith(item)}`;
+          return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}, ${didWith(item)[0]}`;
         });
         return [...each, owing.length > 4 ? `and ${owing.length - 4} more` : ''].filter(Boolean).join('; ');
       };
@@ -2097,10 +2107,10 @@ export function start({ font }) {
       c.asks = () => {
         const again = blockSteps().filter((s) => itemKeys(s.block).some(owed));
         const still = again.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}`).join('; ');
-        return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`), list: recapAsks(again.length > 0) };
+        return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`), list: recapAsks(again.length > 0, isSet()) };
       };
 
-      // What it offers, most useful first: the first is the main button (Enter), the next beside it.
+      // What the button does, the most useful first.
       const review = () => {
         addReviews();
         progress();
@@ -2114,50 +2124,71 @@ export function start({ font }) {
       // Aimed at what is still to put right only when something is.
       const practise = () => {
         const aim = toWorkOn();
-        post([{ type: 'text', text: sentences(`Please give me more practice on ${lesson.topic} (use the practice tool)${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], note);
+        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()} (use the practice tool)${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
       };
-      const beside = { review: btn(''), left: btn(''), more: btn('More practice') };
-      beside.review.addEventListener('click', review);
-      beside.left.addEventListener('click', answerLeft);
-      beside.more.addEventListener('click', practise);
-      let shownBeside = null;
 
-      // A row for a step that needs another look: its mark, title and line, and a way back. A step with some still to
-      // put right gives them again, fresh (Try again); any other opens the step.
+      // What a step's row says under its name: what the student did with the one still to put right, the first time and in
+      // the review, or which those are where there are several; else the step's own line, once it was opened, unless it
+      // only says "not tried" again.
+      const lineFor = (s, owing) => {
+        const noun = itemKeys(s.block).length > 1 ? NOUN[s.block.type] : '';
+        if (owing.length > 1) return `${noun}s ${owing.map((item) => item.i + 1).join(', ').replace(/, (\d+)$/, ' and $1')}`;
+        if (!owing.length) {
+          const text = s.built && s.seen ? lineOf(s).text : '';
+          return /^not (?:tried|run yet)$/.test(text) ? '' : text.replace(/^./, (letter) => letter.toUpperCase());
+        }
+        const did = [didWith(owing[0])[1], reviewed.has(owing[0].key) ? 'Missed in the review.' : ''].filter(Boolean).join(' ');
+        return noun ? `${noun} ${owing[0].i + 1}${did.replace(/^./, (letter) => `: ${letter.toLowerCase()}`)}` : did;
+      };
+      // A row for a step to go over: its number and name, that line, and how it went. Where something is still to put
+      // right it gives another go at it, fresh (retry); any other row opens its step.
       const row = (s) => {
-        const { text, state } = lineOf(s);
-        const again = itemKeys(s.block).some(owed);
-        const title = el('span', { className: 't', id: `again-${s.id}` }, rich(s.title));
-        const to = btn(again ? 'Try again' : `Go to step ${blockSteps().indexOf(s) + 1}`, 'compact');
+        const owing = items().filter((item) => item.b === s.block && owed(item.key));
+        const line = lineFor(s, owing);
+        const [kind, word] = RESULT[lineOf(s).state];
+        const said = owing.length && owing.every((item) => !item.o && !reviewed.has(item.key)) ? 'Skipped' : word.replace('. ', '');
+        const to = el(
+          'button',
+          { type: 'button', className: 'btn-row', title: owing.length ? 'Try again' : `Go to step ${s.label}` },
+          el('span', { className: 'n' }, s.label),
+          el('span', { className: 'words' }, el('span', { className: 't' }, rich(s.title)), line ? el('span', { className: 'caption' }, rich(line)) : null),
+          kind ? el('span', { className: `result ${kind}` }, icon(SIGN[kind]), said) : null,
+        );
         to.dataset.step = steps.indexOf(s);
-        if (again) to.setAttribute('aria-describedby', title.id);
-        to.addEventListener('click', () => (again ? retry(s) : jump(steps.indexOf(s))));
-        return el('li', {}, markOf(state), title, el('span', { className: 'o' }, rich(text)), to);
+        to.addEventListener('click', () => (owing.length ? retry(s) : jump(steps.indexOf(s))));
+        return el('li', {}, to);
       };
       const rows = (title, list) => {
         if (!list.length) return [];
         const shown = list.slice(0, 3);
-        return [el('h3', {}, title), el('ul', {}, ...shown.map(row), list.length > shown.length ? el('li', { className: 'more' }, `and ${list.length - shown.length} more`) : null)];
+        return [el('h3', { className: 'eyebrow' }, title), el('ul', {}, ...shown.map(row)), list.length > shown.length ? el('p', { className: 'caption' }, `and ${list.length - shown.length} more`) : null].filter(Boolean);
       };
 
       // Counted afresh whenever a result changes: steps can be done in any order, and come back to.
       step.refresh = () => {
-        // The questions, problems and code exercises: how many were right first time (a lucky guess was not), put right
-        // in the review, explained there, and still to put right. Before any is tried, how many there are.
+        // Each question, problem and code exercise in one count, by what became of it (a lucky guess is not sure, until
+        // the review shows it known), each count with its words. The space after each keeps a screen reader from running
+        // the numbers together.
         const all = lesson.blocks.flatMap(itemKeys);
-        const firstTime = all.filter((key) => outcomes.get(key)?.right && outcomes.get(key).sure !== 'guess').length;
-        const said = (right) => all.filter((key) => needsReview(key) && reviewed.get(key)?.right === right).length;
-        const still = all.filter(owed).length;
-        const tried = all.some((key) => outcomes.has(key) || skippedKeys.has(key));
-        // Each count with its words, spaced in the text too, so a screen reader does not run the numbers together.
-        const part = (n, words, kind = null) => (n ? el('span', { className: kind ? 'got' : '' }, kind ? disc(kind, 'track') : null, el('b', {}, String(n)), ` ${words} `) : null);
+        const became = (key) => {
+          const r = reviewed.get(key);
+          const state = itemState(key);
+          if (state !== 'unsure') return state;
+          return r ? (r.right ? 'fixed' : 'told') : outcomes.has(key) ? state : 'skipped';
+        };
+        const part = (state, mark, said) => {
+          const n = all.filter((key) => became(key) === state).length;
+          return n ? el('span', { className: 'got' }, mark, el('b', {}, String(n)), ` ${said} `) : null;
+        };
         tally.replaceChildren(
           ...[
-            all.length && !tried ? el('span', {}, 'Answered ', el('b', {}, `0 of ${all.length}`), ' ') : null,
-            tried ? part(`${firstTime} of ${all.length}`, 'right first time', 'right') : null,
-            part(said(true), 'put right in the review'),
-            part(said(null), 'explained in the review'),
-            part(still, 'still to put right', 'wrong'),
+            part('ok', disc('right', 'track'), 'correct'),
+            part('miss', disc('wrong', 'track'), 'not quite'),
+            part('unsure', disc('unsure', 'track'), 'not sure'),
+            part('skipped', disc('unsure', 'track'), 'skipped'),
+            part('fixed', icon('redo'), 'put right in the review'),
+            part('told', icon('redo'), 'explained in the review'),
+            part('todo', track(['todo']), 'not tried'),
             ...triesTally(),
           ].filter(Boolean),
         );
@@ -2170,19 +2201,16 @@ export function start({ font }) {
         // Drawn again only when what they show changes, so a press on one of them is not lost. From a row that goes, the
         // keyboard goes on to the main button.
         const held = look.contains(document.activeElement);
-        fill(look, [...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))])]);
+        fill(look, [...rows('Go over these', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))])]);
 
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
-        beside.review.textContent = `Review the ${waiting} I missed`;
-        beside.left.textContent = `Answer the ${left} you left`;
-        const offer = [waiting ? 'review' : null, left ? 'left' : null, 'more'].filter(Boolean);
-        const does = { review, left: answerLeft, more: practise };
-        c.primary(beside[offer[0]].textContent, does[offer[0]]);
-        if (shownBeside !== (offer[1] ?? null)) {
-          shownBeside = offer[1] ?? null;
-          c.secondary(shownBeside ? beside[shownBeside] : null);
-        }
+        // Straight to the recap past questions never opened: on from the first step not opened.
+        const ahead = blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
+        if (waiting) c.primary(`Review the ${waiting}`, review);
+        else if (left) c.primary(`Answer the ${left} you left`, answerLeft);
+        else if (ahead) c.primary(`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead)));
+        else c.primary('Practise more', practise);
         if (held) c.refocus();
       };
       step.refresh();
@@ -3082,6 +3110,23 @@ export function start({ font }) {
       syncTheme();
     });
   }
+
+  // Start over, the last of the settings: it clears every answer, so it asks first, and keeping them is the default.
+  const restart = btn('Start over', 'compact');
+  const clearAll = btn('Clear and start again', 'compact');
+  const keep = btn('Keep my answers', 'compact');
+  const confirm = el('div', { className: 'confirm', hidden: true, role: 'group', ariaLabel: 'Start over' }, el('p', {}, 'Clear your answers and start again?'), clearAll, keep);
+  const asksToClear = (on) => {
+    [restart.hidden, confirm.hidden] = [on, !on];
+    (on ? keep : restart).focus();
+  };
+  restart.addEventListener('click', () => asksToClear(true));
+  keep.addEventListener('click', () => asksToClear(false));
+  clearAll.addEventListener('click', () => {
+    asksToClear(false);
+    open(input);
+  });
+  $('restart').append(restart, confirm);
 
   // ---- About this view --------------------------------------------------------------------------------------------
   // What the host told the page, to check a host by: who it is, how it shows the page, the room it gives and what it

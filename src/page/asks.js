@@ -36,8 +36,8 @@ export const TRIES_ASKS = {
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
   met: ['What should I practise next?', 'How do I know I did it right?'],
 };
-// The recap; owed: something is still to put right.
-export const recapAsks = (owed) => ['Can you quiz me on this lesson?', ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
+// The recap; owed: something is still to put right; set: it ends a set of practice problems, not a lesson.
+export const recapAsks = (owed, set) => [set ? 'Can you give me a harder one?' : 'Can you quiz me on this lesson?', ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
 // A flashcard: before it is turned, turned, and once all are learnt.
 export const CARD_ASKS = {
   front: [HINT, 'How can I remember these?'],
