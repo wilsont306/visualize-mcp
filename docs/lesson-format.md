@@ -1,6 +1,6 @@
 # Research and lesson format
 
-The model writes both; the server only checks them. The rules are in `src/research/brief.js` and `src/lesson/check.js`, and the tools' input schemas in `src/lesson/schema.js` describe every field. For a lesson they also state how long each text and list may be, the same numbers `check.js` holds it to. Worked examples: [`examples/balisong-y2k.json`](examples/balisong-y2k.json) , [`examples/quicksort.json`](examples/quicksort.json) and [`examples/python-basics.json`](examples/python-basics.json), each `{ research, lesson }`.
+The model writes both; the server only checks them. The rules are in `src/research/brief.js` and `src/lesson/check.js`, and the tools' input schemas in `src/lesson/schema.js` describe every field, with how long each text and list may be: the same numbers the rules use. Worked examples: [`examples/balisong-y2k.json`](examples/balisong-y2k.json), [`examples/quicksort.json`](examples/quicksort.json) and [`examples/python-basics.json`](examples/python-basics.json), each `{ research, lesson }`.
 
 ## Research brief (`save_research`)
 
@@ -25,7 +25,7 @@ A text is at most 500 characters, and the topic, a title or a prerequisite at mo
 
 `{ topic, goal, image?, level?, pace?, blocks: [1 to 12] }`. The page opens on the goal (one sentence, at most 160 characters: what the student will be able to do) and its photo, with **Show me step 1** and **I can already: test me**, which goes to the first quiz, practice or code block. The list of steps is folded under it. Every block has a unique `id`, an optional `title` (a few words that name its idea, shown as the step's heading and in the outline of steps) and an optional `summary` (a short line, about 40 characters and at most 100, that says what the step is for without repeating its name, shown under the name in the outline). Written blocks (`note`, `steps`, `cycle`, `compare`, `flashcards`, `quiz`, `practice`, `code`) need `sources: [ids]` from the brief; `diagram` may have them.
 
-A lesson that breaks a rule is refused with every problem listed, each with the field it is in. A list with too many entries, or too few, is named with its count, and what is wrong inside it is listed too.
+A lesson that breaks a rule is refused with every problem listed, each with the field it is in. A list with too many entries, or too few, is named with its count, and what is wrong inside it is listed too; one with more than twice its limit is refused by its count alone. A call to any tool may be 2 MB at most. A lesson is usually about 12 kB, and a brief 7 kB.
 
 Write for someone who wants to learn this now:
 

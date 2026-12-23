@@ -20,8 +20,9 @@ the steps that have no title. A question or problem can carry a new case (`again
 questions can say why too, and a diagram can say what to notice.
 
 - Driver: `page-tests/host-guidance.js`, "the worked examples follow the guidance"
-- Also: `test/rules.test.js`, `test/server.test.js` (`npm test`); `page-tests/host-walk-content.js`, "a balisong order
-  question missed, then shown, says why" and "a Python diagram step says what to notice"
+- Also: `test/rules.test.js`, `test/limits.test.js`, `test/server.test.js` (`npm test`);
+  `page-tests/host-walk-content.js`, "a balisong order question missed, then shown, says why" and "a Python diagram step
+  says what to notice"
 - Screenshots: `guidance.png` (the opening card with the goal and every step by name), `walk-content-why.png`,
   `walk-content-diagram.png`
 
@@ -128,3 +129,8 @@ The page holds up when things go wrong, and on small screens.
 `page-tests/host.js` covers the main paths: the bridge, the step bar, the review, the recap, the chat look, and the
 screens for lessons that can't be shown. Its screenshots are `lesson-newer-fields.png`, `lesson-left-out.png` and
 `lesson-cannot-show.png`. `page-tests/python.js` runs code steps with real Python.
+
+`npm test` also covers what comes before the page: `test/sooner.test.js`, what the research asks for, when it stops and
+where it is kept; `test/find-photos.test.js`, the photos the model looks at before it uses one; `test/limits.test.js`,
+the limits the tools state and hold a lesson to, and that no call holds the server up. `page-tests/worker.js`
+(`npm run test:worker`) runs the tools in Cloudflare's runtime, with a stand-in for Wikimedia Commons.
