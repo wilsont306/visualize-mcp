@@ -543,8 +543,9 @@ Five kinds. One state set for all of them.
 - How to do it is a list of rows, a number and a step's words. The one in play has the margin rule, with its tip, its
   common mistake, its why and its photo under it, on its words' edge.
 - The drawing stands over the list, and beside it at 1050px+. The 3D model stands beside it at 600px+, square. On a phone it
-  is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it: in full screen the band stays
-  under the bar while the list scrolls, and in the chat it goes with the step in play.
+  is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
+  the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
+- Where the list goes on behind the model or a foot that sticks, the step in play comes into view as it opens.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
 - Try it is a comment with a `--ds-text-2` rule: what to do, the target, and one field for the count, with "of 10" after it.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.

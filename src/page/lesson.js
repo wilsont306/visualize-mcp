@@ -767,7 +767,7 @@ export function start() {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
         // A scroll still to redo was for the step left: this step's takes its place, or none does.
-        if (stuck() || travels()) inView(bring);
+        if (stuck() || travels() || footSticks()) inView(bring);
         else showAgain = null;
       }
     }
@@ -781,10 +781,13 @@ export function start() {
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
     }
+    // Where the card's foot sticks to the view's end (CSS), Next stays put and the list goes on behind it: the step in
+    // play is brought into view there too.
+    const footSticks = () => getComputedStyle(c.acts).position === 'sticky';
     // On a phone the model sticks under the step bar (CSS), so the list and Next scroll under it. The step in play, or
     // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
     // step comes first.
-    const stuck = () => Boolean(model) && getComputedStyle(figure).position === 'sticky';
+    const stuck = () => Boolean(model) && !ROOMY.matches && getComputedStyle(figure).position === 'sticky';
     function reveal(first) {
       const top = figure.getBoundingClientRect().bottom;
       const foot = viewHeight() - 8;
@@ -820,9 +823,10 @@ export function start() {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
-      else if (stuck()) reveal(box ?? open);
+      else if (stuck()) reveal(box ?? li);
       else if (travels()) toScreen(c.acts, ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
       else if (box) showWithActs(box);
+      else showInTurn(li, open);
     }
     // The step in play opens; k = -1 closes them all.
     function mark(k) {

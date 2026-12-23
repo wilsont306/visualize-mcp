@@ -547,6 +547,33 @@ test('what a program prints is in sight when it is run, below a program longer t
   }
 });
 
+// Where the card's foot sticks to the view's end (system.md, Foot of a card), Next is pressed in one place and the list
+// goes on behind it. Where it doesn't, Next is at the list's end, and the page stays where the student scrolled it.
+test('a how-to longer than the view keeps its 3D model in sight beside the list, or over it on a phone, from the first step to Try it; the step in play comes into view where the list goes on behind the model or the foot', { timeout: 180000 }, async () => {
+  const { items } = blockOf('balisong-y2k', 'steps');
+  const long = Array.from({ length: 12 }, (_, k) => items[k % items.length]);
+  const flat = long.map(({ rig, t, ...item }) => item);
+  for (const [place, model] of [['phone', true], ['panel', true], ['full', true], ['phone', false], ['panel', false]]) {
+    await lessonIn('balisong-y2k', { place, full: true, change: { how: { items: model ? long : flat } } }, async ({ tab, frame, card, settled }) => {
+      await goTo(frame, 'how');
+      const sticks = await card.locator('.acts').evaluate((foot) => getComputedStyle(foot).position === 'sticky');
+      const stays = model ? ['.steps-rig .rig-stage'] : [];
+      const comes = [...(sticks || (model && place === 'phone') ? ['.step-list li:has([aria-current="step"])'] : []), ...(sticks ? [MAIN] : [])];
+      const seen = async (after, ...parts) => {
+        await settled();
+        assert.deepEqual(await outOfSight({ tab, card }, [...stays, ...parts]), [], `${place}, ${model ? 'with' : 'without'} the model, ${after}: out of sight`);
+      };
+      for (let k = 2; k <= long.length; k++) {
+        await press(frame);
+        assert.equal(await card.locator('.step-list > li').evaluateAll((all) => all.findIndex((li) => li.querySelector('[aria-current="step"]')) + 1), k);
+        await seen(`at step ${k}`, ...comes);
+      }
+      await press(frame);
+      await seen('at Try it', '.try-it input', MAIN);
+    });
+  }
+});
+
 test('the word over a bar is whole, inside the run and hides no number: it stands on its bar, or over the one beside it on a line down to its own', { timeout: 120000 }, async () => {
   const input = [38, 81, 22, 48, 13, 69, 93, 14, 57, 25, 76, 31]; // as many numbers as a lesson may give
   let raised = 0;

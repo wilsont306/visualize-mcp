@@ -714,6 +714,12 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-body:has(> .steps-rig) > .steps-walk { grid-column: 2; grid-row: 1 / span 2; }
   .steps-body > .rig-acts { margin-top: 0; }
 }
+/* Where the page scrolls in its frame, and that is tall enough for them, they stay in view beside a list longer than it:
+   the model, and Play this step under it. */
+@media (min-width: 600px) and (min-height: 640px) {
+  :root:not([data-display="inline"]) .steps-body > :is(.steps-rig, .rig-acts) { grid-row: 1 / span 2; position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
+  :root:not([data-display="inline"]) .steps-body > .rig-acts { top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4) + var(--rig-h, 0px) + var(--ds-s2)); margin-top: calc(var(--rig-h, 0px) + var(--ds-s2)); }
+}
 /* In the widest frames the drawing, or the 3D model, takes a little more of the card than the list. */
 @media (min-width: 1050px) { .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
 /* Try it: after the last step, do it start to finish and count the tries that worked. */
