@@ -140,7 +140,7 @@ export function algorithmBlock(b, ctx) {
   const back = btn('', 'compact');
   back.append(icon('left'), 'Back');
   const controls = el('div', { className: 'algo-controls', role: 'group', ariaLabel: 'The run' }, count, back);
-  const play = player('Play');
+  const play = player(['Play']);
   // The comparisons each order of these numbers took, side by side, once they have been put in another order.
   const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
   // The pseudocode, each line hung from its own indent. Under 1050px it is folded to the line in play (CSS).

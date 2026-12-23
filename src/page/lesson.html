@@ -73,10 +73,10 @@
   --ds-dur-1: 120ms; --ds-dur-2: 200ms; --ds-turn: 900ms; --ds-ease: cubic-bezier(.2, .7, .2, 1);
 
   /* The figures' palette (palette.js), for diagrams and the run: never text of the page's own, never a result. --lit is
-   * the part in play; the 3D stage and a clip's box keep one ground in both looks, which their drawings are made for. */
+   * the part in play; the box of a clip keeps one ground in both looks, dark behind its picture. */
   <!--TOKENS-->
   --lit: var(--kinetic); --lit-text: var(--kinetic-text);
-  --stage: #F7F4EC; --clip: #1B1F29;
+  --clip: #1B1F29;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -122,6 +122,7 @@
 @media not all and (min-width: 360px) { :root { --ds-page: var(--ds-s3); } }
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
 @media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-bars: 220px; } }
+:root[data-display="inline"] { --ds-stage: 220px; }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }
 }
 
@@ -210,11 +211,12 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
 button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--ds-text-2); cursor: default; }
+.compact:is(:disabled, [aria-disabled="true"]) { color: var(--ds-control); } /* a compact button's words are in --ds-text-2 already */
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
-/* A button that plays and pauses is as wide as the longer of its two words, which its ::after holds, unseen. */
+/* A button that plays and pauses is as wide as the widest of what it says, a line each in its ::after, unseen. */
 .play { display: inline-grid; grid-template-columns: auto auto; align-content: center; gap: 0 var(--ds-s2); }
 .play .ic { justify-self: end; }
-.play::after { content: attr(data-widest); grid-column: 1 / -1; height: 0; padding-left: calc(var(--ds-icon) + var(--ds-s2)); visibility: hidden; }
+.play::after { content: attr(data-words); grid-column: 1 / -1; height: 0; padding-left: calc(var(--ds-icon) + var(--ds-s2)); white-space: pre; visibility: hidden; }
 /* ↵, on the button that Enter presses: a touch screen has no such key, and a button that is off or busy waits. */
 .kbd { display: inline-flex; }
 :root[data-touch="on"] .kbd, .btn:is([aria-disabled="true"], [aria-busy="true"]) .kbd { display: none; }
@@ -257,6 +259,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* In it: a choice, what it is for before its segments or buttons; and a box to tick, whose words are part of the target. */
 .choice, .tick { display: inline-flex; align-items: center; gap: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .choice { flex-wrap: wrap; max-width: 100%; }
+.choice .seg { min-width: var(--ds-tap); }
+/* On a phone a speed beside what it plays needs no word for it. */
+@media not all and (min-width: 600px) { :is(.rig-scrub, .rig-acts, .play-row) .choice > :first-child { display: none; } }
 .tick { min-height: var(--ds-tap); cursor: pointer; }
 .tick input { flex: none; width: var(--ds-icon); height: var(--ds-icon); margin: 0; cursor: inherit; }
 .actions select { min-height: var(--ds-tap); padding-block: var(--ds-s1); }
@@ -676,18 +681,20 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* The steps' 3D model and its key, with Play this step under them: beside the list where there is room (inline in a
    chat too), so each step and its moment are seen together. On a phone the model sits above the list and stays in view
    under the step bar while the list and Next scroll (lesson.js sets --bar-h and --rig-h, the bar's height and the
-   model's); Play this step scrolls with the list. The model has a ground of its own there, so the steps don't show
-   through it. */
+   model's); Play this step scrolls with the list. The model and its key are one block there, on one ground, so the
+   steps don't show through it. */
 @media not all and (min-width: 600px) {
+  .steps-rig { padding-bottom: var(--ds-s2); border-radius: var(--ds-r-md); background: var(--ds-fill); }
+  .steps-rig .rig-key { padding-inline: var(--ds-s3); }
+  .rig-also.sizer { display: none; }
   .steps-body:has(> .steps-rig) { display: block; }
-  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; padding-block: var(--ds-s2); background: var(--ds-surface); border-bottom: var(--ds-line) solid var(--ds-hair); }
-  .steps-rig .rig-stage { height: 140px; }
+  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; }
   .steps-body > .rig-acts { margin-bottom: var(--ds-s3); }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
   /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
      above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
      and they come to rest under the step bar. */
-  .steps-walk .steps-rig { padding-block: var(--ds-s2); }
+  .steps-walk .steps-rig { margin-top: var(--ds-s2); }
   .steps-walk .rig-acts { margin-block: var(--ds-s2) var(--ds-s3); }
   .steps-walk:has(.steps-rig) * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
 }
@@ -697,7 +704,6 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-body > .steps-rig, .steps-body > .rig-acts { grid-column: 1; }
   .steps-body:has(> .steps-rig) > .steps-walk { grid-column: 2; grid-row: 1 / span 2; }
   .steps-body > .rig-acts { margin-top: 0; }
-  .steps-rig .rig-stage { height: 300px; }
 }
 /* In the widest frames the drawing, or the 3D model, takes a little more of the card than the list. */
 @media (min-width: 1050px) { .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
@@ -877,20 +883,23 @@ tbody th { font-weight: var(--ds-strong); }
 .algo-ask :is(.right, .wrong), .report .wrong { color: var(--of); }
 
 /* ---- The 3D model ---------------------------------------------------------------------------------------------------- */
-/* In its own card the caption and Play come above the drawing, so the first screen shows what to look at and what to
- * press; in the chat the drawing is kept short for that. Under it, a key to the parts' colours (a step that lights some
- * parts dims the rest there too), the scrubber, and a pose back or on with the time. */
-.rig-stage { position: relative; height: 360px; border: var(--ds-line) solid var(--ds-hair); border-radius: var(--ds-r-md); overflow: hidden; background: var(--stage); }
-/* In a narrow card the stage keeps a picture's shape, wider than it is tall: in a tall narrow one the move swings
- * out of its sides. */
-.body > .rig-stage { width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: 360px; }
-:root[data-display="inline"] .body > .rig-stage { height: 220px; aspect-ratio: auto; }
+/* In its own card a figure: the drawing, on the ground code has, the pose's caption, and a key to the parts' colours (a
+ * step that lights some parts dims the rest there too). Under it, the time in the move with the speed, and a pose back or
+ * on. The drawing keeps a picture's shape, wider than it is tall, and in the chat it is kept short, so that it is seen
+ * with the button that plays it. Beside the steps it is square; over them, on a phone, low and wide. */
+.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-fill); }
+@media (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 1; } }
+@media not all and (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.steps-rig .rig-key { margin-top: var(--ds-s2); }
+.rig-hint { position: absolute; inset: auto var(--ds-s2) var(--ds-s1) auto; pointer-events: none; }
+.rig-key { margin-top: var(--ds-s2); }
 .rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-key .dim .sw { opacity: .45; }
-.rig-scrub input { width: 100%; }
+.rig-scrub { display: flex; align-items: center; gap: var(--ds-s4); }
+.rig-scrub input { flex: 1; min-width: 0; min-height: var(--ds-tap); margin: 0; }
+.rig-poses-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
+.rig-poses-acts .count { flex: 1; }
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
 /* ---- Footage ----------------------------------------------------------------------------------------------------------- */

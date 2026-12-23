@@ -90,12 +90,13 @@ function tool(name, sign) {
   nameTip(b, name);
   return b;
 }
-// A button that plays a figure, and pauses it while it does (playing): its sign and its word say what a press will do. It
-// is as wide as the longer of the two (CSS: .play), so nothing beside it moves as they change.
+// A button that plays a figure, and pauses it while it does (playing): its sign and its word say what a press will do,
+// play it, or play what part of it (words, the first to start with). It is as wide as the widest of them (CSS: .play),
+// so nothing beside it moves as they change.
 function player(words, cls = '') {
   const b = btn('', `play ${cls}`.trim());
-  b.dataset.widest = words.length > 5 ? words : 'Pause';
-  b.playing = (on) => b.replaceChildren(icon(on ? 'pause' : 'play'), on ? 'Pause' : words);
+  b.dataset.words = [...words, 'Pause'].join('\n');
+  b.playing = (on, says = words[0]) => b.replaceChildren(icon(on ? 'pause' : 'play'), on ? 'Pause' : says);
   b.playing(false);
   return b;
 }
@@ -700,12 +701,18 @@ export function start({ font }) {
     const fig = !model && b.diagram ? draw(b.diagram) : null;
     // A step's parts that the model doesn't have (the diagram's pivot, say) are named under its key, so they still show.
     const rigParts = new Set(model ? lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId).parts.map((p) => p.id) : []);
-    const also = model ? el('li', { className: 'rig-also', hidden: true }) : null;
-    if (also) model.view.find((n) => n.classList?.contains('rig-key'))?.append(also);
     const nameOf = (id) => {
       const text = diagrams.get(b.diagram)?.labels?.find((l) => l.on === id)?.text;
       return text ? text.replace(/\s*\([^)]*\)\s*$/, '') || text : id.replace(/[-_]+/g, ' ');
     };
+    const alsoOf = (ids) => {
+      const rest = ids.filter((id) => !rigParts.has(id)).map(nameOf);
+      return rest.length ? `Also: ${rest.join(', ')}` : '';
+    };
+    // Its place is kept from step to step, as wide as the longest of them, so that nothing under the key moves.
+    const longest = b.items.map((s) => alsoOf(s.highlight ?? [])).reduce((a, x) => (x.length > a.length ? x : a), '');
+    const also = model && longest ? el('li', { className: 'rig-also' }) : null;
+    if (also) model.view.find((n) => n.classList?.contains('rig-key')).append(also);
     const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     let shown = 0;
     const seen = new Set();
@@ -766,9 +773,8 @@ export function start({ font }) {
     function light(ids) {
       model?.highlight(ids);
       if (also) {
-        const rest = ids.filter((id) => !rigParts.has(id)).map(nameOf);
-        also.textContent = rest.length ? `Also: ${rest.join(', ')}` : '';
-        also.hidden = !rest.length;
+        also.textContent = alsoOf(ids) || longest;
+        also.classList.toggle('sizer', !alsoOf(ids));
       }
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
@@ -1591,7 +1597,7 @@ export function start({ font }) {
         },
       }),
     );
-  const rigView = (b, c) => c.body.append(...rigBlock(b, ctx(), { names: partNames(b) }).nodes);
+  const rigView = (b, c) => c.body.append(...rigBlock(b, { ...ctx(), c }, { names: partNames(b) }).nodes);
   // On a phone or tablet (the host says so, or the screen is touched, not pointed at), Load my clip can film: the device
   // offers its camera there.
   const handheld = () => {
