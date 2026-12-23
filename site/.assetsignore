@@ -2,5 +2,3 @@
 tools/
 wrangler.jsonc
 .assetsignore
-.gitignore
-preview-*.png

@@ -3,14 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>learn: an MCP server that teaches anything</title>
-<meta name="description" content="learn (visualize-mcp) is an open-source MCP server. Your chat model researches a topic on the web, then builds an interactive lesson in the chat: diagrams, a 3D model, algorithms that really run, quizzes, Python you run, and practice.">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1b2130" media="(prefers-color-scheme: dark)">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Learn anything in a few minutes, in your chat | learn</title>
+<meta name="description" content="Ask your chat to teach you something. learn looks it up first, then builds a lesson you play with. Free and open source, for Claude, Codex, Cursor and more.">
+<link rel="canonical" href="https://learn-mcp.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="learn">
+<meta property="og:url" content="https://learn-mcp.pages.dev/">
+<meta property="og:title" content="Learn anything in a few minutes">
+<meta property="og:description" content="It looks things up first, then builds a lesson you play with, right in your chat. Free and open source.">
+<meta property="og:image" content="https://learn-mcp.pages.dev/share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The headline “Learn anything in a few minutes” over a chat that has checked four sources, with a quicksort lesson open beside it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/patrick-hand-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="main.js" defer></script>
 </head>
@@ -19,227 +31,553 @@
 
 <header class="top">
   <div class="wrap top-row">
-    <a class="brand" href="#top" aria-label="learn, home">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7c4-1 8-1 11 2 3-3 7-3 11-2v18c-4-1-8-1-11 2-3-3-7-3-11-2z"/><path d="M16 9v18"/></svg>
-      <span>learn</span>
-    </a>
+    <a class="brand" href="#top" aria-label="learn, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>learn</a>
     <nav aria-label="Main">
-      <ul>
-        <li><a href="#how">How it works</a></li>
-        <li><a href="#lesson">A lesson</a></li>
-        <li><a href="#install">Install</a></li>
-        <li><a href="#faq">FAQ</a></li>
-        <li><a href="https://github.com/wilsont306/visualize-mcp">GitHub</a></li>
-      </ul>
+      <a href="#what">What it does</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/wilsont306/visualize-mcp">GitHub</a>
     </nav>
+    <a class="btn btn-small" href="#install">Get learn</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></summary>
+      <nav aria-label="Menu">
+        <a href="#what">What it does</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/wilsont306/visualize-mcp">GitHub</a>
+      </nav>
+    </details>
   </div>
 </header>
 
 <main id="main">
-  <section class="hero" id="top" aria-labelledby="hero-title">
-    <div class="wrap hero-grid">
-      <div class="hero-text">
-        <p class="kicker">Open-source MCP server &middot; MIT</p>
-        <h1 id="hero-title">Ask your chat to teach you anything. It researches first, then builds a lesson you can play with, right in the chat.</h1>
-        <p class="lede">Photos of the goal and each step, hand-drawn diagrams, a 3D model of a move played slowly, sorting algorithms that actually run, quizzes, Python you run in the page, and practice that can&rsquo;t copy its sources. Every lesson cites the web pages it came from.</p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="#install">Install</a>
-          <a class="btn" href="https://github.com/wilsont306/visualize-mcp">View on GitHub</a>
+  <section class="hero" id="top" aria-labelledby="hero-t">
+    <svg class="drawing left high" aria-hidden="true"><use href="#i-pencil"/></svg>
+    <svg class="drawing left low" aria-hidden="true"><use href="#i-lightbulb"/></svg>
+    <svg class="drawing right high" aria-hidden="true"><use href="#i-timer"/></svg>
+    <svg class="drawing right low" aria-hidden="true"><use href="#i-flask-conical"/></svg>
+    <div class="wrap">
+      <h1 id="hero-t">Learn anything <span class="line">in <span class="marked">a few minutes</span></span></h1>
+      <p class="lede">It looks things up first, then builds a lesson you play with, right in your chat.</p>
+      <div class="ways-in">
+        <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
+        <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
+        <div class="pill" role="group" aria-label="Or add it to the tool you use">
+          <div class="pill-tool">
+            <select id="tool" aria-label="Your tool">
+              <option value="agent">Your agent</option>
+              <option value="desktop">Claude Desktop</option>
+              <option value="web">Claude web</option>
+              <option value="code" selected>Claude Code</option>
+              <option value="codex">Codex</option>
+              <option value="gemini">Gemini CLI</option>
+              <option value="cursor">Cursor</option>
+              <option value="vscode">VS Code</option>
+            </select>
+            <svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </div>
+          <code id="pill-code">claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp</code>
+          <button class="copy" type="button" data-copy="#pill-code" aria-label="Copy it"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg></button>
+          <a class="pill-link" href="#install" hidden><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg><span>Eight ways to add it</span></a>
         </div>
-        <p class="small">Free. No API key. Works with Claude Desktop and Claude Code today.</p>
       </div>
-      <figure class="hero-shot shot">
-        <img src="img/algorithm.webp" width="1134" height="1137" alt="A lesson's quicksort block: bars for the array with two highlighted as they are compared, the pseudocode line in play highlighted beside them, and Back, Step, Play, Start again and New array buttons." fetchpriority="high">
-        <figcaption>From a real lesson on quicksort: the engine runs the sort, step by step.</figcaption>
-      </figure>
+      <p class="fine">Free and open source. No API key.</p>
     </div>
   </section>
 
-  <section class="band" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <h2 id="how-title">How it works</h2>
-      <ol class="steps3">
-        <li>
-          <span class="num" aria-hidden="true">1</span>
-          <h3>Research</h3>
-          <p>You ask to learn something. The model in your chat searches the web with its own web search and saves a brief: at least three sources from two or more sites, facts and common misconceptions each tied to a source, and for a physical skill, pro footage and safety advice. The server refuses research that doesn&rsquo;t hold together.</p>
-        </li>
-        <li>
-          <span class="num" aria-hidden="true">2</span>
-          <h3>Lesson</h3>
-          <p>From that research only, the model builds an interactive lesson that shows inside the chat. Every written part cites its sources, and the sources are listed with links at the end.</p>
-        </li>
-        <li>
-          <span class="num" aria-hidden="true">3</span>
-          <h3>Practise</h3>
-          <p>You go step by step, answering as you go. Then the questions you missed come back for another try, and a recap asks you to explain the topic in your own words for the tutor to check. Ask for more problems any time.</p>
-        </li>
-      </ol>
+  <section class="show wrap" id="show" aria-labelledby="show-t">
+    <h2 class="sr" id="show-t">A lesson, from start to finish</h2>
+    <p class="sr">A short demo that plays by itself. Someone types “Teach me quicksort”. Four web pages are found and checked. A lesson opens beside the chat: a sort runs, then a question. The first guess is wrong, and the lesson says why. The second guess is right.</p>
+    <div class="frame" data-demo="show">
+      <div class="stage" data-stage aria-hidden="true">
+
+        <div class="window chat" data-part="chat">
+          <p class="chat-top"><svg class="i"><use href="#i-message-square"/></svg>Your chat</p>
+          <div class="chat-log" data-part="log">
+            <div class="hello later" data-part="hello">
+              <p>What do you want to learn?</p>
+              <span data-part="box-place"></span>
+              <ul>
+                <li><svg class="i"><use href="#i-waves"/></svg>How tides work</li>
+                <li><svg class="i"><use href="#i-code"/></svg>Python lists</li>
+                <li><svg class="i"><use href="#i-rotate-3d"/></svg>A balisong rollover</li>
+                <li><svg class="i"><use href="#i-landmark"/></svg>How a bill becomes law</li>
+              </ul>
+            </div>
+            <p class="said-by-you" data-part="you">Teach me quicksort</p>
+            <p class="looking" data-part="looking"><svg class="i"><use href="#i-book-open"/></svg>Looking it up</p>
+            <ul class="sources">
+              <li data-part="source-1"><i class="sheet"></i><span><b>Quicksort</b><small>wikipedia.org</small></span><svg class="mark right" data-part="checked-1"><use href="#m-check"/></svg></li>
+              <li data-part="source-2"><i class="sheet"></i><span><b>Quicksort lecture notes</b><small>temple.edu</small></span><svg class="mark right" data-part="checked-2"><use href="#m-check"/></svg></li>
+              <li data-part="source-3"><i class="sheet"></i><span><b>Quicksort’s worst case</b><small>baeldung.com</small></span><svg class="mark right" data-part="checked-3"><use href="#m-check"/></svg></li>
+              <li data-part="source-4"><i class="sheet"></i><span><b>Lomuto partitioning</b><small>emory.edu</small></span><svg class="mark right" data-part="checked-4"><use href="#m-check"/></svg></li>
+            </ul>
+            <p class="ready" data-part="ready"><b>4 sources from 4 sites.</b> Here’s your lesson.</p>
+          </div>
+          <div class="chat-box" data-part="box">
+            <span class="typing"><span data-part="empty">Message…</span><span class="typed later" data-part="typed"><span data-part="words">Teach me quicksort</span><i class="cover" data-part="cover"></i></span></span>
+            <span class="send" data-part="send"><svg class="i"><use href="#i-arrow-up"/></svg></span>
+          </div>
+        </div>
+
+        <div class="window lesson" data-part="lesson">
+          <div class="l-top">
+            <div class="l-name">
+              <p>Quicksort<span>, with a last-item pivot</span></p>
+              <div class="track">
+                <svg class="mark done"><use href="#m-check"/></svg>
+                <svg class="mark done"><use href="#m-check"/></svg>
+                <span><svg class="mark done" data-part="track-2-done"><use href="#m-check"/></svg><b class="later" data-part="track-2">2</b></span>
+                <span><i class="later" data-part="track-3-todo"></i><b data-part="track-3">3</b></span>
+                <i></i>
+                <i></i>
+                <i></i>
+              </div>
+            </div>
+            <span class="l-ask"><svg class="i"><use href="#i-message-square"/></svg>Ask</span>
+            <span class="l-tool"><svg class="i"><use href="#i-maximize"/></svg></span>
+            <span class="l-tool"><svg class="i"><use href="#i-settings-2"/></svg></span>
+          </div>
+          <div class="l-main">
+            <ol class="rail">
+              <li><svg class="i"><use href="#i-list"/></svg></li>
+              <li><svg class="i"><use href="#i-circle-dot"/></svg><svg class="mark done"><use href="#m-check"/></svg></li>
+              <li><span>1</span><svg class="mark done"><use href="#m-check"/></svg></li>
+              <li data-part="rail-2"><span data-part="rail-2-off">2</span><b class="later" data-part="rail-2-on">2</b><svg class="mark done" data-part="rail-2-done"><use href="#m-check"/></svg></li>
+              <li data-part="rail-3"><span class="later" data-part="rail-3-off">3</span><b data-part="rail-3-on">3</b><svg class="mark wrong" data-part="rail-3-missed"><use href="#m-x"/></svg></li>
+              <li><span>4</span></li>
+              <li><span>5</span></li>
+              <li data-part="review"><svg class="i"><use href="#i-rotate-cw"/></svg><span class="many">1</span></li>
+              <li data-part="flag"><svg class="i"><use href="#i-flag"/></svg></li>
+              <li class="here" data-part="here"></li>
+            </ol>
+            <div class="l-card">
+
+              <div class="step later" data-part="step-2">
+                <p class="l-title"><i>2</i><span>Watch each pivot land in place</span></p>
+                <ol class="bars" data-bars="38,81,22,48,13,69,93,14"><li>13</li><li>14</li><li>22</li><li>38</li><li>48</li><li>69</li><li>81</li><li>93</li></ol>
+                <p class="strip note"><span data-part="run-note"><u>Sorted: 17 comparisons, 4 swaps.</u></span></p>
+                <p class="run-key"><span><i class="pivot"></i>pivot</span><span><i class="checked"></i>checked</span><span><i class="swapped"></i>swapped</span><span><i></i>in place</span></p>
+                <p class="strip count"><span data-part="run-count"><u>Move 37 of 37</u></span></p>
+                <div class="foot">
+                  <div class="stack"><span class="press" data-part="play"><svg class="i"><use href="#i-play"/></svg>Play</span><span class="press later" data-part="pause"><svg class="i"><use href="#i-pause"/></svg>Pause</span></div>
+                  <div class="stack main"><span class="press go later" data-part="next-move">Next move<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go" data-part="go-on">Continue<svg class="i"><use href="#i-corner-down-left"/></svg></span></div>
+                </div>
+              </div>
+
+              <div class="step" data-part="step-3">
+                <p class="l-title"><i>3</i><span>Sorted input: faster or slower?</span></p>
+                <p class="eyebrow">Predict</p>
+                <p>Compared with a shuffled list, one already in order takes…</p>
+                <ol class="answers">
+                  <li data-part="a"><i class="ring">A</i><i class="ring picked later" data-part="a-picked">A</i><svg class="mark right" data-part="a-right"><use href="#m-check"/></svg>far more comparisons<i class="rule right" data-part="a-rule"></i></li>
+                  <li data-part="b"><i class="ring">B</i><i class="ring picked later" data-part="b-picked">B</i><svg class="mark wrong later" data-part="b-wrong"><use href="#m-x"/></svg>about the same<i class="rule wrong later" data-part="b-rule"></i></li>
+                  <li><i class="ring">C</i>fewer comparisons</li>
+                </ol>
+                <div class="stack">
+                  <div class="comment wrong later" data-part="not-quite">
+                    <p class="verdict"><svg class="mark"><use href="#m-x"/></svg>Not quite</p>
+                    <p>The pivot is always the largest, so each round takes off just one.</p>
+                    <p class="small"><svg class="i"><use href="#i-rotate-cw"/></svg>It comes back at the end.</p>
+                  </div>
+                  <div class="comment right" data-part="correct">
+                    <p class="verdict"><svg class="mark"><use href="#m-check"/></svg>Correct</p>
+                    <p><b>Why:</b> each round takes off just one number. These 8 numbers take 28 comparisons in order, but 17 shuffled.</p>
+                    <p class="small"><span>Sources <u>2</u>, <u>4</u></span></p>
+                  </div>
+                </div>
+                <div class="foot">
+                  <div class="stack"><span class="press later" data-part="hint">Hint</span><span class="how-sure later" data-part="how-sure"><i>Not sure</i><i class="on">Think so</i><i>Sure</i></span><span class="next" data-part="next">Next <b>4 A random pivot avoids the slow case</b><svg class="i"><use href="#i-arrow-right"/></svg></span></div>
+                  <div class="stack main"><span class="press go off later" data-part="check-off">Check</span><span class="press go later" data-part="check">Check<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go later" data-part="try-again">Try again<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go whole" data-part="done">Continue<svg class="i"><use href="#i-corner-down-left"/></svg></span></div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
+      </div>
+      <div class="deck" hidden><button class="pause" type="button" data-pause aria-label="Pause the lesson demo"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button><span class="bar" aria-hidden="true"><i data-part="bar"></i></span></div>
     </div>
   </section>
 
-  <section id="lesson" aria-labelledby="lesson-title">
-    <div class="wrap">
-      <h2 id="lesson-title">What a lesson contains</h2>
-      <p class="section-lede">The model picks the pieces that suit the topic. These screenshots are real lessons, rendered from the worked examples in the repo.</p>
+  <section class="wrap part" id="what" aria-labelledby="what-t">
+    <h2 id="what-t">First it reads. <span class="line">Then you play.</span></h2>
+    <div class="two">
 
-      <div class="gallery">
-        <figure class="shot card">
-          <img src="img/diagram.webp" width="1134" height="360" loading="lazy" alt="A hand-drawn labelled diagram of a balisong: blade, safe handle, bite handle, pivots and latch.">
-          <figcaption><strong>Hand-drawn diagrams.</strong> Labelled drawings built from simple shapes. Steps light up the parts they talk about.</figcaption>
-        </figure>
-        <figure class="shot card">
-          <img src="img/rig.webp" width="1134" height="924" loading="lazy" alt="A 3D model of a balisong mid-rollover, with Play, previous and next keyframe buttons, a speed menu set to half speed and a time slider.">
-          <figcaption><strong>A 3D model, played slowly.</strong> A physical move at 1&times;, &frac12;&times; or &frac14;&times;. Scrub it, step through keyframes, drag to turn it. It&rsquo;s an illustration, and the page says so.</figcaption>
-        </figure>
-        <figure class="shot card">
-          <img src="img/quiz.webp" width="1134" height="822" loading="lazy" alt="A quiz question about quicksort on an already sorted array, with a wrong answer circled, the right one ticked and an explanation of why.">
-          <figcaption><strong>Quizzes that explain.</strong> Choice, predict, order and label questions, marked on the page, with the reason each wrong answer is wrong.</figcaption>
-        </figure>
-        <figure class="shot card">
-          <img src="img/code.webp" width="1134" height="719" loading="lazy" alt="A Python exercise: a short program that appends to a list and prints its length and last item. The prediction 4 pear was typed in, the code was run, and the output 4 pear is shown, marked right.">
-          <figcaption><strong>Python you run in the page.</strong> Predict what code prints, then run it; change code; or write it from scratch. Answers are marked against what Python really prints.</figcaption>
-        </figure>
-      </div>
+      <article class="card">
+        <svg class="i tile" aria-hidden="true"><use href="#i-search"/></svg>
+        <h3>It looks it up first</h3>
+        <p>Every lesson starts with 3 or more sources, from 2 or more sites. No sources, no lesson.</p>
+        <div class="demo reads" data-demo="reads">
+          <p class="sr">Demo: three web pages about Python lists are found and checked, one after another.</p>
+          <div data-stage aria-hidden="true">
+            <p class="said-by-you" data-part="you">Teach me Python lists</p>
+            <ul class="sources">
+              <li data-part="source-1"><i class="sheet"></i><span><b>The Python Tutorial: lists</b><small>docs.python.org</small></span><svg class="mark right" data-part="checked-1"><use href="#m-check"/></svg></li>
+              <li data-part="source-2"><i class="sheet"></i><span><b>The Python Tutorial: loops</b><small>docs.python.org</small></span><svg class="mark right" data-part="checked-2"><use href="#m-check"/></svg></li>
+              <li data-part="source-3"><i class="sheet"></i><span><b>Think Python, chapter 9</b><small>github.com/AllenDowney</small></span><svg class="mark right" data-part="checked-3"><use href="#m-check"/></svg></li>
+            </ul>
+            <p class="tally"><span>Sources <span class="strip number"><span data-part="sources"><u>0</u><u>1</u><u>2</u><u>3</u></span></span></span><span>Sites <span class="strip number"><span data-part="sites"><u>0</u><u>1</u><u>2</u></span></span></span><span class="ok" data-part="ready"><svg class="i"><use href="#i-check"/></svg>Ready</span></p>
+          </div>
+          <button class="pause" type="button" data-pause aria-label="Pause the sources demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+      </article>
 
-      <h3 class="sub">Also in the toolbox</h3>
-      <ul class="features">
-        <li><strong>Sorting algorithms, really run.</strong> Bubble, insertion, selection, merge, quick and heap sort. Predict each comparison, then practise on fresh arrays that never run out.</li>
-        <li><strong>You vs. a pro.</strong> Load a clip of a pro and film or load your own. Hand or body tracking lines the attempts up move for move and shows where your timing and joint angles differ most. Your footage stays on your device.</li>
-        <li><strong>Practice that can&rsquo;t copy.</strong> Number, text and choice problems with hints and worked solutions. A problem that copies an exercise from the research is refused.</li>
-        <li><strong>Step-by-step how-tos</strong>, with tips, common mistakes and why each step works.</li>
-        <li><strong>Flashcards, comparisons and cycles:</strong> cards dealt until learnt, side-by-side tables, processes in order.</li>
-        <li><strong>Ask the tutor.</strong> A box that sends your question back to the chat with where you are in the lesson.</li>
+      <article class="card">
+        <svg class="i tile" aria-hidden="true"><use href="#i-list-checks"/></svg>
+        <h3>You guess, then it shows you</h3>
+        <p>Wrong is fine. It tells you why, and you try again.</p>
+        <div class="demo tides" data-demo="tides">
+          <p class="sr">Demo: a question asks how many high tides most coasts get each day. The guess “one” is wrong, and it says why. “Two” is right, and a drawing seen from above the North Pole shows the sea bulging on both sides of the Earth.</p>
+          <div data-stage aria-hidden="true">
+            <div class="question">
+              <p class="ask">How many high tides do most coasts get each day?</p>
+              <ol class="answers">
+                <li data-part="one"><i class="ring">A</i><svg class="mark wrong later" data-part="one-wrong"><use href="#m-x"/></svg>one<i class="rule wrong later" data-part="one-rule"></i></li>
+                <li data-part="two"><i class="ring">B</i><svg class="mark right" data-part="two-right"><use href="#m-check"/></svg>two<i class="rule right" data-part="two-rule"></i></li>
+                <li><i class="ring">C</i>four</li>
+              </ol>
+              <div class="stack">
+                <div class="comment wrong later" data-part="not-quite"><p class="verdict"><svg class="mark"><use href="#m-x"/></svg>Not quite</p><p>The sea bulges on the far side too.</p></div>
+                <div class="comment right" data-part="correct"><p class="verdict"><svg class="mark"><use href="#m-check"/></svg>Correct</p><p>Two bulges, so two high tides.</p></div>
+              </div>
+            </div>
+            <svg class="earth" viewBox="10 48 240 224">
+              <g class="sea"><circle cx="112" cy="160" r="54"/><path data-part="near" d="M112 106a54 54 0 0 1 0 108z"/><path data-part="far" d="M112 106a54 54 0 0 0 0 108z"/></g>
+              <g class="land"><circle cx="112" cy="160" r="40"/><g data-part="turn"><circle cx="112" cy="160" r="22"/><path d="M112 120v80M77.4 140l69.2 40M77.4 180l69.2-40"/><circle class="coast" cx="152" cy="160" r="5.5"/></g></g>
+              <circle class="moon" cx="216" cy="160" r="13"/>
+              <text x="216" y="194">Moon</text>
+              <g class="label" data-part="near-label"><path d="M172 150V94"/><text x="172" y="84">high tide</text></g>
+              <g class="label" data-part="far-label"><path d="M52 170v56"/><text x="52" y="244">high tide</text></g>
+            </svg>
+            <p class="day"><i></i>one coast, one day</p>
+            <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
+          </div>
+          <button class="pause" type="button" data-pause aria-label="Pause the tides demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap part-small" aria-labelledby="play-t">
+    <h2 class="h2-small" id="play-t">Things to play with</h2>
+    <div class="four">
+
+      <article class="card wide">
+        <h3>Sorting that really runs.</h3>
+        <p>Six ways to sort, one move at a time.</p>
+        <div class="demo sorts" data-demo="sorts">
+          <p class="sr">Demo: eight bars are put in order by quicksort, one move at a time, with a line that says what each move does.</p>
+          <div data-stage aria-hidden="true">
+            <ol class="bars" data-bars="38,81,22,48,13,69,93,14"><li>13</li><li>14</li><li>22</li><li>38</li><li>48</li><li>69</li><li>81</li><li>93</li></ol>
+            <p class="strip note"><span data-part="run-note"><u>Sorted: 17 comparisons, 4 swaps.</u></span></p>
+            <p class="run-key"><span class="strip count"><span data-part="run-count"><u>Move 37 of 37</u></span></span><span><i class="pivot"></i>pivot</span><span><i class="checked"></i>checked</span><span><i class="swapped"></i>swapped</span><span><i></i>in place</span></p>
+          </div>
+          <button class="pause" type="button" data-pause aria-label="Pause the sorting demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3>A 3D move, played slowly.</h3>
+        <p>Drag to turn it.</p>
+        <div class="demo moves" data-demo="moves" data-turn>
+          <p class="sr">Demo: a 3D model of a balisong trainer turns slowly through a rollover.</p>
+          <div data-stage aria-hidden="true">
+            <div class="camera" data-part="camera">
+              <div class="joint held" data-part="held">
+                <div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="joint blade" data-part="blade"><div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                <div class="joint swung" data-part="swung"><div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+              </div>
+            </div>
+            <p class="strip caption"><span data-part="caption"><u>Closed</u><u>The handle swings out</u><u>Round the thumb</u><u>Over the hand</u><u>Caught</u></span></p>
+            <p class="speed">¼× speed<span class="slot"><i data-part="played"></i><i class="knob" data-part="knob"></i></span></p>
+          </div>
+          <button class="pause" type="button" data-pause aria-label="Pause the 3D demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3>What you missed comes back.</h3>
+        <p>You get a fresh try at the end.</p>
+        <div class="demo returns" data-demo="returns">
+          <p class="sr">Demo: a question that was missed comes back at the end of the lesson, and this time the answer is right.</p>
+          <div data-stage aria-hidden="true">
+            <p class="marks"><span>1<svg class="mark right"><use href="#m-check"/></svg></span><span>2<svg class="mark right"><use href="#m-check"/></svg></span><span>3<svg class="mark wrong" data-part="missed"><use href="#m-x"/></svg></span><span>4<svg class="mark right"><use href="#m-check"/></svg></span><span>5<svg class="mark right"><use href="#m-check"/></svg></span></p>
+            <div class="question" data-part="review">
+              <p class="eyebrow"><svg class="i"><use href="#i-rotate-cw"/></svg>Review 1 of 1</p>
+              <p class="ask">What does this give? <code>['fig', 'kiwi', 'lime'][-1]</code></p>
+              <ol class="answers">
+                <li><i class="ring">A</i><code>'fig'</code></li>
+                <li data-part="lime"><i class="ring">B</i><svg class="mark right" data-part="lime-right"><use href="#m-check"/></svg><code>'lime'</code><i class="rule right" data-part="lime-rule"></i></li>
+              </ol>
+            </div>
+            <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
+          </div>
+          <button class="pause" type="button" data-pause aria-label="Pause the review demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+      </article>
+
+      <article class="card wide">
+        <h3>Python you run in the page.</h3>
+        <p>Guess what it prints, then run it.</p>
+        <div class="demo runs" data-demo="runs">
+          <p class="sr">Demo: three lines of Python add “pear” to a list and print its length and last item. The guess “4 pear” is typed, the code runs, and it prints “4 pear”.</p>
+          <div data-stage aria-hidden="true">
+            <p class="eyebrow">Predict</p>
+            <p>What does this print?</p>
+            <ol class="lines"><li>fruits = ['fig', 'kiwi', 'lime']</li><li>fruits.append('pear')</li><li>print(len(fruits), fruits[-1])</li></ol>
+            <div class="tried">
+              <div><p class="eyebrow">Your prediction</p><p class="field"><span class="typed" data-part="typed"><span data-part="words">4 pear</span><i class="cover" data-part="cover"></i></span></p></div>
+              <span class="press go" data-part="run">Run to check</span>
+              <div><p class="eyebrow">Output</p><p class="field output"><span data-part="output">4 pear</span></p></div>
+              <p class="verdict right" data-part="correct"><svg class="mark"><use href="#m-check"/></svg>Correct</p>
+            </div>
+            <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
+          </div>
+          <button class="pause" type="button" data-pause aria-label="Pause the Python demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+      </article>
+    </div>
+
+    <div class="works">
+      <h3 id="works-t">Works with</h3>
+      <ul aria-labelledby="works-t">
+        <li><svg class="i" aria-hidden="true"><use href="#i-message-circle"/></svg>Claude</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Claude Desktop</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-square-terminal"/></svg>Claude Code</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-braces"/></svg>Codex</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-terminal"/></svg>Gemini CLI</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-mouse-pointer-2"/></svg>Cursor</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-code-xml"/></svg>VS Code</li>
       </ul>
     </div>
   </section>
 
-  <section class="band" id="install" aria-labelledby="install-title">
-    <div class="wrap">
-      <h2 id="install-title">Install</h2>
-      <p class="section-lede">Pick where you chat. Each takes under a minute.</p>
+  <section class="wrap part" id="topics" aria-labelledby="topics-t">
+    <h2 id="topics-t">Start with one of these</h2>
+    <p class="under">Copy one into your chat. Then ask for anything you like.</p>
+    <ul class="topics">
+      <li>
+        <svg class="i tile" aria-hidden="true"><use href="#i-waves"/></svg>
+        <div><p class="kind">Science</p><h3>How tides work</h3><p>Say why most coasts get two high tides a day.</p></div>
+        <button class="copy" type="button" data-text="Teach me how tides work" aria-label="Copy prompt: Teach me how tides work"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
+      </li>
+      <li>
+        <svg class="i tile" aria-hidden="true"><use href="#i-code"/></svg>
+        <div><p class="kind">Code</p><h3>Python lists</h3><p>Guess what short programs print, then run them.</p></div>
+        <button class="copy" type="button" data-text="Teach me Python lists" aria-label="Copy prompt: Teach me Python lists"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
+      </li>
+      <li>
+        <svg class="i tile" aria-hidden="true"><use href="#i-chart-column-increasing"/></svg>
+        <div><p class="kind">Algorithms</p><h3>Quicksort</h3><p>Say why a sorted list slows it down.</p></div>
+        <button class="copy" type="button" data-text="Teach me quicksort" aria-label="Copy prompt: Teach me quicksort"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
+      </li>
+      <li>
+        <svg class="i tile" aria-hidden="true"><use href="#i-landmark"/></svg>
+        <div><p class="kind">Civics</p><h3>How a bill becomes law</h3><p>Follow one from idea to signature.</p></div>
+        <button class="copy" type="button" data-text="Teach me how a bill becomes law" aria-label="Copy prompt: Teach me how a bill becomes law"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
+      </li>
+      <li>
+        <svg class="i tile" aria-hidden="true"><use href="#i-rotate-3d"/></svg>
+        <div><p class="kind">Hands-on</p><h3>A balisong rollover</h3><p>Land it on a blunt trainer, 8 times out of 10.</p></div>
+        <button class="copy" type="button" data-text="Teach me a balisong rollover" aria-label="Copy prompt: Teach me a balisong rollover"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
+      </li>
+    </ul>
+  </section>
 
-      <div class="tabs" data-tabs>
-        <div role="tablist" aria-label="Where to install">
-          <button role="tab" type="button" id="tab-oneclick" aria-controls="panel-oneclick" aria-selected="true">Claude Desktop<span class="tab-sub">one click</span></button>
-          <button role="tab" type="button" id="tab-npx" aria-controls="panel-npx" aria-selected="false" tabindex="-1">Claude Desktop<span class="tab-sub">npx config</span></button>
-          <button role="tab" type="button" id="tab-code" aria-controls="panel-code" aria-selected="false" tabindex="-1">Claude Code<span class="tab-sub">terminal</span></button>
-          <button role="tab" type="button" id="tab-hosted" aria-controls="panel-hosted" aria-selected="false" tabindex="-1">Hosted<span class="tab-sub">web &amp; mobile</span></button>
-        </div>
-
-        <div role="tabpanel" id="panel-oneclick" aria-labelledby="tab-oneclick" tabindex="0">
-          <ol class="howto">
-            <li>Download <code>visualize-mcp.mcpb</code> from the latest release.
-              <p><a class="btn btn-primary" href="https://github.com/wilsont306/visualize-mcp/releases/latest">Download from GitHub Releases</a></p>
-            </li>
-            <li>Double-click the file (or drag it onto the Claude Desktop window) and confirm. No config file to edit.</li>
-          </ol>
-        </div>
-
-        <div role="tabpanel" id="panel-npx" aria-labelledby="tab-npx" tabindex="0" hidden>
-          <ol class="howto">
-            <li>In Claude Desktop, open <strong>Settings &rarr; Developer &rarr; Edit Config</strong>.</li>
-            <li>Add this to <code>claude_desktop_config.json</code> (merge it into <code>mcpServers</code> if you already have one):
-              <div class="code" data-copy-block>
-<pre><code>{
-  "mcpServers": {
-    "learn": {
-      "command": "npx",
-      "args": ["-y", "visualize-mcp"]
-    }
-  }
-}</code></pre>
-                <button type="button" class="copy" data-copy>Copy</button>
-              </div>
-            </li>
-            <li>Fully quit Claude Desktop and open it again.</li>
-          </ol>
-          <p class="note">Needs <a href="https://nodejs.org/">Node.js</a> 20.6 or newer. <code>npx</code> fetches the package from npm and runs it.</p>
-        </div>
-
-        <div role="tabpanel" id="panel-code" aria-labelledby="tab-code" tabindex="0" hidden>
-          <ol class="howto">
-            <li>Run this in a terminal:
-              <div class="code" data-copy-block>
-<pre><code>claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp</code></pre>
-                <button type="button" class="copy" data-copy>Copy</button>
-              </div>
-            </li>
-            <li>Start a new Claude Code session. <code>--scope user</code> makes it available in every project.</li>
-          </ol>
-          <p class="note">Needs Node.js 20.6 or newer. In a terminal the lesson is also saved as a page you can open in your browser.</p>
-        </div>
-
-        <div role="tabpanel" id="panel-hosted" aria-labelledby="tab-hosted" tabindex="0" hidden>
-          <p class="badge" id="hosted-soon">Coming soon</p>
-          <p>Nothing to install, and it works in claude.ai on the web and on phones as well as Claude Desktop. <span id="hosted-status">There is no public server yet; the address below is a placeholder.</span></p>
-          <ol class="howto">
-            <li>In Claude, open <strong>Settings &rarr; Connectors &rarr; Add custom connector</strong>.</li>
-            <li>Paste the server address:
-              <div class="code" data-copy-block>
-<pre><code id="hosted-url">https://learn-mcp.&lt;your-subdomain&gt;.workers.dev/mcp</code></pre>
-                <button type="button" class="copy" data-copy>Copy</button>
-              </div>
-            </li>
-          </ol>
-          <p class="note">You can host your own today on Cloudflare Workers or any machine that runs Docker: see <a href="https://github.com/wilsont306/visualize-mcp#host-it-add-by-url-nothing-to-install">Host it</a> in the README.</p>
+  <section class="wrap part" id="install" aria-labelledby="install-t">
+    <h2 id="install-t">Get learn</h2>
+    <p class="under">Eight ways to add it. Pick where you chat.</p>
+    <div class="kit">
+      <div class="tabs" hidden>
+        <p id="via">Install via</p>
+        <div role="tablist" aria-labelledby="via">
+          <button type="button" role="tab" id="tab-agent" aria-controls="install-agent">Your agent</button>
+          <button type="button" role="tab" id="tab-desktop" aria-controls="install-desktop">Claude Desktop</button>
+          <button type="button" role="tab" id="tab-web" aria-controls="install-web">Claude web</button>
+          <button type="button" role="tab" id="tab-code" aria-controls="install-code">Claude Code</button>
+          <button type="button" role="tab" id="tab-codex" aria-controls="install-codex">Codex</button>
+          <button type="button" role="tab" id="tab-gemini" aria-controls="install-gemini">Gemini CLI</button>
+          <button type="button" role="tab" id="tab-cursor" aria-controls="install-cursor">Cursor</button>
+          <button type="button" role="tab" id="tab-vscode" aria-controls="install-vscode">VS Code</button>
         </div>
       </div>
 
-      <div class="then">
-        <h3>Then</h3>
-        <p>Turn on <strong>web search</strong> in the chat and ask:</p>
-        <div class="code code-prompt" data-copy-block>
-<pre><code>Teach me quicksort</code></pre>
-          <button type="button" class="copy" data-copy>Copy</button>
-        </div>
-        <p class="small">Or anything else: a balisong rollover, Python lists, how tides work.</p>
+      <div class="way" role="tabpanel" id="install-agent" aria-labelledby="tab-agent">
+        <h3>Your agent</h3>
+        <p class="how">Paste this into Claude Code, Codex, Cursor or any agent.</p>
+        <div class="box"><code id="for-agent">Add the "learn" MCP server for me. It runs with: npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-agent"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <p class="needs">Needs Node 20.6 or newer.</p>
       </div>
-      <p class="sr-only" role="status" aria-live="polite" id="copy-status"></p>
+
+      <!-- #install-oneclick, #install-npx and #install-hosted are addresses people already have. -->
+      <div class="way" role="tabpanel" id="install-desktop" aria-labelledby="tab-desktop">
+        <span id="install-oneclick"></span><span id="install-npx"></span>
+        <h3>Claude Desktop</h3>
+        <p class="how">One file, nothing to type.</p>
+        <div class="box"><a class="btn" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download</a><code class="file">visualize-mcp.mcpb</code></div>
+        <p class="needs">Double-click the file and confirm.</p>
+      </div>
+
+      <div class="way" role="tabpanel" id="install-web" aria-labelledby="tab-web">
+        <span id="install-hosted"></span>
+        <h3>Claude web</h3>
+        <p class="how">Settings → Connectors → Add custom connector, then paste it. Works on phones too.</p>
+        <div class="box"><code id="for-web">https://learn-mcp.<wbr>wilstang306.<wbr>workers.<wbr>dev/mcp</code><button class="copy" type="button" data-copy="#for-web"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <p class="needs">Nothing to install.</p>
+      </div>
+
+      <div class="way" role="tabpanel" id="install-code" aria-labelledby="tab-code">
+        <h3>Claude Code</h3>
+        <div class="by-system">
+          <div class="system" role="group" aria-label="Your system" hidden><button type="button" data-pick-system="unix">Mac or Linux</button><button type="button" data-pick-system="windows">Windows</button></div>
+          <div data-system="unix">
+            <p class="how">On Mac or Linux, run this in a terminal.</p>
+            <div class="box"><code id="for-code">claude mcp add <span class="nb">--scope user</span> <span class="nb">--transport stdio</span> learn <span class="nb">--</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-code"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+          </div>
+          <div data-system="windows">
+            <p class="how">On Windows, run this in PowerShell.</p>
+            <div class="box"><code id="for-code-windows">claude mcp add <span class="nb">--scope user</span> <span class="nb">--transport stdio</span> learn <span class="nb">"--"</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-code-windows"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+          </div>
+        </div>
+        <p class="needs">Needs Node 20.6 or newer. In a terminal, the lesson opens as a page in your browser, not in the chat.</p>
+      </div>
+
+      <div class="way" role="tabpanel" id="install-codex" aria-labelledby="tab-codex">
+        <h3>Codex</h3>
+        <p class="how">Run this in a terminal.</p>
+        <div class="box"><code id="for-codex">codex mcp add learn <span class="nb">--</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-codex"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <p class="needs">Needs Node 20.6 or newer. In a terminal, the lesson opens as a page in your browser, not in the chat.</p>
+      </div>
+
+      <div class="way" role="tabpanel" id="install-gemini" aria-labelledby="tab-gemini">
+        <h3>Gemini CLI</h3>
+        <p class="how">Run this in a terminal.</p>
+        <div class="box"><code id="for-gemini">gemini mcp add <span class="nb">--scope user</span> learn npx <span class="nb">--</span> <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-gemini"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <p class="needs">Needs Node 20.6 or newer. In a terminal, the lesson opens as a page in your browser, not in the chat.</p>
+      </div>
+
+      <div class="way" role="tabpanel" id="install-cursor" aria-labelledby="tab-cursor">
+        <h3>Cursor</h3>
+        <p class="how">Press the button, then confirm in Cursor.</p>
+        <div class="box"><a class="btn" href="cursor://anysphere.cursor-deeplink/mcp/install?name=learn&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0="><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add to Cursor</a><code class="file">npx -y visualize-mcp</code></div>
+        <p class="needs">Needs Node 20.6 or newer.</p>
+      </div>
+
+      <div class="way" role="tabpanel" id="install-vscode" aria-labelledby="tab-vscode">
+        <h3>VS Code</h3>
+        <p class="how">Press the button, then Install in VS Code.</p>
+        <div class="box"><a class="btn" href="vscode:mcp/install?%7B%22name%22%3A%22learn%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22visualize-mcp%22%5D%7D"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add to VS Code</a><code class="file">npx -y visualize-mcp</code></div>
+        <div class="by-system">
+          <div class="system" role="group" aria-label="Your system" hidden><button type="button" data-pick-system="unix">Mac or Linux</button><button type="button" data-pick-system="windows">Windows</button></div>
+          <div data-system="unix">
+            <p class="how">Or, on Mac or Linux, run this in a terminal.</p>
+            <div class="box"><code id="for-vscode">code <span class="nb">--add-mcp</span> <span class="nb">'{"name":"learn",</span><wbr><span class="nb">"command":"npx",</span><wbr><span class="nb">"args":["-y",</span><wbr><span class="nb">"visualize-mcp"]}'</span></code><button class="copy" type="button" data-copy="#for-vscode"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+          </div>
+          <div data-system="windows">
+            <p class="how">Or, on Windows, run this in PowerShell.</p>
+            <div class="box"><code id="for-vscode-windows">code <span class="nb">--add-mcp</span> <span class="nb">'{\"name\":\"learn\",</span><wbr><span class="nb">\"command\":\"npx\",</span><wbr><span class="nb">\"args\":[\"-y\",</span><wbr><span class="nb">\"visualize-mcp\"]}'</span></code><button class="copy" type="button" data-copy="#for-vscode-windows"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+          </div>
+        </div>
+        <p class="needs">Needs Node 20.6 or newer.</p>
+      </div>
+
+      <p class="then"><svg class="i tile" aria-hidden="true"><use href="#i-search"/></svg><span>Turn on web search and say: <b>Teach me quicksort</b></span></p>
     </div>
   </section>
 
-  <section id="faq" aria-labelledby="faq-title">
-    <div class="wrap narrow">
-      <h2 id="faq-title">Questions</h2>
+  <section class="wrap part" id="faq" aria-labelledby="faq-t">
+    <h2 id="faq-t">Questions</h2>
+    <div class="questions">
       <details>
-        <summary>Does it need an API key?</summary>
-        <p>No. The research is done by the chat model you&rsquo;re already using, with its own web search. The server only checks that research, keeps it, and builds the lesson from it. Turn on web search in your chat so the model can look things up.</p>
+        <summary>Does it need an API key?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+        <p>No. The chat you already use does the looking up, with its own web search. Turn on web search first.</p>
       </details>
       <details>
-        <summary>Where does my footage go?</summary>
-        <p>Nowhere. The video comparison runs in the lesson page on your device; your clips never leave it. The first time you press Compare, the page downloads Google&rsquo;s MediaPipe hand and pose models (from <code>cdn.jsdelivr.net</code> and <code>storage.googleapis.com</code>), and the first time you run Python it downloads Pyodide from <code>cdn.jsdelivr.net</code>. Those downloads carry no footage.</p>
+        <summary>Which apps show the lesson in the chat?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+        <p>Claude does: on the web, on phones and in Claude Desktop. In a terminal, like Claude Code, the lesson opens as a page in your browser.</p>
       </details>
       <details>
-        <summary>Which apps show the lesson inside the chat?</summary>
-        <p>Apps that support MCP Apps, the MCP extension for interactive views, show the lesson inline, such as Claude on desktop and the web. Run locally, the server also saves each lesson as a standalone page you can open in a browser, so you still get it in apps that can&rsquo;t show it inline, like Claude Code in a terminal.</p>
+        <summary>Can I trust what it teaches?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+        <p>Every written part links to the pages it came from. The sorting and the Python really run. Drawings and 3D moves are the model’s own, so check the sources for anything that matters.</p>
       </details>
       <details>
-        <summary>Can I trust what it teaches?</summary>
-        <p>Lessons are built only from the saved research, and every written part cites its sources, linked at the end. The sorting runs, the Python output and the footage comparison are computed, not written by the model. Diagrams, steps and the 3D model come from the model&rsquo;s reading of the sources, and the page says so. Check the sources for anything that matters.</p>
+        <summary>What does it cost?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+        <p>Nothing. It’s open source under the MIT licence. You use the chat app you already have.</p>
       </details>
-      <details>
-        <summary>What does it cost?</summary>
-        <p>Nothing. It&rsquo;s open source under the MIT licence. You use your existing chat app and plan.</p>
-      </details>
-      <details>
-        <summary>Can I run my own hosted server?</summary>
-        <p>Yes. The same server runs over HTTP, on Cloudflare Workers or anywhere Docker runs. It keeps only the research briefs the model saves (public web sources) and has no sign-in. The <a href="https://github.com/wilsont306/visualize-mcp#host-it-add-by-url-nothing-to-install">README</a> has the steps.</p>
-      </details>
+    </div>
+  </section>
+
+  <section class="wrap part" aria-labelledby="last-t">
+    <div class="last">
+      <h2 id="last-t">What will you learn first?</h2>
+      <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
+      <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
+      <a class="other" href="#install">Or pick another way to add it</a>
     </div>
   </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap foot-row">
-    <p><strong>learn</strong> (npm: <code>visualize-mcp</code>)</p>
-    <ul>
-      <li><a href="https://github.com/wilsont306/visualize-mcp">GitHub</a></li>
-      <li><a href="https://www.npmjs.com/package/visualize-mcp">npm</a></li>
-      <li><a href="https://github.com/wilsont306/visualize-mcp/blob/main/LICENSE">MIT licence</a></li>
-    </ul>
-    <p class="small">Lettering: Patrick Hand by Patrick Wagesreiter, <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.</p>
-  </div>
+<footer class="wrap foot-of-page">
+  <a class="brand" href="#top" aria-label="learn, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>learn</a>
+  <nav aria-label="Footer">
+    <a href="#what">What it does</a>
+    <a href="#install">Install</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/wilsont306/visualize-mcp">GitHub</a>
+    <a href="https://www.npmjs.com/package/visualize-mcp">npm</a>
+    <a href="https://github.com/wilsont306/visualize-mcp/blob/main/LICENSE">MIT licence</a>
+  </nav>
+  <p>On npm it is visualize-mcp. Type: <a href="fonts/newsreader-LICENSE.txt">Newsreader</a>, <a href="fonts/geist-LICENSE.txt">Geist</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>.</p>
 </footer>
+<p class="sr" role="status" id="heard"></p>
+
+<!-- Icons: Lucide 1.96.0, ISC licence (lucide-LICENSE.txt). An i- symbol is the Lucide icon of that name; the m- ones
+     put its check and x in a disc. -->
+<svg class="icons" aria-hidden="true">
+  <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
+  <symbol id="i-message-square" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+  <symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
+  <symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-corner-down-left" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+  <symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+  <symbol id="i-square-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
+  <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
+  <symbol id="i-mouse-pointer-2" viewBox="0 0 24 24"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></symbol>
+  <symbol id="i-code-xml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+  <symbol id="i-chart-column-increasing" viewBox="0 0 24 24"><path d="M13 17V9"/><path d="M18 17V5"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 17v-3"/></symbol>
+  <symbol id="i-landmark" viewBox="0 0 24 24"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></symbol>
+  <symbol id="i-rotate-3d" viewBox="0 0 24 24"><path d="m15.194 13.707 3.814 1.86-1.86 3.814"/><path d="M16.472 7.528A5 10 0 1 0 13 21.798"/><path d="M21.798 11A10 5 0 1 0 19 15.57"/></symbol>
+  <symbol id="m-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/><path d="M17 8.5l-6.7 7L7 12.2"/></symbol>
+  <symbol id="m-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/><path d="M15.7 8.3l-7.4 7.4M8.3 8.3l7.4 7.4"/></symbol>
+</svg>
 </body>
 </html>
