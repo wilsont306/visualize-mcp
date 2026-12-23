@@ -223,7 +223,7 @@ async function wholeLesson(name, options = {}) {
   const { frame } = host;
   await press(frame);
   await frame.locator('#settings-btn').click();
-  await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+  await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
   await until(() => state(frame), (s) => s.whole, 'the whole lesson');
   await frame.locator('#settings-btn').click();
   return host;
@@ -618,7 +618,7 @@ test('keys-3, keys-7: Esc in full screen on a phone leaves the keyboard on the p
         await until(() => state(frame), (s) => s.display === 'fullscreen', 'full screen');
         if (whole && !(await state(frame)).whole) {
           await frame.locator('#settings-btn').click();
-          await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+          await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
           await until(() => state(frame), (s) => s.whole, 'the whole lesson');
           await frame.locator('#settings-btn').click();
         }
@@ -756,7 +756,7 @@ test('keys-8: in the whole lesson, a step picked in the outline takes the keyboa
       const blocks = lessonOf('quicksort').blocks;
       await press(frame);
       await frame.locator('#settings-btn').click();
-      await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+      await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
       await until(() => state(frame), (s) => s.whole, 'the whole lesson');
       await frame.locator('#settings-btn').click();
       await listen(frame);
@@ -1368,7 +1368,7 @@ test('keys-13: Python is said once: that it didn’t load, on a card it is for, 
     ['on a card to read', async (f) => toStep(f, 1), []],
     ['in the whole lesson', async (f) => {
       await f.locator('#settings-btn').click();
-      await f.locator('label.seg', { hasText: 'The whole lesson' }).click();
+      await f.locator('label.seg', { hasText: 'Whole lesson' }).click();
       await until(() => state(f), (s) => s.whole, 'the whole lesson');
     }, [WORDS]],
   ]) {
@@ -1774,7 +1774,7 @@ test('wide-10: in the whole lesson, a card with nothing to press keeps room unde
     const blocks = lessonOf('quicksort').blocks;
     await press(frame);
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => state(frame), (s) => s.whole, 'the whole lesson');
     await frame.locator('#settings-btn').click();
     for (const b of blocks.filter((x) => x.type === 'note' || x.type === 'compare')) {

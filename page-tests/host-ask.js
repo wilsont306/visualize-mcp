@@ -534,20 +534,24 @@ test('a tap outside closes the list and does nothing else; so does leaving the s
     assert.ok(await list(frame).isHidden(), 'closed with its step');
     assert.equal(await frame.locator('#ask-btn').getAttribute('aria-expanded'), 'false');
 
-    // The whole lesson on one page: a press on another card's Ask, outside the open list, closes it; the next opens that
-    // card's. One list is open at a time.
+    // The whole lesson on one page: Ask opens the list of the card they are on. A press on another card, outside the open
+    // list, only closes it. One list is open at a time.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
     const open = () => frame.locator('.ask-list:not([hidden])');
-    await frame.locator(`#step-${blocks[0].id} .ask`).click();
-    assert.equal(await open().count(), 1);
-    assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[0].id}`);
-    await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
-    assert.equal(await open().count(), 0, 'the press outside the list only closes it');
-    await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
-    assert.equal(await open().count(), 1, 'one list at a time');
-    assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[quiz].id}`);
+    const opensOn = async (k) => {
+      await frame.locator('.chip').nth(k + 1).click();
+      await frame.locator('#ask-btn').click();
+      assert.equal(await open().count(), 1, 'one list at a time');
+      assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[k].id}`);
+    };
+    const check = frame.locator(`#step-${blocks[quiz].id}`);
+    await opensOn(0);
+    await check.locator('.opt').nth(1).click();
+    assert.equal(await open().count(), 0, 'the press outside the list closes it');
+    assert.equal(await check.locator('.opt input:checked').count(), 0, 'and does nothing else');
+    await opensOn(quiz);
     assert.deepEqual(seen.messages, [], 'none of this sends anything');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -569,8 +573,8 @@ async function settled(tab, frame, seen, cap = Infinity) {
   await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === Math.min(cap, seen.sizes.at(-1)), 'the frame to follow');
 }
 
-// Where the open list sits in the frame, with the step bar, the Ask button and what the student is on (the question,
-// or on a reading step its text).
+// Where the open list sits in the frame, with the head, Ask in it, and what the student is on (the question, or on a
+// reading step its text).
 const placed = (frame) =>
   frame.evaluate(() => {
     const box = (e) => {
@@ -578,13 +582,13 @@ const placed = (frame) =>
       return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
     };
     const open = document.querySelector('.step[data-state="now"]');
-    const bar = document.getElementById('bar');
+    const head = document.getElementById('head');
     return {
       view: { width: innerWidth, height: innerHeight },
       page: document.documentElement.scrollWidth,
-      // The step bar is in the way only where it sticks to the top (a phone); at 600px and wider it scrolls away.
-      under: !bar.hidden && getComputedStyle(bar).position === 'sticky' ? box(bar).bottom : 0,
-      ask: box(open.querySelector('.ask')),
+      // The head is in the way only where it sticks to the top of the view; in the chat it scrolls away.
+      under: getComputedStyle(head).position === 'sticky' ? box(head).bottom : 0,
+      ask: box(document.getElementById('ask-btn')),
       list: box(open.querySelector('.ask-list')),
       buttons: [...open.querySelectorAll('.ask-list button')].map(box),
       q: box(open.querySelector('.q') ?? open.querySelector('.body > p')),
@@ -598,14 +602,14 @@ function assertRows(p, what) {
     if (k) assert.equal(b.top, p.buttons[k - 1].bottom, `${what}, one row under another: ${JSON.stringify(p.buttons)}`);
   }
 }
-// The list is whole inside the frame, under the step bar and Ask, and the question comes after it: nothing lies over
-// the question.
+// The list is whole inside the frame, under the head and Ask, and the question comes after it: nothing lies over the
+// question.
 function assertFits(p, what) {
   const at = `${what}: ${JSON.stringify(p)}`;
   assert.ok(p.page <= p.view.width, `nothing wider than the frame, ${at}`);
   assert.ok(p.list.left >= 0 && p.list.right <= p.view.width, `inside the frame’s width, ${at}`);
-  assert.ok(p.list.top >= p.under && p.list.bottom <= p.view.height, `inside the frame’s height, under the step bar, ${at}`);
-  assert.ok(p.ask.top >= p.under && p.ask.bottom <= p.list.top, `under Ask, which stays in view, ${at}`);
+  assert.ok(p.list.top >= p.under && p.list.bottom <= p.view.height, `inside the frame’s height, under the head, ${at}`);
+  assert.ok(p.ask.top >= 0 && p.ask.bottom <= p.list.top, `under Ask, which stays in view, ${at}`);
   assert.ok(p.q.top >= p.list.bottom, `the question comes after the list, not under it, ${at}`);
 }
 

@@ -338,7 +338,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     const wrong = q.answer === 0 ? 1 : 0;
     await press(frame);
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
     const quiz = frame.locator('#step-check');
     const recap = frame.locator('#step-recap');

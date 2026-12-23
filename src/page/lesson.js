@@ -359,8 +359,8 @@ export function start({ font }) {
   };
   const toggleFull = (e) => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen', e?.currentTarget);
   // The line that says a request to change the view was turned down: just under the button that asked (from), and in view
-  // as the button is. It goes at the end of the settings' row or of the box that says what happened to a message, in a
-  // phone's bar where that sticks, else under the head or the "needs more room" line. Esc asks from anywhere down the
+  // as the button is. It goes at the end of the settings' row or of the box that says what happened to a message, in the
+  // head where that sticks, else under the head or the "needs more room" line. Esc asks from anywhere down the
   // page: with the button out of sight, the line goes in the open card's foot where that sticks, else at the end of the
   // view (CSS: .far), and the page stays where it is. It stays while the student is on the step. null puts it away, back
   // under the head, since a card it was in may go.
@@ -373,7 +373,7 @@ export function start({ font }) {
     }
     const button = from.getBoundingClientRect();
     const away = button.bottom <= 0 || button.top >= innerHeight;
-    const box = from.closest('fieldset, .tutor') ?? (barSticks() ? from.closest('.top-row') : null) ?? (away && footSticks() ? footNow() : null);
+    const box = from.closest('fieldset, .tutor') ?? (headSticks() ? from.closest('.top-row') : null) ?? (away && footSticks() ? footNow() : null);
     const far = !box && away;
     note.classList.toggle('far', far);
     if (box) box.append(note);
@@ -3206,17 +3206,17 @@ export function start({ font }) {
     const cap = chatCap();
     return (cap ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight) - footCover();
   }
-  // Where the host gives the page its height, two parts stick (CSS): a phone's bar, at the top of the view, and the foot
-  // of what is open, the card or the panel in its place, at its end.
+  // Where the host gives the page its height, two parts stick (CSS): the head, on a phone and over the whole lesson, at the
+  // top of the view, and the foot of what is open, the card or the panel in its place, at its end.
   const sticks = (part) => isShown(part) && getComputedStyle(part).position === 'sticky';
-  const barSticks = () => sticks($('head'));
+  const headSticks = () => sticks($('head'));
   const footNow = () => (panel ? PANELS[panel] : paced ? steps[at]?.cell : null)?.querySelector(':scope > .acts') ?? null;
   const footSticks = () => sticks(footNow());
   const footCover = () => (footSticks() ? footNow().offsetHeight + parseFloat(getComputedStyle(footNow()).bottom) : insets.bottom);
-  // What covers the top of the view: the host's top inset, or a phone's bar that sticks, with as much room under it as over
+  // What covers the top of the view: the host's top inset, or the head where it sticks, with as much room under it as over
   // it.
   function topClear() {
-    const over = barSticks() ? parseFloat(getComputedStyle($('head')).top) - insets.top : 0;
+    const over = headSticks() ? parseFloat(getComputedStyle($('head')).top) - insets.top : 0;
     return insets.top + (over && $('head').offsetHeight + 2 * over);
   }
   // Tells the stylesheet how much of the view the two cover (--bar-h and --foot-h, for what is brought into view and the 3D
@@ -3226,7 +3226,7 @@ export function start({ font }) {
     nb.style.setProperty('--bar-h', `${topClear() - insets.top}px`);
     nb.style.setProperty('--foot-h', `${footCover()}px`);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
-    head.classList.toggle('stuck', barSticks() && head.getBoundingClientRect().top > top + 0.5);
+    head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
     if (!foot) return;
     // Its place: over what comes after it in the card, else at the card's end.
@@ -3596,15 +3596,15 @@ export function start({ font }) {
     button.setAttribute('aria-expanded', 'false');
     if (refocus) button.focus({ preventScroll: true });
   }
-  // The button is for the card the student is on. In the whole lesson, where it is at the page's top with the goal, that
-  // is the last one they picked, worked in or read (returnTo). It closes the panel in the card's place first; pressed
+  // The button is for the card the student is on. In the whole lesson, where the head stays at the page's top with the goal,
+  // that is the last one they picked, worked in or read (returnTo). It closes the panel in the card's place first; pressed
   // again, it closes the list.
   $('ask-btn').prepend(icon('ask'));
   nameTip($('ask-btn'), ASK);
   $('ask-btn').addEventListener('click', () => {
     if (asking) return closeAsk({ refocus: true });
     closePanel();
-    const step = (!paced && steps[at].kind === 'intro' && returnTo) || steps[at];
+    const step = (!paced && !headSticks() && steps[at].kind === 'intro' && returnTo) || steps[at];
     openAsk(step, $('ask-btn'), $(`${step.id}-asks`));
   });
   // The keys in the list (items: its questions). While it is open, a letter picks no answer (the page's letters for the

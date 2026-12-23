@@ -1405,7 +1405,7 @@ test('The whole lesson, turned down, says so under the choice: it stays while th
     await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
     turnsDown(h, 'inline');
     await h.frame.locator('#settings-btn').click();
-    await h.frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await h.frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
     // The choice goes back to one step at a time, and the line is still there once it has.
     await until(() => h.frame.evaluate(() => document.querySelector('input[name="view"]:checked').value), (v) => v === 'steps', 'the choice undone');
@@ -1424,7 +1424,7 @@ test('The whole lesson, turned down, says so under the choice: it stays while th
     await h.frame.locator('#full-btn').click();
     await until(() => h.seen.modes, (m) => m.length === 2, 'the request to go back');
     await saidUnder(h, '#full-btn', 'from full screen');
-    await h.frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await h.frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => h.frame.locator('.step[data-state="now"]').count(), (n) => n > 1, 'the whole lesson');
     assert.ok(await gone(h), 'the line goes with a new choice');
     assert.equal(h.seen.modes.length, 2, 'the host is not asked again');

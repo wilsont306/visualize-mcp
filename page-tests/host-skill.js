@@ -217,7 +217,7 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
     assert.ok(said.endsWith(`: ${how.title}, not sure`), said);
     // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
     const card = frame.locator(`#step-${how.id}`);
     await card.locator('.step-list button').last().click();
@@ -491,7 +491,7 @@ test('a block that throws while it is drawn leaves a note, the lesson goes on, a
     assert.match(told.findLast((t) => /"leftOut"/.test(t)), /block \\"move\\" \(rig\): couldn’t be shown on this page: test: the scene could not be built/);
     // The whole lesson at once: every step is there, down to the recap.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2);
     assert.ok(await frame.locator('#step-recap').isVisible(), 'the recap shows');
     assert.ok(seen.errors.length > 0 && seen.errors.every((e) => /test: the scene could not be built/.test(e)), seen.errors.join('\n'));

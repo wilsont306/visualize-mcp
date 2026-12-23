@@ -1227,7 +1227,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
       if (does) await frame.locator('#full-btn').click();
       else {
         await frame.locator('#settings-btn').click();
-        await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+        await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
       }
       await until(() => frame.evaluate(() => [innerWidth, innerHeight, document.getElementById('nb').classList.contains('whole')]), (v) => v.join() === '1280,800,true', `${what}: the whole lesson in full screen`);
       await drawnTwice(frame);
@@ -1288,7 +1288,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
         if (back === 'button') await tap(tab, frame.locator('#full-btn'), false);
         else {
           await tap(tab, frame.locator('#settings-btn'), false);
-          await tap(tab, frame.locator('label.seg', { hasText: 'One step at a time' }), false);
+          await tap(tab, frame.locator('label.seg', { hasText: 'One step' }), false);
         }
       }
       await until(() => frame.evaluate(() => document.getElementById('nb').classList.contains('whole')), (whole) => !whole, `${what}: one step at a time`);
@@ -1585,7 +1585,7 @@ test('in a chat with no full screen, the whole lesson opens with the student’s
     await goTo(frame, 3);
     assert.equal(await at(frame), 'step-check');
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => frameHeight(tab), (h) => h > 2500, 'the frame to be as tall as the lesson');
     const down = async () => (await tab.locator('#f').boundingBox()).y + (await topOf(frame, 'check')) - 60;
     await until(down, (y) => y > -1 && y < 9, 'step 3 at the top of the chat');
@@ -1617,12 +1617,12 @@ test('in a chat with no full screen, the whole lesson opens with the student’s
     while ((await y()) > 0) await wheel(tab, -400, y);
     await until(() => hereIn(frame), (k) => k === 0, 'the goal is on the screen');
     assert.deepEqual((await marksOf(frame)).slice(1, 6), ['ok', 'todo', 'todo', 'todo', 'todo'], 'nor for going past it again on the way up');
-    await tap(tab, frame.locator('label.seg', { hasText: 'One step at a time' }), false);
+    await tap(tab, frame.locator('label.seg', { hasText: 'One step' }), false);
     assert.equal(await at(frame), 'step-check', 'back on step 3');
     // The same from the recap: its card comes up on the screen, and once the chat scrolls away from it, "you are here"
     // goes with what is on the screen.
     await goTo(frame, 6);
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => frameHeight(tab), (h) => h > 2500, 'the frame to be as tall as the lesson');
     await until(async () => (await tab.locator('#f').boundingBox()).y + (await topOf(frame, 'recap')) - 60, (y) => y > -1 && y < 9, 'the recap at the top of the chat');
     await onScreenNow('recap');
@@ -1886,7 +1886,7 @@ test('on a phone in full screen the settings open just under the step bar, in vi
     assert.deepEqual(await titleAt(frame), down, 'the card as far down as it was');
     // The whole lesson, picked there: they still show, so the keyboard stays in them, and once they close the card is up.
     await open(tab, frame, 'for the whole lesson');
-    await tap(tab, frame.locator('label.seg', { hasText: 'The whole lesson' }), true);
+    await tap(tab, frame.locator('label.seg', { hasText: 'Whole lesson' }), true);
     await until(() => frame.evaluate(() => document.getElementById('nb').classList.contains('whole')), Boolean, 'the whole lesson');
     await settingsShow(frame, 'the whole lesson picked');
     assert.equal(await frame.evaluate(() => document.activeElement.value), 'whole', 'the keyboard is on the setting they picked');

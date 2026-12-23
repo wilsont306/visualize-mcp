@@ -340,7 +340,7 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     assert.deepEqual(await rows(), ['Show', 'Mode', 'Text', 'Checks', 'Font'], 'no Style row in the chat');
     const view = () => frame.evaluate(() => ({ open: document.querySelectorAll('.step[data-state="now"]').length, picked: document.querySelector('input[name="view"]:checked').value }));
 
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
     await until(view, (v) => v.open === n, 'the whole lesson in full screen');
@@ -369,7 +369,7 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
       seen.modes.push(mode);
       return { mode: 'inline' };
     };
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => seen.modes, (m) => m.length === 5, 'the refused request');
     await until(view, (v) => v.picked === 'steps', 'the choice undone');
     assert.deepEqual(await view(), { open: 1, picked: 'steps' });

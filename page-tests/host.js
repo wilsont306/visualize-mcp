@@ -295,10 +295,10 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
 
     // Settings: the whole lesson at once, with nothing to press to move on; then back to one step at a time.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2);
     assert.equal(await frame.locator('.btn-go:visible', { hasText: 'Continue' }).count(), 0);
-    await frame.locator('label.seg', { hasText: 'One step at a time' }).click();
+    await frame.locator('label.seg', { hasText: 'One step' }).click();
     assert.equal(await frame.locator('.step[data-state="now"]').count(), 1);
 
     // The look: dark, then the chat's own (this host names none, so the system's: light).

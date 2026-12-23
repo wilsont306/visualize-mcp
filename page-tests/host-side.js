@@ -652,7 +652,7 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
     assert.equal(await shownStyle(frame), 'claude', "Claude's look, in the chat");
     // The whole lesson is not offered: the chat caps the view, and there is no full screen to open it in.
     await frame.locator('#settings-btn').click();
-    assert.ok(await frame.locator('label.seg', { hasText: 'The whole lesson' }).isHidden(), 'no choice of the whole lesson');
+    assert.ok(await frame.locator('label.seg', { hasText: 'Whole lesson' }).isHidden(), 'no choice of the whole lesson');
     assert.equal(await frame.locator('.step[data-state="now"]').count(), 1, 'one step at a time');
     assert.deepEqual(seen.modes, [], 'no display mode was asked for');
     assert.deepEqual(seen.errors, []);
