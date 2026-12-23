@@ -704,9 +704,11 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     }
 
     if (b.type === 'rig') {
-      // Every part by its name, whatever else is wrong with it: what another may hang from and a keyframe turn.
+      // Every part by its name, whatever else is wrong with it: what another may hang from and a keyframe turn. Of two with
+      // one name the first has it: the second is told to take another, and the rest is checked as if it had.
       const all = (Array.isArray(b.parts) ? b.parts : []).filter(isTable);
-      const parts = new Map(all.filter((p) => typeof p.id === 'string').map((p) => [p.id, p]));
+      const parts = new Map();
+      for (const p of all) if (typeof p.id === 'string' && !parts.has(p.id)) parts.set(p.id, p);
       const given = list(`${at}.parts`, b.parts, 1, LIMITS.parts);
       const seen = new Set();
       given.forEach((p, k) => {
@@ -728,10 +730,10 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       given.forEach((p, k) => {
         if (!isTable(p) || p.parent === undefined) return;
         if (!parts.has(p.parent)) return bad(`${at}.parts[${k}].parent`, `"${p.parent}" is not a part`);
-        const passed = new Set([p.id]);
+        const passed = new Set([p]);
         for (let q = parts.get(p.parent); q; q = parts.get(q.parent)) {
-          if (passed.has(q.id)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
-          passed.add(q.id);
+          if (passed.has(q)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
+          passed.add(q);
         }
       });
       let last = -1;

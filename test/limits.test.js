@@ -303,6 +303,20 @@ test('a list of too few entries has them checked too', () => {
   assert.deepEqual(check({ topic: 'T', goal: 'G', blocks: [] }), ['blocks: must have 1 to 12 entries, not 0']);
 });
 
+test('two parts with one name: the second is told so, and the rest is checked as if it had another', () => {
+  const part = (id, parent) => ({ id, shape: 'box', size: [1, 1, 1], ...(parent ? { parent, axis: 'x' } : {}) });
+  const rig = (parts, joints) => check(lessonOf({ type: 'rig', id: 'r', parts, keyframes: [{ t: 0 }, { t: 1, joints }] }));
+  const taken = (id) => `blocks[0].parts[2].id: "${id}" is used by another part`;
+  const loop = (...ks) => ks.map((k) => `blocks[0].parts[${k}].parent: the parents go round in a loop`);
+  // The first arm has the hinge a keyframe turns.
+  assert.deepEqual(rig([part('base'), part('arm', 'base'), part('arm')], { arm: 90 }), [taken('arm'), 'blocks[0].parts: must have exactly one part with no parent (the root), not 2']);
+  // A balisong with two handles called "handle": the blade hangs from the first, and the second from the blade or the first.
+  for (const on of ['blade', 'handle']) assert.deepEqual(rig([part('handle'), part('blade', 'handle'), part('handle', on)], { blade: 90 }), [taken('handle')]);
+  // Parents that do go round in a loop are named, and what hangs from them.
+  assert.deepEqual(rig([part('base'), part('a', 'b'), part('b', 'a'), part('c', 'a'), part('d', 'd')], {}), loop(1, 2, 3, 4));
+  assert.deepEqual(rig([part('a', 'b'), part('b', 'a'), part('a')], {}), [taken('a'), ...loop(0, 1)]);
+});
+
 test('a list far too long is read to twice its limit, so one lesson cannot keep the server busy', () => {
   const cards = upto(1000, () => ({ front: '', back: 'b' }));
   const found = check(lessonOf(base('flashcards', { cards })));
