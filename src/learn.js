@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { checkLesson, lessonNotes, LIMITS } from './lesson/check.js';
+import { checkLesson, cleanLesson, cleanBrief, lessonNotes, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
@@ -53,15 +53,18 @@ const DOMAINS = [...new Set([...TRACKER.domains, ...PYTHON.domains])];
 const HOST_FONTS = ['https://assets.claude.ai'];
 const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS])];
 
+// How to answer the student, said once in the instructions and again, in the same words, in teach's result: a question
+// about the topic in full, in the chat beside the lesson; what the lesson asks them, a hint first.
+const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain this another way". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place.`;
+const HINT_RULE = 'Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again.';
+
 // Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
 export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
 
-The lesson may be open in a panel beside the chat: when the student asks about its topic, answer in the chat, so they read your answer with the lesson still open (a new lesson would take its place).
-
 While the student works through a lesson, tutor them; don't lecture:
-- Ask before you tell. When they ask for help, first ask what they think, or give one hint. Give the full answer only after they have tried, or if they ask again.
-- A question about the topic gets a full answer: a "why" or an "explain this another way", from the lesson's Ask list or typed in the chat, is not a request for the answer to something the lesson asks them. For those (its questions, problems and code exercises), keep to a hint first.
+- ${TOPIC_RULE}
+- ${HINT_RULE}
 - Keep replies short: one idea at a time, ending with something for them to do or answer.
 - When they get something wrong, say which part was right, then point at the step where it went wrong.
 - When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.
@@ -133,8 +136,12 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const MISSING = (id) => `There is no saved research "${id}". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.`;
 
-  async function render(id, brief, lesson) {
+  // practice: the lesson is the practice tool's set of problems, not a lesson the model wrote.
+  async function render(id, brief, given, { practice = false } = {}) {
     const refused = (problems) => failure(['Lesson refused. Fix these, then send the whole lesson again:', ...problems.map((p) => `- ${p}`)].join('\n'));
+    // The lesson as the student will read it, checked so: what no one can see is taken out first (cleanLesson).
+    const hidden = [];
+    const lesson = cleanLesson(given, hidden);
     const problems = checkLesson(lesson, { brief });
     if (problems.length > 0) return refused(problems);
     // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
@@ -142,7 +149,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
     // The page gets only what it shows from the brief: the sources to link, the footage references and the safety notes.
-    const shown = { topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] };
+    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] });
     let file = null;
     if (store.saveLesson) {
       try {
@@ -152,16 +159,31 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       }
     }
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
+    const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
+    const problemCount = count('practice', 'problems');
+    // How the student's questions and progress reach the model. The page's summary is in the model context, which some
+    // chats send with the next message and Claude reads through a tool call.
+    const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
     const lines = [
-      `Lesson: ${lesson.topic} (from research ${id})`,
+      practice ? `${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
-      `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
-      Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
-      ...photos.notes,
-      ...lessonNotes(lesson),
-      `The page marks ${count('quiz', 'questions')} quiz questions and ${count('practice', 'problems')} practice problems by itself${lesson.blocks.some((b) => b.type === 'algorithm') ? ', and sets endless algorithm practice on fresh arrays' : ''}. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. Where they are, their answers and footage comparisons reach you separately too, as a JSON snapshot that updates as they work.`,
-      'The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.',
-      "Tutor, don't lecture: when they ask for help with something the lesson asks them, ask what they think or give one hint first, and give the full answer only after they have tried. When they ask about the topic itself (why something happens, or to have it explained another way), answer in full. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.",
+      // A practice set is the server's own one block, with no photos to ask for.
+      ...(practice
+        ? []
+        : [
+            `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
+            Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
+            ...photos.notes,
+          ]),
+      ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
+      ...(practice ? [] : lessonNotes(lesson)),
+      practice
+        ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
+        : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
+      ...(practice ? [] : ['The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.']),
+      `Tutor, don't lecture. ${TOPIC_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
   }
@@ -176,14 +198,14 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const brief = await findBrief(research);
     if (!brief) return failure(MISSING(research));
     const lesson = { topic: title ?? `Practice: ${brief.topic}`, goal: `More practice on ${brief.topic}, new problems each time.`, blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }] };
-    return render(research, brief, lesson);
+    return render(research, brief, lesson, { practice: true });
   }
 
   // ---- Tools -------------------------------------------------------------------------------------------------------
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The context tells you their confident mistakes (sureButWrong) and the reasons they wrote (explained): tutor those first.
+The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
 
 Make a lesson someone can learn from now:
 - One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
@@ -276,11 +298,16 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
     );
 
     // What each page asks of the host, on its entry in resources/list and on the page itself (which hosts read first).
-    // The page may fetch only the tracker for footage comparison, and use the camera to film an attempt. No border:
-    // the page is transparent by default, so it sits in the chat like the chat's own content.
+    // The lesson page may fetch the tracker for footage comparison and Python for code, load photos, and use the camera
+    // to film an attempt. The practice page shows practice problems only: it fetches nothing and films nothing, and
+    // loads only the host's font. No border: the page is transparent by default, so it sits in the chat like the chat's
+    // own content.
+    const ACCESS = {
+      lesson: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} } },
+      practice: { csp: { connectDomains: [], resourceDomains: HOST_FONTS }, permissions: {} },
+    };
     const ui = (name) => ({
-      csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS },
-      permissions: { camera: {} },
+      ...ACCESS[name],
       prefersBorder: false,
       availableDisplayModes: MODES[name],
       ...(PREFERRED[name] ? { preferredDisplayMode: PREFERRED[name] } : {}),

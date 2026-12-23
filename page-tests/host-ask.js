@@ -74,11 +74,14 @@ async function ask(frame) {
   await list(frame).waitFor();
   return questions(frame);
 }
+// What the note about the last question says, once it shows (null until then): the only sign on the page that the
+// question went to the chat.
+const note = async (frame) => ((await frame.locator('#tutor-note').isVisible()) ? frame.locator('#tutor-note').textContent() : null);
 // Taps a question in the open list and gives the one message it sent.
 async function tap(frame, seen, words) {
   const before = seen.messages.length;
   await list(frame).getByRole('button', { name: words, exact: true }).click();
-  await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, `the note after “${words}”`);
+  await until(() => note(frame), (t) => t === CHECK, `the note after “${words}”`);
   assert.equal(seen.messages.length, before + 1, 'one tap, one message');
   assert.ok(await list(frame).isHidden(), 'the list closes');
   assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'what happened to it shows under the card’s header, by Ask');
@@ -460,7 +463,7 @@ test('Enter sends the first question, and so does a second press on Ask; Esc clo
     assert.equal(seen.messages[0], first);
     assert.ok(await list(frame).isHidden());
     assert.equal(await focused(), 'Ask', 'the keyboard goes back to Ask');
-    await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, 'the note');
+    await until(() => note(frame), (t) => t === CHECK, 'the note');
 
     // Ask pressed twice: the same question, for someone who wants just that.
     await button.click();
@@ -469,7 +472,7 @@ test('Enter sends the first question, and so does a second press on Ask; Esc clo
     await until(() => seen.messages, (m) => m.length === 2, 'the first question again');
     assert.equal(seen.messages[1], first);
     assert.ok(await list(frame).isHidden());
-    await until(() => frame.locator('#tutor-note').textContent(), (t) => t === CHECK, 'the note');
+    await until(() => note(frame), (t) => t === CHECK, 'the note');
 
     // Tab moves through the questions; Esc closes the list and Ask has the keyboard again. Nothing is sent.
     await button.click();
@@ -569,7 +572,8 @@ const placed = (frame) =>
     return {
       view: { width: innerWidth, height: innerHeight },
       page: document.documentElement.scrollWidth,
-      under: bar.hidden ? 0 : box(bar).bottom,
+      // The step bar is in the way only where it sticks to the top (a phone); at 600px and wider it scrolls away.
+      under: !bar.hidden && getComputedStyle(bar).position === 'sticky' ? box(bar).bottom : 0,
       ask: box(open.querySelector('.ask')),
       list: box(open.querySelector('.ask-list')),
       buttons: [...open.querySelectorAll('.ask-list button')].map(box),
@@ -741,7 +745,7 @@ test('in a host that takes no messages, a tap shows the question to copy', { tim
     await list(frame).getByRole('button', { name: 'Why is this worth learning?', exact: true }).click();
     await until(copy, Boolean, 'the question to copy');
     assert.equal(await copy(), `I’m starting the lesson “${topic}”. Its goal: “${goal}” Why is this worth learning?`);
-    assert.equal(await frame.locator('#tutor-note').textContent(), 'Copy this into the chat to send it.');
+    assert.equal(await note(frame), 'Copy this into the chat to send it.');
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
     assert.ok(await list(frame).isHidden());
     assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'under the card’s header, by Ask');
@@ -813,7 +817,7 @@ test('a message is in a form Claude takes: long code is cut, runs of blank lines
     assertStands(m, from(blocks.indexOf(modify) + 1, blocks.length, modify, topic));
     assert.ok(m.length < 4000, `${m.length} characters`);
     assert.match(m, /Here is my code:\n```python\ntotal = total \+ 1\n/);
-    assert.match(m, /…\n```\nCan you give me a hint\?$/, 'cut, and said so');
+    assert.match(m, /…\n```\n\(There is more: this is the start\.\)\nCan you give me a hint\?$/, 'cut, and said so');
     assert.doesNotMatch(m, /\n{4}/, 'at most three line breaks in a row');
     assert.doesNotMatch(m, /[ \t]{65}/, 'at most 64 spaces in a row');
     assert.doesNotMatch(m, /[\u00AD\u200B\u2060\uFEFF]/, 'no invisible characters');

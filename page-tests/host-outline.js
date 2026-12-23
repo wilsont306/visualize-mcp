@@ -356,7 +356,11 @@ test('at 620px, as in a side panel, the strip shows; the outline opens over the 
     const folded = await outline(frame);
     assert.equal(folded.mode, 'strip');
     assert.ok(folded.strip && !folded.list);
-    assert.ok(folded.card.width >= 520, `the card beside the strip is ${folded.card.width}px wide`);
+    // The card takes the room the strip leaves: the frame's width inside its scrollbar, less the page's padding (16px a
+    // side), the strip's column (48px) and the gap (12px).
+    const inside = await frame.evaluate(() => document.documentElement.clientWidth);
+    assert.ok(folded.box.width <= 48, `a narrow strip: ${JSON.stringify(folded.box)}`);
+    assert.ok(Math.abs(folded.card.width - (inside - 92)) <= 1, `the card beside the strip is ${folded.card.width}px wide, in a frame ${inside}px wide inside`);
 
     // Opened, the rows are over the card, which stays where it was and waits.
     await toggle(frame).click();
