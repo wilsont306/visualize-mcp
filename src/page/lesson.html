@@ -495,7 +495,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .sure { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(3, 1fr); align-items: center; gap: var(--ds-s2); }
 .sure-q { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .btn-sure { padding-inline: var(--ds-s1); gap: var(--ds-s1); }
-@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, 1fr); } .sure-q { grid-column: 1 / -1; } }
+@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, minmax(min-content, 1fr)); } .sure-q { grid-column: 1 / -1; } }
 
 /* What comes next: one quiet line, a link to that step. In the foot's left slot while the foot has no other action, else
  * under the card, its words on the card's text edge. An outline open beside the card shows what is next itself. */
