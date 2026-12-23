@@ -415,12 +415,21 @@ Five kinds. One state set for all of them.
 - Anatomy: eyebrow "Goal"; the goal at `--ds-head`/600; then two columns: the steps (eyebrow "5 steps · about 6 min ·
   beginner", then one row per step: number in a 24px column, name) and the figure (photo, caption, credit); foot: "Test me
   first" (secondary) and "Start" (main).
-- Sizes: 16px under the goal; columns 1fr and 248, 24 apart; rows 36 (44 on touch), names wrap whole; photo radius 8 in
-  its own shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. On a phone the photo comes first,
-  full width, then the steps. With more than six steps, the list runs in two columns under the figure.
-- A tall photo keeps the 248px column and is held to 240px in height, at the column's start, so the opening page is no
-  taller for it.
-- States: rows hover `--ds-fill`; picking one opens that step. No photo, or one that fails: the steps take the width.
+- Sizes: 16px under the goal; columns 1fr and 248 (`--ds-photo`), 24 apart, where the names keep at least 240
+  (`--ds-names`) and the photo takes what is left; rows 36 (44 on touch), names wrap whole; photo radius 8 in its own
+  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. On a phone the photo comes first, full
+  width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
+  words beside it.
+- A tall photo keeps the 248px column and is held to 240px in height (`--ds-photo-tall`), at the column's start, so the
+  opening page is no taller for it.
+- A skill's safety notes ("Practise safely", `--ds-cap`) come under the steps, and run on round the photo where it is the
+  longer.
+- States: rows hover `--ds-fill`; picking one opens that step. No photo, or one that fails: the steps take the width. Once
+  the lesson has started, each row ends in its step's mark and the main button is "Go to step 1".
+- Where the chat caps the view lower than the page, the list folds to its count line; if that is not enough on a phone,
+  the photo goes under the buttons. The goal and the buttons stay in view.
+- A practice set (the practice tool's page) has no goal and no steps: eyebrow "Practice", its subject, "2 problems · about
+  2 min", and "Start" alone.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
 
 ### Settings
@@ -480,6 +489,18 @@ Five kinds. One state set for all of them.
   marks in their colours, numbers `--ds-text`/600); "Go over these": ruled rows (number, name, what you said, mark and
   word), each opening its step; folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review
   the 2 ↵", "Answer the 1 you left", or "Practise more").
+- 16px between the parts. From 600px the two folds share a line.
+- The goal is asked back in its own words: "Explain why ice floats." is "How would you explain why ice floats?". One that
+  does not start with a verb the page knows is said as it is, with "Can you do it now?" after it. A practice set asks "How
+  would you solve a problem like these?".
+- Beside "Send to Claude", "Claude checks it against the sources and answers in the chat." What becomes of the message
+  takes that line's place, so nothing moves. The key points open once it is sent: first recall, then read.
+- The tally counts every question once: a skipped one is ? 1 skipped, one the review put right or explained says so, and
+  the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
+- A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
+  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not tried
+  yet", rows that open their step. Each shows three rows, then "and 2 more".
+- The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.
 - Must not: lead with the score, set a number larger than the heading, or fold the explain prompt.
 
@@ -487,15 +508,20 @@ Five kinds. One state set for all of them.
 
 All use the card, the type and the spacing above, at most two short sentences and one action.
 
-- Loading: the head and the card's edge at once; inside, `--ds-fill` bars with radius 4 where the goal (two bars, 28
-  tall), the photo (248 × 138) and the steps (five bars, 16 tall, 36 apart) will be; the main button's outline. The
-  eyebrow says "Writing your lesson". No spinner.
+- Loading: the head and the card's edge at once; inside, bars with radius 4 where the goal (two, as tall together as its
+  two lines), the photo (248 × 138), the count line and the steps (five, 16 tall, 36 apart) will be; the main button's
+  outline. The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the
+  grounds a chat may have, and would not show on it.
+- What Claude has written takes its bar's place: the topic in the head, the goal, each step's name. Once it is all there
+  the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will be, so nothing moves
+  when that comes. A practice set has a bar for its subject and one for its count: "Writing your practice problems".
 - A lesson that cannot be shown: heading "This lesson can't be shown", one sentence, main "Ask Claude to make it again",
-  fold "Details".
+  fold "Details". The same card says that nothing reached the page, that the lesson was stopped, or that it isn't ready
+  (the call failed: no button, since Claude has the error and usually tries again). The head keeps the topic if it is known.
 - Python did not load: a comment with a `--ds-text-2` rule, "Python didn't load.", secondary "Try again"; the main becomes
   "Check without running".
 - A message the chat did not take: one caption line under the button that sent it, a read-only field with the text, and
-  "Copy" (secondary).
+  "Copy" (secondary). Once copied the line says "Copied. Paste it into the chat."
 - An empty review: the Review row is not shown.
 
 ---

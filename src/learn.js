@@ -182,7 +182,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
-      ...(practice ? [] : ['The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.']),
+      ...(practice ? [] : ['The page opens on the goal, its photo and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.']),
       `Tutor, don't lecture. ${TOPIC_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
@@ -205,11 +205,11 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
 
-The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
+The page opens on the goal, its photo and the title of every step, with "Start" and "Test me first" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap: they explain the goal in their own words and send it to you, and see what to go over. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
 
 Make a lesson someone can learn from now:
 - One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
-- Write "goal" as one sentence: what they will be able to do.
+- Write "goal" as one sentence that starts with a verb: what they will be able to do ("Explain why ice floats."). The recap asks it back as a question.
 - Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
