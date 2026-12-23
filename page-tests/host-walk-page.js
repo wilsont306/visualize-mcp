@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, SHOTS, toQuestions } from './harness.js';
+import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, SHOTS, toQuestions, went } from './harness.js';
 import { trace, freshArray } from '../src/engines/algorithms.js';
 import { rng, hashSeed } from '../src/page/sketch/random.js';
 import { PYTHON } from '../src/page/python.js';
@@ -386,7 +386,7 @@ test('a question missed again in the review comes back fresh from the recap, the
     assert.equal(await at(frame), 'step-recap');
     assert.equal(await tally(frame), '2 of 12 right first time 2 put right in the review');
     assert.equal(await chip(frame, n('python', 'check')).getAttribute('class'), 'chip unsure');
-    assert.match(await frame.locator('#step-check .trail-line').textContent(), /2 of 4 right first time · 2 put right in review/);
+    assert.match(await went(frame, 'step-check'), /2 of 4 right first time · 2 put right in review/);
     await until(() => seen.context, (c) => c.some((t) => /"review":\["quiz in \\"check\\" #1: right"/.test(t)), 'the review in the context');
     assert.deepEqual(errors(seen), []);
   } finally {
@@ -562,7 +562,7 @@ test('a reason rated "I had it" counts as explained in the review, not as put ri
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
     assert.equal(await tally(frame), '0 of 12 right first time 1 explained in the review');
-    assert.match(await frame.locator('#step-predict-copy .trail-line').textContent(), /· 1 explained in review$/);
+    assert.match(await went(frame, 'step-predict-copy'), /· 1 explained in review$/);
     await until(() => seen.context, (c) => c.some((t) => /"review":\["code in \\"predict-copy\\" #1: explained"/.test(t)), 'explained, for the tutor');
     assert.deepEqual(errors(seen), []);
   } finally {

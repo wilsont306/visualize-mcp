@@ -6,7 +6,7 @@
 // settings leave out what does nothing there; and the bar's buttons are big enough to tap.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions, onward } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions, onward, hostColours } from './harness.js';
 
 useHost();
 
@@ -76,6 +76,16 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
 });
 
 test('a photo that does not load leaves no blank space: the frame shrinks to the card without it', { timeout: 60000 }, async () => {
+  // The same card in a lesson with no photo: how tall it is then.
+  const none = await openHost({ updateModelContext: { text: {} } }, FULL);
+  let plain;
+  try {
+    await teach(none.bridge, 'balisong-y2k');
+    await opened(none.frame);
+    plain = await fitted(none.frame, none.seen);
+  } finally {
+    await none.tab.close();
+  }
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
   try {
     const { args, result } = results['balisong-y2k'];
@@ -96,8 +106,8 @@ test('a photo that does not load leaves no blank space: the frame shrinks to the
     fail();
     await until(() => photo.isHidden(), Boolean, 'the photo to hide itself');
     const after = await fitted(frame, seen);
-    // In the chat the photo sits beside the goal, so it took about 150px of the card's height, not its own 360px.
-    assert.ok(after.asked < before.asked - 100, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px`);
+    // The photo sits beside the steps and the safety notes, which take more lines there: all of that is given back.
+    assert.ok(after.asked < before.asked - 50 && after.asked === plain.asked, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px (no photo: ${plain.asked}px)`);
     await until(() => frameHeight(tab), (h) => Math.abs(h - after.asked) <= 1, 'the frame to shrink');
   } finally {
     await tab.close();
@@ -252,8 +262,8 @@ test("the host's safe-area insets pad the page", { timeout: 60000 }, async () =>
     await teach(bridge, 'quicksort');
     await opened(frame);
     const pad = () => frame.evaluate(() => ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(getComputedStyle(document.getElementById('nb'))[`padding${side}`])));
-    await until(pad, (p) => p[0] === 20, 'the insets');
-    assert.deepEqual(await pad(), [20, 16 + 10, 24 + 40, 16 + 30]);
+    await until(pad, (p) => p[0] === 16 + 20, 'the insets');
+    assert.deepEqual(await pad(), [16 + 20, 16 + 10, 16 + 40, 16 + 30]);
     await fitted(frame, seen);
     await press(frame);
     // What stays in view as the page scrolls stays below the top inset: the outline of steps, and on a phone the bar.
@@ -262,8 +272,8 @@ test("the host's safe-area insets pad the page", { timeout: 60000 }, async () =>
     await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
     assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('bar')).top), '20px', "a phone's bar sticks below the top inset");
     setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 } });
-    await until(pad, (p) => p[0] === 0, 'the insets to change');
-    assert.deepEqual(await pad(), [0, 16, 24, 16]);
+    await until(pad, (p) => p[0] === 16, 'the insets to change');
+    assert.deepEqual(await pad(), [16, 16, 16, 16]);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -276,7 +286,7 @@ test('on a phone the step gets the room: the title gives way after the opening c
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
-    await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', "the chat's colours");
+    await until(() => hostColours(frame), Boolean, "the chat's colours");
     const titled = await frame.locator('#title-block').isVisible();
     const hints = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .kbd')].filter((k) => k.getClientRects().length).length);
     const goalHints = await hints();
@@ -293,12 +303,13 @@ test('on a phone the step gets the room: the title gives way after the opening c
       return style;
     });
     const before = await sureTop();
+    const title = await frame.evaluate(() => document.getElementById('title-block').offsetHeight);
     await old.evaluate((style) => style.remove());
     t.diagnostic(`How sure starts at ${after}px (with the title over the step, ${before}px)`);
     assert.ok(titled, 'the title on the opening card');
     assert.equal(goalHints, 0, 'no ↵ on a touch screen');
     assert.ok(await frame.locator('#title-block').isHidden(), 'the title gives way to the step');
-    assert.ok(after <= before - 60, `How sure starts higher: ${after}px, was ${before}px`);
+    assert.ok(title >= 44 && after <= before - title, `How sure starts higher by the title's ${title}px: ${after}px, was ${before}px`);
     assert.equal(await hints(), 0, 'no ↵ on How sure');
     const spill = await frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
     assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
@@ -324,7 +335,7 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     await press(frame);
     await frame.locator('#settings-btn').click();
     const rows = () => frame.evaluate(() => [...document.querySelectorAll('#settings fieldset')].filter((f) => f.offsetParent).map((f) => f.querySelector('legend').textContent));
-    assert.deepEqual(await rows(), ['Show', 'Mode', 'Paper', 'Text', 'Checks', 'Font'], 'no Style row in the chat');
+    assert.deepEqual(await rows(), ['Show', 'Mode', 'Text', 'Checks', 'Font'], 'no Style row in the chat');
     const view = () => frame.evaluate(() => ({ open: document.querySelectorAll('.step[data-state="now"]').length, picked: document.querySelector('input[name="view"]:checked').value }));
 
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
@@ -334,9 +345,9 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     assert.equal((await view()).picked, 'whole');
     assert.ok((await rows()).includes('Style'), 'the Style row in full screen');
     const style = () => frame.evaluate(() => document.documentElement.dataset.style);
-    assert.equal(await style(), 'playful');
-    await frame.locator('#style-pick').selectOption('clean');
-    assert.equal(await style(), 'clean', 'a style picked in full screen shows at once');
+    assert.equal(await style(), 'claude');
+    await frame.locator('#style-pick label.seg', { hasText: 'Paper' }).click();
+    assert.equal(await style(), 'paper', 'a style picked in full screen shows at once');
 
     // Back in the chat: one step at a time again; the choice is kept for full screen.
     await frame.locator('#full-btn').click();
@@ -344,9 +355,10 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     await until(view, (v) => v.open === 1, 'one step in the chat');
     assert.deepEqual(await view(), { open: 1, picked: 'steps' });
     assert.ok(!(await rows()).includes('Style'));
-    assert.equal(await style(), 'native', "Claude's look in the chat");
+    assert.equal(await style(), 'claude', "Claude's look in the chat");
     await frame.locator('#full-btn').click();
     await until(view, (v) => v.open === n, 'the whole lesson again in full screen');
+    assert.equal(await style(), 'paper', 'and the style picked there');
     await frame.locator('#full-btn').click();
     await until(view, (v) => v.open === 1, 'one step in the chat again');
 
@@ -379,7 +391,7 @@ test("the bar's buttons are 44px tall to tap: beside the title, on the outline, 
     // numbers in the outline's strip are 44px apart on a touch screen: page-tests/host-outline.js.)
     const reach = () =>
       frame.evaluate(() =>
-        [...document.querySelectorAll('#bar .nav-btn:not([hidden]), #map-btn, #segs')].filter((b) => b.offsetParent !== null).map((b) => {
+        [...document.querySelectorAll('#bar .btn-tool:not([hidden]), #map-btn, #segs')].filter((b) => b.offsetParent !== null).map((b) => {
           const r = b.getBoundingClientRect();
           const x = r.left + r.width / 2;
           const pad = (44 - r.height) / 2;
@@ -417,7 +429,7 @@ before(async () => {
   assert.notEqual(python.result.isError, true, python.result.content?.[0]?.text);
 });
 
-test("a focused line number shows its ring on the dark code in Claude's light look", { timeout: 60000 }, async () => {
+test("a focused line number shows its ring on the code in Claude's light look", { timeout: 60000 }, async () => {
   const { tab, frame, bridge } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT });
   try {
     // Python is not needed to focus a line, so it is not fetched.
@@ -439,7 +451,7 @@ test("a focused line number shows its ring on the dark code in Claude's light lo
         return { r, g, b, a };
       };
       const lum = ({ r, g, b }) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-      const bg = rgb(getComputedStyle(document.documentElement).getPropertyValue('--code-bg'));
+      const bg = rgb(getComputedStyle(ln.closest('.code-wrap')).backgroundColor);
       const ring = rgb(getComputedStyle(ln).outlineColor);
       const seen = { r: ring.r * ring.a + bg.r * (1 - ring.a), g: ring.g * ring.a + bg.g * (1 - ring.a), b: ring.b * ring.a + bg.b * (1 - ring.a) };
       const [hi, lo] = [lum(seen), lum(bg)].sort((x, y) => y - x);

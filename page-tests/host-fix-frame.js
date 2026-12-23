@@ -273,6 +273,8 @@ const mark = (frame, kinds) =>
     const find = {
       skip: () => [...card.querySelectorAll('.acts .sec button')].find((b) => b.textContent.trim() === 'Skip' && shown(b)),
       main: () => [card.querySelector('.acts [data-primary]')].find(shown),
+      // Under "Where did it go wrong?": the third step.
+      'wrong:3': () => [card.querySelectorAll('.went-wrong button')[2]].find(shown),
       // The bar's next step: its arrow on a phone, else the strip's next number.
       onward: () => [document.getElementById('onward'), document.querySelector('#chips [aria-current="step"]')?.closest('li')?.nextElementSibling?.querySelector('button')].find(shown),
     };
@@ -390,7 +392,7 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
       const still = () => h.frame.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
       await teach(h, 'quicksort');
       // Slowed down, so that the page looks for the heading while the card still slides.
-      await h.frame.evaluate(() => document.documentElement.style.setProperty('--dur', '1s'));
+      await h.frame.evaluate(() => document.documentElement.style.setProperty('--ds-dur-2', '1s'));
       while ((await at(h.frame)) !== 'step-check') await tap(h, ['main']);
       await still();
       // Scrolled so that this card's heading is just past the top of the screen: the next one's comes to the same place.
@@ -528,7 +530,7 @@ for (const [chat, options] of [
       // Under the target, the step that went wrong opens again with the model above it.
       await tap(h, ['main']);
       await until(() => h.frame.locator('.step[data-state="now"] .band').textContent(), (t) => /^5 of 10 worked/.test(t), 'the count marked');
-      await tap(h, ['text:3.']);
+      await tap(h, ['wrong:3']);
       await until(() => h.frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .step-list > li > button')].findIndex((b) => b.getAttribute('aria-current') === 'step')), (k) => k === 2, 'step 3 in play again');
       await settled(h);
       await seen('after picking step 3');
@@ -1409,7 +1411,7 @@ test('The whole lesson, turned down, says so under the choice: it stays while th
     await until(() => h.frame.evaluate(() => document.querySelector('input[name="view"]:checked').value), (v) => v === 'steps', 'the choice undone');
     await settled(h);
     const said = await saidUnder(h, '#show-row .seg:has([value="whole"])', 'from the settings');
-    const next = await onScreen(h, '#settings fieldset:not(#show-row) .seg');
+    const next = await onScreen(h, '#settings fieldset:not(#show-row, [hidden]) .seg');
     assert.ok(next.top >= said.bottom, `the line is above the next row of the settings: ${JSON.stringify({ said, next })}`);
     if (SHOTS) await h.tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-refused-whole.png') });
     await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();

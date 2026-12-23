@@ -34,7 +34,7 @@ test('the worked examples follow the guidance: teach has no notes on them, and t
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    assert.equal(await now(frame).locator('.goal-text').textContent(), lesson.goal);
+    assert.equal(await now(frame).locator('#goal-title').textContent(), lesson.goal);
     await now(frame).locator('.plan-more summary').click();
     const names = await now(frame).locator('.plan button .t').allTextContents();
     assert.deepEqual(names, lesson.blocks.map((b) => b.title), 'each step by its own name');

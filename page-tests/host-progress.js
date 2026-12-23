@@ -6,7 +6,7 @@
 // case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went } from './harness.js';
 
 useHost();
 
@@ -144,7 +144,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
   }
 });
 
-test('a question skipped on purpose is amber, its chip and its dot, not red', { timeout: 60000 }, async () => {
+test('a question skipped on purpose is amber, its chip and its mark over the next one, not red', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await show('quicksort');
   try {
     await toQuestions(frame);
@@ -154,8 +154,9 @@ test('a question skipped on purpose is amber, its chip and its dot, not red', { 
     const quiz = (await bar(frame))[3];
     assert.equal(quiz.mark, 'unsure');
     assert.match(quiz.said, /, not sure$/);
-    assert.deepEqual(await now(frame).locator('.subprog i').evaluateAll((dots) => dots.map((d) => d.className)), ['u', 'n'], 'the skipped problem amber, the next one in play');
-    assert.match(await frame.locator('#step-check .trail-line').textContent(), /1 skipped · 1 back in Review/);
+    assert.match(await now(frame).locator('.body .eyebrow').textContent(), /^Problem 2 of 2/);
+    assert.deepEqual(await now(frame).locator('.body .eyebrow .marks > *').evaluateAll((marks) => marks.map((m) => m.className)), ['disc unsure track', 'disc now track'], 'the skipped problem amber, the next one in play');
+    assert.equal(await went(frame, 'step-check'), '1 skipped · 1 back in Review');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -318,7 +319,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
     // A new case answered right and the same question again both count as put right in the review.
     assert.equal(await at(frame), 'step-recap');
     assert.match(await now(frame).locator('.tally').textContent(), /\D3\s*put right in the review/);
-    assert.match(await frame.locator('#step-practice .trail-line').textContent(), /2 put right in review/);
+    assert.match(await went(frame, 'step-practice'), /2 put right in review/);
     // Put right in the review, the steps are amber: not wrong any more, not right first time either.
     const marks = (await bar(frame)).map((c) => c.mark);
     assert.deepEqual([marks[3], marks[5]], ['unsure', 'unsure'], 'the quiz and the practice');
@@ -348,9 +349,11 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await quiz.getByRole('button', { name: 'Think so' }).click();
     assert.match(await quiz.locator('.band').textContent(), /^Not quite/);
     assert.equal(await chip(frame, 3).getAttribute('aria-current'), 'step');
-    assert.match(await frame.locator('#step-check .trail-line').textContent(), /0 of 1 right first time · 1 back in Review/);
     assert.match(await recap.locator('.tally').textContent(), /0 of 4\s*right first time\s*1\s*still to put right/);
     assert.match(await recap.locator('.look-again').textContent(), /Try these again.*Try again/s);
+    // Its row in the outline says so once they are on another step.
+    await chip(frame, 4).click();
+    assert.equal(await went(frame, 'step-check'), '0 of 1 right first time · 1 back in Review');
 
     // The cell promised the question at the end: the recap's button puts it in, before the recap, and goes there.
     assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Review the 1 I missed');

@@ -6,7 +6,7 @@
 // before the answer, and its result in the step's mark, its line and the recap.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at, steady } from './harness.js';
+import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at, went, said, steady, onward, back } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 
 useHost();
@@ -42,6 +42,15 @@ const bars = (frame) =>
       ptr: [...s.querySelectorAll('.ptr')].map((p) => p.textContent).join(''),
     })),
   );
+// Which pseudocode lines have a rule down their side in the text's colour, and how bold the first of them is.
+const inPlay = (frame) =>
+  card(frame).locator('.pseudo').evaluate((list) => {
+    const ruled = [...list.children].filter((li) => {
+      const s = getComputedStyle(li);
+      return s.borderLeftWidth === '3px' && s.borderLeftStyle === 'solid' && s.borderLeftColor === getComputedStyle(document.body).color;
+    });
+    return { lines: ruled.map((li) => [...list.children].indexOf(li)), weight: ruled[0] && Number(getComputedStyle(ruled[0].querySelector('code')).fontWeight) };
+  });
 const practiceArray = async (frame) => (await card(frame).locator('.algo-practice .q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
 
 test('watch first: bars, key, note, then Back / Next move / Play; the pivot and i stay in view and in the note', { timeout: 60000 }, async () => {
@@ -101,10 +110,9 @@ test('watch first: bars, key, note, then Back / Next move / Play; the pivot and 
         const compared = shown.flatMap((x, i) => (x.cls.includes('compare') ? [i] : []));
         assert.deepEqual(compared, [s.i], 'only the number checked against the pivot is in the compare colour');
       }
-      // The line in play is marked with a bar and bold type, not only a pale fill.
-      const lit = await c.locator('.pseudo li.on').evaluate((li) => ({ n: [...li.parentNode.children].indexOf(li), shadow: getComputedStyle(li).boxShadow, weight: Number(getComputedStyle(li.querySelector('code')).fontWeight) }));
-      assert.equal(lit.n, s.line);
-      assert.match(lit.shadow, /inset/);
+      // The line in play is marked with a rule and bold type, not only with a colour, and no other line is.
+      const lit = await inPlay(frame);
+      assert.deepEqual(lit.lines, [s.line]);
       assert.ok(lit.weight >= 600, `bold: ${lit.weight}`);
       if (k === 5) await shoot(tab, frame, 'algorithm');
     }
@@ -138,7 +146,7 @@ test('watch first: bars, key, note, then Back / Next move / Play; the pivot and 
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Skip']);
     await card(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
-    assert.match(await frame.locator('#step-run .trail-line').textContent(), /watched to the end · practice skipped/);
+    assert.match(await went(frame, 'step-run'), /watched to the end · practice skipped/);
     assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not sure`);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -198,9 +206,9 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     // The first answer is what the step records: a miss marks it "not quite", and it comes back in the review.
     await press(frame);
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
-    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: not quite · 1 back in Review/);
+    assert.match(await said(frame), /^Step 3 of 5 · 1 to review, /);
+    assert.match(await went(frame, 'step-run'), /practice: not quite · 1 back in Review/);
     assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not quite`);
-    assert.match(await frame.locator('#count').textContent(), /1 to review/);
     await frame.locator('.chip').last().click();
     assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
 
@@ -217,7 +225,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
     assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*put right in the review/);
-    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: not quite · 1 put right in review/);
+    assert.match(await went(frame, 'step-run'), /practice: not quite · 1 put right in review/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -318,7 +326,9 @@ test('a right first answer marks the step right; a later problem is a new kind o
     await practice.getByLabel('Your answer').fill(answer.join(' '));
     await press(frame);
     assert.match(await card(frame).locator('.band').textContent(), /^Correct.*lands at position \d/s);
-    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: right first time/);
+    await onward(frame); // the list of steps says how a step went once you are on another
+    assert.match(await went(frame, 'step-run'), /practice: right first time/);
+    await back(frame);
 
     // New problem: where the pivot lands, on a fresh array. A miss there gets Try again; the step keeps the first result.
     await card(frame).getByRole('button', { name: 'New problem' }).click();
@@ -334,8 +344,8 @@ test('a right first answer marks the step right; a later problem is a new kind o
     await practice.getByLabel('Your answer').fill(String(lands));
     await press(frame);
     assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
-    assert.match(await frame.locator('#step-run .trail-line').textContent(), /practice: right first time/);
     await press(frame);
+    assert.match(await went(frame, 'step-run'), /practice: right first time/);
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
     assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, done`);
   } finally {
@@ -373,20 +383,15 @@ test('with Predict on, each partition after the first asks where its pivot lands
     assert.match(await count(frame), new RegExp(`predictions ${asked.length} of ${asked.length} right`));
     await until(() => seen.context, (c) => c.some((t) => /"type":"algorithm"/.test(t) && /"predicted"/.test(t)), 'a prediction in the context');
 
-    // The line in play: a bar and bold type in every style, not only a pale fill.
-    const styles = await frame.evaluate(() => [...document.querySelectorAll('#style-pick option')].map((o) => o.value));
-    assert.ok(styles.length >= 16);
-    for (const style of ['native', ...styles]) {
+    // The line in play: a rule and bold type in every style, not only a colour.
+    const styles = await frame.locator('input[name="style"]').evaluateAll((all) => all.map((o) => o.value));
+    assert.deepEqual(styles, ['claude', 'paper', 'bold']);
+    await card(frame).getByRole('button', { name: 'Back' }).click(); // to a move with a line of its own
+    for (const style of styles) {
       for (const theme of ['light', 'dark']) {
-        const lit = await frame.evaluate(([s, t]) => {
-          document.documentElement.dataset.style = s;
-          document.documentElement.dataset.theme = t;
-          const li = document.querySelector('.step[data-state="now"] .pseudo li');
-          li.classList.add('on');
-          const cs = getComputedStyle(li);
-          return { shadow: cs.boxShadow, weight: Number(getComputedStyle(li.querySelector('code')).fontWeight) };
-        }, [style, theme]);
-        assert.match(lit.shadow, /inset/, `${style} ${theme}`);
+        await frame.evaluate(([s, t]) => Object.assign(document.documentElement.dataset, { style: s, theme: t }), [style, theme]);
+        const lit = await inPlay(frame);
+        assert.equal(lit.lines.length, 1, `${style} ${theme}`);
         assert.ok(lit.weight >= 600, `${style} ${theme}: ${lit.weight}`);
       }
     }

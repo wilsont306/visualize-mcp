@@ -134,9 +134,9 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
 test('in a frame the chat caps, In order brings the run into view, and its end keeps the comparisons in view', { timeout: 90000 }, async () => {
   const given = quickInput();
   const inOrder = trace('quick', ascending(given));
-  const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: 600 } } });
+  const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: 540 } } });
   try {
-    await until(() => frame.evaluate(() => innerHeight), (h) => h === 600, 'the frame to be capped at 600px');
+    await until(() => frame.evaluate(() => innerHeight), (h) => h === 540, 'the frame to be capped at 540px');
     // With the run in view, In order leaves the view where it is. (Pressed from the page, so the test's own click does
     // not scroll to the button first.)
     await card(frame).locator('.bars').evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 100));
@@ -250,7 +250,7 @@ test('a Python diagram step says what to notice, under the drawing, in body text
       const sizes = await caption.evaluate((e) => [parseFloat(getComputedStyle(e).fontSize), parseFloat(getComputedStyle(e.closest('.cell')).fontSize)]);
       assert.equal(sizes[0], sizes[1], `${b.id}: at the size of the lesson's text`);
       // It cites the research it comes from.
-      assert.match(await now(frame).locator('.cites').textContent(), /^Sources? \[/);
+      assert.match(await now(frame).locator('.cites').textContent(), /^Sources? \d+(, \d+)*$/);
       if (b === drawings[0]) await shoot(tab, frame, 'walk-content-diagram');
     }
     assert.deepEqual(seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource/i.test(e)), []);

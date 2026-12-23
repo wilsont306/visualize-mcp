@@ -57,18 +57,21 @@ test('a right answer says why it is right, straight under the options, with the 
     assert.equal(await focused(frame), 'Continue');
     assert.equal(await band(frame).locator('.band-h').textContent(), 'Correct');
     assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because}`);
-    // The fold of why each wrong answer is wrong shows it opens: a disclosure marker before its words.
+    // The fold of why each wrong answer is wrong shows it opens: a chevron after its words, which points down once open.
     const summary = band(frame).locator('summary');
     assert.equal(await summary.textContent(), 'Why each wrong answer is wrong');
-    const marker = await summary.evaluate((s) => {
+    const marker = () => summary.evaluate((s) => {
       const words = document.createRange();
       words.selectNodeContents(s);
-      return { display: getComputedStyle(s).display, indent: words.getClientRects()[0].left - s.getBoundingClientRect().left };
+      const sign = getComputedStyle(s, '::after');
+      return { size: [sign.width, sign.height], drawn: sign.clipPath.startsWith('polygon(') && sign.backgroundColor === getComputedStyle(s).color, turned: sign.transform, room: s.getBoundingClientRect().right - words.getClientRects()[0].right };
     });
-    assert.equal(marker.display, 'list-item', 'shown as a disclosure');
-    assert.ok(marker.indent >= 8, `the marker sits before the words (they start ${marker.indent}px in)`);
+    const shut = await marker();
+    assert.deepEqual([shut.size, shut.drawn, shut.turned], [['16px', '16px'], true, 'none'], 'a chevron, pointing on');
+    assert.equal(shut.room, 20, 'the chevron stands 4px after the words');
     await summary.click();
     assert.equal(await band(frame).locator('details li').count(), q.options.length - 1, 'one line for each wrong answer');
+    assert.equal((await marker()).turned, 'matrix(0, 1, -1, 0, 0, 0)', 'pointing down while it is open');
     await summary.click();
 
     // The band follows the options, and the sources line sits below the band.

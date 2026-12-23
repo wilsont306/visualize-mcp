@@ -779,7 +779,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await start(host);
     await listen(frame);
     // A step is named as it opens, and the goal in one word.
-    await key(host, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: span/ }, 'Alt+← to the goal');
+    await key(host, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: h2/ }, 'Alt+← to the goal');
     await key(host, 'Alt+ArrowRight', { step: `step-${blocks[0].id}`, focus: /: h2/ }, 'Alt+→ from the goal');
     assert.deepEqual((await said(frame)).map((x) => x.text), ['Goal', `Step 1 of ${blocks.length}, ${plainText(blocks[0].title)}`]);
     // Copy in About this view: its note says so, once.
@@ -1054,7 +1054,7 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     const { blocks } = lessonOf('balisong-y2k');
     await tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
     await start(skill);
-    await key(skill, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: span/ }, 'Alt+← to the goal');
+    await key(skill, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: h2/ }, 'Alt+← to the goal');
     await key(skill, 'Alt+ArrowRight', { step: `step-${blocks[0].id}`, focus: new RegExp(`^step-${blocks[0].id}: h2`) }, 'Alt+→ from the goal');
     await toStep(frame, blocks.findIndex((b) => b.type === 'footage') + 1);
     const card = now(frame);
@@ -1607,7 +1607,7 @@ test('wide-6, wide-11: a review card names its question in brackets, and its lin
         const cell = step.querySelector('.cell').getBoundingClientRect();
         const ask = step.querySelector('.ask').getBoundingClientRect();
         const words = document.createRange();
-        words.selectNodeContents(step.querySelector('.kind .sub:not(.narrow-only):not(:empty)'));
+        words.selectNodeContents(step.querySelector('h2'));
         const lines = [...words.getClientRects()];
         return { right: Math.max(...lines.map((l) => l.right)), cell: cell.right, underAsk: lines.some((l) => l.right > ask.left + 0.5 && l.bottom > ask.top + 0.5 && l.top < ask.bottom - 0.5) };
       });
@@ -1648,7 +1648,7 @@ test('wide-10: in the whole lesson, a card with nothing to press keeps room unde
 });
 
 test('tests-11: at Larger text in a 320px panel, the guess box shows its whole hint', { timeout: 90000 }, async () => {
-  for (const style of ['playful', 'comic', 'terminal']) {
+  for (const style of ['Claude', 'Paper', 'Bold']) {
     const host = await lessonIn('python-basics', filled(320, 800, LIGHT), { width: 320, height: 800 });
     const { frame } = host;
     try {
@@ -1656,7 +1656,7 @@ test('tests-11: at Larger text in a 320px panel, the guess box shows its whole h
       await press(frame);
       await frame.locator('#settings-btn').click();
       await frame.locator('label.seg', { hasText: 'Larger' }).click();
-      await frame.locator('#style-pick').selectOption(style);
+      await frame.locator('#style-pick label.seg', { hasText: style }).click();
       await frame.locator('#settings-btn').click();
       for (const id of ['predict-list', 'predict-copy']) {
         await toStepByChips(frame, blocks.findIndex((b) => b.id === id) + 1);
@@ -1671,7 +1671,7 @@ test('tests-11: at Larger text in a 320px panel, the guess box shows its whole h
         const empty = await box.evaluate((t) => ({ client: t.clientHeight, scroll: t.scrollHeight }));
         assert.ok(empty.scroll <= empty.client && empty.client <= fit.client + 1, `${style}, ${id}: back to the hint: ${JSON.stringify(empty)}`);
       }
-      if (style === 'playful') await shoot(host.tab, frame, 'fix-input-guess');
+      if (style === 'Claude') await shoot(host.tab, frame, 'fix-input-guess');
     } finally {
       await host.tab.close();
     }
@@ -1684,7 +1684,7 @@ async function walkLesson(host) {
   const { tab, frame } = host;
   const blocks = lessonOf('quicksort').blocks;
   const id = (k) => (k < blocks.length ? `step-${blocks[k].id}` : 'step-recap');
-  const heading = (k) => new RegExp(`^${id(k)}: (h2|span)`);
+  const heading = (k) => new RegExp(`^${id(k)}: h2`);
   const reached = [];
   await pageHasKeys(frame);
   reached.push((await key(host, 'Enter', { step: id(0), focus: heading(0), rows: () => true }, 'Enter on the opening card: Show me step 1')).step);

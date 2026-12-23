@@ -437,7 +437,7 @@ test('while the lesson is written the page says so, then shows its topic and goa
     await bridge.sendToolResult(result);
     await opened(frame);
     assert.equal((await shown()).goal, null);
-    assert.equal(await now(frame).locator('.goal-text').textContent(), goal);
+    assert.equal(await now(frame).locator('#goal-title').textContent(), goal);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -477,14 +477,14 @@ test('letters A to H pick answers from the open card or the page, not from the s
     await size.focus();
     await size.press('b');
     assert.equal(await picked(), -1, 'not from a setting');
-    assert.equal(await frame.getByRole('combobox', { name: 'Style', includeHidden: true }).count(), 1, 'the style list has a name');
+    assert.equal(await frame.getByRole('group', { name: 'Style', includeHidden: true }).getByRole('radio', { includeHidden: true }).count(), 3, 'the row of styles has a name');
     await frame.locator('#settings-btn').click();
 
     await frame.locator('body').click({ position: { x: 5, y: 5 } });
     await frame.locator('body').press('b');
     assert.equal(await picked(), 1, 'from the page');
-    await now(frame).locator('.kind').focus();
-    await now(frame).locator('.kind').press('c');
+    await now(frame).locator('h2').focus();
+    await now(frame).locator('h2').press('c');
     assert.equal(await picked(), 2, 'from the open card');
 
     assert.equal(await now(frame).getByRole('radiogroup', { name: q.q }).count(), 1, 'the answers are named by their question');
