@@ -103,8 +103,9 @@ function cspHeader() {
 
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
-// frame's width; touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
-export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, touch = false, page = resource } = {}) {
+// frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
+// touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
+export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource } = {}) {
   const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
@@ -125,14 +126,14 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   let context = hostContext;
   const fit = () => {
     const asked = seen.sizes.at(-1);
-    const height = context.displayMode === 'fullscreen' ? tab.viewportSize().height : Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity);
-    if (height === Infinity) return;
+    const px = context.displayMode === 'fullscreen' ? tab.viewportSize().height : (height ?? Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity));
+    if (px === Infinity) return;
     // A size can arrive as the test closes the tab.
-    tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), height).catch(() => {});
+    tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
   };
-  bridge.addEventListener('sizechange', ({ height }) => {
-    if (height === undefined) return;
-    seen.sizes.push(height);
+  bridge.addEventListener('sizechange', ({ height: asked }) => {
+    if (asked === undefined) return;
+    seen.sizes.push(asked);
     fit();
   });
   const setContext = (changes) => {

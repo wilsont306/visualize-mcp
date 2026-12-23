@@ -179,7 +179,10 @@ export function start({ font }) {
   let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
   let listing = false; // the list of steps is open in place of the open card (a phone) or over it (no room beside it)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
-  let showAgain = null; // a scroll to redo once the frame has grown (see inView)
+  let showAgain = null; // a scroll to redo as the frame takes its new size (see inView)
+  let landing = null; // the step whose heading is being looked for on the screen (see land)
+  let typing = null; // the field the student is typing in (see viewMoved)
+  let requested = false; // the page has asked the host to move the view, and waits for its answer (see askMode)
 
   // Lines as sentences, to say aloud: no two run together.
   const spoken = (lines) => sentences(...lines.map((line) => (/[.,:;!?…]$/.test(line) ? line : `${line}.`)));
@@ -289,37 +292,94 @@ export function start({ font }) {
   // A mode this page does not know is left out: a host may refuse a view that names one.
   const declared = (document.documentElement.dataset.modes ?? '').split(/\s+/).filter((m) => m === 'inline' || m === 'fullscreen');
   const MODES = declared.length ? declared : ['inline', 'fullscreen'];
+  // Names a button that shows only a sign, with a tooltip in the same words, which is not read out again as what
+  // describes it.
+  const nameTip = (button, name) => {
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.setAttribute('aria-description', '');
+  };
   // Full screen, where the host offers it and the page supports it: a button in the bar, and in the title row
-  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page.
+  // while the opening card shows (the bar comes once the student starts). The host's safe area pads the page (insets:
+  // the same, in pixels, for what the page brings into view). Claude opens its side panel for the request where it has
+  // one, so the button is named for what happens in any host: Expand.
   let canFull = false;
+  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
   const takeDisplay = (ctx) => {
+    const was = display;
+    const field = typing; // as the view moved, whatever the changes below do to the keyboard
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
     if (Array.isArray(ctx?.availableDisplayModes)) canFull = MODES.includes('fullscreen') && ctx.availableDisplayModes.includes('fullscreen');
     $('full-btn').hidden = !canFull;
     const root = document.documentElement;
     root.dataset.display = display;
-    const name = display === 'fullscreen' ? 'Back to the chat' : 'Full screen';
+    const name = display === 'fullscreen' ? 'Back to the chat' : 'Expand';
     for (const b of [$('full-btn'), $('full-top')]) {
       b.replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));
-      b.setAttribute('aria-label', name);
-      b.title = name;
+      nameTip(b, name);
     }
     const inset = ctx?.safeAreaInsets;
-    if (inset) for (const side of ['top', 'right', 'bottom', 'left']) root.style.setProperty(`--safe-${side}`, `${Math.max(0, Number(inset[side]) || 0)}px`);
+    if (inset) {
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        insets[side] = Math.max(0, Number(inset[side]) || 0);
+        root.style.setProperty(`--safe-${side}`, `${insets[side]}px`);
+      }
+    }
+    // The whole lesson is offered where it can show whole (wholeFits), or open in full screen.
+    $('show-row').hidden = !wholeFits() && !canFull;
+    if (display !== was) letGo(); // a scroll still to redo was for where the view was
     if (lesson && paced === showsWhole()) setView(!showsWhole());
     fit();
+    if (display !== was) {
+      modeNote(null);
+      // The way back to the chat is for full screen. Pressed, it goes, and the keyboard goes on to the step.
+      const pressed = document.activeElement === $('tutor-back');
+      $('tutor-back').hidden = true;
+      if (pressed && steps[at]) focusStep(steps[at]);
+      syncTheme(); // the style follows, before what the student was on is brought into view
+      viewMoved(field);
+    } else if (showAgain) inView(showAgain.show); // the chat may say only now how tall it lets the view be
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
-  // page is now shown that way; a request the host turns down or fails leaves the mode as it was.
-  const askMode = async (mode) => {
+  // page is now shown that way. A request the host turns down, or that fails, leaves the mode as it was, and a line by
+  // the button that asked (from) says so, unless the student has gone on to another step since: the page can't tell
+  // why, so the line doesn't guess. Asked again and turned down again, the line stays where it is, and so does the card.
+  const askMode = async (mode, from = null) => {
     if (!host) return false;
+    const step = steps[at];
+    requested = true;
     const r = await host.requestDisplayMode({ mode }).catch(() => null);
     takeDisplay({ displayMode: r?.mode ?? display });
+    requested = false;
     syncTheme(); // the style follows: Claude's look inline, the chosen style in fullscreen
-    if (display !== mode && mode === 'fullscreen') say('Full screen is not available here.');
+    if (display !== mode && steps[at] === step) modeNote(from);
     return display === mode;
   };
-  const toggleFull = () => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen');
+  const toggleFull = (e) => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen', e?.currentTarget);
+  // The line that says a request to change the view was turned down: just under the button that asked (from), and in view
+  // as the button is. On a phone's width the step bar sticks to the top of the view, and a press there can come from
+  // anywhere in a card, so the line goes in the bar. Else it goes at the end of the settings' row or of the box that
+  // says what happened to a message, or under the title or the "needs more room" line: parts of the page that stay as
+  // cards come and go. Esc asks from anywhere down the page: with the button out of sight, the line goes at the foot of
+  // the view (CSS: .far), and the page stays where it is. It stays while the student is on the step. null puts it away.
+  function modeNote(from) {
+    const note = $('mode-note');
+    if (!from) {
+      note.hidden = true;
+      return;
+    }
+    const box = from.closest(barSticks() ? '#bar, fieldset, .tutor' : 'fieldset, .tutor');
+    const button = from.getBoundingClientRect();
+    const far = !box && (button.bottom <= 0 || button.top >= innerHeight);
+    note.classList.toggle('far', far);
+    if (box) box.append(note);
+    else if (far) $('nb').append(note);
+    else from.closest('.top-row, .room').after(note);
+    note.hidden = false;
+    noteOn(note, 'The chat didn’t move the lesson.');
+    if (box !== $('bar')) showPart(note);
+    if (inlineInChat()) toScreen(note); // the chat scrolls the frame, too
+  }
 
   const draw = (diagramId, opts = {}) => {
     const { svg, highlight } = drawDiagram(diagrams.get(diagramId), { seed, ...opts });
@@ -490,6 +550,7 @@ export function start({ font }) {
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
+      seat: null, // puts a part whose place goes by where the page is shown (the steps' 3D model) where it belongs now
       next: () => advance(step),
     };
     // A press while the primary is off says why and goes to the field that puts it right.
@@ -607,7 +668,8 @@ export function start({ font }) {
   // to it. The step in play lights its parts. When the steps name moments of a rig, the 3D model takes the flat
   // diagram's place (the diagram has a card of its own), with a key that names its parts, and each step plays its moment
   // there, from the step before. On a phone the model stays in view under the step bar while the list and Next scroll,
-  // and each step is brought into view under it. With tries, the walk ends with Try it.
+  // and each step is brought into view under it; in the chat it goes with the step in play instead (seat). With tries,
+  // the walk ends with Try it.
   function stepsBlock(b, c) {
     const n = b.items.length;
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
@@ -643,18 +705,19 @@ export function start({ font }) {
       show(shown - 1);
       // The keyboard stays on Previous, so Enter goes back again, or goes on to Next on the first step, where Previous
       // goes. The step's words and photo may have moved their row. Next comes into view, as the keyboard has just come to
-      // it. Previous comes in with the step's words where both fit, and the words come first where they don't. Where the
-      // model sticks (a phone), the page stays where show put it, with the step's words under the model.
+      // it. Previous comes in with the step's words where both fit, and the words come first where they don't. On a phone
+      // with the model, the page stays where show put it, with the step's words under the model.
       const held = prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]');
       const acts = held.closest('.acts');
       held.focus({ preventScroll: true });
-      if (!stuck()) inView(() => showPart(held === prev ? items[shown].open : acts, acts));
+      if (!stuck() && !travels()) inView(() => showPart(held === prev ? items[shown].open : acts, acts));
     });
     function show(i, { quiet = false } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
       mark(i);
+      seat();
       const s = b.items[i];
       light(s.highlight ?? []);
       if (model && s.rig === rigId && typeof s.t === 'number') {
@@ -668,10 +731,11 @@ export function start({ font }) {
       else c.primary('Continue');
       c.setOutcome(...outcome());
       if (!quiet) {
-        showAgain = null; // a scroll still to redo was for the step left
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
-        if (stuck()) inView(() => reveal(items[i].open));
+        // A scroll still to redo was for the step left: this step's takes its place, or none does.
+        if (stuck() || travels()) inView(bring);
+        else showAgain = null;
       }
     }
     // The parts a step is about, lit on the model or the diagram; none lights none.
@@ -691,13 +755,42 @@ export function start({ font }) {
     const stuck = () => Boolean(model) && getComputedStyle(figure).position === 'sticky';
     function reveal(first) {
       const top = figure.getBoundingClientRect().bottom;
-      const foot = innerHeight - 8;
+      const foot = viewHeight() - 8;
       const step = first.getBoundingClientRect();
       const go = c.step.cell.querySelector('[data-primary]')?.getBoundingClientRect() ?? step;
       const least = go.bottom - foot; // down at least this far, to see Next
       const most = step.top - top; // and at most this far, to keep the step's first line
       const by = least <= most ? Math.min(Math.max(0, least), most) : most;
       if (Math.abs(by) >= 1) scrollBy(0, by);
+    }
+    // Inline on a phone the chat scrolls the frame, so the model can't stick: it goes with the step in play instead,
+    // just above it, or above Try it while that is open. Elsewhere it is at the top of the card. The frame's width and
+    // its mode can change while the card is open: the model goes where it belongs then too (c.seat).
+    const travels = () => Boolean(model) && !ROOMY.matches && inlineInChat();
+    const tryBox = () => (trial && !trial.node.hidden ? trial.node : null);
+    function seat() {
+      if (!model) return;
+      const spot = travels() ? tryBox() ?? items[shown].open : null;
+      if (spot) {
+        if (spot.previousElementSibling !== model.controls) spot.before(figure, model.controls);
+        return;
+      }
+      if (figure.parentElement === body) return;
+      body.prepend(figure, model.controls);
+      // It has left the step in play for the top of the card, where it sticks: the step comes into view under it.
+      if (steps[at] === c.step && paced && stuck() && (shown > 0 || tryBox())) inView(bring, { moved: true });
+    }
+    c.seat = seat;
+    // What the student is on, in view with the model and with what they press next: the step in play, or Try it while it
+    // is open. Where they don't all fit, the model and the step's words come first, and the count's field, which has the
+    // keyboard. With the count in, it is what the page says of it, and where it went wrong.
+    function bring() {
+      const box = tryBox();
+      const { li, open } = items[shown];
+      if (box && !c.band.hidden) showWithActs(c.band);
+      else if (stuck()) reveal(box ?? open);
+      else if (travels()) toScreen(c.step.cell.querySelector(':scope > .acts'), ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
+      else if (box) showWithActs(box);
     }
     // The step in play opens; k = -1 closes them all.
     function mark(k) {
@@ -732,13 +825,19 @@ export function start({ font }) {
         const v = field.value.trim();
         c.gate(!v ? 'Type how many first' : /^\d+$/.test(v) && Number(v) <= times ? '' : `Type a number from 0 to ${times}`, field);
       };
-      field.addEventListener('input', () => !field.readOnly && gate());
+      field.addEventListener('input', () => {
+        if (field.readOnly) return;
+        gate();
+        // The box may have opened with Check past the foot of the view: with a count to check, it comes into view.
+        if (field.value.trim()) inView(() => showWithActs(field));
+      });
       const again = btn('Count again', 'quiet');
       const skip = btn('Skip', 'quiet');
       function open() {
         mark(-1);
         light([]);
         box.hidden = false;
+        seat();
         field.readOnly = false;
         field.value = '';
         c.clear();
@@ -747,8 +846,8 @@ export function start({ font }) {
         gate();
         // The whole move once more, start to finish, before doing it.
         model?.go(0, model.duration, { animate: !still() });
-        field.focus({ preventScroll: stuck() });
-        if (stuck()) inView(() => reveal(box));
+        field.focus({ preventScroll: true });
+        inView(bring);
       }
       function check() {
         const worked = Number(field.value.trim());
@@ -764,7 +863,7 @@ export function start({ font }) {
             pick.addEventListener('click', () => {
               tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
               show(i);
-              items[i].open.focus({ preventScroll: stuck() });
+              items[i].open.focus({ preventScroll: stuck() || travels() });
             });
             return pick;
           }));
@@ -801,15 +900,8 @@ export function start({ font }) {
     const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
-    // Where the model sticks on a phone, and what scrolls into view under it: the step bar's height and the model's.
-    if (model) {
-      const sizes = new ResizeObserver(() => {
-        body.style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
-        body.style.setProperty('--rig-h', `${figure.offsetHeight}px`);
-      });
-      sizes.observe($('bar'));
-      sizes.observe(figure);
-    }
+    // What scrolls into view under the model, where it sticks on a phone, stops at its height.
+    if (model) new ResizeObserver(() => body.style.setProperty('--rig-h', `${figure.offsetHeight}px`)).observe(figure);
     // Ask is about the step in play, or Try it while that is open, with the last count once there is one.
     c.asks = () => {
       const { count: times, target } = b.tries ?? {};
@@ -1629,9 +1721,10 @@ export function start({ font }) {
       c.body.append(el('p', { className: 'goal-text', id: 'goal-title', tabIndex: -1 }, rich(goal)));
       const p = photo(media.lesson);
       if (p) c.body.append(p);
-      // The photo's shape, its width over its height: in the chat the card holds the photo to a height by it (CSS).
+      // The photo's shape, its width over its height: in the chat the card holds the photo to a height by it (CSS), under
+      // the goal or under the buttons (photoFor).
       const shape = media.lesson?.width / media.lesson?.height;
-      if (p && shape > 0 && Number.isFinite(shape)) c.body.style.setProperty('--photo-shape', shape);
+      if (p && shape > 0 && Number.isFinite(shape)) c.step.cell.style.setProperty('--photo-shape', shape);
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       const problems = lesson.blocks.every((b) => b.type === 'practice') ? lesson.blocks.reduce((n, b) => n + b.problems.length, 0) : 0;
       c.body.append(el('p', { className: 'plan-h' }, `${problems ? plural(problems, 'problem') : plural(lesson.blocks.length, 'step')} · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
@@ -2184,6 +2277,7 @@ export function start({ font }) {
       addReviews();
       k = steps.findIndex((s) => s.kind === 'recap');
     }
+    const left = steps[at];
     at = k;
     if (k > 0) started = true;
     if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
@@ -2212,10 +2306,10 @@ export function start({ font }) {
       $('nb').append(box);
     }
     showAgain = null; // a scroll still to redo was for the step left
+    if (step !== left) modeNote(null); // the line about a request turned down goes with the step it was asked on
     window.dispatchEvent(new Event('resize')); // a rig or canvas shown just now measures itself
     if (!quiet) {
-      const r = step.row.getBoundingClientRect();
-      if (r.top < 0 || r.top > innerHeight - 120) step.row.scrollIntoView({ block: 'start' });
+      inView(() => land(step));
       focusStep(step);
       sayStep(step, $('count').textContent);
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
@@ -2426,8 +2520,7 @@ export function start({ font }) {
     for (const [button, more, where] of [[ends[0], first, 'above'], [ends[1], items.length - first - shown, 'below']]) {
       button.hidden = more <= 0;
       button.textContent = `+${more}`;
-      button.title = `${more} more ${where}: show every step`;
-      button.setAttribute('aria-label', button.title);
+      nameTip(button, `${more} more ${where}: show every step`);
     }
   }
   for (const end of ends) end.addEventListener('click', () => showList(true, { from: end }));
@@ -2591,6 +2684,7 @@ export function start({ font }) {
     $('cards').inert = mode === 'over'; // the card under an outline that is over it waits
     keepPlace(was);
     place();
+    measureBar();
     if (mode === outline) return;
     outline = mode;
     showCurrent(); // the numbers or the rows have just come into sight
@@ -2615,19 +2709,17 @@ export function start({ font }) {
   const settingsHeight = () => ($('settings').hidden ? 0 : $('settings').offsetHeight + parseFloat(getComputedStyle($('settings')).marginTop));
   // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from), as if the
   // settings were closed. It changes with what is above them: the title as the frame gets narrower, the line for a
-  // step that needs room. And how tall the chat lets the view be, where it says (--cap): an outline over the card asks
-  // for no more. And how tall a phone's step bar is (--bar-h), for what comes to rest under it: the settings, and a
-  // card brought up.
+  // step that needs room, the one about a request turned down. And how tall the chat lets the view be, where it says
+  // (--cap): an outline over the card asks for no more.
   function place() {
     $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY - settingsHeight())}px`);
     const box = (inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
     const cap = box.maxHeight ?? box.height;
     if (cap > 0) $('outline').style.setProperty('--cap', `${cap}px`);
     else $('outline').style.removeProperty('--cap');
-    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
   }
   const above = new ResizeObserver(place);
-  for (const id of ['title-block', 'settings', 'room']) above.observe($(id));
+  for (const id of ['title-block', 'settings', 'room', 'mode-note']) above.observe($(id));
   // Opens the rows, or puts them away. Beside the cards the outline stays as the student leaves it, and the choice is
   // kept. Over the card, or in its place on a phone, the rows are open until a step is picked or they are closed: then
   // they take the focus, and closed with Esc give it back to the button that opened them. from: the end of the strip
@@ -2715,6 +2807,7 @@ export function start({ font }) {
       if (left.kind !== 'intro' && left.kind !== 'recap') returnTo = left;
     }
     [at, since] = [k, theirs ? t : Infinity];
+    if ($('mode-note').matches('.far')) modeNote(null); // the line at the foot of the view was for the step left
   }
   // The card the keyboard went to last, by a key or a press. It is the one to go back to, one step at a time (setView),
   // until the student goes on from it: it is off the screen, or they scroll on to read another (follow).
@@ -2739,7 +2832,7 @@ export function start({ font }) {
   function bringUp(behavior = 'auto') {
     held = 'coming';
     const { row } = steps[at];
-    place(); // a phone's step bar as tall as it is now, for the card to clear
+    measureBar(); // a phone's step bar as tall as it is now, for the card to clear
     row.scrollIntoView({ block: 'start', behavior });
     // Watched afresh, the observer reports on it even if as much of it shows as before.
     watch.unobserve(row);
@@ -2851,6 +2944,7 @@ export function start({ font }) {
       if (k === at + 1 && steps[at] === blockSteps().at(-1)) addReviews();
       return go(k);
     }
+    modeNote(null);
     workOn(k);
     returnTo = steps[k]; // the goal too, picked
     bringUp(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
@@ -2872,7 +2966,9 @@ export function start({ font }) {
   $('full-top').append(icon('expand'));
   $('full-top').addEventListener('click', toggleFull);
   $('room-btn').prepend(icon('expand'));
-  $('room-btn').addEventListener('click', () => askMode('fullscreen'));
+  $('room-btn').addEventListener('click', (e) => askMode('fullscreen', e.currentTarget));
+  // After a question sent from full screen on a phone, the way back to the chat, where Claude answers.
+  $('tutor-back').addEventListener('click', (e) => askMode('inline', e.currentTarget));
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
 
@@ -2905,12 +3001,13 @@ export function start({ font }) {
   // On top of the card they would hide what the keyboard is on there: once it goes on to the card they close, and that
   // comes into view. A press on the card leaves them open, so that what is pressed stays under the finger.
   const overCard = () => getComputedStyle($('settings')).position === 'sticky';
+  const whatShows = (control) => control.closest('label') ?? control; // an option's button is hidden in its label
   let byKey = false; // whether the student last pressed a key, and not the page
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => (byKey = type === 'keydown'), { capture: true, passive: true });
   $('cards').addEventListener('focusin', ({ target }) => {
     if (!byKey || $('settings').hidden || !overCard()) return;
     showSettings(false);
-    showPart(target.closest('label') ?? target);
+    showPart(whatShows(target));
   });
   // The arrows move through the Show choices, and where the whole lesson would take the lesson out of the chat (it shows
   // in full screen), they only move the keyboard to it: Space, Enter or a click picks it.
@@ -2928,8 +3025,10 @@ export function start({ font }) {
     r.addEventListener('change', async () => {
       const was = settings.view;
       settings.view = r.value;
-      // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone.
-      if (r.value === 'whole' && !wholeFits() && !(await askMode('fullscreen'))) settings.view = was;
+      // In the chat, the whole lesson opens in full screen; if the host says no, the choice is undone. A choice the page
+      // makes itself puts away a line about an earlier request.
+      if (r.value !== 'whole' || wholeFits()) modeNote(null);
+      else if (!(await askMode('fullscreen', r))) settings.view = was;
       keepSettings();
       setView(!showsWhole());
     });
@@ -3038,7 +3137,10 @@ export function start({ font }) {
     if (paced) {
       go(Math.max(0, k), { quiet: true });
       if (whole) scrollTo(0, 0);
-      if (keys && keys !== steps[at]) focusStep(steps[at]); // the card the keyboard was on has gone
+      // The keyboard stays where it was on the card, which comes into view, the chat's size for the frame still to come;
+      // from a card that has gone, it goes to the step.
+      if (keys === steps[at]) inView(() => showPart(whatShows(document.activeElement)), { moved: true });
+      else if (keys) focusStep(steps[at]);
       return;
     }
     [since, returnTo, held, read] = [Infinity, steps[at], null, null];
@@ -3062,47 +3164,78 @@ export function start({ font }) {
     if ($('settings').contains(document.activeElement) && !overCard()) focusStep(steps[at]);
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
-  // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
-  // lesson in the chat.
+  // full screen gets one step at a time, and the whole lesson opens in full screen. Where the page can't go full screen
+  // (the practice page stays in the chat), a chat that caps the view doesn't offer the whole lesson (takeDisplay), and
+  // one that grows the frame to the page shows it there.
   function wholeFits() {
-    return !(inlineInChat() && canFull);
+    return !inlineInChat() || (!canFull && !chatCap());
   }
   function showsWhole() {
     return (settings.view ?? (lesson?.pace === 'page' ? 'whole' : 'steps')) === 'whole' && wholeFits();
   }
 
   // ---- The page in its frame ---------------------------------------------------------------------------------------
-  // On the opening card the full screen button is in the title row; past it, a narrow page lets the title go (CSS:
-  // .past-goal); and in the chat, a step taller than Claude lets the view be gets a line at its top with a button to
-  // full screen. Claude gives that height as containerDimensions.maxHeight. Without it, the steps that are tall at any
-  // width get the line: the algorithm, the 3D model and the footage (TALL).
+  // On the opening card the button to expand the view is in the title row; past it, a narrow page lets the title go
+  // (CSS: .past-goal); and in the chat, a step whose main button is past the height Claude lets the view be gets a line
+  // at its top with a button to expand. Claude gives that height as containerDimensions.maxHeight. Without it, the steps
+  // that are tall at any width get the line: the algorithm, the 3D model and the footage (TALL). Where the page can't
+  // expand (the practice page stays in the chat), the line says the step goes on below, under a cap, with no button.
   let roomFor = null; // the step the line was last fitted to
   function fit() {
     $('full-top').hidden = !canFull || !lesson || !$('bar').hidden;
     $('nb').classList.toggle('past-goal', Boolean(lesson) && paced && at > 0);
     const room = $('room');
     const step = steps[at];
+    const box = (lesson && paced && inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
+    const cap = box.maxHeight ?? box.height;
+    // How far past the cap the step's actions end (the row with its main button, which is what has to be in reach),
+    // without the line (which sits above the step) and without Ask's list or the settings while they are open: they come
+    // and go, and the step is no taller for them.
+    const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
+    const past = () => actsEnd(step) - line - (asking?.list.offsetHeight ?? 0) - settingsHeight() - cap;
+    const goal = steps.find((s) => s.kind === 'intro' && s.built);
+    if (goal) photoFor(goal, goal === step && cap > 0 ? past : null);
     let tooTall = false;
-    if (lesson && paced && step && canFull && inlineInChat() && host) {
-      const box = host.getHostContext()?.containerDimensions ?? {};
-      const cap = box.maxHeight ?? box.height;
-      // Where the step ends, without the line (which sits above it), and without Ask's list or the settings while they
-      // are open: they come and go, and the step is no taller for them.
-      const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
-      const asked = asking?.list.offsetHeight ?? 0;
-      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked - settingsHeight() > cap : TALL.has(step.block?.type);
-    }
+    if (lesson && paced && step && inlineInChat() && host) tooTall = cap > 0 ? past() > 0 : canFull && TALL.has(step.block?.type);
+    const says = canFull ? 'This step needs more room.' : 'This step goes on below: scroll to see the rest.';
+    if ($('room-text').textContent !== says) $('room-text').textContent = says;
+    $('room-btn').hidden = !canFull;
     if (room.hidden === tooTall) {
       // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
       // is reading: the page scrolls by as much as the line moved the step.
       const kept = step && step === roomFor ? step.row : null;
       const top = kept?.getBoundingClientRect().top;
-      const had = room.contains(document.activeElement); // the keyboard was on Open full screen
+      const had = room.contains(document.activeElement); // the keyboard was on Expand
       room.hidden = !tooTall;
       if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
       if (had && step) focusStep(step);
     }
     roomFor = step ?? null;
+  }
+  // Where a step's actions end down the page: the foot of the buttons in the row with its main button (not the room
+  // under them), or of the step itself where that row shows nothing.
+  function actsEnd(step) {
+    const acts = step.cell.querySelector(':scope > .acts');
+    if (!acts?.getClientRects().length) return step.row.getBoundingClientRect().bottom + scrollY;
+    const style = getComputedStyle(acts);
+    return acts.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) + scrollY;
+  }
+  // The opening card's photo sits under the goal. In a phone's frame that the chat caps (past: how far past the cap the
+  // card's actions end, as fit measures it), where the card is then taller than the cap, the photo goes under the
+  // actions, so Show me step 1 is in reach. It comes back under the goal once they would fit with it, and whenever
+  // there is no cap. A photo beside the goal (a wider card) takes no height from the card, and stays.
+  function photoFor(step, past) {
+    const photo = step.cell.querySelector('.photo:not([hidden])');
+    if (!photo) return;
+    const low = photo.parentElement === step.cell;
+    let put = false;
+    if (past && !ROOMY.matches) {
+      const style = getComputedStyle(photo);
+      put = low ? past() + photo.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom) > -8 : past() > 0 && style.float === 'none';
+    }
+    if (put === low) return;
+    if (put) step.cell.querySelector(':scope > .acts').after(photo);
+    else $('goal-title').after(photo);
   }
   // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the bar
   // or the settings come or go, the text size, font or style changes, or the frame changes size. The host's context
@@ -3113,43 +3246,144 @@ export function start({ font }) {
   refit.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-font', 'data-style'] });
   addEventListener('resize', fit);
 
-  // Brings part of the page into view: show() scrolls it there. Inline in the chat the host grows the frame to fit the
-  // page only once it hears the new height, and a scroll made before that can come undone (the page scrolled inside the
-  // frame, which then fits it). So when the frame next grows, show() runs again, unless the student has scrolled,
-  // tapped or gone to another step since.
-  function inView(show) {
+  // Parts of a card whose place goes by where the page is shown (c.seat) go there when the frame changes size and when
+  // its mode changes, before what is brought into view is measured.
+  const seatParts = () => steps.forEach((s) => s.c?.seat?.());
+  addEventListener('resize', seatParts);
+
+  // Brings part of the page into view: show() scrolls it there. The frame may not have the size it is going to yet:
+  // inline, the chat fits it to the page once it hears the page's new height; and when the view has moved, to full screen
+  // or back (moved), the page can hear so before the frame has its new size. A host may slide it there, too. A scroll made
+  // on the way can come undone, so show() runs again each time the frame changes size, until the student scrolls, taps or
+  // goes to another step. In the chat it stops once the frame has its size there, which may be from the start: the page
+  // can't see the student scroll the chat, and would pull it back when the chat gets narrower. A part brought into view
+  // while another is still to be shown again takes its place.
+  function inView(show, { moved = showAgain?.moved } = {}) {
     show();
-    showAgain = { show, height: innerHeight };
+    showAgain = onItsWay(moved) ? { show, moved } : null;
   }
-  addEventListener('resize', () => {
-    if (!showAgain || innerHeight <= showAgain.height) return;
-    const { show } = showAgain;
-    showAgain = null;
-    show();
-  });
-  for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, () => (showAgain = null), { capture: true, passive: true });
-  // How tall the view is once the chat has fitted the frame to the page: inline, where the chat caps the view
-  // (containerDimensions.maxHeight), the page's height up to the cap, though the frame may not have grown yet; else the
-  // frame as it is. A scroll worked out for the frame as it will be does not come undone when it grows.
+  // Whether the frame has yet to get the size it is going to. In the chat that is the page's height, up to the most the
+  // chat lets the view be: the frame is shorter until the chat has fitted it, and after a move back it may be as full
+  // screen left it. A pixel off is there: a browser zoomed out rounds it. In full screen the page can't tell, so after a
+  // move it may still be on its way.
+  function onItsWay(moved) {
+    if (!inlineInChat()) return moved;
+    const off = innerHeight - Math.min(document.documentElement.getBoundingClientRect().height, chatCap() || Infinity);
+    return moved ? Math.abs(off) > 1 : off < -1;
+  }
+  addEventListener('resize', () => showAgain && inView(showAgain.show));
+  const letGo = () => (showAgain = landing = null);
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, letGo, { capture: true, passive: true });
+  // A key that scrolls the page lets go too. In a field, the arrows, Home, End and Space are for what is typed there.
+  addEventListener('keydown', (e) => {
+    const inField = e.target.matches?.('input, textarea, select');
+    if (/^Page(Up|Down)$/.test(e.key) || (!inField && /^(Arrow(Up|Down)|Home|End| )$/.test(e.key))) letGo();
+  }, true);
+  // The most height the chat lets the view be, where it says (containerDimensions.maxHeight); 0 where it doesn't, and in
+  // full screen. Claude gives one to every view in the chat, and the page may not reach it.
+  const chatCap = () => (inlineInChat() && host?.getHostContext()?.containerDimensions?.maxHeight) || 0;
+  // How tall the view is once the chat has fitted the frame to the page: inline, where the chat caps the view, the
+  // page's height up to the cap, though the frame may not have grown yet; else the frame as it is. A scroll worked out
+  // for the frame as it will be does not come undone when it grows. The host's bottom inset (Claude's message box over a
+  // phone's full screen) is not part of it.
   function viewHeight() {
-    const cap = inlineInChat() && host ? host.getHostContext()?.containerDimensions?.maxHeight : 0;
-    return cap > 0 ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight;
+    const cap = chatCap();
+    return (cap ? Math.min(document.documentElement.scrollHeight, cap) : innerHeight) - insets.bottom;
   }
+  // What covers the top of the view: the host's top inset, and on a phone the step bar, which sticks under it. What
+  // comes into view stops clear of it, and the settings open just under it (CSS: --bar-h, the bar's height). It changes
+  // with the text's size, the style and the line about a request turned down: layoutOutline measures it after those, so
+  // that the settings are laid out once, and an observer sees the rest (a font that loads late).
+  const barSticks = () => !$('bar').hidden && getComputedStyle($('bar')).position === 'sticky';
+  function topClear() {
+    return barSticks() ? parseFloat(getComputedStyle($('bar')).top) + $('bar').offsetHeight : insets.top;
+  }
+  function measureBar() {
+    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
+  }
+  new ResizeObserver(measureBar).observe($('bar'));
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
-  // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
-  // not shown (a row of actions with nothing in it) is left out. The bar is in the way only where it sticks to the top
-  // (a phone).
+  // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just
+  // under it. A part not shown (a row of actions with nothing in it) is left out.
   function showPart(first, last = first) {
     const shown = [last, first].filter((part) => part.getClientRects().length);
     if (!shown.includes(first)) return;
-    const bar = $('bar');
-    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
-    const under = (stuck ? parseFloat(getComputedStyle(bar).top) + bar.offsetHeight : 0) + 8;
+    const under = topClear() + 8;
     const view = viewHeight();
     const top = first.getBoundingClientRect().top;
     const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
     const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
     if (by) scrollBy(0, by);
+  }
+  // Brings parts into view on the screen, inline, where the chat scrolls the frame: only scrollIntoView reaches the chat
+  // from inside the frame. Each comes into view scrolling as little as it can, in turn, so where they don't all fit the
+  // last wins: name the one that matters most last. Each scroll is there before the next is worked out, in a chat that
+  // scrolls smoothly too.
+  const toScreen = (...parts) => parts.filter((part) => part?.getClientRects().length).forEach((part) => part.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
+  // Part of a card in view with the card's actions, where the student sees them: on the screen inline, else in the
+  // frame. Where they don't both fit, the part does.
+  function showWithActs(part) {
+    const acts = part.closest('.cell').querySelector(':scope > .acts');
+    if (inlineInChat()) toScreen(acts, part);
+    else showPart(part, acts);
+  }
+
+  // A step that opens comes into view with its heading at the top, clear of what covers the top of the view (CSS:
+  // .step's scroll margin): in the frame's own view (full screen, or a frame the chat caps), and on the screen. Inline
+  // the chat scrolls the frame, which the frame's own view can't see, so the page asks what of it is on the screen, and
+  // scrollIntoView reaches the chat. A press, a scroll or another step since calls it off.
+  function land(step) {
+    landing = null;
+    measureBar(); // the first step brings the bar
+    // The line that says the step needs more room is at the step's top: it comes into view with it.
+    const lead = () => ($('room').getClientRects().length ? $('room') : step.row);
+    const y = lead().getBoundingClientRect().top;
+    if (y < topClear() || y > viewHeight() - 120) return lead().scrollIntoView({ block: 'start' });
+    if (!inlineInChat()) return;
+    const mine = (landing = {});
+    onScreen().then(({ top, bottom }) => {
+      if (landing !== mine || steps[at] !== step) return;
+      // The card slides in as it opens. Its row is where it comes to rest, and its header is that far down it.
+      const header = step.cell.querySelector('.cell-h').getBoundingClientRect().bottom - step.cell.getBoundingClientRect().top;
+      if (lead().getBoundingClientRect().top < top - 1 || step.row.getBoundingClientRect().top + header > bottom + 1) lead().scrollIntoView({ block: 'start' });
+    });
+  }
+  // What of the frame's own view is on the screen, by its top and its bottom there: an IntersectionObserver with no root
+  // sees past that view, through every box the chat scrolls the frame in, to the screen.
+  const onScreen = () =>
+    new Promise((done) => {
+      const watch = new IntersectionObserver(([page]) => {
+        watch.disconnect();
+        done(page.intersectionRect);
+      });
+      watch.observe(document.documentElement);
+    });
+
+  // The field the student is typing in, in a card, until they go to something else in the page or press anywhere else in
+  // it. A press on a button that moves the view leaves it, and so does one out in the chat, where Claude has
+  // its own button for that: the field may lose the keyboard to it.
+  const VIEW_BUTTONS = '#full-btn, #full-top, #room-btn';
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t === typing || t.closest?.(VIEW_BUTTONS)) return;
+    typing = t.matches?.('input:not([type="radio"]):not([type="checkbox"]):not([readonly]), textarea:not([readonly])') && steps.some((s) => s.cell.contains(t)) ? t : null;
+  });
+  document.addEventListener('click', (e) => {
+    if (document.activeElement !== typing && !e.target.closest?.(VIEW_BUTTONS)) typing = null;
+  }, true);
+  // The view has moved, to full screen or back to the chat, and the student stays where they were. The outline is laid
+  // out for where the view is now, which the page's height goes by; the parts of a card that belong elsewhere now go there
+  // (seatParts); and the field the student is typing in, if any, keeps the keyboard and comes into view with the card's
+  // actions. To full screen it is the student who goes, by a press of this page's button or the host's. Back in the chat
+  // they may have closed the view to be in the chat, or Claude put it back by itself while they write there: the chat
+  // stays as they have it, unless they pressed this page's button (requested) or are typing in the field still.
+  function viewMoved(field) {
+    layoutOutline();
+    seatParts();
+    if (!field || field.readOnly || !steps[at]?.cell.contains(field)) return;
+    if (display !== 'fullscreen' && !requested && !(document.hasFocus() && document.activeElement === field)) return;
+    field.focus({ preventScroll: true });
+    inView(() => document.activeElement === field && showWithActs(field), { moved: true });
   }
 
   $('fold-line').addEventListener('click', () => {
@@ -3247,18 +3481,18 @@ export function start({ font }) {
       showList(false, { refocus: inside($('outline'), ...toggles) });
       return;
     }
-    const typing = t.matches?.('textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])');
+    const inBox = t.matches?.('textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])');
     if (!$('settings').hidden) {
-      if (typing && !$('settings').contains(t)) return;
+      if (inBox && !$('settings').contains(t)) return;
       e.preventDefault();
       const back = inside($('settings'), $('settings-btn'));
       showSettings(false);
       if (back) $('settings-btn').focus();
       return;
     }
-    if (display === 'fullscreen' && MODES.includes('inline') && !typing) {
+    if (display === 'fullscreen' && MODES.includes('inline') && !inBox) {
       e.preventDefault();
-      askMode('inline');
+      askMode('inline', $('bar').hidden ? $('full-top') : $('full-btn')); // as Back to the chat does
     }
   }
 
@@ -3270,6 +3504,7 @@ export function start({ font }) {
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
     $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
+    modeNote(null);
     $('steps').replaceChildren();
     media = {};
     lesson = null;
@@ -3553,6 +3788,13 @@ export function start({ font }) {
     if (!again) node.textContent = text;
     if (again || !node.closest('[role="status"], [aria-live]:not([aria-live="off"])')) say(text);
   };
+  // Whether the lesson covers the chat: in full screen on a phone (the host says so, or the frame is a phone's width
+  // and the host doesn't say), where Claude's answer is behind it. Beside the chat (Claude's side panel on a computer)
+  // the chat is in sight.
+  const coversChat = () => {
+    const platform = host?.getHostContext()?.platform;
+    return display === 'fullscreen' && (platform === 'mobile' || (!platform && !ROOMY.matches));
+  };
   // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
   // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a
   // message the host took says to check the chat, and one it turned down or didn't answer in time may still be there,
@@ -3566,11 +3808,16 @@ export function start({ font }) {
     sending = true;
     // A box left open by an earlier message belongs to that one.
     if (!$('tutor').contains(note)) $('tutor').hidden = true;
+    $('tutor-back').hidden = true;
+    if ($('tutor').contains($('mode-note'))) modeNote(null);
     noteOn(note, 'Sending to the chat…');
     try {
       const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
       if (result?.isError) return offerCopy(text, note);
-      noteOn(note, 'Check the chat: send it there if Claude asks.');
+      // In full screen on a phone the lesson covers the chat: the note says where the answer is, with the way back.
+      const covered = coversChat();
+      noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.');
+      $('tutor-back').hidden = !covered || !$('tutor').contains(note);
       return true;
     } catch {
       return offerCopy(text, note);

@@ -571,6 +571,34 @@ test('keys-3, keys-7: Esc in the whole lesson goes back to the chat on the card 
   }
 });
 
+test('keys-3, keys-7: Esc in the whole lesson, back to a chat that caps the view, brings what the keyboard is on into the window', { timeout: 60000 }, async () => {
+  const host = await wholeLesson('quicksort');
+  const { frame, bridge, seen, setContext } = host;
+  bridge.onrequestdisplaymode = async ({ mode }) => {
+    seen.modes.push(mode);
+    setContext({ displayMode: mode, containerDimensions: { maxHeight: 480 } });
+    return { mode };
+  };
+  try {
+    const quiz = lessonOf('quicksort').blocks.find((b) => b.type === 'quiz');
+    const wrong = quiz.questions[0].answer === 0 ? 1 : 0;
+    const card = frame.locator(`#step-${quiz.id}`);
+    await card.locator('.opt input').nth(wrong).check();
+    await card.getByRole('button', { name: 'Think so' }).click();
+    await until(() => focusOf(frame), (f) => f.startsWith(`step-${quiz.id}: button "Try again`), 'the keyboard on Try again');
+    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: 'inline', step: `step-${quiz.id}`, picked: 'ABCDEFGH'[wrong], band: 'Not quite' }, 'Esc in the whole lesson');
+    const tryAgain = () =>
+      frame.evaluate(() => {
+        const { top, bottom } = document.activeElement.getBoundingClientRect();
+        return { top, bottom, window: innerHeight, has: document.activeElement.textContent.trim() };
+      });
+    const there = await until(tryAgain, (b) => b.window === 480 && inWindow(b), 'the button in the window, at its cap');
+    assert.match(there.has, /^Try again/);
+  } finally {
+    await host.tab.close();
+  }
+});
+
 test('keys-6: arrowing through the Show choices asks the host for nothing; Space on The whole lesson does', { timeout: 60000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717));
   const { frame, seen } = host;
@@ -592,7 +620,7 @@ test('keys-6: arrowing through the Show choices asks the host for nothing; Space
   }
 });
 
-test('keys-7: after Open full screen on the more-room line, the keyboard is on the step, not the page', { timeout: 60000 }, async () => {
+test('keys-7: after Expand on the more-room line, the keyboard is on the step, not the page', { timeout: 60000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717, 700));
   const { frame, seen } = host;
   try {
@@ -605,6 +633,22 @@ test('keys-7: after Open full screen on the more-room line, the keyboard is on t
     await until(() => state(frame), (s) => s.display === 'fullscreen', 'full screen');
     assert.deepEqual(seen.modes, ['fullscreen']);
     await until(() => focusOf(frame), (f) => f.startsWith(`step-${run.id}: h2`), 'the keyboard on the run’s heading');
+  } finally {
+    await host.tab.close();
+  }
+});
+
+test('keys-7: after Back to the chat under a sent question, in full screen on a phone, the keyboard is on the step, not the page', { timeout: 60000 }, async () => {
+  const host = await lessonIn('quicksort', { ...filled(390, 780), platform: 'mobile' }, { height: 780, touch: true });
+  const { frame, seen } = host;
+  try {
+    await start(host);
+    await now(frame).locator('.ask').click();
+    await now(frame).locator('.ask-list button').first().click();
+    await until(() => seen.messages, (m) => m.length === 1, 'the question in the chat');
+    await until(() => frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
+    await frame.locator('#tutor-back').focus();
+    await key(host, 'Enter', { display: 'inline', modes: 'inline', focus: /^step-[\w-]+: h2/ }, 'Enter on Back to the chat');
   } finally {
     await host.tab.close();
   }
@@ -807,6 +851,25 @@ test('keys-13: each thing is said once; a row and a number are described by what
     assert.ok(!goal.description.includes(lessonOf('quicksort').goal), `the goal said once: ${goal.description}`);
   } finally {
     await full.tab.close();
+  }
+
+  // A button that shows only a sign has a tooltip in the words of its name, which are not read out again: Expand, and
+  // an end of the strip, which counts the steps it leaves out.
+  const long = await lessonIn('python-basics', inChat(717, 600));
+  try {
+    const { frame: page } = long;
+    const once = async (selector, name) => {
+      const said = await ax(long, selector);
+      assert.match(said.name, name);
+      assert.equal(await page.locator(selector).getAttribute('title'), said.name, 'the tooltip');
+      assert.equal(said.description, '', `${selector} is said once: ${JSON.stringify(said)}`);
+    };
+    await once('#full-top', /^Expand$/);
+    await start(long);
+    await once('#full-btn', /^Expand$/);
+    await once('#more-down', /^\d+ more below: show every step$/);
+  } finally {
+    await long.tab.close();
   }
 });
 
@@ -1313,6 +1376,31 @@ test('keys-15, wide-5: the outline is one Tab stop; the arrows, Home and End mov
     } finally {
       await host.tab.close();
     }
+  }
+});
+
+test('keys-15: in a panel under 600px, where the step bar sticks to the top, each row the arrows reach in the list of steps shows whole, clear of the bar', { timeout: 60000 }, async () => {
+  const host = await lessonIn('python-basics', filled(420, 560), { height: 560 });
+  const { tab, frame } = host;
+  try {
+    await start(host);
+    await frame.locator('#segs').focus();
+    await key(host, 'Enter', { rows: true, focus: /^outline: button "1\. / }, 'Enter on the segments');
+    const rows = await frame.locator('#map-list .map-row').count();
+    const hidden = [];
+    for (const k of ['End', ...Array(rows - 1).fill('ArrowUp'), ...Array(rows - 1).fill('ArrowDown')]) {
+      await tab.keyboard.press(k);
+      await settle(frame, 0);
+      const row = await frame.evaluate(() => {
+        const { top, bottom } = document.activeElement.getBoundingClientRect();
+        return { row: document.activeElement.getAttribute('aria-label'), top, bottom, bar: document.getElementById('bar').getBoundingClientRect().bottom, window: innerHeight };
+      });
+      if (row.top < row.bar - 1 || row.bottom > row.window + 1) hidden.push({ k, ...row });
+    }
+    assert.deepEqual(hidden, []);
+    assert.equal(await outlineFocus(frame, '#map-list .map-row'), rows - 1, 'and the arrows went all the way');
+  } finally {
+    await tab.close();
   }
 });
 

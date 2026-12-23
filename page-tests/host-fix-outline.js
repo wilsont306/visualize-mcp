@@ -1605,9 +1605,10 @@ async function settingsShow(frame, what) {
   assert.ok(s.lit === 'true' && Math.abs(s.top - s.bar - 8) < 1 && s.bottom <= s.view, `${what}: they show whole, just under the step bar: ${JSON.stringify(s)}`);
 }
 
-// The page on a phone's screen this size: in full screen, or in a chat with this context.
-async function onPhone([width, height], use, chat = null) {
-  const host = await openHost(CAPS, { ...(chat ?? FILLED), ...CLAUDE.dark.context, platform: 'mobile' }, { width, touch: true });
+// The page on a phone's screen this size: in full screen, or in a chat with this context (keeps: the one height it keeps
+// the frame at).
+async function onPhone([width, height], use, chat = null, keeps = null) {
+  const host = await openHost(CAPS, { ...(chat ?? FILLED), ...CLAUDE.dark.context, platform: 'mobile' }, { width, height: keeps, touch: true });
   try {
     if (chat) await host.tab.setViewportSize({ width, height });
     else await windowed(host, { width, height });
@@ -1816,14 +1817,15 @@ test('on a phone-wide full screen the settings close once the keyboard goes on f
   }
 });
 
-test('on a phone in a chat under a cap the settings come up when pressed, over the list of steps or further down the page, and "you are here" stays; closed again, the card is where it was', { timeout: 120000 }, async () => {
+test('on a phone in a chat where the page scrolls in its frame, under a cap or at one height, the settings come up when pressed, over the list of steps or further down the page, and "you are here" stays; closed again, the card is where it was', { timeout: 120000 }, async () => {
   const comeUp = async (tab, frame, what) => {
     await tapSettings(tab, frame, true);
     await settingsShow(frame, what);
   };
-  // The whole lesson, in a chat with no full screen: under a cap taller than the list of steps, and a lower one.
-  const whole = (maxHeight) => ({ displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight } });
-  for (const maxHeight of [800, 600]) {
+  // The whole lesson, in a chat with no full screen: under a cap it is not offered, and a chat that keeps the frame at
+  // one height without saying so shows it scrolling there. One taller than the list of steps, and a lower one.
+  const whole = { displayMode: 'inline', availableDisplayModes: ['inline'] };
+  for (const height of [800, 600]) {
     await onPhone([390, 844], async ({ tab, frame, bridge }) => {
       const stays = async (id, top, what) => {
         const now = await topOf(frame, id);
@@ -1835,7 +1837,7 @@ test('on a phone in a chat under a cap the settings come up when pressed, over t
       await until(() => hereIn(frame), (k) => k === 4, 'step 4');
       const was = await topOf(frame, 'how');
       for (const [how, list, down] of [['over the list', true, 0], ['pressed there', false, 0], ['read a little way down', false, 100]]) {
-        const what = `the whole lesson under ${maxHeight}px, ${how}`;
+        const what = `the whole lesson at ${height}px, ${how}`;
         if (list) await tapList(tab, frame, true);
         await comeUp(tab, frame, what);
         if (down) await wheel(tab, down, () => topOf(frame, 'how'));
@@ -1853,7 +1855,7 @@ test('on a phone in a chat under a cap the settings come up when pressed, over t
       await tapSettings(tab, frame, false);
       await stays('move', reading, 'step 3');
       assert.equal(await hereIn(frame), 3);
-    }, whole(maxHeight));
+    }, whole, height);
   }
   // From the page's top they push step 1's card, down the view, out of it: the student, who pressed in it, is still there.
   await onPhone([390, 844], async ({ tab, frame, bridge }) => {
@@ -1866,7 +1868,7 @@ test('on a phone in a chat under a cap the settings come up when pressed, over t
     assert.equal(await hereIn(frame), 1, '"you are here" stays on step 1');
     await tapSettings(tab, frame, false);
     assert.deepEqual([await topOf(frame, 'idea'), await hereIn(frame)], [was, 1]);
-  }, whole(600));
+  }, whole, 600);
   // One step at a time, further down its card.
   await onPhone([390, 780], async (host) => {
     const { tab, frame } = host;

@@ -1,10 +1,10 @@
 // npm run test:host (this file: node --test page-tests/host-walk-skill.js)
 //
-// The 3D move and the footage step, for a learner on a phone and at first sight: on a phone the model stays in view
-// under the step bar while the steps, Next and Previous scroll, solid in every style so the steps don't show through
-// it, and Previous keeps the keyboard's place; each step
-// lights the parts it is about, and a key under the model names them, readably; the rig's own card opens with its
-// caption and Play in view; and on a phone the footage step says that Load my clip can film.
+// The 3D move and the footage step, for a learner on a phone and at first sight: in full screen on a phone the model
+// stays in view under the step bar while the steps, Next and Previous scroll, solid in every style so the steps don't
+// show through it, and Previous keeps the keyboard's place (in the chat it goes with the step in play:
+// host-fix-frame.js); each step lights the parts it is about, and a key under the model names them, readably; the rig's
+// own card opens with its caption and Play in view; and on a phone the footage step says that Load my clip can film.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -16,6 +16,8 @@ const CAPS = { openLinks: {}, message: { text: {} }, updateModelContext: { text:
 // Inline in the chat, which caps the view at 600px, at 760px wide and on a 390px phone.
 const INLINE = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], containerDimensions: { maxHeight: 600 } };
 const PHONE = { ...INLINE, platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
+// In full screen on a phone, 700px tall.
+const FULL = { ...PHONE, displayMode: 'fullscreen', containerDimensions: { width: 390, height: 700 } };
 const TRIES = { count: 10, target: 8, what: 'The handle lands back in your grip, fingers clear.' };
 const balisong = () => results['balisong-y2k'];
 
@@ -38,9 +40,10 @@ async function walkTo(frame, id) {
   for (let n = 0; n < 12 && (await at(frame)) !== `step-${id}`; n++) await onward(frame);
   assert.equal(await at(frame), `step-${id}`);
 }
-// The frame as the chat shows it: grown to the cap, with the model drawn at its size.
-async function settled(tab, frame) {
-  await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === INLINE.containerDimensions.maxHeight, 'the frame at the cap');
+// The frame as the host shows it: grown to the chat's cap, or as tall as the full screen, with the model drawn at its
+// size.
+async function settled(tab, frame, height = INLINE.containerDimensions.maxHeight) {
+  await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === height, `the frame ${height}px tall`);
   await until(() => now(frame).locator('.rig-canvas').evaluate((c) => c.getBoundingClientRect().width), (w) => w > 200, 'the model to size itself');
 }
 // The frame as it shows now, scrolled where the learner left it, saved when SHOTS names a folder.
@@ -85,15 +88,17 @@ async function playing(frame, i, how) {
   return { w, said };
 }
 
-test('on a phone the model stays in view under the step bar while the steps and Next scroll: after each Next and Previous, and after a pick of where it went wrong', { timeout: 90000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost(CAPS, PHONE, { width: 390, touch: true });
+test('in full screen on a phone the model stays in view under the step bar while the steps and Next scroll: after each Next and Previous, and after a pick of where it went wrong', { timeout: 90000 }, async () => {
+  const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, FULL, { width: 390, touch: true });
   try {
+    await tab.setViewportSize({ width: 800, height: 700 });
+    setContext({}); // the frame fills the screen
     const taught = await withTries();
     const how = taught.result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
     await teach(bridge, taught);
     await opened(frame);
     await walkTo(frame, how.id);
-    await settled(tab, frame);
+    await settled(tab, frame, 700);
     // The learner scrolls down until Next is in view, under the steps.
     await frame.evaluate(() => document.querySelector('.step[data-state="now"] [data-primary]').scrollIntoView({ block: 'end' }));
     const before = await where(frame);
@@ -210,8 +215,9 @@ async function showsThrough(tab, frame, look) {
   const caughtUp = () =>
     frame.evaluate(() => {
       const body = document.querySelector('.step[data-state="now"] .steps-body');
+      const set = getComputedStyle(body);
       const px = (e) => `${e.offsetHeight}px`;
-      return body.style.getPropertyValue('--bar-h') === px(document.getElementById('bar')) && body.style.getPropertyValue('--rig-h') === px(body.querySelector('.steps-rig'));
+      return set.getPropertyValue('--bar-h') === px(document.getElementById('bar')) && set.getPropertyValue('--rig-h') === px(body.querySelector('.steps-rig'));
     });
   await until(caughtUp, Boolean, `${look}: the model's place under the step bar`);
   await now(frame).locator('.step-list button').nth(2).evaluate((b) => b.click());
@@ -239,8 +245,8 @@ async function showsThrough(tab, frame, look) {
   return d.count ? `${look}: ${d.count} pixels differ, by up to ${d.most}, with "${under.map((l) => l.text).join('", "')}" under the key` : null;
 }
 
-test('on a phone the stuck model hides the steps that scroll under it: in the chat, light and dark, and in full screen in every style, light and dark', { timeout: 120000 }, async () => {
-  const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, PHONE, { width: 390, touch: true });
+test('in full screen on a phone the stuck model hides the steps that scroll under it, in every style, light and dark', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, PHONE, { width: 390, touch: true });
   try {
     const { args, result } = balisong();
     const how = result.structuredContent.lesson.blocks.find((b) => b.type === 'steps');
@@ -249,14 +255,8 @@ test('on a phone the stuck model hides the steps that scroll under it: in the ch
     await walkTo(frame, how.id);
     await settled(tab, frame);
     const through = [];
-    // In the chat, in Claude's own look.
-    for (const theme of ['light', 'dark']) {
-      setContext({ theme });
-      await until(() => frame.evaluate(() => document.documentElement.dataset.theme), (t) => t === theme, `the chat's ${theme} look`);
-      through.push(await showsThrough(tab, frame, `in the chat, ${theme}`));
-    }
-    // In full screen, on a phone-sized screen, in each style the student can pick, light and dark (most styles bring
-    // their own mode, whatever the setting).
+    // On a phone-sized screen, in each style the student can pick, light and dark (most styles bring their own mode,
+    // whatever the setting).
     await tab.setViewportSize({ width: 800, height: 700 });
     await frame.locator('#full-btn').click();
     await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === 700, 'the frame in full screen');

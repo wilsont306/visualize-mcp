@@ -363,7 +363,7 @@ test("in the chat: the page shows the chat through, takes the chat's colours and
     await full.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');
-    await until(() => full.getAttribute('aria-label'), (l) => l === 'Full screen', 'the button to offer fullscreen again');
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Expand', 'the button to offer fullscreen again');
     assert.equal(await frame.evaluate(() => document.documentElement.dataset.style), 'native');
     assert.deepEqual(seen.errors, []);
   } finally {
