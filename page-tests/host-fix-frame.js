@@ -1293,7 +1293,7 @@ test('the buttons that change the view are named for what happens in any host: E
       const b = document.querySelector(s);
       return { name: b.getAttribute('aria-label') ?? b.textContent.trim(), title: b.title };
     }, sel);
-    assert.deepEqual(await named('#full-top'), { name: 'Expand', title: 'Expand' });
+    assert.deepEqual(await named('#full-btn'), { name: 'Expand', title: 'Expand' });
     for (let k = 0; k < 2; k++) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
     assert.equal(await at(h.frame), 'step-run');
     assert.deepEqual(await named('#full-btn'), { name: 'Expand', title: 'Expand' });
@@ -1349,19 +1349,19 @@ test('a request to change the view that the host turns down says so by the butto
     const grants = h.bridge.onrequestdisplaymode;
     // Turned down from the chat: a line by the button says so.
     turnsDown(h, 'inline');
-    await h.frame.locator('#full-top').click();
+    await h.frame.locator('#full-btn').click();
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
-    await saidUnder(h, '#full-top', 'from the opening card');
+    await saidUnder(h, '#full-btn', 'from the opening card');
     if (SHOTS) await h.tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-refused.png') });
     // Granted, the line goes; turned down on the way back, it shows again.
     h.bridge.onrequestdisplaymode = grants;
-    await h.frame.locator('#full-top').click();
+    await h.frame.locator('#full-btn').click();
     await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
     assert.ok(await gone(h), 'no line once the view moved');
     turnsDown(h, 'fullscreen');
-    await h.frame.locator('#full-top').click();
+    await h.frame.locator('#full-btn').click();
     await until(() => h.seen.modes, (m) => m.length === 3, 'the request to go back');
-    await saidUnder(h, '#full-top', 'from full screen');
+    await saidUnder(h, '#full-btn', 'from full screen');
     assert.equal(await h.frame.evaluate(() => document.documentElement.dataset.display), 'fullscreen');
     // A new lesson in the frame starts without it.
     await teach({ ...h, full: true }, 'balisong-y2k');
@@ -1376,7 +1376,7 @@ test('a request to change the view that the host turns down says so by the butto
 for (const [chat, context] of [['grows the frame', {}], ['caps the frame', { containerDimensions: { maxHeight: 600 } }]]) {
   test(`in a chat on a phone that ${chat}, a request turned down from a button at the foot of the screen brings its line onto the screen`, { timeout: 60000 }, async () => {
     // Beside the title, which takes two lines here, and in the step bar.
-    for (const [button, row, step] of [['#full-top', '#title-block', 'step-goal'], ['#full-btn', '#full-btn', 'step-idea']]) {
+    for (const [button, row, step] of [['#full-btn', '#title-block', 'step-goal'], ['#full-btn', '#full-btn', 'step-idea']]) {
       const h = await inChat({ above: 740, below: 900, context });
       try {
         await teach(h, 'quicksort');
@@ -1642,7 +1642,7 @@ test('a request turned down on a review card leaves the lesson working: Try agai
     await teach(h, 'quicksort');
     while (!/-review$/.test(await at(h.frame))) await tap(h, ['skip', 'main', 'onward']);
     const review = await at(h.frame);
-    await h.frame.locator('.step[data-state="now"] .ask').click();
+    await h.frame.locator('#ask-btn').click();
     await h.frame.locator('.step[data-state="now"] .ask-list button').first().click();
     await until(() => h.frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
     turnsDown(h, 'fullscreen');
@@ -1671,7 +1671,7 @@ test('in full screen on a phone, a question sent to the chat says the answer is 
   try {
     await teach(h, 'quicksort');
     await tap(h, ['main']);
-    await h.frame.locator('.step[data-state="now"] .ask').click();
+    await h.frame.locator('#ask-btn').click();
     await h.frame.locator('.step[data-state="now"] .ask-list button').first().click();
     await until(() => h.seen.messages, (m) => m.length === 1, 'the question in the chat');
     const tutor = h.frame.locator('#tutor');
@@ -1694,7 +1694,7 @@ test('in full screen on a phone, a question sent to the chat says the answer is 
     await side.tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
     await teach({ ...side, full: true }, 'quicksort');
     await side.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
-    await side.frame.locator('.step[data-state="now"] .ask').click();
+    await side.frame.locator('#ask-btn').click();
     await side.frame.locator('.step[data-state="now"] .ask-list button').first().click();
     await until(() => side.frame.locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note');
     assert.ok(await side.frame.locator('#tutor').getByRole('button', { name: 'Back to the chat' }).isHidden());

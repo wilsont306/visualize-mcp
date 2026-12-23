@@ -619,7 +619,7 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
   const lesson = await openLesson('quicksort', offered, { width: 760 });
   try {
     assert.deepEqual(lesson.bridge.getAppCapabilities().availableDisplayModes, BOTH);
-    assert.ok(await lesson.frame.locator('#full-top').isVisible(), 'a full screen button on the lesson');
+    assert.ok(await lesson.frame.locator('#full-btn').isVisible(), 'a full screen button on the lesson');
   } finally {
     await lesson.tab.close();
   }
@@ -645,7 +645,7 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    assert.ok(await frame.locator('#full-top').isHidden(), 'no full screen button on the opening card');
+    assert.ok(await frame.locator('#full-btn').isHidden(), 'no full screen button on the opening card');
     await press(frame);
     assert.equal(await at(frame), 'step-practice');
     assert.ok(await frame.locator('#full-btn').isHidden(), 'nor in the step bar');

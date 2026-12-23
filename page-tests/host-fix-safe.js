@@ -59,7 +59,7 @@ async function show(bridge, taught) {
 // Ask on the open card: its list, its questions as the page shows them, and one tapped, with the message it sent.
 const list = (frame) => now(frame).locator('.ask-list');
 async function ask(frame) {
-  await now(frame).locator('.ask').click();
+  await frame.locator('#ask-btn').click();
   await list(frame).waitFor();
   return list(frame).locator('button > span:first-child').allTextContents();
 }

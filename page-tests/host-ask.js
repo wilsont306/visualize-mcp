@@ -72,7 +72,7 @@ const list = (frame) => now(frame).locator('.ask-list');
 const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
 // Presses Ask on the open card and gives the questions its list shows.
 async function ask(frame) {
-  await now(frame).locator('.ask').click();
+  await frame.locator('#ask-btn').click();
   await list(frame).waitFor();
   return questions(frame);
 }
@@ -116,7 +116,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
 
     // The opening card: about the goal. The list names itself, Ask says it is open, and a line says where anything
     // else goes.
-    const button = now(frame).locator('.ask');
+    const button = frame.locator('#ask-btn');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     assert.equal(await button.getAttribute('aria-label'), NAME);
     assert.deepEqual(await ask(frame), ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?']);
@@ -406,7 +406,7 @@ test('on a step with several problems, the lesson’s own questions wait until e
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the second problem missed');
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED], 'a try is left: a hint first');
-    await now(frame).locator('.ask').click(); // a second press closes the list
+    await frame.locator('#ask-btn').click(); // a second press closes the list
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...practice.ask, IDEA, 'Can you ask me another one like this?']);
@@ -453,7 +453,7 @@ test('Enter sends the first question; a second press on Ask closes the list; Esc
     await teach(bridge);
     await opened(frame);
     await press(frame);
-    const button = now(frame).locator('.ask');
+    const button = frame.locator('#ask-btn');
     const focused = () => frame.evaluate(() => {
       const e = document.activeElement;
       return e.classList.contains('ask') ? 'Ask' : e.closest('.ask-list') ? `question ${[...e.parentElement.children].indexOf(e) + 1}` : e.tagName;
@@ -532,7 +532,7 @@ test('a tap outside closes the list and does nothing else; so does leaving the s
     await now(frame).locator('h2').press('Alt+ArrowLeft');
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     assert.ok(await list(frame).isHidden(), 'closed with its step');
-    assert.equal(await now(frame).locator('.ask').getAttribute('aria-expanded'), 'false');
+    assert.equal(await frame.locator('#ask-btn').getAttribute('aria-expanded'), 'false');
 
     // The whole lesson on one page: a press on another card's Ask, outside the open list, closes it; the next opens that
     // card's. One list is open at a time.

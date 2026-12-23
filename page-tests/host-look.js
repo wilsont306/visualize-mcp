@@ -181,7 +181,7 @@ test('the goal photo is beside the steps at 720px and at 600px, over them and he
 
       // Full screen lays the card out as the chat does.
       await width(tab, frame, 720);
-      await frame.locator('#full-top').click();
+      await frame.locator('#full-btn').click();
       await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
       const full = await opening(frame);
       assertBeside(full, `${shape}, full screen`);
@@ -337,12 +337,13 @@ async function unclear(options, chats, parts = PARTS) {
   });
   return { low, counts };
 }
-// What a scene looks at: the open card and what the page puts around it on its own background.
-const PARTS = '#title-block, #room, .step[data-state="now"] .cell, #step-map, #next';
+// What a scene looks at: the open card, or Contents or Settings in its place, and what the page puts around it on its own
+// background.
+const PARTS = '#head, #ol-box, #room, .step[data-state="now"] .cell, #step-map, #settings, #next';
 // The scenes on the sheet that SHOTS saves, in three columns.
 const SHEET = [
   ['answer options and How sure', 'a wrong answer', 'a hint', 'a right answer'],
-  ['a comparison table', 'a flashcard, turned', 'the recap', 'the Steps list'],
+  ['a comparison table', 'a flashcard, turned', 'the recap', 'Contents'],
   ['a note, with the Next line', 'code, with a line opened', 'how-to steps with the 3D model', 'the algorithm run'],
 ];
 
@@ -352,11 +353,11 @@ for (const theme of ['dark', 'light']) {
     const counts = [];
     const shots = [];
     await everyStep({ theme }, async (name, { tab, frame }) => {
-      if (name === 'the Steps list') {
-        // The list opens over the card, which waits, dimmed, until it closes: what the student reads is the list.
-        const list = await frame.evaluate(() => ({ outline: document.getElementById('nb').dataset.outline, cardWaits: document.getElementById('cards').inert, rows: document.querySelectorAll('#map-list .map-row').length }));
-        assert.deepEqual([list.outline, list.cardWaits], ['over', true], 'the card waits under the list');
-        assert.ok((await lowContrast(frame, '#step-map', ['#808080'])).texts >= list.rows, "the list's own texts are measured");
+      if (name === 'Contents') {
+        // Contents opens in the card's place, which waits out of sight until it closes: what the student reads is the list.
+        const list = await frame.evaluate(() => ({ contents: document.getElementById('step-map').checkVisibility(), card: document.getElementById('cards').checkVisibility(), rows: document.querySelectorAll('#map-list .map-row').length }));
+        assert.deepEqual([list.contents, list.card], [true, false], 'Contents, in place of the card');
+        assert.ok((await lowContrast(frame, '#step-map', ['#808080'])).texts >= 2 * list.rows, "the names and what each step is for are measured");
       }
       const found = await lowContrast(frame, PARTS, CHATS[theme]);
       counts.push(`${name} ${found.texts}`);
@@ -449,11 +450,11 @@ test("in the chat the main button is the product's green, a card has no fill and
         assert.ok(await hostColours(frame), `${what}: the host's colours are on the page`);
         const look = await frame.evaluate(() => {
           const css = (selector) => getComputedStyle(document.querySelector(selector));
-          const [button, card, ask] = ['#cell-goal .btn-go', '#cell-goal', '#cell-goal .ask'].map(css);
+          const [button, card, ask] = ['#cell-goal .btn-go', '#cell-goal', '#ask-btn'].map(css);
           return { button: button.backgroundColor, label: button.color, card: card.backgroundColor, border: card.borderTopColor, ask: ask.color, askFill: ask.backgroundColor, page: getComputedStyle(document.body).backgroundColor };
         });
         assert.deepEqual(look, { ...LOOK_F[theme], card: 'rgba(0, 0, 0, 0)', askFill: 'rgba(0, 0, 0, 0)', page: 'rgba(0, 0, 0, 0)' }, what);
-        for (const part of ['#cell-goal .btn-go', '#cell-goal .ask', '#cell-goal']) {
+        for (const part of ['#cell-goal .btn-go', '#ask-btn', '#cell-goal']) {
           const found = await lowContrast(frame, part, CHATS[theme]);
           assert.ok(found.texts > 0 && found.low.length === 0, `${what}: ${part} reads at 4.5:1 or better: ${found.low.join('; ')}`);
         }
@@ -474,7 +475,7 @@ test("a host that sends no style variables gets the same look from the values Cl
       await teach(host);
       card = await host.frame.evaluate(() => {
         const css = (selector) => getComputedStyle(document.querySelector(selector));
-        const [button, card, ask] = ['#cell-goal .btn-go', '#cell-goal', '#cell-goal .ask'].map(css);
+        const [button, card, ask] = ['#cell-goal .btn-go', '#cell-goal', '#ask-btn'].map(css);
         return { button: button.backgroundColor, label: button.color, card: card.backgroundColor, border: card.borderTopColor, ask: ask.color, page: getComputedStyle(document.body).backgroundColor };
       });
       assert.equal(await hostColours(host.frame), false, `${theme}: the host gave no colours`);

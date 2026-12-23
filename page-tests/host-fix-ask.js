@@ -107,7 +107,7 @@ async function picture(tab, frame, seen, name) {
 // The open card's list of questions, its questions as the student reads them, and Ask.
 const list = (frame) => now(frame).locator('.ask-list');
 const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
-const askButton = (frame) => now(frame).locator('.ask');
+const askButton = (frame) => frame.locator('#ask-btn');
 // Presses Ask on the open card and gives the questions its list shows.
 async function ask(frame) {
   await askButton(frame).click();

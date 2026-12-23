@@ -93,7 +93,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
 
     // Ask opens its list of questions, and the first posts a request about this problem (host-ask.js covers the list,
     // host-tutor.js every kind of step).
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     assert.deepEqual(seen.messages, [], 'the list first: nothing is sent yet');
     await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
@@ -180,7 +180,7 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list button').first().click();
     await until(() => frame.evaluate(() => !document.getElementById('copy').hidden), Boolean, 'the copy box');
     assert.match(await frame.locator('#copy-text').inputValue(), /^I’m starting the lesson “[^”]+”\. .* Can you explain this goal\?$/);

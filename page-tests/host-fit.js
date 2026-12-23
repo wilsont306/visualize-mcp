@@ -122,7 +122,7 @@ test('the opening card offers full screen where the host does; once started, the
     await teach(bridge, 'quicksort');
     await opened(frame);
     assert.ok(await frame.locator('#bar').isHidden(), 'no step bar on the opening card');
-    const top = frame.locator('#full-top');
+    const top = frame.locator('#full-btn');
     assert.ok(await top.isVisible(), 'a full screen button on the opening card');
     assert.equal(await top.getAttribute('aria-label'), 'Expand');
     await shoot(tab, frame, 'fit-opening');
@@ -146,7 +146,7 @@ test('the opening card offers full screen where the host does; once started, the
   try {
     await teach(plain.bridge, 'quicksort');
     await opened(plain.frame);
-    assert.ok(await plain.frame.locator('#full-top').isHidden());
+    assert.ok(await plain.frame.locator('#full-btn').isHidden());
   } finally {
     await plain.tab.close();
   }

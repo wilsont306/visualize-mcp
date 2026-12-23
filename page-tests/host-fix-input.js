@@ -404,7 +404,7 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await toStepByChips(f, k + 1);
     const table = now(f).locator('.table-scroll');
     assert.ok(await table.evaluate((t) => t.scrollWidth > t.clientWidth), 'a table wider than its card');
-    await now(f).locator('.ask').focus();
+    await f.locator('#ask-btn').focus();
     await key(phone, 'Tab', { focus: /: div / }, 'Tab from Ask to the table');
     await key(phone, 'ArrowRight', {}, '→ on the table');
     assert.ok((await table.evaluate((t) => t.scrollLeft)) > 0, '→ scrolls the table');
@@ -518,7 +518,7 @@ test('keys-3: Esc closes the innermost open layer and gives the keyboard back to
 
     // Ask's list and the settings: Esc closes the list first, then the settings, and leaves the keyboard on Ask.
     await frame.locator('#settings-btn').click();
-    await now(frame).locator('.ask').focus();
+    await frame.locator('#ask-btn').focus();
     await key(host, 'Enter', { ask: true, focus: /^ask list: button/ }, 'Enter on Ask');
     await key(host, 'Escape', { ask: false, focus: /^step-idea: button/ }, 'Esc in Ask’s list');
     await key(host, 'Escape', { settings: false }, 'Esc on Ask, with the settings open');
@@ -737,7 +737,7 @@ test('keys-7: after Back to the chat under a sent question, in full screen on a 
   const { frame, seen } = host;
   try {
     await start(host);
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the question in the chat');
     await until(() => frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
@@ -837,7 +837,7 @@ test('keys-9: a held Esc closes one layer, without going on to leave full screen
     await frame.locator('#settings-btn').click();
     await frame.locator('input[name="text"][value="normal"]').focus();
     await held('Escape', { settings: false }, 'Esc held in the settings closes them and stays in full screen');
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await held('Escape', { ask: false }, 'Esc held in Ask’s list closes it and stays in full screen');
     await now(frame).locator('h2').focus();
     await held('Alt+ArrowRight', { step: `step-${blocks[1].id}` }, 'Alt+→ held on the card goes one step');
@@ -921,7 +921,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     assert.equal(done.description, blocks[0].summary);
 
     // Ask's list: the note on where Claude answers is read with it; a question sent says what happened, aloud.
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     const group = await ax(host, '.step[data-state="now"] .ask-list');
     assert.equal(group.role, 'group');
     assert.equal(group.description, (await now(frame).locator('.ask-list .small-note').textContent()).trim());
@@ -958,7 +958,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
       assert.equal(await page.locator(selector).getAttribute('title'), said.name, 'the tooltip');
       assert.equal(said.description, '', `${selector} is said once: ${JSON.stringify(said)}`);
     };
-    await once('#full-top', /^Expand$/);
+    await once('#full-btn', /^Expand$/);
     await start(long);
     await once('#full-btn', /^Expand$/);
     await once('#more-down', /^\d+ more below: show every step$/);
