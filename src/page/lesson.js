@@ -2670,7 +2670,7 @@ export function start({ font }) {
     return a.size > 0 && b.size > 0 && ([...b].every((w) => a.has(w)) || [...a].every((w) => b.has(w)));
   };
   const summaryOf = (s) => {
-    if (s.kind !== 'block') return FIXED[s.kind];
+    if (s.kind !== 'block') return s.kind === 'intro' && isSet() ? lesson.goal : FIXED[s.kind];
     if (s.block.summary) return s.block.summary;
     const line = MADE_UP[s.block.type](s.block);
     return restates(line, s.title) ? '' : line;
@@ -3733,11 +3733,12 @@ export function start({ font }) {
   // at the recap, whether they are done with every step. Lesson text in a message is in quotes it cannot close (quoted),
   // and every message goes as Claude takes one (tidy, in post).
   function whereAt(step) {
-    const topic = `the lesson ${quoted(lesson.topic)}`;
+    const topic = isSet() ? `the practice set ${quoted(subject())}` : `the lesson ${quoted(lesson.topic)}`;
     if (step.kind === 'intro') return started || outcomes.size || skippedKeys.size ? `I’m back at the start of ${topic}.` : `I’m starting ${topic}.`;
     if (step.kind === 'recap') return finished() ? `I’ve finished ${topic}.` : `I’m at the recap of ${topic}.`;
     const from = step.kind === 'review' ? blockSteps().find((s) => s.block === step.of) : step;
-    return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, ${quoted(from.title)}, in ${topic}.`;
+    const place = isSet() ? '' : `step ${blockSteps().indexOf(from) + 1} of ${blockSteps().length}, ${quoted(from.title)}, in `;
+    return `I’m ${step.kind === 'review' ? 'reviewing' : 'on'} ${place}${topic}.`;
   }
   // A question from a step, sent from the student: where they are, then the question (text). What happened to it shows
   // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
