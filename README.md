@@ -14,7 +14,7 @@ A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude
 claude mcp add --transport http learn https://learn-mcp.wilstang306.workers.dev/mcp
 ```
 
-It has no sign-in and keeps only the research briefs the model saves, for 30 days (see [Host it](#host-it-add-by-url-nothing-to-install)). The project's website is at https://learn.whatasianami.com.
+It has no sign-in and keeps only the research briefs the model saves, for 30 days (see [Host it](#host-it-add-by-url-nothing-to-install)). The project's website is at https://visualize-mcp.wilstang306.workers.dev.
 
 ### Claude Desktop, one click
 
