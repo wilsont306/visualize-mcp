@@ -2625,13 +2625,20 @@ export function start({ font }) {
     box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
   });
 
-  // One step at a time, or every card open at once (nothing to press to move on, nothing folded).
+  // One step at a time, or every card open at once (nothing to press to move on, nothing folded). Back to one step at a
+  // time (Esc in the whole lesson goes back to the chat), the card the keyboard is on is the one that opens, else the
+  // step last gone to.
   function setView(stepByStep) {
     paced = stepByStep;
     $('nb').classList.toggle('whole', !paced);
     for (const r of document.querySelectorAll('input[name="view"]')) r.checked = r.value === (paced ? 'steps' : 'whole');
     if (!lesson) return;
-    if (paced) return go(Math.max(0, at), { quiet: true });
+    if (paced) {
+      const on = steps.findIndex((s) => s.row.contains(document.activeElement));
+      go(on >= 0 ? on : Math.max(0, at), { quiet: true });
+      if (on >= 0) steps[at].c.refocus(); // the recap draws its rows again as it opens
+      return;
+    }
     for (const s of steps) {
       build(s);
       s.refresh?.();

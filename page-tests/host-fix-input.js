@@ -210,6 +210,17 @@ const toStep = async (frame, k) => {
   const open = () => frame.evaluate(() => [...document.querySelectorAll('#steps > .step')].indexOf(document.querySelector('.step[data-state="now"]')));
   await until(open, (at) => at === k, `step ${k} to open`);
 };
+// Opens a lesson in full screen with every card open: The whole lesson, picked in the settings, which are closed again.
+async function wholeLesson(name, options = {}) {
+  const host = await lessonIn(name, filled(1200, 800), { width: 1200, height: 800, ...options });
+  const { frame } = host;
+  await press(frame);
+  await frame.locator('#settings-btn').click();
+  await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+  await until(() => state(frame), (s) => s.whole, 'the whole lesson');
+  await frame.locator('#settings-btn').click();
+  return host;
+}
 
 // A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
 const recordClip = async (tab) =>
@@ -525,6 +536,31 @@ test('keys-3: Esc closes the innermost open layer and gives the keyboard back to
     await key(full, 'Escape', { display: 'inline', modes: 'inline' }, 'Esc on the card, full screen, nothing open');
   } finally {
     await full.tab.close();
+  }
+});
+
+test('keys-3, keys-7: Esc in the whole lesson goes back to the chat on the card the keyboard is on, with the keyboard where it was', { timeout: 90000 }, async () => {
+  const host = await wholeLesson('quicksort');
+  const { frame } = host;
+  try {
+    const quiz = lessonOf('quicksort').blocks.find((b) => b.type === 'quiz');
+    const [q] = quiz.questions;
+    const wrong = q.answer === 0 ? 1 : 0;
+    const card = frame.locator(`#step-${quiz.id}`);
+    await card.locator('.opt input').nth(wrong).check();
+    await card.getByRole('button', { name: 'Think so' }).click();
+    await until(() => focusOf(frame), (f) => f.startsWith(`step-${quiz.id}: button "Try again`), 'the keyboard on Try again');
+    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: 'inline', step: `step-${quiz.id}`, picked: 'ABCDEFGH'[wrong], band: 'Not quite' }, 'Esc after a wrong answer, in the whole lesson');
+    // The next Enter is for that question, not the first step.
+    await key(host, 'Enter', { band: '', picked: '', focus: new RegExp(`^step-${quiz.id}: input`) }, 'Enter on Try again, back in the chat');
+
+    // The recap draws its rows again as it opens: from one of them, the keyboard goes on to the recap's main button.
+    await frame.locator('#full-btn').click();
+    await until(() => state(frame), (s) => s.whole && s.display === 'fullscreen', 'the whole lesson in full screen again');
+    await frame.locator('#step-recap .look-again').getByRole('button', { name: 'Try again' }).focus();
+    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: /^step-recap: button "Review the 1 I missed/ }, 'Esc on a row of the recap, in the whole lesson');
+  } finally {
+    await host.tab.close();
   }
 });
 
@@ -1004,16 +1040,6 @@ test('keys-7: Previous on a how-to card leaves the keyboard on a button in the w
 });
 
 test('keys-8: in the whole lesson, where Continue does not show, the last answer on a card leaves the keyboard on that card', { timeout: 90000 }, async () => {
-  const whole = async (name, options = {}) => {
-    const host = await lessonIn(name, filled(1200, 800), { width: 1200, height: 800, ...options });
-    const { frame } = host;
-    await press(frame);
-    await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
-    await until(() => state(frame), (s) => s.whole, 'the whole lesson');
-    await frame.locator('#settings-btn').click();
-    return host;
-  };
   // Presses a button of a block's card by keyboard; the keyboard ends on the card's heading.
   const last = async ({ tab, frame }, b, name, done) => {
     const card = frame.locator(`#step-${b.id}`);
@@ -1022,7 +1048,7 @@ test('keys-8: in the whole lesson, where Continue does not show, the last answer
     if (done) await until(() => card.locator('.band').textContent(), (t) => t.startsWith(done), `${b.id}: ${done}`);
     await until(() => focusOf(frame), (f) => f.startsWith(`step-${b.id}: h2`), `${b.id}: the keyboard on its card after ${name}`);
   };
-  const quick = await whole('quicksort');
+  const quick = await wholeLesson('quicksort');
   try {
     const { blocks } = lessonOf('quicksort');
     const quiz = blocks.find((b) => b.type === 'quiz');
@@ -1034,7 +1060,7 @@ test('keys-8: in the whole lesson, where Continue does not show, the last answer
   } finally {
     await quick.tab.close();
   }
-  const py = await whole('python-basics', { python: 'down' });
+  const py = await wholeLesson('python-basics', { python: 'down' });
   try {
     const { frame } = py;
     const modify = lessonOf('python-basics').blocks.find((b) => b.task === 'modify');
