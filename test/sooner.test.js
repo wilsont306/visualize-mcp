@@ -282,11 +282,25 @@ test('for a skill the reply puts steps with tries first, a rig only for stiff pa
   const suggested = text.split('\n').filter((l) => l.startsWith('- '));
   assert.match(suggested[0], /^- steps\b.*\btries\b/);
   assert.doesNotMatch(suggested[0], /rig/);
-  assert.match(text, /^- a rig .*only for stiff parts that turn or slide \(a balisong, gears, a lock\), not for rope, cloth, dough, paper or a whole body/m);
+  assert.match(text, /^- a rig .*only for stiff parts that turn on a hinge \(a balisong, gears, a key in a lock\), not for parts that slide, rope, cloth, dough, paper or a whole body$/m);
   assert.doesNotMatch(text, /footage/i, 'no video in the research, so nothing to compare with');
   const filmed = await call('save_research', BALI.research);
   assert.match(filmed.text, /^- footage, when the student wants to film themselves/m);
   assert.doesNotMatch((await call('save_research', QUICK.research)).text, /\brig\b|footage|tries/, 'an algorithm has other suggestions');
+});
+
+test('a rig is what the reply says: a key turns in its lock, and a bolt can’t slide', async () => {
+  const { data } = await call('save_research', ROPE);
+  const opens = (part, frame) => {
+    const parts = [{ id: 'case', shape: 'box', size: [4, 4, 1] }, { parent: 'case', shape: 'box', size: [2, 1, 1], ...part }];
+    return call('teach', { research: data.research, lesson: { topic: 'A lock', goal: 'Say how it opens.', blocks: [{ type: 'rig', id: 'lock', parts, keyframes: [{ t: 0 }, { t: 1, ...frame }] }] } });
+  };
+  const turned = await opens({ id: 'key', axis: 'z' }, { joints: { key: 90 } });
+  assert.equal(turned.refused, false, turned.text);
+  const bolt = { id: 'bolt', axis: 'x' };
+  for (const [what, part, frame] of [['its joint', bolt, { joints: { bolt: [2, 0, 0] } }], ['its own move', bolt, { move: { bolt: [2, 0, 0] } }], ['no hinge', { id: 'bolt' }, {}]]) {
+    assert.equal((await opens(part, frame)).refused, true, `a bolt slid by ${what}: if a part can slide now, save_research's reply can offer a rig for it`);
+  }
 });
 
 // ---- The sources the page gets --------------------------------------------------------------------------------------

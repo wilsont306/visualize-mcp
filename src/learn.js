@@ -145,7 +145,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
         skill: [
           "- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target",
           '- a diagram of the parts and grip',
-          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn or slide (a balisong, gears, a lock), not for rope, cloth, dough, paper or a whole body',
+          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn on a hinge (a balisong, gears, a key in a lock), not for parts that slide, rope, cloth, dough, paper or a whole body',
           ...(brief.references?.length ? ['- footage, when the student wants to film themselves: they compare their attempt with the pro references'] : []),
           '- a quiz on the misconceptions',
         ],
