@@ -1404,6 +1404,57 @@ test('keys-15: in a panel under 600px, where the step bar sticks to the top, eac
   }
 });
 
+test('keys-15: the step the keyboard is on in the outline is its one Tab stop, however the keyboard came there: the list opened again after the arrows, or from an end of the strip, or a press', { timeout: 120000 }, async () => {
+  const [rows, numbers] = ['#map-list .map-row', '#chips .chip'];
+  // Over the card in the chat; in its place on a phone, in the chat and in full screen; and beside the card.
+  for (const [context, width, height, button] of [[inChat(717, 600), 717, 900, '#map-btn'], [inChat(390), 390, 900, '#segs'], [filled(390, 780), 390, 780, '#segs'], [filled(1200, 800), 1200, 800, '#map-btn']]) {
+    const host = await lessonIn('balisong-y2k', context, { width, height });
+    const { tab, frame } = host;
+    const at = `${context.displayMode} at ${width}px`;
+    try {
+      await start(host);
+      // Opened with their button, and closed with it first where they are open.
+      const open = async () => {
+        await frame.locator(button).focus();
+        if (await frame.locator('#step-map').isVisible()) await key(host, 'Enter', { rows: false }, `${at}, the steps put away`);
+        await key(host, 'Enter', { rows: true, focus: /^outline: button "1\. / }, `${at}, the steps opened`);
+      };
+      for (const out of ['Tab', 'Shift+Tab']) {
+        await open();
+        await tab.keyboard.press('End');
+        assert.equal(await outlineFocus(frame, rows), (await frame.locator(rows).count()) - 1, `${at}, End goes to the recap`);
+        await open();
+        await tab.keyboard.press(out);
+        assert.equal(await outlineFocus(frame, rows), -1, `${at}, ${out} leaves the rows: ${await focusOf(frame)}`);
+      }
+    } finally {
+      await host.tab.close();
+    }
+  }
+
+  const host = await lessonIn('python-basics', inChat(717, 460));
+  const { tab, frame } = host;
+  try {
+    await start(host);
+    // The end of the strip opens the rows with the keyboard on the first step it counts that shows.
+    await frame.locator('#more-down').click();
+    const row = await outlineFocus(frame, rows);
+    assert.ok(row > 1, `the keyboard is on a row past step 1: ${row}`);
+    await key(host, 'Shift+Tab', { focus: 'outline: button#map-btn "Steps"' }, 'Shift+Tab from the row the end opened at');
+    await key(host, 'Enter', { rows: false }, 'the steps put away');
+    // The number of the step you are on, pressed with the mouse after the arrows went on to another.
+    await frame.locator(numbers).nth(1).focus();
+    await tab.keyboard.press('ArrowDown');
+    assert.equal(await outlineFocus(frame, numbers), 2);
+    await frame.locator(numbers).nth(1).click();
+    await until(() => focusOf(frame), (f) => /^step-[\w-]+: h2/.test(f), 'the keyboard on the card');
+    await tabTo(host, /^outline/, true);
+    assert.equal(await outlineFocus(frame, numbers), 1, 'Shift+Tab from the card comes to the number that was pressed');
+  } finally {
+    await host.tab.close();
+  }
+});
+
 test('panel-8: when the outline folds or opens by itself, the keyboard stays on the same step', { timeout: 90000 }, async () => {
   const host = await lessonIn('quicksort', filled(1100, 800), { width: 1100, height: 800 });
   const { tab, frame } = host;

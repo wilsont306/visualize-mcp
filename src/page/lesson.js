@@ -2379,9 +2379,9 @@ export function start({ font }) {
   // at the top has a segment for each step, and opens the same rows in place of the open card. layoutBar draws the
   // numbers, the segments and the rows; layoutOutline picks what shows.
   const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
-  // The numbers and the rows are one Tab stop each: the step you are on, or the one the arrows moved to, takes Tab. The
-  // arrows, Home and End move between them, and Enter or Space opens a step. (An end of the strip, in the chat, is no
-  // stop of its own: the arrows bring in the numbers it counts, see fitNumbers.) Each knows the step it opens
+  // The numbers and the rows are one Tab stop each: the step you are on, or the one the keyboard went to there since,
+  // takes Tab. The arrows, Home and End move between them, and Enter or Space opens a step. (An end of the strip, in the
+  // chat, is no stop of its own: the arrows bring in the numbers it counts, see fitNumbers.) Each knows the step it opens
   // (data-step), so the keyboard keeps its step when they are drawn again, or when the outline folds or opens. A step's
   // number is named for the step and how it went, and described by what the step is for, as its row is.
   const lists = [$('chips'), $('map-list')];
@@ -2395,6 +2395,8 @@ export function start({ font }) {
     return stop;
   }
   for (const list of lists) {
+    // However the keyboard comes to a step: by the arrows, by a press, or from the page as it opens the rows (showList).
+    list.addEventListener('focusin', (e) => rove(list, stepAt(e.target)));
     list.addEventListener('keydown', (e) => {
       const items = itemsOf(list);
       const k = items.indexOf(e.target);
