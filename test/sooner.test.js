@@ -414,8 +414,11 @@ const aged = async (path, days) => utimes(path, new Date(Date.now() - days * DAY
 test('on start, briefs older than 30 days go; newer ones, and files of any other name, stay', async () => {
   const dir = join(tmp, 'old');
   await mkdir(join(dir, `r-${'d'.repeat(24)}.json`), { recursive: true });
-  const old = `r-${'a'.repeat(24)}.json`;
-  const files = { [old]: 31, [`r-${'b'.repeat(24)}.json`]: 29, 'r-notes.json': 31, 'notes.json': 31, [`r-${'c'.repeat(24)}.json.bak`]: 31, [`my-r-${'c'.repeat(24)}.json`]: 31 };
+  // The old one has the name a server gave it: what the server writes is what it deletes.
+  const old = `${await withLocal({ LEARN_DATA_DIR: dir }, async (c) => (await call('save_research', QUICK.research, c)).data.research)}.json`;
+  const files = { [old]: 31, [`r-${'b'.repeat(24)}.json`]: 29 };
+  // The user's own: a year, a word, a date and a checksum are hex digits too.
+  for (const name of ['r-2024.json', 'r-cafe.json', 'r-20250131.json', `r-${'c'.repeat(32)}.json`, 'r-notes.json', 'notes.json', `r-${'c'.repeat(24)}.json.bak`, `my-r-${'c'.repeat(24)}.json`]) files[name] = 31;
   for (const [name, days] of Object.entries(files)) {
     await writeFile(join(dir, name), JSON.stringify({ at: Date.now() - days * DAY, brief: QUICK.research }));
     await aged(join(dir, name), days);
@@ -433,13 +436,14 @@ test('on start, briefs older than 30 days go; newer ones, and files of any other
 test('a hosted server with a folder does the same, by the days it keeps research', async () => {
   const dir = join(tmp, 'hosted');
   await mkdir(dir);
-  for (const [name, days] of [['r-0a.json', 3], ['r-0b.json', 1]]) {
-    await writeFile(join(dir, name), JSON.stringify({ at: Date.now() - days * DAY, brief: { n: name } }));
-    await aged(join(dir, name), days);
+  const [old, newer] = ['a', 'b'].map((c) => `r-${c.repeat(24)}`);
+  for (const [id, days] of [[old, 3], [newer, 1]]) {
+    await writeFile(join(dir, `${id}.json`), JSON.stringify({ at: Date.now() - days * DAY, brief: { id } }));
+    await aged(join(dir, `${id}.json`), days);
   }
   const store = hostedStore({ dir, days: 2 });
   await until(async () => (await readdir(dir)).length === 1, 'the old brief is deleted');
-  assert.deepEqual(await store.loadBrief('r-0b'), { n: 'r-0b.json' });
+  assert.deepEqual(await store.loadBrief(newer), { id: newer });
 });
 
 test('a data folder that can’t be made or written: research goes to the private temporary one, and the server works', async () => {

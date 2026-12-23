@@ -77,10 +77,10 @@ export function hostedStore({ dir = null, max = 5000, days = 30, now = Date.now 
   const briefs = new Map(); // id -> { brief, at }, oldest first
   const fresh = (at) => now() - at < ttl;
   const ready = dir ? mkdir(dir, { recursive: true, mode: 0o700 }).then(() => void deleteOld()) : null;
-  // Only files named like a brief: dir may hold other things of the user's.
+  // Only files named as learn.js names a brief (r- and 24 hex digits): dir may hold other things of the user's.
   async function deleteOld() {
     const files = await readdir(dir, { withFileTypes: true }).catch(() => []);
-    for (const file of files.filter((f) => f.isFile() && /^r-[0-9a-f]+\.json$/.test(f.name))) {
+    for (const file of files.filter((f) => f.isFile() && /^r-[0-9a-f]{24}\.json$/.test(f.name))) {
       const path = join(dir, file.name);
       try {
         if (!fresh((await stat(path)).mtimeMs)) await unlink(path);
