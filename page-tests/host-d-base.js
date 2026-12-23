@@ -54,12 +54,14 @@ function inUse({ dyes, still, figures, controls }) {
   };
   const none = (colour) => /^rgba\(.*, 0\)$/.test(colour);
   const colour = (kind, value, e) => none(value) || add(kind, from[value] ?? value, e);
+  // A button that is off has an ink and an edge of its own (the main one is grey instead).
+  const inkOf = (e) => (e.closest('button:is(:disabled, [aria-disabled="true"]):not(.btn-go)') ? 'off' : 'ink');
   const plain = (e, style, props) => Object.entries(props).forEach(([prop, value]) => style[prop] === value || add('extra', `${prop} ${style[prop]}`, e));
   const page = getComputedStyle(document.body).fontFamily;
   const words = (e, style) => {
     const row = e.matches('code') && style.display === 'inline' ? 'inline' : parseFloat(style.lineHeight) || style.lineHeight;
     add('type', [parseFloat(style.fontSize), row, Number(style.fontWeight), style.fontFamily === page ? 'ui' : /monospace$/.test(style.fontFamily) ? 'code' : style.fontFamily], e);
-    colour('ink', style.color, e);
+    colour(inkOf(e), style.color, e);
     plain(e, style, { textTransform: 'none', letterSpacing: 'normal', textShadow: 'none' });
   };
 
@@ -69,7 +71,7 @@ function inUse({ dyes, still, figures, controls }) {
     if (!shows || e.closest(`.sr-only, ${still}`)) continue;
     const style = getComputedStyle(e);
     if (e.closest('svg')) {
-      if (e.localName === 'svg') colour('ink', style.color, e);
+      if (e.localName === 'svg') colour(inkOf(e), style.color, e);
       continue;
     }
     // Words of its own, what a box holds or asks for, and words its ::before or ::after adds.
@@ -86,7 +88,7 @@ function inUse({ dyes, still, figures, controls }) {
     const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(style[`border${side}Width`]) > 0 && !none(style[`border${side}Color`]));
     for (const side of sides) {
       add('line', parseFloat(style[`border${side}Width`]), e);
-      colour('edge', style[`border${side}Color`], e);
+      colour(inkOf(e) === 'off' ? 'off edge' : 'edge', style[`border${side}Color`], e);
       plain(e, style, { [`border${side}Style`]: 'solid' });
     }
     if (style.outlineStyle !== 'none') {
@@ -97,6 +99,7 @@ function inUse({ dyes, still, figures, controls }) {
     const filled = !none(style.backgroundColor);
     if (filled && !e.matches(figures)) colour('fill', style.backgroundColor, e);
     if (filled || sides.length || e.matches('img, video')) for (const corner of ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft']) add('corner', parseFloat(style[`border${corner}Radius`]), e);
+    if (e.matches(controls)) plain(e, style, { opacity: '1' });
     if (e.matches(controls) && !e.matches('[aria-disabled="true"], :disabled')) colour('shape', sides.length ? style.borderTopColor : style.backgroundColor, e);
     plain(e, style, { boxShadow: 'none', filter: 'none', backdropFilter: 'none', backgroundImage: 'none' });
   }
@@ -113,7 +116,9 @@ async function read({ tab, frame }) {
 const RESULTS = ['--color-text-success', '--color-text-danger', '--color-text-warning', '--color-text-info'];
 const ROLES = {
   ink: ['--color-text-primary', '--color-text-secondary', '--color-text-inverse', '--ds-on-go', ...RESULTS],
+  off: ['--color-text-disabled'],
   edge: ['--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--color-border-secondary', '--color-border-tertiary', '--color-ring-primary', ...RESULTS],
+  'off edge': ['--color-border-tertiary'],
   fill: ['--color-background-primary', '--color-background-secondary', '--color-border-secondary', '--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--ds-go', ...RESULTS],
   shape: ['--color-text-primary', '--color-text-tertiary', '--ds-go', ...RESULTS],
 };
@@ -389,13 +394,17 @@ test('each colour keeps its floor on every ground the page can stand on, in the 
     await lessonIn({ theme, width: 1280, full: true }, async ({ frame }) => {
       for (const style of STYLES) {
         await wear(frame, style);
-        const ink = await inks(frame, { ...role([...TEXTS, ...SHAPES, 'fill', 'surface', 'hair', 'on-mark', 'on-go']), 'go, pressed': 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))', ...Object.fromEntries(CHATS[theme].map((c) => [`the chat's ${c}`, c])) });
+        const ink = await inks(frame, { ...role([...TEXTS, ...SHAPES, 'off', 'fill', 'surface', 'hair', 'on-mark', 'on-go']), 'go, pressed': 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))', ...Object.fromEntries(CHATS[theme].map((c) => [`the chat's ${c}`, c])) });
         const low = [];
         const needs = (least, what, colour, ground) => contrast(over(colour, ground), ground) >= least || low.push(`${what} ${contrast(over(colour, ground), ground).toFixed(2)}`);
         // The chat's own grounds, and the page's two.
         for (const name of [...CHATS[theme].map((c) => `the chat's ${c}`), 'fill', 'surface']) {
           for (const text of TEXTS) needs(4.5, `${text} on ${name}`, ink[text], ink[name]);
           for (const shape of SHAPES) needs(3, `${shape} on ${name}`, ink[shape], ink[name]);
+          // The words of a button that is off can be read still, and stand well back from those of one that works.
+          needs(3, `off on ${name}`, ink.off, ink[name]);
+          const [works, off] = ['text-2', 'off'].map((words) => contrast(over(ink[words], ink[name]), ink[name]));
+          if (works < 1.5 * off) low.push(`off on ${name}: ${off.toFixed(2)}, beside ${works.toFixed(2)}`);
         }
         // A line of Paper's squares, which only the text outside the card can cross: the lesson's title, the Next line.
         for (const text of ['text', 'text-2']) needs(4.5, `${text} on the squares`, ink[text], over(ink.hair, ink.fill));
@@ -472,7 +481,7 @@ const drawn = (part) =>
       probe.style.color = css;
       names[getComputedStyle(probe).color] = name;
     };
-    for (const name of ['text', 'text-2', 'control', 'fill', 'ring', 'go', 'on-go', 'right', 'wrong', 'unsure', 'on-mark']) learn(name, `var(--ds-${name})`);
+    for (const name of ['text', 'text-2', 'control', 'off', 'hair', 'fill', 'ring', 'go', 'on-go', 'right', 'wrong', 'unsure', 'on-mark']) learn(name, `var(--ds-${name})`);
     learn('go, mixed', 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))');
     learn('none', 'transparent');
     probe.remove();
@@ -515,6 +524,21 @@ test('the buttons are of five kinds with one set of states, and no state moves o
       const ring = `3px ring, ${kind === 'row' ? -3 : 2}px`;
       assert.deepEqual(seen, { rest, hover: lit, focus: { ...rest, ring }, pressed: { ...lit, ring } }, kind);
     };
+    // Switched off, either way the page does it: its words or its icon in the ink that only an off button has, and its
+    // edge a hairline, whatever is over it.
+    const off = async (kind, control) => {
+      await tab.mouse.move(0, 0);
+      const { box } = await drawn(control);
+      const look = { ground: 'none', words: 'off', edge: KINDS[kind].edge.replace('control', 'hair'), ring: 'none', opacity: '1', box };
+      for (const way of ['disabled', 'aria-disabled']) {
+        await control.evaluate((e, way) => e.setAttribute(way, 'true'), way);
+        for (const point of [() => tab.mouse.move(0, 0), () => control.hover({ force: true })]) {
+          await point();
+          assert.deepEqual(await drawn(control), look, `${kind}, ${way}`);
+        }
+        await control.evaluate((e, way) => e.removeAttribute(way), way);
+      }
+    };
     const open = async (opener) => {
       await opener.click();
       await tab.mouse.move(0, 0);
@@ -523,10 +547,12 @@ test('the buttons are of five kinds with one set of states, and no state moves o
     };
     const card = now(frame);
     await states('main', primary(frame));
-    await states('secondary', card.getByRole('button', { name: 'I can already: test me' }));
-    await states('tool', frame.locator('#full-top'));
-    await states('compact', card.locator('.ask'));
+    for (const [kind, control] of [['secondary', card.getByRole('button', { name: 'I can already: test me' })], ['tool', frame.locator('#full-top')], ['compact', card.locator('.ask')]]) {
+      await off(kind, control);
+      await states(kind, control);
+    }
     await open(card.locator('.ask'));
+    await off('row', card.locator('.ask-list .btn-row').nth(1));
     await states('row', card.locator('.ask-list .btn-row').nth(1));
     await press(frame);
     await open(frame.locator('#settings-btn'));
@@ -537,15 +563,13 @@ test('the buttons are of five kinds with one set of states, and no state moves o
       const { ground, words, edge } = await drawn(segment('normal'));
       assert.deepEqual({ ground, words, edge }, { ground: 'text', words: 'on-mark', edge: '1px text' }, 'the chosen segment, whatever is over it');
     }
-    // One that is off keeps its edge, and does not answer the pointer.
+    // As the student meets it: before the run's first move there is nothing to go back to, and Next move beside it works.
     await goTo(frame, 'run');
-    const back = card.getByRole('button', { name: 'Back', exact: true });
-    assert.ok(await back.isDisabled(), 'there is no move to go back to');
-    for (const point of [() => tab.mouse.move(0, 0), () => back.hover({ force: true })]) {
-      await point();
-      const { ground, words, edge, opacity } = await drawn(back);
-      assert.deepEqual({ ground, words, edge, opacity }, { ground: 'none', words: 'text-2', edge: '1px control', opacity: '1' }, 'a secondary button that is off');
-    }
+    const looks = async (name) => {
+      const { ground, words, edge } = await drawn(card.getByRole('button', { name, exact: true }));
+      return { ground, words, edge };
+    };
+    assert.deepEqual([await looks('Back'), await looks('Next move')], [{ ground: 'none', words: 'off', edge: '1px hair' }, KINDS.compact]);
   });
 });
 

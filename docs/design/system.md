@@ -36,7 +36,8 @@ the component can be checked.
    opening page to the recap. Contents and Settings open in the card's place, never over it. Nothing scrolls inside a box.
    In the side panel and full screen the foot stays in view, so the next action is always in reach.
 5. **Few values, one of each.** Three type sizes and a code size, two weights, six spaces, three radii and round, two line
-   weights, two text colours per look plus the result colours. A part that needs a new value gets a token or is changed.
+   weights, two text colours per look, one for a button that is off, and the result colours. A part that needs a new value
+   gets a token or is changed.
 
 ---
 
@@ -130,8 +131,9 @@ documented values, which are also the fallbacks when a host sends none.
 | `--ds-text` | `--color-text-primary` | #141413 | #FAF9F5 | text, headings, answers, the current rule, the chosen ring | 4.5:1 |
 | `--ds-text-2` | `--color-text-secondary` | #3D3D3A | #C2C0B6 | captions, eyebrows, numbers, notes, the running head, tool icons, credits, placeholders | 4.5:1 |
 | `--ds-control` | `--color-text-tertiary` | #73726C | #9C9A92 | edges that mark a control: answer rings, outlined buttons, fields, segment groups. Never text: on Claude's light #F5F4ED it is 4.38:1 | 3:1 |
+| `--ds-off` | `--color-text-disabled` | #141413 50% | #FAF9F5 50% | the words or the icon of a button that is off, and nothing else | 3:1 |
 | `--ds-edge` | `--color-border-secondary` | #1F1E1D 30% | #DEDCD1 30% | the card's edge (decorative; the card is not a control) | — |
-| `--ds-hair` | `--color-border-tertiary` | #1F1E1D 15% | #DEDCD1 15% | rules between rows, the foot's rule, the code block's edge (decorative) | — |
+| `--ds-hair` | `--color-border-tertiary` | #1F1E1D 15% | #DEDCD1 15% | rules between rows, the foot's rule, the code block's edge (decorative), the edge of a button that is off | — |
 | `--ds-fill` | `--color-background-secondary` | #F5F4ED | #262624 | hover, the current outline row, code blocks, inline code, the disabled main button | — |
 | `--ds-surface` | `--color-background-primary` | #FFFFFF | #30302E | only where something must be opaque: a table's sticky column, the run's tag, a sticky bar in full screen | — |
 | `--ds-ring` | `--color-ring-primary` | #141413 70% | #FAF9F5 70% | focus | 3:1 |
@@ -269,7 +271,7 @@ Five kinds. One state set for all of them.
 | Hover | fill mixed 10% toward `--ds-text` | `--ds-fill` ground |
 | Focus | 3px `--ds-ring`, 2px outside (rows and answers: 3px inside) | same |
 | Pressed | as hover | `--ds-fill` ground; a toggle keeps it (`aria-expanded`, `aria-pressed`) |
-| Disabled | `--ds-fill` ground, `--ds-text-2` label, no ↵; pressing it moves focus to what is missing, with one caption line ("Pick an answer first") | `--ds-text-2` label, edge kept; never opacity, never dashed |
+| Disabled | `--ds-fill` ground, `--ds-text-2` label, no ↵; pressing it moves focus to what is missing, with one caption line ("Pick an answer first") | `--ds-off` words or icon and, where it has an edge, a `--ds-hair` one; the pointer changes nothing; never opacity, never dashed, and never the look of one that works |
 | Busy | label kept, `aria-busy`, a 16px ring icon turning (stops under reduced motion) | — |
 
 - At most two buttons at the foot: one secondary on the left, the main on the right. One main button per view; Enter
@@ -512,13 +514,13 @@ All use the card, the type and the spacing above, at most two short sentences an
 | Spacing values | 23 | 6 on one scale, plus one derived 56 in the run |
 | Radii | 10 | 3 and round (4, 8, 12, 999) |
 | Border and line widths | 3 (1, 2, 3) | 2 (1 edge, 3 rule) |
-| Text colours | 15 | per look: 2 structural, 4 result and help, 2 "on" colours |
+| Text colours | 15 | per look: 2 structural, 1 for what is off, 4 result and help, 2 "on" colours |
 | Shadows | 1 inline, 31 declared | 0 |
 | Icon sizes | 8 | 2 (16, 20), and mark discs at 24, 20 and 16 |
 | Single-line control heights | 11 (26 to 48) | 2 (36 and 44; 44 on touch) |
 | Button looks | main, outline, quiet text, small, how-sure, Ask, Ask list, nav, chips, pills, tabs | 5 kinds, one state set |
 | "Picked" looks | 3 | 1 (the text-colour rule, a filled ring or segment) |
-| Disabled recipes | 5 | 1 |
+| Disabled recipes | 5 | 2 (the main button's, and every other's) |
 | Callouts with a left bar | 8 versions | 1 (the comment) |
 | Breakpoints | 8 media widths, 2 container widths, 3 in JS | 2 (600, 1050) |
 | Styles | 16, 12 of them forcing a mode | 3, each a set of tokens |

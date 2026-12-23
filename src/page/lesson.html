@@ -51,6 +51,7 @@
   --ds-text: var(--color-text-primary, #141413);
   --ds-text-2: var(--color-text-secondary, #3D3D3A);
   --ds-control: var(--color-text-tertiary, #73726C);
+  --ds-off: var(--color-text-disabled, rgb(20 20 19 / 50%));
   --ds-edge: var(--color-border-secondary, rgb(31 30 29 / 30%));
   --ds-hair: var(--color-border-tertiary, rgb(31 30 29 / 15%));
   --ds-fill: var(--color-background-secondary, #F5F4ED);
@@ -81,6 +82,7 @@
   --ds-text: var(--color-text-primary, #FAF9F5);
   --ds-text-2: var(--color-text-secondary, #C2C0B6);
   --ds-control: var(--color-text-tertiary, #9C9A92);
+  --ds-off: var(--color-text-disabled, rgb(250 249 245 / 50%));
   --ds-edge: var(--color-border-secondary, rgb(222 220 209 / 30%));
   --ds-hair: var(--color-border-tertiary, rgb(222 220 209 / 15%));
   --ds-fill: var(--color-background-secondary, #262624);
@@ -207,7 +209,9 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 }
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
-button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--ds-text-2); cursor: default; }
+/* One that is off stands back from those that work: a fainter label or icon, and a hairline for its edge. The main one
+ * keeps its shape, in grey. */
+button:is(:disabled, [aria-disabled="true"]) { border-color: var(--ds-hair); background-color: transparent; color: var(--ds-off); cursor: default; }
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
 /* ↵, on the button that Enter presses: a touch screen has no such key, and a button that is off or busy waits. */
 .kbd { display: inline-flex; }
@@ -235,7 +239,7 @@ button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; co
 input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="file"])), select, textarea { min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-md);
   background: none; color: var(--ds-text); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
 textarea { display: block; width: 100%; resize: vertical; }
-select { max-width: 100%; }
+select { max-width: 100%; opacity: 1; } /* the browser would fade one that is locked */
 option { background: var(--ds-surface); }
 ::placeholder { color: var(--ds-text-2); opacity: 1; }
 .field-label { display: block; margin: var(--ds-s4) 0 var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
