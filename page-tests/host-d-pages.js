@@ -770,8 +770,8 @@ test('what became of a message comes into view as it is sent, with the way back 
 const wait = (frame) =>
   frame.evaluate(() => {
     const words = (e) => (e?.checkVisibility() ? e.textContent.trim() : null);
-    const all = (parts) => [...document.querySelectorAll(`#wait :is(${parts})`)].map(words).filter((text) => text !== null);
-    return { topic: words(document.getElementById('title')), heading: words(document.getElementById('msg-title')), says: words(document.getElementById('msg')), offers: all('button, summary') };
+    const offers = [...document.querySelectorAll('#wait :is(.btn, summary)')].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim());
+    return { topic: words(document.getElementById('title')), heading: words(document.getElementById('msg-title')), says: words(document.getElementById('msg')), offers: offers.filter(Boolean) };
   });
 
 for (const place of ['chat', 'phone']) {
@@ -794,6 +794,7 @@ for (const place of ['chat', 'phone']) {
           await until(() => wait(frame), ({ heading, says }) => heading === expected.heading && says === expected.says, name);
           await looks(host, name);
           assert.deepEqual(await wait(frame), expected, name);
+          assert.equal(await frame.locator('#wait-ask').evaluate((e) => e.checkVisibility()), !expected.heading, `${name}: room for Ask beside a goal, and none beside a message`);
           assert.ok((expected.says.match(/[.!?](?=\s|$)/g) ?? []).length <= 2 && expected.offers.filter((text) => text !== 'Details').length <= 1, `${name}: two sentences and one thing to do, at most`);
           stands[name] = (await measure(frame)).card;
           await take(sheet, column, name, host);
@@ -803,6 +804,7 @@ for (const place of ['chat', 'phone']) {
         const names = () => frame.locator('#wait-plan > li').evaluateAll((all) => all.map((li) => li.querySelector('.n + span')?.textContent ?? ''));
         await state(0, 'Writing, with nothing yet', { topic: null, heading: null, says: 'Writing your lesson', offers: [] });
         assert.deepEqual(await names(), ['', '', '', '', '']);
+        assert.equal(await frame.getByRole('list', { name: 'The steps' }).count(), 0, 'no bars are read out');
         const blank = await measure(frame);
         const bars = await frame.evaluate((chats) => {
           const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -828,6 +830,7 @@ for (const place of ['chat', 'phone']) {
         await until(names, (list) => list[1] === blocks[1].title, 'the first steps by name');
         await state(0, 'Writing, with two steps', { topic, heading: null, says: 'Writing your lesson', offers: [] });
         assert.deepEqual([await frame.locator('#wait-goal').textContent(), await names()], [goal, [blocks[0].title, blocks[1].title, '', '', '']]);
+        assert.equal(await frame.getByRole('list', { name: 'The steps' }).count(), 1, 'the names are read out');
         const partly = await measure(frame);
         await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, image, blocks } } });
         await state(1, 'Written, before its photo', { topic, heading: null, says: 'Getting photos and sources', offers: [] });
@@ -930,7 +933,7 @@ function healed(text) {
 
 test('while Claude writes a lesson, its topic, its goal, the photo’s caption and each step’s name show as soon as they are written, whole, though the step is not; and more than five steps, and a photo there will not be, change the page as soon as that is known', { timeout: 120000 }, async () => {
   await inPlace('chat', 'light', async ({ frame, bridge }) => {
-    const { args } = results.quicksort;
+    const { args, result } = results.quicksort;
     const { topic, level, goal, blocks: given } = args.lesson;
     const shown = () =>
       frame.evaluate(() => {
@@ -977,6 +980,17 @@ test('while Claude writes a lesson, its topic, its goal, the photo’s caption a
     assert.deepEqual(await begun(2, { image: { search: 'ducklings', alt } }), { rows: 5, columns: 1, beside: true, words: 'under it' });
     assert.equal((await shown()).caption, null, 'no line for a caption');
     assert.deepEqual(await begun(2, {}), { rows: 5, columns: 1, beside: false, words: null });
+
+    // All of it, without a goal and with a step that has no name: the card says what the opening page will in their place.
+    const lesson = structuredClone(args.lesson);
+    delete lesson.goal;
+    delete lesson.blocks[0].title;
+    await bridge.sendToolInput({ arguments: { ...args, lesson } });
+    const { goal: said, names } = await until(shown, ({ names }) => names[1] === given[1].title, 'all of it');
+    await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson } });
+    await opened(frame);
+    assert.deepEqual([said, names], [await now(frame).locator('h2').textContent(), await now(frame).locator('.plan .t').allTextContents()]);
+    assert.ok(said && names.every(Boolean), JSON.stringify([said, names]));
   });
 });
 
