@@ -62,12 +62,19 @@ function drawn({ phone, least }) {
   // The card's text runs from left to right; its rows and its rules reach 12px past it.
   const edge = parseFloat(getComputedStyle(card).borderLeftWidth) + parseFloat(getComputedStyle(card).paddingLeft);
   const [left, right] = [box(card).left + edge, box(card).right - edge];
-  // The first line of the words in node, which are all it holds.
-  const firstLine = (node) => {
+  // The lines of the words in node, which are all it holds.
+  const lines = (node) => {
     const words = document.createRange();
     words.selectNodeContents(node);
-    return [...words.getClientRects()].find((r) => r.width > 1);
+    return [...words.getClientRects()].filter((r) => r.width > 1);
   };
+  const firstLine = (node) => lines(node)[0] ?? new DOMRect(); // no words, no place: nothing is level with it
+
+  // An eyebrow's icon stands beside its words, level with the first line, however many they take.
+  for (const sign of [...card.querySelectorAll('.eyebrow > .ic')].filter(shown)) {
+    is('the eyebrow’s icon, level with its first line', middle(box(sign)), middle(firstLine(sign.nextSibling)));
+    for (const [k, words] of lines(sign.nextSibling).entries()) is(`line ${k + 1} of the eyebrow, from its icon`, words.left - box(sign).right, 8);
+  }
 
   // The answers.
   const signs = {};

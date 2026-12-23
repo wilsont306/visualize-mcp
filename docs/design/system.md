@@ -248,6 +248,7 @@ disabled, current, done (✓), missed (✗), unsure (?).
 ### The eyebrow
 
 - One line above what it labels, `--ds-cap`/600 `--ds-text-2`, sentence case, 4px above its subject, optional 16px icon.
+  Words that need a second line (a review card's, on a phone) wrap beside the icon, which stays level with the first.
 - Used for: "Goal" (opening page), the kind of question where it changes what you do ("Predict", "Put in order", "Label
   the diagram"), "Review 1 of 2" (review card), "Ask", "Go over these", "Contents" (outline), the opening page's
   "5 steps · about 6 min · beginner".
