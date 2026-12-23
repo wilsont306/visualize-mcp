@@ -1285,6 +1285,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
         // Up at the page's top, where its ways back are. A press in the goal's card there is not a step to go back to.
         await wheelToTop(tab, frame);
         await tap(tab, frame.locator('#step-goal summary'), false);
+        await wheelToTop(tab, frame); // the list it opens came into view whole
         if (back === 'button') await tap(tab, frame.locator('#full-btn'), false);
         else {
           await tap(tab, frame.locator('#settings-btn'), false);
