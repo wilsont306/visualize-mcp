@@ -39,9 +39,9 @@ const plain = (s) => straighten(s, '').replace(/[‐‑–−]/g, '-').toLowerCa
 // Each quote has a half of the pattern to itself, so that a character fits in one way only. (In one for both, an apostrophe
 // fitted in two, and a text with n of them took 2^n tries.)
 const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(?:"(?! )([^"]+)(?<! )"?|'(?! )((?:[^']|'(?=\p{L}))+)(?<! )'?)$/u, '$1$2');
-// Nor a sentence's marks round it. Its own stay: ".5" is not "5", "!x" is not "x", "./a" is not "/a", "cd .." is not
-// "cd", and where there is no word, "n!" is not "n".
-const START = /^(?:[\s;:?]|[.,](?!\d|\.?\/))+/;
+// Nor a sentence's marks round it. Its own stay: ".5" is not "5", "!x" is not "x", "./a" is not "/a", ".*a" is not "*a",
+// "?a=1" is not "a=1", "cd .." is not "cd", and where there is no word, "n!" is not "n".
+const START = /^(?:[\s;:]|[.,](?!\d|\.?\/|[*+{]))+/;
 const END = /( \.+|\/\.\.)?[\s.,;:!?]*$/;
 const END_OF_SUM = /( ?[!?])?[\s.,;:!?]*$/;
 function bare(s) {
@@ -49,7 +49,7 @@ function bare(s) {
   return t === s ? s : bare(t);
 }
 // What is left of them round a typed answer, where the lesson's has none.
-const LEFT = /^['"]+|(?:[\s.,;:!?]|(?<! )['"])+$/g;
+const LEFT = /^['"?]+|(?:[\s.,;:!?]|(?<! )['"])+$/g;
 
 // The words in front that one of the two may leave out: "the far bulge" is "far bulge". But the "a" of "a and b" or "a 1" is
 // a letter, "a few" is not "few", and "a la" and "an der" are Spanish and German.
@@ -69,9 +69,18 @@ const asClock = (s) => s.replace(/(\d\d)(\d\d)$|(\d\d?)\.(\d\d)$|(\d\d?) ?(\d\d)
 // Then the two may differ in their spaces, but only where one changes nothing. Elsewhere it makes another answer: "ls-la" is
 // not "ls -la", nor "< p>" "<p>", "$ HOME" "$HOME", "div .note" "div.note", "a part" "apart".
 const anyOf = (...parts) => `(?:${parts.map((part) => part.source ?? part).join('|')})`;
-// These stay as the lesson wrote them, and are one \0 in the rules below: what is in quotes, as split(' ') is not split(''), and
-// a sum in CSS, which one space less breaks: "calc(100%-20px)".
-const WHOLE = /(?<![\p{L}\p{N}])(?:f(?=.[^'"]*\{))?(?:'[^']*'|"[^"]*"|`[^`]*`)|calc\([^)]*\)/gu;
+// These stay as the lesson wrote them, and are one \0 in the rules below.
+const WHOLE = new RegExp(
+  anyOf(
+    // What is in quotes, as split(' ') is not split(''). An f or r before them is part of it, but not in "f'(x) + r'(x)".
+    /(?<![\p{L}\p{N}])(?:f(?=.[^'"]*\{)|r(?!'[^']*'\())?(?:'[^']*'|"[^"]*"|`[^`]*`)/,
+    // A sum in CSS, which one space less breaks, "calc(100%-20px)", and a colour, "#00ff00".
+    /calc\([^)]*\)|#[\da-f]{3,8}/,
+    // A regular expression between slashes, "split(/, /)", and a web address that asks for something, "a.io/?q=cats&page=2".
+    /(?<=[(=] ?)\/[^/*][^/]*\/|[^\s'"`()]*\?[\p{L}_]+=(?!=)[^\s'"`(),;]*/,
+  ),
+  'gu',
+);
 // An operator with no space round it: "x=5", "n-1", "3:1", "x[i:j]". But between letters a - or / may be in a name or a path,
 // "<b>" is a tag, "a:hover" has a colon of its own, and "cat|dog" is a regular expression.
 const OPERATOR = anyOf(
@@ -80,29 +89,31 @@ const OPERATOR = anyOf(
   /<(?!\/?\p{L}[^<>&|]*>)|(?<!<\/?\p{L}[^<>&|]*)>/,
   /(?<=\p{N}|[[{(][^\]})]*):/,
 );
-// Between a number and a letter or its sign: "10 kg", "CO 2", "50 %", "20 °C". But "file1 file2" are two names, and "LIMIT5" is
-// no SQL.
+// Between a number and a letter or its sign: "10 kg", "CO 2", "50 %", "20 °C". But "file1 file2" are two names, and "LIMIT5" and
+// "1AND" are no SQL.
 const NUMBER_AND_UNIT = anyOf(
-  /(?<!\p{L}\p{N}*)(?<=\p{N}) (?=\p{L})|(?<=\p{N})(?=\p{L})|(?<=\p{N}) ?(?=[%°‰\p{Sc}])|(?<=°) ?|(?<=\p{L})(?=\p{N})/,
+  /(?<!\p{L}\p{N}*)(?<=\p{N}) (?=\p{L})(?!(?:and|or|offset|then|else|end|as|from)\b)|(?<=\p{N})(?=\p{L})|(?<=\p{N}) ?(?=[%°‰\p{Sc}])|(?<=°) ?|(?<=\p{L})(?=\p{N})/,
   /(?<=\p{L})(?<!(?<![\p{L}\p{N}])(?:select|limit|offset|top|between|and|or|then|else|return|case)) (?=\p{N})/,
 );
+// Not after the colon of a CSS declaration, "width: 12px". ("6:35 pm" has none, nor "std::max".)
+const NOT_IN_CSS = /(?<!\p{L} ?:(?!:).*)/.source;
 // Every place where a typed answer may have a space or not.
 const FREE = new RegExp(
   anyOf(
     // Round a sign with a space on both sides: "x = 5", "a -> b".
     / [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=[-+±!*&$@~√|.#\\]?[\p{L}\p{N}_([{\0])/,
     `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0])/.source}${OPERATOR}${/(?=[-+±!*&$@~√|\\]?[\p{L}\p{N}_([{\0])/.source}`,
-    // Beside a comma, and round the colon of "a: b".
-    / ?[,;] ?| ?: /,
+    // Beside a comma, and round the colon of "a: b" and the bar of "P(A|B)".
+    / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?![\p{L}+*?{]))/,
     // Inside brackets, and before them: "print (x)". But "[link] (address)" is no link, nor "a [href]" the CSS "a[href]".
-    /(?<=[({]) ?| ?(?=[)}])|(?<=\[)|(?=\])/,
-    /(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\{|\[(?!\p{L}{2})|(?<!: .*)\()/,
-    // CSS wants its numbers as they are: "width: 12px", "margin: 0 auto".
-    `(?<!: .*)${NUMBER_AND_UNIT}`,
-    // After the sign of a number, "$ 5" or "- 3", after one at the start, "=SUM(A1:A5)", "!x" or "+ C", and before one at the
-    // end, "n!" or "i++".
-    /(?<=[\p{Sc}√]) ?(?=\p{N})|(?<=(?:^|[([,;=<>*/+] ?)[-+±]) ?(?=[\p{N}.(])/,
-    /(?<=^[=!>]) ?(?=[\p{L}\p{N}(])|(?<=^[-+]) ?(?=\p{L}(?!\p{L}))| ?(?=[!?]$)|(?<=(?<!\\)[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$)/,
+    /(?<=[({]) ?| ?(?=[)}])|(?<=\[)|(?=\])|(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\{|\[(?!\p{L}{2}))/,
+    `${NOT_IN_CSS}${/(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\()/.source}`,
+    // CSS wants its numbers as they are, too: "12px", "0 auto".
+    `${NOT_IN_CSS}${NUMBER_AND_UNIT}`,
+    // After the sign of a number, "$ 5" or "- 3" (but "(+ 1 2)" is Lisp), after one at the start, "=SUM(A1:A5)", "!x" or "+ C",
+    // and before one at the end, "n!" or "i++".
+    /(?<=[\p{Sc}√]) ?(?=\p{N})|(?<=(?:^|[([,;=<>*/+] ?)[-+±]) ?(?=[\p{N}.(])(?<!\([-+] )/,
+    /(?<=^[=!>]) ?(?=[\p{L}\p{N}(])|(?<=^[-+]) ?(?=\p{L}(?!\p{L}))| ?(?=[!?]$)|(?<=[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$)/,
     // In a tag before its end, and just inside or between tags: "<br />", "<h1> Title </h1>".
     /(?<=<\/?\p{L}[^<>&|]*) ?(?=\/?>)|(?<=<\p{L}[^<>&|]*>)|(?=<\/\p{L})|(?<=>)(?=<)/,
     // In a comment: "//note", "/* note */", or HTML's. (The page takes no code with an HTML comment's start in it.)
@@ -114,15 +125,28 @@ const FREE = new RegExp(
 );
 // But in a shell's command a space ends a word, so it counts everywhere except round "|", "&&" or ">" and beside ";":
 // "export X = 5", "chmod u + x a.sh", "head -n 5a.txt" and "cd my app" are all wrong. A command is known by its first word,
-// by an option ("ls -l", "ls --color=auto"), by a test ([ "$a" = "$b" ]) or by "2>".
+// by an option ("ls -l", "ls --color=auto"), by a test ([ "$a" = "$b" ]), by "2>" or ">&", or by a list in braces that belongs
+// to a word: "{a,b}.txt", "src/{a,b}", "{1..5}".
 const SHELL = new RegExp(
   anyOf(
     /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt|sudo|docker|chmod|alias|kill|sleep|exit) |^export \S+=/,
-    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|\[ "?\$| [12]>/,
+    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|\[ "?\$| [12]>|>&/,
+    /[./]\{[^\s(]*,|\{(?:[\p{L}\p{N}]+\.\.|[^\s(]*,[^\s(]*\}[./\p{L}][^\s(]*(?!\S))/,
   ),
   'u',
 );
 const FREE_IN_SHELL = / [|&<>]{1,2} | ?; ?|(?<= [12]>>?) ?(?!&)/gu;
+// And in a regular expression every space counts: "[a-z ]+", "\d{2, 4}" and "(ab )+" find something else than "[a-z]+",
+// "\d{2,4}" and "(ab)+". It is known by "\d" or "\.", by "(?:", by a "^" at its start, by "[^a]" or a range, unless that is an
+// index ("x[n-k]"), and with no space in it by "cat|dog", "gr[ae]y", "(ab)+", "(ab){2}" or "a{2,}".
+const REGEX = new RegExp(
+  anyOf(
+    /\\(?:[dwsb](?!\p{L})|[.+*?^])|\(\?[:=!<]|^\^/,
+    /(?<![\p{L}\p{N}_)\]])\[(?:\^|[^\]\s=]*(?:\p{L}-\p{L}|\p{N}-\p{N})[^\]\s]*\])/,
+    /^(?!pr?\()\S*(?:\p{L}\|\p{L}|[^[]\]\p{L}|[)\]](?:[+*](?:[)$]|$)|\{\d+[,}])|[\p{L}\p{N}.]\{\d+,\d*\}|\{\d+,\})\S*$/,
+  ),
+  'u',
+);
 // "km / h" is "km/h" and "x - y" is "x-y", but "docs/ plan.md" is not "docs/plan.md".
 const JOINT = /(?<=\p{L})\/(?=\p{L})|(?<=(?<!\p{L})\p{L})-(?=\p{L}(?!\p{L}))/gu;
 // In an answer of plain words, a hyphen between two is a space: "left-join".
@@ -131,11 +155,14 @@ const HYPHEN = /(?<=\p{L}{2})[ -](?=\p{L})|(?<=\p{L})[ -](?=\p{L}{2})/gu;
 // Is the typed text the accepted answer, but for such spaces? The answer is made a pattern, where \n is a space or none.
 const escaped = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 function same(t, a) {
+  if (t === a) return true;
   // Most wrong answers differ in more than spaces and hyphens, and need no pattern.
   if (t.replace(/[ -]/g, '') !== a.replace(/[ -]/g, '')) return false;
   const whole = a.match(WHOLE) ?? [];
+  const rest = a.replace(WHOLE, '\0');
+  if (REGEX.test(rest)) return false;
   const shell = SHELL.test(a);
-  let pattern = escaped(a.replace(WHOLE, '\0').replace(shell ? FREE_IN_SHELL : FREE, (found) => `\n${found.trim()}\n`));
+  let pattern = escaped(rest.replace(shell ? FREE_IN_SHELL : FREE, (found) => `\n${found.trim()}\n`));
   if (!shell) pattern = pattern.replace(JOINT, '(?:$&| $& )');
   if (!shell && PLAIN.test(a)) pattern = pattern.replace(HYPHEN, '[ -]');
   pattern = pattern.replace(/\n+/g, ' ?').replace(/\0/g, () => escaped(whole.shift() ?? '\0'));
@@ -155,7 +182,7 @@ export function sameText(typed, accepted) {
     return said.trim() !== '' && signs(said) === signs(want);
   }
   let [t, a] = [typed, want].map((s) => bare(plain(s)));
-  if (!/^[.,!'"]|[.!?'"]$/.test(a)) t = t.replace(LEFT, '');
+  if (!/^[.,!?'"]|[.!?'"]$/.test(a)) t = t.replace(LEFT, '');
   const [at, due] = [clock(asClock(t)), clock(a)];
   if (at !== null && due !== null) return at === due;
   if (!hasNames(t, want)) return false;

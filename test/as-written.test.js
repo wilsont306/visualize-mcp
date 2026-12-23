@@ -99,6 +99,8 @@ test('a number stands by its letters with or without a space, but not where code
     ['brand 5', ['brand5'], ['brand 55']],
   ]);
   for (const word of ['select', 'top', 'between', 'and', 'or', 'then', 'else', 'case']) assertMarks([[`${word} 5`, [], [`${word}5`]]]);
+  for (const word of ['and', 'or', 'offset', 'then', 'else', 'end', 'as', 'from']) assertMarks([[`5 ${word} x`, [], [`5${word} x`]]]);
+  assertMarks([['5 orders', ['5orders'], []]]);
 });
 
 test('in plain words a hyphen is a space, and a word in front may be left out', () => {
@@ -133,6 +135,7 @@ test('the marks round an answer do not count, but its own do', () => {
   assertMarks([
     ['gold', ['Gold.', 'gold .', '"gold."', "''gold''", '‘gold’', '`gold`.', 'gold!'], ['g old', 'golden', '-gold']],
     ["'gold'", ['gold', '"gold"', '‘gold’'], ["'gold '", "' gold'"]],
+    ['"gold"', ['gold', "'gold'", '“gold”'], ['"gold "', '" gold"']],
     ['Hello, world!', ['hello, world', 'Hello,world!'], ['Hello world!']],
     ['Oui !', ['oui'], ['non !', '!']],
     ["don't", ['don’t', "'don't'"], ['dont', 'do not']],
@@ -155,6 +158,8 @@ test('the marks round an answer do not count, but its own do', () => {
     ['cd ../..', [], ['cd ../', 'cd ..']],
     ['./run.sh', ['./run.sh.'], ['/run.sh', '../run.sh', './ run.sh']],
     [':wq', ['wq'], [':w']],
+    ['?page=2', [], ['page=2', '?page = 2']],
+    ['page=2', ['?page=2', 'page = 2'], []],
     ['J. K. Rowling', ['J.K. Rowling', 'J.K.Rowling'], ['K. J. Rowling']],
     ['J.K. Rowling', ['J. K. Rowling'], ['K.J. Rowling']],
     ['git add .', [], ['git add', 'git add.']],
@@ -208,6 +213,7 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ["', '.join(a) + ', '.join(b)", ["', '.join(a)+', '.join(b)"], ["', '.join(a) + ','.join(b)"]],
     ['f"{name} is {age}"', [], ['f"{name} is{age}"', '"{name} is {age}"', 'f "{name} is {age}"']],
     ["f'(x) + g'(x)", ["f'(x)+g'(x)"], ["f(x) + g'(x)"]], // no f-string, a derivative
+    ["r'(t) + s'(t)", ["r'(t)+s'(t)"], ["r(t) + s'(t)"]],
     ["['kiwi', 'lime']", ["['kiwi','lime']", "[ 'kiwi', 'lime' ]", '[‘kiwi’, ‘lime’]'], ["['kiwi' 'lime']", '[kiwi, lime]']],
     ['{"a": 1}', ['{"a":1}', '{ "a" : 1 }'], ['{"a", 1}', '{a: 1}']],
     ['x[i:j]', ['x[i : j]', 'x [i:j]', 'x[ i:j ]'], ['x[ij]', 'x[j:i]']],
@@ -217,6 +223,7 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ["WHERE name = 'Ana'", ["where name='Ana'"], ['WHERE name = Ana', "WHERE name = 'An a'", "WHEREname = 'Ana'"]],
     ['SELECT * FROM t', ['select*from t'], ['SELECT * FROMt', 'SELECT FROM t']],
     ['x IN (1, 2)', ['x in(1,2)'], ['x IN (12)', 'xIN (1, 2)']],
+    ['BETWEEN 1 AND 10', ['between 1 and 10'], ['BETWEEN 1AND 10', 'BETWEEN1 AND 10']],
     // JavaScript, C and a spreadsheet.
     ['`${a} + ${b}`', [], ['`${a}+${b}`']],
     ['if (a) { b(); }', ['if(a){ b(); }'], ['if a { b(); }']],
@@ -226,6 +233,11 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['int *p;', ['int* p;', 'int * p'], ['int p;', 'int **p;']],
     ['#include <stdio.h>', ['#include<stdio.h>'], ['#include < stdio.h>', '#include stdio.h']],
     ['=SUM(A1:A5)', ['= SUM( A1 : A5 )'], ['SUM(A1:A5)', '=SUM(A1;A5)']],
+    ['std::max(a, b)', ['std::max (a,b)'], ['std: :max(a, b)']],
+    ['x?y==2:z', ['x?y == 2:z'], ['x?y=2:z']],
+    // Lisp.
+    ['(+ 1 2)', [], ['(+1 2)', '(+ 12)']],
+    ['(- 5 3)', [], ['(-5 3)', '(5 - 3)']],
     // HTML.
     ['<p>', ['<p >'], ['< p>', 'p', '</p>']],
     ['</p>', ['</p >'], ['< /p>', '< / p >']],
@@ -241,7 +253,11 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['a[href]', [], ['a [href]']],
     ['font-size: 12px', ['font-size:12px', 'font-size : 12px'], ['font-size: 12 px', 'font size: 12px', 'font - size: 12px']],
     ['margin: 0 auto;', ['margin:0 auto'], ['margin: 0auto;', 'margin: 0, auto;']],
+    ['font-size:12px', ['font-size:12px;'], ['font-size:12 px', 'font - size:12px']],
+    ['width : 12px', ['width: 12px'], ['width : 12 px']],
     ['color: rgb(255, 0, 0)', ['color:rgb(255,0,0)'], ['color: rgb (255, 0, 0)']],
+    ['a:not(.on)', ['a:not( .on )'], ['a:not (.on)', 'a: not(.on)']],
+    ['#00FF00', ['#00ff00'], ['#00 FF 00', '# 00FF00']],
     ['width: calc(100% - 20px)', ['width:calc(100% - 20px)'], ['width: calc(100%-20px)', 'width: calc(100% -20px)']],
     // Markdown.
     ['# Title', [], ['#Title', 'Title']],
@@ -294,11 +310,60 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
     ['cat x 2> y.txt', ['cat x 2>y.txt'], ['cat x 2 > y.txt', 'cat x2> y.txt']],
     ['cat x 2>y.txt', ['cat x 2> y.txt'], ['cat x 2 >y.txt']],
     ['cat x 2>&1', [], ['cat x 2> &1', 'cat x 2 >&1']],
+    ['2>&1', [], ['2> &1', '2 >&1']],
+    ['touch {a,b}.txt', [], ['touch {a, b}.txt', 'touch { a,b }.txt']],
+    ['touch file{1,2,3}.txt', [], ['touch file{1, 2, 3}.txt', 'touch file {1,2,3}.txt']],
+    ['src/{css,js}', [], ['src/{css, js}', 'src/ {css,js}']],
+    ['echo {1..5}', [], ['echo { 1..5 }', 'echo {1 .. 5}']],
+    ['{1,2}.union(s)', ['{1, 2}.union(s)'], ['{12}.union(s)']], // Python
     ['echo x 1>&2', [], ['echo x 1 > &2']],
     ['[ -f a.txt ]', [], ['[-f a.txt ]', '[ -f a.txt]']],
     ['if [ ! -f x ]; then', ['if [ ! -f x ];then'], ['if[ ! -f x ]; then', 'if [ !-f x ]; then', 'if [ ! -f x]; then']],
     ['[ "$a" = "$b" ]', [], ['[ "$a"="$b" ]', '["$a" = "$b"]']],
     ['[[ $a == b ]]', [], ['[[ $a==b ]]']],
+  ]);
+});
+
+test('in a regular expression every space counts, and so in a web address that asks for something', () => {
+  assertMarks([
+    ['[a-z]+', ['"[a-z]+"'], ['[a-z ]+', '[a - z]+', '[a-z] +']],
+    ['[a-z]', [], ['[a-z ]', '[a - z]']],
+    ['[0-9]', [], ['[0-9 ]', '[0 - 9]']],
+    ['[^ab]', [], ['[^ab ]', '[ ^ab]', '[ab]']],
+    ['\\d{2,4}', [], ['\\d{2, 4}', '\\d {2,4}', '\\d{24}']],
+    ['\\d{3}-\\d{4}', [], ['\\d{3} - \\d{4}', '\\d{3} \\d{4}']],
+    ['\\.(jpg)$', [], ['\\.( jpg )$']],
+    ['^(ab)', [], ['^( ab )']],
+    ['(?:ab)', [], ['(?:ab )']],
+    ['(cat|dog)', [], ['( cat|dog )', '(cat | dog)']],
+    ['gr[ae]y', [], ['gr[ae ]y']],
+    ['(ab)+', [], ['(ab )+']],
+    ['((ab)*)', [], ['((ab )*)']],
+    ['[ab]+$', [], ['[ab ]+$']],
+    ['(ha){3}', [], ['(ha ){3}']],
+    ['[ab]{2,}', [], ['[ab]{2, }']],
+    ['a{2,3}', [], ['a{2, 3}', 'a {2,3}']],
+    ['{2,}', [], ['{2, }']],
+    ['.{8,20}', [], ['.{8, 20}', '{8,20}']],
+    ['.*\\.txt', [], ['*\\.txt', '. *\\.txt']],
+    ['.+a', [], ['+a']],
+    // Beside it, a space is as free as ever.
+    ["re.split(r', ', s)", ["re.split(r', ',s)"], ["re.split(r',', s)"]],
+    ["re.split(r',', s)", ["re.split(r',',s)"], ["re.split(r', ', s)"]],
+    ["s.replace(/\\d+/g, '')", ["s.replace(/\\d+/g,'')"], ["s.replace(/\\d +/g, '')", "s.replace(/\\d+/g, ' ')"]],
+    ['s.split(/, /)', ['s.split( /, / )'], ['s.split(/,/)']],
+    ['p = /a,b/', ['p=/a,b/'], ['p = /a, b/']],
+    // And these are none.
+    ['x[n-k]', ['x[n - k]'], ['x[nk]']],
+    ['(a+b)*2', ['(a + b) * 2'], ['(a b)*2']],
+    ['[]int{1,2,3}', ['[]int{1, 2, 3}'], ['[]int{123}']],
+    ['Point p{2,3};', ['Point p{2, 3};'], ['Point p{23};']],
+    ['\\dot{x} = [2]y', ['\\dot{x}=[2]y'], []],
+    ['P(A|B)', ['P(A | B)', 'P( A|B )'], ['P(AB)', 'P(A||B)', 'P(B|A)']],
+    ['Pr(A|B)', ['Pr(A | B)'], ['Pr(AB)']],
+    ['p(a|e)t', [], ['p(a | e)t']],
+    ['(cat|dog) food', [], ['(cat | dog) food']],
+    ['/search?q=cats&page=2', [], ['/search?q = cats&page=2', '/search?q=cats & page=2']],
   ]);
 });
 
@@ -329,6 +394,10 @@ test('no text is slow to compare, typed or accepted', () => {
     ['<a ', 'b="c" ', '> x'],
     ['1', ', 1:', 'x'],
     ['', 'a-b/', '- x'],
+    ['', '{1,', '}a'],
+    ['[', 'a-b', '! x'],
+    ['p(a', '|b', ' x'],
+    ['', '?a=', ' x'],
   ];
   // The processor's own time, so that a busy machine does not count.
   const spent = () => process.cpuUsage().user / 1000;
