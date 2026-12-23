@@ -281,7 +281,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
         show.addEventListener('click', () => showAt(f.proTime, f.yourTime));
         return el('li', {}, f.text, ' ', show);
       })),
-      result.feedback.length ? null : el('p', {}, 'No moment is more than 15° off. Work on timing, or try a harder clip.'),
+      ...(result.feedback.length ? [] : [el('p', {}, 'No moment is more than 15° off. Work on timing, or try a harder clip.')]),
       el('div', { className: 'actions' }, send),
       note,
     );
