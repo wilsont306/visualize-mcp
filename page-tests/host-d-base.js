@@ -857,8 +857,9 @@ const LENGTHS = {
     '.nb.hugged[data-outline] .ol-cell', '.nb[data-outline] .ol-box', '.nb.hugged[data-outline] .ol-box', '.nb[data-outline="over"] .ol-cell, .nb.hugged[data-outline="side"] .ol-cell', '.settings legend',
   ],
   'd-pages: how tall the opening card’s photo may be': ['#cell-goal .photo img'],
-  'd-work: the drawings, the run, the cycle, the flashcards, the 3D model, the clips and the photos': [
-    '.doodle', '.doodle text', '.steps-rig .rig-stage', '.stage-card', '.card-face', '.card-face .doodle', '.bars', '.rig-stage', '.body > .rig-stage', ':root[data-display="inline"] .body > .rig-stage', '.secs', '.photo img', '.step-extra .photo img',
+  'd-work: the indents of the pseudocode, in its own characters': ['.pseudo code'],
+  'd-work: the drawings, the cycle, the flashcards, the 3D model, the clips and the photos': [
+    '.doodle', '.doodle text', '.steps-rig .rig-stage', '.stage-card', '.card-face', '.card-face .doodle', '.rig-stage', '.body > .rig-stage', ':root[data-display="inline"] .body > .rig-stage', '.secs', '.photo img', '.step-extra .photo img',
   ],
 };
 
@@ -867,7 +868,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   const rules = rulesOf(css);
   assert.match(css.trim(), /^@layer tokens, parts, over;/);
   assert.deepEqual([...new Set(rules.map((rule) => rule.within[0]))], ['@layer tokens', '@layer parts', '@layer over']);
-  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
+  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 1050px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
 
   // The styles set what section 6 lets them.
   const MAY_SET = ['--ds-behind', '--ds-card', '--ds-control', '--ds-edge', '--ds-ground', '--ds-line', '--ds-strong'];

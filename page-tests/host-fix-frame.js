@@ -15,7 +15,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, opened, at, back, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, onward, back, SHOTS } from './harness.js';
 
 useHost();
 
@@ -393,7 +393,7 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
       await teach(h, 'quicksort');
       // Slowed down, so that the page looks for the heading while the card still fades in.
       await h.frame.evaluate(() => document.documentElement.style.setProperty('--ds-dur-2', '1s'));
-      while ((await at(h.frame)) !== 'step-check') await tap(h, ['main']);
+      while ((await at(h.frame)) !== 'step-check') await tap(h, [(await at(h.frame)) === 'step-run' ? 'onward' : 'main']);
       await still();
       // Scrolled so that this card's heading is just past the top of the screen: the next one's comes to the same place.
       const { top } = await onScreen(h, '.step[data-state="now"] .cell-h');
@@ -811,7 +811,7 @@ const fieldNow = (frame, field) =>
 
 // Two fields to be typing in. text: plain words in the card, which a tap leaves the field for.
 const TYPING = [
-  { name: 'quicksort', to: 'step-run', field: '.algo-practice input', text: '.algo-practice .q', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .acts button', { hasText: 'Try one yourself' }).click() },
+  { name: 'quicksort', to: 'step-run', field: '.algo-practice input', text: '.algo-practice .q', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .algo-folds button', { hasText: 'Try one yourself' }).click() },
   { name: 'balisong-y2k', to: 'step-how', field: '.try-it input', text: '.try-it p', typed: '7', open: async (frame) => {
     for (let i = 0; i < 3; i++) await frame.locator('.step[data-state="now"] .acts [data-primary]').click();
     await frame.locator('.step[data-state="now"] .acts [data-primary]', { hasText: 'Try it' }).click();
@@ -1593,7 +1593,7 @@ test('a request the host turns down after the student has gone on to the next st
     await until(() => h.frame.locator('#room').isVisible(), Boolean, 'the line on the run');
     await h.frame.locator('#room-btn').click();
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
-    await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    await onward(h.frame);
     assert.equal(await at(h.frame), 'step-check');
     await settled(h);
     const top = await h.frame.evaluate(() => scrollY);

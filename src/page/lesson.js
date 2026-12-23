@@ -57,6 +57,8 @@ const ICONS = {
   down: '<path d="M8 3v10M4 9l4 4 4-4"/>',
   left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
   onward: '<path d="M6 3.5L10.5 8 6 12.5"/>',
+  play: '<path d="M5 3.25v9.5L12.75 8z"/>',
+  pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
   expand: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
   shrink: '<path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>',
   settings: '<path d="M2.5 5h5.25M12.75 5h.75M2.5 11h.75M8.25 11h5.25"/><circle cx="10.25" cy="5" r="1.75"/><circle cx="5.75" cy="11" r="1.75"/>',
@@ -87,6 +89,24 @@ function tool(name, sign) {
   const b = el('button', { type: 'button', className: 'btn-tool' }, icon(sign));
   nameTip(b, name);
   return b;
+}
+// A button that plays a figure, and pauses it while it does (playing): its sign and its word say what a press will do. It
+// is as wide as the longer of the two (CSS: .play), so nothing beside it moves as they change.
+function player(words, cls = '') {
+  const b = btn('', `play ${cls}`.trim());
+  b.dataset.widest = words.length > 5 ? words : 'Pause';
+  b.playing = (on) => b.replaceChildren(icon(on ? 'pause' : 'play'), on ? 'Pause' : words);
+  b.playing(false);
+  return b;
+}
+// A choice among a few, all of them in view: what it is for, then a segment for each, [its value, its words]. The value
+// of the whole is that of the one picked.
+let choices = 0;
+function choice(what, options, picked) {
+  const name = `choice-${++choices}`;
+  const segments = options.map(([value, words]) => el('label', { className: 'seg' }, el('input', { type: 'radio', name, value, checked: value === picked }), words));
+  const node = el('span', { className: 'choice', role: 'radiogroup', ariaLabel: what }, el('span', {}, what), el('span', { className: 'seg-group' }, ...segments));
+  return Object.defineProperty(node, 'value', { get: () => node.querySelector(':checked').value });
 }
 // An eyebrow: one line over what it names.
 const eyebrow = (...children) => el('p', { className: 'eyebrow' }, ...children);

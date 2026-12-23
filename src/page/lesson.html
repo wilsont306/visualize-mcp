@@ -46,6 +46,7 @@
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
   --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
+  --ds-bars: 160px; /* a run's bars, taller in the widest frames */
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -119,7 +120,7 @@
  * (Claude's side panel can be about 320px wide) give a little more of it to the step. */
 @media not all and (min-width: 360px) { :root { --ds-page: var(--ds-s3); } }
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
-@media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); } }
+@media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-bars: 220px; } }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }
 }
 
@@ -209,6 +210,10 @@ button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { backgr
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
 button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--ds-text-2); cursor: default; }
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
+/* A button that plays and pauses is as wide as the longer of its two words, which its ::after holds, unseen. */
+.play { display: inline-grid; grid-template-columns: auto auto; align-content: center; gap: 0 var(--ds-s2); }
+.play .ic { justify-self: end; }
+.play::after { content: attr(data-widest); grid-column: 1 / -1; height: 0; padding-left: calc(var(--ds-icon) + var(--ds-s2)); visibility: hidden; }
 /* ↵, on the button that Enter presses: a touch screen has no such key, and a button that is off or busy waits. */
 .kbd { display: inline-flex; }
 :root[data-touch="on"] .kbd, .btn:is([aria-disabled="true"], [aria-busy="true"]) .kbd { display: none; }
@@ -248,7 +253,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 @media (hover: hover) { summary:hover { color: var(--ds-text); } }
 /* A row of small controls. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin-top: var(--ds-s3); }
-.actions .inline { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+/* In it: a choice, what it is for before its segments or buttons; and a box to tick, whose words are part of the target. */
+.choice, .tick { display: inline-flex; align-items: center; gap: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.choice { flex-wrap: wrap; max-width: 100%; }
+.tick { min-height: var(--ds-tap); cursor: pointer; }
+.tick input { flex: none; width: var(--ds-icon); height: var(--ds-icon); margin: 0; cursor: inherit; }
 .actions select { min-height: var(--ds-tap); padding-block: var(--ds-s1); }
 
 /* ---- One column ------------------------------------------------------------------------------------------------- */
@@ -780,38 +789,56 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .bars .ptrs { position: absolute; top: calc(100% + var(--ds-s1) + var(--ds-cap-row)); left: 0; right: 0; display: flex; justify-content: center; gap: var(--ds-s1); }
 .ptr { display: inline-flex; flex-direction: column; align-items: center; color: var(--ds-help); font: var(--ds-strong) var(--ds-code) var(--font-mono); }
 .ptr::before { content: ""; width: var(--ds-s3); height: var(--ds-s2); background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-/* What a bar's colour says, on the card's own ground and in the key. */
+/* What a bar's colour says, on the card's own ground and in the key. A bar that is not in the part being worked on is
+ * hollow, its number still easy to read; one in its final place keeps its colour to the end. */
 .bars .bar, .algo-key .sw { background: color-mix(in oklch, var(--graphite) 30%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).compare { background: color-mix(in oklch, var(--kinetic) 55%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).move { background: color-mix(in oklch, var(--force) 50%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).pivot { background: color-mix(in oklch, var(--potential) 45%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).done { background: color-mix(in oklch, var(--velocity) 45%, var(--ds-surface)); }
-:is(.bars .bar, .algo-key .sw).out { opacity: 0.35; }
+:is(.bars .bar, .algo-key .sw).out { background: none; border-color: var(--ds-edge); }
+.bars .bar.out .v { color: var(--ds-text-2); }
+/* The caption clears the index row under the bars, and the pointers' row where the run has one. Its box is as tall as
+ * the longest line of the run (algoview.js puts them all in it, unseen), so nothing under it moves from move to move. */
+.algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
+.has-ptr .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row)); }
+.algo-caption, .rig-caption { display: grid; }
+:is(.algo-caption, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
+.sizer { visibility: hidden; }
+/* What is said of i, each count and each clause of the pseudocode stay on one line where they fit. */
+:is(.algo-caption p, .algo-controls .count, .pseudo code) > span { display: inline-block; text-indent: 0; }
+/* The round's question, between the caption it follows from and the key. */
+.algo-ask { margin-top: var(--ds-s3); }
 .algo-key, .rig-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-s4); }
-.algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
-.algo.has-ptr .algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row) + var(--ds-s2)); }
+.algo-key { margin-top: var(--ds-s3); }
 :is(.algo-key, .rig-key) li { display: inline-flex; align-items: center; gap: var(--ds-s2); }
 .sw { flex: none; width: var(--ds-s3); height: var(--ds-s3); border: var(--ds-line) solid var(--ds-text-2); border-radius: var(--ds-r-sm); }
 .algo-key .ptr { flex-direction: row; gap: var(--ds-s1); font-size: inherit; line-height: inherit; }
-/* Two lines kept for the note (three on a phone), so the controls under it stay put as the notes change length. */
-.algo-note { margin-top: var(--ds-s3); min-height: calc(2 * var(--ds-body-row)); }
-@media not all and (min-width: 600px) { .algo-note { min-height: calc(3 * var(--ds-body-row)); } }
-.algo-ask { margin-top: var(--ds-s2); }
-/* The comparisons each order of the same numbers took, side by side under the run's buttons. */
+/* How far the run is, and one move back. Under it, the comparisons each order of the same numbers took, side by side. */
+.algo-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-s3); margin-top: var(--ds-s2); }
 .algo-runs { margin-top: var(--ds-s2); }
 .algo-runs b { color: var(--ds-text); }
 .algo-code h3 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.pseudo { margin-top: var(--ds-s1); font: var(--ds-code) var(--font-mono); color: var(--ds-text-2); }
-/* The line in play: the rule down its side and strong type, so it shows without its colour. */
-.pseudo li { padding-left: var(--ds-s2); border-left: var(--ds-rule) solid transparent; }
-.pseudo li.on { border-left-color: var(--ds-text); color: var(--ds-text); font-weight: var(--ds-strong); }
-.pseudo code { padding: 0; background: none; white-space: pre-wrap; }
-.algo-folds { display: flex; flex-wrap: wrap; gap: 0 var(--ds-s5); }
+.algo-lines { margin-block: calc((var(--ds-cap-row) - var(--ds-tap)) / 2); }
+.pseudo { list-style: none; margin-left: calc(-1 * var(--ds-s3)); padding: 0; counter-reset: line; font: var(--ds-code) var(--font-mono); color: var(--ds-text-2); }
+.pseudo li { counter-increment: line; display: flex; padding-left: calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent; }
+.pseudo li::before { content: counter(line); flex: none; min-width: var(--ds-num); color: var(--ds-text-2); }
+.pseudo li.on { border-left-color: var(--ds-text); color: var(--ds-text); }
+.pseudo code { flex: 1; min-width: 0; padding: 0; background: none; line-height: inherit; white-space: pre-wrap; padding-left: calc((var(--in) + 2) * 1ch); text-indent: calc((var(--in) + 2) * -1ch); }
+.pseudo li.on code { font-weight: var(--ds-strong); }
+/* Under 1050px, folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
+@media (min-width: 1050px) { .algo-lines { display: none; } }
+@media not all and (min-width: 1050px) {
+  .algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
+  .algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
+  .algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
+}
+/* What the run needs less often, folded, and the way to the practice and back. */
+.algo-folds { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s5); }
 .algo-folds details { min-width: 0; }
 .algo-folds details[open] { flex-basis: 100%; }
-.algo-folds .actions { margin-top: var(--ds-s1); }
-.same-numbers, .same-numbers .pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
-.same-numbers .pair { flex-wrap: nowrap; }
+.algo-folds > .btn { margin-left: auto; }
+.algo-folds .actions { gap: var(--ds-s2) var(--ds-s4); margin-top: var(--ds-s1); }
 .algo-folds ul { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .algo-practice { padding-top: var(--ds-s4); border-top: var(--ds-line) solid var(--ds-hair); }
 .algo-practice > * + * { margin-top: var(--ds-s3); }
@@ -821,6 +848,10 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 /* ---- The 3D model ---------------------------------------------------------------------------------------------------- */
 /* In its own card the caption and Play come above the drawing, so the first screen shows what to look at and what to
  * press; in the chat the drawing is kept short for that. Under it, a key to the parts' colours (a step that lights some
+/* The pseudocode: a number a line, and the words hung from the line's own indent (--in). The line in play has the rule
+ * in the margin and strong type, so it shows without its colour. The fold for all of it stands beside its heading, and
+ * its tap reaches past the heading's row. */
+.algo-code-h { display: flex; align-items: center; gap: var(--ds-s4); margin-bottom: var(--ds-s1); }
  * parts dims the rest there too), the scrubber, and a pose back or on with the time. */
 .rig-stage { position: relative; height: 360px; border: var(--ds-line) solid var(--ds-hair); border-radius: var(--ds-r-md); overflow: hidden; background: var(--stage); }
 /* In a narrow card the stage keeps a picture's shape, wider than it is tall: in a tall narrow one the move swings
@@ -829,13 +860,12 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 :root[data-display="inline"] .body > .rig-stage { height: 220px; aspect-ratio: auto; }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.rig-caption { display: grid; }
-.rig-caption > * { grid-area: 1 / 1; margin: 0; }
-.rig-caption .sizer { visibility: hidden; }
 .steps-rig .rig-key { margin-top: var(--ds-s2); }
 .rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-key .dim .sw { opacity: .45; }
 .rig-scrub input { width: 100%; }
+/* While the run has the foot the practice waits, and what its last check said waits with it. */
+.cell:has(> .body > .algo-practice[hidden]) > .band { display: none; }
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
 /* ---- Footage ----------------------------------------------------------------------------------------------------------- */

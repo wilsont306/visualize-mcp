@@ -532,7 +532,7 @@ test('while the run plays the outline stays put: a press on a row or on its butt
     await hold(frame.locator('#map-list .map-row').nth(1));
     assert.equal(await at(frame), 'step-idea', 'the row held through a move opens its step');
     // Left, the run stops where it was.
-    assert.equal(await frame.locator('#step-run .algo-controls button').nth(2).textContent(), 'Play', 'the run stopped when its step was left');
+    assert.equal(await frame.locator('#step-run .acts .sec button').textContent(), 'Play', 'the run stopped when its step was left');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

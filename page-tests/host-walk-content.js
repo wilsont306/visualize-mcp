@@ -67,7 +67,7 @@ async function atRun(options) {
   await press(host.frame); // past the idea, to the run
   assert.equal(await at(host.frame), 'step-run');
   await more(host.frame).locator('summary').click();
-  await more(host.frame).getByLabel('Speed').selectOption({ label: 'Fast' });
+  await more(host.frame).getByRole('radio', { name: 'Fast' }).click();
   return host;
 }
 
@@ -81,7 +81,7 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
   const { tab, frame, seen } = await atRun();
   try {
     // The two buttons sit in More controls, under a label that says they keep the numbers.
-    const group = more(frame).getByRole('group', { name: 'Same numbers:' });
+    const group = more(frame).getByRole('group', { name: 'Same numbers' });
     assert.deepEqual(await group.getByRole('button').allTextContents(), ['In order', 'Reversed']);
 
     // The first order, watched to the end: 17 comparisons. Nothing to compare it with yet, so no comparisons line.
@@ -144,15 +144,13 @@ test('in a frame the chat caps, In order brings the run into view, and its end k
     await more(frame).getByRole('button', { name: 'In order' }).evaluate((b) => b.click());
     assert.ok((await inSight(card(frame).locator('.algo-controls'))) && (await inSight(runs(frame))), 'the run is in view');
     assert.equal(await frame.evaluate(() => scrollY), before, 'no scroll');
-    // More controls at the top of the frame's view: the run's buttons are out of sight above it.
+    // More controls as near the top of the frame's view as the page goes: the bars are out of sight above it.
     await more(frame).evaluate((e) => e.scrollIntoView({ block: 'start' }));
-    assert.equal(await inSight(card(frame).locator('.algo-controls')), false, 'the run is out of view from More controls');
+    assert.ok(await card(frame).locator('.bars').evaluate((e) => e.getBoundingClientRect().bottom < 0), 'the bars are out of view from More controls');
     await more(frame).getByRole('button', { name: 'In order' }).click();
-    for (const [sel, what] of [['.algo-note', 'the note'], ['.algo-controls', 'Back, Next move and Play'], ['.algo-runs', 'the comparisons line']]) {
+    for (const [sel, what] of [['.bars', 'the bars'], ['.algo-note', 'the note'], ['.algo-controls', 'the count and Back'], ['.algo-runs', 'the comparisons line']]) {
       await until(() => inSight(card(frame).locator(sel)), Boolean, `${what} in view`);
     }
-    const bars = await card(frame).locator('.bars').evaluate((e) => e.getBoundingClientRect().toJSON());
-    assert.ok(bars.bottom > 120, `the bars in view: ${JSON.stringify(bars)}`);
     // Step to the end with Next move from the keyboard, which keeps the focus until the run ends: the comparisons stay
     // in view, and the keyboard goes on to them.
     assert.equal(await focusedText(frame), 'Next move');

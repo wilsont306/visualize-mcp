@@ -493,7 +493,7 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
     await walkTo(frame, 'run');
     const run = await parts(frame, { bars: '.bars', code: '.pseudo' });
     assert.equal(run.card[0], 696);
-    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 368, 220]);
+    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 383, 220]);
     assert.ok(run.code[0] >= run.bars[0] + run.bars[2] && run.code[1] < run.bars[1] + run.bars[3], `the pseudocode beside the bars: ${JSON.stringify(run)}`);
     assert.ok(await frame.locator('#room').isHidden());
     assert.deepEqual(errors(quick.seen), []);
