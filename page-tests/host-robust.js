@@ -166,7 +166,7 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
 // Larger is 1.25 times each.
 const READ = {
   option: ['#step-check .opt', 17],
-  'how sure': ['#step-check .btn-sure', 17],
+  'how sure': ['#step-check .sure .seg', 14],
   code: ['#step-predict-list .code-edit', 15],
   'code in another language': ['#step-predict-list .code-alt', 15],
   'line number': ['#step-predict-list .ln', 15],
@@ -200,6 +200,7 @@ test('the Larger text setting scales the options, how sure, code with its line n
     await primary(frame).click();
     await frame.locator('#settings-btn').click();
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('#step-check .opt').first().click(); // How sure shows with an answer
     const normal = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.equal(normal[name], px, `${name} at Normal`);
     assert.deepEqual(normal.rows, [24, 24], 'a line number row is a code line high');
@@ -208,10 +209,10 @@ test('the Larger text setting scales the options, how sure, code with its line n
     for (const [name, [, px]] of Object.entries(READ)) assert.ok(Math.abs(larger[name] - px * 1.25) < 0.05, `${name} at Larger: ${larger[name]}px, not ${px * 1.25}px`);
     assert.ok(Math.abs(larger.rows[0] - 24 * 1.25) < 0.05 && Math.abs(larger.rows[1] - 24 * 1.25) < 0.05, `rows ${larger.rows}`);
     console.log(`Text sizes, Normal → Larger (px): ${Object.keys(normal).map((k) => `${k} ${normal[k]} → ${larger[k]}`).join('; ')}`);
-    // On a phone the three how-sure buttons still hold their words.
+    // On a phone the three how-sure segments still hold their words.
     await phone(tab);
-    const spill = await frame.evaluate(() => [...document.querySelectorAll('#step-check .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
-    assert.deepEqual(spill, [0, 0, 0], 'no label spills out of its button');
+    const spill = await frame.evaluate(() => [...document.querySelectorAll('#step-check .sure .seg')].map((s) => s.scrollWidth - s.clientWidth));
+    assert.deepEqual(spill, [0, 0, 0], 'no label spills out of its segment');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

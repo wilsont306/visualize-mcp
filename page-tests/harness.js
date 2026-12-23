@@ -185,6 +185,14 @@ export const now = (frame) => frame.locator('.step[data-state="now"]');
 export const primary = (frame) => now(frame).locator('[data-primary]');
 export const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
 export const press = (frame) => primary(frame).click();
+// Checks the answer on a card, the open one if none is named, saying how sure: 'Not sure', 'Think so', which is picked
+// already, or 'Sure'.
+export async function checkAs(frame, sure, card = now(frame)) {
+  const choice = card.locator('.sure').getByRole('radio', { name: sure, exact: true });
+  if (sure === 'Think so') assert.ok(await choice.isChecked(), 'Think so is picked already');
+  else await choice.check();
+  await card.locator('[data-primary]').click();
+}
 export const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
 // The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.
 export async function shoot(tab, frame, name) {
@@ -517,7 +525,7 @@ const WALKS = {
     await look('a question');
     await card.locator('.opt').nth(wrong).click();
     await look('answer options and How sure');
-    await card.getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await look('a wrong answer');
     await card.getByRole('button', { name: 'Need a hint?' }).click();
     await look('a hint');
@@ -579,20 +587,21 @@ const WALKS = {
     await look('the 3D model');
     await goTo(frame, 'check');
     await card.locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
-    await card.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     await look('a lucky guess, to explain');
     await card.locator('.explain').fill('The fingertips sit where the handles close.');
     await press(frame); // Explain
     await look('a reason given');
     await press(frame); // Next question
     await look('a put-in-order question');
-    await press(frame); // Think so: the order it came in is not the right one
+    await card.locator('.order-list .moves > :enabled').first().click(); // not the right order yet
+    await press(frame); // Check
     await look('a put-in-order question, checked');
     await card.getByRole('button', { name: 'Show answer' }).click();
     await press(frame); // Next question
     await look('a label question');
     for (const pick of await card.locator('.label-picks select').all()) await pick.selectOption({ index: 1 });
-    await press(frame); // Think so
+    await press(frame); // Check
     await look('a label question, checked');
   },
 };

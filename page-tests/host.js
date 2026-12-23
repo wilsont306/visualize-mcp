@@ -4,7 +4,7 @@
 // chat look and the screens for lessons that can't be shown. Other page-tests/host-*.js files cover one feature each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, went, said, HOST, FRAME, PIXEL, toQuestions, onward, back, hostColours } from './harness.js';
+import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, went, said, HOST, FRAME, PIXEL, toQuestions, onward, back, hostColours, checkAs } from './harness.js';
 
 useHost();
 
@@ -63,11 +63,14 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'no Check before a guess');
     assert.equal(await now(frame).locator('.why-off').textContent(), 'Make a prediction first');
     const q = blocks.find((b) => b.type === 'quiz').questions[0];
-    // The first check says how sure: Guess, Think so (Enter) or Sure.
-    assert.deepEqual(await now(frame).locator('.btn-sure').allTextContents(), ['Not sure', 'Think so', 'Sure']);
-    assert.deepEqual(await now(frame).locator('.btn-sure:has(.kbd)').allTextContents(), ['Think so'], 'the one Enter presses shows ↵');
+    assert.equal(await now(frame).locator('.sure').count(), 0, 'nor How sure');
+    // With an answer picked, the first check asks how sure: Think so is picked already, and Enter presses Check.
     await now(frame).locator('.opt').nth(q.answer).click();
+    assert.deepEqual(await now(frame).locator('.sure .seg').allTextContents(), ['Not sure', 'Think so', 'Sure']);
+    assert.equal(await now(frame).locator('.sure .seg:has(:checked)').textContent(), 'Think so');
     assert.equal(await primary(frame).getAttribute('aria-disabled'), null);
+    assert.equal(await label(frame), 'Check');
+    assert.ok(await primary(frame).locator('.kbd').isVisible(), 'the main button, which Enter presses, shows ↵');
     await press(frame);
     const told = await until(() => seen.context, (c) => c.some((t) => /"type":"quiz"/.test(t)), 'the quiz context update');
     assert.match(told.at(-1), /"right":true/);
@@ -204,25 +207,31 @@ test('a missed question and skipped problems come back one per cell, then the re
     await bridge.sendToolResult(result);
     await opened(frame);
 
-    // Get the quiz wrong twice: "Not quite" with a cross and the reason, a hint, Try again, then the answer.
+    // Get the quiz wrong twice: "Not quite" with a cross and the reason, a hint under it, Try again, then the answer
+    // under both. Each comment stays as the next one comes, and "Not quite" shows once.
+    const comments = now(frame).locator('.band > .comment');
+    const heads = () => comments.locator('.band-h').allTextContents();
     while ((await at(frame)) !== 'step-check') await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
     assert.equal(await now(frame).locator('.opt.wrong .key .disc.wrong').count(), 1, 'a cross on the wrong pick');
-    assert.match(await now(frame).locator('.band').textContent(), /again at the end/);
+    assert.match(await now(frame).locator('.band').textContent(), /It comes back at the end\.$/);
     assert.equal(await label(frame), 'Try again');
     assert.equal(await now(frame).locator('.opt.wrong').count(), 1, 'the wrong pick is marked');
     // One button beside Try again: the hint first, then Show answer.
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
-    assert.match(await now(frame).locator('.band').textContent(), new RegExp(`^Hint\\s*${q.hint}`));
+    assert.deepEqual(await heads(), ['Not quite', 'Hint']);
+    assert.match(await comments.last().textContent(), new RegExp(`^Hint\\s*${q.hint}`));
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show answer']);
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), new RegExp(`The answer is: ${q.options[q.answer]}`));
-    assert.equal(await now(frame).locator('.opt.right').count(), 1, 'the answer is marked');
+    assert.deepEqual(await heads(), ['Not quite', 'Hint', 'The answer']);
+    assert.match(await comments.last().textContent(), new RegExp(`^The answer\\s*${q.options[q.answer]}`));
+    assert.equal(await now(frame).locator('.opt.right .disc.right').count(), 1, 'the answer is marked');
+    assert.equal(await now(frame).locator('.opt.right .tag').textContent(), 'Answer', 'and its row says so');
     assert.equal(await label(frame), 'Continue');
     while ((await at(frame)) !== 'step-practice') await press(frame);
 
@@ -384,14 +393,9 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    const sure = (which) => now(frame).getByRole('button', { name: which, exact: true }).click();
     const toRecap = async () => {
       await frame.locator('.chip').last().click();
       for (let k = 0; k < 5 && (await at(frame)) !== 'step-recap'; k++) {
-        if (await now(frame).locator('.btn-sure').first().isVisible()) {
-          await now(frame).locator('.opt').nth(q.answer).click();
-          await sure('Sure');
-        }
         await now(frame).getByRole('button', { name: /Continue|Skip/ }).first().click();
       }
     };
@@ -401,7 +405,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     const wrong = q.answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
-    await sure('Sure');
+    await checkAs(frame, 'Sure');
     const surprise = await now(frame).locator('.band').textContent();
     assert.match(surprise, /^Not quite, and you were sure/);
     assert.ok(surprise.includes(q.why[wrong]), 'it names the misconception');
@@ -421,7 +425,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await opened(frame);
     await toQuestions(frame);
     await now(frame).locator('.opt').nth(q.answer).click();
-    await sure('Not sure');
+    await checkAs(frame, 'Not sure');
     // Correct but not sure: a question mark, and a reason to write before moving on; then the lesson's reason beside it.
     assert.match(await now(frame).locator('.band').textContent(), /^Correct, but you weren’t sure/);
     assert.equal(await now(frame).locator('.opt.unsure .key .disc.unsure').count(), 1);
@@ -430,7 +434,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await now(frame).locator('.band .explain').fill('A sorted array makes the pivot the largest item every time.');
     await press(frame);
     const reason = await now(frame).locator('.band').textContent();
-    assert.match(reason, /^Your reason\s*A sorted array makes the pivot/);
+    assert.match(reason, /^Correct, but you weren’t sure\s*Your reason: “A sorted array makes the pivot/);
     assert.ok(reason.includes(q.because), "the lesson's reason beside it");
     assert.match(reason, /comes back at the end/);
     await until(() => seen.context, (c) => c.some((t) => /"explained":"A sorted array/.test(t)), 'the reason in the context');

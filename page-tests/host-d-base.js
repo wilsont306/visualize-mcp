@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { buildLesson } from '../src/page.js';
-import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, SHOTS, snap, saveSheet, checkAs } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -233,7 +233,7 @@ function cutOff() {
 // In the page: the signs, letters and numbers that are not in the middle of their disc or ring, or do not fit in it.
 function offCentre() {
   const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
-  return [...document.querySelectorAll('.disc, .opt .key, .label-picks .n, .chip, .nb[data-outline] .map-list .n')].flatMap((e) => {
+  return [...document.querySelectorAll('.disc, .answers .key, .chip, .nb[data-outline] .map-list .n')].flatMap((e) => {
     if (!e.checkVisibility({ visibilityProperty: true })) return [];
     const inside = document.createRange();
     inside.selectNodeContents(e);
@@ -306,8 +306,7 @@ for (const { name: place, width, full = false, columns } of PLACES) {
       assert.deepEqual([...off.values()], []);
       assert.ok(scenes.length >= 30, 'every scene was looked at');
       assert.deepEqual([...types].sort(), phone ? ['14', '15', '16', '17', '22'] : ['14', '15', '17', '22'], 'every size is in use');
-      // How sure stands in the main button's place until d-answers puts it beside the button.
-      assert.deepEqual(noMain, ['answer options and How sure', 'a put-in-order question'], 'the main button is there on every other kind of step');
+      assert.deepEqual(noMain, [], 'the main button is there on every kind of step');
       if (SHOTS) {
         const shot = (name) => shots.find((s) => s.name === name);
         await saveSheet(`d-base-${place}-${theme}`, full ? STYLES.map((style) => columns.flat().map((scene) => shot(`${scene}, ${style}`))) : columns.map((column) => column.map(shot)), width);
@@ -592,11 +591,14 @@ test('a main button that waits for the student says for what beside it, and a pr
     await press(frame);
     await goTo(frame, 'check');
     await card.locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
-    await card.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     await waits(host, 'Write why first', card.locator('.explain'));
     await card.getByRole('button', { name: 'Skip' }).click();
     await press(frame); // Next question: the order
-    await press(frame); // Think so
+    const move = card.locator('.order-list .moves > :enabled').first();
+    await waits(host, 'Change the order first', move);
+    await move.click();
+    await checkAs(frame, 'Think so');
     await card.getByRole('button', { name: 'Show answer' }).click();
     await press(frame); // Next question: the labels
     await card.locator('.label-picks select').first().selectOption({ index: 1 });
@@ -653,7 +655,7 @@ test('a mark is a disc with a sign of its own for each result, in three sizes, a
     await press(frame);
     await goTo(frame, 'check');
     await card.locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
-    await card.getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     seen.push(await marked(frame));
     await press(frame); // Try again
     await card.locator('.opt').nth(q.answer).click();
@@ -669,7 +671,7 @@ test('a mark is a disc with a sign of its own for each result, in three sizes, a
     await press(frame);
     await goTo(frame, 'check');
     await now(frame).locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
-    await now(frame).getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     seen.push(await marked(frame));
   });
   assert.deepEqual(seen.map(({ sign, ...mark }) => mark), [['wrong', 'Not quite'], ['right', 'Correct'], ['unsure', 'Correct, but you weren’t sure']].map(([ground, said]) => ({ ground, words: 'on-mark', read: false, said })));
@@ -756,7 +758,7 @@ test('a number of two digits fits its ring, or its column, at every size of text
         await press(frame);
         await holds('where it went wrong', card.locator('.went-wrong .btn-row'), 12);
         await goTo(frame, quiz.id);
-        await holds('a label question', card.locator('.label-picks .n'), 10);
+        await holds('a label question', card.locator('.label-picks .key'), 10);
         await goTo(frame, last);
         if (!phone && !full) await holds('the end of the strip', frame.locator('.chip', { hasText: /^1[012]$/ }), 3);
       });
@@ -796,7 +798,7 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
     const q = blockOf('quicksort', 'quiz').questions[0];
     const card = now(frame);
     await card.locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
-    await card.getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     assert.equal(await nextLine(frame), null, 'a missed one');
     await press(frame); // Try again
     await card.locator('.opt').nth(q.answer).click();

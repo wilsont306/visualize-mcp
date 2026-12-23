@@ -337,6 +337,10 @@ Five kinds. One state set for all of them.
   1px `--ds-control`, letter `--ds-cap`/600 `--ds-text-2`; answer `--ds-body`/400. 16px under the question.
 - An answer to type is one field, 44 tall, `--ds-body`, half the measure wide at most; under 600px as wide as the card
   lets it.
+- Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
+  and one to move it down; one that would move it nowhere does not show.
+- Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
+  longer than its list ends in "…".
 
 | State | Looks |
 |---|---|
@@ -351,7 +355,16 @@ Five kinds. One state set for all of them.
 | Struck out (a hint removed it) | answer in `--ds-text-2`, struck through; ring kept |
 | Locked (checked) | no hover; cursor default |
 
-- The result's word is in the comment right below, not on the row, so it is said once.
+- The result's word is in the comment right below, not on the row, so it is said once. (A screen reader hears it on the
+  row too.)
+- The other kinds have the same states. An item in order: the disc takes the ring's place. A part to name: its number
+  stays in its ring, for the drawing, and the disc comes after the list, then "Answer: …" once the answer is shown, under
+  the list where the row has no room for it. A typed answer: the disc stands in the field's end, and the rule at its side.
+- "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
+  has no "Try again": it stays open, and its mark goes as the answer changes.
+- Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
+  first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
+  on a missed practice problem, "Change your answer first".
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### How sure
@@ -361,7 +374,11 @@ Five kinds. One state set for all of them.
   own above the main button.
 - Segments: 36 tall (44 on touch), `--ds-cap`/600, group edge 1px `--ds-control`, radius 8; chosen: `--ds-text` ground,
   `--ds-on-mark` label.
-- Off in Settings ("Just check"): no segments.
+- Before the group, its label, "How sure?" (`--ds-cap`, `--ds-text-2`). It takes Skip's place: Skip is there until there is
+  an answer.
+- The first check of a question asks it: not a second try, and not a practice problem, which has its own hints.
+- On a segment, the arrows choose and Enter checks, as on an answer.
+- Off in Settings ("Just check"): no segments, and Skip stays.
 - Must not: replace the main button.
 
 ### The comment (the result, and hints)
@@ -371,11 +388,19 @@ Five kinds. One state set for all of them.
   reason (`--ds-body`, `--ds-text`), at most two sentences, ending "It comes back at the end." (`--ds-text-2`) when it does;
   for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
-- Sizes: 16px under the answers; lines 4 apart; text on the card's text edge.
+- Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
+- "It comes back at the end." is said once: on the first miss, or on a right answer that was not sure, once that is
+  settled.
+- "The answer", after a second miss or Show answer, is a comment of its own under the first: a ✓ disc and the word in
+  `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
+- What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
+  (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
+  it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays.
 - A note from the lesson (tip, safety, left-out): the same comment with a `--ds-text-2` rule.
-- States: appears with a 200ms fade. Nothing else animates.
+- States: appears with a 200ms fade, in view with the main button under it; one too tall for that shows from its head.
+  Nothing else animates.
 - Must not: fill its ground, replace an earlier comment, or put "Not quite" twice on screen.
 
 ### Ask's list

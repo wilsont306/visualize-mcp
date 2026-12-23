@@ -7,7 +7,7 @@
 // steps end with Try it: the whole move, 10 times, against a target of 8.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, checkAs } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 
 useHost();
@@ -196,34 +196,34 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     assert.equal(await at(frame), `step-${quiz.id}`);
     await now(frame).locator('.opt').nth(choice.answer).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await press(frame); // Next question
 
-    // The order as shuffled is never the right one: a miss, with no give-away yet.
+    // One item moved from where it was dealt is not the right order yet: a miss, with no give-away.
     assert.ok(await now(frame).locator('.order-list').isVisible());
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await now(frame).locator('.order-list .moves > :enabled').first().click();
+    await checkAs(frame, 'Think so');
     assert.match(await band().textContent(), /^Not quite/);
     assert.ok(!(await band().textContent()).includes(order.because), 'no reason before the answer');
     // Show answer: the order, then why.
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
-    assert.deepEqual(await band().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why: ${order.because}`]);
+    assert.deepEqual(await band().locator('.comment').last().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why: ${order.because}`]);
     await shoot(tab, frame, 'walk-content-why');
     await press(frame); // Next question
 
     // The label question, missed twice: the names, then why.
     const pickFirst = async () => {
-      for (const select of await now(frame).locator('.label-picks select').all()) await select.selectOption({ index: 1 });
+      for (const select of await now(frame).locator('.label-picks select:enabled').all()) await select.selectOption({ index: 1 });
     };
     await pickFirst();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     assert.match(await band().textContent(), /^Not quite/);
     assert.ok(!(await band().textContent()).includes(labels.because), 'no reason before the answer');
     await press(frame); // Try again
     await pickFirst();
     await press(frame);
-    const text = await band().textContent();
-    assert.match(text, /^Not quite/);
-    assert.ok(text.includes(`Why: ${labels.because}`), text);
+    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite', 'The answer']);
+    assert.equal(await band().locator('.comment').last().locator(':scope > p').last().textContent(), `Why: ${labels.because}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -180,10 +180,11 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.equal(await label(frame), 'Try again');
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
     await card(frame).getByRole('button', { name: 'Need a hint?' }).click();
-    assert.match(await band.textContent(), /^Hint.*smaller than \d+ swaps to position i/s);
+    assert.match(await band.textContent(), /^Not quite.*Hint.*smaller than \d+ swaps to position i/s, 'the hint comes under what was said');
     await press(frame); // Try again
     assert.equal(await label(frame), 'Check');
     assert.equal(await field.evaluate((f) => f.readOnly), false, 'the answer can be changed');
+    assert.deepEqual(await band.locator('.band-h').allTextContents(), ['Hint'], 'the hint stays for this try, and the miss goes with its answer');
 
     assert.equal(await card(frame).locator('.why-off').textContent(), 'Change your answer first', 'the same answer again does not spend the try');
     // A second miss shows the answer, with why and a way to watch it on this array.

@@ -1,8 +1,8 @@
 // node --test page-tests/host-feedback.js (also run by npm run test:host)
 //
 // Feedback that teaches: every checked answer says why the right answer is right (right, a second miss, Show answer,
-// Skip in explain, a right practice answer), straight under the options, with the sources below; How sure waits for
-// an answer; focus moves on to the main button. The code block says why a prediction missed, from its line notes,
+// Skip in explain, a right practice answer), straight under the options, with the sources in its last line; what comes
+// next goes under what was said, and How sure waits for an answer; focus moves on to the main button. The code block says why a prediction missed, from its line notes,
 // and marks only the words that differ; its line card never says "null" and opens its note once the guess is in. The
 // code checks run real Python (Pyodide) on a local server, as page-tests/python.js does.
 import { test, before, after } from 'node:test';
@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, now, label, press, opened, shoot, at, browser, SHOTS, toQuestions } from './harness.js';
+import { useHost, results, load, openHost, now, label, press, opened, shoot, at, browser, SHOTS, toQuestions, checkAs } from './harness.js';
 import { buildLesson } from '../src/page.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -21,6 +21,9 @@ useHost();
 const quick = () => results.quicksort.result.structuredContent.lesson;
 const question = () => quick().blocks.find((b) => b.type === 'quiz').questions[0];
 const band = (frame) => now(frame).locator('.band');
+// The comments under the answer, and the word each starts with.
+const comments = (frame) => band(frame).locator(':scope > .comment');
+const heads = (frame) => comments(frame).locator('.band-h').allTextContents();
 
 // The quicksort lesson in the stand-in host, opened on its quiz.
 async function quiz() {
@@ -40,7 +43,7 @@ const focused = (frame) =>
     return a?.matches('.step[data-state="now"] [data-primary]') ? (a.querySelector('.go-label') ?? a).textContent.replace('↵', '').trim() : a?.tagName ?? null;
   });
 
-test('a right answer says why it is right, straight under the options, with the sources below it', { timeout: 60000 }, async () => {
+test('a right answer says why it is right, straight under the options, with the sources in its last line', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await quiz();
   try {
     const q = question();
@@ -49,11 +52,10 @@ test('a right answer says why it is right, straight under the options, with the 
     assert.ok(await now(frame).getByRole('button', { name: 'Skip', exact: true }).isVisible(), 'Skip is there');
     await now(frame).locator('.opt').nth(q.answer).click();
     assert.ok(await now(frame).locator('.sure').isVisible(), 'How sure once an option is picked');
-    assert.ok(await now(frame).getByRole('button', { name: 'Skip', exact: true }).isVisible(), 'Skip stays');
+    assert.equal(await now(frame).getByRole('button', { name: 'Skip', exact: true }).count(), 0, 'in Skip’s place: the foot has two things at most');
 
-    // Right, and sure: Correct, then why, first in the band. The pressed button went with the How sure row, so focus
-    // moved on to Continue.
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    // Right, and sure: Correct, then why, first in the comment. Focus is on the main button, Continue now.
+    await checkAs(frame, 'Sure');
     assert.equal(await focused(frame), 'Continue');
     assert.equal(await band(frame).locator('.band-h').textContent(), 'Correct');
     assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because}`);
@@ -74,11 +76,14 @@ test('a right answer says why it is right, straight under the options, with the 
     assert.equal((await marker()).turned, 'matrix(0, 1, -1, 0, 0, 0)', 'pointing down while it is open');
     await summary.click();
 
-    // The band follows the options, and the sources line sits below the band.
-    const [opts, b, src] = await Promise.all(['.opts', '.band', '.cites'].map((sel) => now(frame).locator(sel).boundingBox()));
+    // The comment follows the options, and the fold and the sources share its last line.
+    const [opts, b, fold, src] = await Promise.all(['.opts', '.comment', '.comment summary', '.cites'].map((sel) => now(frame).locator(sel).boundingBox()));
     const gap = b.y - (opts.y + opts.height);
-    assert.ok(gap >= 0 && gap <= 20, `the band comes straight after the options (gap ${gap}px)`);
-    assert.ok(src.y >= b.y + b.height, 'the sources sit below the band');
+    assert.ok(gap >= 0 && gap <= 20, `the comment comes straight after the options (gap ${gap}px)`);
+    const middle = (box) => box.y + box.height / 2;
+    assert.ok(Math.abs(middle(fold) - middle(src)) <= 1 && src.x >= fold.x + fold.width, `on one line: ${JSON.stringify({ fold, src })}`);
+    assert.ok(src.y + src.height <= b.y + b.height && b.y + b.height - (fold.y + fold.height) <= 1, 'the last line of the comment');
+    assert.equal(await now(frame).locator('.cites').count(), 1, 'the sources show once');
     await shoot(tab, frame, 'feedback');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -92,7 +97,7 @@ test('a first miss keeps the answer back; a second miss shows the answer and why
     const q = question();
     const wrong = q.answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     assert.match(await band(frame).textContent(), /^Not quite/);
     assert.ok(!(await band(frame).textContent()).includes(q.because), 'no give-away before the second try');
     assert.doesNotMatch(await band(frame).textContent(), /it will stick/, 'no filler');
@@ -101,9 +106,9 @@ test('a first miss keeps the answer back; a second miss shows the answer and why
     // The second try from the keyboard: Enter on the picked option checks it, and the option is then locked.
     await now(frame).locator('.opt').nth(wrong).click();
     await now(frame).locator('.opt input').nth(wrong).press('Enter');
-    const text = await band(frame).textContent();
-    assert.match(text, /^Not quite/);
-    assert.ok(text.includes(`The answer is: ${q.options[q.answer]}.Why: ${q.because}`), 'the answer, then why it is right');
+    assert.deepEqual(await heads(frame), ['Not quite', 'The answer']);
+    assert.equal(await comments(frame).first().locator('.band-h + p').textContent(), q.why[wrong], 'why theirs is wrong stays');
+    assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`], 'the answer, then why it is right');
     assert.equal(await focused(frame), 'Continue', 'focus left the locked option for Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -117,12 +122,12 @@ test('Show answer says why the answer is right', { timeout: 60000 }, async () =>
     const q = question();
     const wrong = q.answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     assert.equal(await focused(frame), 'Try again', 'the hint button went away: focus is on Try again');
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
-    assert.equal(await band(frame).locator('.band-h').textContent(), 'The answer');
-    assert.deepEqual(await band(frame).locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`]);
+    assert.deepEqual(await heads(frame), ['Not quite', 'Hint', 'The answer'], 'under what was said before');
+    assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`]);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -135,11 +140,11 @@ test('right but not sure: Skip on the explain box still says why it is right', {
   try {
     const q = question();
     await now(frame).locator('.opt').nth(q.answer).click();
-    await now(frame).getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
-    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because}`);
+    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because} It comes back at the end.`);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -152,7 +157,7 @@ test('a right practice answer offers the worked solution, folded', { timeout: 60
   try {
     const q = question();
     await now(frame).locator('.opt').nth(q.answer).click();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     await press(frame); // Continue: on the test path, straight to the next check
     assert.equal(await at(frame), 'step-practice');
     const problem = quick().blocks.find((b) => b.type === 'practice').problems[0];

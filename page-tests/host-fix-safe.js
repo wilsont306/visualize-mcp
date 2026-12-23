@@ -5,7 +5,7 @@
 // round it; every message is one Claude takes, and a box whose text is sent stops at what it holds, with a note.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, client, until, now, at, press, label, opened, shoot } from './harness.js';
+import { useHost, results, load, openHost as open, client, until, now, at, press, label, opened, shoot, checkAs } from './harness.js';
 import { photoRefs } from '../src/media/commons.js';
 
 useHost();
@@ -198,7 +198,7 @@ test('lesson text stays inside the quotes and code fences a message puts round i
     // An option that closes the quotes, picked for sure and missed: inside the quotes, it stays there.
     await jump(frame, quiz.id);
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await checkAs(frame, 'Sure');
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
     await ask(frame);
     const missed = await tap(frame, seen, 0);
@@ -403,8 +403,6 @@ test('the practice page works with only what it asks for: nothing fetched, no ca
     const field = now(frame).locator('input.answer');
     await field.fill('12');
     await press(frame);
-    const sure = now(frame).locator('.btn-sure[data-sure="think"]');
-    if (await sure.isVisible()) await sure.click();
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite|Not yet/.test(t ?? ''), 'the miss');
     await field.fill('15');
     await press(frame);
@@ -454,7 +452,7 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     await frame.locator('.chip').nth(quiz + 1).click();
     const q = lesson.blocks[quiz].questions[0];
     await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
-    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await checkAs(frame, 'Sure');
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
     await frame.locator('.chip').last().click();
     await press(frame); // Review the one I missed
@@ -580,7 +578,7 @@ test('a lesson that starts with a quiz still offers “I can already: test me”
     await testMe(frame).click();
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').nth(lesson.blocks[0].questions[0].answer).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await press(frame);
     assert.equal(await at(frame), 'step-run', 'past the note and the compare, to the next check');
     await until(() => now(frame).locator('.algo-practice .q').isVisible(), Boolean, 'the run open on its practice');

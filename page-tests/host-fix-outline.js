@@ -1267,7 +1267,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
       if (does === 'answers') {
         await wheelToCard(tab, frame, 'check');
         await tap(tab, frame.locator('#step-check .opt').nth(inStep3('wrong')), false);
-        await tap(tab, frame.locator('#step-check .btn-sure').nth(1), false);
+        await tap(tab, frame.locator('#step-check [data-primary]'), false);
       }
       if (does !== 'looks') await until(() => hereIn(frame), (k) => k === ids.indexOf(opens), `${what}: "you are here" on ${opens}`);
 
@@ -1315,7 +1315,7 @@ test('Esc from the whole lesson: after an answer that card opens, with the keybo
       await opened(frame);
       await wheelToCard(tab, frame, 'check');
       await tap(tab, frame.locator('#step-check .opt').nth(inStep3('wrong')), false);
-      await tap(tab, frame.locator('#step-check .btn-sure').nth(1), false);
+      await tap(tab, frame.locator('#step-check [data-primary]'), false);
       const tryAgain = () => frame.evaluate(() => document.activeElement.closest('.step')?.id === 'step-check' && document.activeElement.textContent.startsWith('Try again'));
       await until(tryAgain, Boolean, `${what}: the keyboard on Try again`);
       if (reads) {
@@ -1523,7 +1523,7 @@ test('in the whole lesson the first press on a row of the recap works, though th
       assert.ok(await row.evaluate((button) => button.isConnected), `${what}: the recap keeps its rows`);
       // Step 3 answered wrong: the recap has a row to try it again, which opens the review of it.
       await frame.locator('#step-check .opt').nth(inStep3('wrong')).click();
-      await frame.locator('#step-check .btn-sure').nth(1).click();
+      await frame.locator('#step-check [data-primary]').click();
       assert.match(await frame.locator('#step-check .band').textContent(), /^Not quite/);
       await toRecap();
       await hold(tab, frame, recap.getByRole('button', { name: 'Try again' }));
@@ -1554,7 +1554,7 @@ test('in a chat with no full screen, "you are here" in the whole lesson goes wit
     await drawnTwice(frame);
     assert.equal(await hereIn(frame), 3, 'a little further on');
     await tab.evaluate(() => scrollBy(0, 160));
-    await tap(tab, frame.locator('#step-check .btn-sure').nth(1), false);
+    await tap(tab, frame.locator('#step-check [data-primary]'), false);
     assert.equal(await hereIn(frame), 3, 'and answered');
     // They read on, with the wheel over the lesson: the chat scrolls it, and "you are here" goes with the card read.
     await wheelTo(tab, onPage('vs'));
