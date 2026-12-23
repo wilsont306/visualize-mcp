@@ -148,9 +148,10 @@ export function algorithmBlock(b, ctx) {
   // The comparisons each order of these numbers took, side by side, once they have been put in another order.
   const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
   // The pseudocode, each line hung from its own indent. Under 1050px it is folded to the line in play (CSS).
-  const code = el('ol', { className: 'pseudo' }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, ...codeWords(line)))));
+  const code = el('ol', { className: 'pseudo', id: `${b.id}-pseudo` }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, ...codeWords(line)))));
   [...code.children].forEach((li, i) => li.style.setProperty('--in', info.pseudo[i].search(/\S/)));
   const allLines = el('details', { className: 'algo-lines' }, el('summary', {}, `All ${info.pseudo.length} lines`));
+  allLines.firstChild.setAttribute('aria-controls', code.id);
   const reset = btn('Start again', 'compact');
   const fresh = btn('New array', 'compact');
   const inOrder = btn('In order', 'compact');

@@ -3392,6 +3392,14 @@ export function start() {
     if (inlineInChat()) toScreen(...parts);
     else for (const part of parts) showPart(part);
   }
+  // What a fold holds comes into view as the student opens it, clear of what lies over the view. One the page opens
+  // itself moves nothing.
+  $('steps').addEventListener('click', ({ target }) => {
+    const line = target.closest('summary');
+    if (!line || line.parentElement.open) return;
+    const held = document.getElementById(line.getAttribute('aria-controls')) ?? line.parentElement;
+    line.parentElement.addEventListener('toggle', () => inView(() => showInTurn(held)), { once: true });
+  });
 
   // A step that opens comes into view with its heading at the top, clear of what covers the top of the view (CSS:
   // .step's scroll margin): in the frame's own view (full screen, or a frame the chat caps), and on the screen. Inline

@@ -529,6 +529,35 @@ test('what a press in the run opens is in sight, clear of what lies over the vie
   }
 });
 
+test("what a fold holds is in sight as it opens, clear of what lies over the view: all the lines of pseudocode, the run's other controls and how fast it is, the pro clip to compare with, and why a program prints what it does", { timeout: 120000 }, async () => {
+  const steps = [
+    ['quicksort', 'run', {}, async ({ frame }) => { for (let k = 0; k < 6; k++) await press(frame); }, { '.algo-lines': '.pseudo', '.algo-more': '.algo-more', '.algo-facts': '.algo-facts' }],
+    ['balisong-y2k', 'you-vs-pro', {}, async () => {}, { '.pro-compare': '.pro-compare' }],
+    ['python-basics', 'predict-list', { python: 'runs' }, async ({ frame, card }) => {
+      await card.locator('.code-guess').fill('4 pear');
+      await press(frame);
+      await until(() => card.locator('.band').textContent(), (said) => /^Correct/.test(said), 'the result');
+    }, { '.band details': '.band details' }],
+  ];
+  for (const [place, height, under] of [['phone', 844, 110], ['panel', 640, 0]]) {
+    for (const [example, id, options, before, folds] of steps) {
+      await lessonIn(example, { place, full: true, height, ...options }, async (host) => {
+        const { tab, frame, card, setContext, settled } = host;
+        setContext({ safeAreaInsets: { top: 0, right: 0, bottom: under, left: 0 } });
+        await goTo(frame, id);
+        await before(host);
+        for (const [fold, held] of Object.entries(folds)) {
+          const line = card.locator(`${fold} > summary`);
+          await line.click();
+          await settled();
+          assert.deepEqual(await outOfSight({ tab, card }, [held], under), [], `${place}, ${fold} open: out of sight`);
+          await line.click();
+        }
+      });
+    }
+  }
+});
+
 // A program may be 60 lines long. In the chat the window is the chat's, which scrolls the frame.
 test("below a program longer than the view, a line's note is in sight when it opens, and what the program prints when it is run, with the main button; with an error what went wrong comes into view too", { timeout: 120000 }, async () => {
   const program = [...Array.from({ length: 40 }, (_, i) => `n${i + 1} = ${i + 1}`), 'for n in range(3):', "    print('row', n)"];

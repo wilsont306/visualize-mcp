@@ -513,6 +513,7 @@ Five kinds. One state set for all of them.
 - What a run needs less often is folded under it: "More controls" (the speed, the same numbers in order and reversed, a new
   array) and how fast it is. "Try one yourself", a compact button at that row's end, puts the practice in the run's place at
   the foot, and "Back to the run" puts it back.
+- What a fold holds comes into view as the student opens it, clear of a foot that sticks.
 - A choice inside a step (a speed) is a segment group, never a menu. Its segments are at least as wide as they are tall.
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.
 
