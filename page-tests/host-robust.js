@@ -111,7 +111,7 @@ const phone = (tab, width = 390) => tab.evaluate((w) => (document.getElementById
 // Python is left loading: these tests are about the code, not running it.
 const pythonLoading = (tab) => tab.route(/cdn\.jsdelivr\.net/, () => {});
 
-test('code wider than its box shows a fade at the right edge and a note to swipe, at any width; on a phone code is 15px, as everywhere, its line numbers level', { timeout: 60000 }, async () => {
+test('code wider than its box shows a fade at the right edge and a note to swipe, at any width; in a narrow frame code is 15px, as everywhere with a mouse, its line numbers level', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     await pythonLoading(tab);
@@ -137,7 +137,7 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     await panel.locator('.code-alt').evaluate((pre) => pre.scrollTo({ left: pre.scrollWidth }));
     await until(cue, (c) => !c.fade && c.note, 'the fade to go at the end');
 
-    // On a phone: code at 15px, each line number level with its line.
+    // In a frame as narrow as a phone's: code at 15px, each line number level with its line.
     await phone(tab);
     await step.getByRole('tab', { name: 'Python', exact: true }).click();
     const rows = await panel.evaluate((p) => {

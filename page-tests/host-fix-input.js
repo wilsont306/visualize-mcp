@@ -668,7 +668,7 @@ test('keys-7: the 3D model takes the keyboard along to its new place as the host
     await start(host);
     await frame.locator('#segs').click();
     await frame.locator('#map-list .map-row').nth(how + 1).click();
-    const speed = frame.locator('.rig-acts select');
+    const speed = frame.locator('.rig-acts input:checked');
     await speed.focus();
     const has = await focusOf(frame);
     setContext({ displayMode: 'inline' });
@@ -1019,7 +1019,7 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
     await once(rig.keyframes[2].caption, 'Next pose again');
     await card.getByRole('button', { name: 'Previous pose' }).click();
     await once(rig.keyframes[1].caption, 'Previous pose');
-    await card.locator('.rig-scrub input').focus();
+    await card.locator('.rig-scrub input[type="range"]').focus();
     await tab.keyboard.press('End');
     await once(rig.keyframes.at(-1).caption, 'End on the slider');
 
@@ -1173,16 +1173,16 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
   }
 });
 
-// By keyboard, on the lesson's how-to card: Continue from the step before it, Next as far as part `from`, then Previous,
-// which keeps the keyboard, or gives it to Next on the first part.
+// By keyboard, on the lesson's how-to card: the Next line of the step before it, Next as far as part `from`, then
+// Previous, which keeps the keyboard, or gives it to Next on the first part.
 async function previousFrom(host, { blocks }, from, at) {
   const { frame } = host;
   const how = blocks.find((b) => b.type === 'steps');
   const part = (k) => `${k} of ${how.items.length}`;
   await press(frame);
-  await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Continue
-  await now(frame).locator('[data-primary]').focus();
-  await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on Continue, ${at}`);
+  await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Next line
+  await frame.locator('.next').focus();
+  await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on the Next line, ${at}`);
   for (let k = 2; k <= from; k++) await key(host, 'Enter', { part: part(k) }, `Enter: Next, ${at}`);
   await tabTo(host, /: button "Previous"/);
   await key(host, 'Enter', { part: part(from - 1), focus: new RegExp(`: button "${from === 2 ? 'Next' : 'Previous'}`) }, `Enter on Previous, ${at}`);
@@ -1858,7 +1858,7 @@ async function walkLesson(host) {
       // what comes next, or, where the open outline shows that, by its row there.
       await key(host, 'Enter', {}, `Enter: Next move of ${b.id}`);
       assert.match(await now(frame).locator('.algo-controls .count').textContent(), /^Move 1 of /);
-      if (await frame.locator('.next').isVisible()) await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button "Next ?${k + 2} `));
+      if (await frame.locator('.next').isVisible()) await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button#next "Next ?${k + 2} `));
       else {
         await tabTo(host, /^outline: button#map-btn/, true);
         await tabTo(host, new RegExp(`^outline: button "${k + 1}\\. `));
