@@ -45,7 +45,8 @@
   --ds-icon: 16px; --ds-icon-tool: 20px; --ds-stroke: 1.75; --ds-stroke-mark: 2.25;
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
-  --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
+  --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px;
+  --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -565,8 +566,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .diff mark { background: none; color: var(--ds-wrong); font-weight: var(--ds-strong); text-decoration: underline; text-decoration-thickness: var(--ds-rule); text-underline-offset: var(--ds-s1); }
 .diff > span:nth-child(4) mark, .diff mark.ok { color: var(--ds-right); }
 /* A line that says what is safe, and one that says what the page left out of the lesson. */
-.safety h2 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.safety .cites { display: inline; }
+.safety { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
+.safety h3 { color: var(--ds-text-2); }
 .left-out { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .left-out p + p { margin-top: var(--ds-s1); }
 
@@ -860,20 +861,32 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .photo figcaption { margin-top: var(--ds-s2); }
 .credit { display: block; }
 
-/* ---- The opening card ----------------------------------------------------------------------------------------------------- */
-/* The goal across the card, then the steps line, the safety notes and the list, with the photo in a column beside them.
- * The photo is no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over
- * its height, from lesson.js), so a tall one is whole and has no bands; its caption has the column's width. The list of
- * steps clears it when it opens, while "See the steps" stays where it was. On a phone the photo comes first, as wide as
- * the card; in a phone's frame the chat caps, where the card would be taller than the cap, it goes under the buttons
- * (lesson.js, photoFor). */
-#cell-goal .photo img { max-width: calc(240px * var(--photo-shape, 9)); max-height: 240px; }
+/* ---- The opening page ----------------------------------------------------------------------------------------------------- */
+/* The goal across the card, then the photo, the steps by name and the safety notes: the first card (#cell-goal), and in
+ * its place while the lesson is on its way the same page with bars for what is not written yet (#wait). A tall photo is
+ * held to a height, and no wider than its shape allows there (--photo-shape is its width over its height, from
+ * lesson.js), so it is whole and has no bands; its words have the column's width. */
+.opening .cell-h { margin-bottom: var(--ds-s4); }
+.opening .body > * + * { margin-top: var(--ds-s4); }
+.opening .photo[hidden] + .way { margin-top: 0; }
+.opening > .photo { margin-top: var(--ds-s4); } /* under the buttons, where the chat caps the view (lesson.js, photoFor) */
+.opening .photo img { max-width: calc(var(--ds-photo-tall) * var(--photo-shape, 9)); max-height: var(--ds-photo-tall); }
+/* Where the card has room, the photo is a column at its end with the steps beside it, and the safety notes run on under
+ * the steps, round the photo where it is the longer. More than six steps (.many) are two columns, under the photo and
+ * its words. */
 @media (min-width: 600px) {
-  #cell-goal .photo { float: right; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }
-  #cell-goal .photo + * { margin-top: 0; }
-  #cell-goal .plan { clear: right; }
+  .opening .body:not(.many) > .photo { float: right; width: min(var(--ds-photo), 100% - var(--ds-names) - var(--ds-s5)); margin: 0 0 var(--ds-s4) var(--ds-s5); }
+  .opening .body:not(.many) > .photo + .way { display: flow-root; margin-top: 0; }
+  .opening .many > .photo { display: grid; grid-template-columns: var(--ds-photo) minmax(0, 1fr); column-gap: var(--ds-s5); }
+  .opening .many > .photo > figcaption { margin-top: 0; }
+  .many .plan { display: block; columns: 2; column-gap: var(--ds-s5); }
 }
-.plan { margin-inline: calc(-1 * var(--ds-s3)); }
+/* A step's row: its number level with the first line of its name, which shows whole. */
+.plan .btn-row { display: grid; grid-template-columns: var(--ds-num) minmax(0, 1fr) auto; align-items: start; align-content: center; gap: 0 var(--ds-s2); padding-block: var(--ds-s1); }
+.plan-h { margin: 0; }
+.plan-h + .plan { margin-top: var(--ds-s1); }
+.plan > li { break-inside: avoid; }
+.plan .disc { margin-block: calc((var(--ds-body-row) - var(--ds-mark)) / 2); }
 
 /* ---- The recap -------------------------------------------------------------------------------------------------------------- */
 /* The goal, the box to answer it in, then how it went and what needs another look, a row a step with a way to it. A

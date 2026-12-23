@@ -186,7 +186,7 @@ export function start({ font }) {
   let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
   let at = -1;
   let started = false; // the bar and the outline of steps appear once the student leaves the opening card
-  let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
+  let testPath = false; // "Test me first": Continue goes from check to check, until the recap
   let listing = false; // the list of steps is open in place of the open card (a phone) or over it (no room beside it)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo as the frame takes its new size (see inView)
@@ -1703,40 +1703,59 @@ export function start({ font }) {
     return lines.length ? el('div', { className: 'left-out' }, ...lines.map((parts) => el('p', {}, ...parts))) : null;
   }
 
-  // The first card is the result: the goal, its photo, how long it takes and how to stay safe, with one button to the
-  // first step. The list of steps folds away, each a button to its step (layoutBar fills it), and someone who already
-  // knows it can go straight to the questions.
+  // A set of practice problems, as the practice tool sends it: one block of the server's own, called Practice. It has no
+  // goal and no steps, so the page speaks of its problems, and calls it by its subject.
+  const isSet = () => lesson.blocks.length === 1 && lesson.blocks[0].type === 'practice' && lesson.blocks[0].id === 'practice' && lesson.blocks[0].title === 'Practice';
+  const subject = () => (isSet() ? lesson.topic.replace(/^Practice:\s*(?=\S)/i, '') : lesson.topic);
+
+  // The opening page: what you will be able to do, what it looks like, and the way there. The goal, its photo, every
+  // step by name (each a button to it), and how to stay safe in a skill; then two ways in: from the first step, or
+  // straight to the questions, for someone who may know it already. A lesson that is only practice says how many problems
+  // it has, and Ask offers questions about them, not about a goal.
   const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
   const TESTS = new Set(['quiz', 'practice', 'code', 'algorithm']); // the checks; an algorithm's is its practice
   const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  // A lesson that is only practice problems (as the practice tool sends) opens as a set of problems: it says how many,
-  // and Ask offers questions about them, not about a goal.
+  // How many problems a lesson that is only practice has, else none; and a lesson's size: its steps, or its problems,
+  // about how long it takes, and its level.
+  const onlyProblems = ({ blocks }) => (blocks.every((b) => b.type === 'practice') ? blocks.reduce((n, b) => n + b.problems.length, 0) : 0);
+  const sizeOf = (l) => {
+    const mins = Math.max(2, Math.round(l.blocks.reduce((t, b) => t + minutesOf(b), 0)));
+    return [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${mins} min`, l.level].filter(Boolean).join(' · ');
+  };
   function introStep() {
-    const goal = lesson.goal ?? lesson.topic; // a goal the page could not read was left out
-    const step = makeStep({ kind: 'intro', id: 'goal', title: 'Goal', heading: goal });
+    const goal = isSet() ? subject() : lesson.goal ?? lesson.topic; // a goal the page could not read was left out
+    const step = makeStep({ kind: 'intro', id: 'goal', title: isSet() ? 'Start' : 'Goal', heading: goal });
     step.build = () => {
       const c = step.c;
-      c.eyebrow('Goal');
-      const p = photo(media.lesson);
-      if (p) c.body.append(p);
-      // The photo's shape, its width over its height: in the chat the card holds the photo to a height by it (CSS), under
-      // the goal or under the buttons (photoFor).
+      step.cell.classList.add('opening');
+      c.eyebrow(isSet() ? 'Practice' : 'Goal');
+      const figure = photo(media.lesson);
+      // The photo's shape, its width over its height: a tall one is held to a height by it (CSS).
       const shape = media.lesson?.width / media.lesson?.height;
-      if (p && shape > 0 && Number.isFinite(shape)) c.step.cell.style.setProperty('--photo-shape', shape);
-      const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
-      const problems = lesson.blocks.every((b) => b.type === 'practice') ? lesson.blocks.reduce((n, b) => n + b.problems.length, 0) : 0;
-      c.body.append(el('p', { className: 'eyebrow plan-h' }, `${problems ? plural(problems, 'problem') : plural(lesson.blocks.length, 'step')} · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
-      if (brief.safety.length) c.body.append(el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h2', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))));
-      // A list of one step would only repeat the button to it.
-      if (lesson.blocks.length > 1) c.body.append(el('details', { className: 'plan-more' }, el('summary', {}, `See the ${lesson.blocks.length} steps`), el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' })));
+      if (figure && shape > 0 && Number.isFinite(shape)) step.cell.style.setProperty('--photo-shape', shape);
+      const problems = onlyProblems(lesson);
+      const line = el('p', { className: 'eyebrow plan-h' }, sizeOf(lesson));
+      // The steps in full under how many they are, or folded to that line (photoFor). A list of one step would only
+      // repeat the button to it.
+      const list = lesson.blocks.length > 1 ? el('ol', { className: 'plan', id: 'plan', ariaLabel: 'The steps' }) : null;
+      const fold = el('details', { className: 'plan-more' }, el('summary', {}, sizeOf(lesson)));
+      const way = el('div', { className: 'way' }, line, list);
+      step.fold = (folded) => {
+        if (!list || folded === fold.contains(list)) return;
+        if (folded) fold.append(list);
+        way.replaceChildren(...(folded ? [fold] : [line, list]));
+      };
+      const safety = brief.safety.length ? el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h3', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))) : null;
+      c.body.append(...[figure, way, safety].filter(Boolean));
+      c.body.classList.toggle('many', lesson.blocks.length > 6);
       c.setOutcome(goal);
       c.asks = () => (problems ? { about: `It has ${plural(problems, 'problem')} to work out.`, list: PRACTICE_ASKS } : { about: `Its goal: ${quoted(goal)}` });
       // Straight to the checks, past the steps that teach; a run opens on its practice. Where every step is a check and
       // none is a run (a set of practice problems), the main button goes the same way, so there is no second one.
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
       const sameWay = lesson.blocks.every((b) => TESTS.has(b.type) && b.type !== 'algorithm');
-      const test = firstTest > 0 && !sameWay ? btn('I can already: test me') : null;
+      const test = firstTest > 0 && !sameWay ? btn('Test me first') : null;
       test?.addEventListener('click', () => {
         testPath = true;
         if (paced) return go(firstTest);
@@ -1744,9 +1763,24 @@ export function start({ font }) {
         steps[firstTest].c.onTest?.();
       });
       c.secondary(test);
-      c.primary(problems ? 'Show me problem 1' : 'Show me step 1');
+      step.refresh = () => c.primary(!started ? 'Start' : problems ? 'Go to the problems' : 'Go to step 1');
+      step.refresh();
     };
     return step;
+  }
+  // A step on the opening page: its number and its name, and once the lesson has started its mark, at the row's end (grey
+  // where the step had nothing to answer). Its tooltip says what the step is for, then how it went.
+  function planRow(s) {
+    const { text, state } = started ? lineOf(s) : { text: '', state: 'todo' };
+    const [kind, said] = RESULT[state];
+    const asked = s.acts || itemKeys(s.block).length > 0;
+    const more = [summaryOf(s), text].filter(Boolean).map(plain);
+    const row = el('button', { type: 'button', className: 'btn-row', title: more.join('\n') }, el('span', { className: 'n' }, s.label), el('span', { className: 't' }, rich(s.title)), kind ? disc(state === 'ok' && !asked ? 'done' : kind) : null);
+    row.setAttribute('aria-label', `Step ${s.label}: ${plain(s.title)}${kind ? `, ${said.toLowerCase().replace('. ', '')}` : ''}`);
+    row.setAttribute('aria-description', spoken(more));
+    row.dataset.step = steps.indexOf(s);
+    row.addEventListener('click', () => jump(steps.indexOf(s)));
+    return el('li', {}, row);
   }
 
   // ---- On through the lesson ---------------------------------------------------------------------------------------
@@ -2166,7 +2200,7 @@ export function start({ font }) {
   // On to the next step on the path. Past the last block (or check), a review card goes in for each one missed, skipped
   // or guessed, before the recap.
   function onward() {
-    if (steps[at]?.kind === 'intro') testPath = false; // Show me step 1: every step, in order
+    if (steps[at]?.kind === 'intro') testPath = false; // Start: every step, in order
     if (pathFrom(at)[0]?.kind === 'recap') addReviews();
     const next = pathFrom(at)[0];
     if (next) go(steps.indexOf(next));
@@ -2426,8 +2460,7 @@ export function start({ font }) {
     ];
     // Numbers or rows drawn again have their Tab stop on the step the keyboard is on there, else on the one you are on.
     lists.forEach((list, i) => changed[i] && rove(list, kept));
-    // The opening card's list: what each step is for, and once the lesson has started, how it went.
-    if ($('plan')) fill($('plan'), blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
+    if ($('plan')) fill($('plan'), blockSteps().map(planRow));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
     // The step you are on comes into view in the boxes when the student goes to another; otherwise they stay as the
@@ -2946,7 +2979,7 @@ export function start({ font }) {
     const name = stepName();
     // Missed so far (not the ones still ahead), and not yet redone in the review.
     const waiting = [...outcomes].filter(([key, o]) => !o.right && !reviewed.has(key)).length;
-    const where = { intro: 'Goal', block: `Step ${name}${waiting ? ` · ${waiting} to review` : ''}`, review: name.replace(/^r/, 'R'), recap: 'Done' }[step.kind];
+    const where = { intro: step.title, block: `Step ${name}${waiting ? ` · ${waiting} to review` : ''}`, review: name.replace(/^r/, 'R'), recap: 'Done' }[step.kind];
     say(where === step.title ? where : `${where}, ${plain(step.title)}`);
   }
   $('prev').append(icon('left'));
@@ -3221,22 +3254,28 @@ export function start({ font }) {
     const style = getComputedStyle(acts);
     return acts.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) + scrollY;
   }
-  // The opening card's photo is the first thing under the goal. In a phone's frame that the chat caps (past: how far past
-  // the cap the card's actions end, as fit measures it), where the card is then taller than the cap, the photo goes under
-  // the actions, so Show me step 1 is in reach. It comes back under the goal once they would fit with it, and whenever
-  // there is no cap. A photo beside the goal (a wider card) takes no height from the card, and stays.
+  // The opening page in a chat that caps the view (past: how far past the cap its buttons end, as fit measures it). Where
+  // it is taller, the list of steps folds to its count line; where that is not enough on a phone, the photo goes under
+  // the buttons, so Start is in reach. What fits is found once for each cap, frame and setting, and a list the student
+  // opened stays open. Without a cap everything is in its place.
   function photoFor(step, past) {
-    const photo = step.cell.querySelector('.photo:not([hidden])');
-    if (!photo) return;
-    const low = photo.parentElement === step.cell;
-    let put = false;
-    if (past && !ROOMY.matches) {
-      const style = getComputedStyle(photo);
-      put = low ? past() + photo.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom) > -8 : past() > 0 && style.float === 'none';
+    const { cell, c } = step;
+    const photo = cell.querySelector('.photo:not([hidden])');
+    const sizes = past ? JSON.stringify([innerWidth, host.getHostContext().containerDimensions, Boolean(photo), { ...document.documentElement.dataset }]) : '';
+    if (sizes === (step.fitted ?? '')) return;
+    step.fitted = sizes;
+    const put = (folded, low) => {
+      step.fold?.(folded);
+      if (!photo || low === (photo.parentElement === cell)) return;
+      if (low) cell.querySelector(':scope > .acts').after(photo);
+      else c.body.prepend(photo);
+    };
+    const under = photo && !ROOMY.matches; // beside the steps it takes no height from the card
+    for (const [folded, low] of [[false, false], [true, false], [false, true], [true, true]]) {
+      if (low && !under) continue;
+      put(folded, low);
+      if (!past || past() <= 0) return;
     }
-    if (put === low) return;
-    if (put) step.cell.querySelector(':scope > .acts').after(photo);
-    else step.c.body.prepend(photo);
   }
   // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the bar
   // or the settings come or go, the text size, font, style or touch changes, or the frame changes size. The host's context
