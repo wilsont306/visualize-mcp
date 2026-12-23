@@ -22,8 +22,8 @@ const PLACES = {
   chat: { width: 717, height: 700 },
   full: { width: 1280, height: 800, full: true },
 };
-async function inPlace(place, theme, see, { context = {}, page } = {}) {
-  const { width, height, full = false, touch = false } = PLACES[place];
+async function inPlace(place, theme, see, { context = {}, page, height = PLACES[place].height } = {}) {
+  const { width, full = false, touch = false } = PLACES[place];
   const host = await openHost(
     CAPS,
     { displayMode: full ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...context },
@@ -157,56 +157,62 @@ test('in a chat 717px wide and in the side panel at 620, each 700px tall, the go
 
 test('the parts of the opening page stand where the design has them, at every width, with a wide photo, a tall one and none', { timeout: 240000 }, async () => {
   for (const place of Object.keys(PLACES)) {
-    await inPlace(place, 'dark', async (host) => {
-      const { frame, touch } = host;
-      for (const shape of ['landscape', 'portrait', null]) {
-        const what = `${place}, ${shape ?? 'no photo'}`;
-        await show(host, { example: 'balisong-y2k', photo: shape });
-        await steady(frame);
-        const { card, goal, photo, words, line, rows, numbers, names, safety, foot, second, main } = await measure(frame);
-        const edge = touch ? 17 : 25; // the card's line and its padding
-        const text = card.width - 2 * edge;
-        close(goal.left, edge, `${what}: the goal is on the text edge`);
-        // Under the goal: beside the steps, a column of 248px, or what the names leave of it; on a phone, over them.
-        const column = Math.min(248, text - 240 - 24);
-        const [w, h] = PHOTOS[shape ?? 'landscape'];
-        if (shape) {
-          const width = Math.min(touch ? text : column, (240 * w) / h);
-          close(photo.top, goal.bottom + 16, `${what}: the photo under the goal`);
-          close(photo.left, touch ? edge : edge + text - column, `${what}: the photo at its column's start`);
-          close(photo.width, width, `${what}: the photo's width`);
-          close(words.top, photo.bottom + 8, `${what}: its words under it`);
-          close(words.right, edge + text, `${what}: they have the column`);
-        } else assert.equal(photo ?? words, null, what);
-        close(line.top, (touch && shape ? words.bottom : goal.bottom) + 16, `${what}: how many steps`);
-        // Each row reaches 12px into the margins: 36px to press, 44 on touch, or more where a name takes two lines.
-        const right = touch || !shape ? edge + text : edge + text - column - 24;
-        rows.forEach((row, i) => {
-          close(row.top, i ? rows[i - 1].bottom : line.bottom + 4, `${what}: row ${i + 1}`);
-          assert.ok(row.height >= (touch ? 44 : 36), `${what}: row ${i + 1} is ${row.height}px tall`);
-          close(numbers[i].left, edge, `${what}: its number is on the text edge`);
-          close(names[i].left, edge + 24 + 8, `${what}: its name after a column of 24px`);
-          assert.ok(names[i].right <= right + 0.5, `${what}: its name ends ${names[i].right}px in, past ${right}px`);
-        });
-        close(safety.top, rows.at(-1).bottom + 16, `${what}: how to stay safe, under the steps`);
-        close(foot.top, Math.max(safety.bottom, touch || !shape ? 0 : words.bottom) + 16, `${what}: the foot under it all`);
-        close(second.left, edge, `${what}: Test me first`);
-        close(main.right, edge + text, `${what}: Start`);
-        close(card.height - main.bottom, edge, `${what}: the card ends under Start`);
-        assert.deepEqual(await now(frame).locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Test me first', 'Start'], what);
-      }
-      if (place !== 'panel') return;
-      // Once it has started, the outline beside the card takes room: the names keep their 240px, and the photo has the rest.
-      await show(host, { photo: 'landscape' });
-      await press(frame);
-      await back(frame);
-      await looks(host, 'come back to');
-      const { card, photo, rows } = await measure(frame);
-      const text = card.width - 50;
-      assert.ok(text < 240 + 24 + 248, `less room than both columns take: ${text}px`);
-      close(photo.width, text - 240 - 24, 'the photo beside the names, with the outline beside the card');
-      assert.ok(rows.every((row) => row.right <= photo.left), `the steps are beside it: ${JSON.stringify([rows, photo])}`);
-    });
+    // With room for all of it, so the buttons are at the end of the page, not of the window.
+    await inPlace(
+      place,
+      'dark',
+      async (host) => {
+        const { frame, touch } = host;
+        for (const shape of ['landscape', 'portrait', null]) {
+          const what = `${place}, ${shape ?? 'no photo'}`;
+          await show(host, { example: 'balisong-y2k', photo: shape });
+          await steady(frame);
+          const { card, goal, photo, words, line, rows, numbers, names, safety, foot, second, main } = await measure(frame);
+          const edge = touch ? 17 : 25; // the card's line and its padding
+          const text = card.width - 2 * edge;
+          close(goal.left, edge, `${what}: the goal is on the text edge`);
+          // Under the goal: beside the steps, a column of 248px, or what the names leave of it; on a phone, over them.
+          const column = Math.min(248, text - 240 - 24);
+          const [w, h] = PHOTOS[shape ?? 'landscape'];
+          if (shape) {
+            const width = Math.min(touch ? text : column, (240 * w) / h);
+            close(photo.top, goal.bottom + 16, `${what}: the photo under the goal`);
+            close(photo.left, touch ? edge : edge + text - column, `${what}: the photo at its column's start`);
+            close(photo.width, width, `${what}: the photo's width`);
+            close(words.top, photo.bottom + 8, `${what}: its words under it`);
+            close(words.right, edge + text, `${what}: they have the column`);
+          } else assert.equal(photo ?? words, null, what);
+          close(line.top, (touch && shape ? words.bottom : goal.bottom) + 16, `${what}: how many steps`);
+          // Each row reaches 12px into the margins: 36px to press, 44 on touch, or more where a name takes two lines.
+          const right = touch || !shape ? edge + text : edge + text - column - 24;
+          rows.forEach((row, i) => {
+            close(row.top, i ? rows[i - 1].bottom : line.bottom + 4, `${what}: row ${i + 1}`);
+            assert.ok(row.height >= (touch ? 44 : 36), `${what}: row ${i + 1} is ${row.height}px tall`);
+            close(numbers[i].left, edge, `${what}: its number is on the text edge`);
+            close(names[i].left, edge + 24 + 8, `${what}: its name after a column of 24px`);
+            assert.ok(names[i].right <= right + 0.5, `${what}: its name ends ${names[i].right}px in, past ${right}px`);
+          });
+          close(safety.top, rows.at(-1).bottom + 16, `${what}: how to stay safe, under the steps`);
+          close(foot.top, Math.max(safety.bottom, touch || !shape ? 0 : words.bottom) + 16, `${what}: the foot under it all`);
+          close(second.left, edge, `${what}: Test me first`);
+          close(main.right, edge + text, `${what}: Start`);
+          close(card.height - main.bottom, edge, `${what}: the card ends under Start`);
+          assert.deepEqual(await now(frame).locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Test me first', 'Start'], what);
+        }
+        if (place !== 'panel') return;
+        // Once it has started, the outline beside the card takes room: the names keep their 240px, and the photo has the rest.
+        await show(host, { photo: 'landscape' });
+        await press(frame);
+        await back(frame);
+        await looks(host, 'come back to');
+        const { card, photo, rows } = await measure(frame);
+        const text = card.width - 50;
+        assert.ok(text < 240 + 24 + 248, `less room than both columns take: ${text}px`);
+        close(photo.width, text - 240 - 24, 'the photo beside the names, with the outline beside the card');
+        assert.ok(rows.every((row) => row.right <= photo.left), `the steps are beside it: ${JSON.stringify([rows, photo])}`);
+      },
+      { height: 1000 },
+    );
   }
 });
 
