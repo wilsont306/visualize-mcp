@@ -615,7 +615,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* Picked, a row's ring is filled and the row has the rule at its side; once checked, the ring is the mark and the rule
  * takes the result's colour. A typed answer has them too, its mark at the end of its box. */
 .opt:has(input:checked)::before, :is(.answers > *, .typed):is(.right, .wrong, .unsure)::before { content: ''; position: absolute; inset-block: 0; left: 0; border-left: var(--ds-rule) solid var(--of, var(--ds-text)); }
-.opt:has(input:checked) .key { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
+.opt:has(input:checked) .key:not(:has(.disc)) { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
 .answers .key:has(.disc) { border: 0; background: none; }
 /* What a row says of itself once the answer is shown. */
 .answers .tag { margin-block: calc((var(--row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }

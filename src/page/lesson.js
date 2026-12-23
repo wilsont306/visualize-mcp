@@ -1087,7 +1087,7 @@ export function start({ font }) {
     const tag = el('span', { className: 'tag' });
     const key = el('span', { className: 'key', ariaHidden: 'true' }, LETTERS[k]);
     const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, rich(text)), tag);
-    return { row, radio, tag, key, letter: LETTERS[k], out: false };
+    return { row, radio, tag, key, letter: LETTERS[k], out: false, tried: false };
   };
   // Answers that are code, such as [1, 2] or len(x), are set as code; numbers and plain words are not.
   const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /^\s*['"`]|[[\]{}=]|\w\(/.test(t));
@@ -1097,14 +1097,20 @@ export function start({ font }) {
   function optionView(q, name, order = q.options.map((_, i) => i)) {
     const mono = looksLikeCode(q.options);
     let lastWrong = -1;
-    const setMark = (o, kind, word) => {
-      o.row.classList.add(kind);
-      o.key.replaceChildren(disc(kind));
-      o.tag.replaceChildren(word);
+    // Gives an option its mark in its letter's place, where the eye already is, or with none (null) its letter back. word:
+    // what its row says at its end, which stays as it is where none is given.
+    const setMark = (o, kind, word = null) => {
+      o.row.classList.remove('right', 'wrong', 'unsure');
+      if (kind) o.row.classList.add(kind);
+      o.key.replaceChildren(kind ? disc(kind) : o.letter);
+      if (word !== null) o.tag.replaceChildren(word);
     };
     const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
     // Once checked, the options wait for Try again; one a hint ruled out stays out.
     const setLocked = (on) => shown.forEach((o) => (o.radio.disabled = on || o.out));
+    // In practice the options stay open after a miss, and each one tried keeps its ✗. While one of them is picked again it
+    // looks picked, as any other does.
+    const showTried = (again = null) => shown.filter((o) => o.tried).forEach((o) => setMark(o, o === again ? null : 'wrong'));
     // The options are named by their question, so tabbing into them says what they answer.
     const group = el('div', { className: 'answers opts', role: 'radiogroup' }, ...shown.map((o) => o.row));
     group.setAttribute('aria-labelledby', `${name}-q`);
@@ -1119,24 +1125,26 @@ export function start({ font }) {
         const k = v.picked();
         return { right: k === q.answer, said: q.options[k], truth: q.options[q.answer], why: k === q.answer ? '' : q.why?.[k] ?? '', because: q.because ?? null };
       },
-      // ✓ correct, ✗ wrong, ? correct but not sure: in the letter's place, so the mark sits where the eye already is.
       mark(r) {
-        const k = v.picked();
+        const o = shown.find((x) => x.radio.checked);
         const kind = resultOf(r);
-        setMark(shown.find((x) => x.k === k), kind, aside(WORD[kind]));
-        if (!r.right) lastWrong = k;
+        setMark(o, kind, aside(WORD[kind]));
+        if (r.right) return;
+        o.tried = true;
+        lastWrong = o.k;
       },
       reveal: () => setMark(shown.find((x) => x.k === q.answer), 'right', 'Answer'),
       reset() {
         for (const o of shown) {
-          o.row.classList.remove('right', 'wrong', 'unsure');
-          o.key.replaceChildren(o.letter);
-          o.tag.replaceChildren(o.out ? aside('ruled out') : '');
-          o.radio.checked = false;
+          setMark(o, null, o.out ? aside('ruled out') : '');
+          o.radio.checked = o.tried = false;
         }
         setLocked(false);
       },
-      lock: () => setLocked(true),
+      lock() {
+        setLocked(true);
+        showTried();
+      },
       focus: () => (shown.find((o) => o.radio.checked && !o.radio.disabled) ?? shown.find((o) => !o.radio.disabled)).radio.focus(),
       // A hint after a miss: the question's own, or else one more wrong option ruled out, with why (only with four or
       // more options, so the hint never leaves just the answer).
@@ -1165,7 +1173,10 @@ export function start({ font }) {
       },
       onChange: null,
     };
-    group.addEventListener('change', () => v.onChange?.());
+    group.addEventListener('change', () => {
+      showTried(shown.find((o) => o.radio.checked));
+      v.onChange?.();
+    });
     return v;
   }
 

@@ -106,7 +106,8 @@ function drawn({ phone, least }) {
       const marked = key.contains(disc);
       const filled = named(ring.backgroundColor) === 'text';
       said.push(marked ? markOf(disc) : `${key.textContent}${filled ? ' filled' : ''}`);
-      if (!marked) is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
+      if (marked) is(`behind the mark of ${what}`, `${line(ring, 'Left')}, ${named(ring.backgroundColor)}`, 'none, none');
+      else is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
       is(`the ring of ${what}, across`, box(key).width, 24);
       is(`the ring of ${what}, from the text's edge`, box(key).left, left);
       is(`the ring of ${what}, level with its words`, middle(box(key)), middle(field ? box(field) : firstLine(words)));
@@ -330,13 +331,15 @@ async function everyState({ frame }, look) {
   await look('practice options', 'another try', letters({ [first]: '✗, wrong rule', [second]: 'D filled, text rule' }), [WRONG]);
   await press(frame);
   await look('practice options', 'missed twice', letters({ [first]: '✗, wrong rule', [second]: '✗, wrong rule' }), [WRONG]);
+  await option(frame, first).click();
+  await look('practice options', 'one tried picked again', letters({ [first]: 'A filled, text rule', [second]: '✗, wrong rule' }), [WRONG]);
   await beside(frame, 'Show solution').click();
   await look('practice options', 'the solution', letters({ [first]: '✗, wrong rule', [answer]: '✓, right rule, Answer', [second]: '✗, wrong rule' }), [WRONG, 'Worked solution (help)']);
 }
 
 // The sheet of them that SHOTS saves: a column for each kind, two for the options, which have the most states; the ones to
 // practise go under what is typed.
-const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order: (?!not explained)/, /^names: (?!not explained)/, /^a number|^practice options: (picked|missed|another try)$/, /^words|^practice options: (missed twice|the solution)$/];
+const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order: (?!not explained)/, /^names: (?!not explained)/, /^a number|^practice options: (picked|missed|another try)$/, /^words|^practice options: (missed twice|one tried picked again|the solution)$/];
 const onSheet = (shots) => COLUMNS.map((column) => [...shots].filter(([name]) => column.test(name)).map(([name, png]) => ({ name, png })));
 // The lesson as it is without colour.
 const inGreys = (tab, on) => tab.evaluate((on) => (document.getElementById('f').style.filter = on ? 'grayscale(1)' : ''), on);
