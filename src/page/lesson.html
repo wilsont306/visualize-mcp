@@ -307,6 +307,12 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nb[data-outline="over"] .cards { opacity: .45; }
 .settings { margin: 8px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift); display: grid; gap: 10px; }
 .settings[hidden] { display: none; }
+/* On a phone, where the frame has a height of its own (full screen), they open just under the step bar, which sticks to
+ * the top: in view wherever the page is scrolled to. Taller than the view under it, they scroll in their own box. */
+@media not all and (min-width: 600px) {
+  .nb:not(.hugged) .settings { --under: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + 8px); position: sticky; top: var(--under); z-index: 3;
+    max-height: calc(100vh - var(--under) - var(--safe-bottom, 0px) - 8px); overflow: hidden auto; }
+}
 .sw { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong); margin-right: 7px; flex: none; }
 .sw.chat { background: linear-gradient(135deg, var(--surface) 50%, var(--ink-3) 50%); } .sw.yellow { background: #FFF2C2; } .sw.cream { background: #FBFAF6; } .sw.white { background: #FFFFFF; } .sw.blue { background: #E6EEFF; }
 [data-theme="dark"] .paper-row { display: none; }

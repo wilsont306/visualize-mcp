@@ -1504,3 +1504,162 @@ test('on a phone the list of steps opens with the step you are on in view', { ti
     await tab.close();
   }
 });
+
+// On a phone: where the open card's title is down the view, and the foot of the step bar, which sticks to the top.
+const titleAt = (frame) => frame.evaluate(() => ({ title: document.querySelector('.step[data-state="now"] h2').getBoundingClientRect().top, bar: document.getElementById('bar').getBoundingClientRect().bottom }));
+// The list of steps opened or closed by a tap on the step bar's segments.
+async function tapList(tab, frame, open) {
+  await tap(tab, frame.locator('#segs'), true);
+  await until(async () => (await outline(frame)).list, (list) => list === open, open ? 'the list to open' : 'the list to close');
+}
+
+// The page on a phone's screen this size: in full screen, or in a chat with this context.
+async function onPhone([width, height], use, chat = null) {
+  const host = await openHost(CAPS, { ...(chat ?? FILLED), ...CLAUDE.dark.context, platform: 'mobile' }, { width, touch: true });
+  try {
+    if (chat) await host.tab.setViewportSize({ width, height });
+    else await windowed(host, { width, height });
+    await use(host);
+    assert.deepEqual(host.seen.errors, []);
+  } finally {
+    await host.tab.close();
+  }
+}
+const CAPPED = { ...INLINE, containerDimensions: { maxHeight: 600 } };
+// The balisong lesson there, one step at a time, past its goal. Its steps 4 and 5 are far enough down the list of steps
+// for it to open scrolled.
+async function beginBalisong({ frame, bridge }) {
+  await teach(bridge, 'balisong-y2k');
+  await opened(frame);
+  await press(frame);
+}
+
+test('on a phone, one step at a time, the list of steps closed again leaves the open card where it was, its title in view: in full screen, and in a chat under a cap', { timeout: 120000 }, async () => {
+  for (const [size, chat] of [[[390, 700]], [[360, 640]], [[340, 700]], [[420, 600]], [[390, 780], CAPPED]]) {
+    await onPhone(size, async (host) => {
+      const { tab, frame } = host;
+      const where = `${size.join(' by ')}px${chat ? ', in the chat' : ''}`;
+      await beginBalisong(host);
+      for (const [k, id] of [[4, 'how'], [5, 'you-vs-pro']]) {
+        const what = `step ${k}, ${where}`;
+        while ((await at(frame)) !== `step-${id}`) {
+          const was = await at(frame);
+          await tap(tab, frame.locator('#onward'), true);
+          await until(() => at(frame), (now) => now !== was, 'the next step');
+        }
+        const before = await titleAt(frame);
+        assert.ok(before.title >= before.bar, `${what}: its title is under the step bar: ${JSON.stringify(before)}`);
+        await tapList(tab, frame, true);
+        await tapList(tab, frame, false);
+        assert.deepEqual(await titleAt(frame), before, `${what}: the list closed by its button`);
+        await tapList(tab, frame, true);
+        await tab.keyboard.press('Escape');
+        assert.equal((await outline(frame)).list, false);
+        assert.deepEqual(await titleAt(frame), before, `${what}: closed by Esc`);
+      }
+      // Further down a card, the student is back at the line they were on.
+      await wheel(tab, 200, async () => (await titleAt(frame)).title);
+      const reading = await titleAt(frame);
+      await tapList(tab, frame, true);
+      await tapList(tab, frame, false);
+      assert.deepEqual(await titleAt(frame), reading, `${where}: further down the card`);
+    }, chat);
+  }
+});
+
+test('on a phone in full screen the settings open just under the step bar, in view, over the list of steps or further down the page; closed again, the card is where it was', { timeout: 120000 }, async () => {
+  const settings = async (frame, what) => {
+    await drawnTwice(frame);
+    const s = await frame.evaluate(() => {
+      const r = document.getElementById('settings').getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, bar: document.getElementById('bar').getBoundingClientRect().bottom, view: innerHeight, lit: document.getElementById('settings-btn').getAttribute('aria-expanded') };
+    });
+    assert.ok(s.lit === 'true' && Math.abs(s.top - s.bar - 8) < 1 && s.bottom <= s.view, `${what}: they show whole, just under the step bar: ${JSON.stringify(s)}`);
+  };
+  const open = async (tab, frame, what) => {
+    await tap(tab, frame.locator('#settings-btn'), true);
+    await until(() => frame.locator('#settings').isVisible(), Boolean, `${what}: the settings`);
+    await settings(frame, what);
+    assert.equal((await outline(frame)).list, false, `${what}: and the list is closed`);
+  };
+  const close = async (tab, frame) => {
+    await tap(tab, frame.locator('#settings-btn'), true);
+    await until(() => frame.locator('#settings').isVisible(), (shows) => !shows, 'the settings to close');
+    await drawnTwice(frame);
+  };
+  const toStep4 = async (tab, frame) => {
+    await tapList(tab, frame, true);
+    await tap(tab, frame.locator('#map-list .map-row').nth(4), true);
+    await until(() => at(frame), (id) => id === 'step-how', 'step 4');
+    return titleAt(frame);
+  };
+  // One step at a time.
+  await onPhone([390, 780], async (host) => {
+    const { tab, frame } = host;
+    await beginBalisong(host);
+    const top = await toStep4(tab, frame);
+    await tapList(tab, frame, true);
+    await open(tab, frame, 'over the list');
+    await close(tab, frame);
+    assert.deepEqual(await titleAt(frame), top, 'the card at its top again');
+    await wheel(tab, 300, async () => (await titleAt(frame)).title);
+    const down = await titleAt(frame);
+    await open(tab, frame, 'further down the card');
+    await inChat(tab, 'dark');
+    await snap(tab, 'fix-outline-settings-phone');
+    await tap(tab, frame.locator('label.seg', { hasText: 'Just check' }), true);
+    await until(() => frame.locator('input[name="sure"]:checked').getAttribute('value'), (v) => v === 'off', 'a setting picked there');
+    await close(tab, frame);
+    assert.deepEqual(await titleAt(frame), down, 'the card as far down as it was');
+    // The whole lesson, picked there: they still show, so the keyboard stays in them, and once they close the card is up.
+    await open(tab, frame, 'for the whole lesson');
+    await tap(tab, frame.locator('label.seg', { hasText: 'The whole lesson' }), true);
+    await until(() => frame.evaluate(() => document.getElementById('nb').classList.contains('whole')), Boolean, 'the whole lesson');
+    await settings(frame, 'the whole lesson picked');
+    assert.equal(await frame.evaluate(() => document.activeElement.value), 'whole', 'the keyboard is on the setting they picked');
+    await close(tab, frame);
+    const bar = (await titleAt(frame)).bar;
+    const card = await topOf(frame, 'how');
+    assert.ok(Math.abs(card - bar - 8) < 2, `step 4 is up, just under the bar's ${bar}px: ${card}px`);
+  });
+  // The whole lesson: they are on the same step, and its card is where it was once the settings close.
+  await onPhone([390, 780], async ({ tab, frame, bridge }) => {
+    await teachWhole(bridge, 'balisong-y2k');
+    await until(() => marksOf(frame), (m) => m.length === 8, 'the whole lesson');
+    await wheelToCard(tab, frame, 'how');
+    await until(() => hereIn(frame), (k) => k === 4, 'step 4');
+    const was = await topOf(frame, 'how');
+    for (const [what, list] of [['the whole lesson, at step 4', false], ['the whole lesson, over the list', true]]) {
+      if (list) await tapList(tab, frame, true);
+      await open(tab, frame, what);
+      assert.equal(await hereIn(frame), 4, `${what}: "you are here" stays on step 4`);
+      await close(tab, frame);
+      assert.ok(Math.abs((await topOf(frame, 'how')) - was) < 1, `${what}: its card is where it was: ${was}px down the view, then ${await topOf(frame, 'how')}px`);
+      assert.equal(await hereIn(frame), 4, what);
+    }
+  });
+  // In a view too low for them they scroll in their own box, down to the last row, and the page stays. A style with a bar
+  // of another height, picked there, lays them out once: a second time would report a ResizeObserver loop.
+  await onPhone([390, 480], async (host) => {
+    const { tab, frame } = host;
+    await beginBalisong(host);
+    await open(tab, frame, 'a low view');
+    await frame.evaluate(() => addEventListener('error', (e) => console.error(e.message)));
+    await frame.locator('#style-pick').selectOption('soft');
+    await settings(frame, 'a low view, in another style');
+    const about = frame.locator('#about > summary');
+    const y = await frame.evaluate(() => scrollY);
+    while (!(await onScreen(tab, about)).whole) await wheel(tab, 100, () => frame.evaluate(() => document.getElementById('settings').scrollTop));
+    await tap(tab, about, true);
+    await until(() => frame.locator('#about-list dt').count(), (n) => n > 10, 'the rows of About this view');
+    assert.equal(await frame.evaluate(() => scrollY), y, 'the page did not scroll for it');
+  });
+  // In a chat under a cap they are at the page's top: with the card at its own, they show once they close the list.
+  await onPhone([390, 780], async (host) => {
+    const { tab, frame } = host;
+    await beginBalisong(host);
+    await toStep4(tab, frame);
+    await tapList(tab, frame, true);
+    await open(tab, frame, 'in a chat, over the list');
+  }, CAPPED);
+});

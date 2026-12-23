@@ -2440,13 +2440,15 @@ export function start({ font }) {
   // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from), as if the
   // settings were closed. It changes with what is above them: the title as the frame gets narrower, the line for a
   // step that needs room. And how tall the chat lets the view be, where it says (--cap): an outline over the card asks
-  // for no more.
+  // for no more. And how tall a phone's step bar is (--bar-h), for what comes to rest under it: the settings, and a
+  // card brought up.
   function place() {
     $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY - settingsHeight())}px`);
     const box = (inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
     const cap = box.maxHeight ?? box.height;
     if (cap > 0) $('outline').style.setProperty('--cap', `${cap}px`);
     else $('outline').style.removeProperty('--cap');
+    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
   }
   const above = new ResizeObserver(place);
   for (const id of ['title-block', 'settings', 'room']) above.observe($(id));
@@ -2456,8 +2458,11 @@ export function start({ font }) {
   // they are opened from. They open at that end of the rows (showCurrent), and the focus goes, without scrolling them,
   // to the step the end counts that is nearest the strip's numbers and shows whole.
   const toggles = [$('map-btn'), $('segs')];
+  let cardAt = 0; // where the card the student is on was in the view, when the rows opened
   function showList(open, { refocus = false, from = null, up = true } = {}) {
     if (open === rowsShow()) return;
+    const cardTop = () => steps[at].row.getBoundingClientRect().top;
+    if (open) cardAt = cardTop();
     // The steps the end counts, the nearest to this one first: the strip shows its numbers again once the rows open.
     const counted = !from ? [] : steps.map((_, k) => k).filter((k) => $('chips').children[k].hidden && (from === ends[0] ? k < at : k > at));
     if (from === ends[0]) counted.reverse();
@@ -2469,9 +2474,14 @@ export function start({ font }) {
     } else listing = open;
     layoutOutline();
     if (!open) {
-      // On a phone the cards are back in place of the rows: in the whole lesson, the one the student is on comes up, but
-      // not when the settings close the rows (up: false), for they are at the page's top.
-      if (up && !outline && !paced && at > 0) bringUp();
+      // On a phone the cards are back in place of the rows, and the page goes back to where it was, so the card is
+      // where the student left it. In the whole lesson the card comes up instead, as the chat may have scrolled too,
+      // but not when the settings close the rows (up: false): in the chat they are at the page's top.
+      if (!outline) {
+        fit(); // the line for a step that needs more room comes back with the card
+        if (up && !paced && at > 0) bringUp();
+        else scrollBy(0, cardTop() - cardAt);
+      }
       if (refocus) [opener, ...toggles].find((b) => b?.offsetParent)?.focus();
       return;
     }
@@ -2504,10 +2514,10 @@ export function start({ font }) {
     },
     true,
   );
-  // The room changes with the frame's width, with the host's safe area (the page's own padding) and with where the
-  // page is shown.
+  // The room changes with the frame's width, with the host's safe area (the page's own padding), with where the page is
+  // shown and with the style (a phone's step bar is taller in some).
   addEventListener('resize', layoutOutline);
-  new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display'] });
+  new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display', 'data-style'] });
 
   // ---- The whole lesson: where the student is -----------------------------------------------------------------------
   // With every card open, "you are here" is the card the student picked (its row or its number), or pressed or typed in,
@@ -2549,7 +2559,7 @@ export function start({ font }) {
   function bringUp(behavior = 'auto') {
     held = 'coming';
     const { row } = steps[at];
-    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`); // a phone's step bar, for the card to clear (CSS)
+    place(); // a phone's step bar as tall as it is now, for the card to clear
     row.scrollIntoView({ block: 'start', behavior });
     // Watched afresh, the observer reports on it even if as much of it shows as before.
     watch.unobserve(row);
@@ -2803,7 +2813,8 @@ export function start({ font }) {
     syncTheme(); // the style goes by where the page is now, and how tall the cards are by the style
     bringUp();
     // The keyboard goes along from the setting that opened the whole lesson: an arrow key there, to scroll, would change it.
-    if ($('settings').contains(document.activeElement)) (steps[at].cell.querySelector('h2') ?? $(`${steps[at].id}-kind`))?.focus({ preventScroll: true });
+    // Where the settings stay in view (a phone in full screen, CSS), it stays in them.
+    if ($('settings').contains(document.activeElement) && getComputedStyle($('settings')).position !== 'sticky') (steps[at].cell.querySelector('h2') ?? $(`${steps[at].id}-kind`))?.focus({ preventScroll: true });
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
   // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
