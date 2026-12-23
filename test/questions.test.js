@@ -4,12 +4,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, readLesson } from '../src/lesson/check.js';
+import { checkLesson, lessonNotes, readLesson } from '../src/lesson/check.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const copy = (x) => structuredClone(x);
+const EXAMPLES = await Promise.all(['balisong-y2k', 'quicksort', 'python-basics'].map(async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'))));
 
 // ---- A lesson with all three ----------------------------------------------------------------------------------------
 
@@ -199,4 +201,16 @@ test('the page drops key points, a list of wrong answers and a new case it canno
     assert.equal(problems.length, 1, `${what}: ${problems.join('\n')}`);
     assert.match(problems[0], problem, what);
   }
+});
+
+// ---- The examples --------------------------------------------------------------------------------------------------------
+
+test('the three examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
+  for (const { lesson } of EXAMPLES) {
+    assert.deepEqual(lessonNotes(lesson), [], lesson.topic);
+    assert.ok(lesson.keyPoints?.length >= 2, lesson.topic);
+  }
+  const problems = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.problems ?? []));
+  for (const kind of ['number', 'text']) assert.ok(problems.some((p) => p.kind === kind && p.wrong && p.again?.wrong), `a ${kind} problem with likely wrong answers, and in its new case`);
+  assert.ok(problems.some((p) => p.kind === 'choice' && p.again));
 });
