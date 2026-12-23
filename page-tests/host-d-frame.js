@@ -333,6 +333,31 @@ test('Ask is in reach on every card of the whole lesson: the head stays in view 
   }
 });
 
+test('the head that stays is one plain ground in every style: the title and the tools have none of their own on it', { timeout: 60000 }, async () => {
+  for (const [width, theme] of [[390, 'light'], [717, 'dark'], [1280, 'light']]) {
+    await lessonIn({ width, height: 700, full: true, theme }, async ({ tab, frame }) => {
+      await goTo(frame, 'run');
+      if (width > 390) await pick(frame, 'view', 'whole');
+      for (const style of STYLES) {
+        await pick(frame, 'style', style);
+        await frame.evaluate(() => scrollBy(0, 100));
+        await steady(frame);
+        const { stuck, parts } = await frame.evaluate(() => {
+          const box = (id) => document.getElementById(id).getBoundingClientRect();
+          // The head's own ground, just before Ask. Then what is behind each part: above the title's letters, before the
+          // track on a phone, and in the corner of each tool, inside its edge.
+          const [ask, title, track] = ['ask-btn', 'title', 'segs'].map(box);
+          const parts = [[ask.left - 6, ask.top + 8, 3, 3], [title.left + 2, title.top, 40, 2], ...(track.width ? [[track.left + 2, track.top + track.height / 2, 3, 3]] : [])];
+          return { stuck: document.getElementById('head').matches('.stuck'), parts: [...parts, ...['ask-btn', 'full-btn', 'settings-btn'].map(box).map((r) => [r.left + 5, r.top + 5, 3, 3])] };
+        });
+        assert.ok(stuck, `${style} at ${width}px`);
+        const grounds = (await drawn(await tab.screenshot(), width, parts)).map((part) => [...new Set(part.map((v) => v.toFixed(3)))].join(' '));
+        assert.deepEqual(new Set(grounds).size, 1, `${style}, ${theme} at ${width}px: ${grounds.join(', ')}`);
+      }
+    });
+  }
+});
+
 test('Settings is a card with a row a setting, the choices on one edge; Enter is Done; Start over asks first, and keeps the answers unless told to clear them', { timeout: 60000 }, async () => {
   for (const [width, full] of [[717, false], [390, false], [620, true], [1280, true]]) {
     await lessonIn({ width, full }, async ({ tab, frame }) => {

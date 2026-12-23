@@ -304,8 +304,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .goal:not([hidden]) + .msg { color: var(--ds-text-2); }
 .msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
 /* What stands on the page itself, here and under the card, has its plain colour behind it: a line of Paper's squares
- * would run through it. (:where, so that a button's states still show.) */
-#title, .goal, .msg, .top-row + .mode-note, :where(.top-row) button { background-color: var(--ds-behind); }
+ * would run through it. The head that sticks has a plain ground of its own. (:where, so that a button's states still show.) */
+.top-row:not(.stuck) #title, .goal, .msg, .top-row + .mode-note, :where(.top-row:not(.stuck)) button { background-color: var(--ds-behind); }
 
 /* A phone's bar: the title over the track, how each step went in a row of marks, are one button that opens Contents
  * (.segs, with the title laid over it). Its slots stand 4px apart, and where they don't all fit, those around the step you
@@ -315,6 +315,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .segs { display: none; }
 @media not all and (min-width: 600px) {
   .title-row:has(> .segs:not([hidden])) h1 { position: relative; align-self: start; padding-block: calc((var(--ds-tap) - var(--ds-cap-row) - var(--ds-s1) - var(--ds-mark-track)) / 2) 0; pointer-events: none; }
+  .title-row:has(> .segs:not([hidden])) #title { background: none; }
   .segs { display: grid; align-content: center; min-height: var(--ds-tap); margin-inline-start: calc(-1 * var(--ds-s2)); padding: calc(var(--ds-cap-row) + var(--ds-s1)) 0 0 var(--ds-s2); }
   .seg-track { flex-wrap: nowrap; min-width: 0; min-height: var(--ds-mark-track); }
   .seg-track .slot { flex: none; margin: 0; }
