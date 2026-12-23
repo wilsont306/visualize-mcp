@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { buildLesson } from '../src/page.js';
-import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, loadClip, trackHands, SHOTS, snap, saveSheet } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -262,6 +262,19 @@ function ragged() {
 }
 
 // ---- Every kind of step ------------------------------------------------------------------------------------------------
+// All of these, for what shows now: what breaks the system, a line each, and the sizes, colours and distances it was
+// read from.
+async function measured(host, { theme, width, style = 'claude' }) {
+  const { frame } = host;
+  const touch = width < 600;
+  const found = await read(host);
+  const parts = await frame.evaluate(placed);
+  const { low } = await lowContrast(frame, '#nb', CHATS[theme]);
+  const off = [...offSystem(found, { style, touch }), ...misplaced(parts, { width, style }), ...low, ...(await frame.evaluate(small, touch ? 44 : 36))];
+  for (const look of [broken, cutOff, offCentre, ragged]) off.push(...(await frame.evaluate(look)));
+  return { off, found, parts };
+}
+
 // The four widths the page is seen at: a phone; Claude's side panel as it opens, and full screen, which wear the three
 // styles in turn; and the owner's chat. columns: the scenes on the sheet that SHOTS saves of each.
 const PLACES = [
@@ -295,13 +308,10 @@ for (const { name: place, width, full = false, columns } of PLACES) {
         for (const style of full ? STYLES : ['claude']) {
           if (style !== 'claude') await wear(frame, style);
           const where = `${scene}${full ? `, ${style}` : ''}`;
-          const found = await read(host);
+          const { off: lines, found, parts } = await measured(host, { theme, width, style });
           for (const [kind, value] of found) if (kind === 'type') types.add(`${Math.round(value[0])}`);
-          const parts = await frame.evaluate(placed);
           if (parts && !parts['the main button from the corner'] && style === 'claude') noMain.push(scene);
-          const { low } = await lowContrast(frame, '#nb', CHATS[theme]);
-          const tiny = await frame.evaluate(small, phone ? 44 : 36);
-          for (const line of [...offSystem(found, { style, touch: phone }), ...misplaced(parts, { width, style }), ...low, ...tiny, ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre)), ...(await frame.evaluate(ragged))]) if (!off.has(line)) off.set(line, `${where}: ${line}`);
+          for (const line of lines) if (!off.has(line)) off.set(line, `${where}: ${line}`);
           if (style === 'paper' && (await places(frame)) !== claudes) off.set(`${scene} in paper`, `${scene}: Paper is laid out as Claude's look is`);
           if (SHOTS && columns.flat().includes(scene)) shots.push({ name: where, png: await snap(tab, frame) });
         }
@@ -853,6 +863,32 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
     await steady(frame);
     assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[1], inFoot()], 'with the outline folded');
   });
+});
+
+test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, in the system’s sizes and colours', { timeout: 120000 }, async () => {
+  // In the page: what shows in a part, and the space between one and the next, in pixels.
+  const stack = (e) => {
+    const shown = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE || n.checkVisibility());
+    const boxes = shown.filter((n) => n.nodeType === Node.ELEMENT_NODE).map((n) => n.getBoundingClientRect());
+    return { parts: shown.map((n) => n.localName ?? `the words “${n.data}”`), gaps: boxes.slice(1).map((r, i) => Math.round((r.top - boxes[i].bottom) * 10) / 10) };
+  };
+  for (const { theme, width } of [{ theme: 'dark', width: 717 }, { theme: 'light', width: 390 }]) {
+    await lessonIn({ example: 'balisong-y2k', theme, width, touch: width < 600 }, async (host) => {
+      const { tab, frame } = host;
+      const card = now(frame);
+      await trackHands(tab);
+      await press(frame);
+      await goTo(frame, 'you-vs-pro');
+      await loadClip(host);
+      assert.deepEqual(await card.locator('.clip').evaluate(stack), { parts: ['figcaption', 'div', 'div', 'p', 'label'], gaps: [8, 8, 8, 8] }, `whose clip, the clip, the part to use, its length and Mirrored, ${width}px`);
+      await card.locator('.pro-compare > summary').click();
+      await loadClip(host, 'Load the pro clip');
+      await card.getByRole('button', { name: 'Track and compare' }).click();
+      await until(() => card.locator('.report').innerText(), (words) => words.includes('On average'), 'the comparison to end', 40000);
+      assert.deepEqual(await card.locator('.report').evaluate(stack), { parts: ['p', 'p', 'div', 'ul', 'div'], gaps: [12, 12, 12, 12] }, `the match, what it means, the table, the moments and Ask, ${width}px`);
+      assert.deepEqual((await measured(host, { theme, width })).off, []);
+    });
+  }
 });
 
 // ---- The stylesheet ----------------------------------------------------------------------------------------------------

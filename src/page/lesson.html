@@ -589,7 +589,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .tutor { margin-block: var(--ds-s3); }
 .cell-h + .tutor { margin-top: 0; }
 .tutor:last-child { margin-bottom: 0; }
-.tutor-note { margin-top: var(--ds-s2); }
+.tutor-note, .inline-acts + .small-note:not(:empty) { margin-top: var(--ds-s2); }
 .tutor > .tutor-note { margin: 0; }
 .tutor-note:empty, .tutor-back:has(> [hidden]) { display: none; }
 /* After a question sent from full screen on a phone, the way back to the chat, where Claude answers (lesson.js). */
@@ -847,15 +847,17 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 /* What to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A player
  * shows only once its clip is there. */
 .refs, .checkpoints, .moments { display: grid; gap: var(--ds-s1); }
-.clip-slot:empty, .try-note:empty, .off-why:empty { display: none; }
+.clip-slot:empty, .moments:empty, .try-note:empty, .off-why:empty { display: none; }
 .clip { margin-top: var(--ds-s3); max-width: var(--ds-measure); }
+.clip > * + * { margin-top: var(--ds-s2); }
+.clip > .inline { display: block; }
 .clip figcaption { font-weight: var(--ds-strong); }
 .clip-stage { position: relative; background: var(--clip); aspect-ratio: 4 / 3; border-radius: var(--ds-r-md); overflow: hidden; }
 .clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); margin-top: var(--ds-s2); }
+.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
 .secs { width: 88px; }
-.report { margin-top: var(--ds-s3); }
+.report, .report > * + * { margin-top: var(--ds-s3); }
 .similarity { font: var(--ds-strong) var(--ds-head) var(--font-ui); }
 progress { width: 100%; margin-top: var(--ds-s2); }
 
