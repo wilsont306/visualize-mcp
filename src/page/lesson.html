@@ -264,7 +264,6 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 @media not all and (min-width: 600px) { :is(.rig-scrub, .rig-acts, .play-row) .choice > :first-child { display: none; } }
 .tick { min-height: var(--ds-tap); cursor: pointer; }
 .tick input { flex: none; width: var(--ds-icon); height: var(--ds-icon); margin: 0; cursor: inherit; }
-.actions select { min-height: var(--ds-tap); padding-block: var(--ds-s1); }
 
 /* ---- One column ------------------------------------------------------------------------------------------------- */
 /* The host's safe area (a phone's notch, or the chat's box over the page) pads the column: lesson.js sets --safe-*.
@@ -903,20 +902,33 @@ tbody th { font-weight: var(--ds-strong); }
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
 /* ---- Footage ----------------------------------------------------------------------------------------------------------- */
-/* What to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A player
- * shows only once its clip is there. */
-.refs, .checkpoints, .moments { display: grid; gap: var(--ds-s1); }
+/* What to look for and the pro's moments, a row each, then your try; the pro clip and the comparison folded under them. A
+ * player shows only once its clip is there. */
+.refs, .checkpoints, .moments { display: grid; list-style: none; padding: 0; }
+.checkpoints, .moments { gap: var(--ds-s1); }
+.body > * + h3 { margin-top: var(--ds-s4); }
+.body > h3 + * { margin-top: var(--ds-s1); }
+.body > h3 + .refs { margin-top: 0; }
+.refs a { text-decoration: none; }
+.refs a > span > * { display: block; }
+.refs b { text-decoration: underline; }
+@media (hover: hover) { .refs a:hover { background-color: var(--ds-fill); } }
 .clip-slot:empty, .try-note:empty, .off-why:empty { display: none; }
-.clip { margin-top: var(--ds-s3); max-width: var(--ds-measure); }
-.clip figcaption { font-weight: var(--ds-strong); }
+.clip { max-width: calc(var(--ds-picture) * 4 / 3); }
+.clip > * + * { margin-top: var(--ds-s2); }
+.clip > .eyebrow + * { margin-top: var(--ds-s1); }
 .clip-stage { position: relative; background: var(--clip); aspect-ratio: 4 / 3; border-radius: var(--ds-r-md); overflow: hidden; }
 .clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); margin-top: var(--ds-s2); }
-.secs { width: 88px; }
-.report { margin-top: var(--ds-s3); }
+.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s4); }
+.secs { width: calc(3 * var(--ds-s6)); }
+:is(.pro-compare, .report) > * + * { margin-top: var(--ds-s3); }
+.pro-compare > summary + * { margin-top: 0; }
 .similarity { font: var(--ds-strong) var(--ds-head) var(--font-ui); }
-progress { width: 100%; margin-top: var(--ds-s2); }
+.report tbody th { white-space: nowrap; }
+.moments li { display: flex; align-items: center; gap: var(--ds-s3); }
+.moments span { flex: 1; }
+progress { width: 100%; }
 
 /* ---- Photos ------------------------------------------------------------------------------------------------------------- */
 /* As wide as the card, and no taller than a drawing may be: a tall one stands on the text edge, no wider than its shape
