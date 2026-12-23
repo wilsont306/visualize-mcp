@@ -494,10 +494,12 @@ async function drawn(png, wide, parts) {
     [`data:image/png;base64,${png.toString('base64')}`, wide, parts],
   );
 }
-// The contrast between the lightest and the darkest of them, and the share of the pixels of two that differ by a quarter
-// of the way from black to white, as the eye counts it.
+// The contrast between the lightest and the darkest of them, and the share of the pixels of two that differ by a fifth of
+// the way from black to white, as the eye counts it. Between two discs of the same grey it is 6% or more with another sign
+// in each, and nothing with the same one, at one pixel to a point and at two: they tell apart from half of that (APART).
 const contrast = (part) => (Math.max(...part) + 0.05) / (Math.min(...part) + 0.05);
-const unlike = (a, b) => a.filter((v, k) => Math.abs(v ** (1 / 2.2) - b[k] ** (1 / 2.2)) > 0.25).length / a.length;
+const unlike = (a, b) => a.filter((v, k) => Math.abs(v ** (1 / 2.2) - b[k] ** (1 / 2.2)) > 0.2).length / a.length;
+const APART = 0.03;
 
 test('keys-12: in greys and in forced colours the rail, the outline, Contents and the track tell right, missed, not sure, done and not tried apart, and the step they are on', { timeout: 180000 }, async (t) => {
   const looks = new Map(); // for SHOTS: each list in greys and in forced colours, on dark and on light
@@ -541,11 +543,11 @@ test('keys-12: in greys and in forced colours the rail, the outline, Contents an
           const names = Object.keys(RESULTS);
           const least = Math.min(...names.flatMap((a, i) => names.slice(i + 1).map((b) => unlike(mark(a), mark(b)))));
           t.diagnostic(`${what}: ${(100 * least).toFixed(0)}% of a mark differs at least`);
-          for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(unlike(mark(a), mark(b)) >= 0.05, `${what}: ${a} and ${b} look alike (${(100 * unlike(mark(a), mark(b))).toFixed(1)}%)`);
-          assert.ok(unlike(mark('done'), parts[4]) <= 0.02, `${what}: two steps done have the same mark`);
+          for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(unlike(mark(a), mark(b)) >= APART, `${what}: ${a} and ${b} look alike (${(100 * unlike(mark(a), mark(b))).toFixed(1)}%)`);
+          assert.ok(unlike(mark('done'), parts[4]) <= 0.01, `${what}: two steps done have the same mark`);
           for (const name of names) if (name !== 'none') assert.ok(contrast(mark(name)) >= 3, `${what}: ${name} stands out (${contrast(mark(name)).toFixed(2)}:1)`);
           if (list.startsWith('#seg')) {
-            for (const name of names) assert.ok(unlike(mark(name), parts[here]) >= 0.05, `${what}: the step they are on and one ${name} look alike`);
+            for (const name of names) assert.ok(unlike(mark(name), parts[here]) >= APART, `${what}: the step they are on and one ${name} look alike`);
             assert.ok(contrast(parts[here]) >= 4.5, `${what}: its number reads`);
           } else {
             // At its left edge the step they are on has a rule, or in the reader's own colours a ground, that no other has.
