@@ -369,7 +369,7 @@ Five kinds. One state set for all of them.
   stays in its ring, for the drawing, and the disc comes after the list, then "Answer: …" once the answer is shown, under
   the list where the row has no room for it. A typed answer: the disc stands in the field's end, and the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
-  has no "Try again": it stays open, and its mark goes as the answer changes.
+  has no "Try again": it stays open. A typed answer's mark goes as the answer changes; an option that was tried keeps its ✗.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first".

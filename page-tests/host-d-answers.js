@@ -178,16 +178,20 @@ function drawn({ phone, least }) {
 
 // ---- Every kind of question, every way it can go ------------------------------------------------------------------------
 // A lesson that asks each kind of question once for each way it can go: an option missed twice, one right, one right but
-// not sure; an order and a drawing's names, missed twice and right; a number with its unit and words to type, missed to
-// the worked solution, and right. The questions are the examples' own; the first has no hint of its own, so its hint
-// rules an option out.
+// not sure; an order and a drawing's names, missed twice and right; to practise, a number with its unit and words to type,
+// missed to the worked solution, and right, and options, missed twice. The questions are the examples' own; the first has
+// no hint of its own, so its hint rules an option out.
 const PICK = () => ({ ...blockOf('quicksort', 'quiz').questions[0], hint: undefined });
 const [NUMBER, WORDS] = [0, 1].map((k) => () => ({ ...blockOf('quicksort', 'practice').problems[k], ...(k ? {} : { unit: 'comparisons' }) }));
+const TRIED = () => {
+  const { q, options, answer, why } = PICK();
+  return { kind: 'choice', q, options, answer, why, solution: ['Each partition compares every other item in its range with the pivot: 7, then 6, and so on.', '7 + 6 + 5 + 4 + 3 + 2 + 1 = 28.'] };
+};
 function everyKind() {
   const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
   const quiz = blockOf('balisong-y2k', 'quiz');
   const [, order, names] = quiz.questions;
-  const practice = { ...blockOf('quicksort', 'practice'), sources: quiz.sources, problems: [NUMBER(), NUMBER(), WORDS(), WORDS()] };
+  const practice = { ...blockOf('quicksort', 'practice'), sources: quiz.sources, problems: [NUMBER(), NUMBER(), WORDS(), WORDS(), TRIED()] };
   return { blocks: [...blocks.filter((b) => ['note', 'diagram'].includes(b.type)), { ...quiz, questions: [PICK(), PICK(), PICK(), order, order, names, names] }, practice] };
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -292,12 +296,25 @@ async function everyState({ frame }, look) {
     await field.fill(String(problem.answer ?? problem.accept[0]));
     await press(frame);
     await look(kind, 'right', ['field ✓, right rule'], [RIGHT]);
-    if (kind === 'a number') await press(frame);
+    await press(frame);
   }
+
+  // Options to practise: they stay open after a miss, and each one tried keeps its mark. How sure is not asked.
+  await option(frame, first).click();
+  await look('practice options', 'picked', letters({ [first]: 'A filled, text rule' }), []);
+  await press(frame); // Check
+  await look('practice options', 'missed', letters({ [first]: '✗, wrong rule' }), [WRONG]);
+  await option(frame, second).click();
+  await look('practice options', 'another try', letters({ [first]: '✗, wrong rule', [second]: 'D filled, text rule' }), [WRONG]);
+  await press(frame);
+  await look('practice options', 'missed twice', letters({ [first]: '✗, wrong rule', [second]: '✗, wrong rule' }), [WRONG]);
+  await beside(frame, 'Show solution').click();
+  await look('practice options', 'the solution', letters({ [first]: '✗, wrong rule', [answer]: '✓, right rule, Answer', [second]: '✗, wrong rule' }), [WRONG, 'Worked solution (help)']);
 }
 
-// The sheet of them that SHOTS saves: a column for each kind, two for the options, which have the most states.
-const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order/, /^names/, /^a number/, /^words/];
+// The sheet of them that SHOTS saves: a column for each kind, two for the options, which have the most states; the ones to
+// practise go under what is typed.
+const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order/, /^names/, /^a number|^practice options: (picked|missed|another try)$/, /^words|^practice options: (missed twice|the solution)$/];
 const onSheet = (shots) => COLUMNS.map((column) => [...shots].filter(([name]) => column.test(name)).map(([name, png]) => ({ name, png })));
 // The lesson as it is without colour.
 const inGreys = (tab, on) => tab.evaluate((on) => (document.getElementById('f').style.filter = on ? 'grayscale(1)' : ''), on);
