@@ -915,7 +915,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
 
     // A number in the strip: named for its step and how it went, described by what the step is for.
     const chip = await ax(host, '#chips .chip[aria-current="step"]');
-    assert.equal(chip.name, `Step ${quiz + 1}: ${blocks[quiz].title}`);
+    assert.equal(chip.name, `Step ${quiz + 1}: ${blocks[quiz].title}, not quite`, 'the first answer’s result, on the open step’s number too');
     assert.equal(chip.description, blocks[quiz].summary, 'described by its summary, not its name again');
     const done = await ax(host, '#chips li:nth-child(2) .chip');
     assert.equal(done.description, blocks[0].summary);

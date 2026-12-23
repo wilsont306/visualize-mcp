@@ -2409,15 +2409,17 @@ export function start({ font }) {
       const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
       const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
       marks[j] = state || 'now';
+      // The open step's number has its mark beside it once an answer there has one.
+      const went = j === at && (s.kind === 'review' || itemKeys(s.block).length > 0) && s.state !== 'todo' && s.state;
       const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
-      const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built && s.seen ? 'not tried' : 'not started' }[state];
+      const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built && s.seen ? 'not tried' : 'not started' }[state || went];
       // The name starts with what the number stands for: a step, the goal, a review or the recap.
       chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
       chip.setAttribute('aria-description', plain(summaryOf(s))); // not the title, which says the name again
       chip.dataset.step = j;
       if (j === at) chip.setAttribute('aria-current', 'step');
       chip.addEventListener('click', () => jump(j));
-      return el('li', {}, chip);
+      return el('li', {}, chip, went && disc(RESULT[went][0], 'track'));
     });
     $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
     const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');

@@ -374,6 +374,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 :is(.chip, .n).ok { --of: var(--ds-right); }
 :is(.chip, .n).miss { --of: var(--ds-wrong); }
 .chip[aria-current="step"], .nb[data-outline] .map-list .n.now { background: var(--ds-text); border-color: var(--ds-text); color: var(--ds-on-mark); }
+.chip + .disc { position: absolute; right: calc(-1 * var(--ds-s2)); bottom: calc(-1 * var(--ds-s2)); }
 .ol-cell .more { align-self: center; font: var(--ds-strong) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; }
 /* Open: the list scrolls in the box. Over the card, the box is as wide as the outline is where it has room, and has a
  * ground of its own, whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it
