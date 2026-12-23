@@ -417,3 +417,39 @@ test('teach says what Commons says each photo shows, beside where it is used, af
   assert.doesNotMatch(down.text, /Commons says/);
   assert.doesNotMatch((await teach(wikimedia())).text, /Commons says/, 'nor has a lesson with no photos');
 });
+
+// ---- Where the model is told to look first ------------------------------------------------------------------------
+
+test('the plan, teach and the photo’s own fields say to use a photo that was seen, and what it has to show', async () => {
+  const client = await connect(wikimedia());
+  try {
+    for (const kind of ['skill', 'algorithm', 'concept']) {
+      const plan = (await client.callTool({ name: 'research_plan', arguments: { topic: 'Tie a bowline', kind } })).content[0].text;
+      const line = plan.split('\n').filter((l) => /photo/i.test(l));
+      assert.equal(line.length, 1, `one line on photos for a ${kind}`);
+      assert.match(line[0], /call find_photos/);
+      assert.match(line[0], /in place of web searches for pictures/);
+      assert.match(line[0], /goal/);
+      assert.match(line[0], /abstract topic needs none/);
+    }
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'teach');
+    const lesson = tool.inputSchema.properties.lesson.properties;
+    const step = lesson.blocks.items.oneOf.find((b) => b.properties.type.const === 'steps').properties.items.items.properties;
+    const image = (i) => [i.description, ...Object.values(i.properties).map((p) => p.description)].join('\n');
+    const teach = tool.description.split('\n').find((l) => l.startsWith('Photos'));
+    for (const [where, words] of [['teach', teach], ['the goal’s image', image(lesson.image)], ['a step’s image', image(step.image)]]) {
+      assert.match(words, /find_photos/, `${where}: where to see them`);
+      assert.match(words, /could be mixed up/, `${where}: the caption names the parts`);
+      assert.match(words, /really in the picture/, where);
+      assert.match(words, /exact picture does not matter/, where);
+    }
+    for (const [where, words] of [['teach', teach], ['a step’s image', image(step.image)]]) {
+      assert.match(words, /what the step says at that moment, from the student's side/, where);
+      assert.match(words, /still.*GIF|GIF.*still/, where);
+      assert.match(words, /unless the motion is the point/, where);
+    }
+    assert.match(teach, /"the taped tip is the tail"/);
+  } finally {
+    await client.close();
+  }
+});

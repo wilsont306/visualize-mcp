@@ -107,10 +107,10 @@ const part = z.strictObject({
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
 const image = z
   .strictObject({
-    file: z.string().optional().describe('The exact name of a Wikimedia Commons file you found, the part after "File:", e.g. "Rubik\'s cube.svg". Preferred'),
-    search: z.string().optional().describe('Or a few words to search Commons with, e.g. "solved Rubik\'s cube"; the server picks the best match'),
-    alt: z.string().describe('What the photo shows, for people who cannot see it'),
-    caption: z.string().optional().describe('A few words under the photo'),
+    file: z.string().optional().describe('The exact name of a Wikimedia Commons file you have seen (find_photos gives it), such as "Rubik\'s cube.svg"'),
+    search: z.string().optional().describe('Or a few words to search Commons with, when the exact picture does not matter'),
+    alt: z.string().describe('What is really in the picture, for people who cannot see it'),
+    caption: z.string().optional().describe('A few words under the photo, naming any parts that could be mixed up'),
   })
   .optional()
   .describe('A photo: "file" or "search", one of the two');
@@ -133,7 +133,7 @@ const block = z.discriminatedUnion('type', [
     items: z.array(
       z.strictObject({
         text: z.string().describe('One action, starting with a verb, at most 200 characters'),
-        image: image.describe('A photo of this step, when one shows it better than words'),
+        image: image.describe('A photo of this step, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. Prefer a still to a GIF, which loops with no way to stop it, unless the motion is the point'),
         highlight,
         tip: z.string().optional(),
         mistake: z.string().optional(),
