@@ -769,11 +769,11 @@ export function start({ font }) {
       if (!model) return;
       const spot = travels() ? tryBox() ?? items[shown].open : null;
       if (spot) {
-        if (spot.previousElementSibling !== model.controls) spot.before(figure, model.controls);
+        if (spot.previousElementSibling !== model.controls) keepKeys(() => spot.before(figure, model.controls));
         return;
       }
       if (figure.parentElement === body) return;
-      body.prepend(figure, model.controls);
+      keepKeys(() => body.prepend(figure, model.controls));
       // It has left the step in play for the top of the card, where it sticks: the step comes into view under it.
       if (steps[at] === c.step && paced && stuck() && (shown > 0 || tryBox())) inView(bring, { moved: true });
     }
@@ -2352,9 +2352,9 @@ export function start({ font }) {
   // at the top has a segment for each step, and opens the same rows in place of the open card. layoutBar draws the
   // numbers, the segments and the rows; layoutOutline picks what shows.
   const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
-  // The numbers and the rows are one Tab stop each: the step you are on, or the one the arrows moved to, takes Tab. The
-  // arrows, Home and End move between them, and Enter or Space opens a step. (An end of the strip, in the chat, is no
-  // stop of its own: the arrows bring in the numbers it counts, see fitNumbers.) Each knows the step it opens
+  // The numbers and the rows are one Tab stop each: the step you are on, or the one the keyboard went to there since,
+  // takes Tab. The arrows, Home and End move between them, and Enter or Space opens a step. (An end of the strip, in the
+  // chat, is no stop of its own: the arrows bring in the numbers it counts, see fitNumbers.) Each knows the step it opens
   // (data-step), so the keyboard keeps its step when they are drawn again, or when the outline folds or opens. A step's
   // number is named for the step and how it went, and described by what the step is for, as its row is.
   const lists = [$('chips'), $('map-list')];
@@ -2368,6 +2368,8 @@ export function start({ font }) {
     return stop;
   }
   for (const list of lists) {
+    // However the keyboard comes to a step: by the arrows, by a press, or from the page as it opens the rows (showList).
+    list.addEventListener('focusin', (e) => rove(list, stepAt(e.target)));
     list.addEventListener('keydown', (e) => {
       const items = itemsOf(list);
       const k = items.indexOf(e.target);
@@ -3185,7 +3187,7 @@ export function start({ font }) {
     const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
     const past = () => actsEnd(step) - line - (asking?.list.offsetHeight ?? 0) - settingsHeight() - cap;
     const goal = steps.find((s) => s.kind === 'intro' && s.built);
-    if (goal) photoFor(goal, goal === step && cap > 0 ? past : null);
+    if (goal) keepKeys(() => photoFor(goal, goal === step && cap > 0 ? past : null));
     let tooTall = false;
     if (lesson && paced && step && inlineInChat() && host) tooTall = cap > 0 ? past() > 0 : canFull && TALL.has(step.block?.type);
     const says = canFull ? 'This step needs more room.' : 'This step goes on below: scroll to see the rest.';
@@ -3241,6 +3243,13 @@ export function start({ font }) {
   // its mode changes, before what is brought into view is measured.
   const seatParts = () => steps.forEach((s) => s.c?.seat?.());
   addEventListener('resize', seatParts);
+  // Puts parts of the page in another place in it (move). The browser takes the keyboard off what is moved: what had it
+  // there gets it back, unless the keyboard is out in the chat, where the student may be writing.
+  function keepKeys(move) {
+    const on = document.hasFocus() ? document.activeElement : null;
+    move();
+    if (on && on !== document.activeElement) on.focus({ preventScroll: true });
+  }
 
   // Brings part of the page into view: show() scrolls it there. The frame may not have the size it is going to yet:
   // inline, the chat fits it to the page once it hears the page's new height; and when the view has moved, to full screen
