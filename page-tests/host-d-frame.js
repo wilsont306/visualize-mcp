@@ -1,0 +1,728 @@
+// npm run test:host (this file: node --test page-tests/host-d-frame.js)
+//
+// The frame of the lesson, measured against docs/design/system.md, sections 3 and 4: the head with its tools, the steps
+// down the side (the rail from 600px, the outline from 1050px), a phone's track of marks, Contents and Settings in the
+// card's place, and the foot that sticks where the host gives the page its height. The student always sees where they are
+// and how each step went, every part keeps its place from the opening card to the recap, and the next action is in reach.
+// The problems a walk through the last version found in these parts are each a test here, named as they were there (keys-5,
+// wide-2). What the rows say and do is page-tests/host-outline.js and host-map.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, setWidth, steady, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet } from './harness.js';
+
+useHost(['quicksort', 'balisong-y2k', 'python-basics']);
+
+const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
+const STYLES = ['claude', 'paper', 'bold'];
+// Opens an example in a frame this wide. full: in the side panel or full screen (the page can't tell them apart), this
+// tall, with this much of its end under Claude's message box (box); else in the chat, which lets it be as tall as the cap.
+async function lessonIn({ width, height = 900, full = false, box = 0, cap = null, theme = 'dark', touch = width < 600, example = 'quicksort', photo = null, lesson }, use) {
+  const context = { ...claude(theme), displayMode: full ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...(box ? { safeAreaInsets: { top: 0, right: 0, bottom: box, left: 0 } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) };
+  const host = await openHost(CAPS, context, { width, touch });
+  const { tab, frame, seen } = host;
+  tab.setDefaultTimeout(10000);
+  try {
+    await paintChat(tab, theme);
+    await tab.setViewportSize({ width: full ? width : Math.max(800, width), height });
+    if (full) {
+      host.setContext({});
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === height, 'the frame to fill the window');
+    }
+    await tab.route(/cdn\.jsdelivr\.net/, () => {}); // Python is left loading
+    await show(host, { example, photo, lesson });
+    await tab.locator('#f').focus(); // the keyboard is in the lesson, as after a press in it
+    await steady(frame);
+    await use(host);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+}
+// quicksort's five steps, over and over, each time with names of their own: a lesson of n steps. (teach takes 12 at most;
+// the page takes what it gets.)
+const lessonOf = (n) => ({
+  blocks: Array.from({ length: n }, (_, k) => {
+    const block = results.quicksort.result.structuredContent.lesson.blocks[k % 5];
+    const round = Math.floor(k / 5) + 1;
+    return round === 1 ? block : { ...block, id: `${block.id}-${round}`, title: `${block.title}, part ${round}` };
+  }),
+});
+// What opens Contents at this width: the rail's tool, or on a phone the bar. From 1050px the outline is there instead.
+const opener = (width) => (width < 600 ? '#segs' : '#map-btn');
+const pick = async (frame, name, value) => {
+  await frame.locator(`input[name="${name}"][value="${value}"]`).evaluate((input) => input.click());
+  await steady(frame);
+};
+// Steps answered so that each result is in the lists: 1 read, 2 not tried, 3 right, 4 read, 5 missed, 8 skipped.
+const RESULTS = { done: 1, none: 2, right: 3, wrong: 5, unsure: 8 };
+async function answered({ frame }) {
+  const quiz = blockOf('quicksort', 'quiz').questions[0];
+  await goTo(frame, 'check');
+  await now(frame).locator('.opt').nth(quiz.answer).click();
+  await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+  await goTo(frame, 'practice');
+  await now(frame).locator('.answer').fill('1');
+  await press(frame);
+  await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the miss');
+  await goTo(frame, 'check-2');
+  await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+  await goTo(frame, 'vs-2');
+}
+
+// ---- Where everything is ----------------------------------------------------------------------------------------------
+// In the page: the left edge, the top (down the page) and the right edge of each part of the frame, null for one that does
+// not show. The card is what is in its place: the open step's, Contents or Settings.
+const places = async (frame) => {
+  await steady(frame);
+  return frame.evaluate(() => {
+    scrollTo(0, 0);
+    const place = (e) => {
+      if (!e?.getClientRects().length) return null;
+      const r = e.getBoundingClientRect();
+      return [r.left, r.top + scrollY, r.right].map((v) => Math.round(v * 10) / 10);
+    };
+    const [title, track, ask, view, settings, steps, tool] = ['title-h', 'segs', 'ask-btn', 'full-btn', 'settings-btn', 'ol-box', 'map-btn'].map((id) => place(document.getElementById(id)));
+    const card = place([...document.querySelectorAll('.step[data-state="now"] .cell, .panel')].find((e) => e.getClientRects().length));
+    return { title, track, ask, view, settings, steps, tool, card };
+  });
+};
+const moved = (was, is) => Object.keys(was).filter((part) => (was[part] === null) !== (is[part] === null) || was[part]?.some((v, i) => Math.abs(v - is[part][i]) > 1)).map((part) => `${part} from ${was[part]} to ${is[part]}`);
+
+// The four widths, a phone's in the panel too, with the card's left edge and top as the system gives them, and the left
+// edge of the steps beside it. shots: the scenes on the sheet that SHOTS saves of each.
+const FRAMES = [
+  { name: 'phone', width: 390, height: 844, corner: [16, 76] },
+  { name: 'narrow panel', width: 390, height: 700, full: true, corner: [16, 76] },
+  { name: 'panel', width: 620, height: 900, full: true, corner: [80, 68], steps: 16 },
+  { name: 'chat', width: 717, corner: [80, 68], steps: 16 },
+  { name: 'wide', width: 1280, height: 800, full: true, corner: [484, 84], steps: 100 },
+];
+for (const { name, corner, steps, ...where } of FRAMES) {
+  test(`at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, the head, the steps down the side and the card keep their places from the opening card to the recap, through Contents and Settings`, { timeout: 120000 }, async () => {
+    await lessonIn({ ...where, photo: 'landscape' }, async ({ tab, frame }) => {
+      const first = await places(frame);
+      assert.deepEqual(first.card.slice(0, 2), corner, 'the card’s corner');
+      assert.equal(first.title[0], steps ?? corner[0], 'the title starts at the page’s left edge');
+      assert.equal(first.settings[2], first.card[2], 'the tools end at the card’s right edge');
+      if (steps) assert.deepEqual(first.steps.slice(0, 2), [steps, corner[1]], 'the steps start level with the card, on the title’s edge');
+      else assert.deepEqual([first.steps, first.tool], [null, null], 'nothing beside the card');
+      const shots = [];
+      const scrollbars = new Set();
+      const stays = async (scene) => {
+        const is = await places(frame);
+        assert.deepEqual(moved(first, is), [], scene);
+        scrollbars.add(await frame.evaluate(() => innerWidth - document.documentElement.clientWidth));
+        if (SHOTS) shots.push({ name: scene, png: await snap(tab, frame) });
+      };
+      await stays('the opening card');
+      const panels = async (from) => {
+        for (const [scene, button, done] of [['Contents', opener(where.width), '#map-back'], ['Settings', '#settings-btn', '#settings-done']]) {
+          if (scene === 'Contents' && where.width >= 1050) continue; // the outline has them all beside the card
+          await frame.locator(button).click();
+          await stays(`${scene}, from ${from}`);
+          await frame.locator(done).click();
+          await stays(`back on ${from}`);
+        }
+      };
+      const { blocks } = results.quicksort.result.structuredContent.lesson;
+      for (const [k, block] of blocks.entries()) {
+        await goTo(frame, block.id);
+        await stays(`step ${k + 1}`);
+        if (SHOTS && where.full && k === 1) {
+          await frame.evaluate(() => scrollTo(0, 240));
+          await steady(frame);
+          shots.push({ name: 'step 2, further down', png: await tab.screenshot() });
+        }
+        if (block.type === 'quiz') {
+          await now(frame).locator('.opt').nth(block.questions[0].answer === 0 ? 1 : 0).click();
+          await stays('an answer picked');
+          await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+          await stays('a miss');
+          await panels('the miss');
+        }
+      }
+      await goTo(frame, 'recap');
+      await stays('the recap');
+      await panels('the recap');
+      await frame.locator('body').press('Alt+ArrowLeft');
+      await stays('a review card');
+      if (where.width >= 1050) {
+        // Folded, the steps are the rail at the end of the outline's column, and all the rest is where it was. (The tool
+        // that folds it is as wide as the rail then.)
+        await frame.locator('#map-btn').click();
+        const folded = await places(frame);
+        assert.deepEqual(moved({ ...first, steps: null, tool: first.tool.slice(0, 2) }, { ...folded, steps: null }), [], 'folded');
+        assert.ok(folded.steps[0] > first.steps[0] && folded.steps[2] <= folded.card[0] - 16, `the rail beside the card: ${folded.steps}`);
+        if (SHOTS) shots.push({ name: 'folded', png: await snap(tab, frame) });
+        await frame.locator('#map-btn').click();
+        await stays('open again');
+      }
+      // In the panel a tall step has a scrollbar that takes 15px, and a short one has none: neither moved anything.
+      assert.deepEqual([...scrollbars].sort(), where.full ? [0, 15] : [0]);
+      if (SHOTS) {
+        const shot = (scene) => shots.find((s) => s.name === scene);
+        const scenes = where.width >= 1050 ? [['step 2'], ['folded'], ['Settings, from the miss']] : [['the opening card'], ['step 2', 'step 2, further down'], ['Contents, from the miss'], ['Settings, from the miss'], ['the recap']];
+        await saveSheet(`d-frame-${name.replace(' ', '-')}`, scenes.map((column) => column.map(shot).filter(Boolean)), where.width);
+      }
+    });
+  });
+}
+
+// ---- Nothing over the card, and nothing that scrolls in a box ------------------------------------------------------------
+// In the page: what lies over the card where it is in view, the steps down the side and in the track (how many there are,
+// how many show, whether those are neighbours, and what the cut ends say), and how far the page goes past the frame's side.
+const laid = (frame) =>
+  frame.evaluate(() => {
+    const shows = (e) => e.getClientRects().length > 0;
+    const card = [...document.querySelectorAll('.step[data-state="now"] .cell, .panel')].find(shows);
+    const c = card.getBoundingClientRect();
+    const over = new Set();
+    const [top, bottom] = [Math.max(c.top, 0) + 8, Math.min(c.bottom, innerHeight) - 8];
+    for (let i = 0; i <= 12; i++) {
+      for (let j = 0; j <= 24; j++) {
+        const hit = document.elementFromPoint(c.left + 8 + ((c.width - 16) * i) / 12, top + ((bottom - top) * j) / 24);
+        if (!hit || !card.contains(hit)) over.add(hit ? hit.id || hit.className || hit.localName : 'nothing');
+      }
+    }
+    const row = (parts, ends) => {
+      const all = parts.map(shows);
+      const count = (end) => (shows(end) ? Number(end.textContent.match(/\+(\d+)/)[1]) : 0);
+      return { all: all.length, shown: all.filter(Boolean).length, together: all.lastIndexOf(true) - all.indexOf(true) + 1 === all.filter(Boolean).length, ends: ends.map(count), before: all.indexOf(true), here: parts.some((part) => shows(part) && part.matches('[aria-current="step"], .now')) };
+    };
+    const side = document.getElementById('ol-box');
+    const [up, ...slots] = document.getElementById('seg-track').children;
+    const steps = shows(side) ? row([...document.querySelectorAll('#chips .chip')], ['more-up', 'more-down'].map((id) => document.getElementById(id))) : row(slots.slice(0, -1), [up, slots.at(-1)]);
+    const s = side.getBoundingClientRect();
+    return { over: [...over], steps, beside: !shows(side) || s.right <= c.left, sideEnds: !shows(side) || s.bottom + scrollY <= document.documentElement.scrollHeight, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 'narrow panel')) {
+  test(`with 5, 12 and 20 steps at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, nothing lies over the card and nothing scrolls in a box: the steps with no room are counted`, { timeout: 180000 }, async () => {
+    for (const n of [5, 12, 20]) {
+      await lessonIn({ ...where, cap: where.full ? null : 600, lesson: lessonOf(n) }, async ({ frame }) => {
+        const check = async (scene) => {
+          await steady(frame);
+          const what = `${n} steps, ${scene}`;
+          const is = await laid(frame);
+          assert.deepEqual([is.over, is.beside, is.sideEnds, is.sideways], [[], true, true, 0], what);
+          assert.deepEqual(await innerScrolls(frame), [], what);
+          const { all, shown, together, ends, before, here } = is.steps;
+          assert.deepEqual([all, together, here], [n + 2, true, true], `${what}: ${JSON.stringify(is.steps)}`);
+          assert.deepEqual([ends[0], ends[0] + shown + ends[1]], [before, all], `${what}: what does not show is counted: ${JSON.stringify(is.steps)}`);
+          assert.ok(shown >= Math.min(all, 5), `${what}: ${shown} show`);
+          return shown < all;
+        };
+        const { blocks } = lessonOf(n);
+        const cut = [await check('the opening card')];
+        await frame.locator(opener(where.width)).click();
+        cut.push(await check(where.width < 1050 ? 'Contents' : 'folded'));
+        await frame.locator(opener(where.width)).click();
+        for (const k of [...new Set([1, 2, Math.ceil(n / 2), n])]) {
+          await goTo(frame, blocks[k - 1].id);
+          cut.push(await check(`step ${k}`));
+        }
+        for (const button of [opener(where.width), '#settings-btn']) {
+          await frame.locator(button).click();
+          cut.push(await check(`${button} on the last step`));
+          await frame.locator(button).click();
+        }
+        await goTo(frame, 'recap');
+        cut.push(await check('the recap'));
+        // Seven rows always have room. Twenty-two do not, but beside a card as tall as they are.
+        assert.equal(cut.includes(true), n === 20 || (n === 12 && where.width !== 620), `${n} steps: ${cut}`);
+      });
+    }
+  });
+}
+
+// ---- The next action, always in reach ---------------------------------------------------------------------------------
+// In the page: whether the card's main button is in view whole, with nothing over it, 16px or more over the end of the
+// view or of what the host lays over it (box); and how far down the page is.
+const mainInView = (frame, box = 0) =>
+  frame.evaluate((box) => {
+    const main = [...document.querySelectorAll('.step[data-state="now"] [data-primary], .panel [data-primary]')].find((e) => e.getClientRects().length);
+    if (!main) return { main: null };
+    const r = main.getBoundingClientRect();
+    const free = [0.1, 0.5, 0.9].every((x) => [0.2, 0.8].every((y) => main.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))));
+    return { main: main.textContent.trim(), free, over: Math.round((innerHeight - box - r.bottom) * 10) / 10, top: r.top, y: scrollY };
+  }, box);
+for (const [width, height, box] of [[620, 900, 0], [420, 700, 0], [1280, 800, 0], [620, 700, 96], [390, 844, 120]]) {
+  test(`in a frame of ${width} by ${height}${box ? ` with Claude's message box over its last ${box}px` : ''}, the main button of every step is in view as the step opens, and so is Contents' and Settings'`, { timeout: 180000 }, async () => {
+    for (const example of ['quicksort', 'balisong-y2k', 'python-basics']) {
+      await lessonIn({ width, height, box, full: true, example, photo: 'portrait' }, async ({ frame }) => {
+        const inView = async (scene) => {
+          await steady(frame);
+          const is = await mainInView(frame, box);
+          assert.ok(is.main !== null && is.free && is.over >= 16 && is.top >= 0, `${example}, ${scene}: ${JSON.stringify(is)}`);
+          return is;
+        };
+        assert.equal((await inView('the opening card')).y, 0);
+        const { blocks } = results[example].result.structuredContent.lesson;
+        for (const { id } of [...blocks, { id: 'recap' }]) {
+          await goTo(frame, id);
+          assert.equal((await inView(id)).y, 0, `${id}: without scrolling`);
+        }
+        for (const button of [...(width < 1050 ? [opener(width)] : []), '#settings-btn']) {
+          await frame.locator(button).click();
+          await inView(button);
+          await frame.locator(button).click();
+        }
+      });
+    }
+  });
+}
+
+test('the foot stays at the end of the view while its card goes on, on a ground that hides what goes under it, and comes to rest at the card’s end; in the chat nothing stays', { timeout: 60000 }, async () => {
+  const box = 60;
+  await lessonIn({ width: 620, height: 700, box, full: true }, async ({ tab, frame }) => {
+    await goTo(frame, 'run');
+    await steady(frame);
+    const foot = () =>
+      frame.evaluate(() => {
+        const acts = document.querySelector('.step[data-state="now"] .acts');
+        const [a, c] = [acts, acts.parentElement].map((e) => e.getBoundingClientRect());
+        // What shows in the card's margin, beside the foot and under it: the foot's own ground, or the card.
+        const under = [[c.left + 4, a.top + 8], [c.left + c.width / 2, a.bottom + 4], [c.left + c.width / 2, innerHeight - 2]].map(([x, y]) => document.elementFromPoint(x, y) === acts);
+        return { rests: Math.round(innerHeight - a.bottom), stuck: acts.matches('.stuck'), under, card: Math.round(c.bottom - a.bottom) };
+      });
+    const up = await foot();
+    assert.deepEqual([up.rests, up.stuck, up.under], [box + 16, true, [true, true, true]], `over the message box: ${JSON.stringify(up)}`);
+    await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await until(foot, (f) => !f.stuck, 'the foot to come to rest');
+    assert.equal((await foot()).card, 25, 'in its place in the card: its padding and its edge');
+    // The page's end is over the message box, too.
+    assert.ok(await frame.evaluate((box) => document.querySelector('.step[data-state="now"] .cell').getBoundingClientRect().bottom <= innerHeight - box - 16, box));
+    // Back in the chat, which scrolls the page itself, nothing sticks: not the foot, the steps or a phone's bar.
+    await tab.setViewportSize({ width: 800, height: 900 });
+    await frame.locator('#full-btn').click();
+    await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'inline', 'the page back in the chat');
+    for (const width of [717, 390]) {
+      await setWidth(tab, frame, width);
+      assert.deepEqual(await frame.evaluate(() => [...document.querySelectorAll('#nb *')].filter((e) => e.checkVisibility() && /sticky|fixed/.test(getComputedStyle(e).position) && !e.matches('tbody th, .steps-rig')).map((e) => e.id || e.className)), [], `at ${width}px`);
+    }
+  });
+});
+
+test('Ask is in reach on every card of the whole lesson: the head stays in view over them, and its list opens on the card they read', { timeout: 60000 }, async () => {
+  for (const width of [1280, 717, 390]) {
+    await lessonIn({ width, height: 800, full: true, theme: width === 717 ? 'light' : 'dark' }, async ({ tab, frame }) => {
+      await frame.locator('#settings-btn').click();
+      await pick(frame, 'view', 'whole');
+      await frame.locator('#settings-done').click();
+      for (const id of ['vs', 'practice']) {
+        const { x, y, by } = await frame.evaluate((step) => {
+          const r = document.getElementById(step).getBoundingClientRect();
+          return { x: r.left + 4, y: innerHeight / 2, by: r.top - 100 };
+        }, `step-${id}`);
+        await tab.mouse.move(x, y);
+        await tab.mouse.wheel(0, by);
+        await until(() => frame.evaluate(() => document.querySelector('#map-list [aria-current="step"]').dataset.step), (step) => step === id, `them to be on ${id}`);
+        const head = await frame.evaluate(() => {
+          const [h, ask, card] = [document.getElementById('head'), document.getElementById('ask-btn'), document.querySelector('#map-list [aria-current="step"]')].map((e) => e.getBoundingClientRect());
+          return { top: h.top, ask: document.getElementById('ask-btn').contains(document.elementFromPoint(ask.left + 8, ask.top + ask.height / 2)), stuck: document.getElementById('head').matches('.stuck') };
+        });
+        assert.deepEqual(head, { top: 8, ask: true, stuck: true }, `${width}px, on ${id}`);
+        await frame.locator('#ask-btn').click();
+        const list = await frame.locator('.ask-list:not([hidden])').evaluate((l) => ({ step: l.closest('.step').id, top: l.getBoundingClientRect().top, bottom: l.getBoundingClientRect().bottom, under: document.getElementById('head').getBoundingClientRect().bottom, view: innerHeight }));
+        assert.equal(list.step, `step-${id}`, `${width}px`);
+        assert.ok(list.top >= list.under && list.bottom <= list.view, `${width}px: the list is in view under the head: ${JSON.stringify(list)}`);
+        if (SHOTS && id === 'practice') await tab.screenshot({ path: join(SHOTS, `d-frame-whole-${width}.png`) });
+        await tab.keyboard.press('Escape');
+      }
+    });
+  }
+});
+
+test('Settings is a card with a row a setting, the choices on one edge; Enter is Done; Start over asks first, and keeps the answers unless told to clear them', { timeout: 60000 }, async () => {
+  for (const [width, full] of [[717, false], [390, false], [620, true], [1280, true]]) {
+    await lessonIn({ width, full }, async ({ tab, frame }) => {
+      await goTo(frame, 'check');
+      await now(frame).locator('.opt').first().click();
+      await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+      await frame.locator('#settings-btn').click();
+      const rows = await frame.evaluate(() =>
+        [...document.querySelectorAll('#settings fieldset')].filter((f) => f.checkVisibility()).map((f) => {
+          const [name, group] = [f.querySelector('legend'), f.querySelector('.seg-group')].map((e) => e.getBoundingClientRect());
+          return { name: f.querySelector('legend').textContent, from: Math.round(group.left - name.left), beside: name.top < group.bottom && name.bottom > group.top, picked: f.querySelectorAll('input:checked').length, inside: group.right <= document.querySelector('#settings .acts .btn-go').getBoundingClientRect().right + 0.5 };
+        }),
+      );
+      const what = `${width}px${full ? ', full' : ''}: ${JSON.stringify(rows)}`;
+      assert.deepEqual(rows.map((r) => r.name), ['Show', 'Mode', 'Text', 'Font', 'Checks', ...(full ? ['Style'] : [])], what);
+      assert.ok(rows.every((r) => r.picked === 1 && r.inside), what);
+      // The names have a column of 96px, 64 on a phone, then 8px. On a phone a row too wide for one line puts its choices
+      // under its name.
+      assert.ok(rows.every((r) => (r.beside ? r.from === (width < 600 ? 72 : 104) : width < 600 && r.from === 0)), what);
+      assert.equal(await frame.evaluate(() => document.activeElement.id), 'settings-h', 'the keyboard on its heading');
+      await tab.keyboard.press('Enter');
+      assert.deepEqual([await frame.locator('#settings').isVisible(), await at(frame)], [false, 'step-check'], 'Enter: on with the step');
+
+      const marks = () => frame.evaluate(() => [...document.querySelectorAll('#map-list .disc')].map((d) => d.classList[1]));
+      const answered = await marks();
+      assert.ok(answered.length >= 2, `what was done is marked: ${answered}`);
+      const over = frame.locator('#restart');
+      await frame.locator('#settings-btn').click();
+      await over.getByRole('button', { name: 'Start over' }).click();
+      assert.equal(await over.innerText().then((t) => t.split('\n')[0]), 'Clear your answers and start again?');
+      assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Keep my answers', 'the keyboard on the safe one');
+      await tab.keyboard.press('Enter');
+      assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Start over');
+      assert.deepEqual([await at(frame), await marks()], ['step-check', answered], 'nothing cleared');
+      // Asked, and left: it asks afresh the next time.
+      await over.getByRole('button', { name: 'Start over' }).click();
+      await frame.locator('#settings-done').click();
+      await frame.locator('#settings-btn').click();
+      assert.ok(await over.getByRole('button', { name: 'Start over' }).isVisible());
+      await over.getByRole('button', { name: 'Start over' }).click();
+      await over.getByRole('button', { name: 'Clear and start again' }).click();
+      assert.deepEqual([await at(frame), await marks(), await frame.locator('#settings').isVisible()], ['step-goal', [], false], 'the lesson from its start, with nothing answered');
+    });
+  }
+});
+
+// ---- Sizes ------------------------------------------------------------------------------------------------------------
+test('the head, the rail, the outline, Contents and the track have the system’s sizes, with a mouse and by touch', { timeout: 120000 }, async () => {
+  // In the page: the sizes and distances the system gives, by name, in pixels.
+  const sizes = (frame) =>
+    frame.evaluate(() => {
+      const box = (e) => (e?.checkVisibility() ? e.getBoundingClientRect() : null);
+      const $ = (sel, from = document) => box(from.querySelector(sel));
+      const words = (e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return range.getBoundingClientRect();
+      };
+      const round = (v) => Math.round(v * 2) / 2;
+      const middle = (r) => r.left + r.width / 2;
+      const type = (e) => {
+        const s = getComputedStyle(e);
+        return [s.fontSize, s.lineHeight, s.fontWeight].map(parseFloat).join('/');
+      };
+      const tools = [...document.querySelectorAll('#bar > button')].map(box);
+      const out = { title: type(document.getElementById('title')), tools: tools.slice(1).map((t) => `${round(t.width)}x${round(t.height)}`), ask: round(tools[0].height), apart: tools.slice(1).map((t, k) => round(t.left - tools[k].right)), icon: round($('#settings-btn .ic').width) };
+      const side = $('#ol-box');
+      if (side) {
+        const chips = [...document.querySelectorAll('#chips .chip')].filter((c) => box(c));
+        const chip = chips.find((c) => c.getAttribute('aria-current') === 'step');
+        const rule = getComputedStyle(chip, '::before');
+        const numbers = chips.filter((c) => /^\d+$/.test(c.querySelector('.n').textContent)).map((c) => words(c.querySelector('.n')));
+        const marks = chips.map((c) => $('.disc', c)).filter(Boolean);
+        Object.assign(out, {
+          side: round(side.width),
+          row: [...new Set(chips.map((c) => round(box(c).height)))],
+          number: [...new Set(numbers.map((n) => round(middle(n) - side.left)))].sort(),
+          toolOver: Math.abs(middle($('#map-btn .ic')) - side.left - 18) <= 0.5,
+          mark: [...new Set(marks.map((m) => `${round(m.width)}, ${round(side.right - m.right)} from the end`))],
+          rule: [parseFloat(rule.borderLeftWidth), round(box(chip).height - parseFloat(rule.top) - parseFloat(rule.bottom))],
+          name: $('.t', chip) && [type(chip.querySelector('.t')), round($('.t', chip).left - side.left)],
+        });
+      }
+      const slots = [...document.querySelectorAll('#seg-track > :not(.more)')].map(box).filter(Boolean);
+      if (slots.length) Object.assign(out, { bar: round($('#segs').height), slots: [...new Set(slots.map((s) => round(s.height)))].sort((a, b) => a - b), gap: [...new Set(slots.slice(1).map((s, k) => round(s.left - slots[k].right)))] });
+      const list = $('#map-list');
+      if (list) {
+        const rows = [...document.querySelectorAll('#map-list .map-row')];
+        const r = rows.find((row) => row.querySelector('.disc') && row.querySelector('.s'));
+        Object.assign(out, { contents: [round($('.t', r).left - box(r).left), round(box(r).right - $('.disc', r).right), round($('.disc', r).width), type(r.querySelector('.t')), type(r.querySelector('.s'))], least: Math.min(...rows.map((row) => round(box(row).height))) });
+      }
+      return out;
+    });
+  for (const touch of [false, true]) {
+    const tap = touch ? 44 : 36;
+    await lessonIn({ width: 717, touch }, async ({ tab, frame }) => {
+      await goTo(frame, 'run');
+      const head = { title: '14/20/600', tools: [`${tap}x${tap}`, `${tap}x${tap}`], ask: tap, apart: [4, 4], icon: 20 };
+      assert.deepEqual(await sizes(frame), { ...head, side: 48, row: [tap], number: [18], toolOver: true, mark: ['20, 0 from the end'], rule: [3, tap - 16], name: null });
+      await frame.locator('#map-btn').click();
+      const { contents, least } = await sizes(frame);
+      assert.deepEqual([contents, least >= tap], [[48, 12, 24, '17/26/400', '14/20/400'], true]);
+      await frame.locator('#map-back').click();
+      await setWidth(tab, frame, 1280);
+      const wide = await sizes(frame);
+      assert.deepEqual([wide.side, wide.row, wide.mark, wide.rule, wide.name], [352, [56], ['24, 8 from the end'], [3, 40], ['14/20/600', 44]]);
+      await setWidth(tab, frame, 390);
+      const { bar, slots, gap, tools } = await sizes(frame);
+      assert.deepEqual([bar, slots, gap, tools], [44, [8, 16], [4], ['44x44', '44x44']], 'a phone’s bar');
+    });
+  }
+});
+
+// ---- Marks without colour ---------------------------------------------------------------------------------------------
+// What is drawn in parts of a picture that is this many pixels of the page wide: each part (left, top, width, height) as
+// the luminance of its pixels, 0 to 1, row by row. (One blank page reads them all.)
+let blank = null;
+async function drawn(png, wide, parts) {
+  blank ??= await browser.newPage();
+  return blank.evaluate(
+    async ([src, wide, parts]) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const by = img.width / wide;
+      const pen = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d', { willReadFrequently: true });
+      pen.drawImage(img, 0, 0);
+      const lum = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      return parts.map((part) => {
+        const { data } = pen.getImageData(...part.map((v) => Math.round(v * by)));
+        return Array.from({ length: data.length / 4 }, (_, k) => 0.2126 * lum(data[4 * k]) + 0.7152 * lum(data[4 * k + 1]) + 0.0722 * lum(data[4 * k + 2]));
+      });
+    },
+    [`data:image/png;base64,${png.toString('base64')}`, wide, parts],
+  );
+}
+// The contrast between the lightest and the darkest of them, and the share of the pixels of two that differ by a quarter
+// of the way from black to white, as the eye counts it.
+const contrast = (part) => (Math.max(...part) + 0.05) / (Math.min(...part) + 0.05);
+const unlike = (a, b) => a.filter((v, k) => Math.abs(v ** (1 / 2.2) - b[k] ** (1 / 2.2)) > 0.25).length / a.length;
+
+test('keys-12: in greys and in forced colours the rail, the outline, Contents and the track tell right, missed, not sure, done and not tried apart, and the step they are on', { timeout: 180000 }, async (t) => {
+  const looks = new Map(); // for SHOTS: each list in greys and in forced colours, on dark and on light
+  // Each list: the frame's width, its rows, how wide their marks are, and where it is in the frame.
+  for (const [width, list, size, clip] of [
+    [590, '#seg-track > :not(.more)', 16, { x: 0, y: 0, width: 420, height: 76 }],
+    [717, '#chips .chip', 20, { x: 0, y: 60, width: 420, height: 500 }],
+    [1280, '#chips .chip', 24, { x: 84, y: 76, width: 420, height: 730 }],
+    [717, '#map-list .map-row', 24, { x: 80, y: 68, width: 621, height: 832 }],
+  ]) {
+    for (const theme of ['dark', 'light']) {
+      await lessonIn({ width, full: true, theme, touch: false, lesson: lessonOf(10) }, async (host) => {
+        const { tab, frame } = host;
+        await answered(host);
+        if (list.startsWith('#map-list')) await frame.locator('#map-btn').click();
+        await steady(frame);
+        await tab.mouse.move(0, 0);
+        // Where each row has its mark (a slot of the track is one), and the rule of the step they are on.
+        const { marks, rules, here } = await frame.evaluate(([list, size]) => {
+          const box = (e) => e.getBoundingClientRect();
+          const rows = [...document.querySelectorAll(list)].filter((e) => e.getClientRects().length);
+          const model = rows.find((row) => row.querySelector('.disc'));
+          const at = model && box(model.querySelector('.disc'));
+          return {
+            marks: rows.map((row) => (at ? [box(row).left + at.left - box(model).left, box(row).top + at.top - box(model).top, size, size] : [box(row).left + (box(row).width - size) / 2, box(row).top + (box(row).height - size) / 2, size, size])),
+            rules: rows.map((row) => [box(row).left, box(row).top + box(row).height / 2 - 6, 6, 12]),
+            here: rows.findIndex((row) => row.matches('[aria-current="step"], .now')),
+          };
+        }, [list, size]);
+        assert.equal(here, 9, 'on step 9');
+        assert.ok(marks.length >= 12, `every row shows: ${marks.length}`);
+        for (const forcedColors of ['none', 'active']) {
+          await tab.emulateMedia({ forcedColors, colorScheme: theme });
+          await tab.evaluate((greys) => (document.documentElement.style.filter = greys ? 'grayscale(1)' : 'none'), forcedColors === 'none');
+          await steady(frame);
+          const look = `${forcedColors === 'active' ? 'forced colours' : 'greys'}, ${theme}`;
+          const what = `${list} at ${width}px, ${look}`;
+          const parts = await drawn(await tab.screenshot(), await tab.evaluate(() => innerWidth), [...marks, ...rules]);
+          if (SHOTS) looks.set(look, [...(looks.get(look) ?? []), { name: look, png: await tab.screenshot({ clip }) }]);
+          const mark = (name) => parts[RESULTS[name]];
+          const names = Object.keys(RESULTS);
+          const least = Math.min(...names.flatMap((a, i) => names.slice(i + 1).map((b) => unlike(mark(a), mark(b)))));
+          t.diagnostic(`${what}: ${(100 * least).toFixed(0)}% of a mark differs at least`);
+          for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(unlike(mark(a), mark(b)) >= 0.05, `${what}: ${a} and ${b} look alike (${(100 * unlike(mark(a), mark(b))).toFixed(1)}%)`);
+          assert.ok(unlike(mark('done'), parts[4]) <= 0.02, `${what}: two steps done have the same mark`);
+          for (const name of names) if (name !== 'none') assert.ok(contrast(mark(name)) >= 3, `${what}: ${name} stands out (${contrast(mark(name)).toFixed(2)}:1)`);
+          if (list.startsWith('#seg')) {
+            for (const name of names) assert.ok(unlike(mark(name), parts[here]) >= 0.05, `${what}: the step they are on and one ${name} look alike`);
+            assert.ok(contrast(parts[here]) >= 4.5, `${what}: its number reads`);
+          } else {
+            // At its left edge the step they are on has a rule, or in the reader's own colours a ground, that no other has.
+            const edge = (k) => parts[marks.length + k];
+            const stands = contrast([...edge(here), ...edge(RESULTS.none)]);
+            assert.ok(stands >= 3, `${what}: the step they are on stands out (${stands.toFixed(2)}:1)`);
+            for (const k of Object.values(RESULTS)) assert.ok(contrast([...edge(k), ...edge(RESULTS.none)]) < 1.5, `${what}: no other row does`);
+          }
+        }
+        await tab.emulateMedia({ forcedColors: 'none', colorScheme: null });
+      });
+    }
+  }
+  if (SHOTS) await saveSheet('d-frame-marks', [...looks.values()], 420);
+});
+
+test('keys-11, wide-7: Ask’s word reads, and each tool’s icon, at rest, under the pointer and while what it opened is open, in every style and mode', { timeout: 120000 }, async () => {
+  const least = { '#ask-btn': 4.5, '#full-btn': 3, '#settings-btn': 3, '#map-btn': 3 };
+  for (const theme of ['dark', 'light']) {
+    await lessonIn({ width: 1280, full: true, theme }, async ({ tab, frame }) => {
+      await press(frame);
+      const inside = {};
+      for (const id of Object.keys(least)) {
+        const box = await frame.locator(id).boundingBox();
+        inside[id] = [box.x + 6, box.y + 6, box.width - 12, box.height - 12];
+      }
+      for (const style of STYLES) {
+        for (const mode of ['auto', 'paper', 'dark']) {
+          await pick(frame, 'style', style);
+          await pick(frame, 'look', mode);
+          const what = `${style}, ${mode} in a ${theme} chat`;
+          // The ground and the ink inside a button's edge, on the chat's own colour. Claude's other grounds for the mode are
+          // the base's to check, role by role.
+          const reads = async (state, ids) => {
+            const png = await tab.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 130 } });
+            for (const [k, part] of (await drawn(png, 1280, ids.map((id) => inside[id]))).entries()) assert.ok(contrast(part) >= least[ids[k]], `${what}: ${ids[k]} ${state} at ${contrast(part).toFixed(2)}:1`);
+          };
+          await tab.mouse.move(0, 0);
+          await reads('at rest', Object.keys(least));
+          for (const id of Object.keys(least)) {
+            await frame.locator(id).hover();
+            await reads('under the pointer', [id]);
+          }
+          for (const id of ['#ask-btn', '#settings-btn']) {
+            await frame.locator(id).click();
+            await tab.mouse.move(0, 0);
+            await reads('open', [id]);
+            await frame.locator(id).click();
+          }
+          await tab.mouse.move(0, 0);
+          const { low } = await lowContrast(frame, '#bar', mode === 'auto' ? CHATS[theme] : [mode === 'dark' ? '#181818' : '#FFFFFF']);
+          assert.deepEqual(low, [], what);
+        }
+      }
+    });
+  }
+});
+
+// ---- The rest of the walk's problems ------------------------------------------------------------------------------------
+test('panel-4: in a panel 700px tall Show me step 1 is in view on the opening card, with a tall photo and a wide one, from 320 to 700px', { timeout: 120000 }, async () => {
+  for (const photo of ['portrait', 'landscape']) {
+    for (const width of [320, 400, 480, 560, 620, 700]) {
+      await lessonIn({ width, height: 700, full: true, photo }, async ({ frame }) => {
+        const is = await mainInView(frame);
+        assert.ok(/^Show me step 1/.test(is.main) && is.free && is.over >= 16 && is.y === 0, `${photo} at ${width}px: ${JSON.stringify(is)}`);
+      });
+    }
+  }
+});
+
+test('chat-5: on the opening card the list of steps starts under the words that open it, beside a tall photo or a wide one', { timeout: 120000 }, async () => {
+  for (const photo of ['portrait', 'landscape']) {
+    for (const width of [620, 717, 800]) {
+      await lessonIn({ width, photo }, async ({ frame }) => {
+        const fold = now(frame).locator('.plan-more summary');
+        if (await fold.count()) await fold.click(); // the list may be folded until it is asked for
+        await steady(frame);
+        const gap = await now(frame).locator('.plan').evaluate((list) => list.getBoundingClientRect().top - list.previousElementSibling.getBoundingClientRect().bottom);
+        assert.ok(gap >= 0 && gap <= 16, `${photo} at ${width}px: ${gap}px under the words`);
+      });
+    }
+  }
+});
+
+test('wide-2: starting the lesson, and folding and opening the outline, move neither the title, the card nor the button that folds it, from 1050 to 1920px', { timeout: 120000 }, async () => {
+  for (const width of [1050, 1164, 1280, 1440, 1920]) {
+    // The title is 57 characters long.
+    await lessonIn({ width, height: 800, full: true, example: 'python-basics' }, async ({ tab, frame }) => {
+      const first = await places(frame);
+      const tool = await frame.locator('#map-btn').boundingBox();
+      const fold = () => tab.mouse.click(tool.x + tool.width / 2, tool.y + tool.height / 2); // where it was to begin with
+      const keeps = async (what) => {
+        const is = await places(frame);
+        // (Folded, the tool is as wide as the rail.)
+        for (const [part, sides] of [['title', 3], ['card', 3], ['tool', 2]]) assert.ok(first[part].slice(0, sides).every((v, i) => Math.abs(v - is[part][i]) <= 1), `${width}px, ${what}: ${part} from ${first[part]} to ${is[part]}`);
+        return frame.evaluate(() => document.getElementById('nb').dataset.outline);
+      };
+      await press(frame);
+      assert.equal(await keeps('started'), 'side');
+      for (const mode of ['strip', 'side', 'strip', 'side']) {
+        await fold();
+        assert.equal(await keeps(mode), mode, `${width}px: pressed where it was`);
+      }
+    });
+  }
+});
+
+test('wide-4: a summary takes one line in the outline, however long, with the whole of it in the tooltip: ten rows or more show at 1280 by 800', { timeout: 60000 }, async () => {
+  const { blocks } = results['python-basics'].result.structuredContent.lesson;
+  const long = 'Say what each index gives, and what a slice leaves out, in lists of any length.'; // 80 characters or so: what teach asks for
+  assert.ok(long.length >= 76 && long.length <= 80);
+  await lessonIn({ width: 1280, height: 800, full: true, example: 'python-basics', lesson: { blocks: blocks.map((b) => ({ ...b, summary: long })) } }, async ({ frame }) => {
+    const rows = await frame.evaluate(() =>
+      [...document.querySelectorAll('#chips .chip')].filter((c) => c.checkVisibility()).map((c) => {
+        const s = c.querySelector('.s');
+        return { tall: c.offsetHeight, line: s.offsetHeight, cut: s.scrollWidth > s.clientWidth, whole: c.title.includes(s.textContent) };
+      }),
+    );
+    assert.ok(rows.length >= 10, `${rows.length} rows show`);
+    assert.ok(rows.every((r) => r.tall === 56 && r.line === 20 && r.whole), JSON.stringify(rows));
+    assert.ok(rows.slice(1, -1).every((r) => r.cut), 'each ends in "…"');
+  });
+});
+
+// In the page: the words of the lists' names that are broken over two lines, but for one longer than a line, the names or
+// words for how a step went that are cut short, and the names with something beside them or little room in their row.
+const squeezed = (frame) =>
+  frame.evaluate(() => {
+    const off = [];
+    for (const row of [...document.querySelectorAll('#map-list .map-row, .plan .map-row')].filter((r) => r.checkVisibility())) {
+      const [t, o] = [row.querySelector('.t'), row.querySelector('.o')];
+      const texts = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        for (const { 0: word, index } of texts.currentNode.data.matchAll(/[^\s-]+-?/g)) {
+          const range = document.createRange();
+          range.setStart(texts.currentNode, index);
+          range.setEnd(texts.currentNode, index + word.length);
+          const rects = [...range.getClientRects()];
+          if (new Set(rects.map((r) => Math.round(r.top))).size > 1 && rects.reduce((sum, r) => sum + r.width, 0) <= t.clientWidth) off.push(`"${word}" is broken`);
+        }
+      }
+      for (const part of [t, o]) if (part && part.scrollWidth > part.clientWidth + 1) off.push(`"${part.textContent}" is cut`);
+      if (o && o.getBoundingClientRect().top < t.getBoundingClientRect().bottom - 1) off.push(`"${o.textContent}" is beside its name`);
+      if (t.clientWidth < 0.6 * row.clientWidth) off.push(`"${t.textContent}" has ${t.clientWidth}px of ${row.clientWidth}`);
+    }
+    return off;
+  });
+test('keys-5, phone-10: in a phone’s Contents and in a narrow panel’s, a name has the row to itself, and no word of it is broken, with Larger text at 310px too', { timeout: 120000 }, async () => {
+  for (const example of ['quicksort', 'balisong-y2k', 'python-basics']) {
+    await lessonIn({ width: 390, height: 800, full: true, example }, async ({ tab, frame }) => {
+      // Every step opened, so each row has a word for how it went.
+      for (const { id } of results[example].result.structuredContent.lesson.blocks) await goTo(frame, id);
+      for (const [width, text] of [[390, 'normal'], [360, 'larger'], [320, 'larger'], [310, 'larger']]) {
+        await pick(frame, 'text', text);
+        await setWidth(tab, frame, width);
+        await frame.locator('#segs').click();
+        const words = await frame.locator('#map-list .o').count();
+        assert.ok(words >= 3, `${words} rows say how they went`);
+        assert.deepEqual(await squeezed(frame), [], `${example}, ${width}px, ${text}`);
+        assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await frame.locator('#segs').click();
+      }
+    });
+  }
+});
+
+test('phone-7: on a phone everything to press in the head, Contents, Settings and the foot is 44px or more each way, from 320 to 430px', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 390 }, async ({ tab, frame }) => {
+    await press(frame);
+    const small = () =>
+      frame.evaluate(() =>
+        [...document.querySelectorAll('#head button, .panel :is(button, summary, .seg), .acts button, .next')].filter((e) => e.checkVisibility()).map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width < 43.5 || r.height < 43.5).map(([e, r]) => `${e.id || e.textContent.trim()} ${Math.round(r.width)}x${Math.round(r.height)}`),
+      );
+    for (const width of [320, 360, 390, 430]) {
+      await setWidth(tab, frame, width);
+      assert.deepEqual(await small(), [], `${width}px, a step`);
+      await frame.locator('#segs').click();
+      assert.deepEqual(await small(), [], `${width}px, Contents`);
+      await frame.locator('#settings-btn').click();
+      await frame.locator('#restart button').first().click();
+      if (!(await frame.locator('#about').getAttribute('open'))) await frame.locator('#about summary').click();
+      assert.deepEqual(await small(), [], `${width}px, Settings`);
+      await frame.locator('#settings-done').click();
+    }
+  });
+});
+
+test('phone-9: a lesson of 26 steps keeps the track’s marks at their size on a phone, and counts the ones with no room', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 320, lesson: lessonOf(24) }, async ({ tab, frame }) => {
+    for (const id of ['idea', 'vs-3', 'practice-4']) {
+      if (id !== 'idea') {
+        await frame.locator('#segs').click();
+        await frame.locator(`#map-list [data-step="${id}"]`).click();
+      } else await press(frame);
+      for (const width of [320, 390]) {
+        await setWidth(tab, frame, width);
+        const { steps } = await laid(frame);
+        assert.deepEqual([steps.all, steps.together, steps.here, steps.ends[0] + steps.shown + steps.ends[1]], [26, true, true, 26], `${id} at ${width}px: ${JSON.stringify(steps)}`);
+        assert.ok(steps.shown >= 4, `${steps.shown} show`);
+        const sizes = await frame.evaluate(() => [...document.querySelectorAll('#seg-track > :not(.more)')].filter((s) => s.checkVisibility()).map((s) => [s.matches('.slot') ? 8 : 16, s.getBoundingClientRect()]).filter(([least, r]) => r.width < least || r.height < least).length);
+        assert.equal(sizes, 0, 'none is squeezed');
+      }
+    }
+  });
+});
