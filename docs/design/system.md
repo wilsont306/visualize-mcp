@@ -36,7 +36,8 @@ the component can be checked.
    opening page to the recap. Contents and Settings open in the card's place, never over it. Nothing scrolls inside a box.
    In the side panel and full screen the foot stays in view, so the next action is always in reach.
 5. **Few values, one of each.** Three type sizes and a code size, two weights, six spaces, three radii and round, two line
-   weights, two text colours per look plus the result colours. A part that needs a new value gets a token or is changed.
+   weights, two text colours per look, one for a button that is off, and the result colours. A part that needs a new value
+   gets a token or is changed.
 
 ---
 
@@ -106,7 +107,7 @@ rows. It is the only spacing outside the scale.
 
 | Token | Value | Used for |
 |---|---|---|
-| `--ds-tap` | 36px with a mouse, 44px on touch | tools, rail rows, plan rows, segments, folds, compact secondary buttons |
+| `--ds-tap` | 36px with a mouse, 44px on touch | tools, rail rows, plan rows, segments, folds, compact secondary buttons; the least width of any button or segment |
 | `--ds-tap-main` | 44px; in the foot 48px on touch | the main button, secondary buttons, answer rows, Ask's questions, fields, Line notes buttons |
 | `--ds-icon` / `--ds-icon-tool` | 16 / 20px | icons beside words / tool icons |
 | `--ds-mark` / `--ds-mark-rail` / `--ds-mark-track` | 24 / 20 / 16px | mark discs in the card, Contents and the outline, and answer rings / discs in the rail / discs in the phone's track |
@@ -133,8 +134,9 @@ documented values, which are also the fallbacks when a host sends none.
 | `--ds-text` | `--color-text-primary` | #141413 | #FAF9F5 | text, headings, answers, the current rule, the chosen ring | 4.5:1 |
 | `--ds-text-2` | `--color-text-secondary` | #3D3D3A | #C2C0B6 | captions, eyebrows, numbers, notes, the running head, tool icons, credits, placeholders | 4.5:1 |
 | `--ds-control` | `--color-text-tertiary` | #73726C | #9C9A92 | edges that mark a control: answer rings, outlined buttons, fields, segment groups. Never text: on Claude's light #F5F4ED it is 4.38:1 | 3:1 |
+| `--ds-off` | `--color-text-disabled` | #141413 50% | #FAF9F5 50% | the words or the icon of a button that is off, and nothing else | 3:1 |
 | `--ds-edge` | `--color-border-secondary` | #1F1E1D 30% | #DEDCD1 30% | the card's edge (decorative; the card is not a control) | — |
-| `--ds-hair` | `--color-border-tertiary` | #1F1E1D 15% | #DEDCD1 15% | rules between rows, the foot's rule, the code block's edge (decorative) | — |
+| `--ds-hair` | `--color-border-tertiary` | #1F1E1D 15% | #DEDCD1 15% | rules between rows, the foot's rule, the code block's edge (decorative), the edge of a button that is off | — |
 | `--ds-fill` | `--color-background-secondary` | #F5F4ED | #262624 | hover, the current outline row, code blocks, inline code, the disabled main button | — |
 | `--ds-surface` | `--color-background-primary` | #FFFFFF | #30302E | only where something must be opaque: a table's sticky column, the run's tag, a sticky bar in full screen | — |
 | `--ds-ring` | `--color-ring-primary` | #141413 70% | #FAF9F5 70% | focus | 3:1 |
@@ -155,6 +157,11 @@ documented values, which are also the fallbacks when a host sends none.
   them out, takes the documented values of the mode picked, and paints `--ds-surface` behind itself. It is the one time the
   page paints a ground in Claude's look.
 - Diagrams and the run keep the idea colours from `palette.js` (graphics only, never text, never a result).
+- **The reader's own colours** (a Windows contrast theme) take the place of all of these: fills go, and every edge shows,
+  a clear one too. What a fill said is then said in theirs. The main button, a chosen segment, answer ring or line number
+  and the current step are `Highlight` with `HighlightText` words, and their focus ring is `Highlight`. A button that is
+  off has its words and its edge in `GrayText`. A row that is not in play has its rule in `Canvas`, so one row has the
+  rule. A diagram keeps its own colours, on `--ds-surface`.
 - **The default full-screen style is the same set** ("Claude"): the page stays see-through in the side panel and full
   screen, and Claude's own panel colour shows behind. The student may pick another style (section 6).
 
@@ -272,9 +279,10 @@ Five kinds. One state set for all of them.
 | Hover | fill mixed 10% toward `--ds-text` | `--ds-fill` ground |
 | Focus | 3px `--ds-ring`, 2px outside (rows and answers: 3px inside) | same |
 | Pressed | as hover | `--ds-fill` ground; a toggle keeps it (`aria-expanded`, `aria-pressed`) |
-| Disabled | `--ds-fill` ground, `--ds-text-2` label, no ↵; pressing it moves focus to what is missing, with one caption line ("Pick an answer first") | `--ds-text-2` label, edge kept; never opacity, never dashed |
+| Disabled | `--ds-fill` ground, `--ds-text-2` label, no ↵; pressing it moves focus to what is missing, with one caption line ("Pick an answer first") | `--ds-off` words or icon and, where it has an edge, a `--ds-hair` one; the pointer changes nothing; never opacity, never dashed, and never the look of one that works |
 | Busy | label kept, `aria-busy`, a 16px ring icon turning (stops under reduced motion) | — |
 
+- No button is narrower than `--ds-tap`: an answer of one digit is as easy to press as a word.
 - At most two buttons at the foot: one secondary on the left, the main on the right. One main button per view; Enter
   presses it when focus is in the card and not in a field.
 - The main button keeps its place while a step waits for the student: an open question shows Check, disabled, not an empty
@@ -491,8 +499,6 @@ Five kinds. One state set for all of them.
   early is the Next line or the rail. A run with a practice opens it at its last move, and the foot is the practice's: Check,
   then Continue.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
-- A compact button that is off ("Back" before the first move) has its edge in `--ds-hair`. Its words are in `--ds-text-2`
-  at rest already, and keep it.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
   that line shows, with a fold "All 6 lines" on the heading's row. A line too long for its column breaks between clauses and
   hangs from its own indent.
@@ -500,7 +506,7 @@ Five kinds. One state set for all of them.
   array) and how fast it is. "Try one yourself", a compact button at that row's end, puts the practice in the run's place at
   the foot, and "Back to the run" puts it back.
 - A choice inside a step (a speed) is a segment group, never a menu. Its segments are at least as wide as they are tall.
-- In the reader's own colours (forced colours) the bars and swatches keep theirs, and only the line in play has the rule.
+- In the reader's own colours the bars and the swatches of a key keep theirs, and one that is out of play is an empty box.
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.
 
 ### Diagrams
@@ -601,13 +607,13 @@ All use the card, the type and the spacing above, at most two short sentences an
 | Spacing values | 23 | 6 on one scale, plus one derived 56 in the run |
 | Radii | 10 | 3 and round (4, 8, 12, 999) |
 | Border and line widths | 3 (1, 2, 3) | 2 (1 edge, 3 rule) |
-| Text colours | 15 | per look: 2 structural, 4 result and help, 2 "on" colours |
+| Text colours | 15 | per look: 2 structural, 1 for what is off, 4 result and help, 2 "on" colours |
 | Shadows | 1 inline, 31 declared | 0 |
 | Icon sizes | 8 | 2 (16, 20), and mark discs at 24, 20 and 16 |
 | Single-line control heights | 11 (26 to 48) | 2 (36 and 44; 44 on touch) |
 | Button looks | main, outline, quiet text, small, how-sure, Ask, Ask list, nav, chips, pills, tabs | 5 kinds, one state set |
 | "Picked" looks | 3 | 1 (the text-colour rule, a filled ring or segment) |
-| Disabled recipes | 5 | 1 |
+| Disabled recipes | 5 | 2 (the main button's, and every other's) |
 | Callouts with a left bar | 8 versions | 1 (the comment) |
 | Breakpoints | 8 media widths, 2 container widths, 3 in JS | 2 (600, 1050) |
 | Styles | 16, 12 of them forcing a mode | 3, each a set of tokens |

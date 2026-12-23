@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { trace } from '../src/engines/algorithms.js';
-import { useHost, results, openHost, until, now, primary, label, press, onward, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, recordClip, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, openHost, until, now, primary, label, press, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, loadClip, trackHands, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -57,12 +57,11 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', full = PLACES
 const button = (card, name) => card.getByRole('button', { name, exact: true });
 // The lesson's run, as the engine has it: its moves, and the rounds it can ask about.
 const run = () => trace(blockOf('quicksort', 'algorithm').algorithm, blockOf('quicksort', 'algorithm').input);
-// The frame may use the camera, which shows a grey picture, or which the student turns down (refuse).
-const camera = (frame, refuse = false) =>
-  frame.evaluate((refuse) => {
+// The frame may use the camera, which shows a grey picture.
+const camera = (frame) =>
+  frame.evaluate(() => {
     for (const policy of ['permissionsPolicy', 'featurePolicy']) Object.defineProperty(document, policy, { configurable: true, value: { allowsFeature: (f) => f === 'camera' } });
     navigator.mediaDevices.getUserMedia = async () => {
-      if (refuse) throw new DOMException('Permission denied', 'NotAllowedError');
       const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
       const g = canvas.getContext('2d');
       const paint = () => {
@@ -73,19 +72,7 @@ const camera = (frame, refuse = false) =>
       paint();
       return canvas.captureStream(30);
     };
-  }, refuse);
-// A clip for the footage step, through the button with this name.
-async function loadClip({ tab, card }, name, file) {
-  const buffer = await recordClip(tab);
-  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), button(card, name).click()]);
-  await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
-  await until(() => card.locator('.clip .count', { hasText: file }).textContent(), (t) => /: \d+\.\d s\.$/.test(t), `${file}, with its length`);
-}
-// The hand tracker the page fetches from a CDN, in place of which this one finds a made-up hand in every frame.
-const TRACKER = `let n = 0;
-export const FilesetResolver = { forVisionTasks: async () => ({}) };
-export const HandLandmarker = { createFromOptions: async () => ({ close() {}, detectForVideo: () => ({ landmarks: [Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(n++ / 60 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(i * 1.3), z: 0 }))] }) }) };
-export const PoseLandmarker = HandLandmarker;`;
+  });
 
 // ---- From start to end ---------------------------------------------------------------------------------------------------
 // The student's way through each lesson's work, by the main button where there is one: what it says at each press.
@@ -146,7 +133,7 @@ test('d-work driver: the run, code, tables, drawings, cards, the how-to, the 3D 
     await press(frame);
     assert.equal(await at(frame), 'step-you-vs-pro');
     await done(frame, 'how', new RegExp(`${tries.target} of ${tries.count} worked`));
-    await loadClip(host, 'Load my clip', 'my-try');
+    await loadClip(host);
     assert.equal(await label(frame), 'Continue');
     await press(frame);
     assert.equal(await at(frame), 'step-check');
@@ -253,11 +240,11 @@ const WALKS = [
     const { tab, frame, card, see } = host;
     await goTo(frame, 'you-vs-pro');
     await see('footage');
-    await tab.route(/tasks-vision.*vision_bundle/, (route) => route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
-    await loadClip(host, 'Load my clip', 'my-try');
+    await trackHands(tab);
+    await loadClip(host);
     await see('footage, a clip in');
     await card.locator('.pro-compare > summary').click();
-    await loadClip(host, 'Load the pro clip', 'pro');
+    await loadClip(host, 'Load the pro clip');
     await button(card, 'Track and compare').click();
     await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
     await see('footage, compared');

@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, recordClip, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, loadClip, PIXEL } from './harness.js';
 
 useHost();
 
@@ -267,10 +267,7 @@ test('footage starts with what to look for and the pro moments; your try comes f
     assert.match(await pro.textContent(), /Load your clip and the pro clip first\./);
     assert.equal(await pro.getByRole('button', { name: 'Play both' }).count(), 0, 'Play both waits for a comparison');
     // Load my clip: a player with your clip, its length and the part to use, and the way on; the pro clip is still to come.
-    const clip = await recordClip(tab);
-    const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), card.getByRole('button', { name: 'Load my clip' }).click()]);
-    await chooser.setFiles({ name: 'my-try.webm', mimeType: 'video/webm', buffer: clip });
-    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^my-try\.webm: \d+\.\d s\.$/.test(t), 'your clip, with its length');
+    await loadClip({ tab, frame });
     assert.equal(await card.locator('video').count(), 1);
     assert.equal(await label(frame), 'Continue');
     assert.ok(await card.getByRole('button', { name: 'Load my clip' }).isVisible(), 'another clip can take its place');

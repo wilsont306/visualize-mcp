@@ -386,40 +386,6 @@ export async function show({ tab, frame, bridge }, { example = 'quicksort', phot
   return lesson;
 }
 
-// A one-second clip recorded in the browser, as "Film my try" makes one (MediaRecorder's webm has no length in its
-// header), as bytes.
-export const recordClip = async (tab) =>
-  Buffer.from(
-    await tab.evaluate(async () => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
-      const g = canvas.getContext('2d');
-      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
-      const chunks = [];
-      recorder.ondataavailable = (e) => chunks.push(e.data);
-      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-      recorder.start();
-      const t0 = performance.now();
-      await new Promise((resolve) => {
-        const frame = () => {
-          const k = (performance.now() - t0) / 1000;
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, 160, 120);
-          g.fillStyle = '#d9733c';
-          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
-          if (k < 1) requestAnimationFrame(frame);
-          else resolve();
-        };
-        frame();
-      });
-      recorder.stop();
-      await stopped;
-      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
-      let text = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return btoa(text);
-    }),
-    'base64',
-  );
 // Python for the page from the local copy of its package, which npm fetches the first time, in place of the CDN.
 export async function servePython(tab) {
   const version = PYTHON.base.match(/pyodide@([^/]+)\//)[1];
@@ -558,19 +524,87 @@ export async function goTo(frame, id) {
 export const openLine = (card) => card.locator('button.ln.noted:visible, .line-notes:visible button').first().click();
 export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
 
+// A one-second clip recorded in the browser, as Film my try records one (its webm has no length in its header), as bytes.
+const recordClip = async (tab) =>
+  Buffer.from(
+    await tab.evaluate(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = () => {
+          const k = (performance.now() - t0) / 1000;
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, 160, 120);
+          g.fillStyle = '#d9733c';
+          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
+          if (k < 1) requestAnimationFrame(frame);
+          else resolve();
+        };
+        frame();
+      });
+      recorder.stop();
+      await stopped;
+      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    }),
+    'base64',
+  );
+// Gives the open footage step a clip: the student's, through Load my clip, or the pro's, through its button in the fold.
+const CLIPS = { 'Load my clip': [0, 'my-try'], 'Load the pro clip': [1, 'pro'] };
+export const loadClip = async ({ tab, frame }, name = 'Load my clip') => {
+  const [slot, file] = CLIPS[name];
+  const buffer = await recordClip(tab);
+  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), now(frame).getByRole('button', { name }).click()]);
+  await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
+  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm: \\d+\\.\\d s\\.$`).test(t), `the clip from ${name}, with its length`);
+};
+// A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
+// different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says. It counts its starts
+// (__starts), and waits to start for __hold, a promise the test keeps.
+const TRACKER = `
+let n = 0;
+const hand = (k) => Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(k / 3 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(k / 4 + i * 1.3), z: 0 }));
+export const FilesetResolver = { forVisionTasks: async () => ({}) };
+export const HandLandmarker = {
+  createFromOptions: async () => {
+    globalThis.__starts = (globalThis.__starts ?? 0) + 1;
+    await globalThis.__hold;
+    if (globalThis.__tracker === 'down') throw new Error('The model did not load');
+    return { detectForVideo: () => ({ landmarks: globalThis.__tracker === 'none' ? [] : [hand(n++)] }), close() {} };
+  },
+};
+export const PoseLandmarker = HandLandmarker;`;
+export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
-// with the Next line under it, a run under way, the options with How sure, each band, a table, practice, the recap,
-// the Steps list, a review card, a diagram, code with a line's note, the same code in another language, a cycle,
-// flashcards front and back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage
-// step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
+// with the Next line under it, a run under way, the question it asks before a round and its end (where its buttons go
+// off), the options with How sure, each band, a table, practice, the recap, the Steps list, a review card, a diagram,
+// code with a line's note, the same code in another language, a cycle, flashcards front and back, the how-to steps
+// beside their 3D model with a mistake, a why and Try it, the footage step, the 3D model's own card, a lucky guess with
+// its reason, a put-in-order and a label question.
 const WALKS = {
   quicksort: async ({ frame, card, look }) => {
     await look('the opening card');
     await press(frame);
     await look('a note, with the Next line');
     await goTo(frame, 'run');
-    for (let k = 0; k < 6; k++) await card.getByRole('button', { name: 'Next move' }).click();
+    const move = card.getByRole('button', { name: 'Next move' });
+    for (let k = 0; k < 6; k++) await move.click();
     await look('the algorithm run');
+    await card.getByText('More controls', { exact: true }).click();
+    await card.getByLabel('Predict where each pivot lands').check();
+    while (await card.locator('.algo-ask').isHidden()) await move.click();
+    await look('a question in the run');
+    while (await card.locator('.algo-practice').isHidden()) await move.click();
+    await look('the end of the run');
     await goTo(frame, 'check');
     const q = blockOf('quicksort', 'quiz').questions[0];
     const wrong = q.answer === 0 ? 1 : 0;
