@@ -2467,7 +2467,8 @@ export function start({ font }) {
   // The strip's numbers and the outline's rows each scroll in a box of their own. The step you are on stays in view
   // there. Where the numbers or the rows go on past the top or the bottom of the box, they fade out at that end, so it
   // shows there is more to scroll to: as deeply as the box's scroll padding, and no deeper than what is out of sight
-  // past that end (CSS: --above, --below). keep: false leaves the boxes scrolled where they are.
+  // past that end (CSS: --above, --below). keep: false leaves the boxes scrolled where they are, as does a number or a
+  // row in the box that is held down: a press counts only if the button is still under the pointer when it is let go.
   const scrollers = [$('chips'), $('step-map')];
   const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
   function showCurrent({ keep = true } = {}) {
@@ -2483,8 +2484,9 @@ export function start({ font }) {
     for (const box of scrollers) {
       const rows = box === $('step-map') ? rowsFrom : null;
       const keys = box.contains(document.activeElement) && document.activeElement !== box; // the step the keyboard is on
-      if (keep && rows) box.scrollTop = rows.end === ends[0] ? 0 : box.scrollHeight;
-      if (keep) keepInView(box, keys ? document.activeElement : rows ? null : box.querySelector('[aria-current="step"]'));
+      const scrolls = keep && !box.querySelector('button:active');
+      if (scrolls && rows) box.scrollTop = rows.end === ends[0] ? 0 : box.scrollHeight;
+      if (scrolls) keepInView(box, keys ? document.activeElement : rows ? null : box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
@@ -2492,17 +2494,24 @@ export function start({ font }) {
   // there a swipe may scroll the chat instead. Where the numbers do not all fit beside the card, the strip shows the
   // ones round the step you are on, or round the one the arrows moved to (its Tab stop, which so always shows), and at
   // each end with more, a button that says how many more and opens the outline at that end of its rows (showList): with
-  // the recap below, or the goal above, and the steps the button counts, as many as the box has room for.
+  // the recap below, or the goal above, and the steps the button counts, as many as the box has room for. While a number
+  // or an end is held down the strip stays as it is, and where it no longer has the room, it still starts at the same
+  // number: a press is not lost as the frame or the card changes height under it.
   const ends = [$('more-up'), $('more-down')];
   let rowsFrom = null; // the end the rows were opened from, and the step they were opened on; null from a button
   function fitNumbers() {
     const list = $('chips');
     const items = [...list.children];
+    const strip = outline === 'strip' && inlineInChat() && items.length > 1;
+    const pressed = items.findIndex((item) => item.matches(':active'));
+    const pressing = strip && (pressed >= 0 || ends.some((end) => end.matches(':active')));
+    if (pressing && list.scrollHeight <= list.clientHeight + 1) return;
+    const from = items.findIndex((item) => !item.hidden);
     for (const item of items) item.hidden = false;
     // The room the numbers have without the ends is the list's, with every number in it, and that of the ends that show.
     // An end that shows is not taken away to measure, so the keyboard stays on it.
     const freed = ends.reduce((px, button) => px + button.offsetHeight, 0);
-    if (outline !== 'strip' || !inlineInChat() || items.length < 2 || list.scrollHeight <= list.clientHeight + freed + 1) {
+    if (!strip || list.scrollHeight <= list.clientHeight + freed + 1) {
       for (const end of ends) end.hidden = true;
       return;
     }
@@ -2514,15 +2523,16 @@ export function start({ font }) {
     const end = Math.max(...ends.map((button) => button.offsetHeight));
     if (!freed) ends[0].hidden = true;
     const fits = (n) => Math.max(1, Math.floor((room - n * end) / pitch));
-    const k = items.findIndex((item) => item.firstChild.tabIndex === 0);
+    const k = pressed >= 0 ? pressed : items.findIndex((item) => item.firstChild.tabIndex === 0);
     let shown = fits(2);
     let first = Math.min(Math.max(0, k - Math.floor((shown - 1) / 2)), items.length - shown);
+    if (pressing && k < from + fits(from > 0 ? 2 : 1)) first = from;
     if (first <= 0) [first, shown] = [0, fits(1)];
     else if (first + shown >= items.length) [first, shown] = [items.length - fits(1), fits(1)];
     items.forEach((item, j) => (item.hidden = j < first || j >= first + shown));
     for (const [button, more, where] of [[ends[0], first, 'above'], [ends[1], items.length - first - shown, 'below']]) {
       button.hidden = more <= 0;
-      button.textContent = `+${more}`;
+      button.firstChild.data = `+${more}`; // the same text node: with a new one, a press on the button would be lost
       nameTip(button, `${more} more ${where}: show every step`);
     }
   }
