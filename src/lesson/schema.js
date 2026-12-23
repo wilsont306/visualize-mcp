@@ -36,7 +36,7 @@ export const briefSchema = z.strictObject({
 const id = z.string().describe('A name, unique among its kind: letters, digits, - and _, starting with a letter');
 const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram's units, y down");
 const triple = z.tuple([z.number(), z.number(), z.number()]);
-const title = z.string().optional().describe('A few words that name this block\'s idea, not its kind: "Partition around a pivot", not "Quiz". The page shows it as the step\'s heading and in the list of steps');
+const title = z.string().optional().describe('A few words that name this block\'s idea, not its kind: "Partition around a pivot", not "Quiz". The page shows it as the step\'s heading and in the outline of steps');
 const summary = z
   .string()
   .optional()

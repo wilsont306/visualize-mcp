@@ -769,10 +769,11 @@ test('content-4: for a code exercise, More practice says what the student predic
     await servePython(tab);
     const result = await taught('python-basics');
     const { topic, blocks } = result.structuredContent.lesson;
+    blocks.find((b) => b.id === 'squares').title = 'Make “range” reach 5';
     await bridge.sendToolResult(result);
     await opened(frame);
     // Misses each exercise on its first check, then presses More practice in the recap: the message names each, with
-    // what the student did there.
+    // what the student did there. Curly quotes in a title or a guess are straight in the message, inside its own.
     const missed = async (list) => {
       await press(frame); // Show me step 1
       const named = [];
@@ -783,7 +784,7 @@ test('content-4: for a code exercise, More practice says what the student predic
         await press(frame);
         await now(frame).locator('.band').waitFor({ timeout: 90000 });
         assert.match(await now(frame).locator('.band').textContent(), /^Not quite/, id);
-        named.push(`step ${k + 1}, “${blocks[k].title}”, where ${did}`);
+        named.push(`step ${k + 1}, “${blocks[k].title.replace(/[“”]/g, '"')}”, where ${did}`);
       }
       await frame.locator('.chip').last().click();
       assert.equal(await at(frame), 'step-recap');
@@ -798,11 +799,13 @@ test('content-4: for a code exercise, More practice says what the student predic
       ['squares', 'for n in range(1, 6):\n    n * n', 'my code printed nothing'],
       ['total', 'print(totl)', 'my code stopped with an error'],
     ]);
-    // Started over: code that prints the wrong thing, and a loop that never ends, which the page stops.
+    // Started over: a guess typed on a phone, whose keyboard curls the quotes; code that prints the wrong thing; and a
+    // loop that never ends, which the page stops.
     await now(frame).getByRole('button', { name: 'Start over' }).click();
     await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
     await until(() => at(frame), (id) => id === 'step-goal', 'the opening card');
     await missed([
+      ['predict-copy', '“[70, 85]”', 'I predicted “"[70, 85]"”'],
       ['squares', 'for n in range(1, 4):\n    print(n * n)', 'my code printed “1 4 9”'],
       ['total', 'while True:\n    pass', 'my code ran too long and was stopped'],
     ]);
@@ -1006,14 +1009,14 @@ test('content-9: Ask the tutor to check it names the question, for order and lab
       }
     }
     const why = 'You can only roll it once it has swung out.';
-    assert.equal(await reasonChecked(why), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question: “${order.q}” The answer: ${order.items.join(' → ')}. My reason: ${why}`);
+    assert.equal(await reasonChecked(why), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question: “${order.q}” The answer: “${order.items.join(' → ')}”. My reason: ${why}`);
     await press(frame); // Next question
 
     // The label question, each part named.
     const names = label.targets.map((t) => parts.labels.find((l) => l.on === t).text);
     for (const [i, text] of names.entries()) await now(frame).locator('.label-picks select').nth(i).selectOption(text);
     const because = 'The bite handle is on the edge side.';
-    assert.equal(await reasonChecked(because), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question: “${label.q}” The answer: ${names.map((t, i) => `${i + 1} = ${t}`).join(', ')}. My reason: ${because}`);
+    assert.equal(await reasonChecked(because), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question: “${label.q}” The answer: “${names.map((t, i) => `${i + 1} = ${t}`).join(', ')}”. My reason: ${because}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -1172,7 +1175,7 @@ test('content-14: each example’s own questions take at most two lines of a but
   }
 });
 
-test('panel-5: a page of practice opens on “1 step”, with one way in', { timeout: 60000 }, async () => {
+test('panel-5: a page of practice opens on how many problems it has, with one way in', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const lesson = quick();
@@ -1180,10 +1183,10 @@ test('panel-5: a page of practice opens on “1 step”, with one way in', { tim
     const only = { topic: `Practice: ${lesson.topic}`, goal: `More practice on ${lesson.topic}, new problems each time.`, blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems: practice.problems, sources: practice.sources }] };
     await bridge.sendToolResult(withLesson(only));
     await opened(frame);
-    assert.match(await now(frame).locator('.plan-h').textContent(), /^1 step · about \d+ min$/);
-    assert.equal(await now(frame).locator('.plan-more > summary').textContent(), 'See the step');
+    assert.match(await now(frame).locator('.plan-h').textContent(), /^2 problems · about \d+ min$/);
+    assert.equal(await now(frame).locator('.plan-more').count(), 0, 'no list of the one step');
     assert.equal(await now(frame).getByRole('button', { name: 'I can already: test me' }).count(), 0, 'the one step is the test: one way in');
-    assert.equal((await now(frame).locator('[data-primary] .go-label').textContent()).trim(), 'Show me step 1');
+    assert.equal((await now(frame).locator('[data-primary] .go-label').textContent()).trim(), 'Show me problem 1');
     await press(frame);
     assert.equal(await at(frame), 'step-practice');
     // A lesson whose first check comes later keeps both ways in, and says how many steps.

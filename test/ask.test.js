@@ -145,10 +145,11 @@ test('the tutor instructions: a question about the topic gets a full answer, and
   const line = INSTRUCTIONS.split('\n').find((l) => /question about the topic/.test(l));
   assert.match(line, /^- A question about the topic gets a full answer\b/);
   assert.match(line, /from the lesson's Ask list or typed in the chat/);
-  assert.match(line, /is not a request for the answer to something the lesson asks them/);
-  assert.match(line, /keep to a hint first\.$/);
   assert.ok(line.split(/(?<=\.)\s/).length <= 2, 'a sentence or two');
-  assert.match(INSTRUCTIONS, /Ask before you tell/, 'the rest stays');
+  // The lesson's own checks, a hint first: said once, in a line of its own.
+  const hint = INSTRUCTIONS.split('\n').find((l) => /one hint/.test(l));
+  assert.match(hint, /^- Ask before you tell on what the lesson asks them \(its questions, problems and code exercises\)/);
+  assert.match(hint, /or if they ask again\.$/);
 });
 
 // ---- What the page offers under Ask ------------------------------------------------------------------------------
@@ -244,7 +245,7 @@ test('a message’s parts: cut to length, code as a block of its own, sentences 
   assert.equal(clip(`${'x'.repeat(8)}😀tail`, 10), `${'x'.repeat(8)}…`, 'not half a character');
   assert.equal(fenced('print(1)\n', 100, 'python'), '\n```python\nprint(1)\n```\n');
   assert.equal(fenced('', 100), '\n```\n(nothing)\n```\n');
-  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length);
+  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length + '(There is more: this is the start.)\n'.length, 'cut, and a line says so');
   assert.equal(sentences('I’m on step 1.', '', 'The question: “Q”', null, 'Why?', undefined), 'I’m on step 1. The question: “Q” Why?');
   assert.equal(sentences('Here is my code:\n```\nx\n```\n', 'Why?'), 'Here is my code:\n```\nx\n```\nWhy?', 'no space after a line break');
   assert.equal(tidy('a\r\nb\rc'), 'a\nb\nc');
