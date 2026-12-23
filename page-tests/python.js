@@ -15,6 +15,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkLesson } from '../src/lesson/check.js';
 import { buildLesson } from '../src/page.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -446,6 +447,7 @@ async function asked(tab) {
   return { questions, message: await tab.locator('#copy-text').inputValue() };
 }
 const example = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+const research = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
 // The parts of a message from a code step: how it starts, a piece of code, and what it printed.
 const exercise = (lesson, b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”. The code exercise: “${b.prompt}”`;
 const source = (whose, code) => `Here is ${whose}:\n\`\`\`python\n${code.trim()}\n\`\`\`\n`;
@@ -567,7 +569,7 @@ test('the worked solution seen, then the code written again as the card says to:
 
 // The page of the example lesson as a test changed it.
 function pageOf(lesson) {
-  const { topic, kind, sources } = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
+  const { topic, kind, sources } = research();
   return buildLesson({ brief: { topic, kind, sources, references: [], safety: [] }, lesson });
 }
 
@@ -607,6 +609,52 @@ test('code the lesson wrote with Windows line ends, not touched by the student: 
     assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
     const got = await asked(tab);
     assert.equal(got.message, `${exercise(lesson, b)} ${source('the code', code)}I predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  } finally {
+    await tab.close();
+  }
+});
+
+// teach's description says what the page's Python has (its standard library, with sqlite3) and what it doesn't.
+test('a run block can teach SQL: tables made with sqlite3, and the rows a LEFT JOIN gives; numpy, pandas, turtle, threads and the network are not there', { timeout: 120000 }, async () => {
+  const code = `import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE owners (id, name);
+INSERT INTO owners VALUES (1, 'Ana'), (2, 'Ben'), (3, 'Cho');
+CREATE TABLE dogs (name, owner_id);
+INSERT INTO dogs VALUES ('Rex', 1), ('Milo', 1), ('Luna', 1), ('Kiki', 2);
+""")
+
+query = """
+SELECT owners.name, dogs.name
+FROM owners
+LEFT JOIN dogs ON dogs.owner_id = owners.id
+ORDER BY owners.id, dogs.name
+"""
+for row in db.execute(query):
+    print(row)`;
+  const b = { type: 'code', id: 'joins', title: 'LEFT JOIN keeps every owner', summary: 'See who is left with no dog', language: 'python', task: 'run', prompt: 'Run it. Which owner has no dog?', code, sources: [1] };
+  const lesson = { ...example(), blocks: [b] };
+  assert.deepEqual(checkLesson(lesson, { brief: research() }), [], 'the server takes it');
+  const tab = await alone(await pageOf(lesson));
+  try {
+    await jump(b.id, tab);
+    await primary(tab).click();
+    await settled(90000, tab);
+    assert.equal(await out(tab).textContent(), "('Ana', 'Luna')\n('Ana', 'Milo')\n('Ana', 'Rex')\n('Ben', 'Kiki')\n('Cho', None)\n");
+    for (const [missing, stops] of [
+      ['import numpy', /ModuleNotFoundError: .*'numpy'/],
+      ['import pandas', /ModuleNotFoundError: .*'pandas'/],
+      ['import turtle', /ModuleNotFoundError: .*'turtle'/],
+      ['import threading\nthreading.Thread(target=print).start()', /RuntimeError: can't start new thread/],
+      ['from urllib.request import urlopen\nurlopen("http://example.com")', /RemoteDisconnected|URLError/],
+    ]) {
+      await now(tab).locator('.code-edit').fill(missing);
+      await now(tab).getByRole('button', { name: 'Run again' }).click();
+      await settled(60000, tab);
+      assert.match(await out(tab).textContent(), stops);
+    }
   } finally {
     await tab.close();
   }
