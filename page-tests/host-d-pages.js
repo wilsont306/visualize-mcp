@@ -697,6 +697,72 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
   });
 });
 
+test('what became of a message comes into view as it is sent, with the way back to the chat, though the button that sent it is at the very end of the view: on a phone in full screen, under Claude’s bars too, and in the chat; and a student who has scrolled on by the time it is answered stays there', { timeout: 120000 }, async () => {
+  const bars = { top: 100, right: 0, bottom: 110, left: 0 };
+  for (const [where, height, full, insets] of [['full screen', 667, true], ['full screen, under the bars', 780, true, bars], ['the chat', 600, false]]) {
+    await inPlace(
+      'phone',
+      'light',
+      async (host) => {
+        const { tab, frame, bridge, seen, setContext } = host;
+        const [note, quiz] = ['note', 'quiz'].map((type) => blockOf('quicksort', type));
+        await show(host, { lesson: { blocks: [note, quiz] } });
+        await press(frame);
+        await goTo(frame, 'check');
+        await now(frame).locator('.opt').nth(quiz.questions[0].answer).click();
+        await checkAs(frame, 'Sure');
+        await goTo(frame, 'recap');
+        if (full) setContext({ displayMode: 'fullscreen', ...(insets ? { safeAreaInsets: insets } : {}) });
+        // The chat answers once it is let to.
+        let answer;
+        bridge.onmessage = undefined; // so the SDK doesn't warn that it is replaced
+        bridge.onmessage = (p) => new Promise((done) => {
+          seen.messages.push(p.content[0].text);
+          answer = () => done({});
+        });
+        // Where a part of the page is on the screen, and what of the screen nothing covers.
+        const [from, to] = [insets?.top ?? 0, height - (insets?.bottom ?? 0)];
+        const onScreen = async (part) => {
+          const [inFrame, box] = [await frame.locator(part).evaluate((e) => e.getBoundingClientRect().toJSON()), await tab.locator('#f').boundingBox()];
+          return { x: box.x + inFrame.x, top: box.y + inFrame.top, bottom: box.y + inFrame.bottom };
+        };
+        const inSight = async (part, when) => {
+          await steady(frame);
+          const { top, bottom } = await onScreen(part);
+          assert.ok(top >= from - 0.5 && bottom <= to + 0.5, `${where}, ${when}: ${part} is ${top} to ${bottom}px down, and ${from} to ${to}px shows`);
+        };
+        const page = full ? frame : tab; // what the student scrolls
+        const button = '#step-recap [data-primary]';
+        const send = async (count) => {
+          const { x, top } = await onScreen(button);
+          await tab.touchscreen.tap(x + 20, top + 20);
+          await until(() => seen.messages, (sent) => sent.length === count, 'the message');
+        };
+
+        await steady(frame);
+        await page.evaluate((by) => scrollBy(0, by), (await onScreen(button)).bottom - to);
+        await inSight(button, 'before it is pressed');
+        await send(1);
+        await until(() => onScreen('#tutor-note'), ({ bottom }) => bottom <= to + 0.5, 'the note to come into view');
+        assert.equal(await frame.locator('#tutor-note').textContent(), 'Sending to the chat…');
+        await inSight('#tutor-note', 'as it is sent');
+        answer();
+        await until(() => frame.locator('#tutor-note').textContent(), (text) => text === (full ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.'), 'what became of it');
+        await inSight('#tutor-note', 'once it is answered');
+        assert.equal(await frame.locator('#tutor-back').isVisible(), full);
+        if (full) await inSight('#tutor-back', 'once it is answered');
+
+        await send(2);
+        await page.evaluate(() => scrollTo(0, 0));
+        answer();
+        await until(() => frame.locator('#tutor-note').textContent(), (text) => text !== 'Sending to the chat…', 'what became of the second');
+        await steady(frame);
+        assert.equal(await page.evaluate(() => scrollY), 0, `${where}: the student stays where they went`);
+      },
+      { height },
+    );
+  }
+});
 
 // ---- In a lesson's place ------------------------------------------------------------------------------------------------
 

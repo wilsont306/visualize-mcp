@@ -3947,6 +3947,13 @@ export function start({ font }) {
     $('tutor-back').hidden = true;
     if ($('tutor').contains($('mode-note'))) modeNote(null);
     noteOn(note, 'Sending to the chat…');
+    // The note comes into view, with the way back to the chat under it: it may stand past the end of the view, as under a
+    // card's foot. In the chat that is once, as the message goes: the chat then moves to Claude's answer. In full screen it
+    // is once more as the note says what became of it, unless the student has scrolled on since.
+    const said = $('tutor').contains(note) ? $('tutor') : note;
+    const show = () => inView(() => (inlineInChat() ? toScreen(said) : showPart(said)));
+    show();
+    const y = scrollY;
     try {
       const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
       if (result?.isError) return offerCopy(text, note);
@@ -3954,6 +3961,7 @@ export function start({ font }) {
       const covered = coversChat();
       noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.');
       $('tutor-back').hidden = !covered || !$('tutor').contains(note);
+      if (!inlineInChat() && scrollY === y) show();
       return true;
     } catch {
       return offerCopy(text, note);
