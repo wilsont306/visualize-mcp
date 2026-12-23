@@ -44,10 +44,14 @@ function plain(html) {
     .trim();
 }
 
+// When a file names no author, Commons says who it takes it to be, in a sentence that reads like an error; the credit is
+// the name in it.
+const ASSUMED = /^No machine-readable author provided\. (.+) assumed \(based on copyright claims\)\.$/;
+
 function fromPage(page, image) {
   const info = page.imageinfo[0];
   const meta = info.extmetadata ?? {};
-  const author = plain(meta.Artist?.value).slice(0, 120) || null;
+  const author = plain(meta.Artist?.value).replace(ASSUMED, '$1').slice(0, 120) || null;
   return {
     file: page.title.replace(/^File:/, ''),
     src: info.thumburl ?? info.url,
@@ -68,7 +72,10 @@ async function ask(params, fetchImpl) {
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
   const res = await fetchImpl(url, { headers: { 'user-agent': USER_AGENT, 'api-user-agent': USER_AGENT }, signal: AbortSignal.timeout(COMMONS.timeout) });
   if (!res.ok) throw new Error(`it answered ${res.status}`);
-  return res.json();
+  const answer = await res.json();
+  // Commons also answers 200 with an error in the body, for example when its search is too busy.
+  if (answer.error) throw new Error(`it answered ${answer.error.code}`);
+  return answer;
 }
 const INFO = { prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: COMMONS.width, iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl' };
 
