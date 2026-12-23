@@ -55,27 +55,45 @@ function entity(written, e) {
 }
 // A tag: the "/" of an end tag, its name, and the rest of it. The last one can be cut short.
 const TAG = /<(\/?)([a-z!?][^\s/>]*)([^>]*)(?:>|$)/gi;
-// The text between the tags, without that of hidden elements; one with no end tag, such as a <br>, hides nothing. It goes
-// from tag to tag once, so its time grows evenly with the text. Anyone can write a description, and a pattern that looks
-// for an end from every "<" took seconds over one made for it, with nobody else answered meanwhile.
-function visible(html) {
-  const open = new Map(); // the elements it is in, by name: for each, where its text starts if it is hidden
-  let text = '';
+// Comments, and the elements that hold nothing: Commons writes these with no end tag.
+const ALONE = /^(?:[!?].*|area|br|col|hr|img|input|link|meta)$/;
+// The text between the tags, without that of hidden elements. One with no end tag hides nothing, unless the text was cut
+// before its end (cut): then it hides all that is left. It goes from tag to tag once and keeps the text in pieces, so its
+// time grows evenly with the text, however long. Anyone can write a description, and a pattern that looks for an end from
+// every "<" took seconds over one made for it, with nobody else answered meanwhile.
+function visible(html, cut) {
+  const pieces = [];
+  const open = []; // the elements it is in, each with its name and, when it is hidden, how many pieces come before it
+  const count = new Map(); // how many of each name are open
   let at = 0;
   for (const match of html.matchAll(TAG)) {
     const [tag, end, written, rest] = match;
-    text += `${html.slice(at, match.index)} `;
+    pieces.push(html.slice(at, match.index));
     at = match.index + tag.length;
     const name = written.toLowerCase();
-    if (!open.has(name)) open.set(name, []);
-    if (end) text = text.slice(0, open.get(name).pop()); // all of it stays when the element was not hidden
-    else open.get(name).push(/\bdisplay:\s*none\b/i.test(rest) ? text.length : undefined);
+    if (ALONE.test(name)) continue;
+    if (!end) {
+      // An empty <li> comes without an end tag: the next one takes its place.
+      if (name === 'li' && open.at(-1)?.name === name) open.pop();
+      else count.set(name, (count.get(name) ?? 0) + 1);
+      open.push({ name, before: /\bdisplay:\s*none\b/i.test(rest) ? pieces.length : undefined });
+    } else if (count.get(name)) {
+      // What is still open in the element ends with it.
+      let last;
+      do {
+        last = open.pop();
+        count.set(last.name, count.get(last.name) - 1);
+      } while (last.name !== name);
+      pieces.length = last.before ?? pieces.length;
+    }
   }
-  return text + html.slice(at);
+  const hiding = cut && open.find((e) => e.before !== undefined);
+  return (hiding ? pieces.slice(0, hiding.before) : [...pieces, html.slice(at)]).join(' ');
 }
 function plain(html) {
-  const text = visible(String(html ?? '').slice(0, LONGEST).replace(/<style\b[\s\S]*?(?:<\/style>|$)/gi, ' '))
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity);
+  const whole = String(html ?? '');
+  const read = whole.slice(0, LONGEST).replace(/<style\b[\s\S]*?(?:<\/style>|$)/gi, ' ');
+  const text = visible(read, whole.length > LONGEST).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity);
   return cleanText(text)
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:])/g, '$1')

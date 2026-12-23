@@ -363,14 +363,24 @@ test('the HTML of a description is read as a reader sees it', async () => {
     // A hidden element goes with all it holds, and one with no end tag hides nothing.
     ['<div style="display:none"><div>creator QS:P170</div> Q5582</div><a>Jane</a>', 'Jane'],
     ['<p><br style="display:none">Jane, <SPAN STYLE="DISPLAY: NONE">Unknown author</span><b>1890</b></p>', 'Jane, 1890'],
-    ['</b>Tied<li style="display:none"><li>by hand</li>', 'Tied by hand'],
+    ['Tied</b><li style="display:none"><li>by hand</li>', 'Tied by hand'],
+    // An empty <li> comes without an end tag, also inside a hidden one.
+    ['Jane<li style="display:none"> Doe', 'Jane Doe'],
+    ['A bowline<ul><li style="display:none">Unknown<ul><li></ul>author</li><li>tied</li></ul>', 'A bowline tied'],
+    ['<ul style="display:none"><li>Unknown<li></ul>Jane<ul><li style="display:none"><li>Doe</li></ul>', 'Jane Doe'],
+    // A comment, also one that speaks of a hidden element.
+    ['Jane<!-- not for readers --> Doe<!-- display:none --> 1890', 'Jane Doe 1890'],
     // A "<" that starts no tag: in text, in an attribute, in a style.
     ['Where a < b', 'Where a < b'],
     ['<span style="display:none" title="<!-- a < b -->">Unknown author</span>Jane', 'Jane'],
     ['<style>@media (width<600px) { p > a { color: red } }</style>Jane', 'Jane'],
-    // What the limit of 10,000 characters cuts in two, a style or a tag, does not show.
-    [`Jane<style>${'p { color: red } '.repeat(1000)}</style>`, 'Jane'],
+    // Text is read up to 10,000 characters of HTML. What that cuts in two, a tag, a style or a hidden element, does not
+    // show; what is whole before it does.
+    [`<a title="${'x'.repeat(9900)}">Jane</a>`, 'Jane'],
     [`Jane<a title="${'x'.repeat(10_000)}">1890</a>`, 'Jane'],
+    [`Jane<style>${'p { color: red } '.repeat(1000)}</style>`, 'Jane'],
+    [`Jane <div style="display:none"><p>Unknown</p> author, <b style="display:none">${'or not '.repeat(2000)}</b></div>1890`, 'Jane'],
+    [`Jane<br style="display:none"><!-- display:none --><ul><li style="display:none"><li>Doe</li>${'<li title="x">'.repeat(1000)}</ul>`, 'Jane Doe'],
   ]) {
     const { photos } = await look(wikimedia({ files: { 'A.jpg': { says } } }), { files: ['A.jpg'] });
     assert.equal(photos[0].text.match(/“(.*)”/)?.[1], text, says.slice(0, 80));
