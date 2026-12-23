@@ -3,5 +3,8 @@
 {
   "name": "visualize-mcp",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "." }
+  "assets": { "directory": "." },
+  // Its own address, and the first one (visualize-mcp.wilstang306.workers.dev), which people may have saved.
+  "routes": [{ "pattern": "learn.whatasianami.com", "custom_domain": true }],
+  "workers_dev": true
 }
