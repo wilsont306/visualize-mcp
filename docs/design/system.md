@@ -54,6 +54,13 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
 | `--ds-cap` | 14 / 20 px | 400, 600 | the running head, eyebrows, captions, credits, sources, notes, the rail's numbers, outline rows at 1050px+, segment labels, the Next line |
 | `--ds-code` | 15 / 24 px mono | 400, 600 | code, pseudocode, typed code answers, the diff, line numbers, variable names in figures |
 
+- A type token is a size with its line height, for the `font` shorthand:
+  `font: var(--ds-strong) var(--ds-cap) var(--font-ui)`. `--ds-head-row`, `--ds-body-row`, `--ds-cap-row` and
+  `--ds-code-row` are the line heights alone, for a part that sits level with a line.
+- `--ds-typed` is `--ds-code` in a box the student types in: 16px or more on touch, since an iPhone zooms in on a box with
+  smaller text.
+- Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
+  height of its line.
 - Two weights: `--ds-regular` 400 and `--ds-strong` 600. Buttons and headings are 600; everything else 400 unless it is the
   current row or a result's word.
 - Font: `--font-ui` is Claude's `--font-sans` (Anthropic Sans), else the system UI font. Only the Font setting and a
@@ -75,6 +82,9 @@ One 4px scale: `--ds-s1` 4, `--ds-s2` 8, `--ds-s3` 12, `--ds-s4` 16, `--ds-s5` 2
 | card padding at 600px+; opening page's columns; figure above the bars | 24 |
 | page padding and column gap at 1050px+ | 32 |
 
+Three spaces go by the width, so each has a name: `--ds-page` (the page's padding), `--ds-pad` (the card's) and `--ds-gap`
+(from the side column to the card).
+
 One derived value: in the run's figure the caption sits 56px (32 + 24) under the bars, clearing the index and pointer
 rows. It is the only spacing outside the scale.
 
@@ -88,6 +98,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-r-round` | 999px | answer rings, mark discs |
 | `--ds-line` | 1px | every edge: card, rows, rings, fields, buttons, segments, the foot's rule |
 | `--ds-rule` | 3px | every "this one": the margin rule, the current step, the current pseudocode line, the diff's underline, the focus ring |
+| `--ds-ring-gap` | 2px | from a control to its focus ring |
 
 ### Sizes
 
@@ -103,7 +114,8 @@ rows. It is the only spacing outside the scale.
 | `--ds-photo` | 248px | the opening page's figure column at 600px+ |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
-1.75 (2.25 for marks), round caps, in the colour of their word.
+1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
+eighths of its disc: 15, 12.5 and 10px.
 
 ### Colour roles
 
@@ -133,6 +145,9 @@ documented values, which are also the fallbacks when a host sends none.
 - The page paints nothing. Inline, Claude's chat shows through; text must read on every ground Claude may put behind it:
   light #FFFFFF, #FAF9F5, #F5F4ED; dark #141413, #262624, #30302E and the owner's #181818. The floors above hold on all of
   them.
+- A mode the chat is not in (Light or Dark, picked in Settings): Claude's variables are the chat's, so the page leaves
+  them out, takes the documented values of the mode picked, and paints `--ds-surface` behind itself. It is the one time the
+  page paints a ground in Claude's look.
 - Diagrams and the run keep the idea colours from `palette.js` (graphics only, never text, never a result).
 - **The default full-screen style is the same set** ("Claude"): the page stays see-through in the side panel and full
   screen, and Claude's own panel colour shows behind. The student may pick another style (section 6).
@@ -150,7 +165,8 @@ is taller than the window; and the phone's bar, at the top. Inline nothing stick
 |---|---|---|
 | `--ds-dur-1` | 120ms | colour changes: hover, pressed, chosen |
 | `--ds-dur-2` | 200ms | a fade: the comment appearing, the card's content swapping for Contents or Settings |
-| `--ds-ease` | cubic-bezier(.2, .7, .2, 1) | all of them |
+| `--ds-turn` | 900ms | one turn of the ring in a busy button |
+| `--ds-ease` | cubic-bezier(.2, .7, .2, 1) | the colour changes and the fade |
 
 Only opacity and colour animate. Nothing slides, grows or moves. A diagram's labels show with its lines, not after them.
 After Continue the new step's heading takes focus and sits at the top of the view (within 120px on a phone). With reduced
@@ -171,7 +187,7 @@ The layout follows the width the page gets, not the display mode. Three widths, 
 | Card | full width, padding 16 | fills the column after the rail and a 16px gap; padding 24 | max 696px after the outline and a 32px gap; padding 24 |
 | Prose | about 38 characters a line at 390 | about 66 at 717, 56 at 620 | about 66 (held to 34em) |
 | Main button | at the foot; it takes the row's width beside the secondary | at the foot, right | at the foot, right |
-| Next line | under the card | in the foot's left slot; under the card when the foot has a second action | none: the outline shows what is next |
+| Next line | under the card | in the foot's left slot; under the card when the foot has a second action | none beside the open outline, which shows what is next; with the outline folded, as at 600 to 1049 |
 | Opening page | goal, photo across, caption, the steps, foot | goal across; the steps beside the photo (photo column 248) | as at 600 to 1049 |
 | Code | the code block runs to the card's edges | in the card | in the card |
 | Pseudocode in the run | folded to the line in play | folded to the line in play | open beside the bars |
@@ -212,7 +228,10 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - Anatomy: [eyebrow] → numbered heading → the step's body → [comment] → [Ask's list] → foot.
 - Sizes: no fill, 1px `--ds-edge`, radius 12, padding 24 (16 under 600). Heading `--ds-head`/600; its number in
   `--ds-text-2`, 12px before the words, which hang (a wrapped line starts under the first word). 12px under the heading.
+- The main button sits 25px from the card's corner, its edge and its padding (17px under 600px), on every kind of step.
 - States: the card itself has none. The current step is shown by the rail and outline, not by the card.
+- Every step has one h2, its heading (the goal and the recap have no number). It takes the focus when the step opens, and
+  Tab goes from it to the step's own controls first.
 - Must not: carry a kind label ("CHECK YOURSELF", "READ"), a step count ("3 of 5"), a shadow, a fill, or a second border
   width. Nothing inside it bleeds to its edges except rules and rows, which reach 12px into the padding.
 
@@ -222,7 +241,12 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - Used for: "Goal" (opening page), the kind of question where it changes what you do ("Predict", "Put in order", "Label
   the diagram"), "Review 1 of 2" (review card), "Ask Claude", "Go over these", "Contents" (outline), the opening page's
   "5 steps · about 6 min · beginner".
-- Must not: be uppercase or tracked; repeat the heading; appear twice in a card.
+- One of several questions or problems says which: "Problem 2 of 5", then a track of 16px marks (✓, ✗, ? as answered, the
+  one in play as its number on `--ds-text`, an 8px ring for the ones to come). It stands over the question, not over the
+  heading. The number's disc is 16px at Normal text, grows with the text, and is wider for two digits.
+- A review card has one eyebrow for both: "Review 1 of 3 · Predict".
+- Must not: be uppercase or tracked; repeat the heading; appear twice in a card (the track's is a question's, not the
+  card's).
 
 ### Buttons
 
@@ -247,6 +271,16 @@ Five kinds. One state set for all of them.
 
 - At most two buttons at the foot: one secondary on the left, the main on the right. One main button per view; Enter
   presses it when focus is in the card and not in a field.
+- The main button keeps its place while a step waits for the student: an open question shows Check, disabled, not an empty
+  corner. What is missing is a caption beside it (above it on a phone). A press goes to the first field with nothing in it,
+  or to the first answer.
+- On a phone the main button takes a row of its own when its label does not fit on one line beside the secondary.
+- A step walked in place (the how-to) has "Previous" as its secondary, and its count, "2 of 4", as a caption beside it.
+- Segments touch and share the edge between them. Each is as tall as anything to press, 36 (44 on touch), with 12px sides
+  (8 under 360px). Short of room, a label goes on to a second line, and a program's languages, a word each, on to a second
+  row: no label breaks inside a word.
+- A fold (`summary`) is a line of words, `--ds-cap`/600 `--ds-text-2`, then a 16px chevron that points down while it is
+  open; 36 tall (44 on touch).
 - Must not: be text-only links for help or a way forward (every such action is a secondary button); change shape or place
   within a step; use a second green.
 
@@ -298,6 +332,8 @@ Five kinds. One state set for all of them.
 - Anatomy: a ruled list; each row is a 24px ring with its letter, then the answer.
 - Sizes: rows at least 44 tall, padding 8 × 12, reaching 12px into the margins; hairlines above, between and below; ring
   1px `--ds-control`, letter `--ds-cap`/600 `--ds-text-2`; answer `--ds-body`/400. 16px under the question.
+- An answer to type is one field, 44 tall, `--ds-body`, half the measure wide at most; under 600px as wide as the card
+  lets it.
 
 | State | Looks |
 |---|---|
@@ -333,6 +369,7 @@ Five kinds. One state set for all of them.
   for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge.
+- What the student said is in quotes, in the text's own font and colour, here and on a review card.
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays.
 - A note from the lesson (tip, safety, left-out): the same comment with a `--ds-text-2` rule.
 - States: appears with a 200ms fade. Nothing else animates.
@@ -357,9 +394,18 @@ Five kinds. One state set for all of them.
 - One caption line: "Next" (`--ds-text-2`), the step's number and name (`--ds-text`/600), a 16px arrow. The line is a link
   to that step. At 600 to 1049px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
+- It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not
-  while a question is open or missed (a later name can give the answer away), and not at 1050px+.
+  while a question is open or missed (a later name can give the answer away), and not beside an open outline, whose next
+  row says it.
 - Must not: be boxed or dashed.
+
+### The Sources line
+
+- One caption line at the end of the step's text: "Sources 1, 4", each number an underlined link with the source's title
+  as its tooltip. 16px under the text, 16px over the foot's rule.
+- A question shows it once it is settled, in the comment (above).
+- Must not: use brackets, or say the sources' names (the recap lists them).
 
 ### The opening page
 
@@ -369,6 +415,8 @@ Five kinds. One state set for all of them.
 - Sizes: 16px under the goal; columns 1fr and 248, 24 apart; rows 36 (44 on touch), names wrap whole; photo radius 8 in
   its own shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. On a phone the photo comes first,
   full width, then the steps. With more than six steps, the list runs in two columns under the figure.
+- A tall photo keeps the 248px column and is held to 240px in height, at the column's start, so the opening page is no
+  taller for it.
 - States: rows hover `--ds-fill`; picking one opens that step. No photo, or one that fails: the steps take the width.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
 
@@ -378,6 +426,7 @@ Five kinds. One state set for all of them.
   96px column) and a segment group: Show (One step · Whole lesson), Mode (Match the chat · Light · Dark), Text (Normal ·
   Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and in the panel and full screen Style
   (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
+- With Style goes one caption line, beside its segments or under them: "In the chat, lessons keep Claude's look."
 - Esc closes it. Enter on a segment chooses it, never presses Done.
 - Must not: use a select or a list; push the card down; stay open over the step.
 
@@ -481,11 +530,14 @@ tokens and nothing else.
 | Style | Feel | Sets |
 |---|---|---|
 | **Claude** (default everywhere, and always in the chat) | Claude's own look | nothing: Claude's variables |
-| **Paper** | the owner's "white wallpaper grid": a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the outline: `--ds-surface`, so no squares behind text. Every colour is one of Claude's variables, light and dark |
+| **Paper** | the owner's "white wallpaper grid": a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the outline: `--ds-surface`, so no squares behind text. Words on the page itself (the running head, the Next line) stand on plain `--ds-fill`. Every colour is one of Claude's variables, light and dark |
 | **Bold** | "bold and clear" | edges 2px in `--ds-text` on the card, answers and outlined buttons; strong weight 700; card fill `--ds-surface` |
 
 **What a style may set:** the page ground (none, a colour role, or one with the 24px squares, which stay outside the
 card), the card fill (none or one role), the edge weight (1 or 2px) and its role, and the strong weight (600 or 700).
+In tokens: `--ds-ground` and `--ds-card` (both `none` in Claude's look), `--ds-behind` (what is behind words on the page
+itself, nothing in Claude's look), `--ds-line`, `--ds-edge` and `--ds-control`, and `--ds-strong`. Bold's 2px edge puts the
+main button 26px from the card's corner (18 on a phone).
 **It may not set** sizes, spacing, layout, the font, the rule, component rules or `!important`. The Mode, Text and Font
 settings work in every style. A style saved by an earlier version that is gone falls back to Claude.
 

@@ -448,7 +448,9 @@ export function start({ font }) {
     const sureBox = el('span', { className: 'sure', role: 'group', ariaLabel: 'Check: how sure are you?', hidden: true }, el('span', { className: 'sure-q' }, 'How sure?'), ...sureBtns);
     let onSure = null;
     const acts = el('div', { className: 'acts' }, sec, why, sureBox, go);
-    step.cell.append(el('div', { className: 'cell-h' }, el('div', { className: 'card-title' }, over, heading), ask), asks, body, band, foot, acts);
+    // Ask comes before the heading for the keyboard: a step opens with the keyboard on its heading, so Tab goes straight
+    // on to the step.
+    step.cell.append(el('div', { className: 'cell-h' }, ask, el('div', { className: 'card-title' }, over, heading)), asks, body, band, foot, acts);
 
     let onGo = NEXT;
     let off = '';
@@ -476,10 +478,11 @@ export function start({ font }) {
         onSure = fn;
         label.textContent = 'Check';
         acts.classList.remove('is-next');
+        sureBox.hidden = Boolean(offText); // there from the start it is not brought into view: an answer brings it (gate)
         c.gate(offText);
       },
       // Why the primary is off, if it is, and the field that puts it right: a press while it is off goes there (to the
-      // body's first field when none is named).
+      // card's first empty field when none is named).
       gate(offText, field = null) {
         off = offText || '';
         offField = field;
@@ -563,7 +566,8 @@ export function start({ font }) {
     // A press while the primary is off says why and goes to the field that puts it right.
     const whyOff = () => {
       say(off);
-      (offField ?? body.querySelector('input:not([readonly]):not([type="radio"]), textarea:not([readonly]), select'))?.focus();
+      const open = [...step.cell.querySelectorAll(':is(input, textarea, select):not([readonly], :disabled)')];
+      (offField ?? open.find((field) => !field.value) ?? open[0])?.focus();
     };
     go.addEventListener('click', () => {
       if (go.hasAttribute('aria-busy')) return;
@@ -579,9 +583,10 @@ export function start({ font }) {
     return c;
   }
 
-  // What a step's row says of how it went, and its mark. A step with questions, problems or a code exercise takes its mark from what
-  // became of them (itemState), and its line adds how the review went; any other step shows its own outcome. A step the
-  // student has not had in front of them yet is not started, even where the whole lesson has every card drawn.
+  // What a step's row says of how it went, and its mark. A step with questions, problems or a code exercise takes its
+  // mark from what became of them (itemState), and its line adds how the review went; any other step shows its own
+  // outcome. A step the student has not had in front of them yet is not started, even where the whole lesson has every
+  // card drawn.
   function lineOf(step) {
     if (!step.built || !step.seen) return { text: 'not started', state: 'todo' };
     const own = step.c?.outcome?.() ?? { text: '', state: 'ok' };
@@ -957,7 +962,7 @@ export function start({ font }) {
     });
     c.body.append(list);
     if (b.loop) c.body.append(el('p', { className: 'loop-note' }, `↻ After ${b.stages.at(-1).name}, it starts again at ${b.stages[0].name}.`));
-    if (fig) c.body.append(el('figure', { className: 'cycle-figure' }, fig.svg));
+    if (fig) c.body.append(el('figure', {}, fig.svg));
   }
 
   function compareBlock(b, c) {
@@ -1072,7 +1077,8 @@ export function start({ font }) {
     const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, rich(text)), tag);
     return { row, radio, tag, key, letter: LETTERS[k] };
   };
-  const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /[[\](){}'"=]|\d/.test(t));
+  // Answers that are code, such as [1, 2] or len(x), are set as code; numbers and plain words are not.
+  const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /^\s*['"`]|[[\]{}=]|\w\(/.test(t));
 
   // A choice between options: a quiz choice or predict question, or a practice problem answered by a choice.
   // order: the order the options are shown in (indexes into q.options).
@@ -1313,8 +1319,8 @@ export function start({ font }) {
     // reason is what the student keeps. Not after a first miss, where it would give the answer away.
     const whyRight = (r) => (r?.because ? el('p', {}, el('b', {}, 'Why: '), rich(r.because)) : null);
     const workedSteps = () => el('ol', {}, ...solution.map((line) => el('li', {}, rich(line))));
-    const gate = () => c.gate(v.ready() ? '' : v.needs);
-    v.onChange = () => !over && gate();
+    const needs = () => (v.ready() ? '' : v.needs);
+    v.onChange = () => !over && c.gate(needs());
     // How sure, on the first check of a question (not practice, which has its own hints): a lucky guess comes back
     // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best.
     const asksSure = !practice && settings.sure === 'on';
@@ -1335,9 +1341,8 @@ export function start({ font }) {
         c.confident((level) => {
           sure = level;
           check();
-        });
-      } else c.primary('Check', check);
-      gate();
+        }, needs());
+      } else c.primary('Check', check, needs());
       secondaries();
     };
     function finish(state) {
@@ -1379,8 +1384,7 @@ export function start({ font }) {
       }
       c.tell('wrong', 'Not quite', r.why, offersSolution() ? 'The worked solution is there when you want it.' : null, tries === 1 ? laterNote() : null);
       if (practice) {
-        c.primary('Check', check);
-        gate();
+        c.primary('Check', check, needs());
         v.focus();
       } else {
         c.primary('Try again', () => {
@@ -1619,8 +1623,10 @@ export function start({ font }) {
   }
   const sourceLink = (s, text = s.title) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
-  // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on: "Sources 1, 4".
-  const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', sourceOf(id) ? sourceLink(sourceOf(id), String(id)) : String(id)]));
+  // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on: "Sources 1, 4",
+  // each number a link with the source's title as its tooltip.
+  const cited = (id) => (sourceOf(id) ? Object.assign(sourceLink(sourceOf(id), String(id)), { title: sourceOf(id).title }) : String(id));
+  const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', cited(id)]));
 
   // A step's text without its code marks (plain), and the same text with its code and the inside of its brackets
   // blanked out (prose). A name is only cut in the prose, so "range(0, 10)" or "[3, 1, 2]" stays whole.
@@ -2335,6 +2341,7 @@ export function start({ font }) {
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
     $('next-num').textContent = next.kind === 'block' ? next.label : '';
     $('next-text').replaceChildren(review ? 'Review what you missed' : rich(next.title));
+    line.title = $('next-text').textContent; // whole, where the line has to cut it
   }
   $('next').append(icon('arrow'));
   $('next').addEventListener('click', onward);
@@ -2752,7 +2759,7 @@ export function start({ font }) {
   // The room changes with the frame's width, with the host's safe area (the page's own padding), with where the page is
   // shown, with the style (its edges) and with touch, where what there is to press is bigger.
   addEventListener('resize', layoutOutline);
-  ROOMY.addEventListener('change', showNext);
+  addEventListener('resize', showNext); // in the foot or under the card, by the width
   new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display', 'data-style', 'data-touch'] });
 
   // ---- The whole lesson: where the student is -----------------------------------------------------------------------
@@ -3108,10 +3115,10 @@ export function start({ font }) {
     box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
   });
 
-  // One step at a time, or every card open at once (nothing to press to move on). The student keeps their
-  // place: the whole lesson opens with the card they are on up. Back from it (Esc there goes back to the chat), the card
-  // the keyboard is on opens, with the keyboard where it was (keysOn); else the step they are on, or from the page's top
-  // the one to go back to (returnTo).
+  // One step at a time, or every card open at once (nothing to press to move on). The student keeps their place: the
+  // whole lesson opens with the card they are on up. Back from it (Esc there goes back to the chat), the card the keyboard
+  // is on opens, with the keyboard where it was (keysOn); else the step they are on, or from the page's top the one to go
+  // back to (returnTo).
   function setView(stepByStep) {
     const whole = !paced;
     const keys = steps.find((s) => s.row.contains(document.activeElement)); // the card the keyboard is on
@@ -3204,9 +3211,9 @@ export function start({ font }) {
     const style = getComputedStyle(acts);
     return acts.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) + scrollY;
   }
-  // The opening card's photo is the first thing under the goal. In a phone's frame that the chat caps (past: how far past the cap the
-  // card's actions end, as fit measures it), where the card is then taller than the cap, the photo goes under the
-  // actions, so Show me step 1 is in reach. It comes back under the goal once they would fit with it, and whenever
+  // The opening card's photo is the first thing under the goal. In a phone's frame that the chat caps (past: how far past
+  // the cap the card's actions end, as fit measures it), where the card is then taller than the cap, the photo goes under
+  // the actions, so Show me step 1 is in reach. It comes back under the goal once they would fit with it, and whenever
   // there is no cap. A photo beside the goal (a wider card) takes no height from the card, and stays.
   function photoFor(step, past) {
     const photo = step.cell.querySelector('.photo:not([hidden])');

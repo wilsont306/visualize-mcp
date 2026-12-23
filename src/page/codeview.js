@@ -498,7 +498,7 @@ export function codeBlock(b, ctx) {
 
   function gate() {
     if (over) return;
-    if (failed) c.gate(OFF);
+    if (failed) c.gate(OFF, tryAgain);
     else if (predicting && !revealed) c.gate(guess.value.trim() ? '' : 'Type a guess first');
     else c.gate('');
   }

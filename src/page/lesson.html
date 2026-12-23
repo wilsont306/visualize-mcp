@@ -62,8 +62,9 @@
   --ds-on-mark: var(--color-text-inverse, #FFFFFF);
   --ds-go: #15803D; --ds-on-go: #FFFFFF; /* ours: the main button */
 
-  /* What a style may set (section 6): the page's ground and the card's fill, none in Claude's look, and the edges. */
-  --ds-ground: none; --ds-card: none;
+  /* What a style may set (section 6): the page's ground and the card's fill, none in Claude's look, what is behind words
+   * that stand on the page itself, and the edges. */
+  --ds-ground: none; --ds-card: none; --ds-behind: transparent;
 
   /* Motion: a colour, a fade, and one turn of the ring that says the page is busy. */
   --ds-dur-1: 120ms; --ds-dur-2: 200ms; --ds-turn: 900ms; --ds-ease: cubic-bezier(.2, .7, .2, 1);
@@ -98,7 +99,7 @@
  * syncTheme). A style's own ground comes after, and wins. */
 :root[data-paint="solid"] { --ds-ground: var(--ds-surface); }
 /* The styles: sets of tokens and nothing else. Claude's look, in the chat and to start with everywhere, sets none. */
-:root[data-style="paper"] { --ds-card: var(--ds-surface);
+:root[data-style="paper"] { --ds-card: var(--ds-surface); --ds-behind: var(--ds-fill);
   --ds-ground: linear-gradient(var(--ds-hair) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--ds-hair) 1px, transparent 1px) 0 0 / 24px 24px, var(--ds-fill); }
 :root[data-style="bold"] { --ds-card: var(--ds-surface); --ds-line: 2px; --ds-edge: var(--ds-text); --ds-control: var(--ds-text); --ds-strong: 700; }
 
@@ -141,8 +142,9 @@ p { max-width: var(--ds-measure); text-wrap: pretty; }
 p + p { margin-top: var(--ds-s3); }
 ul, ol { padding-left: var(--ds-s5); }
 a { color: inherit; text-underline-offset: var(--ds-s1); }
-/* Code in a line of text takes the line's height. In small text and in headings it takes the text's size too. */
-code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: inherit; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
+/* Code in a line of text leaves the line's height alone (its own is less). In small text and in headings it takes the
+ * text's size too. */
+code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: 1; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
 /* A caption: what a part says about itself, its counts, its credits and its sources. */
 .caption, .small-note, .meta, .count, .status, .cites, .srcs, .credit, .tutor-note, .mode-note, .why-off, .off-why, .alt-note, .code-keys, .unit, .was,
 .photo figcaption, .algo-key, .algo-runs, .rig-key, .range-row, .about-list { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -162,8 +164,9 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 .ic .fill { fill: currentColor; stroke: none; }
 /* The mark: a disc in the colour of the result with its sign cut in it, ✓ right, ✗ wrong, ? not sure, and a grey ✓ for
  * done with nothing to mark (lesson.js, disc). 24px in the card and the lists, 20 in the rail, 16 in the phone's track.
- * Its edge shows where the reader's own colours take the fill away. */
-.disc { --size: var(--ds-mark); flex: none; display: inline-grid; place-items: center; width: var(--size); height: var(--size); border: var(--ds-line) solid transparent; border-radius: var(--ds-r-round);
+ * Its edge shows where the reader's own colours take the fill away. What is in it, or in a ring, is centred as a whole
+ * (place-content): a line of larger text can be taller than either. */
+.disc { --size: var(--ds-mark); flex: none; display: inline-grid; place-content: center; width: var(--size); height: var(--size); border: var(--ds-line) solid transparent; border-radius: var(--ds-r-round);
   background: var(--of); color: var(--ds-on-mark); }
 .disc .ic { width: calc(var(--size) * 5 / 8); height: calc(var(--size) * 5 / 8); stroke-width: var(--ds-stroke-mark); }
 .disc.rail { --size: var(--ds-mark-rail); }
@@ -174,9 +177,9 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 .hint { --of: var(--ds-help); }
 .disc.done { --of: var(--ds-control); }
 /* How each of several went, in a row: a disc for each, a small ring for one not tried, and the one in play as its number
- * on the text's colour. */
+ * on the text's colour, in a disc that grows with the text and is wider for two digits. */
 .marks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1); }
-.disc.now { --of: var(--ds-text); font: var(--ds-strong) var(--ds-cap) var(--font-ui); line-height: 1; }
+.disc.now { --of: var(--ds-text); --size: calc(var(--ds-mark-track) * var(--k) * var(--kf)); width: auto; min-width: var(--size); padding-inline: calc(var(--ds-s1) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
 .marks .slot { width: var(--ds-s2); height: var(--ds-s2); margin-inline: var(--ds-s1); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); }
 
 /* ---- Buttons ----------------------------------------------------------------------------------------------------- */
@@ -184,23 +187,25 @@ button { font: inherit; color: inherit; text-align: inherit; padding: 0; border:
 button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease); }
 /* The five kinds: .btn is the secondary, .btn.compact the same where room is short, .btn-go the main one, .btn-tool an
  * icon alone (named, with a tooltip), .btn-row a line of a list, reaching into the card's margins; .seg is a choice.
+ * Each is one class, and the states come over them all, so a rule for a part, of two classes, wins over both.
  * A label wraps where one line of it does not fit the card (a narrow panel, larger text), so a button stays inside. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
   border: var(--ds-line) solid var(--ds-control); font: var(--ds-strong) var(--ds-body) var(--font-ui); color: var(--ds-text); text-align: center; }
-.btn.compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.btn.btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
+.compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
 .btn-tool { flex: none; display: inline-grid; place-items: center; width: var(--ds-tap); height: var(--ds-tap); color: var(--ds-text-2); }
 .btn-tool .ic { width: var(--ds-icon-tool); height: var(--ds-icon-tool); }
 .btn-row { display: flex; align-items: center; gap: var(--ds-s3); width: calc(100% + 2 * var(--ds-s3)); min-height: var(--ds-tap); margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); }
+.btn-row > span { min-width: 0; }
 :is(.btn-row, .map-row, .ln):focus-visible, .opt:has(input:focus-visible) { outline-offset: calc(-1 * var(--ds-rule)); }
 @media (hover: hover) {
-  button:not([aria-disabled="true"], :disabled, [aria-selected="true"], [aria-checked="true"]):hover { background-color: var(--ds-fill); color: var(--ds-text); }
-  .btn.btn-go:not([aria-disabled="true"]):hover { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
+  button:hover { background-color: var(--ds-fill); color: var(--ds-text); }
+  .btn-go:hover { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
 }
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
-.btn.btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
-:is(button:disabled, button[aria-disabled="true"]) { color: var(--ds-text-2); background-color: transparent; cursor: default; }
-.btn.btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
+.btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
+button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--ds-text-2); cursor: default; }
+.btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
 /* ↵, on the button that Enter presses: a touch screen has no such key, and a button that is off or busy waits. */
 .kbd { display: inline-flex; }
 :root[data-touch="on"] .kbd, .btn:is([aria-disabled="true"], [aria-busy="true"]) .kbd { display: none; }
@@ -208,20 +213,23 @@ button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { backgr
 /* The ring that turns while the page is busy: beside a button's label, and before a line that says what it waits for. */
 .busy { animation: turn var(--ds-turn) linear infinite; }
 
-/* A choice: segments in one edge, the chosen one filled in the text's colour. */
-.seg-group { display: inline-flex; max-width: 100%; border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-md); }
-.seg { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 0; overflow-wrap: anywhere; min-height: calc(var(--ds-tap) - 2 * var(--ds-line)); padding: var(--ds-s1) var(--ds-s3); border-radius: 0;
+/* A choice: segments side by side, each as tall as anything to press, two that touch sharing an edge. The chosen one is
+ * filled in the text's colour. Where they are short of room a label goes on to a second line, and the languages of a
+ * program, a word each, on to a second row: a word stays whole. */
+.seg-group { display: inline-grid; grid-auto-flow: column; max-width: 100%; padding: var(--ds-line) 0 0 var(--ds-line); }
+.seg-group[role="tablist"] { display: inline-flex; flex-wrap: wrap; }
+.seg { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--ds-tap); margin: calc(-1 * var(--ds-line)) 0 0 calc(-1 * var(--ds-line)); padding: var(--ds-s1) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: 0;
   font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); text-align: center; cursor: pointer; }
-.seg:first-child { border-start-start-radius: calc(var(--ds-r-md) - var(--ds-line)); border-end-start-radius: calc(var(--ds-r-md) - var(--ds-line)); }
-.seg:last-child { border-start-end-radius: calc(var(--ds-r-md) - var(--ds-line)); border-end-end-radius: calc(var(--ds-r-md) - var(--ds-line)); }
-.seg + .seg { border-left: var(--ds-line) solid var(--ds-control); }
+.seg:first-child { border-start-start-radius: var(--ds-r-md); border-end-start-radius: var(--ds-r-md); }
+.seg:last-child { border-start-end-radius: var(--ds-r-md); border-end-end-radius: var(--ds-r-md); }
 .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
-.seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)) { background-color: var(--ds-text); color: var(--ds-on-mark); }
-.seg:has(input:focus-visible) { outline: var(--ds-rule) solid var(--ds-ring); outline-offset: var(--ds-ring-gap); z-index: 1; }
 @media (hover: hover) { .seg:not([aria-selected="true"], [aria-checked="true"], :has(input:checked)):hover { background-color: var(--ds-fill); color: var(--ds-text); } }
+.seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)) { z-index: 1; border-color: var(--ds-text); background-color: var(--ds-text); color: var(--ds-on-mark); }
+.seg:is(:focus-visible, :has(input:focus-visible)) { z-index: 2; outline: var(--ds-rule) solid var(--ds-ring); outline-offset: var(--ds-ring-gap); }
+@media not all and (min-width: 360px) { .seg { padding-inline: var(--ds-s2); } }
 
 /* Boxes to type in, and lists to pick from. What is typed is the student's own: the text's colour, on no ground. */
-input:not([type="radio"], [type="checkbox"], [type="range"], [type="file"]), select, textarea { min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-md);
+input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="file"])), select, textarea { min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-md);
   background: none; color: var(--ds-text); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
 textarea { display: block; width: 100%; resize: vertical; }
 select { max-width: 100%; }
@@ -271,6 +279,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * Claude to make it again, and what went wrong folded under it. */
 .goal, .msg, .msg-acts { margin-top: var(--ds-s3); }
 .goal:not([hidden]) + .msg { color: var(--ds-text-2); }
+/* Words that stand on the page itself, here and under the card, have its plain colour behind them: a line of Paper's
+ * squares would run through them. */
+#title, .goal, .msg, .nb > .mode-note { background-color: var(--ds-behind); }
+#title { margin-inline: calc(-1 * var(--ds-s1)); padding-inline: var(--ds-s1); }
 .msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
 
 #bar { flex: none; display: flex; align-items: center; gap: var(--ds-s1); }
@@ -354,7 +366,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .chip::after { content: ""; position: absolute; inset: calc(var(--chip-gap) / -2) calc((var(--ds-mark) - var(--ds-tap)) / 2); }
 /* A step's number, in the strip and in the outline's rows, is coloured by how the step went, and filled for the step
  * you are on. */
-.chip, .nb[data-outline] .map-list .n { flex: none; display: inline-grid; place-items: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-round);
+.chip, .nb[data-outline] .map-list .n { flex: none; display: inline-grid; place-content: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-round);
   font: var(--ds-strong) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--of, var(--ds-text-2)); }
 :is(.chip, .n).ok { --of: var(--ds-right); }
 :is(.chip, .n).miss { --of: var(--ds-wrong); }
@@ -417,10 +429,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* ---- Settings, and notes about the view ------------------------------------------------------------------------- */
 .settings { margin-top: var(--ds-s2); padding: var(--ds-s4); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-surface); display: grid; gap: var(--ds-s3); }
 /* On a phone, where the frame has a height of its own (full screen), they open just under the step bar, which sticks to
- * the top: in view wherever the page is scrolled to. Taller than the view under it, they scroll in their own box. */
+ * the top: in view wherever the page is scrolled to. Taller than the view under it, down to the page's padding, they
+ * scroll in their own box. */
 @media not all and (min-width: 600px) {
   .nb:not(.hugged) .settings { --under: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); position: sticky; top: var(--under); z-index: 3;
-    max-height: calc(100vh - var(--under) - var(--safe-bottom, 0px) - var(--ds-s2)); overflow: hidden auto; }
+    max-height: calc(100vh - var(--under) - var(--safe-bottom, 0px) - var(--ds-page)); overflow: hidden auto; }
 }
 .settings fieldset { min-width: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); }
 .settings legend { float: left; width: 64px; padding: 0; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -457,6 +470,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * toScreen), and the rows of the list of steps as the arrows reach them. */
 .step, .room { scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s2)); }
 @media not all and (min-width: 600px) { .step, .step :is(input, textarea, .try-it, .band, .acts), .room, .map-row { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); } }
+/* And a card's buttons, brought into view, stay clear of its foot. */
+.acts { scroll-margin-bottom: var(--ds-s2); }
 
 /* ---- The card --------------------------------------------------------------------------------------------------- */
 /* One step at a time: only the open step shows, and the outline of steps is the way around. Claude caps the height
@@ -480,7 +495,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .card-title h2 { display: flex; gap: var(--ds-s3); }
 .card-title h2 .n { flex: none; color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
 .card-title h2 .words { min-width: 0; }
-.cell-h .ask { flex: none; margin-block: calc((var(--ds-head-row) - var(--ds-tap)) / 2); }
+.cell-h .ask { flex: none; order: 1; margin-block: calc((var(--ds-head-row) - var(--ds-tap)) / 2); padding-block: 0; }
 /* What stands in a card's body, one thing under another. A question's own parts stand a little further apart. */
 .body > * + *, .lang-panel > * + * { margin-top: var(--ds-s3); }
 .q + *, .q ~ .opts, .foot > .cites { margin-top: var(--ds-s4); }
@@ -500,22 +515,23 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .why-off { flex: 1 0 100%; order: -1; text-align: start; }
 }
 /* How sure: once there is an answer, the first check of a question is one of three buttons, in the main one's place.
- * Enter presses Think so. On a phone the question goes on a line of its own, over three buttons of the same width. */
-.sure { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: center; gap: var(--ds-s2); }
+ * Enter presses Think so. On a phone the question goes on a line of its own, over the three buttons: of the same width,
+ * unless a word needs more. */
+.sure { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(3, 1fr); align-items: center; gap: var(--ds-s2); }
 .sure-q { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.btn-sure { padding-inline: var(--ds-s1); }
-@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sure-q { grid-column: 1 / -1; } }
+.btn-sure { padding-inline: var(--ds-s1); gap: var(--ds-s1); }
+@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, 1fr); } .sure-q { grid-column: 1 / -1; } }
 
 /* What comes next: one quiet line, a link to that step. In the foot's left slot while the foot has no other action, else
- * under the card, its words on the card's text edge. Beside an outline that is always there it is not needed. */
+ * under the card, its words on the card's text edge. An outline open beside the card shows what is next itself. */
 .next { display: flex; align-items: center; gap: var(--ds-s2); max-width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .next b { min-width: 0; color: var(--ds-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next .num { font-variant-numeric: tabular-nums; }
 .next:is(:hover, :active) { background-color: transparent; }
 @media (hover: hover) { .next:hover b { text-decoration: underline; text-underline-offset: var(--ds-s1); } }
-.steps + .next { margin: calc(var(--ds-s3) - (var(--ds-tap) - var(--ds-cap-row)) / 2) 0 0 calc(var(--ds-pad) + var(--ds-line)); }
+.steps + .next { --in: calc(var(--ds-pad) + var(--ds-line)); max-width: calc(100% - 2 * var(--in)); margin: calc(var(--ds-s3) - (var(--ds-tap) - var(--ds-cap-row)) / 2) var(--in) 0; background-color: var(--ds-behind); }
 .acts > .next { flex: 1 1 0; min-width: 0; max-width: max-content; margin-block: calc((var(--ds-tap-main) - var(--ds-tap)) / 2); }
-@media (min-width: 1050px) { .next { display: none; } }
+.nb[data-outline="side"] .next { display: none; }
 
 /* ---- Notes with a rule ------------------------------------------------------------------------------------------ */
 /* The rule in the margin says "this one", 12px left of the text, which keeps the card's text edge: the result of a
@@ -554,7 +570,6 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask-list { margin-bottom: var(--ds-s4); }
 .ask-list .btn-row { min-height: var(--ds-tap-main); justify-content: space-between; border-radius: 0; border-bottom: var(--ds-line) solid var(--ds-hair); }
 .ask-list .btn-row:first-child { border-top: var(--ds-line) solid var(--ds-hair); }
-.ask-list .btn-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .ask-list .small-note { margin-top: var(--ds-s2); }
 .ask-list .btn-row:not(:focus) > .kbd, .cell:has(> .ask-list:not([hidden])) > .acts .kbd { visibility: hidden; }
 
@@ -576,15 +591,17 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .opts { display: grid; gap: var(--ds-s2); }
 .opt { position: relative; display: grid; grid-template-columns: var(--ds-mark) minmax(0, 1fr) auto; gap: var(--ds-s3); align-items: center; min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3);
   border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-md); cursor: pointer; }
-.opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
-.opt .key { display: grid; place-items: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.opt.mono { font: var(--ds-code) var(--font-mono); }
+.opt input { position: absolute; top: 0; left: 0; width: var(--ds-tap-main); height: 100%; opacity: 0; margin: 0; cursor: inherit; }
+.opt .key { display: grid; place-content: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .opt:has(input:checked) { border-color: var(--of, var(--ds-text)); }
 .opt:has(input:checked) .key { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
 .opt .key:has(.disc) { border: 0; background: none; }
 .opt:has(input:focus-visible) { outline: var(--ds-rule) solid var(--ds-ring); }
 .opt .tag { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--of, var(--ds-text-2)); white-space: nowrap; }
 .opt.locked { cursor: default; }
-.opt.out { color: var(--ds-text-2); text-decoration: line-through; }
+.opt.out { color: var(--ds-text-2); }
+.opt.out > .key + span { text-decoration: line-through; }
 @media (hover: hover) { .opt:not(.locked):hover { background-color: var(--ds-fill); } }
 .order-list { list-style: none; padding: 0; display: grid; gap: var(--ds-s2); }
 .order-list li { display: flex; align-items: center; gap: var(--ds-s1); min-height: var(--ds-tap-main); padding: 0 var(--ds-s1) 0 var(--ds-s3); border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-md); }
@@ -594,9 +611,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .label-picks label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
 .label-picks select { max-width: calc(100% - var(--ds-mark) - var(--ds-s2)); }
 .label-picks .verdict { display: inline-flex; align-items: center; gap: var(--ds-s2); }
-.label-picks .n { display: inline-grid; place-items: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
+.label-picks .n { display: inline-grid; place-content: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
 .answer-row { display: flex; align-items: center; gap: var(--ds-s2); }
-.answer { width: 100%; max-width: var(--ds-photo); font: var(--ds-typed) var(--font-mono); }
+.answer { width: 100%; }
+@media (min-width: 600px) { .answer { max-width: calc(var(--ds-measure) / 2); } }
 .status { display: flex; align-items: center; gap: var(--ds-s2); }
 .status:empty { display: none; }
 
@@ -712,7 +730,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .ln:is(.noted, .differs) { color: var(--ds-help); font-weight: var(--ds-strong); text-decoration: underline dotted; text-underline-offset: var(--ds-s1); }
 .ln.differs::before { content: '≠ '; }
 .ln.err { color: var(--ds-wrong); font-weight: var(--ds-strong); }
-.ln.on, .ln.on:hover { background-color: var(--ds-text); color: var(--ds-on-mark); }
+.ln.on { background-color: var(--ds-text); color: var(--ds-on-mark); }
 /* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. */
 .code-wrap.more::after { content: ''; position: absolute; inset: 0 0 0 auto; width: var(--ds-s6); pointer-events: none; background: linear-gradient(to right, transparent, var(--ds-fill)); }
 .lang-panel > .code-more, .lang-panel > .alt-note { margin-top: var(--ds-s1); }
@@ -735,7 +753,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 :is(.line-card, .err-card, .py-down) > * + * { margin-top: var(--ds-s1); }
 .lc-h { display: flex; align-items: center; gap: var(--ds-s2); max-width: none; }
 .lc-h > span { flex: none; }
-.lc-h code { min-width: 0; }
+.lc-h code { min-width: 0; line-height: var(--ds-code-row); }
 .lc-h .btn-tool { margin-left: auto; }
 .lc-acts, .py-down-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); padding-block: var(--ds-s1); }
 .py-down .small-note:empty { display: none; }
@@ -769,7 +787,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .algo.has-ptr .algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row) + var(--ds-s2)); }
 :is(.algo-key, .rig-key) li { display: inline-flex; align-items: center; gap: var(--ds-s2); }
 .sw { flex: none; width: var(--ds-s3); height: var(--ds-s3); border: var(--ds-line) solid var(--ds-text-2); border-radius: var(--ds-r-sm); }
-.algo-key .ptr { flex-direction: row; gap: var(--ds-s1); line-height: inherit; }
+.algo-key .ptr { flex-direction: row; gap: var(--ds-s1); font-size: inherit; line-height: inherit; }
 /* Two lines kept for the note (three on a phone), so the controls under it stay put as the notes change length. */
 .algo-note { margin-top: var(--ds-s3); min-height: calc(2 * var(--ds-body-row)); }
 @media not all and (min-width: 600px) { .algo-note { min-height: calc(3 * var(--ds-body-row)); } }
@@ -838,15 +856,15 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .credit { display: block; }
 
 /* ---- The opening card ----------------------------------------------------------------------------------------------------- */
-/* The goal across the card, then the steps line, the safety notes and the list, with the photo beside them. The photo is
- * no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over its height,
- * from lesson.js), so no bands show beside a tall one. The list of steps clears it when it opens, while "See the steps"
- * stays where it was. On a phone the photo comes first, as wide as the card; in a phone's frame the chat caps, where the
- * card would be taller than the cap, it goes under the buttons (lesson.js, photoFor). */
-#cell-goal .photo { --photo-fit: calc(240px * var(--photo-shape, 9)); }
-#cell-goal .photo img { max-width: var(--photo-fit); max-height: 240px; }
+/* The goal across the card, then the steps line, the safety notes and the list, with the photo in a column beside them.
+ * The photo is no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over
+ * its height, from lesson.js), so a tall one is whole and has no bands; its caption has the column's width. The list of
+ * steps clears it when it opens, while "See the steps" stays where it was. On a phone the photo comes first, as wide as
+ * the card; in a phone's frame the chat caps, where the card would be taller than the cap, it goes under the buttons
+ * (lesson.js, photoFor). */
+#cell-goal .photo img { max-width: calc(240px * var(--photo-shape, 9)); max-height: 240px; }
 @media (min-width: 600px) {
-  #cell-goal .photo { float: right; width: min(var(--ds-photo), var(--photo-fit)); margin: 0 0 var(--ds-s4) var(--ds-s5); }
+  #cell-goal .photo { float: right; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }
   #cell-goal .photo + * { margin-top: 0; }
   #cell-goal .plan { clear: right; }
 }
@@ -860,6 +878,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .tally { display: flex; flex-wrap: wrap; gap: var(--ds-s1) var(--ds-s4); align-items: center; max-width: none; }
 .tally .got { display: inline-flex; align-items: center; gap: var(--ds-s1); }
 .look-again h3 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.look-again ul + h3 { margin-top: var(--ds-s4); }
 .look-again ul { list-style: none; margin-top: var(--ds-s1); padding: 0; border-top: var(--ds-line) solid var(--ds-hair); }
 .look-again li { display: grid; grid-template-columns: var(--ds-mark) repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: var(--ds-s1) var(--ds-s2); padding-block: var(--ds-s1); border-bottom: var(--ds-line) solid var(--ds-hair); }
 .look-again li .t { font-weight: var(--ds-strong); }
@@ -876,7 +895,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .key-points ul { display: grid; gap: var(--ds-s1); max-width: var(--ds-measure); }
 .recap-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 var(--ds-s3); }
-.recap-foot .srcs { flex: 1 1 var(--ds-photo); }
+.recap-foot .srcs { flex: 1 1 calc(var(--ds-measure) / 2); }
 .srcs ol { display: grid; gap: var(--ds-s2); }
 .srcs li:target { background: var(--ds-fill); }
 .restart, .restart .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
@@ -933,7 +952,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
       <label class="seg"><input type="radio" name="style" value="paper">Paper</label>
       <label class="seg"><input type="radio" name="style" value="bold">Bold</label>
     </div>
-      <span class="small-note" id="style-note">Inside the chat, lessons use Claude's own look. Your style shows beside the chat and in full screen.</span>
+      <span class="small-note" id="style-note">In the chat, lessons keep Claude's look.</span>
     </fieldset>
     <fieldset><legend>Mode</legend><div class="seg-group">
       <label class="seg"><input type="radio" name="look" value="auto" checked>Match the chat</label>
