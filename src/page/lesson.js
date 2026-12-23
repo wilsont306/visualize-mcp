@@ -799,8 +799,9 @@ export function start() {
       if (Math.abs(by) >= 1) scrollBy(0, by);
     }
     // Inline on a phone the chat scrolls the frame, so the model can't stick: it goes with the step in play instead,
-    // just above it, or above Try it while that is open. Elsewhere it is at the top of the card. The frame's width and
-    // its mode can change while the card is open: the model goes where it belongs then too (c.seat).
+    // just above it, or above Try it while that is open. Elsewhere it is at the top of the card. Its buttons come after
+    // it, in its figure where that stands beside the list, so the two stay in view as one. The frame's width and its mode
+    // can change while the card is open: they go where they belong then too (c.seat).
     const travels = () => Boolean(model) && !ROOMY.matches && inlineInChat();
     const tryBox = () => (trial && !trial.node.hidden ? trial.node : null);
     function seat() {
@@ -810,10 +811,15 @@ export function start() {
         if (spot.previousElementSibling !== model.controls) keepKeys(() => spot.before(figure, model.controls));
         return;
       }
-      if (figure.parentElement === body) return;
-      keepKeys(() => body.prepend(figure, model.controls));
+      const went = figure.parentElement !== body;
+      if (!went && (model.controls.parentElement === figure) === ROOMY.matches) return;
+      keepKeys(() => {
+        if (went) body.prepend(figure);
+        if (ROOMY.matches) figure.append(model.controls);
+        else figure.after(model.controls);
+      });
       // It has left the step in play for the top of the card, where it sticks: the step comes into view under it.
-      if (steps[at] === c.step && paced && stuck() && (shown > 0 || tryBox())) inView(bring, { moved: true });
+      if (went && steps[at] === c.step && paced && stuck() && (shown > 0 || tryBox())) inView(bring, { moved: true });
     }
     c.seat = seat;
     // What the student is on, in view with the model and with what they press next: the step in play, or Try it while it

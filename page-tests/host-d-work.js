@@ -581,7 +581,7 @@ test("below a program longer than the view, a line's note is in sight when it op
 
 // Where the card's foot sticks to the view's end (system.md, Foot of a card), Next is pressed in one place and the list
 // goes on behind it. Where it doesn't, Next is at the list's end, and the page stays where the student scrolled it.
-test('a how-to longer than the view keeps its 3D model in sight beside the list, or over it on a phone, from the first step to Try it; the step in play comes into view where the list goes on behind the model or the foot', { timeout: 180000 }, async () => {
+test('a how-to longer than the view keeps its 3D model in sight, over the list on a phone, else beside it with its buttons, in a low window too; the step in play comes into view where the list goes on behind the model or the foot', { timeout: 180000 }, async () => {
   const { items } = blockOf('balisong-y2k', 'steps');
   const long = Array.from({ length: 12 }, (_, k) => items[k % items.length]);
   const flat = long.map(({ rig, t, ...item }) => item);
@@ -589,7 +589,7 @@ test('a how-to longer than the view keeps its 3D model in sight beside the list,
     await lessonIn('balisong-y2k', { place, full: true, change: { how: { items: model ? long : flat } } }, async ({ tab, frame, card, settled }) => {
       await goTo(frame, 'how');
       const sticks = await card.locator('.acts').evaluate((foot) => getComputedStyle(foot).position === 'sticky');
-      const stays = model ? ['.steps-rig .rig-stage'] : [];
+      const stays = !model ? [] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
       const comes = [...(sticks || (model && place === 'phone') ? ['.step-list li:has([aria-current="step"])'] : []), ...(sticks ? [MAIN] : [])];
       const seen = async (after, ...parts) => {
         await settled();
@@ -604,6 +604,18 @@ test('a how-to longer than the view keeps its 3D model in sight beside the list,
       await seen('at Try it', '.try-it input', MAIN);
     });
   }
+  // A phone on its side, or a low window: the model is only as tall as leaves its buttons in sight beside the list, and
+  // leaves with them at the list's end, one still over the other.
+  await lessonIn('balisong-y2k', { place: 'full', height: 400, change: { how: { items: long } } }, async ({ tab, frame, card, settled }) => {
+    await goTo(frame, 'how');
+    await card.locator('.step-list > li').nth(5).evaluate((li) => li.scrollIntoView({ block: 'center' }));
+    await settled();
+    assert.deepEqual(await outOfSight({ tab, card }, ['.steps-rig .rig-stage', '.rig-acts']), [], 'in a view 400px tall, halfway down the list: out of sight');
+    await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await settled();
+    const [key, acts] = [await card.locator('.steps-rig .rig-key').boundingBox(), await card.locator('.rig-acts').boundingBox()];
+    assert.ok(key.y + key.height <= acts.y, `at the page's end the buttons are under the model's key: ${JSON.stringify([key, acts])}`);
+  });
 });
 
 test('the word over a bar is whole, inside the run and hides no number: it stands on its bar, or over the one beside it on a line down to its own', { timeout: 120000 }, async () => {

@@ -46,7 +46,8 @@
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
   --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
-  --ds-picture: 360px; --ds-stage: 360px; /* the tallest a photo or a drawing may be, and the 3D model: lower in the chat (below) */
+  /* The tallest a photo or a drawing may be, and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
+  --ds-picture: 360px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -709,16 +710,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 }
 @media (min-width: 600px) {
   .steps-body { column-gap: var(--ds-s5); }
-  .steps-body:has(> .steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; row-gap: var(--ds-s2); align-items: start; }
-  .steps-body > .steps-rig, .steps-body > .rig-acts { grid-column: 1; }
-  .steps-body:has(> .steps-rig) > .steps-walk { grid-column: 2; grid-row: 1 / span 2; }
-  .steps-body > .rig-acts { margin-top: 0; }
-}
-/* Where the page scrolls in its frame, and that is tall enough for them, they stay in view beside a list longer than it:
-   the model, and Play this step under it. */
-@media (min-width: 600px) and (min-height: 640px) {
-  :root:not([data-display="inline"]) .steps-body > :is(.steps-rig, .rig-acts) { grid-row: 1 / span 2; position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
-  :root:not([data-display="inline"]) .steps-body > .rig-acts { top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4) + var(--rig-h, 0px) + var(--ds-s2)); margin-top: calc(var(--rig-h, 0px) + var(--ds-s2)); }
+  .steps-body:has(> .steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .steps-rig > .rig-acts { margin-top: var(--ds-s2); }
+  /* Where the page scrolls in its frame, they stay in view beside a list longer than it. */
+  :root:not([data-display="inline"]) .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
 }
 /* In the widest frames the drawing, or the 3D model, takes a little more of the card than the list. */
 @media (min-width: 1050px) { .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }

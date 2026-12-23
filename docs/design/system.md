@@ -118,7 +118,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-photo` | 248px | the opening page's figure column at 600px+ |
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
 | `--ds-picture` | 360px; 280 in the chat | the tallest a drawing, a step's photo or a clip may be |
-| `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be in its own card. On a phone in the chat it takes what the rest of its card leaves of the height the chat gives the view, and never less than 130 |
+| `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
