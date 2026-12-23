@@ -15,14 +15,6 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-const button = (text, props = {}) => {
-  const b = el('button', { type: 'button', ...props }, el('span', { className: 'label-text' }, text));
-  b.dataset.sketch = 'box';
-  return b;
-};
-// A button beside the cell's main one; one in its output band keeps its outline, so it reads as a button.
-const quiet = (text) => el('button', { type: 'button', className: 'btn quiet' }, text);
-const outlined = (text) => el('button', { type: 'button', className: 'btn' }, text);
 
 // What the colours on the bars mean, named for each algorithm: [the bar's role, its words].
 const KEY = {
@@ -74,6 +66,7 @@ export function practiceView(problem) {
   const truth = list ? problem.answer.join(', ') : String(problem.answer);
   const v = {
     q: problem.q,
+    kind: '',
     node: el('div', {}, el('p', { className: 'q' }, problem.q), el('label', { className: 'field-label', htmlFor: id }, 'Your answer'), field, el('p', { className: 'small-note' }, `Answer with ${problem.format}.`)),
     box: field,
     // What to type before it can be checked: the right count of numbers.
@@ -103,9 +96,9 @@ export function practiceView(problem) {
 // ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary that moves on),
 // record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
 // problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown), say, tell,
-// chrome. It sets c.onTest, which the page calls when the test path opens the step.
+// btn (a button, as every card has them). It sets c.onTest, which the page calls when the test path opens the step.
 export function algorithmBlock(b, ctx) {
-  const { c, say, tell, chrome } = ctx;
+  const { c, say, tell, btn } = ctx;
   const inView = ctx.inView ?? ((show) => show());
   const info = ALGORITHMS[b.algorithm];
   const rand = rng((Math.random() * 2 ** 32) >>> 0);
@@ -135,18 +128,18 @@ export function algorithmBlock(b, ctx) {
   );
   const note = el('p', { className: 'algo-note' });
   const ask = el('div', { className: 'algo-ask', hidden: true });
-  const back = button('Back');
-  const nextBtn = button('Next move');
-  const play = button('Play');
+  const back = btn('Back', 'compact');
+  const nextBtn = btn('Next move', 'compact');
+  const play = btn('Play', 'compact');
   const count = el('span', { className: 'count' });
   const controls = el('div', { className: 'algo-controls actions', role: 'group', ariaLabel: 'The run' }, back, nextBtn, play, count);
   // The comparisons each order of these numbers took, side by side, once they have been put in another order.
   const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
   const code = el('ol', { className: 'pseudo' }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, line))));
-  const reset = button('Start again');
-  const fresh = button('New array');
-  const inOrder = button('In order');
-  const reversed = button('Reversed');
+  const reset = btn('Start again', 'compact');
+  const fresh = btn('New array', 'compact');
+  const inOrder = btn('In order', 'compact');
+  const reversed = btn('Reversed', 'compact');
   const sameId = `algo-same-${Math.random().toString(36).slice(2, 8)}`;
   const sameNumbers = el('span', { className: 'same-numbers', role: 'group' }, el('span', { id: sameId }, 'Same numbers:'), el('span', { className: 'pair' }, inOrder, reversed));
   sameNumbers.setAttribute('aria-labelledby', sameId);
@@ -199,7 +192,7 @@ export function algorithmBlock(b, ctx) {
   function stop() {
     clearTimeout(timer);
     timer = null;
-    play.querySelector('.label-text').textContent = 'Play';
+    play.textContent = 'Play';
   }
   // One move on. With Predict on, a round after the first stops for its question; the last move opens practice.
   function forward() {
@@ -241,7 +234,7 @@ export function algorithmBlock(b, ctx) {
     posed = x;
     ask.hidden = false;
     const options = x.options.map((o) => {
-      const pick = button(o.text);
+      const pick = btn(o.text, 'compact');
       pick.addEventListener('click', () => {
         const right = o.value === x.answer;
         answered.add(x.at);
@@ -255,7 +248,6 @@ export function algorithmBlock(b, ctx) {
       return pick;
     });
     ask.replaceChildren(el('p', {}, x.q), el('div', { className: 'actions', role: 'group', ariaLabel: x.q }, ...options));
-    chrome.scan(ask);
     say(x.q);
   }
 
@@ -300,7 +292,7 @@ export function algorithmBlock(b, ctx) {
   });
   play.addEventListener('click', () => {
     if (timer) return stop();
-    play.querySelector('.label-text').textContent = 'Pause';
+    play.textContent = 'Pause';
     timer = setTimeout(forward, 0);
   });
   reset.addEventListener('click', () => load(run.input));
@@ -323,10 +315,10 @@ export function algorithmBlock(b, ctx) {
   let missed = null; // the answer just marked wrong: another try needs another answer
   let answer = null; // the latest answer to the problem in play, as graded: for Ask
   let told = false; // its answer is out: it was right, or given
-  const tryOne = quiet('Try one yourself');
-  const skip = quiet('Skip');
-  const hint = quiet('Need a hint?');
-  const another = quiet('New problem');
+  const tryOne = btn('Try one yourself');
+  const skip = btn('Skip');
+  const hint = btn('Need a hint?');
+  const another = btn('New problem');
   const heading = el('h3', { tabIndex: -1 }, 'Try one yourself');
 
   function openPractice() {
@@ -388,7 +380,7 @@ export function algorithmBlock(b, ctx) {
       return outcome();
     }
     const moves = problem.solution.length ? el('details', {}, el('summary', {}, 'See each move'), el('ol', {}, ...problem.solution.map((line) => el('li', {}, line)))) : null;
-    const watch = outlined('Watch it on this array');
+    const watch = btn('Watch it on this array', 'compact');
     const input = problem.input;
     watch.addEventListener('click', () => {
       load(input, { fresh: true });
