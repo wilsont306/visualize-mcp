@@ -3698,6 +3698,7 @@ export function start({ font }) {
     const read = readLesson(given.lesson, { brief: given.brief });
     if (!read.lesson) return showMessage('unreadable', read.problems.join('\n'));
     clear();
+    $('wait').hidden = $('msg').hidden = true; // first, so the opening page is fitted to the room it has without this card
     input = given;
     ({ lesson, leftOut, problems: notShown } = read);
     brief = cleanBrief(given.brief);
@@ -3714,7 +3715,6 @@ export function start({ font }) {
     addStep(recapStep());
     at = 0;
     setView(!showsWhole());
-    $('wait').hidden = $('msg').hidden = true;
     document.documentElement.dataset.ready = 'true';
     tellHost();
   }

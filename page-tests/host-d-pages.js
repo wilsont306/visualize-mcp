@@ -300,6 +300,28 @@ test('where the chat caps the view the steps fold to their count, and where that
   }
 });
 
+test('the opening page is fitted to the room it has without the card that stood in its place: a lesson that comes after a screen that said there was none is laid out as one that came at once', { timeout: 60000 }, async () => {
+  const cap = 600;
+  await inPlace(
+    'chat',
+    'dark',
+    async (host) => {
+      const { tab, frame, bridge, seen } = host;
+      const laidOut = async () => {
+        await show(host, { photo: 'landscape' });
+        await fitted(tab, frame, seen, cap);
+        return measure(frame);
+      };
+      const first = await laidOut();
+      assert.ok(first.rows.length === 5 && first.photo.top < first.foot.top, `every step beside the photo: ${JSON.stringify(first)}`);
+      await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: 'It has no goal.' }] });
+      await until(() => frame.locator('#msg-title').isVisible(), Boolean, 'the screen that says so');
+      assert.deepEqual(await laidOut(), first);
+    },
+    { context: { containerDimensions: { maxHeight: cap } } },
+  );
+});
+
 test('a photo that a low view leaves out of sight under the buttons has loaded before it is scrolled to', { timeout: 60000 }, async () => {
   const cap = 300;
   await inPlace(
