@@ -189,7 +189,7 @@ test('at 1200px the outline is open beside the card from the opening card on, wi
       // A row leaves how its step went to the mark. In words it is in the row's name, for a screen reader, and in full
       // under the pointer.
       assert.deepEqual(walked.side.map((r) => r.said), Array(8).fill(null));
-      assert.deepEqual(walked.side.map((r) => r.called), ['Goal, seen', `Step 1: ${lesson.blocks[0].title}, read`, `Step 2: ${lesson.blocks[1].title}, not run yet`, `Step 3: ${lesson.blocks[2].title}, not quite`, `Step 4: ${lesson.blocks[3].title}`, `Step 5: ${lesson.blocks[4].title}, not started`, 'Review, 1 to go over', 'Recap, not started']);
+      assert.deepEqual(walked.side.map((r) => r.called), ['Goal, seen', `Step 1: ${lesson.blocks[0].title}, read`, `Step 2: ${lesson.blocks[1].title}, not tried`, `Step 3: ${lesson.blocks[2].title}, not quite`, `Step 4: ${lesson.blocks[3].title}`, `Step 5: ${lesson.blocks[4].title}, not started`, 'Review, 1 to go over', 'Recap, not started']);
       assert.deepEqual(walked.side[3].full, [lesson.blocks[2].title, lesson.blocks[2].summary, '0 of 1 right first time · 1 back in Review']);
       assert.deepEqual(walked.side[1].full, [lesson.blocks[0].title, lesson.blocks[0].summary, 'read']);
       assert.equal(await frame.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, 'the outline does not make the page taller than the frame');

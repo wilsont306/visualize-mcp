@@ -2356,7 +2356,7 @@ export function start({ font }) {
       .map((s) => {
         const here = s === steps[at];
         const { text } = lineOf(s);
-        const { mark, word } = wentOf(s) ?? { mark: null, word: text };
+        const { mark, word } = wentOf(s) ?? { mark: null, word: s.seen ? 'not tried' : 'not started' };
         const row = { key: s.id, n: s.label, sign: SIGNS[s.kind], title: s.title, what: summaryOf(s), here, mark, word, how: s.kind === 'intro' ? '' : text, goes: () => jump(steps.indexOf(s)) };
         // The one they are on says so. Its mark is there if it is a result, or if they have been there before.
         const told = mark && (s.again || mark !== 'done');

@@ -199,7 +199,7 @@ test('the steps as a list: buttons on the opening card, and Contents and the out
     assert.equal(list[quiz + 1].called, `Step ${quiz + 1}: ${names[quiz]}, not quite`);
     // A step with nothing done in it has no mark and no word: a screen reader hears it with the row's name.
     assert.deepEqual([list[quiz].mark, list[quiz].said], [null, null], 'the run, walked past');
-    assert.equal(list[quiz].called, `Step ${quiz}: ${names[quiz - 1]}, not run yet`);
+    assert.equal(list[quiz].called, `Step ${quiz}: ${names[quiz - 1]}, not tried`);
     assert.deepEqual([list[1].mark, list[1].said], [null, null], 'a step not opened yet');
     assert.equal(list[1].called, `Step 1: ${names[0]}, not started`);
     assert.deepEqual([list.at(-3).mark, list.at(-3).said], [null, 'You are here']);
