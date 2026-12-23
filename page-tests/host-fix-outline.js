@@ -1883,6 +1883,11 @@ test('on a phone in a chat where the page scrolls in its frame, under a cap or a
       await tapSettings(tab, frame, false);
       assert.deepEqual(await titleAt(frame), down, `${what}: the card is as far down as it was`);
     }
+    await comeUp(tab, frame, 'before Esc');
+    await tab.keyboard.press('Escape');
+    await until(() => frame.locator('#settings').isVisible(), (shows) => !shows, 'Esc to close the settings');
+    await drawnTwice(frame);
+    assert.deepEqual(await titleAt(frame), down, 'closed by Esc: the card is as far down as it was');
     await comeUp(tab, frame, 'before the list');
     await inChat(tab, 'dark');
     await snap(tab, 'fix-outline-settings-chat');
@@ -1898,5 +1903,121 @@ test('on a phone in a chat where the page scrolls in its frame, under a cap or a
     await tapSettings(tab, frame, false);
     const next = await titleAt(frame);
     assert.ok(next.title >= next.bar, `step 5 is at its top: ${JSON.stringify(next)}`);
+  }, CAPPED);
+});
+
+test('on a phone, the settings opened part way down a card in the chat, which goes up to them, leave the card where it was when the view changes: in full screen they are over it; in a wide one, or on a phone turned on its side, it is back once they close', { timeout: 180000 }, async () => {
+  // Step 4's card, 150px down the page, in a chat under a cap. holds: whether the browser keeps what shows where it is as
+  // something above it comes or goes (scroll anchoring), which not every phone's does. A scroll goes by whole pixels, so
+  // after a few the card can be a pixel off.
+  const reading = async (host, holds) => {
+    const { tab, frame } = host;
+    await beginBalisong(host);
+    while ((await at(frame)) !== 'step-how') await tap(tab, frame.locator('#onward'), true);
+    if (!holds) await frame.evaluate(() => (document.documentElement.style.overflowAnchor = 'none'));
+    await wheel(tab, 150, () => topOf(frame, 'how'));
+    const was = await topOf(frame, 'how');
+    return async (what) => {
+      await drawnTwice(frame);
+      const now = await topOf(frame, 'how');
+      assert.ok(Math.abs(now - was) < 2, `${what}${holds ? '' : ', in a browser that does not hold the page'}: the card is where it was: ${was}px down the view, then ${now}px`);
+    };
+  };
+  const filled = (tab) => until(() => frameHeight(tab), (h) => h === tab.viewportSize().height, 'the frame to fill the screen');
+  for (const holds of [true, false]) {
+    for (const button of ['#full-btn', '#room-btn']) {
+      await onPhone([390, 780], async (host) => {
+        const { tab, frame } = host;
+        const stays = await reading(host, holds);
+        const what = `full screen by ${button}`;
+        await tapSettings(tab, frame, true);
+        await settingsShow(frame, 'in the chat');
+        await tap(tab, frame.locator(button), true);
+        await filled(tab);
+        await settingsShow(frame, what);
+        await stays(`${what}, the settings over the card`);
+        await tapSettings(tab, frame, false);
+        await stays(`${what}, the settings closed`);
+        // Opened there, closed back in the chat.
+        await tapSettings(tab, frame, true);
+        await stays(`${what}, the settings opened there`);
+        await tap(tab, frame.locator('#full-btn'), true);
+        await until(() => frameHeight(tab), (h) => h === 600, 'the frame back in the chat');
+        await stays('back in the chat, the settings open');
+        await tapSettings(tab, frame, false);
+        await stays('back in the chat, the settings closed');
+      }, CAPPED);
+    }
+    await onPhone([390, 780], async (host) => {
+      const { tab, frame } = host;
+      const stays = await reading(host, holds);
+      await tapSettings(tab, frame, true);
+      await tab.setViewportSize({ width: 780, height: 390 });
+      await setWidth(tab, frame, 700);
+      await until(async () => (await outline(frame)).mode, (mode) => mode === 'strip', 'the strip');
+      await tapSettings(tab, frame, false);
+      await stays('turned on its side, the settings closed');
+    }, CAPPED);
+    // Full screen on a screen wide enough for the outline: they are at the page's top there, and stay in view.
+    await onPhone([560, 780], async (host) => {
+      const { tab, frame, bridge, setContext } = host;
+      const stays = await reading(host, holds);
+      await tapSettings(tab, frame, true);
+      bridge.onrequestdisplaymode = async ({ mode }) => {
+        await tab.setViewportSize({ width: 700, height: 600 });
+        await setWidth(tab, frame, 700);
+        setContext({ displayMode: mode });
+        return { mode };
+      };
+      await tap(tab, frame.locator('#full-btn'), true);
+      await until(async () => (await outline(frame)).mode, (mode) => mode === 'strip', 'the strip');
+      await drawnTwice(frame);
+      const settings = await frame.evaluate(() => document.getElementById('settings').getBoundingClientRect().top);
+      assert.ok(settings >= 0, `the settings are in view in a wide full screen, from their top: ${settings}px`);
+      await tapSettings(tab, frame, false);
+      await stays('in a wide full screen, the settings closed');
+    }, CAPPED);
+  }
+  // At the page's top they have the card under them, as they open and as the view changes, and show whole: back in the
+  // chat too, where the card gets a line above it.
+  await onPhone([390, 780], async (host) => {
+    const { tab, frame } = host;
+    const under = async (what) => {
+      await settingsShow(frame, what);
+      const [card, settings] = [await topOf(frame, 'how'), await frame.evaluate(() => document.getElementById('settings').getBoundingClientRect().bottom)];
+      assert.ok(card >= settings, `${what}: the card, at ${card}px, is under the settings, which end at ${settings}px`);
+    };
+    await beginBalisong(host);
+    while ((await at(frame)) !== 'step-how') await tap(tab, frame.locator('#onward'), true);
+    assert.equal(await frame.evaluate(() => scrollY), 0, 'step 4 opens at the page’s top');
+    await tapSettings(tab, frame, true);
+    await under('at the page’s top in the chat');
+    await tap(tab, frame.locator('#full-btn'), true);
+    await filled(tab);
+    await under('then in full screen');
+    await tap(tab, frame.locator('#full-btn'), true);
+    await until(() => frameHeight(tab), (h) => h === 600, 'the frame back in the chat');
+    await frame.locator('#room').waitFor();
+    await under('and back in the chat');
+  }, CAPPED);
+  // A new lesson that comes while they are open starts afresh: once they close, its card stays where the student has it.
+  await onPhone([390, 780], async (host) => {
+    const { tab, frame } = host;
+    for (const lesson of ['first', 'next']) {
+      await beginBalisong(host);
+      while ((await at(frame)) !== 'step-how') await tap(tab, frame.locator('#onward'), true);
+      if (lesson === 'first') await tapSettings(tab, frame, true);
+    }
+    await tap(tab, frame.locator('#full-btn'), true);
+    await filled(tab);
+    await wheel(tab, 50, () => topOf(frame, 'how'));
+    await tapSettings(tab, frame, true);
+    await tab.mouse.move(200, 700);
+    const was = await topOf(frame, 'how');
+    await tab.mouse.wheel(0, 100);
+    const reading = await until(() => topOf(frame, 'how'), (top) => top < was - 50, 'the card to scroll under the settings');
+    await tapSettings(tab, frame, false);
+    const now = await topOf(frame, 'how');
+    assert.ok(Math.abs(now - reading) < 2, `in the next lesson: ${reading}px down the view, then ${now}px`);
   }, CAPPED);
 });

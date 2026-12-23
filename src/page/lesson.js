@@ -308,6 +308,7 @@ export function start({ font }) {
   const takeDisplay = (ctx) => {
     const was = display;
     const field = typing; // as the view moved, whatever the changes below do to the keyboard
+    const keepPage = settingsMove(); // where the page is, with the settings open
     if (ctx?.displayMode && !globalThis.__DISPLAY__) display = ctx.displayMode;
     if (Array.isArray(ctx?.availableDisplayModes)) canFull = MODES.includes('fullscreen') && ctx.availableDisplayModes.includes('fullscreen');
     $('full-btn').hidden = !canFull;
@@ -337,7 +338,7 @@ export function start({ font }) {
       $('tutor-back').hidden = true;
       if (pressed && steps[at]) focusStep(steps[at]);
       syncTheme(); // the style follows, before what the student was on is brought into view
-      viewMoved(field);
+      viewMoved(field, keepPage);
     } else if (showAgain) inView(showAgain.show); // the chat may say only now how tall it lets the view be
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
@@ -2975,23 +2976,41 @@ export function start({ font }) {
   // ---- The settings ------------------------------------------------------------------------------------------------
   // They open at the page's top, above the cards. On a phone their button is in the step bar, which stays in view further
   // down the page. In full screen they stick there too, on top of the card (CSS). In a chat that caps the view, where the
-  // page scrolls in its frame, it goes up to them, and once they close the card is back where it was, or stays where it is
-  // if the student has gone on from them since: past them down the page, or to another step.
-  let upFrom = null; // the card the page went up to them from, and where it was in the view
-  const atSettings = () => upFrom !== null && upFrom.row === steps[at].row && inlineInChat() && $('settings').getBoundingClientRect().bottom > $('bar').offsetHeight;
+  // page scrolls in its frame, it goes up to them, and once they close, on a phone turned on its side too, the card is
+  // back where it was, or stays where it is if the student has gone on from them since: past them down the page, or to
+  // another step.
+  let upFrom = null; // the card the page went up to them from, where it was in the view, and how far down the page that was
+  const atSettings = () => upFrom !== null && upFrom.row === steps[at].row && $('settings').getBoundingClientRect().bottom > $('bar').offsetHeight;
   function showSettings(open) {
     if (open !== $('settings').hidden) return;
     const { row } = steps[at];
     const cardTop = () => row.getBoundingClientRect().top;
     const was = atSettings() ? upFrom.top : cardTop();
-    const goesUp = !outline && inlineInChat() && document.documentElement.scrollHeight > innerHeight;
-    upFrom = open && goesUp ? { row, top: was } : null;
+    const goesUp = upFrom !== null || (!outline && inlineInChat() && document.documentElement.scrollHeight > innerHeight);
+    const over = overCard() && scrollY > 0;
+    upFrom = open && goesUp ? { row, top: was, y: scrollY } : null;
     $('settings').hidden = !open;
     $('settings-btn').setAttribute('aria-expanded', String(open));
-    if (!goesUp) return;
-    if (open) return showPart($('settings'));
+    if (open && goesUp) return showPart($('settings'));
+    // On top of the card, they come and go with the card where it is: not every browser sees to that by itself.
+    if (!goesUp && !over) return;
     scrollBy(0, cardTop() - was);
     read = null; // the page moved, and not the student (follow)
+  }
+  // The view moves, to full screen or back, with the settings open (takeDisplay). Where they are on top of the card now, it
+  // is where it was before the page went up to them. Else the page stays as it is: up at them, at its top, or at the card.
+  // Called before the move, it gives what to do once the page is laid out for the new view; null with them closed.
+  function settingsMove() {
+    if (!lesson || $('settings').hidden) return null;
+    const { row } = steps[at];
+    const [was, up, here] = [paced, atSettings(), { top: row.getBoundingClientRect().top, y: scrollY }];
+    return () => {
+      if (paced !== was) return; // the card has come up (setView)
+      if (up && !overCard()) return inView(() => showPart($('settings')), { moved: true });
+      const { top, y } = up ? upFrom : here;
+      upFrom = null;
+      inView(() => (y > 0 ? scrollBy(0, row.getBoundingClientRect().top - top) : scrollTo(0, 0)), { moved: true });
+    };
   }
   $('settings-btn').addEventListener('click', () => {
     const open = $('settings').hidden;
@@ -3134,6 +3153,7 @@ export function start({ font }) {
     $('nb').classList.toggle('whole', !paced);
     for (const r of document.querySelectorAll('input[name="view"]')) r.checked = r.value === (paced ? 'steps' : 'whole');
     if (!lesson) return;
+    upFrom = null; // the page goes to the card, whatever it was up at
     if (paced) {
       go(Math.max(0, k), { quiet: true });
       if (whole) scrollTo(0, 0);
@@ -3377,8 +3397,10 @@ export function start({ font }) {
   // actions. To full screen it is the student who goes, by a press of this page's button or the host's. Back in the chat
   // they may have closed the view to be in the chat, or Claude put it back by itself while they write there: the chat
   // stays as they have it, unless they pressed this page's button (requested) or are typing in the field still.
-  function viewMoved(field) {
+  // keepPage: for the settings, if they are open (settingsMove).
+  function viewMoved(field, keepPage) {
     layoutOutline();
+    keepPage?.();
     seatParts();
     if (!field || field.readOnly || !steps[at]?.cell.contains(field)) return;
     if (display !== 'fullscreen' && !requested && !(document.hasFocus() && document.activeElement === field)) return;
