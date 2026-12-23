@@ -1088,6 +1088,29 @@ test('keys-7: Previous on a how-to card leaves the words of the part it goes bac
   }
 });
 
+test('keys-7: Previous pressed again keeps the words of each part it goes back to in the window, where parts next to each other have photos', { timeout: 120000 }, async () => {
+  const { lesson, photos } = bowline(5);
+  const id = lesson.blocks.find((b) => b.type === 'steps').id;
+  photos[`${id}:3`] = photos[`${id}:4`];
+  const wrong = [];
+  for (const context of [filled(620, 640), filled(717, 640), inChat(717, 600)]) {
+    const { width, height, maxHeight } = context.containerDimensions;
+    const at = `${context.displayMode} at ${width}x${height ?? maxHeight}`;
+    const host = await lessonIn('balisong-y2k', context, { height, lesson, photos });
+    try {
+      await previousFrom(host, lesson, 6, at);
+      const first = await placed(host.frame);
+      if (!inWindow(first.words)) wrong.push(`${at}, part 5: ${JSON.stringify(first.words)}`);
+      await key(host, 'Enter', { part: '4 of 6' }, `Enter on Previous again, ${at}`);
+      const second = await placed(host.frame);
+      if (!inWindow(second.words)) wrong.push(`${at}, part 4: ${JSON.stringify(second.words)}`);
+    } finally {
+      await host.tab.close();
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test('keys-7: in the chat, Previous scrolls for the part it goes back to only: a part opened with Next after it keeps its words in the window as its photo makes the frame grow', { timeout: 60000 }, async () => {
   // The chat lets the view be a little taller than the card is, until the part with the photo opens.
   const cap = 760;
