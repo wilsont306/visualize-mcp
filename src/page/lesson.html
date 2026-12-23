@@ -760,7 +760,7 @@ tbody th { font-weight: var(--ds-strong); }
 .code-gutter { flex: none; padding: var(--ds-s3) 0; display: flex; flex-direction: column; border-right: var(--ds-line) solid var(--ds-hair); overflow: hidden; }
 .ln { flex: none; height: var(--ds-code-row); padding: 0 var(--ds-s2) 0 calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent; border-radius: 0; font: var(--ds-typed) var(--font-mono); text-align: right; color: var(--ds-text-2); }
 .ln:is(.noted, .differs) { color: var(--ds-help); font-weight: var(--ds-strong); text-decoration: underline dotted; text-underline-offset: var(--ds-s1); }
-.ln.differs::before { content: '≠ '; }
+.ln.differs::before { content: '≠'; margin-right: calc(var(--ds-s1) / 2); }
 .ln.err { color: var(--ds-wrong); font-weight: var(--ds-strong); }
 .ln.on { border-left-color: var(--ds-text); color: var(--ds-text); font-weight: var(--ds-strong); }
 /* On a phone the block runs to the card's edges and its numbers stand on the card's text edge, with the code right after
@@ -906,7 +906,7 @@ tbody th { font-weight: var(--ds-strong); }
 .rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-key .dim .sw { opacity: .45; }
 .rig-scrub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
-.rig-scrub input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
+.rig-scrub > input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
 .rig-poses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); }
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
