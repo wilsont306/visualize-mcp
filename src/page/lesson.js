@@ -208,7 +208,7 @@ export function start({ font }) {
   let listing = false; // the list of steps is open in place of the open card (a phone) or over it (no room beside it)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo as the frame takes its new size (see inView)
-  let landing = null; // the step whose heading is being looked for on the screen (see land)
+  let landing = null; // what is still to come into view, a step (land) or a note (askTutor), until the student goes on
   let typing = null; // the field the student is typing in (see viewMoved)
   let requested = false; // the page has asked the host to move the view, and waits for its answer (see askMode)
 
@@ -532,8 +532,9 @@ export function start({ font }) {
         }
         band.hidden = false;
         say(wordsShown(comment));
-        // It comes into view, with the main button after it where both fit.
-        inView(() => showWithActs(comment));
+        // It comes into view, with the main button after it where both fit, once what told it is done with the card: the
+        // answer locked, and the foot with its next buttons.
+        queueMicrotask(() => inView(() => showWithActs(comment)));
       },
       // The last line of a comment, once there is nothing more to answer: what folds away (why each wrong answer is
       // wrong, the worked solution) and the sources, side by side. Null with neither.
@@ -3387,9 +3388,10 @@ export function start({ font }) {
   // scrolls smoothly too.
   const toScreen = (...parts) => parts.filter((part) => part?.getClientRects().length).forEach((part) => part.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
   // Part of a card in view with the card's actions, where the student sees them: on the screen inline, else in the
-  // frame. Where they don't both fit, the part does, from its first line.
+  // frame. Where they don't both fit, the part does, from its first line. One that has gone since (a comment, once the
+  // student tries again) moves nothing.
   function showWithActs(part) {
-    const acts = part.closest('.cell').querySelector(':scope > .acts');
+    const acts = part.closest('.cell')?.querySelector(':scope > .acts');
     if (inlineInChat()) toScreen(acts, part, part.firstElementChild);
     else showPart(part, acts);
   }
@@ -3677,10 +3679,17 @@ export function start({ font }) {
   // A question from a step, sent from the student: where they are, then the question (text). What happened to it shows
   // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
   // button (its actions row, a line's card), or where Ask's list was, over the actions. A part, not the row inside it: a
-  // part stays in place while what is inside it is drawn again.
+  // part stays in place while what is inside it is drawn again. It comes into view, and in full screen it does so again
+  // once the chat has the question, when it says more, unless the student has gone on since. In the chat, which goes to
+  // the answer then, the page leaves the view alone.
   function askTutor(text, step = steps[at], from = null) {
-    if (sending) return false;
-    return post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
+    if (sending) return;
+    const sent = post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
+    const note = $('tutor');
+    const bring = () => inView(() => (!from ? showWithActs(note) : inlineInChat() ? toScreen(note) : showPart(note)));
+    bring();
+    const mine = (landing = {});
+    sent.then(() => landing === mine && !inlineInChat() && bring());
   }
   // post for a block that sends messages of its own (a footage comparison, code Python couldn't run): they start with
   // where the student is too.
@@ -3718,8 +3727,7 @@ export function start({ font }) {
         const q = el('button', { type: 'button', className: 'btn-row', dir: 'auto' }, el('span', {}, rich(words)), icon('arrow'));
         q.addEventListener('click', () => {
           closeAsk({ refocus: true });
-          // What happens to it shows where the list was, in view as the list was.
-          if (askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step)) inView(() => showWithActs($('tutor')));
+          askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step);
         });
         return q;
       }),

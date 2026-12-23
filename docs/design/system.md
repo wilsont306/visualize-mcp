@@ -430,7 +430,8 @@ Five kinds. One state set for all of them.
   Esc closes the list; it never sends.
 - For the keyboard the list comes right after the button, though it stands further down: Tab on the button goes to the
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
-- What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view.
+- What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
+  sent it ("Ask the tutor to check it"), it shows right below that button, in view too.
 - After a miss the questions do not repeat the Hint button ("Why is my answer wrong?", "Can you show me a similar
   example?", "Which idea do I need here?").
 - Must not: show a text box, push the question down, carry a ↵, or look like an answer (no rings).

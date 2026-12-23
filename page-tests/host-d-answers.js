@@ -609,8 +609,10 @@ test('Ask’s list opens under what was said and over the buttons, and moves not
 // ---- In sight -------------------------------------------------------------------------------------------------------------
 test('what a press brings up is in sight with the main button, wherever on the screen the press was: How sure, each comment, Ask’s list, what became of a question', { timeout: 120000 }, async () => {
   const out = [];
-  for (const [width, full] of [[717, false], [390, false], [620, true]]) {
-    await lessonIn({ width, height: 560, full, lesson: asking([DRAWN()]) }, async ({ tab, frame, seen }) => {
+  const lesson = asking([DRAWN(), blockOf('balisong-y2k', 'quiz').questions[2], PICK(), PICK()]);
+  lesson.blocks.push(blockOf('balisong-y2k', 'diagram')); // the drawing whose parts it names
+  for (const [width, full] of [[717, false], [390, false], [620, true], [390, true]]) {
+    await lessonIn({ width, height: 560, full, lesson }, async ({ tab, frame, seen }) => {
       const card = now(frame);
       const [foot, touch] = [tab.viewportSize().height, width < 600];
       // In a chat there are messages over the lesson and under it.
@@ -644,6 +646,33 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await frame.locator(':focus').press('Escape');
       await see('Esc', '.ask');
       await pressed('Show answer', beside(frame, 'Show answer'), ['.comment.right', main]);
+      // What a press changes besides the comment counts too: long names take more room as text than in their lists did, and
+      // the foot gets other buttons, or a line that says what Check waits for.
+      await press(frame);
+      for (const list of await card.locator('.label-picks select').all()) await list.selectOption({ label: 'safe handle (on the back of the blade)' });
+      await pressed('Check, of names', primary(frame), ['.comment.wrong', main]);
+      await beside(frame, 'Show answer').click();
+      await press(frame);
+      // Another button's question: what became of it, below its row.
+      await option(frame, PICK().answer).click();
+      await checkAs(frame, 'Not sure');
+      await card.locator('.explain').fill('The pivot is always the largest.');
+      await press(frame);
+      await pressed('Ask the tutor to check it', beside(frame, 'Ask the tutor to check it'), ['.tutor', main]);
+      await press(frame);
+      // Try again before the chat has fitted the frame to the comment: with the comment gone, there is nothing to bring into
+      // view, and no error (lessonIn).
+      await option(frame, 0).click();
+      await primary(frame).evaluate((go) => [go, go].forEach((b) => b.click()));
+      await see('Try again', main);
+      await goTo(frame, 'practice');
+      await card.locator('.answer').fill('1');
+      await pressed('Check, in practice', primary(frame), ['.comment.wrong', main]);
+      await pressed('Need a hint?, in practice', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
+      await pressed('Show solution', beside(frame, 'Show solution'), ['.comment.hint', main]);
+      await press(frame);
+      await card.locator('.answer').fill(WORDS().accept[0]);
+      await pressed('Check, of the last problem', primary(frame), ['.comment.right', main]);
     });
   }
   assert.deepEqual(out, []);
