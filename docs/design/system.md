@@ -518,12 +518,18 @@ Five kinds. One state set for all of them.
 All use the card, the type and the spacing above, at most two short sentences and one action.
 
 - Loading: the head and the card's edge at once; inside, bars with radius 4 where the goal (two, as tall together as its
-  two lines), the photo (248 × 138), the count line and the steps (five, 16 tall, 36 apart) will be; the main button's
-  outline. The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the
-  grounds a chat may have, and would not show on it. In the reader's own colours each is an outline in `GrayText`.
-- What Claude has written takes its bar's place: the topic in the head, the goal, each step's name. Once it is all there
-  the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will be, so nothing moves
-  when that comes. A practice set has a bar for its subject and one for its count: "Writing your practice problems".
+  two lines), the photo (248 × 138; on a phone the full width, 240 tall), its caption (one) and credit (two), the count
+  line and the steps (five, 16 tall, 36 apart) will be, with Ask's room left beside the goal; the main button's outline.
+  The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the grounds a
+  chat may have, and would not show on it. In the reader's own colours each is an outline in `GrayText`.
+- What Claude has written takes its bar's place as soon as it is whole, though the step or the lesson it is in is not: the
+  topic in the head, the goal, the photo's caption, each step's name. A sixth step adds a row, a seventh makes two columns.
+- Once it is all there the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will
+  be, so what is written stays where it is when that comes. The page learns only then how tall the photo is, or that none
+  was found, how long its credit is, and a skill's safety notes; what is under them moves. On a phone the photo's bar is as
+  tall as a tall photo, and nearly as a 4:3 one, so the steps come up only under a wider one. Where the chat caps the view,
+  the list folds then too.
+- A practice set has a bar for its subject and one for its count: "Writing your practice problems".
 - A lesson that cannot be shown: heading "This lesson can't be shown", one sentence, main "Ask Claude to make it again",
   fold "Details". The same card says that nothing reached the page, that the lesson was stopped, or that it isn't ready
   (the call failed: no button, since Claude has the error and usually tries again). The head keeps the topic if it is known.

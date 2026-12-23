@@ -64,7 +64,7 @@ const measure = (frame) =>
     return {
       card: { left: c.left, top: c.top + scrollY, width: c.width, height: c.height },
       goal: one('h2:not(#msg-title), .goal'),
-      photo: one('.photo img, .photo:empty'),
+      photo: one('.photo img, .photo > .shot'),
       words: one('.photo figcaption'),
       line: one('.plan-h, .plan-more > summary'),
       rows: all('.plan > li'),
@@ -781,14 +781,14 @@ for (const place of ['chat', 'phone']) {
       await inPlace(place, theme, async (host) => {
         const { tab, frame, bridge, seen } = host;
         const { args, result } = results.quicksort;
-        const { topic, level } = args.lesson;
+        const { topic, level, goal } = args.lesson;
         // A name for each step that takes one line, as a bar does, however narrow the card.
         const blocks = args.lesson.blocks.map((b, k) => ({ ...b, title: ['Partition around a pivot', 'Watch each pivot land', 'Sorted input', 'A random pivot', 'Count the cost'][k] }));
         const { structuredContent } = result;
-        // The chat's lesson has a photo on its way. The phone's has none, so its steps stand where they will, and a goal of
-        // one line (Ask takes room from a longer one until d-frame puts it in the head).
-        const photo = place === 'chat' ? { image: { search: 'ducklings', alt: 'A mother duck and her ducklings' } } : {};
-        const goal = place === 'chat' ? args.lesson.goal : 'Sort a list by hand.';
+        // A photo with the height its bar has: a wide one beside the steps, a tall one over them.
+        const shape = place === 'chat' ? 'landscape' : 'portrait';
+        const { alt, caption } = mediaFor(shape).lesson;
+        const image = { search: 'ducklings', alt, caption };
         const stands = {};
         const state = async (column, name, expected) => {
           await until(() => wait(frame), ({ heading, says }) => heading === expected.heading && says === expected.says, name);
@@ -815,8 +815,7 @@ for (const place of ['chat', 'phone']) {
             const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
             return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
           };
-          const parts = ['#wait-goal', ...(document.getElementById('wait-photo').checkVisibility() ? ['#wait-photo'] : []), '#wait-size', '#wait-plan > li'];
-          return parts.flatMap((part) => {
+          return ['#wait-goal', '.shot', '#wait-caption', '#wait .credit', '#wait-size', '#wait-plan > li'].flatMap((part) => {
             const bar = getComputedStyle(document.querySelector(part), '::before').backgroundColor;
             return chats.map((chat) => {
               const [a, b] = [light(chat), light(chat, bar)];
@@ -824,12 +823,13 @@ for (const place of ['chat', 'phone']) {
             });
           });
         }, CHATS[theme]);
-        assert.ok(bars.length >= 9 && bars.every((bar) => bar.contrast > 1.2), JSON.stringify(bars));
-        await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, level, goal, ...photo, blocks: [...blocks.slice(0, 2), { type: 'quiz' }] } } });
+        assert.ok(bars.length >= 18 && bars.every((bar) => bar.contrast > 1.2), JSON.stringify(bars));
+        await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, level, goal, image, blocks: [...blocks.slice(0, 2), { type: 'quiz' }] } } });
         await until(names, (list) => list[1] === blocks[1].title, 'the first steps by name');
         await state(0, 'Writing, with two steps', { topic, heading: null, says: 'Writing your lesson', offers: [] });
         assert.deepEqual([await frame.locator('#wait-goal').textContent(), await names()], [goal, [blocks[0].title, blocks[1].title, '', '', '']]);
-        await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, goal, ...photo, blocks } } });
+        const partly = await measure(frame);
+        await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, image, blocks } } });
         await state(1, 'Written, before its photo', { topic, heading: null, says: 'Getting photos and sources', offers: [] });
         const written = await measure(frame);
 
@@ -851,18 +851,21 @@ for (const place of ['chat', 'phone']) {
         assert.match(seen.messages[0], /^Can you make the lesson again\? The page couldn’t show it\.\n\n\S/);
 
         // The lesson: nothing that was written has moved, and its card is where each of these was.
-        await show(host, { photo: place === 'chat' ? 'landscape' : null, lesson: { goal, blocks } });
+        await show(host, { photo: shape, lesson: { blocks } });
         await steady(frame);
         const open = await measure(frame);
         await take(sheet, 1, 'The opening page', host);
-        for (const part of ['goal', 'line']) close(open[part].top, written[part].top, `${part}, once the lesson is there`);
-        assert.equal(Boolean(written.photo), place === 'chat', 'a place for the photo on its way');
-        if (written.photo) for (const side of ['left', 'top', 'width']) close(open.photo[side], written.photo[side], `the photo’s ${side}, once it is there`);
-        assert.deepEqual(open.rows.map((row) => Math.round(row.top)), written.rows.map((row) => Math.round(row.top)), 'every step’s row, once the lesson is there');
-        // The first bars had the places of a goal of two lines, a wide photo, the count and five steps: this lesson's.
-        if (place === 'chat') {
-          const [bars, parts] = [blank, open].map(({ goal, photo, line, rows }) => ({ goal, photo, line, ...rows }));
-          for (const part of Object.keys(parts)) for (const side of ['top', 'height']) close(bars[part]?.[side], parts[part][side], `the ${side} of the bar for ${part}`);
+        const [none, some, all, parts] = [blank, partly, written, open].map(({ goal, photo, words, line, rows }) => ({ goal, photo, words, line, ...rows }));
+        assert.equal(Object.keys(parts).length, 9, 'five steps');
+        for (const [when, was] of [['with two steps', some], ['before its photo', all]]) {
+          for (const part of Object.keys(parts)) for (const side of ['top', 'height']) close(was[part]?.[side], parts[part][side], `${when}, the ${side} of ${part}`);
+          for (const side of ['left', 'width']) close(was.goal[side], parts.goal[side], `${when}, the ${side} of the goal, beside Ask`);
+        }
+        // With nothing written yet, a bar was where each part is under a goal of two lines, as this one is in the chat.
+        if (place === 'chat') close(none.goal.height, parts.goal.height, 'the two bars for the goal');
+        for (const part of Object.keys(parts).filter((name) => name !== 'goal')) {
+          close(none[part]?.top - none.goal.bottom, parts[part].top - parts.goal.bottom, `the bar for ${part}, under the goal`);
+          close(none[part].height, parts[part].height, `the height of the bar for ${part}`);
         }
         for (const [name, card] of Object.entries(stands)) for (const side of ['left', 'top', 'width']) close(card[side], open.card[side], `${name}: the card’s ${side}`);
 
@@ -904,6 +907,79 @@ for (const place of ['chat', 'phone']) {
   }
 }
 
+// What a host sends of arguments that are written this far: what is open in them is closed, and a name that has no value yet
+// is left out.
+function healed(text) {
+  const open = [];
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') i++;
+    else if (text[i] === '"') quoted = !quoted;
+    else if (!quoted && /[{[]/.test(text[i])) open.unshift(text[i] === '{' ? '}' : ']');
+    else if (!quoted && /[}\]]/.test(text[i])) open.shift();
+  }
+  const closed = quoted ? `${text}"` : text;
+  for (let end = closed.length; ; end--) {
+    try {
+      return JSON.parse(closed.slice(0, end) + open.join(''));
+    } catch {
+      // What is at the end cannot stand on its own: a character less.
+    }
+  }
+}
+
+test('while Claude writes a lesson, its topic, its goal, the photo’s caption and each step’s name show as soon as they are written, whole, though the step is not; and more than five steps, and a photo there will not be, change the page as soon as that is known', { timeout: 120000 }, async () => {
+  await inPlace('chat', 'light', async ({ frame, bridge }) => {
+    const { args } = results.quicksort;
+    const { topic, level, goal, blocks: given } = args.lesson;
+    const shown = () =>
+      frame.evaluate(() => {
+        const said = (e) => (e.checkVisibility() ? e.textContent : null);
+        const [head, title, goal, caption, photo] = ['title-h', 'title', 'wait-goal', 'wait-caption', 'wait-photo'].map((id) => document.getElementById(id));
+        return { topic: head.hidden ? '' : title.textContent, goal: said(goal), photo: photo.checkVisibility(), caption: said(caption), names: [...document.querySelectorAll('#wait-plan > li')].map((li) => li.querySelector('.n + span')?.textContent ?? '') };
+      });
+    // As they come: written this far, the host sends this. The first step is a question, which cannot be read before its
+    // answers are there.
+    const quiz = given.findIndex((b) => b.type === 'quiz');
+    const blocks = [given[quiz], ...given.filter((_, k) => k !== quiz)].map(({ type, id, title, ...rest }) => ({ type, id, title, ...rest }));
+    const { alt, caption } = mediaFor('landscape').lesson;
+    const text = JSON.stringify({ research: args.research, lesson: { topic, level, goal, image: { search: 'ducklings', alt, caption }, blocks } });
+    const ends = (key, value) => text.indexOf(`"${key}":${JSON.stringify(value)}`) + `"${key}":${JSON.stringify(value)}`.length;
+    const parts = { topic: ends('topic', topic), goal: ends('goal', goal), caption: ends('caption', caption), ...blocks.map((b) => ends('title', b.title)) };
+    const whole = { topic, goal, caption, ...blocks.map((b) => b.title) };
+    for (let far = 40; far < text.length; far += 40) {
+      await bridge.sendToolInputPartial({ arguments: healed(text.slice(0, far)) });
+      await steady(frame);
+      const now = await shown();
+      const { names, ...rest } = now;
+      for (const [part, at] of Object.entries(parts)) {
+        const says = { ...rest, ...names }[part];
+        assert.ok(says === whole[part] || !says, `${part} is there whole or not at all: "${says}", ${far} characters in`);
+        if (far >= at + 60) assert.equal(says, whole[part], `${part}, written ${far - at} characters ago`);
+        if (far <= at) assert.equal(says, '', `${part}, not written yet`);
+      }
+      assert.ok(now.photo && names.length === 5, `${far} characters in: ${JSON.stringify(now)}`);
+    }
+
+    // Past five steps the list grows by one as each is begun, and past six it is laid out in two columns, under the photo.
+    const { image } = JSON.parse(text).lesson;
+    const begun = async (count, photo) => {
+      const steps = Array.from({ length: count }, (_, k) => ({ type: 'note', id: `s${k + 1}`, title: `Step ${k + 1}` }));
+      await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, level, goal, ...photo, blocks: [...steps, { type: 'note' }] } } });
+      await until(shown, ({ names }) => names[count - 1] === `Step ${count}`, `${count} steps`);
+      const { photo: box, words, line, rows } = await measure(frame);
+      return { rows: rows.length, columns: new Set(rows.map((row) => Math.round(row.left))).size, beside: Boolean(box) && box.top === line.top, words: words && (words.top > box.top ? 'under it' : 'beside it') };
+    };
+    assert.deepEqual(await begun(4, { image }), { rows: 5, columns: 1, beside: true, words: 'under it' });
+    assert.deepEqual(await begun(5, { image }), { rows: 6, columns: 1, beside: true, words: 'under it' });
+    assert.deepEqual(await begun(6, { image }), { rows: 7, columns: 2, beside: false, words: 'beside it' });
+    // A photo without a caption, and none, once the steps after it have begun.
+    assert.deepEqual(await begun(2, { image: { search: 'ducklings', alt } }), { rows: 5, columns: 1, beside: true, words: 'under it' });
+    assert.equal((await shown()).caption, null, 'no line for a caption');
+    assert.deepEqual(await begun(2, {}), { rows: 5, columns: 1, beside: false, words: null });
+  });
+});
+
 test('in the reader’s own colours, where a bar would not show, what is not written yet is outlined in their grey, and the main button does not look like one that works', { timeout: 60000 }, async () => {
   // The harder way round: Claude in one mode, the reader's colours in the other.
   for (const [theme, reader] of [['light', 'dark'], ['dark', 'light']]) {
@@ -918,7 +994,7 @@ test('in the reader’s own colours, where a bar would not show, what is not wri
         };
         const [grey, highlight] = ['GrayText', 'Highlight'].map(theirs);
         probe.remove();
-        const places = [['#wait-goal', '::before'], ['#wait-goal', '::after'], ['#wait-photo', '::before'], ['#wait-size', '::before'], ...[1, 2, 3, 4, 5].map((k) => [`#wait-plan > li:nth-child(${k})`, '::before']), ['#wait-acts > .btn-go']];
+        const places = [['#wait-goal', '::before'], ['#wait-goal', '::after'], ['.shot', '::before'], ['#wait-caption', '::before'], ['#wait .credit', '::before'], ['#wait .credit', '::after'], ['#wait-size', '::before'], ...[1, 2, 3, 4, 5].map((k) => [`#wait-plan > li:nth-child(${k})`, '::before']), ['#wait-acts > .btn-go']];
         return places.map(([part, bar]) => {
           const style = getComputedStyle(document.querySelector(part), bar);
           return { part, edge: `${style.borderTopWidth} ${style.borderTopStyle}`, grey: style.borderTopColor === grey, works: style.backgroundColor === highlight };
@@ -954,8 +1030,16 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         await until(() => wait(frame), ({ says }) => says === 'Writing your practice problems', 'the page to say what is on its way');
         assert.equal(await frame.locator('#wait-photo').isVisible(), false, 'no photo is on its way');
         await inWords('while they are written');
+        // Its title takes the bar's place as soon as it is written, whole.
+        const title = () => frame.evaluate(() => [document.getElementById('title-h').hidden ? '' : document.getElementById('title').textContent, document.getElementById('wait-goal').textContent]);
+        await bridge.sendToolInputPartial({ arguments: { research: args.research, title: 'Sorted li' } });
+        await steady(frame);
+        assert.deepEqual(await title(), ['', ''], 'its title is half written');
+        await bridge.sendToolInputPartial({ arguments: { research: args.research, title: 'Sorted lists', problems: [{ kind: 'number' }] } });
+        await until(title, ([head]) => head !== '', 'its title');
+        assert.deepEqual(await title(), ['Sorted lists', 'Sorted lists']);
         await bridge.sendToolInput({ arguments: { ...args, title: 'Sorted lists' } });
-        assert.deepEqual(await until(() => wait(frame), ({ topic }) => topic !== null, 'its title'), { topic: 'Sorted lists', heading: null, says: 'Getting your problems ready', offers: [] });
+        assert.deepEqual(await until(() => wait(frame), ({ says }) => says === 'Getting your problems ready', 'all of them'), { topic: 'Sorted lists', heading: null, says: 'Getting your problems ready', offers: [] });
         await bridge.sendToolResult(result);
         await opened(frame);
 

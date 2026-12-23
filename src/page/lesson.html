@@ -893,17 +893,23 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .plan-h + .plan { margin-top: var(--ds-s1); }
 .plan > li { break-inside: avoid; }
 .plan .disc { margin-block: calc((var(--ds-body-row) - var(--ds-mark)) / 2); }
-/* While it is on its way, what is not written yet is a bar in its place: two lines of a goal, a photo, the line that says
- * how many steps, and a row a step; and the main button is its edge. A hairline's colour shows on any chat's ground. */
+/* While it is on its way, what is not written yet is a bar in its place: two lines of a goal, a photo with a line of
+ * caption and two of credit, the line that says how many steps, and a row a step; and the main button is its edge. A
+ * hairline's colour shows on any chat's ground. Ask has its room beside the goal (#wait-ask). How tall the photo is no
+ * one knows yet: its bar has a wide one's shape; on a phone, where the steps are under it, it is as tall as a tall one,
+ * and nearly as a 4:3 one, so that most photos hardly move them. */
 .goal { font: var(--ds-strong) var(--ds-head) var(--font-ui); text-wrap: balance; }
-#wait :is(.goal, .photo, .plan-h, li):empty { display: grid; gap: var(--ds-s1); align-items: center; }
-#wait :is(.goal, .photo, .plan-h, li):empty::before, #wait .goal:empty::after { content: ''; height: var(--ds-s4); border-radius: var(--ds-r-sm); background: var(--ds-hair); }
-#wait .goal:empty { height: calc(2 * var(--ds-head-row)); }
+#wait-ask { visibility: hidden; }
+#wait :is(.goal, .photo *, .plan-h, li):empty { display: grid; align-items: center; }
+#wait :is(.goal, .photo *, .plan-h, li):empty::before, #wait :is(.goal, .credit):empty::after { content: ''; height: var(--ds-s4); border-radius: var(--ds-r-sm); background: var(--ds-hair); }
+#wait .goal:empty { height: calc(2 * var(--ds-head-row)); gap: var(--ds-s1); }
 #wait .goal:empty::before, #wait .goal:empty::after { height: 100%; }
-#wait .photo:empty::before { height: auto; aspect-ratio: 9 / 5; }
-#wait .plan-h:empty { min-height: var(--ds-cap-row); }
+#wait .shot:empty::before { height: var(--ds-photo-tall); }
+#wait .credit { height: calc(2 * var(--ds-cap-row)); }
+#wait :is(.plan-h, #wait-caption):empty { min-height: var(--ds-cap-row); }
 #wait li:empty { min-height: var(--ds-tap); }
-#wait .goal:empty::after, #wait .plan-h:empty::before, #wait li:nth-child(even):empty::before { width: 60%; }
+#wait :is(.goal, .credit):empty::after, #wait .plan-h:empty::before, #wait li:nth-child(even):empty::before { width: 60%; }
+@media (min-width: 600px) { #wait .shot:empty::before { height: auto; aspect-ratio: 9 / 5; } }
 /* A practice set has a line for what it is about, and one for how many problems. */
 :root[data-modes="inline"] #wait .goal:empty { height: var(--ds-head-row); }
 :root[data-modes="inline"] #wait .goal:empty::after, :root[data-modes="inline"] :is(#wait-photo, #wait-plan) { display: none; }
@@ -963,7 +969,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   .doodle, .seg-track, :is(.bars .bar, .algo-key .sw).out { forced-color-adjust: none; background: var(--ds-surface); }
   .bars .bar, .sw, .ptr::before, .rig-stage { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
-  #wait :is(.goal, .photo, .plan-h, li):empty::before, #wait .goal:empty::after, #wait-acts > .btn-go { border: var(--ds-line) solid GrayText; }
+  #wait :is(.goal, .photo *, .plan-h, li):empty::before, #wait :is(.goal, .credit):empty::after, #wait-acts > .btn-go { border: var(--ds-line) solid GrayText; }
 }
 }
 
@@ -1053,14 +1059,14 @@ progress { width: 100%; margin-top: var(--ds-s2); }
     </nav>
     <div class="cards" id="cards">
       <!-- In the card's place while there is no lesson: its opening page as far as Claude has written it, where what is
-           empty shows as a bar; or why there is none, and what to do. -->
+           empty shows as a bar and Ask has its room (#wait-ask); or why there is none, and what to do. -->
       <section class="cell opening" id="wait">
-        <div class="cell-h"><div class="card-title">
+        <div class="cell-h"><span class="btn compact ask" id="wait-ask" aria-hidden="true"><i class="ic"></i>Ask</span><div class="card-title">
           <div role="status"><h2 id="msg-title" hidden></h2><p class="eyebrow" id="msg">Writing your lesson</p></div>
           <p class="goal" id="wait-goal"></p>
         </div></div>
         <div class="body" id="wait-body" aria-hidden="true">
-          <div class="photo" id="wait-photo"></div>
+          <figure class="photo" id="wait-photo" aria-hidden="true"><div class="shot"></div><figcaption><span id="wait-caption"></span><span class="credit"></span></figcaption></figure>
           <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol></div>
         </div>
         <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>

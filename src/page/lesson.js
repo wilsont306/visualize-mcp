@@ -3645,33 +3645,48 @@ export function start({ font }) {
     $('wait').hidden = $('msg').hidden = false;
     $('msg').className = message ? '' : 'eyebrow';
     $('msg-title').hidden = !message;
-    $('wait-goal').hidden = $('wait-body').hidden = $('wait-acts').hidden = message;
+    $('wait-ask').hidden = $('wait-goal').hidden = $('wait-body').hidden = $('wait-acts').hidden = message;
     $('msg-more').hidden = $('retry-row').hidden = $('tutor').hidden = true;
   }
 
-  // What is happening (now), and the topic, the goal and the steps' names as Claude writes them, read as leniently as
-  // the lesson will be: arguments that aren't checked yet, or not all there. What is empty shows as a bar (CSS). Once
-  // they are whole, the page is laid out as the opening page will be, so nothing moves when it comes. A practice set has
-  // a title at most, and no photo or steps to wait for (CSS).
+  // The arguments a host sends while Claude writes them, as far as they are written for sure: the host closes what is
+  // still open, so the last value may be half there ("Partition aro"). It counts once something comes after it.
+  function written(args) {
+    const sure = structuredClone(args);
+    for (let part = sure, last; part && typeof part === 'object'; part = part[last]) {
+      last = Object.keys(part).at(-1);
+      if (typeof part[last] !== 'object') delete part[last];
+    }
+    return sure;
+  }
+  // What is happening (now), and the topic, the goal, the photo's caption and the steps' names, each as soon as Claude has
+  // written it. What is empty shows as a bar (CSS). Once the arguments are whole, they are read as the lesson will be, and
+  // the page is laid out as the opening page will be. A practice set has a title at most, and no photo or steps to wait
+  // for (CSS).
   function waiting(args, now, whole) {
     if (lesson) return;
-    const { lesson: coming } = readLesson(args?.lesson);
-    const laidOut = whole && coming;
-    const topic = coming?.topic ?? (PRACTISING && args?.problems && isText(args.title) ? cleanText(args.title) : '');
-    const goal = PRACTISING ? topic : coming?.goal ?? '';
-    const names = coming?.blocks.map(titleOf) ?? [];
+    const given = whole ? args : written(args);
+    const laidOut = whole && readLesson(given?.lesson).lesson;
+    const { topic, goal, image, blocks } = laidOut || given?.lesson || {};
+    const text = (v) => (isText(v) ? cleanText(v) : '');
+    const about = text(PRACTISING ? given?.title : topic);
+    const caption = text(image?.caption);
+    const begun = Array.isArray(blocks); // the photo comes before them, if there is one
+    const names = begun ? blocks.map((b) => text(laidOut ? titleOf(b) : b?.title)) : [];
     showWait(false);
     if ($('msg').textContent !== now) $('msg').textContent = now;
-    if (topic) showHeading(topic);
-    $('title-h').hidden = !topic;
-    $('wait-goal').replaceChildren(rich(goal));
-    $('wait-photo').hidden = Boolean(laidOut && !coming.image);
-    $('wait-size').textContent = laidOut ? sizeOf(coming) : '';
+    if (about) showHeading(about);
+    $('title-h').hidden = !about;
+    $('wait-goal').replaceChildren(rich(PRACTISING ? about : text(goal) || (laidOut ? about : '')));
+    $('wait-photo').hidden = begun && !image;
+    $('wait-caption').replaceChildren(rich(caption));
+    $('wait-caption').hidden = begun && !caption;
+    $('wait-size').textContent = laidOut ? sizeOf(laidOut) : '';
     const row = (name, k) => el('div', { className: 'btn-row' }, el('span', { className: 'n' }, String(k + 1)), el('span', {}, rich(name)));
-    $('wait-plan').replaceChildren(...Array.from({ length: laidOut ? names.length : 5 }, (_, k) => el('li', {}, names[k] && row(names[k], k))));
+    $('wait-plan').replaceChildren(...Array.from({ length: laidOut ? names.length : Math.max(5, names.length) }, (_, k) => el('li', {}, names[k] && row(names[k], k))));
     $('wait-plan').hidden = Boolean(laidOut && names.length < 2); // a step on its own is not listed
-    $('wait-body').classList.toggle('many', laidOut && names.length > 6);
-    $('wait-body').ariaHidden = names.length ? null : 'true';
+    $('wait-body').classList.toggle('many', names.length > 6);
+    $('wait-body').ariaHidden = names.some(Boolean) ? null : 'true';
   }
 
   // Why there is no lesson, in a short heading, and what to do. One that didn't arrive, couldn't be read or was stopped
