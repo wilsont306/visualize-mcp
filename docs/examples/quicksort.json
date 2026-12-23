@@ -82,6 +82,11 @@
     "topic": "Quicksort, with a last-item pivot",
     "level": "intermediate",
     "goal": "Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.",
+    "keyPoints": [
+      "Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place, and each side is sorted the same way.",
+      "On a list already in order the last item is always the largest, so each split compares every item left and takes out only the pivot.",
+      "That is the slowest case for a last-item pivot. A random pivot makes it unlikely, not impossible."
+    ],
     "blocks": [
       {
         "type": "note",

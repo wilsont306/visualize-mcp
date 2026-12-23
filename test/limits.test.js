@@ -58,9 +58,10 @@ function fullest(photo) {
     label: () => ({ q: line('asked'), diagram: named('drawing'), targets: upto(LIMITS.targets, (i) => named(`s${i}`)), because: line('because') }),
   };
   const set = () => ({ q: line('set'), hint: line('hint'), solution: upto(LIMITS.solution, line) });
+  const wrong = (answer) => upto(LIMITS.wrong, (i) => ({ answer: answer(i), why: line('why') }));
   const problem = {
-    number: () => ({ ...set(), answer: 8, tolerance: 1, unit: long(LIMITS.short, 'cm') }),
-    text: () => ({ ...set(), accept: upto(LIMITS.accept, (i) => long(LIMITS.short, i)) }),
+    number: () => ({ ...set(), answer: 8, tolerance: 1, unit: long(LIMITS.short, 'cm'), wrong: wrong((i) => 10 * (i + 1)) }),
+    text: () => ({ ...set(), accept: upto(LIMITS.accept, (i) => long(LIMITS.short, i)), wrong: wrong((i) => long(LIMITS.short, `no ${i}`)) }),
     choice: () => ({ ...set(), ...choice() }),
   };
   const every = (all, make) => (i) => ({ kind: all[i % all.length], ...make[all[i % all.length]]() });
@@ -83,7 +84,7 @@ function fullest(photo) {
     compare: { columns: upto(LIMITS.columns, (i) => long(LIMITS.title, i)), rows: upto(LIMITS.rows, (i) => ({ aspect: long(LIMITS.title, i), cells: upto(LIMITS.columns, line) })) },
     flashcards: { cards: upto(LIMITS.cards, (i) => ({ front: line(i), back: line(i), ...pointing() })) },
     quiz: { questions: upto(LIMITS.questions, every(QUESTION_KINDS, question)) },
-    practice: { problems: upto(LIMITS.problems, (i) => { const p = every(PROBLEM_KINDS, problem)(i); return p.kind === 'choice' ? p : { ...p, again: problem[p.kind]() }; }) },
+    practice: { problems: upto(LIMITS.problems, (i) => { const p = every(PROBLEM_KINDS, problem)(i); return { ...p, again: problem[p.kind]() }; }) },
     algorithm: { algorithm: 'quick', input: upto(LIMITS.array[1], () => 99) },
     rig: {
       parts: upto(LIMITS.parts, (i) => ({ id: named(`p${i}`), shape: 'box', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tone: 'ink', ...(i ? { parent: named('p0'), axis: 'x' } : {}) })),
@@ -108,6 +109,7 @@ function fullest(photo) {
     image: image(),
     level: 'beginner',
     pace: 'steps',
+    keyPoints: upto(LIMITS.keyPoints, (i) => long(LIMITS.keyPoint, i)),
     blocks: BLOCK_TYPES.map((type) => ({
       type,
       id: id[type] ?? named(type),
@@ -528,7 +530,7 @@ test('a part of a rig that keeps still needs an axis like any other, and the sch
 
 test('teach takes less room in each chat: its entry is short, and no long description is said many times over', () => {
   const size = JSON.stringify(teach).length;
-  assert.ok(size < 44000, `${size} characters`);
+  assert.ok(size < 47000, `${size} characters`);
   const said = new Map();
   JSON.stringify(teach, (k, v) => {
     if (k === 'description' && typeof v === 'string' && v.length > 80) said.set(v, (said.get(v) ?? 0) + 1);

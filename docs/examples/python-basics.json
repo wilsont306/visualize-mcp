@@ -199,6 +199,12 @@
     "topic": "Python first steps: numbers, strings, lists and for loops",
     "goal": "Predict what short Python with lists prints, and write a loop that adds up a list.",
     "level": "beginner",
+    "keyPoints": [
+      "Counting starts at 0: `fruits[0]` is the first item, and `fruits[-1]` is the last.",
+      "A slice or a `range` leaves out its end: `range(1, 4)` gives 1, 2 and 3.",
+      "`b = a` gives one list a second name, so a change through either shows in both. `a[:]` makes a copy.",
+      "To add up a list, start a total at 0 and add each item to it inside a `for` loop."
+    ],
     "blocks": [
       {
         "type": "note",
@@ -744,6 +750,16 @@
             "kind": "number",
             "q": "total = 0, then for n in range(2, 7): total = total + n. What is total after the loop?",
             "answer": 20,
+            "wrong": [
+              {
+                "answer": 27,
+                "why": "27 goes one too far: a range stops before its end."
+              },
+              {
+                "answer": 18,
+                "why": "18 starts one too late: a range includes its first number."
+              }
+            ],
             "hint": "List the values of n first; 7 is not one of them.",
             "solution": [
               "n takes 2, 3, 4, 5, 6.",
@@ -752,6 +768,16 @@
             "again": {
               "q": "total = 0, then for n in range(3, 6): total = total + n. What is total after the loop?",
               "answer": 12,
+              "wrong": [
+                {
+                  "answer": 18,
+                  "why": "18 goes one too far: a range stops before its end."
+                },
+                {
+                  "answer": 9,
+                  "why": "9 starts one too late: a range includes its first number."
+                }
+              ],
               "hint": "List the values of n first; 6 is not one of them.",
               "solution": [
                 "n takes 3, 4, 5.",
@@ -768,6 +794,16 @@
               "['kiwi','lime']",
               "kiwi, lime",
               "kiwi lime"
+            ],
+            "wrong": [
+              {
+                "answer": "['kiwi', 'lime', 'pear']",
+                "why": "That takes index 3 as well, but a slice stops before its end."
+              },
+              {
+                "answer": "['fig', 'kiwi']",
+                "why": "That counts from 1. The first item, `'fig'`, is at index 0."
+              }
             ],
             "hint": "Index 1 is the second item; the slice stops before index 3.",
             "solution": [
@@ -793,7 +829,26 @@
             "solution": [
               "b = a makes b another name for the same list.",
               "Appending through b changes that one list, so a shows [1, 2, 3]."
-            ]
+            ],
+            "again": {
+              "q": "langs = ['en', 'fr'], then mine = langs, then mine.append('de'). What does print(len(langs)) show?",
+              "options": [
+                "1",
+                "2",
+                "3"
+              ],
+              "answer": 2,
+              "why": [
+                "`append` adds to the list; it does not start a new one.",
+                "That would be so if `mine` were a copy of `langs`.",
+                null
+              ],
+              "hint": "How many lists are there?",
+              "solution": [
+                "`mine = langs` makes `mine` another name for the same list.",
+                "Appending through `mine` adds to that one list, so `len(langs)` is 3."
+              ]
+            }
           },
           {
             "kind": "text",
@@ -802,6 +857,16 @@
               "'gold'",
               "gold",
               "\"gold\""
+            ],
+            "wrong": [
+              {
+                "answer": "'teal'",
+                "why": "That counts the last item as 0. From the end, counting starts at -1."
+              },
+              {
+                "answer": "'navy'",
+                "why": "That is `colors[2]`. With a minus, you count from the end."
+              }
             ],
             "solution": [
               "-1 is the last item, 'navy'.",
@@ -813,6 +878,16 @@
                 "'summer'",
                 "summer",
                 "\"summer\""
+              ],
+              "wrong": [
+                {
+                  "answer": "'spring'",
+                  "why": "That counts the last item as 0. From the end, counting starts at -1."
+                },
+                {
+                  "answer": "'winter'",
+                  "why": "That is `seasons[3]`. With a minus, you count from the end."
+                }
               ],
               "solution": [
                 "-1 is the last item, 'winter', and -2 is 'autumn'.",

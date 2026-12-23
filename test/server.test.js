@@ -302,9 +302,9 @@ test('the "again" rule names the questions and problems that take one, and each 
   const takers = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf.filter((k) => k.properties.again);
   const questions = takers('quiz', 'questions');
   const problems = takers('practice', 'problems');
-  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(' and ');
-  assert.equal(`${kinds(questions)} questions and ${kinds(problems)} problems`, 'choice and predict questions and number and text problems');
-  assert.match(teach.description, /^- Add "again" to choice and predict questions and number and text problems\b/m);
+  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(', ').replace(/, (\w+)$/, ' and $1');
+  assert.equal(`${kinds(questions)} questions and to ${kinds(problems)} problems`, 'choice and predict questions and to number, text and choice problems');
+  assert.match(teach.description, /^- Add "again" to choice and predict questions and to number, text and choice problems\b/m);
   for (const k of [...questions, ...problems]) {
     const { again, ...own } = k.properties;
     for (const field of Object.keys(own).filter((f) => !(f in again.properties))) {
