@@ -389,14 +389,17 @@ const quiz = (...questions) => base('quiz', { questions });
 test('a text far too long is gone through once, so a lesson made of one is refused in no time', () => {
   const [spaces, lines] = [100_000, 1_000_000];
   const question = upto(1000, (n) => exercise(n, 1000)).join(' ');
-  // Six languages with 120 pairs of lines each: twice as many of both as they may be, which is as far as they are read.
-  const also = upto(6, (i) => ({ language: `Language ${i}`, code: 'a', match: upto(120, () => ({ python: lines, line: 1 })) }));
+  const program = `a${'\n'.repeat(lines - 1)}b`;
+  const tooLong = (where) => [`${where}.code: must be at most 3000 characters, not ${lines + 1}`, `${where}.code: must be at most 60 lines, not ${lines}`];
+  // Six languages with 120 pairs of lines each: twice as many of both as they may be, which is as far as they are read. The
+  // last one's program is as long as the Python.
+  const also = upto(6, (i) => ({ language: `Language ${i}`, code: i === 5 ? program : 'a', match: upto(120, () => ({ python: lines, line: i === 5 ? lines : 1 })) }));
   const lessons = {
     'a run of spaces': [{ ...lessonOf(base('note', { text: 'A note.' })), topic: `A${' '.repeat(spaces)}topic` }, [`topic: must be at most 120 characters, not ${spaces + 6}`]],
     'a question, with 30 exercises to hold it against': [lessonOf(quiz(ordering(question))), [`blocks[0].questions[0].q: must be at most 400 characters, not ${question.length}`]],
     'code, with 720 pairs of its lines and another’s': [
-      lessonOf(base('code', { language: 'python', task: 'run', prompt: 'Run it.', code: `a${'\n'.repeat(lines - 1)}b`, also })),
-      [`blocks[0].code: must be at most 3000 characters, not ${lines + 1}`, `blocks[0].code: must be at most 60 lines, not ${lines}`, 'blocks[0].also: must have 1 to 3 entries, not 6', ...upto(6, (i) => `blocks[0].also[${i}].match: must have 1 to 60 entries, not 120`)],
+      lessonOf(base('code', { language: 'python', task: 'run', prompt: 'Run it.', code: program, also })),
+      [...tooLong('blocks[0]'), 'blocks[0].also: must have 1 to 3 entries, not 6', ...upto(6, (i) => [...(i === 5 ? tooLong('blocks[0].also[5]') : []), `blocks[0].also[${i}].match: must have 1 to 60 entries, not 120`]).flat()],
     ],
   };
   for (const [what, [lesson, problems]] of Object.entries(lessons)) {
