@@ -953,7 +953,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 /* Where the reader's own colours (a Windows contrast theme) take a part's fill away, what the fill said is said with
  * theirs: the main button and what is chosen in their highlight, a button that is off in their grey. Theirs show a clear
  * edge too, so a row that is not the one in play has its rule in the colour of the ground. A drawing keeps its own
- * colours, on the ground they are made for. */
+ * colours, on the ground they are made for. What is not written yet is outlined in their grey. */
 @media (forced-colors: active) {
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
@@ -962,6 +962,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   .doodle, .seg-track { forced-color-adjust: none; background: var(--ds-surface); }
   .ptr::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
+  #wait :is(.goal, .photo, .plan-h, li):empty::before, #wait .goal:empty::after, #wait-acts > .btn-go { border: var(--ds-line) solid GrayText; }
 }
 }
 

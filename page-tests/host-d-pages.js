@@ -619,6 +619,31 @@ for (const place of ['chat', 'phone']) {
   }
 }
 
+test('in the reader’s own colours, where a bar would not show, what is not written yet is outlined in their grey, and the main button does not look like one that works', { timeout: 60000 }, async () => {
+  // The harder way round: Claude in one mode, the reader's colours in the other.
+  for (const [theme, reader] of [['light', 'dark'], ['dark', 'light']]) {
+    await inPlace('chat', theme, async ({ tab, frame }) => {
+      await tab.emulateMedia({ forcedColors: 'active', colorScheme: reader });
+      await until(() => wait(frame), ({ says }) => says === 'Writing your lesson', 'the page to say what is on its way');
+      const outlines = await frame.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        const theirs = (name) => {
+          probe.style.color = name;
+          return getComputedStyle(probe).color;
+        };
+        const [grey, highlight] = ['GrayText', 'Highlight'].map(theirs);
+        probe.remove();
+        const places = [['#wait-goal', '::before'], ['#wait-goal', '::after'], ['#wait-photo', '::before'], ['#wait-size', '::before'], ...[1, 2, 3, 4, 5].map((k) => [`#wait-plan > li:nth-child(${k})`, '::before']), ['#wait-acts > .btn-go']];
+        return places.map(([part, bar]) => {
+          const style = getComputedStyle(document.querySelector(part), bar);
+          return { part, edge: `${style.borderTopWidth} ${style.borderTopStyle}`, grey: style.borderTopColor === grey, works: style.backgroundColor === highlight };
+        });
+      });
+      for (const { part, ...look } of outlines) assert.deepEqual(look, { edge: '1px solid', grey: true, works: false }, `${part}, on a ${reader} ground`);
+    });
+  }
+});
+
 // ---- The practice page ----------------------------------------------------------------------------------------------------
 
 test('the practice page speaks of its problems, never of a goal or a lesson: while they are written, on its opening page, in its recap and when there are none', { timeout: 60000 }, async () => {

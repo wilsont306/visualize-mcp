@@ -519,7 +519,7 @@ All use the card, the type and the spacing above, at most two short sentences an
 - Loading: the head and the card's edge at once; inside, bars with radius 4 where the goal (two, as tall together as its
   two lines), the photo (248 × 138), the count line and the steps (five, 16 tall, 36 apart) will be; the main button's
   outline. The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the
-  grounds a chat may have, and would not show on it.
+  grounds a chat may have, and would not show on it. In the reader's own colours each is an outline in `GrayText`.
 - What Claude has written takes its bar's place: the topic in the head, the goal, each step's name. Once it is all there
   the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will be, so nothing moves
   when that comes. A practice set has a bar for its subject and one for its count: "Writing your practice problems".
