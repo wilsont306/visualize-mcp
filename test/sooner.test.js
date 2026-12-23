@@ -288,3 +288,39 @@ test('for a skill the reply puts steps with tries first, a rig only for stiff pa
   assert.match(filmed.text, /^- footage, when the student wants to film themselves/m);
   assert.doesNotMatch((await call('save_research', QUICK.research)).text, /\brig\b|footage|tries/, 'an algorithm has other suggestions');
 });
+
+// ---- The sources the page gets --------------------------------------------------------------------------------------
+
+const idsOf = (r) => r.data.brief.sources.map((s) => s.id);
+
+test('the page gets the sources the lesson cites, with their ids and in their order, and those of a skill’s references and safety lines', async () => {
+  const quick = await call('save_research', QUICK.research);
+  const taught = await call('teach', { research: quick.data.research, lesson: QUICK.lesson });
+  assert.deepEqual(idsOf(taught), [1, 2, 4], 'source 3 is cited nowhere');
+  assert.deepEqual(taught.data.brief.sources, QUICK.research.sources.filter((s) => s.id !== 3), 'each as it was saved');
+
+  // In the research's order, whatever order the blocks cite them in.
+  const turned = await call('save_research', { ...QUICK.research, sources: [...QUICK.research.sources].reverse() });
+  assert.deepEqual(idsOf(await call('teach', { research: turned.data.research, lesson: QUICK.lesson })), [4, 2, 1]);
+
+  // More practice gets the ones it draws on.
+  const { problems } = QUICK.lesson.blocks.find((b) => b.type === 'practice');
+  assert.deepEqual(idsOf(await call('practice', { research: quick.data.research, problems, sources: [2] })), [2]);
+
+  // Every reference goes to the page with its video, and every safety line with its source, though no block here cites
+  // those (2, 5 and 6): the page shows them all. Source 1 is used by nothing on it.
+  const { references, safety } = BALI.research;
+  const bali = await call('save_research', { ...BALI.research, safety: [{ ...safety[0], sources: [2] }] });
+  const rig = { ...BALI.lesson, blocks: [BALI.lesson.blocks.find((b) => b.type === 'rig'), { type: 'note', id: 'why', text: 'Learn it on a trainer.', sources: [4] }] };
+  const skill = await call('teach', { research: bali.data.research, lesson: rig });
+  assert.equal(skill.refused, false, skill.text);
+  assert.deepEqual(idsOf(skill), [2, 4, 5, 6]);
+  assert.deepEqual(skill.data.brief.references, references);
+});
+
+test('a lesson with nothing to cite lists what it was made from: all the sources', async () => {
+  const { data } = await call('save_research', QUICK.research);
+  const run = await call('teach', { research: data.research, lesson: { ...QUICK.lesson, blocks: QUICK.lesson.blocks.filter((b) => b.type === 'algorithm') } });
+  assert.equal(run.refused, false, run.text);
+  assert.deepEqual(idsOf(run), [1, 2, 3, 4]);
+});

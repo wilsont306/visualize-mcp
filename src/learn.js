@@ -177,8 +177,12 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const photos = await findPhotos(lesson, { fetch: fetchImpl });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
-    // The page gets only what it shows from the brief: the sources to link, the footage references and the safety notes.
-    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] });
+    // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that
+    // these and the lesson's blocks cite. A lesson with nothing to cite, such as an algorithm on its own, lists all the
+    // sources it was made from.
+    const { references = [], safety = [] } = brief;
+    const used = new Set([...lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
+    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.size === 0 || used.has(s.id)), references, safety });
     let file = null;
     if (store.saveLesson) {
       try {
