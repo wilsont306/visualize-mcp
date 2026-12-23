@@ -529,6 +529,24 @@ test('what a press in the run opens is in sight, clear of what lies over the vie
   }
 });
 
+// A program may be 60 lines long. In the chat the window is the chat's, which scrolls the frame.
+test('what a program prints is in sight when it is run, below a program longer than the view, with the main button; and with an error what went wrong comes into view too', { timeout: 120000 }, async () => {
+  const program = [...Array.from({ length: 40 }, (_, i) => `n${i + 1} = ${i + 1}`), 'for n in range(3):', "    print('row', n)"];
+  for (const [place, full] of [['phone', true], ['panel', true], ['chat', false]]) {
+    for (const [said, last, parts] of [['ran', [], ['.code-out', MAIN]], ['stopped', ['print(totl)'], ['.code-out', '.err-card', MAIN]]]) {
+      await lessonIn('python-basics', { place, full, python: 'runs', change: { 'predict-copy': { task: 'run', code: [...program, ...last].join('\n') } } }, async ({ tab, frame, card, settled }) => {
+        await goTo(frame, 'predict-copy');
+        assert.equal(await label(frame), 'Run');
+        await press(frame);
+        await until(() => card.locator('.code-out').isVisible(), Boolean, 'the output');
+        await settled();
+        assert.equal(await card.locator('.err-card').isVisible(), said === 'stopped');
+        assert.deepEqual(await outOfSight({ tab, card }, parts), [], `${place}, once it ${said}: out of sight`);
+      });
+    }
+  }
+});
+
 test('the word over a bar is whole, inside the run and hides no number: it stands on its bar, or over the one beside it on a line down to its own', { timeout: 120000 }, async () => {
   const input = [38, 81, 22, 48, 13, 69, 93, 14, 57, 25, 76, 31]; // as many numbers as a lesson may give
   let raised = 0;

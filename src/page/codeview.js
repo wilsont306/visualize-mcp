@@ -230,8 +230,9 @@ export function diffRows(typed, printed) {
 // promise for loading it again, given the one that failed), next (the primary that moves on), run (code -> { out,
 // error }; it rejects when Python can't load, or with crashed when Python breaks under the code), record(right, detail)
 // for the first try, skip() when the student skips it, post(content, note), say, tell,
-// askTutor(request, button) (sends the student's request to the chat in one press, so it is a whole question, not an
-// opening for them to finish; what happened to it shows by the button).
+// inView(show) and showInTurn(...parts) (see algorithmBlock in algoview.js), askTutor(request, button) (sends the
+// student's request to the chat in one press, so it is a whole question, not an opening for them to finish; what
+// happened to it shows by the button).
 export function codeBlock(b, ctx) {
   const { c, rich, btn, tool } = ctx;
   const predicting = b.task === 'predict';
@@ -552,6 +553,8 @@ export function codeBlock(b, ctx) {
       runBtn.textContent = 'Run again';
       finish();
     }
+    // What it printed comes into view with the main button, and what went wrong under it.
+    ctx.inView(() => ctx.showInTurn(c.acts, out, errCard));
   }
 
   // Why the code prints what it does: the notes on its lines, one "Why" line each, in line order.
