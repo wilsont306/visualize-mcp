@@ -236,10 +236,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
  * the cards and pushes them ("side") where both have their room, the outline its 320px and the open card 520px
  * (lesson.js, fitsBeside); with less room it opens over the card ("over"), as wide, until a step is picked. On a phone
  * there is no outline: the bar's segments open the same rows in place of the open card (.listing). The box is a card
- * itself, so it takes each style's look. */
+ * itself, so it takes each style's look. When something above the view changes height, the browser holds the page still
+ * by a card, not by the outline (overflow-anchor), which stays in view whatever the cards do. */
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); }
 .cards { min-width: 0; }
-.ol-cell { display: none; min-width: 0; }
+.ol-cell { display: none; min-width: 0; overflow-anchor: none; }
 .ol-head, .chips { display: none; }
 .cell.ol-box { margin-top: 12px; padding: 6px; }
 .nb.listing .ol-cell { display: block; }

@@ -158,8 +158,8 @@ async function rowsInView(tab, frame) {
 // and the step you are on: its place in the rows (0 is the goal).
 const marksOf = async (frame) => (await outline(frame)).rows.map((r) => (r.here ? 'here' : r.ring));
 const hereIn = async (frame) => (await marksOf(frame)).indexOf('here');
-// quicksort with every card open where it can be: in full screen, and in a chat that has none.
-const teachWhole = (bridge) => bridge.sendToolResult(withLesson('quicksort', { ...results.quicksort.result.structuredContent.lesson, pace: 'page' }));
+// A lesson with every card open where it can be: in full screen, and in a chat that has none.
+const teachWhole = (bridge, name = 'quicksort') => bridge.sendToolResult(withLesson(name, { ...results[name].result.structuredContent.lesson, pace: 'page' }));
 const topOf = (frame, id) => frame.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().top, `#step-${id}`);
 // Turns the wheel over the lesson, in the middle of the window, by this much, and waits for it to scroll: where() changes.
 async function wheel(tab, by, where) {
@@ -1094,6 +1094,47 @@ test('opened by the host in full screen, in a frame it sized first, the whole le
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+test('the whole lesson opened after steps were skipped has the student’s card level with the outline, though cards above it change height once they show; one being read stays where it is, too', { timeout: 120000 }, async () => {
+  const ex = await load('python-basics');
+  const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
+  const args = { research: saved.structuredContent.research, lesson: ex.lesson };
+  results.python = { args, result: await client.callTool({ name: 'teach', arguments: args }) };
+  // What changes height once it shows: a photo's or a drawing's box beside the narrow strip, and a code step, when it
+  // hears whether Python loaded (here it does not).
+  for (const [name, path, id, width, mode] of [
+    ['balisong-y2k', [1, 4], 'how', 620, 'strip'],
+    ['balisong-y2k', [1, 6], 'check', 700, 'strip'],
+    ['python', [3, 9], 'check', 1280, 'side'],
+  ]) {
+    const what = `${name}, step ${path.join(' to ')}, ${width}px`;
+    const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context, containerDimensions: { maxHeight: 640 } }, { width: 760 });
+    try {
+      await tab.route(/cdn\.jsdelivr\.net/, (route) => route.abort());
+      await tab.setViewportSize({ width: 1280, height: 800 });
+      await teachWhole(bridge, name);
+      await opened(frame);
+      await press(frame);
+      for (const k of path) await goTo(frame, k);
+      assert.equal(await at(frame), `step-${id}`, what);
+      // The frame is moved and sized first, then the mode is sent, as Claude does.
+      await tab.evaluate((w) => Object.assign(document.getElementById('f').style, { width: `${w}px`, height: '800px' }), width);
+      setContext({ displayMode: 'fullscreen', containerDimensions: { width, height: 800 } });
+      await until(() => frame.evaluate(() => `${innerWidth} ${innerHeight} ${document.getElementById('nb').classList.contains('whole')}`), (now) => now === `${width} 800 true`, `${what}: the whole lesson in full screen`);
+      const level = async () => (await topOf(frame, id)) - (await outline(frame)).box.top;
+      await until(level, (px) => Math.abs(px) < 1, `${what}: the card level with the outline`, 3000);
+      assert.equal((await outline(frame)).mode, mode, what);
+      // Something over the card they read grows: the card does not move under them.
+      const was = await topOf(frame, id);
+      await frame.evaluate(() => document.querySelector('#step-intro .cell').append(Object.assign(document.createElement('p'), { textContent: 'One more line', style: 'height: 90px' })));
+      await drawnTwice(frame);
+      assert.ok(Math.abs((await topOf(frame, id)) - was) < 1, `${what}: the card stays where it is: ${was}px, then ${await topOf(frame, id)}px`);
+      assert.deepEqual(seen.errors.filter((e) => !/jsdelivr|Failed to load resource|ERR_FAILED/.test(e)), []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
