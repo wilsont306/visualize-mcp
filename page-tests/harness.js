@@ -377,7 +377,7 @@ ${Array.from({ length: 9 }, (_, k) => `<path d="M0 ${(h * (k + 0.5)) / 9} q ${w 
 <g transform="translate(${w * 0.62} ${h * 0.42}) scale(${Math.min(w, h) / 540})"><ellipse rx="150" ry="70" fill="#8A6A45"/><circle cx="130" cy="-80" r="46" fill="#6E5536"/><path d="M168 -86 l70 12 -70 16z" fill="#D9A441"/><path d="M-60 -10 q60 -50 150 -10" fill="none" stroke="#3D6FB3" stroke-width="16"/></g>
 ${[[0.2, 0.62], [0.36, 0.72], [0.5, 0.82]].map(([x, y]) => `<g transform="translate(${w * x} ${h * y}) scale(${Math.min(w, h) / 1300})"><ellipse rx="150" ry="80" fill="#C9A64B"/><circle cx="120" cy="-80" r="56" fill="#B38F3A"/><path d="M168 -86 l60 12 -60 16z" fill="#7A5A22"/></g>`).join('')}
 </svg>`);
-export const PHOTOS = { landscape: [960, 533], portrait: [600, 800] };
+export const PHOTOS = { landscape: [960, 533], '4:3': [800, 600], portrait: [600, 800] };
 export const mediaFor = (shape) => {
   const [width, height] = PHOTOS[shape];
   return { lesson: { file: 'Mallard with ducklings.jpg', src: `https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Mallard_with_ducklings.jpg/${width}px-Mallard_with_ducklings.jpg`, page: 'https://commons.wikimedia.org/wiki/File:Mallard_with_ducklings.jpg', width, height, author: 'Mat Fascione', license: 'CC BY-SA 2.0', alt: 'A mallard on the water with her ducklings', caption: 'A brood following its mother' } };

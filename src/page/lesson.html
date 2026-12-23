@@ -868,22 +868,23 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 
 /* ---- The opening page ----------------------------------------------------------------------------------------------------- */
 /* The goal across the card, then the photo, the steps by name and the safety notes: the first card (#cell-goal), and in
- * its place while the lesson is on its way the same page with bars for what is not written yet (#wait). A tall photo is
- * held to a height, and no wider than its shape allows there (--photo-shape is its width over its height, from
- * lesson.js), so it is whole and has no bands; its words have the column's width. */
+ * its place while the lesson is on its way the same page with bars for what is not written yet (#wait). The photo has the
+ * width there is, in its own shape. One taller than it is wide is held to a height, and is no wider than its shape allows
+ * there (--tall, its width over its height, from lesson.js; without it there is no limit), so it is whole and has no
+ * bands; its words have the width. */
 .opening .cell-h { margin-bottom: var(--ds-s4); }
 .opening .body > * + * { margin-top: var(--ds-s4); }
 .opening .photo[hidden] + .way { margin-top: 0; }
 .opening > .photo { margin-top: var(--ds-s4); } /* under the buttons, where the chat caps the view (lesson.js, photoFor) */
-.opening .photo img { max-width: calc(var(--ds-photo-tall) * var(--photo-shape, 9)); max-height: var(--ds-photo-tall); }
+.opening .photo img { max-width: calc(var(--ds-photo-tall) * var(--tall)); max-height: none; }
 /* Where the card has room, the photo is a column at its end with the steps beside it, and the safety notes run on under
- * the steps, round the photo where it is the longer. More than six steps (.many) are two columns, under the photo and
- * its words. */
+ * the steps, round the photo where it is the longer. More than six steps (.many) are two columns under the photo; there,
+ * and under the buttons, it has its words beside it. */
 @media (min-width: 600px) {
   .opening .body:not(.many) > .photo { float: right; width: min(var(--ds-photo), 100% - var(--ds-names) - var(--ds-s5)); margin: 0 0 var(--ds-s4) var(--ds-s5); }
   .opening .body:not(.many) > .photo + .way { display: flow-root; margin-top: 0; }
-  .opening .many > .photo { display: grid; grid-template-columns: var(--ds-photo) minmax(0, 1fr); column-gap: var(--ds-s5); }
-  .opening .many > .photo > figcaption { margin-top: 0; }
+  :is(.opening, .many) > .photo { display: grid; grid-template-columns: var(--ds-photo) minmax(0, 1fr); column-gap: var(--ds-s5); }
+  :is(.opening, .many) > .photo > figcaption { margin-top: 0; }
   .many .plan { display: block; columns: 2; column-gap: var(--ds-s5); }
 }
 /* A step's row: its number level with the first line of its name, which shows whole. */

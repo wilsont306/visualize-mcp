@@ -395,12 +395,19 @@ export function start({ font }) {
   const draw = (diagramId, opts = {}) => drawDiagram(diagrams.get(diagramId), { seed, ...opts });
 
   // A photo from Wikimedia Commons, with its credit (author, licence, a link to the file). It hides itself if it does not
-  // load, so a missing photo costs nothing.
+  // load, so a missing photo costs nothing. Its size keeps its place until it has loaded; where that did not come with it
+  // (Commons did not answer the server), the photo tells it once it is there. One taller than it is wide says its shape,
+  // its width over its height, to be held to a height by (CSS: --tall).
   function photo(m) {
     if (!m?.src) return null;
     const img = el('img', { src: m.src, alt: m.alt ?? '', loading: 'lazy', decoding: 'async' });
-    if (m.width && m.height) Object.assign(img, { width: m.width, height: m.height });
     const fig = el('figure', { className: 'photo' }, img);
+    const sized = (width, height) => {
+      Object.assign(img, { width, height });
+      if (width < height) fig.style.setProperty('--tall', width / height);
+    };
+    if (m.width > 0 && m.height > 0) sized(m.width, m.height);
+    else img.addEventListener('load', () => sized(img.naturalWidth, img.naturalHeight));
     img.addEventListener('error', () => (fig.hidden = true));
     const credit = el('span', { className: 'credit' }, 'Photo: ', [m.author, m.license].filter(Boolean).join(', '), m.author || m.license ? ', ' : '', linkOut(m.page, 'Wikimedia Commons'));
     fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
@@ -1727,9 +1734,6 @@ export function start({ font }) {
       step.cell.classList.add('opening');
       c.eyebrow(isSet() ? 'Practice' : 'Goal');
       const figure = photo(media.lesson);
-      // The photo's shape, its width over its height: a tall one is held to a height by it (CSS).
-      const shape = media.lesson?.width / media.lesson?.height;
-      if (figure && shape > 0 && Number.isFinite(shape)) step.cell.style.setProperty('--photo-shape', shape);
       const problems = onlyProblems(lesson);
       const line = el('p', { className: 'eyebrow plan-h' }, sizeOf(lesson));
       // The steps in full under how many they are, or folded to that line (photoFor). A list of one step would only

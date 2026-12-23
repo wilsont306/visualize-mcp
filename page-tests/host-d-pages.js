@@ -155,7 +155,7 @@ test('in a chat 717px wide and in the side panel at 620, each 700px tall, the go
   }
 });
 
-test('the parts of the opening page stand where the design has them, at every width, with a wide photo, a tall one and none', { timeout: 240000 }, async () => {
+test('the parts of the opening page stand where the design has them, at every width, with a wide photo, one of 4:3, a tall one and none', { timeout: 240000 }, async () => {
   for (const place of Object.keys(PLACES)) {
     // With room for all of it, so the buttons are at the end of the page, not of the window.
     await inPlace(
@@ -163,7 +163,7 @@ test('the parts of the opening page stand where the design has them, at every wi
       'dark',
       async (host) => {
         const { frame, touch } = host;
-        for (const shape of ['landscape', 'portrait', null]) {
+        for (const shape of ['landscape', '4:3', 'portrait', null]) {
           const what = `${place}, ${shape ?? 'no photo'}`;
           await show(host, { example: 'balisong-y2k', photo: shape });
           await steady(frame);
@@ -171,14 +171,15 @@ test('the parts of the opening page stand where the design has them, at every wi
           const edge = touch ? 17 : 25; // the card's line and its padding
           const text = card.width - 2 * edge;
           close(goal.left, edge, `${what}: the goal is on the text edge`);
-          // Under the goal: beside the steps, a column of 248px, or what the names leave of it; on a phone, over them.
-          const column = Math.min(248, text - 240 - 24);
-          const [w, h] = PHOTOS[shape ?? 'landscape'];
+          // Under the goal: beside the steps, in a column of 248px, or what the names leave of it; on a phone, over them, as
+          // wide as they are. A tall one is held to 240px in height, and has the width that goes with it.
+          const column = touch ? text : Math.min(248, text - 240 - 24);
           if (shape) {
-            const width = Math.min(touch ? text : column, (240 * w) / h);
+            const [w, h] = PHOTOS[shape];
             close(photo.top, goal.bottom + 16, `${what}: the photo under the goal`);
-            close(photo.left, touch ? edge : edge + text - column, `${what}: the photo at its column's start`);
-            close(photo.width, width, `${what}: the photo's width`);
+            close(photo.left, edge + text - column, `${what}: the photo at its column's start`);
+            close(photo.width, w < h ? (240 * w) / h : column, `${what}: the photo's width`);
+            close(photo.height, (photo.width * h) / w, `${what}: its height goes with that, so it is whole`);
             close(words.top, photo.bottom + 8, `${what}: its words under it`);
             close(words.right, edge + text, `${what}: they have the column`);
           } else assert.equal(photo ?? words, null, what);
@@ -286,8 +287,11 @@ test('where the chat caps the view the steps fold to their count, and where that
         const folded = await measure(frame);
         assert.equal(folded.rows.length, 0, `${where}: the list is folded`);
         for (const part of ['goal', 'line', 'second', 'main']) assert.ok(folded.card.top + folded[part].bottom <= cap, `${where}: ${part} is in view: ${JSON.stringify(folded)}`);
-        if (low) assert.ok(folded.photo.top > folded.foot.bottom, `${where}: the photo is under the buttons: ${JSON.stringify(folded)}`);
-        else close(folded.photo.top, folded.line.top, `${where}: the photo stays beside the line`);
+        if (low) {
+          assert.ok(folded.photo.top > folded.foot.bottom, `${where}: the photo is under the buttons: ${JSON.stringify(folded)}`);
+          if (place === 'phone') close(folded.words.top, folded.photo.bottom + 8, `${where}: with its words under it`);
+          else assert.ok(folded.words.top === folded.photo.top && folded.words.left > folded.photo.right, `${where}: with its words beside it: ${JSON.stringify(folded)}`);
+        } else close(folded.photo.top, folded.line.top, `${where}: the photo stays beside the line`);
         await looks(host, `${where}, folded`);
         await count.press('Enter');
         await steady(frame);
