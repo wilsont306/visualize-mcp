@@ -160,10 +160,10 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     // The rig's cell is made when its step opens; shown, its canvas takes the cell's width.
     while ((await at(frame)) !== 'step-move') await press(frame);
     await until(() => frame.evaluate(() => document.querySelector('#step-move canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
-    const readout = () => frame.locator('#step-move').textContent();
-    assert.match(await readout(), /0\.00 s of/);
-    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there.
-    await press(frame);
+    assert.match(await frame.locator('#step-move').textContent(), /Pose 1 of 5/);
+    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there. (The
+    // 3D card's main button plays the move; the next step's number leaves it.)
+    await onward(frame);
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
     await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');

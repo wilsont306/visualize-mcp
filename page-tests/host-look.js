@@ -371,7 +371,7 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
-test("on a card with no fill, the Next line and a table have none either, but for the column that stays put, and a line's card has a rule in the margin", { timeout: 60000 }, async () => {
+test("on a card with no fill, the Next line and a table have none either, but for the column that stays put in a table wider than the card, and a line's card has a rule in the margin", { timeout: 60000 }, async () => {
   const NONE = 'rgba(0, 0, 0, 0)';
   const SURFACE = 'rgb(48, 48, 46)'; // Claude's dark primary background, which fills what stands out from the chat
   const css = (frame, selector, ...props) =>
@@ -384,10 +384,33 @@ test("on a card with no fill, the Next line and a table have none either, but fo
     assert.deepEqual(await sort.frame.evaluate(() => [getComputedStyle(document.getElementById('next')).backgroundColor, document.getElementById('next').offsetParent !== null]), [NONE, true], 'the Next line');
     await goTo(sort.frame, 'vs');
     for (const part of ['.table-scroll', 'table', 'td', 'thead th']) assert.deepEqual(await css(sort.frame, part, 'backgroundColor'), [NONE], `the table: ${part}`);
-    assert.deepEqual(await css(sort.frame, 'tbody th', 'backgroundColor', 'position'), [SURFACE, 'sticky'], "the table's first column, which stays put");
+    assert.deepEqual(await css(sort.frame, 'tbody th', 'backgroundColor', 'position'), [NONE, 'static'], 'the first column of a table that fits the card: nothing passes under it');
     assert.deepEqual(sort.seen.errors, []);
   } finally {
     await sort.tab.close();
+  }
+  // The same table with two more things in it, on a phone, is wider than the card: it scrolls, and the first column stays
+  // put, on a ground of its own.
+  const wide = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: 390 });
+  try {
+    await paintChat(wide.tab, 'dark');
+    const blocks = results.quicksort.result.structuredContent.lesson.blocks.map((b) => (b.id === 'vs' ? { ...b, columns: [...b.columns, 'Heapsort', 'Insertion sort'], rows: b.rows.map((r) => ({ ...r, cells: [...r.cells, ...r.cells] })) } : b));
+    await teach(wide, { lesson: { blocks } });
+    await press(wide.frame);
+    await goTo(wide.frame, 'vs');
+    for (const part of ['.table-scroll', 'table', 'td + td', 'thead th']) assert.deepEqual(await css(wide.frame, part, 'backgroundColor'), [NONE], `the wide table: ${part}`);
+    const scrolled = await now(wide.frame).locator('.table-scroll').evaluate((box) => {
+      const lefts = () => ['tbody th', 'tbody td'].map((sel) => box.querySelector(sel).getBoundingClientRect().left);
+      const [was, wasCell] = lefts();
+      box.scrollLeft = 120;
+      const [is, isCell] = lefts();
+      return { held: is - was, moved: isCell - wasCell };
+    });
+    assert.deepEqual(scrolled, { held: 0, moved: -120 }, 'the first column stays put as the rest scrolls under it');
+    for (const part of ['tbody th', 'thead td']) assert.deepEqual(await css(wide.frame, part, 'backgroundColor', 'position'), [SURFACE, 'sticky'], `the wide table's first column: ${part}`);
+    assert.deepEqual(wide.seen.errors, []);
+  } finally {
+    await wide.tab.close();
   }
   const python = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
   try {
@@ -407,7 +430,7 @@ test("on a card with no fill, the Next line and a table have none either, but fo
   }
 });
 
-test("on a phone in the chat, on a card with no fill, the steps' 3D model is a panel of its own, between the steps' words", { timeout: 60000 }, async () => {
+test("on a phone in the chat, on a card with no fill, the steps' 3D model stands on a band of its own, as wide as the rows it is between", { timeout: 60000 }, async () => {
   // It goes with the step in play, in the list, whatever cap the chat gives, and nothing scrolls under it.
   for (const cap of [600, null]) {
     const host = await openHost(CAPS, { ...FULL, ...claude('dark'), platform: 'mobile', deviceCapabilities: { touch: true, hover: false }, ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) }, { width: 390, touch: true });
@@ -418,10 +441,13 @@ test("on a phone in the chat, on a card with no fill, the steps' 3D model is a p
       await press(frame);
       await goTo(frame, 'how');
       const panel = await now(frame).locator('.steps-rig').evaluate((rig) => {
-        const s = getComputedStyle(rig.querySelector('.rig-stage'));
-        return { stays: getComputedStyle(rig).position, edges: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], corner: s.borderTopLeftRadius, filled: s.backgroundColor !== 'rgba(0, 0, 0, 0)', card: getComputedStyle(rig.closest('.cell')).backgroundColor, inList: Boolean(rig.closest('.step-list')) };
+        const [band, stage] = [rig, rig.querySelector('.rig-stage')].map((e) => getComputedStyle(e));
+        const card = rig.closest('.cell');
+        const inside = card.getBoundingClientRect().width - 2 * (parseFloat(getComputedStyle(card).paddingLeft) + parseFloat(getComputedStyle(card).borderLeftWidth));
+        return { stays: band.position, grounds: [band.backgroundColor, stage.backgroundColor], card: getComputedStyle(card).backgroundColor, wider: rig.getBoundingClientRect().width - inside, inList: Boolean(rig.closest('.step-list')) };
       });
-      assert.deepEqual(panel, { stays: 'static', edges: ['1px', '1px', '1px', '1px'], corner: '8px', filled: true, card: 'rgba(0, 0, 0, 0)', inList: true }, cap ? `under a ${cap}px cap` : 'with no cap');
+      const FILL = 'rgb(38, 38, 36)'; // Claude's dark secondary background
+      assert.deepEqual(panel, { stays: 'static', grounds: [FILL, FILL], card: 'rgba(0, 0, 0, 0)', wider: 24, inList: true }, cap ? `under a ${cap}px cap` : 'with no cap');
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
