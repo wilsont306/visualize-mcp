@@ -170,8 +170,10 @@ const withAgain = (question, problems) => ({
 const number = { kind: 'number', q: 'Lomuto quicksort sorts [2, 4, 6, 8, 10, 12], already in order. How many comparisons does it make?', answer: 15, solution: ['5 + 4 + 3 + 2 + 1 = 15.'] };
 const text = { kind: 'text', q: 'Name one way to pick the pivot that avoids the slow case.', accept: ['random'], solution: ['Pick it at random.'] };
 
-test('choice and predict questions and number and text problems may have "again": the same kind on a new case', () => {
-  const lesson = withAgain({ ...choice, again: AGAIN.choice }, [{ ...number, again: AGAIN.number }, { ...text, again: AGAIN.text }]);
+test('choice and predict questions and every kind of practice problem may have "again": the same kind on a new case', () => {
+  const { because: _because, ...picked } = AGAIN.choice;
+  const problems = [{ ...number, again: AGAIN.number }, { ...text, again: AGAIN.text }, { ...choice, solution: ['The last item.'], again: { ...picked, solution: ['A random item.'] } }];
+  const lesson = withAgain({ ...choice, again: AGAIN.choice }, problems);
   assert.deepEqual(checkLesson(lesson, { brief: QUICK.research }), []);
   const predict = { ...choice, kind: 'predict', again: AGAIN.choice };
   assert.deepEqual(checkLesson(withAgain(predict, [number]), { brief: QUICK.research }), []);
@@ -200,12 +202,12 @@ for (const [name, breakIt, re] of AGAIN_CASES) {
   });
 }
 
-test('"again" is only for choice and predict questions and number and text problems', () => {
+test('an order question takes no "again", and a choice problem’s has no "because", as the problem has none', () => {
   const order = { kind: 'order', q: 'Put the partition in order.', items: ['Pick the pivot', 'Move the smaller items left', 'Put the pivot after them'], again: { q: 'x', items: ['a', 'b', 'c'] } };
-  const picked = { ...choice, solution: ['The last item.'], again: AGAIN.choice };
+  const picked = { ...choice, solution: ['The last item.'], again: { ...AGAIN.choice, solution: ['A random item.'] } };
   const problems = checkLesson(withAgain(order, [picked]), { brief: QUICK.research });
   has(problems, /^blocks\[0\]\.questions\[0\]: has fields it does not take: again/);
-  has(problems, /^blocks\[1\]\.problems\[0\]: has fields it does not take: again/);
+  has(problems, /^blocks\[1\]\.problems\[0\]\.again: has fields it does not take: because/);
 });
 
 test('an "again" that copies a source exercise is refused like the question it stands in for', () => {

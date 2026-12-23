@@ -221,7 +221,7 @@ Make a lesson someone can learn from now:
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
 - Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
 - Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
-- Add "again" to choice and predict questions and number and text problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
+- Add "again" to choice and predict questions and to number, text and choice problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
 

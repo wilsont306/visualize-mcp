@@ -68,19 +68,21 @@ const shape = z.discriminatedUnion('kind', [
 ]);
 
 const options = some(line, 2, LIMITS.options);
-const answer = whole(0, LIMITS.options - 1);
+const answer = whole(0, LIMITS.options - 1).describe('Index of the right option');
 const why = some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('One per option: why it is wrong, or null for the right one');
 const qhint = line.optional().describe("A nudge after a miss that doesn't give the answer away");
 const because = line.optional().describe('Why the right option is right, in a sentence; shown with the answer');
 // A new case of a question or problem, for the review to ask in its place. fields are its own, and without names what
-// they leave out: kind, and a predict's reveal.
+// they leave out: kind, and a predict's reveal. What each field is for is said on the question or problem itself, so
+// here they are bare.
+const bare = (field) => field.meta({ ...field.meta(), description: undefined });
 const again = (fields, without = 'kind') =>
   z
-    .strictObject(fields)
+    .strictObject(Object.fromEntries(Object.entries(fields).map(([k, field]) => [k, bare(field)])))
     .optional()
     .describe(`The same idea on a new case, in the same fields without ${without}. The review asks it in place of this one`);
 
-const choiceFields = { q: line, options, answer: answer.describe('Index of the right option'), why, because, hint: qhint };
+const choiceFields = { q: line, options, answer, why, because, hint: qhint };
 const predictFields = { ...choiceFields, q: line.describe('A change or situation; the student predicts what happens') };
 const question = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('choice'), ...choiceFields, again: again(choiceFields) }),
@@ -90,12 +92,14 @@ const question = z.discriminatedUnion('kind', [
 ]);
 
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
-const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), hint: line.optional(), solution };
-const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Answers to accept, case and spacing ignored'), hint: line.optional(), solution };
+const wrong = (answer) => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe('Likely wrong answers. why: what went wrong on the way there, without the right answer');
+const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number()), hint: line.optional(), solution };
+const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Answers to accept, case and spacing ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
+const pickFields = { q: line, options, answer, why, hint: line.optional(), solution };
 const problem = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('number'), ...numberFields, again: again(numberFields) }),
   z.strictObject({ kind: z.literal('text'), ...textFields, again: again(textFields) }),
-  z.strictObject({ kind: z.literal('choice'), q: line, options, answer, why, hint: line.optional(), solution }),
+  z.strictObject({ kind: z.literal('choice'), ...pickFields, again: again(pickFields) }),
 ]);
 if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
 export const problemsSchema = some(problem, 1, LIMITS.problems).describe("New problems, not the sources' own exercises");
@@ -243,5 +247,6 @@ export const lessonSchema = z.strictObject({
   pace: z.enum(PACES).optional().describe('steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page'),
   goal: text(LIMITS.goal).describe('One sentence, in words a newcomer knows: what the student will be able to do. The page opens on it'),
   image: image.describe('A photo of the goal: what the result looks like when it is done right. The page shows it first'),
+  keyPoints: some(text(LIMITS.keyPoint), 2, LIMITS.keyPoints).optional().describe('What to remember, shown in the recap: the rule, where it stops, any limit that keeps them safe'),
   blocks: some(block, 1, LIMITS.blocks).describe('4 to 8 blocks, about ten minutes in all, shown in order'),
 });
