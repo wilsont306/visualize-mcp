@@ -351,6 +351,15 @@ check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {
 
 // ---------- Demos ----------
 
+// The blue is as wide below the show's windows as beside and above them, when there is no pause button to stand in it.
+async function evenRoom(page) {
+  const sides = await page.evaluate(() => {
+    const frame = document.querySelector('.frame').getBoundingClientRect(), stage = document.querySelector('.stage').getBoundingClientRect();
+    return [stage.top - frame.top, frame.right - stage.right, frame.bottom - stage.bottom, stage.left - frame.left];
+  });
+  assert.equal(new Set(sides.map(Math.round)).size, 1, `the room around the show, from the top round: ${sides}`);
+}
+
 // With no demo ever in view, each stays where it starts.
 const NEVER_IN_VIEW = () => { window.IntersectionObserver = class { observe() {} }; };
 
@@ -452,6 +461,7 @@ check('with less motion asked for, nothing moves', { reducedMotion: 'reduce' }, 
   await drawn(page);
   assert.equal(await moving(), 0);
   assert.equal(await page.locator('[data-pause]:visible').count(), 0, 'nothing to pause');
+  await evenRoom(page);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   assert.equal(await page.locator('[data-part=correct]').first().evaluate((el) => getComputedStyle(el).opacity), '1');
   await page.locator('.questions summary').first().click();
@@ -476,6 +486,7 @@ for (const width of [360, 1280]) {
     assert.equal(await page.locator('button:visible, select:visible').count(), 0, 'no buttons that do nothing');
     assert.deepEqual(await page.evaluate(misfits), []);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await evenRoom(page);
 
     // The demos stand at their ends: what comes and goes on the way there is not to be seen.
     const seen = (demo) => page.locator(`[data-demo=${demo}] [data-stage]`).evaluate((stage) => {

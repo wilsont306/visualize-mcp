@@ -138,12 +138,13 @@ h1 .line { display: block; }
 
 /* ---------- The show ---------- */
 
-/* Nothing in the show leaves the frame: the lesson waits its turn to the right of its place, and must not make the page
-   wider. (Safari before 16 knows only hidden.) */
-.frame { padding: 36px 36px 0; border-radius: 24px; background: var(--squares), var(--wash); overflow: hidden; overflow: clip; }
+/* The same room on every side; the pause button's row reaches into the one below. Nothing in the show leaves the frame:
+   the lesson waits its turn to the right of its place, and must not make the page wider. (Safari before 16 knows only
+   hidden.) */
+.frame { --room: 36px; padding: var(--room); border-radius: 24px; background: var(--squares), var(--wash); overflow: hidden; overflow: clip; }
 .stage { position: relative; display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 14px; min-height: 556px; }
 .window { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; background: #fff; box-shadow: var(--lift); overflow: hidden; }
-.deck { display: flex; align-items: center; justify-content: center; gap: 12px; height: 76px; }
+.deck { display: flex; align-items: center; justify-content: center; gap: 12px; height: 76px; margin-bottom: calc(-1 * var(--room)); }
 .bar { width: 132px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .75); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 3px; background: var(--ink); transform-origin: 0 50%; }
 
@@ -523,7 +524,7 @@ summary::-webkit-details-marker { display: none; }
   .pill-tool { margin-right: 12px; }
   .pill select { padding-left: 16px; field-sizing: content; }
 
-  .frame { padding: 12px 12px 0; border-radius: 20px; }
+  .frame { --room: 12px; border-radius: 20px; }
   .deck { height: 64px; }
   .stage { min-height: 0; }
   .chat-log { padding-bottom: 28px; }
