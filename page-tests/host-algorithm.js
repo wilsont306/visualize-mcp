@@ -216,7 +216,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.equal(await label(frame), 'Review the 1 I missed');
     await press(frame);
     assert.equal(await at(frame), 'step-run-0-review');
-    assert.match(await card(frame).locator('.was').textContent(), /^You answered .* before\. Try the same idea on a new case:$/);
+    assert.equal(await card(frame).locator('.was').textContent(), `You said “${wrong.join(', ')}”. Try it on a new case.`);
     const again = (await card(frame).locator('.q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
     assert.notDeepEqual(again, problem, 'a new list');
     await card(frame).getByLabel('Your answer').fill(trace('quick', again).rounds[0].join(', '));

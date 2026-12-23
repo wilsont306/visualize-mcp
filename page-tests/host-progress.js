@@ -297,7 +297,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
 
     // The quiz question's new case, with its own options.
     assert.equal(await at(frame), 'step-check-0-review');
-    assert.match(await now(frame).locator('.was').textContent(), /^You answered .* before\. Try the same idea on a new case:$/);
+    assert.equal(await now(frame).locator('.was').textContent(), `You said “${q.options[wrong]}”. Try it on a new case.`);
     assert.match(await now(frame).locator('.q').textContent(), /\[9, 7, 5, 3, 1\]/);
     await now(frame).locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await now(frame).getByRole('button', { name: 'Think so' }).click();

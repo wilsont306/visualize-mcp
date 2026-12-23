@@ -1795,12 +1795,14 @@ export function start({ font }) {
     return null;
   }
 
-  // What a review card says first: what happened last time, and what to do now.
+  // What a review card says first, on one line: what happened last time, and what to do now. What the student said is in
+  // quotes, as text (inQuotes).
+  const inQuotes = (text) => (text ? `“${plain(text)}”` : 'nothing');
   function wasLine(o, variant) {
-    const now = variant ? 'Try the same idea on a new case:' : null;
-    if (o?.right && o.sure === 'guess') return [`You guessed this one right before. ${now ?? 'Now show you know it:'}`];
-    if (o?.said) return ['You answered ', el('code', {}, o.said), ` before. ${now ?? 'Try it again:'}`];
-    return [`You skipped this. ${now ?? 'Try it now:'}`];
+    const now = variant ? 'Try it on a new case.' : null;
+    if (o?.right && o.sure === 'guess') return `You guessed this one right. ${now ?? 'Now show you know it.'}`;
+    if (o?.said) return `You said ${inQuotes(o.said)}. ${now ?? 'Try it again.'}`;
+    return `You skipped this. ${now ?? 'Try it now.'}`;
   }
 
   // One that comes back, in its own cell: a question or problem as a new case where the lesson gives one, else as itself;
@@ -1824,14 +1826,14 @@ export function start({ font }) {
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
         if (b.task === 'predict' && o && !o.right) return whyItPrinted(c, step, item);
-        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again:' : 'You skipped this. Try it now:'));
+        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again.' : 'You skipped this. Try it now.'));
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
       const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q, { practice: kind === 'practice' });
       const asked = variant ?? q;
-      c.body.append(el('p', { className: 'was' }, ...wasLine(o, Boolean(variant))));
-      const v = kind === 'algorithm' ? practiceView(asked) : viewFor(b, asked, i, { again: true });
+      c.body.append(el('p', { className: 'was' }, wasLine(o, Boolean(variant))));
+      const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(b, asked, i, { again: true });
       over(v.kind);
       c.body.append(v.node);
       const noun = kind === 'quiz' ? 'question' : 'problem';
@@ -1876,7 +1878,7 @@ export function start({ font }) {
     const box = el('textarea', { className: 'reason', id, rows: 2, placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
     c.body.append(
-      el('p', { className: 'was' }, 'You predicted ', el('code', {}, o.said || '(nothing)'), '. Python printed ', el('code', {}, o.truth || '(nothing)'), '.'),
+      el('p', { className: 'was' }, `You predicted ${inQuotes(o.said)}. Python printed ${inQuotes(o.truth)}.`),
       el('p', { className: 'q' }, 'Why did it print that?'),
       el('pre', { className: 'code-show' }, b.code),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),

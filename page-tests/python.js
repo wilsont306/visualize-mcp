@@ -330,7 +330,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
   // Python's output was shown, so the same guess again would test memory: the review asks why instead.
-  assert.match(await now().locator('.was').textContent(), /You predicted\s*\[70, 85, 90\] \[70, 85, 90\]\. Python printed\s*\[70, 85\] \[70, 85, 90\]\./);
+  assert.equal(await now().locator('.was').textContent(), 'You predicted “[70, 85, 90] [70, 85, 90]”. Python printed “[70, 85] [70, 85, 90]”.');
   assert.equal(await now().locator('.q').textContent(), 'Why did it print that?');
   assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'a reason first');
   await now().locator('textarea.reason').fill('backup was copied before the append, so it keeps two items');
