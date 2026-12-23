@@ -126,8 +126,9 @@ const image = z
 
 const lineNumber = whole(1, LIMITS.codeLines);
 
+// Each kind of block, with a line on what it is for: a chat may cut teach's description short, and shows this whole.
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('note'), ...base, text: text(LIMITS.note).describe('One idea, in a few short, direct sentences'), image, sources }),
+  z.strictObject({ type: z.literal('note'), ...base, text: text(LIMITS.note).describe('One idea, in a few short, direct sentences'), image, sources }).describe('A short text: one idea in a few sentences, with a photo if one helps'),
   z.strictObject({
     type: z.literal('diagram'),
     ...base,
@@ -136,7 +137,7 @@ const block = z.discriminatedUnion('type', [
     labels: some(z.strictObject({ on: name.describe('A shape id'), text: text(LIMITS.short), side: z.enum(SIDES).optional() }), 0, LIMITS.shapes).optional(),
     text: line.optional().describe('One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it'),
     sources: sources.optional(),
-  }),
+  }).describe('A labelled drawing of named shapes, which steps, stages, cards and questions can point at'),
   z.strictObject({
     type: z.literal('steps'),
     ...base,
@@ -164,30 +165,30 @@ const block = z.discriminatedUnion('type', [
       .optional()
       .describe('Skills: after the last step, "Try it" asks the student to do the whole move count times and say how many worked, against the target. Below it, they pick the step that went wrong and go over it'),
     sources,
-  }),
+  }).describe('A how-to, one action at a time, each with its photo, diagram shapes or moment of a rig'),
   z.strictObject({
     type: z.literal('cycle'),
     ...base,
     loop: z.boolean().describe('true when the last stage leads back to the first, as in a life cycle'),
     stages: some(z.strictObject({ name: text(LIMITS.short), text: line, diagram: diagramRef, highlight }), 2, LIMITS.stages),
     sources,
-  }),
+  }).describe('Stages in order, each a name and what happens in it; it can lead back to the start'),
   z.strictObject({
     type: z.literal('compare'),
     ...base,
     columns: some(text(LIMITS.title), 2, LIMITS.columns).describe("The things compared, or a table's column names"),
     rows: some(z.strictObject({ aspect: text(LIMITS.title).describe("The row's name, on its left"), cells: some(line, 2, LIMITS.columns).describe('One per column') }), 1, LIMITS.rows),
     sources,
-  }),
-  z.strictObject({ type: z.literal('flashcards'), ...base, cards: some(z.strictObject({ front: line, back: line, diagram: diagramRef, highlight }), 1, LIMITS.cards), sources }),
-  z.strictObject({ type: z.literal('quiz'), ...base, questions: some(question, 1, LIMITS.questions), sources }),
-  z.strictObject({ type: z.literal('practice'), ...base, problems: problemsSchema, sources }),
+  }).describe('Things side by side, or a small table: the rows of some data, or what a query gives'),
+  z.strictObject({ type: z.literal('flashcards'), ...base, cards: some(z.strictObject({ front: line, back: line, diagram: diagramRef, highlight }), 1, LIMITS.cards), sources }).describe('Cards to turn over, for what has to be known by heart: terms, signs, numbers'),
+  z.strictObject({ type: z.literal('quiz'), ...base, questions: some(question, 1, LIMITS.questions), sources }).describe('Questions the page marks: choose, predict what happens, put in order, or label a diagram'),
+  z.strictObject({ type: z.literal('practice'), ...base, problems: problemsSchema, sources }).describe('Problems to work out, each answered by a number, a short text or a choice, with a worked solution'),
   z.strictObject({
     type: z.literal('algorithm'),
     ...base,
     algorithm: z.enum(Object.keys(ALGORITHMS)).describe('Under More controls, In order and Reversed run the same numbers sorted and largest first, with the comparisons of each side by side: point the student there for best and worst cases'),
     input: some(whole(1, 99), ...LIMITS.array).optional().describe('Whole numbers to start with; a random array if left out'),
-  }),
+  }).describe('A sorting algorithm the page really runs, not you: animated step by step, with practice on fresh numbers'),
   z.strictObject({
     type: z.literal('rig'),
     ...base,
@@ -197,14 +198,14 @@ const block = z.discriminatedUnion('type', [
       2,
       LIMITS.keyframes,
     ).describe('The move, keyframe by keyframe; the page eases between them and plays it at any speed'),
-  }),
+  }).describe('A 3D model of stiff parts on hinges that plays a move, to slow down and turn round'),
   z.strictObject({
     type: z.literal('footage'),
     ...base,
     track: z.enum(TRACKS).describe('What to track: hands (finger and wrist angles) or body (elbows, shoulders, hips, knees)'),
     references: some(name, 1, LIMITS.references).describe("Ids of the research brief's references: the pro moments to study"),
     checkpoints: some(z.strictObject({ name: text(LIMITS.short), what: line }), 1, LIMITS.checkpoints).optional().describe('What to look for when comparing'),
-  }),
+  }).describe("The student's own video of a move beside a pro's, with timing and joint angles compared"),
   z.strictObject({
     type: z.literal('code'),
     ...base,
@@ -232,7 +233,7 @@ const block = z.discriminatedUnion('type', [
       .optional()
       .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess'),
     sources,
-  }),
+  }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
 ]);
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
 

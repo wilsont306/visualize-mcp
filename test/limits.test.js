@@ -1,11 +1,11 @@
 // The lengths and counts the tools' schemas state, so a lesson is not sent back for a limit nobody told the model:
 // every text and list states its own, and each is the one the check uses. Then what a reply says of a list that is too
-// long, and the room teach takes in a chat.
+// long, what the model is told each kind of block is for, and the room teach takes in a chat.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS } from '../src/lesson/check.js';
+import { checkLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
@@ -319,7 +319,29 @@ test('the page still leaves out a block with a list it takes to be too long, and
   assert.equal(problems[0], 'blocks[1].cards: must have 1 to 30 entries, not 31');
 });
 
-// ---- The room it takes ----------------------------------------------------------------------------------------------
+// ---- What the model is told of the blocks, and the room it takes ----------------------------------------------------
+
+test('each kind of block says what it is for, in the schema and in teach’s description', () => {
+  const lines = kinds().map((b) => [b.properties.type.const, b.description]);
+  assert.deepEqual(lines.map(([type]) => type).sort(), [...BLOCK_TYPES].sort());
+  for (const [type, said] of lines) {
+    assert.ok(said?.length > 20 && said.length <= 120, `${type}: ${said} (${said?.length})`);
+    assert.match(teach.description, new RegExp(`^- ${type}( \\(Python\\))?: .{20,}$`, 'm'), `${type} has a line of its own`);
+  }
+  assert.equal(new Set(lines.map(([, said]) => said)).size, BLOCK_TYPES.length);
+});
+
+test('teach’s description says what the page can do: SQL, small tables, the rig’s colours and names, and where lines break', () => {
+  const about = (type) => teach.description.split('\n').find((l) => l.startsWith(`- ${type}`));
+  assert.match(about('code'), /standard library works: `import sqlite3` runs real SQL .*numpy, pandas, .* don't/);
+  assert.match(kinds().find((b) => b.properties.type.const === 'code').description, /SQL/, 'also where a chat cuts the description short');
+  assert.match(about('compare'), /table/);
+  for (const tone of TONES) assert.match(about('rig'), new RegExp(`\\b${tone}\\b`), `what ${tone} looks like`);
+  assert.match(about('rig'), /stiff parts/);
+  assert.match(about('rig'), /ids? .*words a student can read/);
+  assert.match(about('note'), /blank line starts a new paragraph/);
+  assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
+});
 
 test('teach takes less room in each chat: its entry is short, and no long description is said many times over', () => {
   const size = JSON.stringify(teach).length;
