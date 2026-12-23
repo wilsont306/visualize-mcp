@@ -303,10 +303,44 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
 });
 
 test('a long paste is compared at once', () => {
-  const pastes = ['the moon pulls the sea, and 12 h 25 min later it is 6:35 pm. ', 'a', ' ', '.', "a'", '1 ', 'x.', 'a-'].map((s) => `x${s.repeat(100000 / s.length)}`);
+  const parts = ['the moon pulls the sea, and 12 h 25 min later it is 6:35 pm. ', 'a', ' ', '.', "a'", '1 ', 'x.', 'a-'];
+  const pastes = ['', 'x', '"', "'"].flatMap((start) => parts.map((s) => start + s.repeat(100000 / s.length)));
   const began = performance.now();
   for (const paste of pastes) assert.ok(!sameText(paste, 'left join'));
   assert.ok(performance.now() - began < 2000, `${Math.round(performance.now() - began)} ms`);
+});
+
+// The box takes 200 characters, and an accepted answer has 80 at most, which the server compares too. A rule that can read
+// a character in two ways takes twice as long for each one more: 51 of the first text here once took over a second. So the
+// lengths go up in small steps, and such a rule fails here instead of hanging.
+test('no text is slow to compare, typed or accepted', () => {
+  const texts = [
+    ['"', "'a", '"b'],
+    ['"[', "'a', ", ']" yes'],
+    ['"', "don't ", '" said'],
+    ["'", "'a", "' b"],
+    ["'", '"a', "' b"],
+    ['`', "'a", '` b'],
+    ["['", "a', '", "'] x"],
+    ['', '.', 'x'],
+    ['x', ' .', ' x'],
+    ['', '! ', 'x'],
+    ['(', 'a = ', ') x'],
+    ['<a ', 'b="c" ', '> x'],
+    ['1', ', 1:', 'x'],
+    ['', 'a-b/', '- x'],
+  ];
+  // The processor's own time, so that a busy machine does not count.
+  const spent = () => process.cpuUsage().user / 1000;
+  for (const [start, part, end] of texts) {
+    for (let length = 20; length <= 200; length += 10) {
+      const text = start + part.repeat(length).slice(0, length - start.length - end.length) + end;
+      const began = spent();
+      assert.ok(!sameText(text, 'left join'));
+      if (length <= 80) assert.ok(!sameText('left join', text) && !sameText(`${text}-`, text));
+      assert.ok(spent() - began < 100, `${Math.round(spent() - began)} ms for ${text}`);
+    }
+  }
 });
 
 // Every choice of three lessons that are not in this repository, and how its options are set.

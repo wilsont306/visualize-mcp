@@ -36,7 +36,9 @@ const signs = (s) => s.trim().replace(/^(['"`])((?:(?!\1).)*)\1$/, '$2');
 const plain = (s) => straighten(s, '').replace(/[‐‑–−]/g, '-').toLowerCase().replace(/\s+/g, ' ');
 // The text without the quotes or backticks it stands in. Quotes that close before its end are its own, as in
 // ' '.join(words), and so are a space just inside them and the backticks of a JavaScript template, `Hi ${name}`.
-const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(['"])(?! )((?:(?!\1).|'(?=\p{L}))+)(?<! )\1?$/u, '$2');
+// Each quote has a half of the pattern to itself, so that a character fits in one way only. (In one for both, an apostrophe
+// fitted in two, and a text with n of them took 2^n tries.)
+const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(?:"(?! )([^"]+)(?<! )"?|'(?! )((?:[^']|'(?=\p{L}))+)(?<! )'?)$/u, '$1$2');
 // Nor a sentence's marks round it. Its own stay: ".5" is not "5", "!x" is not "x", "./a" is not "/a", "cd .." is not
 // "cd", and where there is no word, "n!" is not "n".
 const START = /^(?:[\s;:?]|[.,](?!\d|\.?\/))+/;
