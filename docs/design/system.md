@@ -405,6 +405,9 @@ Five kinds. One state set for all of them.
 
 - A figure is the picture, then its caption (`--ds-body`, what to notice), then its key (`--ds-cap` `--ds-text-2`, 12px
   swatches with radius 4).
+- A diagram's names stand in its margins, each with a thin line into its shape; in a column too narrow for that, above and
+  below their shapes. Where such a line would run through another shape, the names that fit go into their own shapes, with
+  no line.
 - The run: bars 160 tall (220 at 1050px+), 1px `--ds-text-2` edges, radius 4 at the top; values `--ds-cap`/600; the index row
   `--ds-cap` `--ds-text-2`; pointers in `--ds-code`/600 `--ds-help`. The narration is the figure's caption, 56px under the bars.
   Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`) and a compact "Back".
