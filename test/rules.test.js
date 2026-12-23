@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { checkBrief, copiedFrom, overlap } from '../src/research/brief.js';
+import { checkBrief, copyFinder } from '../src/research/brief.js';
 import { checkLesson, lessonNotes } from '../src/lesson/check.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
@@ -62,12 +62,14 @@ test('pro footage references are only for skills', () => {
 const EXAMPLES = [{ text: 'Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.', source: 2 }];
 
 test('a problem that copies a source exercise is caught; a new one is not', () => {
-  assert.equal(copiedFrom('Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.', EXAMPLES), EXAMPLES[0]);
-  assert.equal(copiedFrom('Use quicksort with the last element as the pivot on [5, 3, 8, 1]: count the swaps.', EXAMPLES), EXAMPLES[0], 'same numbers, reworded');
-  assert.equal(copiedFrom('A librarian partitions 7 returned books by height around the last one. How many books end up left of it if the heights are 12, 30, 9, 25, 14, 18, 20?', EXAMPLES), null);
+  const copied = copyFinder(EXAMPLES);
+  assert.equal(copied('Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.'), EXAMPLES[0]);
+  assert.equal(copied('Use quicksort with the last element as the pivot on [5, 3, 8, 1]: count the swaps.'), EXAMPLES[0], 'same numbers, reworded');
+  assert.equal(copied('Sort the array [9, 4, 7, 2] with quicksort using the last element as the pivot and count the swaps.'), EXAMPLES[0], 'other numbers, in the same words');
+  assert.equal(copied('A librarian partitions 7 returned books by height around the last one. How many books end up left of it if the heights are 12, 30, 9, 25, 14, 18, 20?'), null);
   const SHELF = [{ text: 'Sort a shelf of books by height with quicksort and say which book is the pivot.', source: 2 }];
-  assert.equal(copiedFrom('Sort a shelf of books by colour, then explain how you picked where to begin.', SHELF), null, 'a third of the words, and no numbers in either');
-  assert.ok(overlap('a b c d', 'x y z') === 0);
+  assert.equal(copyFinder(SHELF)('Sort a shelf of books by colour, then explain how you picked where to begin.'), null, 'a third of the words, and no numbers in either');
+  assert.equal(copied('A train has seats 5, 3, 8 and 1 free. Who sits where?'), null, 'the same numbers, in words of its own');
 });
 
 test('a lesson whose practice copies the brief\'s examples is refused', () => {
