@@ -4,7 +4,8 @@
 // corners and lines are the system's and no others, every colour is one of Claude's variables, the parts of the card
 // stand where the system puts them, and text and controls stand out on every ground Claude may put behind the page. The
 // three styles change what a style may and nothing else, the Text and Font settings reach every size, the buttons share
-// one set of states, the marks tell results apart without their colour, and the stylesheet brings no value of its own.
+// one set of states, the marks tell results apart without their colour, the reader's own colours lose nothing, and the
+// stylesheet brings no value of its own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -888,6 +889,70 @@ test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, i
       assert.deepEqual(await card.locator('.report').evaluate(stack), { parts: ['p', 'p', 'div', 'ul', 'div'], gaps: [12, 12, 12, 12] }, `the match, what it means, the table, the moments and Ask, ${width}px`);
       assert.deepEqual((await measured(host, { theme, width })).off, []);
     });
+  }
+});
+
+// ---- The reader's own colours --------------------------------------------------------------------------------------------
+// In the page: what is lost where the reader's own colours (a Windows contrast theme) take the page's. Their highlight
+// fills the main button and what is chosen, and no other; a button that is off is in their grey, edge and words, and any
+// other has an edge; and of the rows of a list the one in play has the rule. seen: which of these were there to see.
+function lost() {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.forcedColorAdjust = 'none';
+  const theirs = (name) => {
+    probe.style.color = name;
+    return getComputedStyle(probe).color;
+  };
+  const [ground, grey, highlight, onHighlight] = ['Canvas', 'GrayText', 'Highlight', 'HighlightText'].map(theirs);
+  probe.remove();
+  const off = [];
+  const seen = new Set();
+  const check = (what, right, e) => {
+    seen.add(what);
+    if (!right) off.push(`${what}: ${e.className || e.localName} “${e.textContent.trim().slice(0, 40)}”`);
+  };
+  const all = (parts) => [...document.querySelectorAll(parts)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [e, getComputedStyle(e)]);
+  for (const [e, style] of all('.btn')) {
+    const edge = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : ground;
+    if (e.matches(':disabled, [aria-disabled="true"]')) check('a button that is off', edge === grey && style.color === grey, e);
+    else if (e.matches('.btn-go')) check('the main button', style.backgroundColor === highlight && style.color === onHighlight, e);
+    else check('any other button', ![ground, grey].includes(edge) && style.backgroundColor !== highlight && style.color !== grey, e);
+  }
+  for (const [e, style] of all('.seg:is([aria-selected="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .chip[aria-current="step"], .ln.on')) check('what is chosen', style.backgroundColor === highlight && style.color === onHighlight, e);
+  for (const [e, style] of all('.pseudo li, .step-list .btn-row, .map-row')) check('the rule of the row in play', (style.borderLeftColor !== ground) === e.matches('.on, [aria-current="step"]'), e);
+  return { off, seen: [...seen] };
+}
+test('in the reader’s own colours the main button and what is chosen are filled, a button that is off is grey, one row of a list has the rule, and a drawing reads, on every kind of step', { timeout: 300000 }, async () => {
+  const GROUND = { dark: '#000000', light: '#FFFFFF' };
+  // The harder way round: Claude in one mode, the reader's colours in the other.
+  for (const [theme, reader, width] of [['light', 'dark', 717], ['dark', 'light', 390]]) {
+    const off = new Map();
+    const seen = new Set();
+    await everyStep({ theme, width }, async (scene, { tab, frame }) => {
+      await tab.emulateMedia({ forcedColors: 'active', colorScheme: reader });
+      const look = async (when) => {
+        const now = await frame.evaluate(lost);
+        now.seen.forEach((what) => seen.add(what));
+        for (const line of now.off) if (!off.has(line)) off.set(line, `${scene}${when}: ${line}`);
+      };
+      await tab.mouse.move(0, 0);
+      await look('');
+      for (const line of (await lowContrast(frame, '#nb', [GROUND[reader]])).low) if (!off.has(line)) off.set(line, `${scene}: ${line}`);
+      if (scene !== 'a note, with the Next line') return;
+      // Under the pointer, and pressed; and the ring, where the keyboard is on it.
+      const main = primary(frame);
+      await main.hover();
+      await look(', under the pointer');
+      await tab.mouse.down();
+      await look(', pressed');
+      await tab.mouse.move(0, 0);
+      await tab.mouse.up();
+      await main.press('F8');
+      const ring = await main.evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth, getComputedStyle(e).outlineColor === getComputedStyle(e).backgroundColor]);
+      assert.deepEqual(ring, ['solid', '3px', true], 'the ring is in their highlight too');
+    });
+    assert.deepEqual([...off.values()], [], `Claude ${theme}, the reader's ground ${reader}, ${width}px`);
+    assert.deepEqual([...seen].sort(), ['a button that is off', 'any other button', 'the main button', 'the rule of the row in play', 'what is chosen']);
   }
 });
 

@@ -154,6 +154,11 @@ documented values, which are also the fallbacks when a host sends none.
   them out, takes the documented values of the mode picked, and paints `--ds-surface` behind itself. It is the one time the
   page paints a ground in Claude's look.
 - Diagrams and the run keep the idea colours from `palette.js` (graphics only, never text, never a result).
+- **The reader's own colours** (a Windows contrast theme) take the place of all of these: fills go, and every edge shows,
+  a clear one too. What a fill said is then said in theirs. The main button, a chosen segment, answer ring or line number
+  and the current step are `Highlight` with `HighlightText` words, and their focus ring is `Highlight`. A button that is
+  off has its words and its edge in `GrayText`. A row that is not in play has its rule in `Canvas`, so one row has the
+  rule. A diagram keeps its own colours, on `--ds-surface`.
 - **The default full-screen style is the same set** ("Claude"): the page stays see-through in the side panel and full
   screen, and Claude's own panel colour shows behind. The student may pick another style (section 6).
 

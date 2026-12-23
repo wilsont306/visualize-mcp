@@ -918,10 +918,17 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .nb:not(.whole) .step[data-state="now"] .cell { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes turn { to { transform: rotate(360deg); } }
-/* Where the reader's own colours take a part's fill away, what the fill said is said with theirs. */
+/* Where the reader's own colours (a Windows contrast theme) take a part's fill away, what the fill said is said with
+ * theirs: the main button and what is chosen in their highlight, a button that is off in their grey. Theirs show a clear
+ * edge too, so a row that is not the one in play has its rule in the colour of the ground. A drawing keeps its own
+ * colours, on the ground they are made for. */
 @media (forced-colors: active) {
-  .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"], .ln.on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .doodle, .ptr::before, .seg-step { forced-color-adjust: none; }
+  .btn-go { border: var(--ds-line) solid Highlight; }
+  .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
+  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"], .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
+  :is(.map-row, .step-list .btn-row):not([aria-current="step"]), .pseudo li:not(.on) { border-left-color: Canvas; }
+  .doodle, .seg-track { forced-color-adjust: none; background: var(--ds-surface); }
+  .ptr::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
 }
 }
