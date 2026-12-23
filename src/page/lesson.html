@@ -988,9 +988,12 @@ progress { width: 100%; }
 @keyframes turn { to { transform: rotate(360deg); } }
 /* Where the reader's own colours take a part's fill away, what the fill said is said with theirs. */
 @media (forced-colors: active) {
-  .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"], .ln.on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .doodle, .ptr::before, .seg-step { forced-color-adjust: none; }
+  .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .doodle, .bars .bar, .sw, .ptr::before, .seg-step { forced-color-adjust: none; }
+  .btn-go { border: var(--ds-line) solid ButtonText; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
+  /* A clear edge shows there as any other does: only the line or the step in play keeps its rule. */
+  :is(.step-list, .stages) .btn-row:not([aria-current="step"], [aria-pressed="true"]), .ln:not(.on), .pseudo li:not(.on) { border-left-color: Canvas; }
 }
 }
 
