@@ -2645,14 +2645,19 @@ export function start({ font }) {
   // that opened it, by Esc, by Ask, or by going to a step.
   const PANELS = { contents: $('step-map'), settings: $('settings') };
   const openers = () => ({ contents: toggles.find(isShown), settings: $('settings-btn') });
-  let behind = null; // the page as the card gave its place: how far down it was (y), and how tall the cards were
+  // The page as the card gave its place: how far down its view it was (y), how far down that the card they are on was
+  // (top), and how tall the cards were. y is null once the page is to go to the card, wherever it was, and in a chat that
+  // has the frame as tall as the page: it scrolls the frame, out of the page's sight.
+  let behind = null;
+  const cardTop = () => steps[at].row.getBoundingClientRect().top;
   let openedBy = null; // the end of the rail that Contents was opened from, for the keyboard to go back to
   function openPanel(name, { step, from = null } = {}) {
     closeAsk();
     openedBy = from;
     if (name === 'settings') askFirst(false);
     if (!panel) {
-      behind = { y: scrollY, height: $('cards').offsetHeight };
+      const inside = !inlineInChat() || document.documentElement.scrollHeight > innerHeight + 1;
+      behind = { y: inside ? scrollY : null, top: cardTop(), height: $('cards').offsetHeight };
       for (const s of steps) s.c.leave?.();
     }
     panel = name;
@@ -2670,17 +2675,17 @@ export function start({ font }) {
       else showPart(row);
     });
   }
-  // back: the page goes back to where it was; else what closes it takes the page somewhere itself. In the whole lesson in
-  // the chat the card they are on comes up instead: the chat may have scrolled as the page got shorter.
+  // back: the page goes back to where it was, by the card, which may be laid out for another width or view by now; else what
+  // closes it takes the page somewhere itself. Where that is not known (y), the whole lesson has the card they are on up.
   function closePanel({ back = true } = {}) {
     if (!panel) return;
-    const { y } = behind;
+    const { y, top } = behind;
     panel = behind = null;
     placePanels();
     fit(); // the card may have changed behind it
     if (!back) return;
-    if (!paced && (y === null || inlineInChat())) bringUp();
-    else inView(() => scrollTo(0, y ?? 0));
+    if (!paced && y === null) bringUp();
+    else inView(() => scrollTo(0, y ? scrollY + cardTop() - top : 0));
     read = null; // the page moved, and not the student (follow)
   }
   function placePanels() {
@@ -3120,6 +3125,7 @@ export function start({ font }) {
       if (had && step) focusStep(step);
     }
     roomFor = step ?? null;
+    refit.takeRecords(); // the line is in the steps too, and what is done here is no reason to fit them again
   }
   // Where a step's actions end down the page: the foot of the buttons in the row with its main button (not the room
   // under them), or of the step itself where that row shows nothing.
@@ -3609,11 +3615,20 @@ export function start({ font }) {
   });
   // The keys in the list (items: its questions). While it is open, a letter picks no answer (the page's letters for the
   // options wait for the list to close), and the arrows, Home and End move through the questions, round from the last to
-  // the first.
+  // the first. Tab goes from Ask to its list and back, though the steps are between them on the page.
+  $('ask-btn').addEventListener('keydown', (e) => {
+    if (!asking || e.key !== 'Tab' || e.shiftKey) return;
+    e.preventDefault();
+    asking.list.querySelector('button').focus();
+  });
   function askKeys(e, items) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (/^\p{L}$/u.test(e.key)) return e.preventDefault();
     const k = items.indexOf(document.activeElement);
+    if (e.key === 'Tab' && e.shiftKey && k === 0) {
+      e.preventDefault();
+      return asking.button.focus();
+    }
     const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: items.length - 1 }[e.key];
     if (k < 0 || to === undefined) return;
     e.preventDefault();
