@@ -15,8 +15,15 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 // name every field to fix at once.
 export const text = (max) => z.string().meta({ maxLength: max });
 const whole = (min, max) => z.number().int().meta({ minimum: min, maximum: max }); // no max: none stated, in place of zod's own
-export const some = (item, min, max) => z.array(item).meta({ minItems: min, ...(max === undefined ? {} : { maxItems: max }) });
-export const sources = some(whole(1), 1).describe("Ids of the research's sources this comes from");
+// A list of more than most entries (twice max) is refused here all the same, by its count, before zod looks at an entry.
+// The checks read no further than that, and a line on each of a million wrong entries takes the server many seconds.
+export const some = (item, min, max, most = 2 * max) =>
+  z
+    .array(item)
+    .max(most, { error: ({ input }) => `must have ${min} to ${max ?? most} entries, not ${input.length}` })
+    .meta({ minItems: min, maxItems: max });
+// The sources a fact or a block comes from. Research has 20 at most, and to name one twice does no harm: no max is stated.
+export const sources = some(whole(1), 1, undefined, 2 * BRIEF_LIMITS.sources[1]).describe("Ids of the research's sources this comes from");
 
 // ---- The research brief -----------------------------------------------------------------------------------------
 
@@ -127,6 +134,8 @@ const part = z.strictObject({
 });
 const moment = z.number().meta({ minimum: 0, maximum: LIMITS.seconds });
 const angle = z.number().meta({ minimum: -LIMITS.angle, maximum: LIMITS.angle });
+// Each names a part, so far too many are refused by their count, as a list's entries are.
+const joints = z.record(name, angle).refine((v) => Object.keys(v).length <= 2 * LIMITS.parts, { error: ({ input }) => `must name ${LIMITS.parts} parts at most, not ${Object.keys(input).length}` });
 
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
 const image = z
@@ -209,7 +218,7 @@ const block = z.discriminatedUnion('type', [
     ...base,
     parts: some(part, 1, LIMITS.parts).describe('A 3D object of simple parts on hinges, e.g. a balisong: a root handle, the blade on the pivot, the other handle on the pivot'),
     keyframes: some(
-      z.strictObject({ t: moment.describe('s; the first is 0'), caption: line.optional(), joints: z.record(name, angle).optional().describe('Hinge angles in degrees, by part id; a joint left out keeps its angle'), turn: triple.optional().describe("The root's rotation about x, y, z in degrees"), move: triple.optional().describe("The root's position") }),
+      z.strictObject({ t: moment.describe('s; the first is 0'), caption: line.optional(), joints: joints.optional().describe('Hinge angles in degrees, by part id; a joint left out keeps its angle'), turn: triple.optional().describe("The root's rotation about x, y, z in degrees"), move: triple.optional().describe("The root's position") }),
       2,
       LIMITS.keyframes,
     ).describe('The move, keyframe by keyframe; the page eases between them and plays it at any speed'),

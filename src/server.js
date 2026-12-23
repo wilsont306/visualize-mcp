@@ -7,12 +7,21 @@
 if (process.argv.includes('--http')) {
   await import('./http.js');
 } else {
-  const { createLearn } = await import('./learn.js');
+  const { createLearn, failure, MAX_CALL, TOO_LARGE } = await import('./learn.js');
   const { localStore, userDataDir } = await import('./store.js');
   const { StdioServerTransport } = await import('@modelcontextprotocol/server/stdio');
   const { buildLesson } = await import('./page.js');
   const store = localStore({ dir: process.env.LEARN_DATA_DIR || userDataDir() });
   const buildServer = createLearn(store, { page: () => buildLesson(), bake: buildLesson });
   const server = await buildServer();
-  await server.connect(new StdioServerTransport());
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  // A call larger than the hosted server takes is told so here too. (The transport has a limit of its own, 10 MB, past which
+  // it ends the connection without a word.)
+  const take = transport.onmessage;
+  transport.onmessage = (message) => {
+    const large = message.method === 'tools/call' && Buffer.byteLength(JSON.stringify(message)) > MAX_CALL;
+    if (large) transport.send({ jsonrpc: '2.0', id: message.id, result: failure(TOO_LARGE) }).catch(() => {});
+    else take(message);
+  };
 }

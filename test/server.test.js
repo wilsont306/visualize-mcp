@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { createLearn } from '../src/learn.js';
+import { createLearn, MAX_CALL } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
@@ -206,6 +206,18 @@ test('teach refuses a lesson without saved research', async () => {
   const r = await call('teach', { research: 'r-00000000', lesson: QUICK.lesson });
   assert.equal(r.refused, true);
   assert.match(r.text, /Research comes first/);
+});
+
+test('a call that is too large is answered with how large one may be and what to do, and the next one is taken', async () => {
+  const saved = await call('save_research', QUICK.research);
+  const lesson = (length) => ({ research: saved.data.research, lesson: { ...QUICK.lesson, topic: 'x'.repeat(length) } });
+  // The rest of the lesson and the call round it take about 10 kB.
+  const taken = await call('teach', lesson(MAX_CALL - 20_000));
+  assert.match(taken.text, /^Lesson refused\..*\n- topic: must be at most 120 characters/);
+  const large = await call('teach', lesson(MAX_CALL));
+  assert.equal(large.refused, true);
+  assert.match(large.text, /^This call is too large: at most 2 MB\. .*send a shorter one/);
+  assert.equal((await call('teach', { research: saved.data.research, lesson: QUICK.lesson })).refused, false);
 });
 
 test('research is refused with every problem listed', async () => {

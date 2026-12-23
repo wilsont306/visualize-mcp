@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson, cleanLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
-import { createLearn } from '../src/learn.js';
+import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
 
@@ -377,8 +377,43 @@ test('the page still leaves out a block with a list it takes to be too long, and
   assert.equal(problems[0], 'blocks[1].cards: must have 1 to 30 entries, not 31');
 });
 
+// ---- A call that is far too large ---------------------------------------------------------------------------------
+// The hosted server does one thing at a time: while it checks a lesson, other students wait.
+
+test('the largest call holds the fullest lesson with room to spare, in letters of three bytes too', () => {
+  // x and # are what its texts are filled out with.
+  const size = Buffer.byteLength(JSON.stringify(fullest('file')).replace(/[x#]/g, '潮'));
+  assert.ok(size > MAX_CALL / 10 && size * 1.5 < MAX_CALL, `${size} bytes`);
+});
+
+test('a list of far too many entries is refused by its count, in no time, whatever its entries are', async () => {
+  const saved = await client.callTool({ name: 'save_research', arguments: QUICK.research });
+  const { research } = saved.structuredContent;
+  const most = (entry) => Array(Math.floor(MAX_CALL / (JSON.stringify(entry).length + 1))).fill(entry); // as many as a call holds
+  const joints = Object.fromEntries(upto(Math.floor(MAX_CALL / 11), (i) => [`p${i.toString(36).padStart(5, '0')}`, 0]));
+  const taught = (blocks) => ['teach', { research, lesson: { topic: 'T', goal: 'G', blocks } }];
+  const calls = [
+    [...taught(most(0)), 'lesson.blocks: must have 1 to 12 entries'],
+    [...taught(most({})), 'lesson.blocks: must have 1 to 12 entries'],
+    [...taught([base('quiz', { questions: most({}) })]), 'lesson.blocks.0.questions: must have 1 to 15 entries'],
+    [...taught([base('note', { text: 'A note.', sources: most(9) })]), 'lesson.blocks.0.sources: must have 1 to 40 entries'],
+    [...taught([{ type: 'rig', id: 'r', parts: [], keyframes: [{ t: 0, joints }] }]), 'lesson.blocks.0.keyframes.0.joints: must name 20 parts at most'],
+    ['practice', { research, problems: most({}), sources: [1] }, 'problems: must have 1 to 12 entries'],
+    ['save_research', { ...QUICK.research, sources: most({}) }, 'sources: must have 3 to 20 entries'],
+    ['save_research', { ...QUICK.research, facts: [{ text: 'A fact.', sources: most('') }] }, 'facts.0.sources: must have 1 to 40 entries'],
+  ];
+  for (const [name, args, said] of calls) {
+    const from = process.cpuUsage();
+    const { isError, content } = await client.callTool({ name, arguments: args });
+    const took = process.cpuUsage(from).user / 1e6;
+    assert.equal(isError, true);
+    assert.match(content[0].text, new RegExp(`^Input validation error: Invalid arguments for tool ${name}: ${said.replaceAll('.', '\\.')}, not \\d+$`));
+    // With a look at each entry, most of these took 2 to 25 s, and some a reply of 100 MB.
+    assert.ok(took < 1, `${said}: ${took.toFixed(1)} s`);
+  }
+});
+
 // ---- A text that is far too long ----------------------------------------------------------------------------------
-// The hosted server takes calls of up to 4 MB and does one thing at a time: while it checks a lesson, other students wait.
 
 // Text of the given length, other words for each n: an exercise, or a question that copies none.
 const exercise = (n, length) => upto(length / 4, (i) => (((200 * n + i) * 7919) % 46656).toString(36).padStart(3, '0')).join(' ').padEnd(length, '.');

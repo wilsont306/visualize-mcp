@@ -21,7 +21,12 @@ import { PYTHON } from './page/python.js';
 import { clip, quoted } from './page/asks.js';
 import { COMMONS, LOOK, findPhotos, lookForPhotos } from './media/commons.js';
 
-const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
+// The largest call the server takes, in bytes, over HTTP (web.js) and over stdio (server.js), and what a larger one hears. The
+// fullest lesson the limits allow, with a block of every kind, is 0.4 MB, or 1 MB in letters of three bytes.
+export const MAX_CALL = 2 * 1024 * 1024;
+export const TOO_LARGE = `This call is too large: at most ${MAX_CALL / 1024 / 1024} MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one.`;
+
+export const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // A text of at most max characters, as the limits count them. A longer one is cut after a word, or inside a very long one
 // (some languages put no spaces between words), and ends in ….

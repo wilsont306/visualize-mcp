@@ -14,7 +14,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLesson } from './page.js';
 import { hostedStore } from './store.js';
-import { createWebApp, MAX_BODY } from './web.js';
+import { MAX_CALL, TOO_LARGE } from './learn.js';
+import { createWebApp } from './web.js';
 
 const number = (name, fallback) => {
   const v = Number(process.env[name]);
@@ -51,7 +52,7 @@ export function startHttp({ port = number('PORT', 3000), host = process.env.HOST
   });
 }
 
-// Node's request as a web Request, its body read up to MAX_BODY; aborted if the client goes away.
+// Node's request as a web Request, its body read up to MAX_CALL; aborted if the client goes away.
 async function toRequest(req, res) {
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
@@ -63,7 +64,7 @@ async function toRequest(req, res) {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) throw Object.assign(new Error('Request body too large'), { status: 413 });
+      if (size > MAX_CALL) throw Object.assign(new Error(TOO_LARGE), { status: 413 });
       chunks.push(chunk);
     }
     body = Buffer.concat(chunks);
