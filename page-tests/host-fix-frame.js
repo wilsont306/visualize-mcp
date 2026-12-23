@@ -572,11 +572,24 @@ for (const late of [false, true]) {
           await tap(h, ['main']);
         }
         moves(h, { late, insets: CLAUDE_BARS });
+        // The bar grows with the style there, and the host may answer before the page has drawn it: each scroll on the
+        // way has to go by the place the model stays at, just under the bar, or the model ends up over the step.
+        await h.frame.evaluate(() => {
+          const [bar, figure, scroll] = [document.getElementById('bar'), document.querySelector('#step-how .steps-rig'), window.scrollBy.bind(window)];
+          window.__scrolls = [];
+          window.scrollBy = (...by) => {
+            window.__scrolls.push({ model: parseFloat(getComputedStyle(figure).top), bar: parseFloat(getComputedStyle(bar).top) + bar.offsetHeight });
+            scroll(...by);
+          };
+        });
         // The button is in the step bar, at the top of the frame.
         const { top } = await onScreen(h, '#full-btn');
         await h.tab.evaluate((px) => (window.__chat().scrollTop += px), top - 60);
         await pressOnly(h, '#full-btn');
         await shownAs(h, 'fullscreen');
+        const scrolls = await h.frame.evaluate(() => window.__scrolls);
+        const off = scrolls.filter((s) => s.model !== s.bar);
+        assert.ok(scrolls.length > 0 && !off.length, `each scroll goes by the place under the bar, on ${on}: ${JSON.stringify({ scrolls: scrolls.length, off })}`);
         const [bar, model] = [await onScreen(h, '#bar'), await onScreen(h, '#step-how .steps-rig')];
         const part = await onScreen(h, `#step-how ${on === 'the count' ? '.band-h' : '.step-list button[aria-current="step"]'}`);
         const said = `on ${on}: ${JSON.stringify({ bar, model, part })}`;
