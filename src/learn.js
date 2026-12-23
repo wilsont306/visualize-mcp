@@ -6,6 +6,7 @@
 //   3. teach builds an interactive lesson from a saved brief: 2D diagrams, a 3D rig that plays a move, an algorithm
 //      the engine really runs, flashcards, quizzes, practice that does not copy the sources, and footage comparison
 //      that tracks the student's hands or body against the pro's. practice sets more problems from the same brief.
+// find_photos shows the model photos from Wikimedia Commons, so that it has seen the ones it puts in a lesson.
 // The model writes the content; the server refuses what does not cite the research, copies its exercises, or does not
 // hold together. Only the algorithm engine and the footage comparison compute anything.
 import { z } from 'zod';
@@ -17,7 +18,8 @@ import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
-import { COMMONS, findPhotos } from './media/commons.js';
+import { quoted } from './page/asks.js';
+import { COMMONS, LOOK, findPhotos, lookForPhotos } from './media/commons.js';
 
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -126,6 +128,31 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     return { content: [{ type: 'text', text: lines.join('\n') }] };
   }
 
+  // ---- Photos to choose from ---------------------------------------------------------------------------------------
+
+  // Each photo in words, then its picture, so there is something to choose by in a chat that shows the model no pictures.
+  // Last, what was not found and how to use what was.
+  async function seePhotos(asked) {
+    let looked;
+    try {
+      looked = await lookForPhotos(asked, { fetch: fetchImpl });
+    } catch (err) {
+      return failure(`Wikimedia Commons could not be reached (${err.message}). Try once more, or go on without photos.`);
+    }
+    const inWords = (p) =>
+      [
+        `"${p.file}"${asked.search?.length > 1 ? ` (found for "${p.searched}")` : ''}`,
+        p.says ? `Commons says it shows: ${quoted(p.says)}` : 'Commons says nothing about what it shows.',
+        `${p.width} × ${p.height} px${p.moves ? ', may move (GIF)' : ''}. Licence: ${p.license ?? 'not given'}. Author: ${p.author ?? 'not given'}.`,
+        ...(p.picture ? [] : [`No picture here: ${p.without}.`]),
+      ].join('\n');
+    const content = looked.photos.flatMap((p) => [{ type: 'text', text: inWords(p) }, ...(p.picture ? [{ type: 'image', data: p.picture.data, mimeType: p.picture.type }] : [])]);
+    const next = looked.photos.length
+      ? 'Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.'
+      : `${asked.files ? 'Search with a few words instead' : 'Try other words (fewer find more)'}, or leave the photo out.`;
+    return { content: [...content, { type: 'text', text: [...looked.notes, next].join('\n') }] };
+  }
+
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
 
   async function saveResearch(brief) {
@@ -209,6 +236,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
             `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
             Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
             ...photos.notes,
+            ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
       ...(practice ? [] : lessonNotes(lesson)),
@@ -259,7 +287,7 @@ Make a lesson someone can learn from now:
 
 Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
-Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Add "alt": what the photo shows. A file that does not exist is refused.
+Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (the result, done right), and give steps an "image" where a photo shows the move or the state better than words. Use photos you have seen: find_photos shows them, each with the exact name for "file". A step's photo has to show what the step says at that moment, from the student's side where that matters. When two parts could be mixed up, name them in the caption ("the taped tip is the tail"); "alt" is what is really in the picture. "search" is for when the exact picture does not matter. A GIF loops with no way to stop it, so prefer a still unless the motion is the point. A file that does not exist is refused.
 
 Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice, code) must cite the research's source ids in "sources".
 - note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces, as in every text but code.
@@ -306,6 +334,22 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
         inputSchema: briefSchema,
       },
       saveResearch,
+    );
+
+    server.registerTool(
+      'find_photos',
+      {
+        title: 'Find photos',
+        description: 'Shows you photos from Wikimedia Commons to choose from for a lesson: for each one its exact file name, what Commons says it shows, and a small picture, so you have seen a photo before you use it. Call it in place of web searches for pictures, for a photo of the goal and of a step a photo shows better than words. Give "search" or "files", one of the two. The words you search with name what the photo should show, and nothing about the student.',
+        inputSchema: z
+          .strictObject({
+            search: z.array(z.string().min(1).max(LIMITS.short)).min(1).max(3).optional().describe('1 to 3 searches, each a few words for what the photo should show, e.g. ["bowline knot", "tying a bowline"]'),
+            files: z.array(z.string().min(1).max(250)).min(1).max(LOOK.photos).optional().describe(`Or the exact names of 1 to ${LOOK.photos} files on Wikimedia Commons, the part after "File:", to see those`),
+          })
+          .refine((v) => Boolean(v.search) !== Boolean(v.files), 'Give "search" or "files", one of the two'),
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      seePhotos,
     );
 
     registerAppTool(

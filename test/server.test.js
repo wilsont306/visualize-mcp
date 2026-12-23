@@ -44,10 +44,10 @@ async function call(name, args) {
   }
 }
 
-test('the tools are research_plan, save_research, teach and practice; teach shows the lesson page and practice the practice page', async () => {
+test('the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(byName).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
+  assert.deepEqual(Object.keys(byName).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
   assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);

@@ -133,10 +133,10 @@ const angle = z.number().meta({ minimum: -LIMITS.angle, maximum: LIMITS.angle })
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
 const image = z
   .strictObject({
-    file: text(LIMITS.file).optional().describe('The exact name of a Wikimedia Commons file you found, the part after "File:", e.g. "Rubik\'s cube.svg". Preferred'),
-    search: text(LIMITS.short).optional().describe('Or a few words to search Commons with, e.g. "solved Rubik\'s cube"; the server picks the best match'),
-    alt: text(LIMITS.alt).describe('What the photo shows, for people who cannot see it'),
-    caption: text(LIMITS.alt).optional().describe('A few words under the photo'),
+    file: text(LIMITS.file).optional().describe('The exact name of a Wikimedia Commons file you have seen (find_photos gives it), such as "Rubik\'s cube.svg"'),
+    search: text(LIMITS.short).optional().describe('Or a few words to search Commons with, when the exact picture does not matter'),
+    alt: text(LIMITS.alt).describe('What is really in the picture, for people who cannot see it'),
+    caption: text(LIMITS.alt).optional().describe('A few words under the photo, naming any parts that could be mixed up'),
   })
   .optional()
   .describe('A photo: "file" or "search", one of the two');
@@ -162,7 +162,7 @@ const block = z.discriminatedUnion('type', [
     items: some(
       z.strictObject({
         text: text(LIMITS.step).describe('One action, starting with a verb'),
-        image: image.describe('A photo of this step, when one shows it better than words'),
+        image: image.describe('A photo of this step, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. Prefer a still to a GIF, which loops with no way to stop it, unless the motion is the point'),
         highlight,
         tip: line.optional(),
         mistake: line.optional(),
