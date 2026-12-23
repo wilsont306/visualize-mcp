@@ -417,11 +417,12 @@ export const content = (frame) =>
 export const frameHeight = async (tab) => (await tab.locator('#f').boundingBox()).height;
 // Waits until the page has asked the host for the height it shows, and the chat has made the frame that tall (or as
 // tall as its cap allows).
-export const fitted = async (tab, frame, seen, cap = Infinity) => {
-  const sized = await until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 1, 'the page to ask for its height');
-  await until(() => frameHeight(tab), (h) => Math.abs(h - Math.min(sized.asked, cap)) <= 1, 'the frame to take the height asked for');
-  return sized;
-};
+export const fitted = (tab, frame, seen, cap = Infinity) =>
+  until(
+    async () => ({ asked: seen.sizes.at(-1), shows: await content(frame), tall: await frameHeight(tab) }),
+    ({ asked, shows, tall }) => Math.abs(asked - shows) <= 1 && Math.abs(tall - Math.min(asked, cap)) <= 1,
+    'the page to ask for its height, and the frame to take it',
+  );
 
 // How every piece of text in these parts of the page stands out from what is behind it, as WCAG counts contrast. What
 // is behind it: the chat's colour, then each background from the page down to the text, with every opacity on the way.

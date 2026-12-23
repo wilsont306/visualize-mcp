@@ -214,6 +214,7 @@ const WALKS = [
     await see('code, without Python');
     await card.locator('.code-guess').fill('4 pear');
     await press(frame);
+    await until(() => label(frame), (words) => words === 'Continue', 'the guess to be sent');
     await see('a guess, sent to Claude');
   }],
   ['balisong-y2k', { photo: { intro: 'portrait' } }, async ({ frame, card, see }) => {
