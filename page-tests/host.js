@@ -11,7 +11,7 @@ useHost();
 test('the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ openLinks: {}, message: { text: {} }, updateModelContext: { text: {} } });
   try {
-    assert.equal(await msg(frame), 'Claude is writing your lesson…');
+    assert.equal(await msg(frame), 'Writing your lesson');
     const { args, result } = results.quicksort;
     const blocks = result.structuredContent.lesson.blocks;
     const n = blocks.length;
@@ -32,9 +32,9 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     // It opens on the goal, with the steps folded under it and no step bar yet; a second button goes to the questions.
     assert.equal(await now(frame).locator('#goal-title').textContent(), result.structuredContent.lesson.goal);
     assert.equal(await now(frame).locator('.plan li').count(), n);
-    assert.equal(await label(frame), 'Show me step 1');
+    assert.equal(await label(frame), 'Start');
     assert.ok(await frame.locator('#bar').isHidden(), 'no step bar on the opening card');
-    assert.equal(await now(frame).getByRole('button', { name: 'I can already: test me' }).count(), 1);
+    assert.equal(await now(frame).getByRole('button', { name: 'Test me first' }).count(), 1);
     await press(frame);
     assert.ok(await frame.locator('#bar').isVisible(), 'the step bar once started');
     assert.equal(await at(frame), `step-${blocks[0].id}`);
@@ -115,7 +115,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
 
     // A failed call, then a cancelled one, replace the lesson with a plain screen and tell the host. What the tool
     // said is folded under Details: the model has it already.
-    const heading = () => frame.locator('#title').textContent();
+    const heading = () => frame.locator('#msg-title').textContent();
     await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: 'Lesson refused. Fix these: x.' }] });
     await until(heading, (t) => t === 'The lesson isn’t ready', 'the failure screen');
     assert.match(await msg(frame), /^Claude was told what went wrong/);
@@ -246,15 +246,13 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    // The counts: none right first time; the quiz put right when it came back; the problems, skipped in the lesson and
-    // in the review, still to put right.
-    assert.match(text, /0 of 4\s*right first time/);
-    assert.match(text, /\D1\s*put right in the review/);
-    assert.match(text, /\D2\s*still to put right/);
-    // Explaining it back is there to open, beside the recap's main button rather than in its place.
-    await now(frame).locator('details.explain-back summary').click();
+    // The counts: the problems, skipped in the lesson and in the review; the quiz put right when it came back; the run's
+    // own practice, walked past. None was right first time, so nothing says "correct".
+    assert.match(text, /\D2 skipped 1 put right in the review 1 not tried /);
+    assert.doesNotMatch(text, /\d correct|\d not quite/);
+    // Explaining it back comes first, open, and beside the recap's main button rather than in its place.
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
-    await now(frame).getByRole('button', { name: 'Send to tutor' }).click();
+    await now(frame).getByRole('button', { name: 'Send to Claude' }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the explanation sent');
     assert.match(seen.messages[0], /in my own words/);
     assert.match(seen.messages[0], /Quicksort picks a pivot/);
@@ -412,12 +410,13 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await toRecap();
-    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
+    assert.equal(await now(frame).locator('.tally').textContent(), '1 not quite 3 not tried ');
     await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
 
-    // Start over (it asks first); a right guess says so and comes back in the review.
-    await now(frame).getByRole('button', { name: 'Start over' }).click();
-    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
+    // Start over, in Settings (it asks first); a right guess says so and comes back in the review.
+    await frame.getByRole('button', { name: 'Settings', exact: true }).click();
+    await frame.getByRole('button', { name: 'Start over' }).click();
+    await frame.getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
     await toQuestions(frame);
     await now(frame).locator('.opt').nth(q.answer).click();
@@ -530,15 +529,15 @@ test('a lesson the page cannot show at all gets a plain screen that says what to
   try {
     const screen = () =>
       frame.evaluate(() => ({
-        heading: document.getElementById('title').textContent,
-        shown: document.getElementById('title-block').innerText,
+        heading: document.getElementById('msg-title').textContent,
+        shown: document.getElementById('nb').innerText,
         folded: document.getElementById('msg-more')?.open === false,
         details: document.getElementById('msg-more')?.textContent ?? null,
       }));
     // Nothing in it this page can show.
     const lesson = { topic: 'Quicksort', goal: 'Sort a list with quicksort.', blocks: [{ type: 'video', id: 'clip', url: 'https://example.com/partition.mp4', sources: [1] }, { type: 'hologram', id: 'model', sources: [1] }] };
     await bridge.sendToolResult(withLesson(lesson));
-    const s = await until(screen, (x) => x.heading !== 'Lesson', 'a screen in place of the lesson');
+    const s = await until(screen, (x) => x.heading !== '', 'a screen in place of the lesson');
     assert.equal(s.heading, 'This lesson can’t be shown');
     assert.match(s.shown, /Ask Claude to make it again/);
     assert.doesNotMatch(s.shown, /blocks\[|must be|does not take/, 'no validator text in view');

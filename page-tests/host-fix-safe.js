@@ -242,7 +242,6 @@ test('the recap’s box stops at what it holds and says so, and the message stay
     await press(frame);
     await frame.locator('.chip').last().click();
     await until(() => now(frame).getAttribute('id'), (id) => id === 'step-recap', 'the recap');
-    await now(frame).locator('details.explain-back summary').click();
     const box = now(frame).locator('#explain-text');
     const full = now(frame).locator('.explain-back p[role="status"]');
     assert.equal(await full.isHidden(), true, 'no note while there is room');
@@ -253,7 +252,7 @@ test('the recap’s box stops at what it holds and says so, and the message stay
     await until(() => full.textContent(), (t) => t === 'This box holds up to 6,000 characters.', 'the note');
     assert.equal(await full.isVisible(), true);
     await shoot(tab, frame, 'fix-safe');
-    await now(frame).getByRole('button', { name: 'Send to tutor' }).click();
+    await now(frame).getByRole('button', { name: 'Send to Claude' }).click();
     await until(() => Promise.resolve(seen.messages.length), (k) => k === 1, 'the message');
     const m = seen.messages[0];
     assert.ok(m.length < 8000, `${m.length} characters`);
@@ -457,7 +456,7 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     await now(frame).locator('.btn-sure[data-sure="sure"]').click();
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
     await frame.locator('.chip').last().click();
-    await press(frame); // Review the one I missed
+    await press(frame); // Review the one
     await until(() => now(frame).locator('.cell-h .eyebrow').textContent(), (t) => /Review/.test(t ?? ''), 'the review card');
 
     // No two elements share an id, and each step is named by, and its Ask controls, something in its own row.
@@ -530,7 +529,7 @@ test('a lesson taught before keeps its notes’ photos; a note called lesson nev
   }
 });
 
-test('the practice page reads as a set of problems: how many, no list of one step, one way in, and Ask fits it', { timeout: 120000 }, async () => {
+test('the practice page reads as a set of problems: its subject and how many, no goal, no list of one step, one way in, and Ask fits it', { timeout: 120000 }, async () => {
   const page = await practicePage();
   const { tab, frame, bridge, seen } = await openHost(BOTH, inline('dark'), { width: 717, page: page.html });
   try {
@@ -538,13 +537,15 @@ test('the practice page reads as a set of problems: how many, no list of one ste
     await show(bridge, await morePractice());
     await opened(frame);
     const card = now(frame);
+    assert.deepEqual([await card.locator('.cell-h .eyebrow').textContent(), await card.locator('#goal-title').textContent()], ['Practice', 'Quicksort']);
+    assert.doesNotMatch(await frame.locator('#nb').innerText(), /goal|lesson/i, 'it has neither');
     assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 2 min');
-    assert.equal(await card.locator('.plan-more').count(), 0, 'no list of the one step');
-    assert.equal(await card.getByRole('button', { name: 'I can already: test me' }).count(), 0, 'no second button to the same step');
-    assert.equal(await label(frame), 'Show me problem 1');
+    assert.equal(await card.locator('.plan').count(), 0, 'no list of the one step');
+    assert.equal(await card.getByRole('button', { name: 'Test me first' }).count(), 0, 'no second button to the same step');
+    assert.equal(await label(frame), 'Start');
     await shoot(tab, frame, 'fix-safe-practice');
     assert.deepEqual(await ask(frame), ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?']);
-    assert.equal(await tap(frame, seen, 0), 'I’m starting the lesson “Practice: Quicksort”. It has 2 problems to work out. Which ideas do I need for these?');
+    assert.equal(await tap(frame, seen, 0), 'I’m starting the practice set “Quicksort”. It has 2 problems to work out. Which ideas do I need for these?');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -559,16 +560,16 @@ test('the practice page reads as a set of problems: how many, no list of one ste
     await host.bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson: one } });
     await opened(host.frame);
     assert.match(await now(host.frame).locator('.plan-h').textContent(), /^1 step · about \d+ min/);
-    assert.equal(await now(host.frame).locator('.plan-more').count(), 0);
+    assert.equal(await now(host.frame).locator('.plan').count(), 0);
   } finally {
     await host.tab.close();
   }
 });
 
-test('a lesson that starts with a quiz still offers “I can already: test me”, which skips the steps that teach', { timeout: 120000 }, async () => {
+test('a lesson that starts with a quiz still offers “Test me first”, which skips the steps that teach', { timeout: 120000 }, async () => {
   const quick = await load('quicksort');
   const lessonOf = (ids) => ({ ...copy(quick.lesson), blocks: ids.map((id) => copy(quick.lesson.blocks.find((b) => b.id === id))) });
-  const testMe = (frame) => now(frame).getByRole('button', { name: 'I can already: test me' });
+  const testMe = (frame) => now(frame).getByRole('button', { name: 'Test me first' });
   // The quiz first, then a note, the compare, the run and the practice.
   const lesson = lessonOf(['check', 'idea', 'vs', 'run', 'practice']);
   const { tab, frame, bridge, seen } = await openHost(BOTH, inline('light'), { width: 760 });
@@ -576,7 +577,7 @@ test('a lesson that starts with a quiz still offers “I can already: test me”
     await show(bridge, await teachVia('quicksort', lesson));
     await opened(frame);
     assert.equal(await testMe(frame).count(), 1, 'the way straight to the checks');
-    assert.equal(await label(frame), 'Show me step 1');
+    assert.equal(await label(frame), 'Start');
     await testMe(frame).click();
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').nth(lesson.blocks[0].questions[0].answer).click();

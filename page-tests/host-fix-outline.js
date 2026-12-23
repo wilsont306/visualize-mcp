@@ -794,8 +794,11 @@ test('in the chat the strip does not scroll: it shows the numbers round the step
       assert.equal(shown.focus, fits[0], 'the keyboard on the first of them that shows');
       await tap(tab, frame.locator('#map-list .map-row').nth(total - 1), touch);
       assert.equal(await at(frame), 'step-recap', 'the recap, two taps away');
-      await strip('on the recap', { above: true, below: false });
-      // And the end above opens the rows at their start, with the goal.
+      // Its card, with all there is to go over, is tall enough for every number, unless they are 44px apart.
+      await strip('on the recap', { above: touch, below: false });
+      // On the card before it, the end above opens the rows at their start, with the goal.
+      await goTo(frame, total - 2);
+      await strip('on the last review card', { above: true, below: false });
       const { above } = await counted(frame);
       await tap(tab, frame.locator('#more-up'), touch);
       const top = await rowsInView(tab, frame);
@@ -814,7 +817,7 @@ test('in the chat the strip does not scroll: it shows the numbers round the step
 
 test('an end of the strip opens the outline at the steps it counts: tapped, with nothing scrolled, they show, and the next tap opens one', { timeout: 240000 }, async () => {
   const long = await longLesson();
-  let ups = 0; // how many times the end above was tried: only where the strip has one on the recap
+  let ups = 0; // how many times the end above was tried: only where the strip has one on the last step
   // The owner's chat (717px) with balisong, 6 steps (8 rows, with the goal and the recap): a mouse, and a touch screen
   // (numbers 44px apart). The 12-step lesson at 760px with Larger text, and on a touch screen.
   for (const [name, width, touch, text] of [['balisong', 717, false, null], ['balisong', 717, true, null], ['long', 760, false, 'larger'], ['long', 760, true, null]]) {
@@ -868,7 +871,8 @@ test('an end of the strip opens the outline at the steps it counts: tapped, with
       }
       await tap(tab, rows.nth(total - 1), touch);
       assert.equal(await at(frame), 'step-recap', `${what}: the recap, two taps away`);
-      // On the recap, the end above, where the strip has one: the rows open at their start, with the goal.
+      // On the step before it, the end above, where the strip has one: the rows open at their start, with the goal.
+      await goTo(frame, total - 2);
       await fitted(frame, seen);
       const back = await counted(frame);
       if (back.above.length) {
@@ -980,11 +984,13 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       }, part);
       await drawnTwice(frame);
     };
-    // The first number that shows, then the last one, and again: each but the first is pressed while the frame slides for
-    // the one before.
+    // The first number in the frame's view, then the last one, and again: each but the first is pressed while the frame
+    // slides for the one before.
     let slides = false;
     for (const end of [0, -1, 0, -1]) {
-      const k = (await outline(frame)).chips.flatMap((c, j) => (c.shown ? [j] : [])).at(end);
+      const inView = [];
+      for (const [j, chip] of (await outline(frame)).chips.entries()) if (chip.shown && (await onScreen(tab, frame.locator('#chips .chip').nth(j))).whole) inView.push(j);
+      const k = inView.at(end);
       const p = await onScreen(tab, frame.locator('#chips .chip').nth(k));
       await tab.mouse.move(p.x, p.y);
       await tab.mouse.down();
@@ -1284,7 +1290,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
       } else {
         // Up at the page's top, where its ways back are. A press in the goal's card there is not a step to go back to.
         await wheelToTop(tab, frame);
-        await tap(tab, frame.locator('#step-goal summary'), false);
+        await tap(tab, frame.locator('#goal-title'), false);
         if (back === 'button') await tap(tab, frame.locator('#full-btn'), false);
         else {
           await tap(tab, frame.locator('#settings-btn'), false);
@@ -1514,10 +1520,10 @@ test('in the whole lesson the first press on a row of the recap works, though th
       };
       const recap = frame.locator('#step-recap');
       await toRecap();
-      await hold(tab, frame, recap.getByRole('button', { name: 'Go to step 2' }));
+      await hold(tab, frame, recap.locator('.btn-row[title="Go to step 2"]'));
       await until(() => hereIn(frame), (k) => k === 2, `${what}: step 2, on the first press`, 2000);
       // The rows are drawn again only when what they show changes: a press on the goal changes nothing there.
-      const row = await recap.getByRole('button', { name: 'Go to step 2' }).elementHandle();
+      const row = await recap.locator('.btn-row[title="Go to step 2"]').elementHandle();
       await frame.locator('#goal-title').click();
       await until(() => hereIn(frame), (k) => k === 0, `${what}: the goal`);
       assert.ok(await row.evaluate((button) => button.isConnected), `${what}: the recap keeps its rows`);
@@ -1526,7 +1532,7 @@ test('in the whole lesson the first press on a row of the recap works, though th
       await frame.locator('#step-check .btn-sure').nth(1).click();
       assert.match(await frame.locator('#step-check .band').textContent(), /^Not quite/);
       await toRecap();
-      await hold(tab, frame, recap.getByRole('button', { name: 'Try again' }));
+      await hold(tab, frame, recap.locator('.btn-row[title="Try again"]'));
       await until(() => frame.evaluate(() => document.querySelector('#chips [aria-current="step"]').getAttribute('aria-label')), (name) => name.startsWith('Review'), `${what}: the review, on the first press`, 2000);
       assert.deepEqual(seen.errors, []);
     } finally {
@@ -1726,14 +1732,14 @@ test('on a phone, in the whole lesson, the list of steps closed again leaves the
   }
 });
 
-test('"I can already: test me" in the whole lesson brings up the first check, with every card still there', { timeout: 60000 }, async () => {
+test('"Test me first" in the whole lesson brings up the first check, with every card still there', { timeout: 60000 }, async () => {
   const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
   const { tab, frame, bridge, seen } = host;
   try {
     await windowed(host, { width: 1280, height: 800 });
     await teachWhole(bridge);
     await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
-    await tap(tab, frame.getByRole('button', { name: 'I can already: test me' }), false);
+    await tap(tab, frame.getByRole('button', { name: 'Test me first' }), false);
     await until(() => hereIn(frame), (k) => k === 2, 'the run, the first check');
     assert.equal(await frame.locator('.step .cell').evaluateAll((all) => all.filter((e) => e.getClientRects().length).length), 7, 'every card shows');
     const answer = await onScreen(tab, frame.locator('#step-run .algo-practice .answer'));
@@ -2050,18 +2056,19 @@ test('on a phone in a chat where the page scrolls in its frame, under a cap or a
       assert.equal(await hereIn(frame), 3);
     }, whole, height);
   }
-  // From the page's top they push step 1's card, down the view, out of it: the student, who pressed in it, is still there.
+  // From the page's top they push step 1's card, under the goal's, out of view: the student, who pressed in it, is still
+  // there.
   await onPhone([390, 844], async ({ tab, frame, bridge }) => {
     await teachWhole(bridge);
     await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
     await tap(tab, frame.locator('#step-idea h2'), true);
     const was = await topOf(frame, 'idea');
     await comeUp(tab, frame, 'at the page’s top');
-    assert.ok((await topOf(frame, 'idea')) > 600, 'step 1 is out of view');
+    assert.ok((await topOf(frame, 'idea')) > 800, 'step 1 is out of view');
     assert.equal(await hereIn(frame), 1, '"you are here" stays on step 1');
     await tapSettings(tab, frame, false);
     assert.deepEqual([await topOf(frame, 'idea'), await hereIn(frame)], [was, 1]);
-  }, whole, 600);
+  }, whole, 800);
   // One step at a time, further down its card.
   await onPhone([390, 780], async (host) => {
     const { tab, frame } = host;

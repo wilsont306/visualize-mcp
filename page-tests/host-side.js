@@ -304,9 +304,9 @@ async function answerAll(frame, look, id, questions = []) {
 }
 
 // Walks a lesson from its opening card to its recap, as a student would meet it, and at every stop calls look(where).
-// A stop is a step as it opens, and what it shows once used: the list of steps on the opening card, every question
-// and problem (answerAll), each how-to step and Try it, a card's back, the algorithm mid-run and its practice, the
-// code's line note and other language, the settings, and the recap's folds. blocks: the lesson's, for its answers.
+// A stop is a step as it opens, and what it shows once used: every question and problem (answerAll), each how-to step
+// and Try it, a card's back, the algorithm mid-run and its practice, the code's line note and other language, the
+// settings, the recap's folds, and Start over's question in the settings. blocks: the lesson's, for its answers.
 async function walk(frame, look, blocks) {
   const open = (summary) => summary.evaluate((s) => (s.parentElement.open = true));
   for (let n = 0; n < 40; n++) {
@@ -314,13 +314,11 @@ async function walk(frame, look, blocks) {
     await look(`${id}, as it opens`);
     const card = now(frame);
     const block = blocks.find((b) => `step-${b.id}` === id);
-    if (id === 'step-goal') {
-      await open(card.locator('.plan-more > summary'));
-      await look(`${id}, its steps listed`);
-    } else if (id === 'step-recap') {
+    if (id === 'step-recap') {
       for (const fold of await card.locator('details > summary').all()) await open(fold);
       await look(`${id}, its folds open`);
-      await card.getByRole('button', { name: 'Start over' }).click();
+      await frame.locator('#settings-btn').click();
+      await frame.locator('#settings').getByRole('button', { name: 'Start over' }).click();
       await look(`${id}, asking before it clears`);
       return;
     } else if ((await card.locator('.algo').count()) > 0) {

@@ -77,42 +77,50 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
   }
 });
 
-test('a photo that does not load leaves no blank space: the frame shrinks to the card without it', { timeout: 60000 }, async () => {
-  // The same card in a lesson with no photo: how tall it is then.
-  const none = await openHost({ updateModelContext: { text: {} } }, FULL);
-  let plain;
-  try {
-    await teach(none.bridge, 'balisong-y2k');
-    await opened(none.frame);
-    plain = await fitted(none.frame, none.seen);
-  } finally {
-    await none.tab.close();
-  }
-  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
-  try {
-    const { args, result } = results['balisong-y2k'];
-    const media = { lesson: { file: 'Balisong trainer.jpg', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Balisong_trainer.jpg/960px-Balisong_trainer.jpg', page: 'https://commons.wikimedia.org/wiki/File:Balisong_trainer.jpg', width: 960, height: 640, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: 'A closed balisong trainer' } };
-    // The photo's request fails only once the page has asked for the card with the photo's room in it.
-    let fail;
-    const failing = new Promise((resolve) => (fail = resolve));
-    await tab.route(/upload\.wikimedia\.org/, async (route) => {
-      await failing;
-      await route.abort();
-    });
-    await bridge.sendToolInput({ arguments: args });
-    await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, media } });
-    await opened(frame);
-    const photo = now(frame).locator('figure.photo');
-    assert.ok(await photo.isVisible());
-    const before = await fitted(frame, seen);
-    fail();
-    await until(() => photo.isHidden(), Boolean, 'the photo to hide itself');
-    const after = await fitted(frame, seen);
-    // The photo sits beside the steps and the safety notes, which take more lines there: all of that is given back.
-    assert.ok(after.asked < before.asked - 50 && after.asked === plain.asked, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px (no photo: ${plain.asked}px)`);
-    await until(() => frameHeight(tab), (h) => Math.abs(h - after.asked) <= 1, 'the frame to shrink');
-  } finally {
-    await tab.close();
+test('a photo that does not load leaves no blank space: the steps take its room, and the frame shrinks to the card without it', { timeout: 120000 }, async () => {
+  // The photo is beside the steps, and over them on a phone. How wide the steps are, and the card's body they are in.
+  const room = (frame) => now(frame).evaluate((card) => ['.way', '.body'].map((part) => card.querySelector(part).getBoundingClientRect().width));
+  for (const width of [760, 390]) {
+    // The same card in a lesson with no photo: how tall it is then.
+    const none = await openHost({ updateModelContext: { text: {} } }, FULL, { width });
+    let plain;
+    try {
+      await teach(none.bridge, 'balisong-y2k');
+      await opened(none.frame);
+      plain = await fitted(none.frame, none.seen);
+    } finally {
+      await none.tab.close();
+    }
+    const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL, { width });
+    try {
+      const { args, result } = results['balisong-y2k'];
+      const media = { lesson: { file: 'Balisong trainer.jpg', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Balisong_trainer.jpg/960px-Balisong_trainer.jpg', page: 'https://commons.wikimedia.org/wiki/File:Balisong_trainer.jpg', width: 960, height: 640, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: 'A closed balisong trainer' } };
+      // The photo's request fails only once the page has asked for the card with the photo's room in it.
+      let fail;
+      const failing = new Promise((resolve) => (fail = resolve));
+      await tab.route(/upload\.wikimedia\.org/, async (route) => {
+        await failing;
+        await route.abort();
+      });
+      await bridge.sendToolInput({ arguments: args });
+      await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, media } });
+      await opened(frame);
+      const photo = now(frame).locator('figure.photo');
+      assert.ok(await photo.isVisible());
+      const before = await fitted(frame, seen);
+      const [beside, card] = await room(frame);
+      assert.ok(width === 390 ? beside === card : beside < card - 200, `${width}px: the steps with the photo ${width === 390 ? 'over' : 'beside'} them: ${beside}px of ${card}px`);
+      fail();
+      await until(() => photo.isHidden(), Boolean, 'the photo to hide itself');
+      const after = await fitted(frame, seen);
+      const alone = await room(frame);
+      assert.equal(alone[0], alone[1], `${width}px: the steps take the card's width: ${alone[0]}px`);
+      assert.equal(after.asked, plain.asked, `${width}px: as tall as with no photo (it was ${before.asked}px)`);
+      if (width === 390) assert.ok(after.asked < before.asked - 200, `the page asks for less once the photo is gone: ${before.asked}px, then ${after.asked}px`);
+      await until(() => frameHeight(tab), (h) => Math.abs(h - after.asked) <= 1, 'the frame to shrink');
+    } finally {
+      await tab.close();
+    }
   }
 });
 

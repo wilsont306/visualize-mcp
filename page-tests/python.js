@@ -326,7 +326,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   // The recap: what was missed goes in before it. The prediction, the change-it exercise and the quiz question.
   await page.locator('#chips .chip').last().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
-  assert.equal(await label(), 'Review the 3 I missed');
+  assert.equal(await label(), 'Review the 3');
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
   // Python's output was shown, so the same guess again would test memory: the review asks why instead.
@@ -357,7 +357,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await now().getByRole('button', { name: 'Think so' }).click();
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
-  assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
+  assert.match(await now().locator('.tally').textContent(), /^1 correct 2 put right in the review 1 explained in the review 8 not tried $/);
   assert.match(await went('predict-copy'), /Python said .* · 1 explained in review/);
   assert.match(await went('squares'), /1 put right in review/);
 });

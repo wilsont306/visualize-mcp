@@ -223,6 +223,18 @@ export const at = (frame) => now(frame).getAttribute('id');
 // step went, as its row says it: nothing for the step you are on, whose row says "you are here".
 export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${await frame.locator('#steps > .step').evaluateAll((all, id) => all.findIndex((s) => s.id === id), step)}"]`);
 export const went = async (frame, step) => (await (await rowOf(frame, step)).locator('.o').textContent()).replace(/^next(, after the review)?( · )?/, '');
+// The recap as it reads: its count of the questions; under each list's title its rows, each as the step's number and
+// name, what the student did there and the word of its mark, with how many more there are; and its main button.
+export const recapOf = (frame) =>
+  frame.locator('#step-recap').evaluate((card) => {
+    const words = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+    const rows = (ul) => [...ul.querySelectorAll('.btn-row')].map((row) => [`${words(row.querySelector('.n'))}. ${words(row.querySelector('.t'))}`, words(row.querySelector('.caption')), words(row.querySelector('.result'))].filter(Boolean).join(' | '));
+    return {
+      tally: words(card.querySelector('.tally')),
+      lists: Object.fromEntries([...card.querySelectorAll('.look-again ul')].map((ul) => [words(ul.previousElementSibling), [...rows(ul), ...(ul.nextElementSibling?.matches('p') ? [words(ul.nextElementSibling)] : [])]])),
+      main: words(card.querySelector('[data-primary] .go-label')),
+    };
+  });
 // What the page says aloud next, once the browser has drawn: the step you are on, how a check went.
 export const said = (frame) => until(() => frame.locator('#announce').textContent(), Boolean, 'the page to say something');
 // The Next line as it reads: "Next", the step's number and its name. Null where it does not show.
@@ -283,9 +295,9 @@ async function beside(frame, by) {
 }
 export const onward = (frame) => beside(frame, 1);
 export const back = (frame) => beside(frame, -1);
-// "I can already: test me", then on past the algorithm practice it opens on, for tests that start at the questions.
+// "Test me first", then on past the algorithm practice it opens on, for tests that start at the questions.
 export async function toQuestions(frame) {
-  await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+  await now(frame).getByRole('button', { name: 'Test me first' }).click();
   while ((await now(frame).locator('.algo').count()) > 0) await onward(frame);
 }
 
@@ -536,7 +548,7 @@ const WALKS = {
     await frame.locator('[aria-controls="step-map"]:visible').click();
     await look('the Steps list');
     await frame.locator('[aria-controls="step-map"]:visible').click();
-    await press(frame); // Review the 2 I missed
+    await press(frame); // Review the 2
     await look('a review card');
   },
   'python-basics': async ({ frame, card, look }) => {

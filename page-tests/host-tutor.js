@@ -201,14 +201,14 @@ test('after a send the page says to check the chat; a message turned down or not
     assert.equal(seen.messages.length, 5, 'one message at a time');
     answer(bridge, seen, () => ({}));
 
-    // The recap's Send to tutor: the same words on the page, and it sends again when pressed again.
+    // The recap's Send to Claude: the same words on the page, and it sends again when pressed again.
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
-    await now(frame).locator('details.explain-back summary').click();
     await now(frame).locator('#explain-text').fill('Quicksort splits the list around a pivot.');
-    const send = now(frame).getByRole('button', { name: 'Send to tutor' });
-    await send.click();
+    const send = now(frame).getByRole('button', { name: 'Send to Claude' });
     const recapNote = now(frame).locator('.explain-back .small-note[aria-live]');
+    assert.equal(await recapNote.textContent(), 'Claude checks it against the sources and answers in the chat.', 'what the button does, before a press');
+    await send.click();
     await until(() => recapNote.textContent(), (t) => t === CHECK, 'the recap note');
     const sent = seen.messages.length;
     assert.match(seen.messages.at(-1), /Quicksort splits the list around a pivot\./);
@@ -357,7 +357,7 @@ test('in a host that takes no messages, Ask’s first question is shown to copy,
 test('a lesson that can’t be shown offers a one-press retry; a failed call does not; a result with nothing in it shows no details', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
-    const heading = () => frame.locator('#title').textContent();
+    const heading = () => frame.locator('#msg-title').textContent();
     const retry = frame.getByRole('button', { name: 'Ask Claude to make it again' });
     const base = results.quicksort.result;
 
@@ -389,7 +389,7 @@ test('a lesson that can’t be shown offers a one-press retry; a failed call doe
     await until(() => frame.locator('#msg-detail').textContent(), (t) => t === '', 'the details cleared');
     assert.equal(await heading(), 'No lesson to show');
     assert.ok(await frame.locator('#msg-more').isHidden(), 'no Details');
-    assert.doesNotMatch(await frame.locator('#title-block').innerText(), /File:|\/tmp\//);
+    assert.doesNotMatch(await frame.locator('#nb').innerText(), /File:|\/tmp\//);
     await retry.click();
     await until(() => seen.messages, (m) => m.length === 4, 'the retry with nothing found');
     assert.equal(seen.messages[3].split('\n').filter(Boolean).length, 1, 'the request alone');
@@ -410,27 +410,30 @@ test('a lesson that can’t be shown offers a one-press retry; a failed call doe
   }
 });
 
-test('while the lesson is written the page says so, then shows its topic and goal while photos and sources are fetched', { timeout: 60000 }, async () => {
+test('while the lesson is written the page says so, then shows its topic, its goal and its steps while photos and sources are fetched', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { args, result } = results.quicksort;
     const { topic, goal, blocks } = args.lesson;
+    // What is written; a part still to come is empty (a bar).
     const shown = () =>
       frame.evaluate(() => ({
         heading: document.querySelector('h1').hidden ? null : document.getElementById('title').textContent,
-        goal: document.getElementById('wait-goal').hidden ? null : document.getElementById('wait-goal').textContent,
+        goal: document.getElementById('wait').hidden ? null : document.getElementById('wait-goal').textContent,
         msg: document.getElementById('msg').textContent,
+        steps: [...document.querySelectorAll('#wait-plan > li')].map((li) => li.textContent),
       }));
-    assert.deepEqual(await shown(), { heading: null, goal: null, msg: 'Claude is writing your lesson…' });
+    const named = blocks.map((b, k) => `${k + 1}${b.title}`);
+    assert.deepEqual(await shown(), { heading: null, goal: '', msg: 'Writing your lesson', steps: ['', '', '', '', ''] });
 
-    // Arguments as they stream in (if the host sends them): the topic and goal once a block is written.
+    // Arguments as they stream in (if the host sends them): the topic, the goal and each step's name once it is written.
     await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, goal, blocks: [blocks[0], { type: 'algorithm' }] } } });
     await until(shown, (s) => s.heading === topic, 'the topic from the partial arguments');
-    assert.deepEqual(await shown(), { heading: topic, goal, msg: 'Claude is writing your lesson…' });
+    assert.deepEqual(await shown(), { heading: topic, goal, msg: 'Writing your lesson', steps: [named[0], '', '', '', ''] });
 
     await bridge.sendToolInput({ arguments: args });
-    await until(shown, (s) => s.msg === 'Getting photos and sources…', 'the fetching message');
-    assert.deepEqual(await shown(), { heading: topic, goal, msg: 'Getting photos and sources…' });
+    await until(shown, (s) => s.msg === 'Getting photos and sources', 'the fetching message');
+    assert.deepEqual(await shown(), { heading: topic, goal, msg: 'Getting photos and sources', steps: named });
     await shoot(tab, frame, 'tutor-loading');
 
     // The lesson replaces it: the goal is on its card, once.
@@ -447,9 +450,10 @@ test('while the lesson is written the page says so, then shows its topic and goa
   const { tab: tab2, frame: frame2, bridge: bridge2, seen: seen2 } = await openHost(BOTH);
   try {
     await bridge2.sendToolInput({ arguments: { research: 'r-1', lesson: { topic: 7, blocks: [] } } });
-    await until(() => msg(frame2), (m) => m === 'Getting photos and sources…', 'the fetching message');
+    await until(() => msg(frame2), (m) => m === 'Getting photos and sources', 'the fetching message');
     assert.ok(await frame2.locator('h1').isHidden(), 'no heading');
-    assert.ok(await frame2.locator('#wait-goal').isHidden(), 'no goal');
+    assert.equal(await frame2.locator('#wait-goal').textContent(), '', 'no goal');
+    assert.equal((await frame2.locator('#wait-plan').textContent()).trim(), '', 'no steps');
     assert.deepEqual(seen2.errors, []);
   } finally {
     await tab2.close();

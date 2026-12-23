@@ -109,8 +109,6 @@ const outline = (frame) =>
       next: text($('next'))?.replace(/\s+/g, ' ').trim() ?? null,
       chips: [...document.querySelectorAll('#chips .chip')].map((c) => c.className.replace(/^chip\s*/, '') || 'now'),
       rows: [...document.querySelectorAll('#map-list .map-row')].map(row),
-      // The opening card's own list of the steps, where that card is the open one.
-      plan: [...document.querySelectorAll('.step[data-state="now"] .plan .map-row')].map(row),
     };
   });
 const toggle = (frame) => frame.locator('#map-btn');
@@ -532,7 +530,7 @@ test('at 390px the thin bar shows, and its list has the summary lines', { timeou
   }
 });
 
-test('back on the opening card, its list says how each step went beside its name, at every width, whatever the outline shows', { timeout: 90000 }, async () => {
+test('back on the opening card, its list has each step’s name whole with its mark at the row’s end, at every width, whatever the outline shows', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context });
   try {
     await tab.setViewportSize({ width: 1280, height: 1000 });
@@ -554,25 +552,36 @@ test('back on the opening card, its list says how each step went beside its name
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
     await frame.locator('.chip').first().click();
     assert.equal(await at(frame), 'step-goal');
-    await now(frame).locator('.plan-more summary').click();
 
-    // The list's own row, whatever is beside the card: the mark (a ring for a step not done), the plain number, the
-    // name with how the step went on its line, and under them what the step is for. Show me step 1 goes to step 1.
-    const went = ['next · read', 'not run yet', '0 of 1 right first time · 1 back in Review', 'read', '1 of 2 tried · 1 right first time'];
+    // The list's own row, whatever is beside the card: the plain number, the name over as many lines as it needs, and at
+    // the end the mark of a step that has one. What the step is for and how it went are in its tooltip.
+    const went = ['read', 'not run yet', '0 of 1 right first time · 1 back in Review', 'read', '1 of 2 tried · 1 right first time'];
     const listed = async (px, mode) => {
       const what = `${px}px, ${mode ?? 'no outline'}`;
       const o = await outline(frame);
       assert.equal(o.mode, mode, what);
-      assert.deepEqual(o.plan.map((r) => r.n), lesson.blocks.map((_, k) => String(k + 1)), what);
-      assert.ok(o.plan.every((r) => !r.ringed), `${what}: plain numbers, not the outline’s rings`);
-      assert.deepEqual(o.plan.map((r) => r.mark), ['ok', 'todo', 'miss', 'ok', 'todo'], `${what}: every step’s mark`);
-      assert.deepEqual(o.plan.map((r) => r.said), went, `${what}: how each step went`);
-      assert.ok(o.plan.every((r) => r.saidAt === 'beside'), `${what}: on the name’s line: ${JSON.stringify(o.plan.map((r) => r.saidAt))}`);
-      assert.ok(o.plan.every((r) => !r.cut), `${what}: whole`);
-      assert.deepEqual(o.plan.map((r) => r.summary), lesson.blocks.map((b) => b.summary), `${what}: what each step is for`);
-      assert.ok(o.plan.every((r) => r.summaryUnder), `${what}: under the name`);
-      // The outline open beside it says less: how a step went only where there is a result to tell (the question
-      // missed, and the practice with one of its two problems tried). Step 1, read, is next and says no more.
+      const plan = await now(frame).locator('.plan button').evaluateAll((all) =>
+        all.map((b) => {
+          const [n, t, mark] = ['.n', '.t', '.disc'].map((part) => b.querySelector(part));
+          const r = (e) => e.getBoundingClientRect();
+          return {
+            n: n.textContent,
+            ringed: parseFloat(getComputedStyle(n).borderTopWidth) > 0,
+            whole: t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t).textOverflow !== 'ellipsis' && r(t).height > 0 && r(t).left >= r(n).right - 0.5,
+            mark: mark?.className.replace(/^disc\s*/, '') ?? null,
+            atEnd: !mark || (r(mark).left >= r(t).right - 0.5 && Math.abs(r(b).right - parseFloat(getComputedStyle(b).paddingRight) - r(mark).right) <= 1),
+            tip: b.title.split('\n'),
+          };
+        }),
+      );
+      assert.deepEqual(plan.map((r) => r.n), lesson.blocks.map((_, k) => String(k + 1)), what);
+      assert.ok(plan.every((r) => !r.ringed), `${what}: plain numbers, not the outline’s rings`);
+      assert.ok(plan.every((r) => r.whole), `${what}: each name whole, after its number: ${JSON.stringify(plan)}`);
+      assert.deepEqual(plan.map((r) => r.mark), ['done', null, 'wrong', 'done', null], `${what}: the mark of every step that has one`);
+      assert.ok(plan.every((r) => r.atEnd), `${what}: at the row’s end: ${JSON.stringify(plan)}`);
+      assert.deepEqual(plan.map((r) => r.tip), lesson.blocks.map((b, k) => [b.summary, went[k]]), `${what}: what each step is for, and how it went`);
+      // The outline open beside it says how a step went only where there is a result to tell (the question missed, and
+      // the practice with one of its two problems tried). Step 1, read, is next and says no more.
       if (mode === 'side') assert.deepEqual(o.rows.map((r) => r.said), ['you are here', 'next', null, went[2], null, went[4], null], `${what}: the outline’s rows`);
     };
     for (const [px, mode] of [[1200, 'side'], [760, 'strip'], [620, 'strip'], [390, null]]) {
@@ -628,9 +637,10 @@ test('a 12-step lesson with review cards, inline at 760px: folded, the frame is 
     assert.equal(await at(frame), `step-${checks[0].id}-0-review`);
     assert.equal((await outline(frame)).chips.length, 24, '12 steps, 10 review cards, the goal and the recap');
 
-    // Folded: on the first step, a review card in the middle, and the recap at the end. The strip does not scroll in
-    // the chat: it shows the numbers round the step you are on, and says at each end how many more there are (more:
-    // the ends that do). page-tests/host-fix-outline.js has the strip's ends in full.
+    // Folded: on the first step, a review card in the middle, the last one, and the recap at the end, whose card, with
+    // all there is to go over, is tall enough for every number. The strip does not scroll in the chat: it shows the
+    // numbers round the step you are on, and says at each end how many more there are (more: the ends that do).
+    // page-tests/host-fix-outline.js has the strip's ends in full.
     const strip = async (what, more) => {
       const fit = await fitted(frame, seen);
       const o = await outline(frame);
@@ -646,9 +656,12 @@ test('a 12-step lesson with review cards, inline at 760px: folded, the frame is 
     await goTo(frame, 1);
     assert.equal(await at(frame), `step-${blocks[0].id}`);
     await strip('on the first step', { above: false, below: true });
+    await goTo(frame, 22);
+    assert.match(await at(frame), /-review$/);
+    await strip('on the last review card', { above: true, below: false });
     await goTo(frame, 23);
     assert.equal(await at(frame), 'step-recap');
-    await strip('on the recap', { above: true, below: false });
+    await strip('on the recap', { above: false, below: false });
 
     // Open beside the card, in a chat wide enough for both: the frame grows to hold the outline, up to 640px, and the
     // rows scroll in it, with the one of the step you are on in view.
@@ -957,10 +970,10 @@ test('a block with no summary gets a made-up line; one with a bad summary is sho
       'Code to write',
       '8 cards to recall',
     ]);
-    // The opening card's list has the lines too.
+    // The opening card's list has the lines too, in its tooltips.
+    const all = await lines();
     await row(frame, 0).click();
-    await now(frame).locator('.plan-more summary').click();
-    assert.deepEqual(await now(frame).locator('.plan .map-row .s').allTextContents(), await lines());
+    assert.deepEqual(await now(frame).locator('.plan button').evaluateAll((rows) => rows.map((b) => b.title.split('\n')[0])), all);
     assert.deepEqual(seen.errors.filter((e) => !/jsdelivr|Failed to load resource|ERR_FAILED/.test(e)), []);
   } finally {
     await tab.close();

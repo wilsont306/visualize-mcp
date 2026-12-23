@@ -275,6 +275,8 @@ const mark = (frame, kinds) =>
       main: () => [card.querySelector('.acts [data-primary]')].find(shown),
       // Under "Where did it go wrong?": the third step.
       'wrong:3': () => [card.querySelectorAll('.went-wrong button')[2]].find(shown),
+      // In the recap: another go at the first step under "Go over these".
+      again: () => [card.querySelector('.look-again .btn-row[title="Try again"]')].find(shown),
       // The bar's next step: its arrow on a phone, else the strip's next number.
       onward: () => [document.getElementById('onward'), document.querySelector('#chips [aria-current="step"]')?.closest('li')?.nextElementSibling?.querySelector('button')].find(shown),
     };
@@ -694,7 +696,7 @@ test('under a cap on a phone, the "needs more room" line shows only for a step w
   }
 });
 
-test('under a cap on a phone, the opening card with a photo keeps Show me step 1 in the cap: the photo goes under the buttons there, and back over them when the cap is gone', { timeout: 90000 }, async () => {
+test('under a cap on a phone, the opening card with a photo keeps Start in the cap: the photo goes under the buttons there, and back over them when the cap is gone', { timeout: 90000 }, async () => {
   for (const name of ['quicksort', 'python-basics']) {
     const h = await inChat({ context: { containerDimensions: { maxHeight: 600 } } });
     try {
@@ -703,7 +705,7 @@ test('under a cap on a phone, the opening card with a photo keeps Show me step 1
       await until(() => h.frame.evaluate(() => document.querySelector('#cell-goal .photo img')?.naturalWidth > 0), Boolean, 'the photo');
       await settled(h);
       const main = await mainInFrame(h.frame);
-      assert.ok(!main.line && main.bottom <= main.view, `${name}: Show me step 1 is in the 600px frame, with no line: ${JSON.stringify(main)}`);
+      assert.ok(!main.line && main.bottom <= main.view, `${name}: Start is in the 600px frame, with no line: ${JSON.stringify(main)}`);
       const order = () => h.frame.evaluate(() => {
         const top = (s) => document.querySelector(s).getBoundingClientRect().top;
         return { photo: Math.round(top('#cell-goal .photo')), buttons: Math.round(top('#cell-goal .acts')), goal: Math.round(top('#goal-title')) };
@@ -1218,7 +1220,6 @@ test("going back to the chat on a phone, under a cap the page passes, by the pag
       while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'main', 'onward']);
       await moves(h)('fullscreen');
       await shownAs(h, 'fullscreen');
-      await h.frame.locator('#step-recap .explain-back > summary').click();
       await h.frame.locator('#explain-text').fill('The pivot goes to its place');
       await pressOnly(h, '#full-btn');
       await shownAs(h, 'inline');
@@ -1636,7 +1637,7 @@ test("in full screen on a phone, Back to the chat under a sent message, turned d
   }
 });
 
-test('a request turned down on a review card leaves the lesson working: Try again from the recap opens the card afresh, and a lesson that comes again opens', { timeout: 90000 }, async () => {
+test('a request turned down on a review card leaves the lesson working: its row in the recap opens the card afresh, and a lesson that comes again opens', { timeout: 90000 }, async () => {
   const h = await fullScreen({ insets: CLAUDE_BARS });
   try {
     await teach(h, 'quicksort');
@@ -1650,8 +1651,8 @@ test('a request turned down on a review card leaves the lesson working: Try agai
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
     await saidUnder(h, '#tutor-back', 'on the review card');
     while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'main', 'onward']);
-    // Try again puts a fresh card in the old one's place.
-    await tap(h, ['text:Try again']);
+    // Its row puts a fresh card in the old one's place.
+    await tap(h, ['again']);
     assert.equal(await at(h.frame), review);
     const [bar, head] = [await onScreen(h, '#bar'), await onScreen(h, '.step[data-state="now"] .cell-h')];
     assert.ok(wholly(h, head, bar.bottom), `the fresh card opens with its heading on the screen: ${JSON.stringify({ bar, head })}`);

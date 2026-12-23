@@ -37,6 +37,12 @@ const rows = (frame, list) =>
       here: b.getAttribute('aria-current') === 'step',
     }));
   });
+// The opening card's list: each step's number, name and mark (null for none), whether it shows, what its name says to a
+// screen reader, and its tooltip: what the step is for, then how it went.
+const plan = (frame) =>
+  now(frame).locator('.plan button').evaluateAll((all) =>
+    all.map((b) => ({ n: b.querySelector('.n').textContent, name: b.querySelector('.t').textContent, mark: b.querySelector('.disc')?.className.replace(/^disc\s*/, '') ?? null, shows: b.getClientRects().length > 0, called: b.getAttribute('aria-label'), full: b.title.split('\n') })),
+  );
 // Each chip's state, as its class says ('' for the step you are on).
 const chips = (frame) => frame.locator('.chip').evaluateAll((all) => all.map((c) => c.className.replace(/^chip\s*/, '')));
 // The open card's heading: the line over it (null where there is none), the step's number and its name.
@@ -158,13 +164,9 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     await bridge.sendToolResult(result);
     await opened(frame);
 
-    // The opening card's list: a button for each step, with what it is for; one opens that step.
-    await now(frame).locator('.plan-more summary').click();
-    const plan = await rows(frame, '.step[data-state="now"] .plan');
-    assert.deepEqual(plan.map((r) => r.n), blocks.map((_, k) => String(k + 1)));
-    assert.ok(plan.every((r) => r.mark === null), 'no marks before the lesson starts');
-    assert.deepEqual(plan.map((r) => r.summary), blocks.map((b) => b.summary), 'what each step is for');
-    assert.ok(plan.every((r) => r.said === null), 'and nothing yet on how it went');
+    // The opening card's list, there from the start: a button for each step, with what it is for in its tooltip, and
+    // nothing yet on how it went; one opens that step.
+    assert.deepEqual(await plan(frame), blocks.map((b, k) => ({ n: String(k + 1), name: b.title, mark: null, shows: true, called: `Step ${k + 1}: ${b.title}`, full: [b.summary] })));
     await now(frame).locator('.plan button').nth(quiz - 1).click();
     assert.equal(await at(frame), `step-${blocks[quiz - 1].id}`);
     assert.ok(await frame.locator('#bar').isVisible(), 'full screen and settings, once started');
@@ -218,13 +220,14 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'focus stays on the button');
 
-    // Back on the opening card, its list shows the marks too, as the numbers do, and beside each name how the step
-    // went. Show me step 1 goes to the first step, which was not opened.
+    // Back on the opening card, its list shows the marks too, where the numbers have one: red for the quiz missed, grey
+    // for the step read, none for what was not tried. The tooltips say how each step went.
     await frame.locator('.chip').first().click();
-    const again = await rows(frame, '.step[data-state="now"] .plan');
-    assert.deepEqual(again.map((r) => r.mark), (await chips(frame)).slice(1, -1));
-    assert.deepEqual(again.map((r) => r.said), ['next', 'not run yet', missed, 'read', '1 of 2 tried · 1 right first time'], 'how each step went');
-    assert.deepEqual(again.map((r) => r.summary), blocks.map((b) => b.summary), 'and what each is for');
+    const again = await plan(frame);
+    assert.deepEqual(again.map((r) => r.mark), [null, null, 'wrong', 'done', null]);
+    assert.deepEqual((await chips(frame)).slice(1, -1), ['todo', 'todo', 'miss', 'ok', 'todo'], 'the marks the numbers have');
+    assert.deepEqual(again.map((r) => r.called), blocks.map((b, k) => `Step ${k + 1}: ${b.title}${['', '', ', not quite', ', done', ''][k]}`));
+    assert.deepEqual(again.map((r) => r.full), ['not started', 'not run yet', missed, 'read', '1 of 2 tried · 1 right first time'].map((went, k) => [blocks[k].summary, went]), 'what each is for, and how each went');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -540,7 +543,7 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     const [idea, check, run, compare, practice] = lesson.blocks;
     await bridge.sendToolResult(withLesson(lesson));
     await opened(frame);
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Test me first' }).click();
     assert.equal(await at(frame), `step-${check.id}`);
     await now(frame).locator('.opt').nth(check.questions[0].answer).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
@@ -585,7 +588,7 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     for (const _ of practice.problems) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-recap');
 
-    // Show me step 1 is the whole path again, every step in order.
+    // Start is the whole path again, every step in order.
     await frame.locator('.chip').first().click();
     await press(frame);
     assert.equal(await at(frame), `step-${idea.id}`);
@@ -629,7 +632,7 @@ test('test me opens a run on its practice even when the run was opened before, i
     assert.ok(await now(frame).locator('.algo-practice').isHidden(), 'the run first, on the normal path');
     // Back to the goal, then test me: the run is the first check, and now it opens on its practice.
     await frame.locator('.chip').first().click();
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Test me first' }).click();
     assert.equal(await at(frame), `step-${run.id}`);
     await practiceInView(tab, frame);
     assert.equal(await label(frame), 'Check');

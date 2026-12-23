@@ -34,7 +34,7 @@ async function teach(bridge, { args, result }) {
   await bridge.sendToolInput({ arguments: args });
   await bridge.sendToolResult(result);
 }
-// From the opening card (Show me step 1), then on from step to step to the one with this id.
+// From the opening card (Start), then on from step to step to the one with this id.
 async function walkTo(frame, id) {
   if (await frame.locator('#bar').isHidden()) await press(frame);
   for (let n = 0; n < 12 && (await at(frame)) !== `step-${id}`; n++) await onward(frame);

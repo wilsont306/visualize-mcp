@@ -63,7 +63,7 @@ async function playToEnd(frame, steps) {
 // The quicksort lesson at its run, with More controls open and the speed at Fast.
 async function atRun(options) {
   const host = await show('quicksort', options);
-  await press(host.frame); // Show me step 1
+  await press(host.frame); // Start
   await press(host.frame); // past the idea, to the run
   assert.equal(await at(host.frame), 'step-run');
   await more(host.frame).locator('summary').click();
@@ -193,7 +193,7 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     const [choice, order, labels] = ['choice', 'order', 'label'].map((kind) => quiz.questions.find((q) => q.kind === kind));
     assert.ok(order.because && labels.because, 'the example gives both a reason');
     const band = () => now(frame).locator('.band');
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Test me first' }).click();
     assert.equal(await at(frame), `step-${quiz.id}`);
     await now(frame).locator('.opt').nth(choice.answer).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
@@ -238,7 +238,7 @@ test('a Python diagram step says what to notice, under the drawing, in body text
     const blocks = lessonOf('python').blocks;
     const drawings = blocks.filter((b) => b.type === 'diagram');
     assert.equal(drawings.length, 2);
-    await press(frame); // Show me step 1: the step bar appears
+    await press(frame); // Start: the step bar appears
     for (const b of drawings) {
       await frame.locator('.chip').nth(blocks.indexOf(b) + 1).click();
       assert.equal(await at(frame), `step-${b.id}`);

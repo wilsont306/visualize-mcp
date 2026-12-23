@@ -6,7 +6,7 @@
 // case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went, recapOf } from './harness.js';
 
 useHost();
 
@@ -51,7 +51,7 @@ test("walking on with the bar's arrow and answering nothing leaves every check g
     const { tab, frame, seen } = await show(name);
     try {
       const lesson = lessonOf(name);
-      await press(frame); // Show me step 1: the step bar appears
+      await press(frame); // Start: the step bar appears
       for (let k = 0; k < 30 && (await at(frame)) !== 'step-recap'; k++) await onward(frame);
       assert.equal(await at(frame), 'step-recap');
       const marks = await bar(frame);
@@ -64,14 +64,13 @@ test("walking on with the bar's arrow and answering nothing leaves every check g
       });
       // Nothing answered or skipped on purpose, so nothing comes back in the review: questions jumped past do not.
       assert.deepEqual(await reviewIds(frame), []);
-      const recap = now(frame);
-      assert.match(await recap.locator('.tally').textContent(), new RegExp(`Answered 0 of ${items(lesson)}`));
-      // The checks are listed as not tried yet, the first ones with a way back to each.
+      const { tally, lists } = await recapOf(frame);
+      assert.equal(tally, `${items(lesson)} not tried`);
+      // The checks are listed as not tried yet, the first three with a way back to each.
       const checks = lesson.blocks.map((b, k) => [b, k + 1]).filter(([b]) => ACTS.has(b.type));
-      assert.deepEqual(await recap.locator('.look-again h3').allTextContents(), ['Not tried yet']);
-      const goes = await recap.locator('.look-again li button').allTextContents();
-      assert.deepEqual(goes, checks.slice(0, goes.length).map(([, n]) => `Go to step ${n}`));
-      if (checks.length > goes.length) assert.match(await recap.locator('.look-again li.more').textContent(), new RegExp(`and ${checks.length - goes.length} more`));
+      const first = checks.slice(0, 3).map(([b, n]) => `${n}. ${b.title}`);
+      assert.deepEqual(lists, { 'Not tried yet': checks.length > 3 ? [...first, `and ${checks.length - 3} more`] : first });
+      assert.deepEqual(await now(frame).locator('.look-again .btn-row').evaluateAll((rows) => rows.map((r) => r.title)), checks.slice(0, 3).map(([, n]) => `Go to step ${n}`));
       // What was left can still be answered: the primary goes to the first check with a question open.
       assert.equal(await label(frame), `Answer the ${items(lesson)} you left`);
       await press(frame);
@@ -163,7 +162,7 @@ test('a question skipped on purpose is amber, its chip and its mark over the nex
   }
 });
 
-test('the recap names the goal, counts what was answered, lists what needs another look, and asks before clearing', { timeout: 90000 }, async () => {
+test('the recap asks the goal back first, counts what was answered and lists what needs another look; Start over, in Settings, asks before clearing', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await show('quicksort');
   try {
     const lesson = lessonOf('quicksort');
@@ -187,35 +186,39 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
 
     const recap = now(frame);
     assert.equal(await recap.locator('h2').textContent(), 'Recap');
-    assert.equal(await recap.locator('.recap-goal').textContent(), `Your goal: ${lesson.goal} Can you do it now?`);
-    assert.equal(await recap.locator('.recap-goal + details.explain-back summary').textContent(), 'Explain it in your own words');
-    assert.match(await recap.locator('.tally').textContent(), /1 of 4\s*right first time\s*1\s*still to put right/);
-    // What needs another look: the quiz, answered wrong, to try again; then what was not tried, each with a way to it:
-    // the checks first (the run's practice, then the practice with a problem left), then steps 1 and 4, jumped past on
-    // the test path.
-    assert.deepEqual(await recap.locator('.look-again h3').allTextContents(), ['Try these again', 'Not tried yet']);
-    const lists = recap.locator('.look-again ul');
-    assert.deepEqual(await lists.nth(0).locator('button').allTextContents(), ['Try again']);
-    assert.match(await lists.nth(0).textContent(), /Not quite/);
-    assert.deepEqual(await lists.nth(1).locator('button').allTextContents(), ['Go to step 2', 'Go to step 5', 'Go to step 1']);
-    assert.match(await lists.nth(1).textContent(), /1 of 2 tried · 1 right first time/);
-    assert.match(await lists.nth(1).locator('li.more').textContent(), /and 1 more/);
-    // The primary takes the student to what they missed. Explaining it back is there to open, not a button that stays
-    // off; the key points stay folded until the student has had a go at recalling them.
-    assert.equal(await label(frame), 'Review the 1 I missed');
+    // First, the goal to say back, with its box open.
+    assert.deepEqual(await recap.locator('.body > .explain-back:first-child > :is(h3, p, textarea)').evaluateAll((parts) => parts.map((p) => p.placeholder ?? p.textContent).filter(Boolean)), [
+      'Explain it in your own words',
+      'How would you explain why quicksort is slowest on a list that is already in order, when it splits around the last item?',
+      'Two or three sentences',
+    ]);
+    assert.ok(await recap.locator('#explain-text').isVisible());
+    // Then the counts and what needs another look: the quiz, answered wrong, for another go at it; then what was not
+    // tried, each a way to it: the checks first (the run's practice, then the practice with a problem left), then steps 1
+    // and 4, jumped past on the test path.
+    const name = (id) => `${lesson.blocks.findIndex((b) => b.id === id) + 1}. ${lesson.blocks.find((b) => b.id === id).title}`;
+    const [quiz, practice] = ['quiz', 'practice'].map((type) => lesson.blocks.find((b) => b.type === type));
+    assert.deepEqual(await recapOf(frame), {
+      tally: '1 correct 1 not quite 2 not tried',
+      lists: {
+        'Go over these': [`${name(quiz.id)} | You said “${q.options[wrong]}”. | Not quite`],
+        'Not tried yet': [name(lesson.blocks[1].id), `${name(practice.id)} | 1 of 2 tried · 1 right first time`, name(lesson.blocks[0].id), 'and 1 more'],
+      },
+      main: 'Review the 1',
+    });
+    // The primary takes the student to what they missed. The key points stay folded until the student has had a go at
+    // recalling them.
     assert.equal(await primary(frame).getAttribute('aria-disabled'), null);
-    assert.equal(await recap.locator('details.explain-back').getAttribute('open'), null);
     assert.equal(await recap.locator('details.key-points').getAttribute('open'), null);
     await shoot(tab, frame, 'progress');
 
     // The quiz's row opens its question again, on the review card waiting for it; the recap is one tap away again.
-    await recap.getByRole('button', { name: 'Try again' }).click();
+    await recap.locator('.look-again .btn-row').first().click();
     assert.equal(await at(frame), 'step-check-0-review');
     await chip(frame, -1).click();
-    // Explaining it back goes to the tutor; then the key points open.
-    await recap.locator('details.explain-back summary').click();
+    // Explaining it back goes to Claude; then the key points open.
     await recap.locator('#explain-text').fill('The pivot ends up in its final place, and each side is sorted the same way.');
-    await recap.getByRole('button', { name: 'Send to tutor' }).click();
+    await recap.getByRole('button', { name: 'Send to Claude' }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the explanation sent');
     assert.match(seen.messages[0], /in my own words/);
     assert.equal(await recap.locator('details.key-points').getAttribute('open'), '');
@@ -227,13 +230,16 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     await chip(frame, -1).click();
 
     // Start over asks first, and keeping the answers changes nothing.
-    await recap.getByRole('button', { name: 'Start over' }).click();
-    assert.equal(await recap.locator('.confirm p').textContent(), 'Clear your answers and start again?');
-    await recap.getByRole('button', { name: 'Keep my answers' }).click();
-    assert.ok(await recap.locator('.confirm').isHidden());
-    assert.match(await recap.locator('.tally').textContent(), /1 of 4\s*right first time/);
-    await recap.getByRole('button', { name: 'Start over' }).click();
-    await recap.getByRole('button', { name: 'Clear and start again' }).click();
+    assert.equal(await recap.getByRole('button', { name: 'Start over' }).count(), 0, 'not beside what there is to do next');
+    await frame.locator('#settings-btn').click();
+    const settings = frame.locator('#settings');
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    assert.equal(await settings.locator('.confirm p').textContent(), 'Clear your answers and start again?');
+    await settings.getByRole('button', { name: 'Keep my answers' }).click();
+    assert.ok(await settings.locator('.confirm').isHidden());
+    assert.equal((await recapOf(frame)).tally, '1 correct 1 not quite 2 not tried');
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    await settings.getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
     assert.equal(await at(frame), 'step-goal');
     await press(frame);
@@ -252,9 +258,8 @@ test('a lesson with nothing to answer has no count of answers in its recap', { t
     await press(frame);
     for (let k = 0; k < 10 && (await at(frame)) !== 'step-recap'; k++) await onward(frame);
     assert.equal(await at(frame), 'step-recap');
-    assert.doesNotMatch(await now(frame).locator('.tally').textContent(), /Answered/);
-    assert.equal(await now(frame).locator('.look-again li').count(), 0, 'every step was seen: none needs another look');
-    assert.equal(await label(frame), 'More practice');
+    assert.deepEqual(await recapOf(frame), { tally: '', lists: {}, main: 'Practise more' }, 'no counts, and every step was seen: none needs another look');
+    assert.ok(await now(frame).locator('.tally').isHidden(), 'no gap where the counts would be');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -318,7 +323,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
 
     // A new case answered right and the same question again both count as put right in the review.
     assert.equal(await at(frame), 'step-recap');
-    assert.match(await now(frame).locator('.tally').textContent(), /\D3\s*put right in the review/);
+    assert.equal((await recapOf(frame)).tally, '3 put right in the review 1 not tried');
     assert.match(await went(frame, 'step-practice'), /2 put right in review/);
     // Put right in the review, the steps are amber: not wrong any more, not right first time either.
     const marks = (await bar(frame)).map((c) => c.mark);
@@ -342,35 +347,37 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await frame.locator('#settings-btn').click();
     const quiz = frame.locator('#step-check');
     const recap = frame.locator('#step-recap');
-    assert.match(await recap.locator('.tally').textContent(), /Answered 0 of 4/);
+    assert.equal((await recapOf(frame)).tally, '4 not tried');
 
     // A wrong answer: the student is on that step now, and the recap counts it and lists it, at once.
     await quiz.locator('.opt').nth(wrong).click();
     await quiz.getByRole('button', { name: 'Think so' }).click();
     assert.match(await quiz.locator('.band').textContent(), /^Not quite/);
     assert.equal(await chip(frame, 3).getAttribute('aria-current'), 'step');
-    assert.match(await recap.locator('.tally').textContent(), /0 of 4\s*right first time\s*1\s*still to put right/);
-    assert.match(await recap.locator('.look-again').textContent(), /Try these again.*Try again/s);
+    const title = lesson.blocks.find((b) => b.type === 'quiz').title;
+    const missed = await recapOf(frame);
+    assert.equal(missed.tally, '1 not quite 3 not tried');
+    assert.deepEqual(missed.lists['Go over these'], [`3. ${title} | You said “${q.options[wrong]}”. | Not quite`]);
     // Its row in the outline says so once they are on another step.
     await chip(frame, 4).click();
     assert.equal(await went(frame, 'step-check'), '0 of 1 right first time · 1 back in Review');
 
     // The cell promised the question at the end: the recap's button puts it in, before the recap, and goes there.
-    assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Review the 1 I missed');
+    assert.equal(missed.main, 'Review the 1');
     await recap.locator('[data-primary]').click();
     const review = frame.locator('#step-check-0-review');
     assert.ok(await review.isVisible(), 'the review question shows in the whole lesson');
     assert.equal((await bar(frame))[3].mark, 'miss', 'left for the review, the question has turned red');
-    const title = lesson.blocks.find((b) => b.type === 'quiz').title;
     assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title} (question 1)`);
     // The review asks the question's new case.
     await review.locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await review.getByRole('button', { name: 'Think so' }).click();
     assert.match(await review.locator('.band').textContent(), /^Correct/);
     // Put right in the review (on its new case): the recap and the quiz's mark follow.
-    assert.match(await recap.locator('.tally').textContent(), /\D1\s*put right in the review/);
+    const after = await recapOf(frame);
+    assert.equal(after.tally, '1 put right in the review 3 not tried');
     assert.equal((await bar(frame))[3].mark, 'unsure');
-    assert.equal(await recap.locator('[data-primary] .go-label').textContent(), 'Answer the 3 you left', 'the two problems and the algorithm practice');
+    assert.equal(after.main, 'Answer the 3 you left', 'the two problems and the algorithm practice');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
