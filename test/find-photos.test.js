@@ -166,7 +166,7 @@ test('find_photos is listed: it only reads, reaches outside, has no page of its 
 
 test('a search gives up to six photos, best match first, each with its exact name, what Commons says, its size and credit, and a small picture', async () => {
   const hits = [
-    { name: 'As de guia 5.jpg', says: '<p>A <b>bowline</b>, tied in white rope&nbsp;&amp; taped at both ends</p>', size: [1632, 1501], picture: bytes(9001, 1) },
+    { name: 'As de guia 5.jpg', says: '<p>A <b>bowline</b>, tied in white rope&nbsp;&#38; taped at both&#x20;ends</p>', size: [1632, 1501], picture: bytes(9001, 1) },
     { name: 'Ship knots, a manual.pdf', mime: 'application/pdf' },
     { name: 'The sailor’s book of knots.djvu', mime: 'image/vnd.djvu' },
     { name: 'Dog walker with "Great Dane" dogs..jpg', picture: bytes(9002, 2) },
@@ -306,7 +306,7 @@ test('all the pictures together stay within what a chat takes: the biggest are l
 
 test('a search that finds nothing says so, one that fails says why, and neither hides what the others found', async () => {
   const stub = wikimedia({ searches: { 'bowline knot': [{ name: 'As de guia 5.jpg' }] }, busy: ['rope loop'] });
-  const r = await look(stub, { search: ['zzxqy', 'bowline knot', 'rope loop'] });
+  const r = await look(stub, { search: ['rope loop', 'zzxqy', 'bowline knot'] });
   assert.equal(r.refused, false, r.text);
   assert.deepEqual(r.photos.map((p) => p.text.match(/"([^"]+)"/)[1]), ['As de guia 5.jpg']);
   assert.match(r.last, /no picture for "zzxqy"/);
@@ -357,7 +357,8 @@ test('odd text from Commons refuses no lesson, leaves no half of a character, an
   assert.match(t.text, /“A bowline/);
   const r = await look(odd, { files: ['A.jpg'] });
   assert.match(r.photos[0].text, /“A bowline/);
-  for (const text of [r.text, t.text, t.media.lesson.author, t.media.lesson.license]) assert.ok(text.isWellFormed(), text);
+  for (const text of [r.text, t.text]) assert.ok(text.isWellFormed(), text);
+  assert.deepEqual([t.media.lesson.author, t.media.lesson.license], ['b'.repeat(119), 'b'.repeat(119)]);
   // 300,000 characters that a pattern could go over again and again: many seconds, and no other chat answered meanwhile.
   const endless = wikimedia({ files: { 'A.jpg': { says: `A bowline<br style="${'display:none;'.repeat(23_000)}">` } } });
   const started = performance.now();
@@ -407,11 +408,12 @@ test('where Commons assumed the author, the credit is the name alone; other cred
     [assumed(long), long],
     ['Jane Doe, assumed by all to be the author', 'Jane Doe, assumed by all to be the author'],
     ['No machine-readable author provided.', 'No machine-readable author provided.'],
+    ['', null],
   ]) {
     const stub = wikimedia({ files: { 'Balisong closed.jpg': { artist } } });
     assert.equal((await teach(stub, { goal: { file: 'Balisong closed.jpg' } })).media.lesson.author, author);
     const seen = (await look(stub, { files: ['Balisong closed.jpg'] })).photos[0].text;
-    assert.ok(seen.includes(author), seen);
+    assert.ok(seen.includes(`Author: ${author ?? 'not given'}`), seen);
   }
 });
 
