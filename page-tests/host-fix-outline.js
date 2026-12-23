@@ -836,8 +836,8 @@ test('an end of the strip opens the outline at the steps it counts: tapped, with
       }
       const rows = frame.locator('#map-list .map-row');
       const total = await rows.count();
-      // Step 2, from its number in the strip.
-      await tap(tab, frame.locator('#chips .chip').nth(2), touch);
+      // Step 1, a few lines to read, from its number in the strip: a card shorter than the strip.
+      await tap(tab, frame.locator('#chips .chip').nth(1), touch);
       await fitted(frame, seen);
       const { above, below } = await counted(frame);
       assert.ok(below.length > 0, `${what}: the strip leaves out steps below: ${JSON.stringify({ above, below })}`);
@@ -1049,18 +1049,18 @@ test('in the chat the arrows go on past the numbers the strip shows: each one th
     await press(frame);
     const chips = frame.locator('#chips .chip');
     const total = await chips.count();
-    await tap(tab, chips.nth(2), false);
+    await tap(tab, chips.nth(1), false); // step 1, a card shorter than the strip
     await fitted(frame, seen);
     const on = () => frame.evaluate(() => [...document.querySelectorAll('#chips .chip')].indexOf(document.activeElement));
     const { below } = await counted(frame);
     assert.ok(below.length > 0, `the strip leaves out steps below: ${JSON.stringify(below)}`);
-    await chips.nth(2).focus();
-    for (let k = 3; k < total; k++) {
+    await chips.nth(1).focus();
+    for (let k = 2; k < total; k++) {
       await tab.keyboard.press('ArrowDown');
       assert.equal(await on(), k, `ArrowDown to number ${k}`);
       assert.ok((await onScreen(tab, chips.nth(k))).whole, `number ${k} shows whole`);
     }
-    // On the recap's number, with step 2 open still: the end above counts the numbers that made room for it, and opens
+    // On the recap's number, with step 1 open still: the end above counts the numbers that made room for it, and opens
     // the rows at them.
     const { above } = await counted(frame);
     assert.ok(above.length > 0, `the strip leaves out steps above: ${JSON.stringify(await counted(frame))}`);
