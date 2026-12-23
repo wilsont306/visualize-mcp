@@ -263,7 +263,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       'save_research',
       {
         title: 'Save the research',
-        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill at least one pro video reference (start and end in seconds) and safety advice. Returns the research id for teach and practice.`,
+        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. Returns the research id for teach and practice.`,
         inputSchema: briefSchema,
       },
       saveResearch,

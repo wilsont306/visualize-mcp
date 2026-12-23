@@ -1,24 +1,28 @@
 // The research step. Before any lesson is built, the model in the chat researches the topic with its own web search
 // and hands the server a brief: where it looked, what it found (each finding citing its sources), the misconceptions
-// people have, the exercises the sources use (so practice can be different), and, for a physical skill, the moments
-// in professional footage to study and how to practise safely. The server keeps the brief and builds lessons only from
-// a saved one. Nothing here searches; it checks that the research is there and holds together.
+// people have, the exercises the sources use (so practice can be different), and, for a physical skill, how to practise
+// safely and, when a video turned up, the moments in it to study. The server keeps the brief and builds lessons only
+// from a saved one. Nothing here searches; it checks that the research is there and holds together.
 
 export const KINDS = ['skill', 'algorithm', 'concept'];
 export const SOURCE_TYPES = ['video', 'article', 'docs', 'paper', 'book', 'forum', 'course'];
 
+// The save_research schema states these too, for the model to read before it writes (lesson/schema.js).
 export const BRIEF_LIMITS = {
   sources: [3, 20],
   domains: 2, // different websites at least
   facts: [3, 40],
   misconceptions: [1, 15],
   examples: [0, 30],
-  references: [1, 10], // professional footage moments, skills only
-  safety: [1, 10], // skills only
+  references: [0, 10], // professional footage moments, skills only, when a video turned up
+  safety: [1, 10], // a skill needs one; other kinds may have some
   steps: [0, 30],
+  prerequisites: [0, 10],
   text: 500,
   short: 160,
+  name: 32, // a reference's id
 };
+const L = BRIEF_LIMITS;
 
 // What to look for, by kind of topic. research_plan returns it, and the save_research description repeats it short.
 export const PLAN = {
@@ -62,7 +66,6 @@ export function domainOf(url) {
 export function checkBrief(brief) {
   const problems = [];
   const bad = (where, what) => problems.push(`${where}: ${what}`);
-  const L = BRIEF_LIMITS;
   const text = (where, v, max = L.text, optional = false) => {
     if (v === undefined && optional) return true;
     if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
@@ -130,10 +133,10 @@ export function checkBrief(brief) {
       if (!ids.has(e.source)) bad(`examples[${i}].source`, `${JSON.stringify(e.source)} is not a source id`);
     });
   }
-  if (brief.prerequisites !== undefined && list('prerequisites', brief.prerequisites, [0, 10])) brief.prerequisites.forEach((p, i) => text(`prerequisites[${i}]`, p, L.short));
+  if (brief.prerequisites !== undefined && list('prerequisites', brief.prerequisites, L.prerequisites)) brief.prerequisites.forEach((p, i) => text(`prerequisites[${i}]`, p, L.short));
 
   const isSkill = brief.kind === 'skill';
-  if (brief.references !== undefined || isSkill) {
+  if (brief.references !== undefined) {
     if (!isSkill) bad('references', 'are for skills: professional footage to compare with');
     else if (list('references', brief.references, L.references)) {
       brief.references.forEach((r, i) => {
