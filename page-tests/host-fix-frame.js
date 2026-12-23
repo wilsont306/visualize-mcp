@@ -14,7 +14,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, now, opened, at, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, back, SHOTS } from './harness.js';
 
 useHost();
 
@@ -165,15 +165,19 @@ async function inSight(h, parts) {
   for (const [name, selector] of Object.entries(parts)) boxes[name] = await onScreen(h, `.step[data-state="now"] ${selector}`);
   return { ...boxes, sight, out: Object.keys(parts).filter((name) => !wholly(h, boxes[name], ...sight)) };
 }
-// A button pressed as a thumb reaches it: what scrolls (the chat inline, the page in full screen) scrolls until the
-// button sits this far down the screen, at 85% of its height, and it is tapped there. Past the foot of a frame the chat
-// caps, the page scrolls in its frame first.
-async function thumb(h, selector, down = 0.85) {
+// A button brought where a thumb reaches it: what scrolls (the chat inline, the page in full screen) scrolls until the
+// button sits this far down the screen, at 85% of its height. Past the foot of a frame the chat caps, the page scrolls
+// in its frame first.
+async function reach(h, selector, down = 0.85) {
   assert.ok(await onScreen(h, selector), `${selector} to press`);
   if (!h.full) await h.frame.evaluate((s) => scrollBy(0, Math.max(0, document.querySelector(s).getBoundingClientRect().bottom - innerHeight)), selector);
   const by = Math.round((await onScreen(h, selector)).bottom - h.screen.height * down);
   if (h.full) await h.frame.evaluate((px) => scrollBy(0, px), by);
   else await h.tab.evaluate((px) => window.__chat().scrollBy({ top: px, behavior: 'instant' }), by);
+}
+// And pressed there.
+async function thumb(h, selector, down) {
+  await reach(h, selector, down);
   await pressHere(h, selector);
 }
 // A button pressed where it is on the screen now, and the page settled after it; or only pressed, where it moves the view
@@ -188,6 +192,20 @@ async function pressOnly(h, selector) {
   else await h.tab.mouse.click(s.x, (s.top + s.bottom) / 2);
 }
 const frameHeight = (h) => h.tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height));
+// A host that has yet to move the frame: it stays where it is, as tall as it is, until the test lets it go.
+async function hold(h) {
+  await h.tab.evaluate(() => {
+    const f = document.getElementById('f');
+    const rule = document.createElement('style');
+    rule.id = 'held';
+    rule.textContent = `#f { position: ${getComputedStyle(f).position} !important; height: ${f.offsetHeight}px !important; }`;
+    document.head.append(rule);
+  });
+  return async () => {
+    await h.tab.evaluate(() => document.getElementById('held').remove());
+    await settled(h);
+  };
+}
 // A host that moves the view: out of the chat to fill the screen, and back to its place there, with the chat scrolled
 // as it was. late: the frame moves first, and the host says how it shows the view once it is on its way, as Claude's
 // docs have it. insets: its bars over the full screen. Returns the move, for the host's own button; the page's buttons
@@ -853,6 +871,69 @@ test('in the chat, once the frame fits a card that opened, the chat stays where 
     await until(() => h.frame.evaluate(() => innerWidth), (w) => w === 640, 'a narrower chat');
     await settled(h);
     assert.equal(await h.tab.evaluate(() => window.__chat().scrollTop), scrolled);
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
+
+// The chat fits the frame a moment after a card grows, and what the student is on comes into view again then. What they
+// type in between is an answer, not a scroll.
+for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+  test(`inline at ${width}px, an answer typed right after Try one yourself, before the chat has fitted the frame, leaves its box and Check on the screen`, { timeout: 60000 }, async () => {
+    const h = await inChat({ screen, width, touch: width < 600, below: 900 });
+    try {
+      await teach(h, 'quicksort');
+      while ((await at(h.frame)) !== 'step-run') await tap(h, ['main']);
+      const { selector } = await mark(h.frame, ['text:Try one yourself']);
+      await reach(h, selector);
+      const letGo = await hold(h);
+      await pressOnly(h, selector);
+      const field = h.frame.locator('.step[data-state="now"] .algo-practice input');
+      await until(() => field.evaluate((f) => document.activeElement === f), Boolean, 'the box to have the keyboard');
+      await h.tab.keyboard.type('14, 7');
+      for (const key of ['ArrowUp', 'ArrowDown', 'Home', 'End']) await h.tab.keyboard.press(key); // the caret goes along
+      await letGo();
+      const s = await inSight(h, { field: '.algo-practice input', check: '.acts [data-primary]' });
+      assert.deepEqual(s.out, [], JSON.stringify(s));
+      assert.equal(await field.inputValue(), '14, 7');
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  });
+}
+
+test('under a cap, a key that scrolls, pressed as a card opens, leaves the page where it went once the chat has fitted the frame', { timeout: 60000 }, async () => {
+  const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, cap: 600 });
+  try {
+    await teach(h, 'quicksort');
+    await pressHere(h, (await mark(h.frame, ['main'])).selector);
+    const head = () => h.frame.evaluate(() => Math.round(document.querySelector('#step-run .cell-h').getBoundingClientRect().bottom));
+    for (const key of ['PageDown', 'End', 'Space', 'ArrowDown']) {
+      // From a card shorter than the cap to one taller than it: the frame grows to the cap, and the page scrolls in it.
+      assert.equal(await at(h.frame), 'step-idea');
+      const letGo = await hold(h);
+      await pressOnly(h, (await mark(h.frame, ['main'])).selector);
+      await until(() => at(h.frame), (id) => id === 'step-run', 'the next card');
+      await frames(h.frame, 3);
+      assert.ok((await head()) > 0, `${key}: the card opens with its heading in view`);
+      for (let n = 0; n < 20 && (await head()) > 0; n++) {
+        // The browser slides a key's scroll: the next press is once it has ended.
+        await h.frame.evaluate(() => {
+          window.__ended = false;
+          document.addEventListener('scrollend', () => (window.__ended = true), { once: true });
+        });
+        await h.tab.keyboard.press(key);
+        await until(() => h.frame.evaluate(() => window.__ended), Boolean, `${key} to scroll the page`);
+      }
+      assert.ok((await head()) <= 0, `${key} scrolls the page past the heading, which ends at ${await head()}px`);
+      await letGo();
+      assert.equal(await frameHeight(h), 600);
+      assert.ok((await head()) <= 0, `${key}: the page is not pulled back to the heading, which ends at ${await head()}px`);
+      await back(h.frame);
+      await settled(h);
+    }
     assert.deepEqual(errors(h), []);
   } finally {
     await h.tab.close();

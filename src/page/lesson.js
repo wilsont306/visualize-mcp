@@ -2705,9 +2705,9 @@ export function start({ font }) {
   // Brings part of the page into view: show() scrolls it there. The frame may not have the size it is going to yet:
   // inline, the chat fits it to the page once it hears the page's new height; and when the view has moved, to full screen
   // or back (moved), the page can hear so before the frame has its new size. A host may slide it there, too. A scroll made
-  // on the way can come undone, so show() runs again each time the frame changes size, until the student scrolls, taps,
-  // presses a key or goes to another step. In the chat it stops once the frame fits the page: the page can't see the
-  // student scroll the chat.
+  // on the way can come undone, so show() runs again each time the frame changes size, until the student scrolls, taps or
+  // goes to another step. In the chat it stops once the frame fits the page: the page can't see the student scroll the
+  // chat.
   function inView(show, { moved = false } = {}) {
     show();
     showAgain = inlineInChat() || moved ? show : null;
@@ -2718,12 +2718,13 @@ export function start({ font }) {
     if (inlineInChat() && innerHeight >= Math.min(document.documentElement.scrollHeight, chatCap() || Infinity)) showAgain = null;
     show();
   });
-  for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
-    addEventListener(type, () => {
-      showAgain = null;
-      landing = null;
-    }, { capture: true, passive: true });
-  }
+  const letGo = () => (showAgain = landing = null);
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, letGo, { capture: true, passive: true });
+  // A key that scrolls the page lets go too. In a field, the arrows, Home, End and Space are for what is typed there.
+  addEventListener('keydown', (e) => {
+    const inField = e.target.matches?.('input, textarea, select');
+    if (/^Page(Up|Down)$/.test(e.key) || (!inField && /^(Arrow(Up|Down)|Home|End| )$/.test(e.key))) letGo();
+  }, true);
   // The most height the chat lets the view be, where it says (containerDimensions.maxHeight); 0 where it doesn't, and in
   // full screen. Claude gives one to every view in the chat, and the page may not reach it.
   const chatCap = () => (inlineInChat() && host?.getHostContext()?.containerDimensions?.maxHeight) || 0;
