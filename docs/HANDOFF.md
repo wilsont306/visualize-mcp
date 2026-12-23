@@ -6,7 +6,7 @@ Where the project stands as of 20 December 2026, so the next person or session c
 
 **learn** (npm `visualize-mcp`, MIT) is an MCP server that teaches anything inside an AI chat. The chat model researches the topic with its own web search, and the server saves that research only if it holds together: 3+ sources from 2+ sites, with cited facts and misconceptions. The model then builds an interactive lesson from it, which shows inline in the chat (MCP Apps) and, run locally, is also saved as a standalone HTML file. The server writes no content of its own; it checks what the model writes and refuses lessons that don't cite the research or that copy its exercises. Two kinds of block do compute things: sorting algorithms, which the engine runs, and Python code exercises, which run in the browser. Footage comparison is computed too, with MediaPipe on the device.
 
-Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `learn`. The server also sends MCP `instructions`: use these tools when someone wants to learn, and tutor rather than lecture (ask before telling, hint before answering).
+Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, and the prompt `learn`. The server also sends MCP `instructions`: use these tools when someone wants to learn, and tutor rather than lecture (ask before telling, hint before answering).
 
 ## Where things are
 
@@ -16,9 +16,10 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `src/server.js` | Stdio entry, for Claude Desktop and Claude Code; `--http` starts `http.js` |
 | `src/http.js`, `src/web.js` | Hosted server: a Node HTTP adapter, and a fetch handler shared with the Worker |
 | `worker/index.js`, `wrangler.toml`, `scripts/build-worker.js` | Cloudflare Workers deployment, with research in KV |
-| `src/store.js`, `src/kv-store.js` | Research storage: local temp dir, hosted memory or dir, Workers KV |
+| `src/store.js`, `src/kv-store.js` | Research storage, 30 days: the user's data folder on their own computer (`userDataDir`, or `LEARN_DATA_DIR`), hosted memory or dir, Workers KV |
 | `src/research/brief.js` | Research plans, the brief's rules, and the copy check |
 | `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (strict on the server, lenient on the page: `readLesson`) and the input schemas |
+| `src/media/commons.js` | Photos from Wikimedia Commons: what `find_photos` shows the model, and what `teach` looks up |
 | `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
 | `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
 | `docs/lesson-format.md` | The research and lesson format |
@@ -38,7 +39,7 @@ npm test                 # unit tests: engines, rules, server over stdio and HTT
 npm run test:host        # page-tests/host*.js: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
 SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's screenshots at 2x (see FEATURES.md)
 npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
-npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
+npm run test:worker      # 4: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
 ```
 
@@ -88,7 +89,7 @@ The owner first chose the **living notebook** from five options (`docs/design/RE
 
 - **Clean and plain.** One column and plain type throughout (diagrams keep their hand-drawn labels), with a neutral palette in light and dark. The notebook's squared margin, step-number rings, heading underlines and margin notes are gone.
 - **Goal first.** The first card shows the goal sentence, its photo, any safety notes and the numbered list of steps, then Start. The old meta line under the title is gone; "written by the AI from these sources" moved to the sources list in the recap.
-- **Photos from Wikimedia Commons** on the goal, on notes and on each how-to step (`src/media/commons.js`). `teach` looks each one up: a missing file refuses the lesson, and the page gets a sized image with author and licence for the credit line. If Commons can't be reached, named photos show unchecked and searched ones are left out. The page may load images from commons, upload and thumb.wikimedia.org.
+- **Photos from Wikimedia Commons** on the goal, on notes and on each how-to step (`src/media/commons.js`). `find_photos` shows the model up to 6 with what Commons says of each, so it uses ones it has seen. `teach` looks each one up: a missing file refuses the lesson, and the page gets a sized image with author and licence for the credit line. If Commons can't be reached, named photos show unchecked and searched ones are left out. The page may load images from commons, upload and thumb.wikimedia.org.
 - **Less filler.** Notes are at most 360 characters, steps 200 and the goal 160. The model is told to write like a coach (short, direct, a verb first, no filler), and the page's own labels are shorter.
 - **Move freely** (after the owner's second test: being held on a question was the most annoying thing). A step bar under the title has a chip for the goal, every step, the review cards and Done: tap any to go there, or use ‹ › (Alt+← →). Every question can be skipped. Review covers only questions answered wrong or skipped on purpose, not ones jumped past. Settings switch between one step at a time and the whole lesson, and between Light, Dark and Match the chat; they are kept between lessons where the frame allows storage.
 - **Bold and clear, on a yellow pad** (after the owner picked the bold look from six light designs, and research on what people like to study with: `docs/design/light/`). The default style is Bold: black text, thick outlines with a hard shadow, black buttons, 18 px text. The page is yellow squared paper with warm off-white cards, since warm backgrounds read best (Rello & Bigham 2017). Settings add Style (Bold, Clean), Paper (Yellow, Cream, White, Blue; light mode only), Text (Normal, Large, Larger) and Font (Plain, Wide, Book). Each is a `data-` attribute on `<html>` (`style`, `paper`, `text`, `font`) that only changes colour tokens and a few outline rules, so the layout is the same in all of them. Text size scales the type tokens through `--k`; Book is 8% larger through `--kf`, since a serif reads smaller.

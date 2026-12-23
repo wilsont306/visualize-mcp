@@ -159,6 +159,12 @@
     "topic": "Balisong: the Y2K rollover",
     "level": "beginner",
     "goal": "Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.",
+    "keyPoints": [
+      "As you open, the bite handle rolls around your thumb, which stays still, and you catch it in your normal grip.",
+      "Keep your fingertips out of the handles' path: closing handles pinch, even on a trainer.",
+      "Learn it slowly, on a trainer. Speed comes once the motion is clean.",
+      "Once 8 tries out of 10 are clean, you are ready for the next move."
+    ],
     "blocks": [
       {
         "type": "note",
@@ -521,8 +527,8 @@
             "answer": 0,
             "why": [
               null,
-              "Slow is how teachers say to learn it; pinches come from where the fingers are.",
-              "A trainer has no edge, but its handles still pinch."
+              "Teachers say to learn it slowly.",
+              "An edge would cut you, not pinch you."
             ],
             "because": "The closing handles are pinch points: a fingertip in their path gets caught, so keep your fingertips clear of it.",
             "again": {
@@ -535,7 +541,7 @@
               "answer": 0,
               "why": [
                 null,
-                "A tight grip puts the fingertips in the handles' path: that is where pinches come from.",
+                "They grip it hard already, and still get pinched.",
                 "Speed doesn't clear the path: teachers say to learn it slowly first."
               ],
               "because": "The handles need room to swing; a tight grip puts fingertips in their path, where they get pinched."
@@ -547,8 +553,8 @@
             "items": [
               "Start a basic opening",
               "Let the bite handle swing out",
-              "Let it roll around your thumb",
-              "Catch it in your normal grip"
+              "Let the handle roll around your thumb",
+              "Catch the knife in your normal grip"
             ],
             "because": "The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move."
           },

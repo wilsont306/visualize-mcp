@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { MAX_CALL } from '../src/learn.js';
 import { startHttp } from '../src/http.js';
+import { createWebApp } from '../src/web.js';
 import { hostedStore } from '../src/store.js';
 import { kvStore } from '../src/kv-store.js';
 
@@ -14,11 +16,9 @@ const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples
 const QUICK = await load('quicksort');
 const PY = await load('python-basics');
 
-let tmp, hosted;
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-http-'));
-  hosted = await startHttp({ port: 0, store: hostedStore({ dir: join(tmp, 'data') }) });
-});
+// Started before any test is there, so that after() can close it even when no test here has the name asked for.
+const tmp = await mkdtemp(join(tmpdir(), 'learn-http-'));
+const hosted = await startHttp({ port: 0, store: hostedStore({ dir: join(tmp, 'data') }) });
 after(async () => {
   await hosted.close();
   await rm(tmp, { recursive: true, force: true });
@@ -34,11 +34,11 @@ async function call(client, name, args) {
   return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
 }
 
-test('over HTTP the server offers the same four tools, the learn prompt and the lesson page with its CSP', async () => {
+test('over HTTP the server offers the same five tools, the learn prompt and the lesson page with its CSP', async () => {
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
     const { prompts } = await client.listPrompts();
@@ -126,7 +126,7 @@ test('the hosted store forgets research after the days it keeps it, and the olde
   assert.deepEqual(await store.loadBrief('r-dd'), { n: 4 });
 });
 
-test('the plain routes: a health check, a page that says how to connect, 404 elsewhere, and a cap on the body', async () => {
+test('the plain routes: a health check, a page that says how to connect, and 404 elsewhere', async () => {
   const base = hosted.url.replace(/\/mcp$/, '');
   const health = await fetch(`${base}/health`);
   assert.equal(health.status, 200);
@@ -134,8 +134,40 @@ test('the plain routes: a health check, a page that says how to connect, 404 els
   const home = await fetch(`${base}/`, { headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'learn.example.com' } });
   assert.match(await home.text(), /https:\/\/learn\.example\.com\/mcp/);
   assert.equal((await fetch(`${base}/nope`)).status, 404);
-  const big = await fetch(hosted.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(5 * 1024 * 1024) });
-  assert.equal(big.status, 413);
+});
+
+test('a call that is too large hears how large one may be and what to do, before all of it is in', async () => {
+  const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+  const app = createWebApp({ store: hostedStore(), page: () => '<!doctype html><title>Lesson</title>', log: () => {} });
+  // To the server in Node, and to the app itself, as the Worker hands it a request.
+  const ways = { node: (sent) => fetch(hosted.url, sent), app: (sent) => app.fetch(new Request('https://learn.example.com/mcp', sent)) };
+  // A whole call with its length, or pieces of one with no length and, where asked, with no end.
+  const post = (body) => ({ method: 'POST', headers, body, duplex: 'half', signal: AbortSignal.timeout(20_000) });
+  const pieces = (body, { ends = true } = {}) =>
+    new ReadableStream({
+      start(c) {
+        for (let i = 0; i < body.length; i += 65_536) c.enqueue(new TextEncoder().encode(body.slice(i, i + 65_536)));
+        if (ends) c.close();
+      },
+    });
+  const call = (length) => JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }).padEnd(length);
+  try {
+    for (const [what, send] of Object.entries(ways)) {
+      for (const body of [call(MAX_CALL), pieces(call(MAX_CALL))]) {
+        const taken = await send(post(body));
+        assert.equal(taken.status, 200, `${what}: as large as one may be`);
+        assert.match(await taken.text(), /"name":"teach"/);
+      }
+      for (const body of [call(MAX_CALL + 1), pieces(call(MAX_CALL + 1), { ends: false })]) {
+        const refused = await send(post(body));
+        assert.equal(refused.status, 413, `${what}: one byte more`);
+        assert.equal(refused.headers.get('content-type'), 'text/plain; charset=utf-8');
+        assert.match(await refused.text(), /too large: at most 2 MB\. .*send a shorter one/, what);
+      }
+    }
+  } finally {
+    await app.close();
+  }
 });
 
 test('the Workers KV store keeps each brief under its id with an expiry, and returns null for one it lacks', async () => {

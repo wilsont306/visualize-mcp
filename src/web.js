@@ -4,9 +4,7 @@
 //   GET  /        a short page that says how to add the connector
 //   GET  /health  "ok", for the host's health checks
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { createLearn } from './learn.js';
-
-export const MAX_BODY = 4 * 1024 * 1024; // the largest brief or lesson is far smaller
+import { createLearn, MAX_CALL, TOO_LARGE } from './learn.js';
 
 // Any browser-based MCP client (such as the MCP Inspector) may call it; it holds no cookies or user data to protect.
 export const CORS = {
@@ -27,7 +25,7 @@ function origin(request) {
 }
 
 export function createWebApp({ store, page, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
-  const mcp = createMcpHandler(createLearn(store, { page }), { onerror: (err) => log(err.message) });
+  const mcp = createMcpHandler(createLearn(store, { page }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
   async function fetch(request) {
     const { pathname } = new URL(request.url);
     try {
@@ -35,8 +33,8 @@ export function createWebApp({ store, page, log = (msg) => console.error(`[learn
       if (pathname === '/' && request.method === 'GET') return text(200, HOME(origin(request)), 'text/html; charset=utf-8');
       if (pathname !== '/mcp') return text(404, 'Not found. The MCP endpoint is /mcp.\n');
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-      if (Number(request.headers.get('content-length')) > MAX_BODY) return text(413, 'Request body too large\n');
       const response = await mcp.fetch(request);
+      if (response.status === 413) return text(413, `${TOO_LARGE}\n`);
       const headers = new Headers(response.headers);
       for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
