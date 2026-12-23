@@ -570,20 +570,25 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .left-out { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .left-out p + p { margin-top: var(--ds-s1); }
 
-/* What Ask offers: a few questions to tap, a row each, under the card's heading and in the card's own flow: the chat
- * sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. While it is open,
- * Enter sends the question the keyboard is on: only that one shows ↵, and the card's main button hides its own. */
-.ask-list { margin-bottom: var(--ds-s4); }
+/* What Ask offers: a few questions to tap, a row each, over the card's buttons and in the card's own flow: the chat sizes
+ * the frame to the page, so a list hung over the card could be cut off at the frame's edge. While it is open, Enter sends
+ * the question the keyboard is on, and the main button does not show ↵. Ask says Close then, and is as wide as it was:
+ * the longer word takes its room from the button's sides, so the heading beside it does not move. */
+.ask[aria-expanded="true"] { display: inline-grid; grid-template-columns: auto auto; align-content: center; gap: 0 var(--ds-s2); padding-inline: var(--ds-s1); }
+.ask[aria-expanded="true"] > .ic { justify-self: end; }
+.ask[aria-expanded="true"]::after { content: 'Ask'; grid-column: 1 / -1; height: 0; padding-inline: calc(var(--ds-icon) + 2 * var(--ds-s2)) var(--ds-s2); visibility: hidden; }
+.ask-list { padding-top: var(--ds-s4); }
 .ask-list .btn-row { min-height: var(--ds-tap-main); justify-content: space-between; border-radius: 0; border-bottom: var(--ds-line) solid var(--ds-hair); }
-.ask-list .btn-row:first-child { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .btn-row > .ic { color: var(--ds-text-2); }
+@media (forced-colors: active) { .ask-list .btn-row > .ic { color: inherit; } } /* a drawing keeps a colour of its own there */
 .ask-list .small-note { margin-top: var(--ds-s2); }
-.ask-list .btn-row:not(:focus) > .kbd, .cell:has(> .ask-list:not([hidden])) > .acts .kbd { visibility: hidden; }
+.cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
 
-/* What happened to a message for the tutor: a line by the button that sent it (under the card's heading for Ask, just
- * below the foot or line card for a button there), and the text to copy when the page can't be sure it reached the chat.
- * It closes with the line or error card it is under. */
+/* What happened to a message for the tutor: a line by the button that sent it (where Ask's list was for one of its
+ * questions, just below the foot or line card for a button there), and the text to copy when the page can't be sure it
+ * reached the chat. It closes with the line or error card it is under. */
 .tutor { margin-block: var(--ds-s3); }
-.cell-h + .tutor { margin-top: 0; }
 .tutor:last-child { margin-bottom: 0; }
 .tutor-note { margin-top: var(--ds-s2); }
 .tutor > .tutor-note { margin: 0; }

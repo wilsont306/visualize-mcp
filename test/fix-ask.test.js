@@ -38,7 +38,8 @@ test('chat-8: a check far from Ask can be named in its questions, so they read a
   const noun = 'the practice problem';
   assert.deepEqual(checkAsks(what, null, false, noun).list, ['Can you give me a hint for the practice problem?', 'Can you say the practice problem another way?', 'Which idea do I need for the practice problem?']);
   const missed = checkAsks(what, { right: false, said: '3', truth: '5' }, false, noun);
-  assert.deepEqual(missed.list, [['Why is my answer wrong?', HINT_FIRST], 'Can you give me a hint for the practice problem?', 'Which idea do I need for the practice problem?']);
+  // After a miss the card has a button for a hint, so Claude is asked for something else: an example like it.
+  assert.deepEqual(missed.list, [['Why is my answer wrong?', HINT_FIRST], 'Can you show me an example like the practice problem?', 'Which idea do I need for the practice problem?']);
   assert.equal(missed.sealed, true);
   // Without a name, the questions are as before.
   assert.deepEqual(checkAsks(what, null, false).list, ['Can you give me a hint?', 'Can you say the question another way?', 'Which idea do I need here?']);

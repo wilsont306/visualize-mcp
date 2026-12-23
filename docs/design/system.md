@@ -242,7 +242,7 @@ disabled, current, done (✓), missed (✗), unsure (?).
 
 - One line above what it labels, `--ds-cap`/600 `--ds-text-2`, sentence case, 4px above its subject, optional 16px icon.
 - Used for: "Goal" (opening page), the kind of question where it changes what you do ("Predict", "Put in order", "Label
-  the diagram"), "Review 1 of 2" (review card), "Ask Claude", "Go over these", "Contents" (outline), the opening page's
+  the diagram"), "Review 1 of 2" (review card), "Ask", "Go over these", "Contents" (outline), the opening page's
   "5 steps · about 6 min · beginner".
 - One of several questions or problems says which: "Problem 2 of 5", then a track of 16px marks (✓, ✗, ? as answered, the
   one in play as its number on `--ds-text`, an 8px ring for the ones to come). It stands over the question, not over the
@@ -407,14 +407,18 @@ Five kinds. One state set for all of them.
 
 - Ask is in the head on every step. Its list opens at the end of the section, above the foot and under the comment if
   there is one: the question stays where it was. The list comes into view and its first question takes the focus.
-- While it is open the button reads "Close" with a ✕, so the button and its list read as one thing.
-- Anatomy: eyebrow "Ask" with the chat icon; up to four questions as rows; one caption line that says the answer comes in
-  the chat.
+- While it is open the button reads "Close" with a ✕, so the button and its list read as one thing. The button keeps its
+  width: the longer word takes its room from the sides, so the heading beside it does not move.
+- Anatomy: eyebrow "Ask" with the chat icon; up to four questions as rows; one caption line, "The answer comes in the chat.
+  Ask anything else there." No host is named: the words are right in any chat.
 - Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins.
 - Behaviour: a tap sends that question, with the step and the answer, as the student's message. Pressing Ask again or
   Esc closes the list; it never sends.
-- After a miss the questions do not repeat the Hint button ("Why is 'about the same' wrong?", "Show it on a list of 4
-  numbers", "Which idea do I need here?").
+- For the keyboard the list comes right after the button, though it stands further down: Tab on the button goes to the
+  first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
+- What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view.
+- After a miss the questions do not repeat the Hint button ("Why is my answer wrong?", "Can you show me a similar
+  example?", "Which idea do I need here?").
 - Must not: show a text box, push the question down, carry a ↵, or look like an answer (no rings).
 
 ### The Next line

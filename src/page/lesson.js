@@ -100,6 +100,13 @@ function choice(what, options, picked) {
 }
 // An eyebrow: one line over what it names.
 const eyebrow = (...children) => el('p', { className: 'eyebrow' }, ...children);
+// Ask opens and closes its list of questions, and its sign and its word say which a press does now.
+function askFace(button, open) {
+  button.replaceChildren(icon(open ? 'x' : 'ask'), el('span', { className: 'word' }, open ? 'Close' : 'Ask'));
+  button.setAttribute('aria-label', open ? 'Close the questions' : ASK);
+  button.setAttribute('aria-expanded', String(open));
+  return button;
+}
 
 // The items in an order other than the one given (unless there is only one way), the same on every load.
 export function shuffle(items, seed) {
@@ -429,9 +436,8 @@ export function start({ font }) {
     const over = Object.assign(eyebrow(), { id: `${step.id}-over`, hidden: true });
     const number = step.label ? [el('span', { className: 'n' }, step.label), ' '] : [];
     const heading = el('h2', { id: `${step.id}-title`, tabIndex: -1 }, ...number, el('span', { className: 'words' }, rich(step.heading)));
-    // Ask opens a few questions to tap, under the heading (openAsk).
-    const ask = btn('', 'compact ask', { ariaLabel: ASK, ariaExpanded: 'false' });
-    ask.append(icon('ask'), 'Ask');
+    // Ask opens a few questions to tap, at the end of the card's section (openAsk).
+    const ask = askFace(btn('', 'compact ask'), false);
     const asks = el('div', { className: 'ask-list', id: `${step.id}-asks`, role: 'group', ariaLabel: 'Questions to ask', hidden: true });
     ask.setAttribute('aria-controls', asks.id);
     asks.setAttribute('aria-describedby', `${asks.id}-note`); // where Claude answers, read with the questions
@@ -451,7 +457,7 @@ export function start({ font }) {
     const acts = el('div', { className: 'acts' }, sec, why, go);
     // Ask comes before the heading for the keyboard: a step opens with the keyboard on its heading, so Tab goes straight
     // on to the step.
-    step.cell.append(el('div', { className: 'cell-h' }, ask, el('div', { className: 'card-title' }, over, heading)), asks, body, band, foot, acts);
+    step.cell.append(el('div', { className: 'cell-h' }, ask, el('div', { className: 'card-title' }, over, heading)), body, band, foot, asks, acts);
 
     let onGo = NEXT;
     let off = '';
@@ -3636,23 +3642,24 @@ export function start({ font }) {
   }
   // A question from a step, sent from the student: where they are, then the question (text). What happened to it shows
   // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
-  // button (its actions row, a line's card), or under the card's header, by Ask. A part, not the row inside it: a part
-  // stays in place while what is inside it is drawn again.
+  // button (its actions row, a line's card), or where Ask's list was, over the actions. A part, not the row inside it: a
+  // part stays in place while what is inside it is drawn again.
   function askTutor(text, step = steps[at], from = null) {
     if (sending) return false;
-    return post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector('.cell-h')));
+    return post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
   }
   // post for a block that sends messages of its own (a footage comparison, code Python couldn't run): they start with
   // where the student is too.
   const postFrom = (step) => (content, note) => post([{ type: 'text', text: sentences(whereAt(step), content.map((c) => c.text).join('\n\n')) }], note);
 
-  // Ask opens a few questions under the card's header, each a button to tap. They sit in the card's own flow, not over
-  // it: the chat sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. The
-  // first is the one for where the student is now (a hint on a check, why after a miss), and the keyboard starts on
-  // it, so Enter sends it and someone who wants just that need not read the list. Then come a part of the lesson the
-  // page could not show here, the lesson's own for the step (none while an answer there is still to give), and the
-  // page's for the kind of step. One tap sends one question. The list is a small menu: Ask pressed again, Esc, the
-  // keyboard leaving it, a tap anywhere else or leaving the step closes it.
+  // Ask opens a few questions at the end of the card's section, over its actions, each a button to tap: what the student
+  // asks about stays where it was, and the list comes into view. They sit in the card's own flow, not over it: the chat
+  // sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. The first is the
+  // one for where the student is now (a hint on a check, why after a miss), and the keyboard starts on it, so Enter
+  // sends it and someone who wants just that need not read the list. Then come a part of the lesson the page could not
+  // show here, the lesson's own for the step (none while an answer there is still to give), and the page's for the kind
+  // of step. One tap sends one question. The list is a small menu: Ask, which says Close while it is open, pressed
+  // again, Esc, the keyboard leaving it, a tap anywhere else or leaving the step closes it.
 
   // What Ask offers on a step now: what the student is on and did there, in their words (about), and the questions,
   // each as [words, more] or [words, more, alone] (see askList).
@@ -3668,56 +3675,61 @@ export function start({ font }) {
   function openAsk(step, button, list) {
     if (sending) return;
     closeAsk();
-    const header = button.parentElement;
-    // What happened to the last question gives way to the next one.
-    if ($('tutor').previousElementSibling === header) $('tutor').hidden = true;
+    // What happened to the last question, just over the list, gives way to the next one.
+    if (list.previousElementSibling === $('tutor')) $('tutor').hidden = true;
     list.replaceChildren(
-      // Each question reads in its own direction, as the lesson wrote it. The ↵ shows on the one the keyboard is on,
-      // which Enter sends (CSS).
+      eyebrow(icon('ask'), 'Ask'),
+      // Each question reads in its own direction, as the lesson wrote it.
       ...asksFor(step).questions.map(([words, more, alone]) => {
-        const q = el('button', { type: 'button', className: 'btn-row', dir: 'auto' }, el('span', {}, rich(words)), el('span', { className: 'kbd', ariaHidden: 'true' }, icon('enter')));
+        const q = el('button', { type: 'button', className: 'btn-row', dir: 'auto' }, el('span', {}, rich(words)), icon('arrow'));
         q.addEventListener('click', () => {
           closeAsk({ refocus: true });
-          askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step);
+          // What happens to it shows where the list was, in view as the list was.
+          if (askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step)) inView(() => showWithActs($('tutor')));
         });
         return q;
       }),
-      el('p', { className: 'small-note', id: `${list.id}-note` }, 'The answer comes in the chat. Ask anything else in the chat’s message box.'),
+      el('p', { className: 'small-note', id: `${list.id}-note` }, 'The answer comes in the chat. Ask anything else there.'),
     );
     list.hidden = false;
-    button.setAttribute('aria-expanded', 'true');
+    askFace(button, true);
     asking = { button, list };
     list.querySelector('button').focus({ preventScroll: true });
-    inView(() => showPart(header, list));
+    inView(() => showWithActs(list));
   }
-  function closeAsk({ refocus = false } = {}) {
+  // refocus: the keyboard goes back to Ask. The page stays where it is, unless scroll says to bring Ask into view too.
+  function closeAsk({ refocus = false, scroll = false } = {}) {
     if (!asking) return;
     const { button, list } = asking;
     asking = null;
     list.hidden = true;
     list.replaceChildren();
-    button.setAttribute('aria-expanded', 'false');
-    if (refocus) button.focus({ preventScroll: true });
+    askFace(button, false);
+    if (refocus) button.focus({ preventScroll: !scroll });
   }
   // The keys on Ask and in its list (items: the list's questions; null on Ask). Enter held down presses once. While the
   // list is open, a letter picks no answer (the page's letters for the options wait for the list to close), and the
-  // arrows, Home and End move through the questions, round from the last to the first.
+  // arrows, Home and End move through the questions, round from the last to the first. The list stands at the end of the
+  // section, but for the keyboard it comes right after Ask: Tab on Ask goes to the first question, and Shift+Tab there
+  // back to Ask.
   function askKeys(e, list, items) {
     if (e.key === 'Enter' && e.repeat) return e.preventDefault();
     if (list.hidden || e.altKey || e.ctrlKey || e.metaKey) return;
     if (/^\p{L}$/u.test(e.key)) return e.preventDefault();
-    const k = items ? items.indexOf(document.activeElement) : -1;
-    const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: items?.length - 1 }[e.key];
-    if (k < 0 || to === undefined) return;
+    const k = items?.indexOf(document.activeElement);
+    const to = items
+      ? { ArrowDown: items[(k + 1) % items.length], ArrowUp: items.at(k - 1), Home: items[0], End: items.at(-1), Tab: e.shiftKey && k === 0 && asking.button }[e.key]
+      : e.key === 'Tab' && !e.shiftKey && list.querySelector('button');
+    if (!to) return;
     e.preventDefault();
-    items[(to + items.length) % items.length].focus();
+    to.focus();
   }
   // While the list is open, a press anywhere on the lesson keeps the focus where it is. Safari, Claude's iPhone app and
   // Firefox on a Mac focus no button that is pressed: they take the focus away from where it was, which would close the
   // list (the focusout below) before the press's click reached a question or Ask.
   $('nb').addEventListener('mousedown', (e) => asking && e.preventDefault(), true);
   // A tap on the lesson outside the open list and Ask only closes the list: it picks no answer, skips nothing and goes
-  // to no other step (the card moves up under the finger as the list closes); its click goes no further. A click the
+  // to no other step (what is under the list moves up under the finger as it closes); its click goes no further. A click the
   // page makes itself (not the student's) goes on as usual. The page's column listens, not the document: an iPhone
   // sends no click for a tap on plain text unless an element inside the body listens for one.
   $('nb').addEventListener(
@@ -3737,11 +3749,11 @@ export function start({ font }) {
     if (to && (asking.list.contains(to) || asking.button === to)) return;
     closeAsk();
   });
-  // Esc closes it, and gives the keyboard back to Ask.
+  // Esc closes it, and gives the keyboard back to Ask, in view.
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !asking) return;
     e.preventDefault();
-    closeAsk({ refocus: true });
+    closeAsk({ refocus: true, scroll: true });
   });
 
   // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box
@@ -3844,14 +3856,14 @@ export function start({ font }) {
     }
   }
   // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
-  // asked from while it was on its way, or closed the part of it the box was under, it shows under the header of the
+  // asked from while it was on its way, or closed the part of it the box was under, it shows over the actions of the
   // card they are on (the message says which step it was).
   function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
     const box = $('tutor');
     if (!box.contains(note)) {
       $('tutor-note').textContent = '';
       note.after(box);
-    } else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector('.cell-h') ?? $('retry-row')).after(box);
+    } else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector(':scope > .foot') ?? $('retry-row')).after(box);
     box.hidden = false;
     $('copy-text').value = text;
     $('copy').hidden = false;

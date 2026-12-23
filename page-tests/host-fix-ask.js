@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, SHOTS, checkAs } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -28,7 +28,7 @@ async function openHost(...args) {
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
 const CHECK = 'Check the chat: send it there if Claude asks.';
 const NAME = 'Ask about this step';
-const FOOT = 'The answer comes in the chat. Ask anything else in the chat’s message box.';
+const FOOT = 'The answer comes in the chat. Ask anything else there.';
 const HINT = 'Can you give me a hint?';
 const SAY = 'Can you say the question another way?';
 const NEEDED = 'Which idea do I need here?';
@@ -326,7 +326,7 @@ test('keys-2: a letter pressed in the open list picks no answer: the answer, the
   }
 });
 
-test('the Enter mark: while the list is open, only the question the keyboard is on shows ↵, and the card’s main button hides its own', { timeout: 60000 }, async () => {
+test('the Enter mark: while the list is open, the card’s main button hides its own, and no question has one: Enter sends the one with the focus ring', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH, { ...INLINE, ...claude('dark') });
   try {
     await inChat(tab, 'dark');
@@ -336,32 +336,36 @@ test('the Enter mark: while the list is open, only the question the keyboard is 
     await opened(frame);
     await press(frame);
     await toStep(frame, quiz + 1);
-    await now(frame).locator('.opt').nth(0).click(); // How sure shows, with ↵ on Think so
+    await now(frame).locator('.opt').nth(0).click(); // Check is ready, with its ↵
     const marks = () =>
       frame.evaluate(() => {
         const open = document.querySelector('.step[data-state="now"]');
-        const shown = (k) => Boolean(k) && k.getClientRects().length > 0 && getComputedStyle(k).visibility === 'visible';
-        return { list: [...open.querySelectorAll('.ask-list button')].map((b) => shown(b.querySelector('.kbd'))), main: [...open.querySelectorAll('.acts .kbd')].filter(shown).length };
+        const shown = (part) => [...open.querySelectorAll(`${part} .kbd`)].filter((k) => k.getClientRects().length > 0 && getComputedStyle(k).visibility === 'visible').length;
+        return { list: shown('.ask-list'), main: shown('.acts') };
       });
-    assert.deepEqual(await marks(), { list: [], main: 1 }, 'closed: the main button has its mark');
+    assert.deepEqual(await marks(), { list: 0, main: 1 }, 'closed: the main button has its mark');
     await askButton(frame).click();
     await list(frame).waitFor();
-    assert.deepEqual(await marks(), { list: [true, false, false], main: 0 }, 'the first question, which Enter sends, has the mark; the main button not');
+    // Enter sends the question the keyboard is on, which its focus ring says; the main button would check the answer.
+    const ringed = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .ask-list button')].map((b) => getComputedStyle(b).outlineStyle !== 'none' && parseFloat(getComputedStyle(b).outlineWidth) >= 3));
+    await tab.keyboard.press('Shift+Tab');
     await tab.keyboard.press('Tab');
-    assert.deepEqual(await marks(), { list: [false, true, false], main: 0 }, 'the mark goes with the keyboard');
+    assert.deepEqual([await marks(), await ringed()], [{ list: 0, main: 0 }, [true, false, false]], 'the first question, which Enter sends, has the ring; the main button no mark');
+    await tab.keyboard.press('Tab');
+    assert.deepEqual([await marks(), await ringed()], [{ list: 0, main: 0 }, [false, true, false]], 'the ring goes with the keyboard');
     await tab.keyboard.press('Shift+Tab');
     await tab.keyboard.press('Shift+Tab');
     assert.equal(await focused(frame), 'Ask');
-    assert.deepEqual(await marks(), { list: [false, false, false], main: 0 }, 'on Ask, Enter closes the list: no mark');
+    assert.deepEqual([await marks(), await ringed()], [{ list: 0, main: 0 }, [false, false, false]], 'on Ask, Enter closes the list: no mark');
     await tab.keyboard.press('Escape');
-    assert.deepEqual(await marks(), { list: [], main: 1 }, 'closed again: the main button has its mark back');
+    assert.deepEqual(await marks(), { list: 0, main: 1 }, 'closed again: the main button has its mark back');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
   }
 });
 
-test('one name in any host: the button reads Ask and is called “Ask about this step”, open or closed; the line under the list says where the answer comes', { timeout: 60000 }, async () => {
+test('one name in any host: the button reads Ask and is called “Ask about this step”, and Close while its list is open; the line under the list says where the answer comes', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     await teach(bridge);
@@ -373,12 +377,13 @@ test('one name in any host: the button reads Ask and is called “Ask about this
       assert.equal(await button.getAttribute('aria-label'), NAME, `${step}: closed`);
       assert.equal(await button.getAttribute('title'), null);
       await ask(frame);
-      assert.equal(await button.getAttribute('aria-label'), NAME, `${step}: open, the same name`);
+      assert.deepEqual([(await button.textContent()).trim(), await button.getAttribute('aria-label')], ['Close', 'Close the questions'], `${step}: open, it says what a press does`);
       assert.equal(await button.getAttribute('title'), null);
       assert.equal(await list(frame).getAttribute('aria-label'), 'Questions to ask');
-      assert.equal(await list(frame).locator('p').textContent(), FOOT);
+      assert.equal(await list(frame).locator('.small-note').textContent(), FOOT);
       assert.doesNotMatch(await list(frame).evaluate((l) => `${l.getAttribute('aria-label')} ${l.textContent}`), /Claude|tutor/, 'nothing names one host');
       await button.click();
+      assert.deepEqual([(await button.textContent()).trim(), await button.getAttribute('aria-label')], ['Ask', NAME], `${step}: closed again`);
     }
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -518,7 +523,7 @@ test('WebKit presses (Safari, Claude’s iPhone app): a tap on a question sends 
       did.ask = await after(before, false);
       if (!(await list(frame).isVisible())) await openList();
       before = seen.messages.length;
-      await hit(list(frame).locator('p'));
+      await hit(list(frame).locator('.small-note'));
       did.note = await after(before, false);
       const step = `step-${idea.id}`;
       assert.deepEqual(
@@ -567,7 +572,7 @@ test('content-1, chat-4: right but not sure, while the card asks why, Ask offers
     await press(frame);
     await toStep(frame, quiz + 1);
     await now(frame).locator('.opt').nth(q.answer).click();
-    await now(frame).getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     assert.match(await now(frame).locator('.band').textContent(), /Correct, but you weren’t sure.*Explain why it is right/);
 
     const shown = await ask(frame);
@@ -746,11 +751,11 @@ test('content-4: with the run’s practice right and a question missed, the reca
     // The question, missed twice: the answer is shown.
     await toStep(frame, quiz + 1);
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so');
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
 
     await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
@@ -879,7 +884,7 @@ test('content-4: in the whole lesson on one page, the opening card says the stud
     assert.ok((await goalAsk()).startsWith(`I’m starting the lesson “${topic}”.`), 'nothing done yet');
     const card = frame.locator(`#step-${quiz.id}`);
     await card.locator('.opt').nth(0).click();
-    await card.getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so', card);
     assert.match(await card.locator('.band').textContent(), /^(Correct|Not quite)/);
     const m = await goalAsk();
     assert.ok(m.startsWith(`I’m back at the start of the lesson “${topic}”.`), m);
@@ -1000,11 +1005,11 @@ test('content-9: Ask the tutor to check it names the question, for order and lab
     await press(frame);
     await toStep(frame, k + 1);
     await now(frame).locator('.opt').nth(first.answer).click();
-    await now(frame).getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so');
     await press(frame); // Next question
     // Right but not sure, a reason written, then the tutor asked to check it.
     const reasonChecked = async (reason) => {
-      await now(frame).getByRole('button', { name: 'Not sure', exact: true }).click();
+      await checkAs(frame, 'Not sure');
       await now(frame).locator('.band textarea.explain').fill(reason);
       await press(frame); // Explain
       return sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'Ask the tutor to check it' }));
