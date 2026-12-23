@@ -272,22 +272,16 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .top-row { display: flex; align-items: flex-start; gap: var(--ds-s2); }
 .title-block { flex: 1; min-width: 0; }
 /* The title is a running head, level with the tools. The row holds the full screen button while the opening card shows,
- * before the bar does. On a screen in place of a lesson, and while one is on its way, the title is the page's heading. */
-.title-row { display: flex; align-items: flex-start; gap: var(--ds-s2); }
+ * before the bar does. */
+.title-row { display: flex; align-items: flex-start; gap: var(--ds-s2); min-height: var(--ds-tap); }
 .title-row h1 { flex: 1; min-width: 0; padding-block: calc((var(--ds-tap) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.title-row:has(~ .msg:not([hidden])) h1 { padding-block: calc((var(--ds-tap) - var(--ds-head-row)) / 2); font: var(--ds-strong) var(--ds-head) var(--font-ui); color: var(--ds-text); }
 /* On a phone the step gets the room: past the opening card, the title gives way (the step bar and the card's own
  * heading say where you are). */
 @media not all and (min-width: 600px) { .nb.past-goal .title-block { display: none; } }
-/* While the lesson is on its way, its goal under the topic; on a screen in place of a lesson, the button that asks
- * Claude to make it again, and what went wrong folded under it. */
-.goal, .msg, .msg-acts { margin-top: var(--ds-s3); }
-.goal:not([hidden]) + .msg { color: var(--ds-text-2); }
 /* Words that stand on the page itself, here and under the card, have its plain colour behind them: a line of Paper's
  * squares would run through them. */
-#title, .goal, .msg, .nb > .mode-note { background-color: var(--ds-behind); }
+#title, .nb > .mode-note { background-color: var(--ds-behind); }
 #title { margin-inline: calc(-1 * var(--ds-s1)); padding-inline: var(--ds-s1); }
-.msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
 
 #bar { flex: none; display: flex; align-items: center; gap: var(--ds-s1); }
 #prev, #onward, .segs { display: none; }
@@ -594,7 +588,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .tutor > .tutor-note { margin: 0; }
 .tutor-note:empty, .tutor-back:has(> [hidden]) { display: none; }
 /* After a question sent from full screen on a phone, the way back to the chat, where Claude answers (lesson.js). */
-.tutor-back, #copy { margin-top: var(--ds-s2); }
+.tutor-back, #copy, #copy-btn { margin-top: var(--ds-s2); }
 :is(.line-card, .err-card)[hidden] + .tutor { display: none; }
 
 /* ---- Questions -------------------------------------------------------------------------------------------------- */
@@ -891,6 +885,25 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .plan-h + .plan { margin-top: var(--ds-s1); }
 .plan > li { break-inside: avoid; }
 .plan .disc { margin-block: calc((var(--ds-body-row) - var(--ds-mark)) / 2); }
+/* While it is on its way, what is not written yet is a bar in its place: two lines of a goal, a photo, the line that says
+ * how many steps, and a row a step; and the main button is its edge. A hairline's colour shows on any chat's ground. */
+.goal { font: var(--ds-strong) var(--ds-head) var(--font-ui); text-wrap: balance; }
+#wait :is(.goal, .photo, .plan-h, li):empty { display: grid; gap: var(--ds-s1); align-items: center; }
+#wait :is(.goal, .photo, .plan-h, li):empty::before, #wait .goal:empty::after { content: ''; height: var(--ds-s4); border-radius: var(--ds-r-sm); background: var(--ds-hair); }
+#wait .goal:empty { height: calc(2 * var(--ds-head-row)); }
+#wait .goal:empty::before, #wait .goal:empty::after { height: 100%; }
+#wait .photo:empty::before { height: auto; aspect-ratio: 9 / 5; }
+#wait .plan-h:empty { min-height: var(--ds-cap-row); }
+#wait li:empty { min-height: var(--ds-tap); }
+#wait .goal:empty::after, #wait .plan-h:empty::before, #wait li:nth-child(even):empty::before { width: 60%; }
+/* A practice set has a line for what it is about, and one for how many problems. */
+:root[data-modes="inline"] #wait .goal:empty { height: var(--ds-head-row); }
+:root[data-modes="inline"] #wait .goal:empty::after, :root[data-modes="inline"] :is(#wait-photo, #wait-plan) { display: none; }
+#wait-acts > .btn-go { border: var(--ds-line) solid var(--ds-hair); border-radius: var(--ds-r-md); background: none; }
+#wait-acts > .btn-go > span { visibility: hidden; }
+/* Why there is no lesson, and what the page or the tool found. */
+#msg-title:not([hidden]) + #msg { margin-top: var(--ds-s2); }
+.msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
 
 /* ---- The recap -------------------------------------------------------------------------------------------------------------- */
 /* The goal asked back, with a box to answer in and its button; then how the questions went, in a line; what to go over,
@@ -953,10 +966,6 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   <div class="top-row">
     <div class="title-block" id="title-block">
       <div class="title-row"><h1 id="title-h" hidden><span id="title">Lesson</span></h1><button class="btn-tool" id="full-top" type="button" aria-label="Expand" hidden></button></div>
-      <p class="goal" id="wait-goal" hidden></p>
-      <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
-      <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
-      <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
     <div id="bar" role="group" aria-label="Lesson controls" hidden>
       <button class="btn-tool" id="prev" type="button" aria-label="Previous step"></button>
@@ -1027,6 +1036,21 @@ progress { width: 100%; margin-top: var(--ds-s2); }
       </div>
     </nav>
     <div class="cards" id="cards">
+      <!-- In the card's place while there is no lesson: its opening page as far as Claude has written it, where what is
+           empty shows as a bar; or why there is none, and what to do. -->
+      <section class="cell opening" id="wait">
+        <div class="cell-h"><div class="card-title">
+          <div role="status"><h2 id="msg-title" hidden></h2><p class="eyebrow" id="msg">Writing your lesson</p></div>
+          <p class="goal" id="wait-goal"></p>
+        </div></div>
+        <div class="body" id="wait-body" aria-hidden="true">
+          <div class="photo" id="wait-photo"></div>
+          <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol></div>
+        </div>
+        <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
+        <div class="acts" id="wait-acts" aria-hidden="true"><span class="btn btn-go"><span>Start</span><span class="kbd"><i class="ic"></i></span></span></div>
+        <div class="acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></div>
+      </section>
       <div class="steps" id="steps"></div>
       <!-- What comes next: a link to that step. lesson.js puts it in the open card's foot, or leaves it under the card. -->
       <button class="next" id="next" type="button" hidden>Next <b><span class="num" id="next-num"></span> <span id="next-text"></span></b></button>
@@ -1039,7 +1063,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   <div class="tutor" id="tutor" hidden>
     <p class="tutor-note" id="tutor-note"></p>
     <p class="tutor-back" id="tutor-back-row"><button class="btn" id="tutor-back" type="button" hidden>Back to the chat</button></p>
-    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>
+    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea><button class="btn" id="copy-btn" type="button">Copy</button></div>
   </div>
 </main>
 <p class="sr-only" id="announce" aria-live="polite"></p>

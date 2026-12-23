@@ -3590,7 +3590,7 @@ export function start({ font }) {
     for (const s of steps) s.c.leave?.(); // a run of the lesson that goes stops with it
     $('steps').after($('next')); // out of the card it may be in
     $('nb').append($('tutor'));
-    $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
+    $('tutor').hidden = true;
     modeNote(null);
     $('steps').replaceChildren();
     media = {};
@@ -3623,31 +3623,70 @@ export function start({ font }) {
     $('title').textContent = text;
     $('title-h').hidden = false;
   };
+  const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-  // What shows in place of a lesson: a short heading and what to do. A lesson that didn't arrive, couldn't be read or
-  // was stopped has a button that asks Claude to make it again (the third entry: what the request says happened); a
-  // failed call has none, since Claude has the error and usually tries again by itself. What went wrong, as the checks
-  // or the error put it, is folded under Details; when the page found it (not the tool, which told the model already),
-  // the model hears it too.
+  // ---- While there is no lesson ------------------------------------------------------------------------------------
+  // The card in its place (#wait) is its opening page as far as Claude has written it, or says why there is none
+  // (message).
+  const PRACTISING = !MODES.includes('fullscreen'); // the practice page: problems come, not a lesson
+  const THING = PRACTISING ? 'practice set' : 'lesson';
+  function showWait(message) {
+    $('wait').hidden = $('msg').hidden = false;
+    $('msg').className = message ? '' : 'eyebrow';
+    $('msg-title').hidden = !message;
+    $('wait-goal').hidden = $('wait-body').hidden = $('wait-acts').hidden = message;
+    $('msg-more').hidden = $('retry-row').hidden = $('tutor').hidden = true;
+  }
+
+  // What is happening (now), and the topic, the goal and the steps' names as Claude writes them, read as leniently as
+  // the lesson will be: arguments that aren't checked yet, or not all there. What is empty shows as a bar (CSS). Once
+  // they are whole, the page is laid out as the opening page will be, so nothing moves when it comes. A practice set has
+  // a title at most, and no photo or steps to wait for (CSS).
+  function waiting(args, now, whole) {
+    if (lesson) return;
+    const { lesson: coming } = readLesson(args?.lesson);
+    const laidOut = whole && coming;
+    const topic = coming?.topic ?? (PRACTISING && args?.problems && isText(args.title) ? cleanText(args.title) : '');
+    const goal = PRACTISING ? topic : coming?.goal ?? '';
+    const names = coming?.blocks.map(titleOf) ?? [];
+    showWait(false);
+    if ($('msg').textContent !== now) $('msg').textContent = now;
+    if (topic) showHeading(topic);
+    $('title-h').hidden = !topic;
+    $('wait-goal').replaceChildren(rich(goal));
+    $('wait-photo').hidden = Boolean(laidOut && !coming.image);
+    $('wait-size').textContent = laidOut ? sizeOf(coming) : '';
+    const row = (name, k) => el('div', { className: 'btn-row' }, el('span', { className: 'n' }, String(k + 1)), el('span', {}, rich(name)));
+    $('wait-plan').replaceChildren(...Array.from({ length: laidOut ? names.length : 5 }, (_, k) => el('li', {}, names[k] && row(names[k], k))));
+    $('wait-body').classList.toggle('many', laidOut && names.length > 6);
+    $('wait-body').ariaHidden = names.length ? null : 'true';
+  }
+
+  // Why there is no lesson, in a short heading, and what to do. One that didn't arrive, couldn't be read or was stopped
+  // has a button that asks Claude to make it again (the third entry: what the request says happened); a failed call has
+  // none, since Claude has the error and usually tries again by itself. What went wrong, as the checks or the error put
+  // it, is folded under Details; when the page found it (not the tool, which told the model already), the model hears it
+  // too.
   const SCREENS = {
-    missing: ['No lesson to show', 'The lesson didn’t reach this page. Claude can make it again.', 'It didn’t reach the lesson page.'],
-    unreadable: ['This lesson can’t be shown', 'Claude can make it again. If you see this again, start a new chat.', 'The lesson page couldn’t show it.'],
-    failed: ['The lesson isn’t ready', 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.'],
-    cancelled: ['The lesson was stopped', 'Claude can make it again when you’re ready.', 'It was stopped before it was ready.'],
+    missing: [`No ${THING} to show`, `The ${THING} didn’t reach this page. Claude can make it again.`, 'It didn’t reach the page.'],
+    unreadable: [`This ${THING} can’t be shown`, 'Claude can make it again. If you see this again, start a new chat.', 'The page couldn’t show it.'],
+    failed: [`The ${THING} isn’t ready`, 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.'],
+    cancelled: [`The ${THING} was stopped`, 'Claude can make it again when you’re ready.', 'It was stopped before it was ready.'],
     nohost: ['No lesson here', 'This page shows lessons in a chat. To open one on its own, use the lesson file named in Claude’s reply.'],
   };
   let retryText = '';
   const showMessage = (screen, details = '', { tellModel = true } = {}) => {
+    if (lesson) $('title-h').hidden = true; // the topic of the one that goes; one on its way keeps its own
     clear();
     const [heading, text, happened] = SCREENS[screen];
-    showHeading(heading);
+    showWait(true);
+    $('msg-title').textContent = heading;
     $('msg').textContent = text;
-    $('msg').hidden = false;
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
     // The request, then the first thing the page or the tool found, for Claude to go on.
-    retryText = [`Can you make the lesson again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
+    retryText = [`Can you make the ${THING} again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
     $('retry-row').hidden = !happened;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
@@ -3655,7 +3694,6 @@ export function start({ font }) {
     tellHost();
   };
 
-  const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   function open(given) {
     if (!isTable(given) || !isTable(given.brief) || !Array.isArray(given.brief.sources)) return showMessage('missing', 'The result did not have both a lesson and the research it was built from (brief, with its sources).');
     // Leniently, as a page older than the lesson may be: what it cannot show is left out, with a note where it was.
@@ -3678,7 +3716,7 @@ export function start({ font }) {
     addStep(recapStep());
     at = 0;
     setView(!showsWhole());
-    $('msg').hidden = $('msg-more').hidden = true;
+    $('wait').hidden = $('msg').hidden = true;
     document.documentElement.dataset.ready = 'true';
     tellHost();
   }
@@ -3926,8 +3964,25 @@ export function start({ font }) {
     $('copy-text').focus();
     $('copy-text').select();
     $('copy-text').scrollTop = 0;
+    copyNote = note;
     return false;
   }
+  // Copy puts it on the clipboard: itself, or where the frame may not write there, by the browser's own copy of what is
+  // selected; and its line says what to do next. Where neither works the text stays selected, to copy by hand.
+  let copyNote = null;
+  $('copy-btn').addEventListener('click', async () => {
+    const box = $('copy-text');
+    const wrote = mayCopy() && (await navigator.clipboard.writeText(box.value).then(() => true, () => false));
+    const byHand = () => {
+      box.focus();
+      box.select();
+      box.scrollTop = 0;
+      return document.execCommand('copy');
+    };
+    const copied = wrote || byHand();
+    if (copied) $('copy-btn').focus({ preventScroll: true });
+    noteOn(copyNote, copied ? 'Copied. Paste it into the chat.' : 'Copy it from the box below.');
+  });
 
   $('retry').addEventListener('click', () => !sending && post([{ type: 'text', text: retryText }], tutorNote($('retry-row'))));
 
@@ -3938,32 +3993,20 @@ export function start({ font }) {
     queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson: ${err.message}`));
   };
 
-  // While the lesson is on its way: its topic and goal, read as leniently as the lesson will be (arguments that aren't
-  // checked yet, or not all there), and what is happening now.
-  function waiting(args, now) {
-    if (lesson) return;
-    const { lesson: coming } = readLesson(args?.lesson);
-    if (coming) showHeading(coming.topic);
-    else $('title-h').hidden = true;
-    $('wait-goal').replaceChildren(coming?.goal ? rich(coming.goal) : '');
-    $('wait-goal').hidden = !coming?.goal;
-    $('retry-row').hidden = $('msg-more').hidden = $('tutor').hidden = true;
-    $('msg').hidden = false;
-    if ($('msg').textContent !== now) $('msg').textContent = now;
-  }
-
+  const WRITING = PRACTISING ? 'Writing your practice problems' : 'Writing your lesson';
   if (window.__PARAMS__) {
     later(() => open(window.__PARAMS__));
   } else {
     const app = new ExtApps.App({ name: 'Lesson', version: VERSION }, { availableDisplayModes: MODES });
     host = app;
     // The lesson comes with the tool's result, which carries the research sources the arguments only name. Until then,
-    // the arguments give its topic and goal: as they stream in, where the host sends them, then whole.
+    // the page shows what the arguments hold: as they stream in, where the host sends them, then whole.
+    waiting(null, WRITING, false);
     let whole = false;
-    app.addEventListener('toolinputpartial', (p) => later(() => !whole && waiting(p?.arguments, 'Claude is writing your lesson…')));
+    app.addEventListener('toolinputpartial', (p) => later(() => !whole && waiting(p?.arguments, WRITING, false)));
     app.addEventListener('toolinput', (p) => {
       whole = true;
-      later(() => waiting(p?.arguments, 'Getting photos and sources…'));
+      later(() => waiting(p?.arguments, PRACTISING ? 'Getting your problems ready' : 'Getting photos and sources', true));
     });
     app.addEventListener('toolresult', (result) => {
       if (!result?.isError && result?.structuredContent) return later(() => open(result.structuredContent));
