@@ -550,9 +550,14 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     const e = typeof q === 'string' && q.length <= 2 * LIMITS.line ? copied(q) : null;
     if (e) bad(where, `copies an exercise from source ${e.source} ("${e.text.slice(0, 60)}${e.text.length > 60 ? '…' : ''}"): change the situation, the numbers and the wording`);
   };
-  const rigs = new Map(); // id -> { duration }
+  // Every rig, whatever is wrong with it, and the end of its move: the time of its last keyframe. When that one has no time,
+  // or none after the keyframe before, the end is not known, and is taken to be the latest a move may have.
+  const rigs = new Map();
   lesson.blocks.forEach((b, i) => {
-    if (isTable(b) && b.type === 'rig' && !out.has(`${i}`) && Array.isArray(b.keyframes) && isNum(b.keyframes.at(-1)?.t)) rigs.set(b.id, b.keyframes.at(-1).t);
+    if (!isTable(b) || b.type !== 'rig' || typeof b.id !== 'string' || out.has(`${i}`)) return;
+    const frames = Array.isArray(b.keyframes) ? b.keyframes : [];
+    const end = frames.at(-1)?.t;
+    rigs.set(b.id, isNum(end) && end > (frames.at(-2)?.t ?? 0) ? end : LIMITS.seconds);
   });
   // Checks a quiz question or practice problem, with what it finds put down to it.
   const item = (i, k, check) => {

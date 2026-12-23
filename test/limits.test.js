@@ -342,6 +342,25 @@ test('two parts with one name: the second is told so, and the rest is checked as
   assert.deepEqual(rig([part('a', 'b'), part('b', 'a'), part('a')], {}), [taken('a'), ...loop(0, 1)]);
 });
 
+test('a step that names a rig hears only what is wrong with the step, whatever is wrong with the rig’s keyframes', () => {
+  const part = { id: 'base', shape: 'box', size: [1, 1, 1] };
+  const said = (keyframes, step) => check(lessonOf({ type: 'rig', id: 'r', parts: [part], keyframes }, base('steps', { items: [{ text: 'Start.', rig: 'r', t: 0 }, { text: 'Turn it.', rig: 'r', ...step }] })));
+  const frame = (k, before) => `blocks[0].keyframes[${k}].t: must be after the keyframe before (${before} s) and at most 60 s`;
+  const past = (end) => [`blocks[1].items[1].t: must be a time in the rig's move, 0 to ${end} s`];
+  // With no time on the last keyframe, or one that goes back, the move's end is not known: any time a move may have is taken.
+  for (const last of [{}, { t: '3' }, { t: 0 }, { t: -1 }]) {
+    assert.deepEqual(said([{ t: 0 }, last], { t: 3 }), [frame(1, 0)]);
+    assert.deepEqual(said([{ t: 0 }, last], { t: 61 }), [frame(1, 0), ...past(60)]);
+  }
+  assert.deepEqual(said([{ t: 0 }, { t: 2 }, { t: 1 }], { t: 2 }), [frame(2, 2)]);
+  assert.deepEqual(said([], { t: 3 }), ['blocks[0].keyframes: must have 2 to 40 entries, not 0']);
+  assert.deepEqual(said(undefined, { t: 3 }), ['blocks[0].keyframes: must be a list of 2 to 40']);
+  // The end of a move that has one is still the last time a step may name, and a rig that is not there is still not there.
+  assert.deepEqual(said([{ t: 0 }, { t: 2 }], { t: 2 }), []);
+  assert.deepEqual(said([{ t: 0 }, { t: 2 }], { t: 3 }), past(2));
+  assert.deepEqual(said([{ t: 0 }, {}], { rig: 'x', t: 1 }), [frame(1, 0), 'blocks[1].items[1].rig: "x" is not a rig block in this lesson']);
+});
+
 test('a list far too long is read to twice its limit, and no further', () => {
   const cards = upto(1000, () => ({ front: '', back: 'b' }));
   const found = check(lessonOf(base('flashcards', { cards })));
