@@ -81,7 +81,7 @@ for (const kind of KINDS) {
     assert.match(text, /mistakes and wrong ideas learners have/);
     assert.match(text, /Then call save_research, with source ids on every fact and mistake/);
     // When to stop.
-    assert.match(text, /[Aa]bout 6 to 10 searches are enough/);
+    assert.match(text, /[Aa]bout 6 to 10 searches are enough; send several at once when one doesn't need another's answer/);
     assert.match(text, /Stop with 3 sources, the facts.* in hand: the student is waiting/);
     // What is extra, and said to be. A video is for a skill, and is never on the list of what is needed.
     const extra = lines.find((l) => /^Only if it turns up on the way: /.test(l));
@@ -99,13 +99,20 @@ for (const kind of KINDS) {
 
 test('a skill’s plan asks what a beginner needs to know it came out right, and for a video’s times only as they are given', async () => {
   const text = await plan('skill');
-  for (const re of [/the grip or stance, the motion, the timing/, /the names of the parts/, /tell it came out right/, /what each common mistake looks like/, /undo it or start again/, /what they need to hand/, /safety advice/]) assert.match(text, re);
+  for (const re of [/the grip or stance, the motion, the timing/, /the names of the parts/, /tell it came out right/, /what each common mistake looks like/, /undo it or start again/, /what they need to hand/, /Find the safety advice: gear, a practice version, a safe place, and how beginners get hurt/]) assert.match(text, re);
   assert.match(text, /a professional or expert video\. Its start and end times come from its page or the player's chapters: don't guess them/);
   assert.match(text, /Stop with 3 sources, the facts, the mistakes and the safety advice in hand/);
 });
 
-test('a concept’s plan asks for small programs when the topic is code', async () => {
-  assert.match(await plan('concept'), /topic is code \(a language, SQL, a library\).*small programs that run as they are, what each prints, and the errors beginners meet/);
+test('an algorithm’s plan asks for its pseudocode, what it costs, and where it is used', async () => {
+  const text = await plan('algorithm');
+  for (const re of [/a standard description .* and its pseudocode/, /time and space complexity in the best, average and worst case, and whether it is stable and in place, each with a source/, /used in practice and what it is usually compared with/]) assert.match(text, re);
+});
+
+test('a concept’s plan asks what it is and how its parts relate, and for small programs when the topic is code', async () => {
+  const text = await plan('concept');
+  for (const re of [/a clear definition from an authoritative source, and how it is usually explained to beginners/, /how the parts relate: causes and effects, stages/]) assert.match(text, re);
+  assert.match(text, /topic is code \(a language, SQL, a library\).*small programs that run as they are, what each prints, and the errors beginners meet/);
 });
 
 test('research_plan takes the minutes the student has: a small part for a few, a lesson and then the next part for many', async () => {
