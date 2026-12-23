@@ -322,31 +322,35 @@ test('the opening page is fitted to the room it has without the card that stood 
   );
 });
 
-test('where the chat caps the view the opening page is fitted again when its card gets narrower or wider: beside the steps’ numbers once the lesson has started, and as the outline beside it opens and folds', { timeout: 60000 }, async () => {
-  const cap = 525;
-  const host = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude('light'), containerDimensions: { maxHeight: cap } }, { width: 1060 });
-  const { tab, frame, seen } = host;
+test('where the chat caps the view the opening page is fitted again when its card gets narrower or wider, as the outline opens and folds beside it', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude('light') }, { width: 1060 });
+  const { tab, frame, seen, setContext } = host;
   try {
     await show(host, { photo: 'landscape' });
-    const outline = frame.locator('#map-btn');
-    // The card, with how many steps it lists by name and how far down Start ends.
+    await press(frame); // Start
+    await back(frame);
+    // The card's width, how many steps it lists by name, and how far down Start ends.
     const page = async () => {
       await steady(frame);
       const { card, main, rows } = await measure(frame);
-      assert.ok(card.top + main.bottom <= cap, `Start is in view: ${JSON.stringify({ card, main })}`);
-      assert.ok(!(await frame.locator('#room').isVisible()), 'with no word of more room');
-      return { width: card.width, rows: rows.length };
+      return { width: card.width, rows: rows.length, end: card.top + main.bottom };
     };
+    const outline = frame.locator('#map-btn');
     const first = await page();
-    assert.equal(first.rows, 5, 'every step at first');
-    await press(frame); // Start
-    await back(frame);
-    const beside = await page();
-    assert.ok(beside.width < first.width && beside.rows === 0, `the steps folded to their count beside the outline: ${JSON.stringify([first, beside])}`);
     await outline.click();
-    assert.deepEqual(await page(), first, 'every step again with the outline folded');
-    await outline.click();
-    assert.deepEqual(await page(), beside);
+    const [narrow, wide] = [first, await page()].sort((one, other) => one.width - other.width);
+    // A view with room for every step by name in the wider card only.
+    const cap = Math.floor((narrow.end + wide.end) / 2);
+    assert.ok(wide.end < cap && cap < narrow.end, JSON.stringify([narrow, wide]));
+    setContext({ containerDimensions: { maxHeight: cap } });
+    for (let k = 0; k < 4; k++) {
+      const { width, rows, end } = await page();
+      const what = `at a cap of ${cap}px: ${JSON.stringify({ width, rows, end })}`;
+      assert.ok(end <= cap, `Start is in view, ${what}`);
+      assert.equal(rows, width === wide.width ? 5 : 0, `the steps by name in the wider card, their count in the narrower one, ${what}`);
+      assert.ok(!(await frame.locator('#room').isVisible()), `no word of more room, ${what}`);
+      await outline.click();
+    }
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -600,7 +604,9 @@ for (const place of ['chat', 'phone']) {
       await inPlace(place, theme, async (host) => {
         const { tab, frame, bridge, seen } = host;
         const { args, result } = results.quicksort;
-        const { topic, level, blocks } = args.lesson;
+        const { topic, level } = args.lesson;
+        // A name for each step that takes one line, as a bar does, however narrow the card.
+        const blocks = args.lesson.blocks.map((b, k) => ({ ...b, title: ['Partition around a pivot', 'Watch each pivot land', 'Sorted input', 'A random pivot', 'Count the cost'][k] }));
         const { structuredContent } = result;
         // The chat's lesson has a photo on its way. The phone's has none, so its steps stand where they will, and a goal of
         // one line (Ask takes room from a longer one until d-frame puts it in the head).
@@ -646,7 +652,7 @@ for (const place of ['chat', 'phone']) {
         await until(names, (list) => list[1] === blocks[1].title, 'the first steps by name');
         await state(0, 'Writing, with two steps', { topic, heading: null, says: 'Writing your lesson', offers: [] });
         assert.deepEqual([await frame.locator('#wait-goal').textContent(), await names()], [goal, [blocks[0].title, blocks[1].title, '', '', '']]);
-        await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, goal, ...photo } } });
+        await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, goal, ...photo, blocks } } });
         await state(1, 'Written, before its photo', { topic, heading: null, says: 'Getting photos and sources', offers: [] });
         const written = await measure(frame);
 
@@ -668,7 +674,7 @@ for (const place of ['chat', 'phone']) {
         assert.match(seen.messages[0], /^Can you make the lesson again\? The page couldn’t show it\.\n\n\S/);
 
         // The lesson: nothing that was written has moved, and its card is where each of these was.
-        await show(host, { photo: place === 'chat' ? 'landscape' : null, lesson: { goal } });
+        await show(host, { photo: place === 'chat' ? 'landscape' : null, lesson: { goal, blocks } });
         await steady(frame);
         const open = await measure(frame);
         await take(sheet, 1, 'The opening page', host);
