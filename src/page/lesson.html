@@ -509,7 +509,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .cell { position: relative; display: flow-root; min-width: 0; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-card); overflow-wrap: break-word; }
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
  * longest word. In a narrow panel a name as short as print(len(fruits)) is that long. */
-.opts, .order-list, .steps-body, .step-list, .went-wrong, .card-face, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .band .reasons { grid-template-columns: minmax(0, 1fr); }
+.opts, .order-list, .steps-body, .step-list, .stages, .went-wrong, .card-face, .card-face > *, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .band .reasons { grid-template-columns: minmax(0, 1fr); }
 /* The step's heading: its number, then its words, which hang; over them an eyebrow where there is one. Ask stands at the
  * end of the first line, and adds nothing to its height. */
 .cell-h { display: flex; align-items: flex-start; gap: var(--ds-s3); margin-bottom: var(--ds-s3); }
