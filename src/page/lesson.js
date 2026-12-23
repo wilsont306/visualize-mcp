@@ -298,6 +298,7 @@ export function start({ font }) {
     if (!fontsTaken && ctx?.styles?.css?.fonts && globalThis.ExtApps?.applyHostFonts) {
       ExtApps.applyHostFonts(ctx.styles.css.fonts);
       fontsTaken = true;
+      document.fonts.forEach((face) => face.loaded.then(fontCame, () => {})); // one by one: Safari has no event for a font that came in
     }
     takeDisplay(ctx);
     syncTheme();
@@ -3301,13 +3302,16 @@ export function start({ font }) {
   // The opening page in a chat that caps the view (past: how far past the cap its buttons end, as fit measures it). Where
   // it is taller, the list of steps folds to its count line; where that is not enough, as beside a tall photo, the photo
   // goes under the buttons, so Start is in reach. What fits is found once for each cap, setting and width of the card (none
-  // before it shows), and a list the student opened stays open. Without a cap everything is in its place.
+  // before it shows), and again when what is on it may take more room or less: a font has come in, or a photo that came
+  // without its size. A list the student opened counts as closed, and stays open. Without a cap everything is in its place.
   function photoFor(step, past) {
     const { cell, c } = step;
     const photo = cell.querySelector('.photo:not([hidden])');
-    const sizes = past ? JSON.stringify([cell.offsetWidth, host.getHostContext().containerDimensions, Boolean(photo), { ...document.documentElement.dataset }]) : '';
+    const sizes = past ? JSON.stringify([cell.offsetWidth, host.getHostContext().containerDimensions, photo?.querySelector('img').getAttribute('height'), getComputedStyle(cell).fontFamily, fontsIn, { ...document.documentElement.dataset }]) : '';
     if (sizes === (step.fitted ?? '')) return;
     step.fitted = sizes;
+    const opened = cell.querySelector('.plan-more[open]');
+    if (opened) opened.open = false;
     const put = (folded, low) => {
       step.fold?.(folded);
       if (!photo || low === (photo.parentElement === cell)) return;
@@ -3319,17 +3323,24 @@ export function start({ font }) {
     for (const [folded, low] of [[false, false], [true, false], [false, true], [true, true]]) {
       if (low && !photo) continue;
       put(folded, low);
-      if (!past || past() <= 0) return;
+      if (!past || past() <= 0) break;
     }
+    if (opened?.isConnected) opened.open = true;
   }
   // Fitted again whenever what shows changes: a step opens or grows (an answer appears under the question), the bar
-  // or the settings come or go, the text size, font, style or touch changes, or the frame changes size. The host's context
-  // changes go through takeDisplay, and the outline's through layoutOutline.
+  // or the settings come or go, the text size, font, style or touch changes, the chat's font comes in (fontCame), or the
+  // frame changes size. The host's context changes go through takeDisplay, and the outline's through layoutOutline.
   const refit = new MutationObserver(fit);
   refit.observe($('steps'), { subtree: true, childList: true, attributes: true, characterData: true });
   for (const id of ['bar', 'settings']) refit.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
   refit.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-font', 'data-style', 'data-touch'] });
   addEventListener('resize', fit);
+  // The chat's font can come after the lesson, as in a chat opened again, and the words in it are wider or narrower.
+  let fontsIn = 0;
+  function fontCame() {
+    fontsIn += 1;
+    fit();
+  }
 
   // Parts of a card whose place goes by where the page is shown (c.seat) go there when the frame changes size and when
   // its mode changes, before what is brought into view is measured.

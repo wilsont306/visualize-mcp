@@ -5,7 +5,9 @@
 // the page. SHOTS=docs/screenshots saves them all (d-pages-*.png).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, client, load, results, openHost, until, now, at, primary, label, press, back, opened, steady, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, show, fitted, lowContrast } from './harness.js';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { useHost, client, load, results, openHost, until, now, at, primary, label, press, back, opened, steady, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, picture, mediaFor, show, fitted, lowContrast } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -383,6 +385,105 @@ test('a photo that a low view leaves out of sight under the buttons has loaded b
     },
     { context: { containerDimensions: { maxHeight: cap } } },
   );
+});
+
+test('a photo that came without its size, as when Commons did not answer the server, is whole and held to its height once it has loaded, and where the chat caps the view the opening page is fitted again then', { timeout: 120000 }, async () => {
+  const { args, result } = results.quicksort;
+  const media = { lesson: { ...mediaFor('portrait').lesson, width: null, height: null, author: null, license: null } };
+  // How the opening page stands before the photo has loaded and after it, in a chat that caps the view (no cap: as tall as
+  // it is).
+  const each = async (place, containerDimensions) => {
+    const pages = [];
+    await inPlace(
+      place,
+      'light',
+      async ({ tab, frame, bridge }) => {
+        let letIn;
+        const wait = new Promise((go) => (letIn = go));
+        await tab.route(/upload\.wikimedia\.org/, async (route) => {
+          await wait;
+          await route.fulfill({ contentType: 'image/svg+xml', body: picture(...PHOTOS.portrait) });
+        });
+        await bridge.sendToolInput({ arguments: args });
+        await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, media } });
+        await opened(frame);
+        const page = async () => {
+          await steady(frame);
+          const { card, rows, photo, main } = await measure(frame);
+          pages.push({ rows: rows.length, photo: [photo.width, photo.height].map(Math.round), end: card.top + main.bottom });
+        };
+        await page();
+        letIn();
+        await until(() => now(frame).locator('.photo img').evaluate((img) => img.naturalWidth), Boolean, 'the photo');
+        await page();
+      },
+      { context: { containerDimensions } },
+    );
+    return pages;
+  };
+  for (const place of ['chat', 'phone']) {
+    const [first, last] = await each(place, {});
+    assert.deepEqual([first.photo[1], last.photo], [0, [180, 240]], `${place}: ${JSON.stringify([first, last])}`);
+    const cap = Math.floor((first.end + last.end) / 2);
+    for (const { end, photo } of await each(place, { maxHeight: cap })) assert.ok(end <= cap, `${place}: Start ends ${end}px down a view of ${cap}px, with a photo ${photo[1]}px tall`);
+  }
+});
+
+test('where the chat caps the view the opening page is fitted again when the chat’s font comes in after the lesson, as in a chat opened again: Start stays in view, and a list the student opened stays open where it was', { timeout: 120000 }, async () => {
+  // A font with wide letters, whose file comes once it is let in.
+  const file = await readFile(createRequire(import.meta.url).resolve('@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2'));
+  const { variables } = claude('dark').styles;
+  const styles = { variables: { ...variables, '--font-sans': `Late, ${variables['--font-sans']}` }, css: { fonts: "@font-face { font-family: Late; size-adjust: 200%; src: url('https://cdn.jsdelivr.net/late.woff2'); }" } };
+  // How the opening page stands before the font has come in and after it, in a chat that caps the view (no cap: as tall
+  // as it is). act: what the student does before it comes.
+  const each = async (place, containerDimensions, act = () => {}) => {
+    const pages = [];
+    await inPlace(place, 'dark', async (host) => {
+      const { tab, frame, setContext } = host;
+      let letIn;
+      const wait = new Promise((go) => (letIn = go));
+      await tab.route(/late\.woff2$/, async (route) => {
+        await wait;
+        await route.fulfill({ contentType: 'font/woff2', body: file, headers: { 'access-control-allow-origin': '*' } });
+      });
+      setContext({ styles, containerDimensions });
+      await show(host, { example: 'balisong-y2k', photo: 'landscape' });
+      const page = async () => {
+        await steady(frame);
+        const { card, rows, photo, foot, main } = await measure(frame);
+        pages.push({ rows: rows.length, up: photo.top < foot.top, end: card.top + main.bottom });
+      };
+      await page();
+      const after = await act(host);
+      letIn();
+      await until(() => frame.evaluate(() => [...document.fonts].find((face) => face.family === 'Late').status), (status) => status === 'loaded', 'the font');
+      await page();
+      await after?.(page);
+    });
+    return pages;
+  };
+  for (const place of ['chat', 'phone']) {
+    const [first, last] = await each(place, {});
+    // Room for all of it until the font has come in, and then for no more than the count of the steps.
+    const cap = Math.floor((first.end + last.end) / 2);
+    const [all, fewer] = await each(place, { maxHeight: cap });
+    assert.deepEqual([all.rows, fewer.rows], [6, 0], `${place}: ${JSON.stringify([all, fewer])}`);
+    for (const { end } of [all, fewer]) assert.ok(end <= cap, `${place}: Start ends ${end}px down a view of ${cap}px`);
+
+    // Not room for all of it: the student opens the list.
+    const lower = Math.ceil(first.end) - 1;
+    const [folded, open, closed] = await each(place, { maxHeight: lower }, async ({ frame }) => {
+      const count = now(frame).locator('.plan-more > summary');
+      await count.press('Enter');
+      return async (page) => {
+        assert.ok(await count.evaluate((e) => e === document.activeElement), `${place}: the keyboard stays on it`);
+        await count.press('Enter');
+        await page();
+      };
+    });
+    assert.deepEqual([folded, open, closed].map(({ rows, up }) => ({ rows, up })), [0, 6, 0].map((rows) => ({ rows, up: true })), place);
+    assert.ok(closed.end <= lower, `${place}, with the list closed again: Start ends ${closed.end}px down a view of ${lower}px`);
+  }
 });
 
 // ---- The recap ----------------------------------------------------------------------------------------------------------
