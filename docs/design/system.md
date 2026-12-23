@@ -515,9 +515,9 @@ Five kinds. One state set for all of them.
 
 - Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
   orange. A part that is not in play steps back; its label keeps its contrast, in `--ds-text-2`.
-- Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave. In the margins at the
-  sides while the shapes keep four fifths of their size; else (a phone) above and below their shapes, two side by side at
-  most.
+- Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave: the blank a lesson
+  puts round its shapes is not drawn. In the margins at the sides while the shapes keep four fifths of their size; else (a
+  phone) above and below their shapes, two side by side at most.
 - A leader line runs from every label to its part. The place with the shortest line wins, and no line runs through a word.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
 - Must not: shrink the words with the drawing, or say in its name what the question asks.

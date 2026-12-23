@@ -51,6 +51,7 @@ function assertClear(L, where = '') {
   }
   return L.labels;
 }
+const topOf = (L, id) => Math.min(...L.ideal.get(id).map((p) => p[1]));
 const diagrams = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8')).lesson.blocks.filter((x) => x.type === 'diagram');
 
 // The diagram from a real lesson: the parameters box sits inside the body box, so its label, asked for above, landed
@@ -79,9 +80,10 @@ test('a label above a shape inside another shape is lifted clear of the outer on
   const L = fitLabels(FUNCTION_CALL, { width: 648, height: HIGH });
   const by = Object.fromEntries(assertClear(L).map((l) => [l.on, l]));
   assert.equal(by.params.side, 'above');
-  assert.ok(by.params.place.box[3] <= 12 * L.S, 'above the body box');
+  const [body, params] = ['body', 'params'].map((id) => topOf(L, id));
+  assert.ok(by.params.place.box[3] <= body, 'above the body box');
   const [from, into] = by.params.place.leader;
-  assert.ok(from[1] < 12 * L.S && into[1] > 16 * L.S, 'the line goes from the label into its shape');
+  assert.ok(from[1] < body && into[1] > params, 'the line goes from the label into its shape');
   for (const id of ['args', 'body', 'ret']) assert.equal(by[id].place.off, 8, `"${id}" had room and stays by its shape`);
 });
 
@@ -101,6 +103,29 @@ test('in every column the labels of the example lessons keep their size, and are
       }
     }
   }
+});
+
+test('a name over a curve is clear of the bulge between its points', () => {
+  const hill = {
+    view: [100, 40],
+    shapes: [{ id: 'hill', kind: 'path', curve: true, points: [[10, 30], [40, 10], [60, 10], [90, 30]] }],
+    labels: [{ on: 'hill', text: 'top of the hill', side: 'above' }],
+  };
+  const L = fitLabels(hill, { width: 572, height: HIGH });
+  const [name] = assertClear(L, 'the hill');
+  assert.equal(name.place.box[3], topOf(L, 'hill') - 8, 'as near as to any other shape');
+});
+
+test('the blank a lesson leaves round its shapes is not drawn, and one small part is not blown up to fill the card', () => {
+  const pair = {
+    shapes: [{ id: 'box', kind: 'rect', at: [30, 20], size: [20, 20] }, { id: 'ball', kind: 'circle', at: [80, 30], r: 10 }],
+    labels: [{ on: 'box', text: 'a box' }, { on: 'ball', text: 'a ball' }],
+  };
+  const [close, blank] = [[92, 42], [180, 60]].map((view) => fitLabels({ view, ...pair }, { width: 324, height: HIGH }));
+  assert.deepEqual([blank.S, blank.W, blank.H], [close.S, close.W, close.H]);
+  const dot = { view: [120, 90], shapes: [{ id: 'dot', kind: 'circle', at: [60, 45], r: 3 }], labels: [{ on: 'dot', text: 'a dot', side: 'above' }] };
+  const across = 6 * fitLabels(dot, { width: 324, height: HIGH }).S;
+  assert.ok(across < 60, `the dot is ${across}px across`);
 });
 
 test('labels asked for the same spot are set apart, and a label boxed in on every side goes to a margin', () => {

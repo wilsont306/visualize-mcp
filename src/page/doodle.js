@@ -5,7 +5,6 @@
 // a pixel for a pixel: the labels are the page's small text at every width, and the shapes take the room they leave. In
 // a column where the margins would leave too little (a phone), the labels move above and below their shapes.
 import { rng, noise1, hashSeed } from './sketch/random.js';
-import { shapeBox } from '../lesson/check.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LEAST = 0.8; // the share of the size the shapes could have with no labels that the margins have to leave them
@@ -15,6 +14,7 @@ const EDGE = 8; // px round the shapes, whose corners the hand runs past, and fr
 const CLEAR = 6; // px the words keep off every outline
 const GAP = 14; // px from the shapes to a label in a margin, and between two labels side by side
 const NEAR = 4; // px between two labels one above the other, and from the words to a leader line
+const GROWN = 3; // how many times bigger the shapes may be than their lesson's own view would draw them
 // The page's small text, about, until there is a page to measure it in: a line's height, how far down it the letters
 // stand, and how wide some words are.
 const PLAIN = { line: 20, base: 15, width: (words) => words.length * 7.3 };
@@ -90,6 +90,18 @@ function outline(s, S) {
   }
   if (!closed) out.push(pts.at(-1));
   return { pts: out, closed };
+}
+
+// The box round some points: [left, top, right, bottom].
+const extent = (pts) => [Math.min, Math.max].flatMap((end) => [0, 1].map((d) => end(...pts.map((p) => p[d]))));
+
+// The diagram without the blank its lesson left round the shapes, as the labels have room of their own here. The shapes
+// are measured as they are drawn: a curve runs past its points.
+function trimmed(block) {
+  const [x0, y0, x1, y1] = extent(block.shapes.flatMap((s) => outline(s, 1).pts));
+  const [w, h] = [Math.max(x1 - x0, block.view[0] / GROWN), Math.max(y1 - y0, block.view[1] / GROWN)];
+  const move = ([x, y]) => [x - (x0 + x1 - w) / 2, y - (y0 + y1 - h) / 2];
+  return { ...block, view: [w, h], shapes: block.shapes.map((s) => (s.points ? { ...s, points: s.points.map(move) } : { ...s, at: move(s.at) })) };
 }
 
 // Points spaced about every `step` px along a polyline.
@@ -315,22 +327,23 @@ function aimer(forms, ideal) {
 // numbers, each in a disc.
 export function layoutLabels(block, { scale: S, narrow = false, room = Infinity, type = PLAIN, numbered = [] }) {
   const [across, down] = block.view.map((v) => v * S);
+  // Every shape's ideal outline, so labels can be kept off them and leader lines aimed into them.
+  const forms = new Map(block.shapes.map((s) => [s.id, outline(s, S)]));
+  const ideal = new Map([...forms].map(([id, o]) => [id, o.closed ? [...o.pts, o.pts[0]] : o.pts]));
+  const boxes = new Map([...ideal].map(([id, pts]) => [id, extent(pts)]));
   const labels = (block.labels ?? []).map((l) => {
-    const [x0, y0, x1, y1] = shapeBox(block.shapes.find((s) => s.id === l.on));
+    const box = boxes.get(l.on);
     const number = numbered.indexOf(l.on) + 1;
     const inLines = (most) => {
       if (number) return { lines: [String(number)], w: type.line + NEAR, h: type.line + NEAR };
       const lines = wrap(l.text, Math.min(most * type.line, (room - GAP) / 2), type.width);
       return { lines, w: Math.max(...lines.map(type.width)), h: lines.length * type.line };
     };
-    const side = l.side ?? ((x0 + x1) / 2 <= block.view[0] / 2 ? 'left' : 'right');
-    return { ...l, number, side, box: [x0 * S, y0 * S, x1 * S, y1 * S], aside: inLines(ASIDE), over: inLines(OVER) };
+    const side = l.side ?? ((box[0] + box[2]) / 2 <= across / 2 ? 'left' : 'right');
+    return { ...l, number, side, box, aside: inLines(ASIDE), over: inLines(OVER) };
   });
-  // Every shape's ideal outline, so labels can be kept off them and leader lines aimed into them.
-  const forms = new Map(block.shapes.map((s) => [s.id, outline(s, S)]));
-  const ideal = new Map([...forms].map(([id, o]) => [id, o.closed ? [...o.pts, o.pts[0]] : o.pts]));
   const aim = aimer(forms, ideal);
-  const outlines = block.shapes.map((s) => ({ pts: ideal.get(s.id), box: shapeBox(s).map((v) => v * S) }));
+  const outlines = [...ideal].map(([id, pts]) => ({ pts, box: boxes.get(id) }));
   const tops = placeOver(labels, outlines, aim, across, down, narrow);
   const margin = (side) => Math.max(0, ...labels.filter((l) => l.side === side).map((l) => l.aside.w + GAP));
   const [ML, MR] = [Math.max(EDGE, margin('left'), ...tops.map((b) => -b[0])), Math.max(EDGE, margin('right'), ...tops.map((b) => b[2] - across))];
@@ -345,7 +358,8 @@ export function layoutLabels(block, { scale: S, narrow = false, room = Infinity,
 // The layout to draw in a column width px wide, and no more than height px tall: the one that draws the shapes the
 // biggest. The labels keep their size, so the shapes give up what is over. They stand in the margins while that leaves
 // the shapes LEAST of what they could have, and else above and below them.
-export function fitLabels(block, { width, height, ...options }) {
+export function fitLabels(diagram, { width, height, ...options }) {
+  const block = trimmed(diagram);
   const [w, h] = block.view;
   const most = Math.min((width - 2 * EDGE) / w, (height - 2 * EDGE) / h); // with no labels
   const biggest = (narrow, tall = height) => {
