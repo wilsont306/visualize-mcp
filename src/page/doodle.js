@@ -404,8 +404,8 @@ export function fitDrawings() {
 }
 
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
-// that order (a label quiz). Returns the svg, the node with it to put in a card, and highlight(ids), which lights other
-// shapes without redrawing.
+// that order (a label quiz). Returns the drawing (svg), in the box it measures its column by, and highlight(ids), which
+// lights other shapes without redrawing.
 export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) {
   const svg = svgEl('svg', { class: 'doodle', role: 'img' });
   const named = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? String(numbered.indexOf(l.on) + 1) : l.text));
@@ -508,8 +508,8 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
   words.textContent = named.join(' ');
   const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
   ruler.append(words);
-  const node = Object.assign(document.createElement('div'), { className: 'drawing' });
-  node.append(svg, ruler);
+  const box = Object.assign(document.createElement('div'), { className: 'drawing' });
+  box.append(svg, ruler);
   let drawn = '';
   const fit = () => {
     const width = Math.floor(ruler.getBoundingClientRect().width);
@@ -523,5 +523,5 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
   const sizes = new ResizeObserver(fit);
   sizes.observe(ruler);
   sizes.observe(words);
-  return { node, svg, highlight };
+  return { svg: box, highlight };
 }

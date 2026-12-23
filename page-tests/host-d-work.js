@@ -564,6 +564,61 @@ test("a drawing's labels are the page's small text at every width, one pixel to 
   });
 });
 
+test('a drawing shows wherever a lesson puts one: by itself, with steps and stages, on the back of a card, in an answer and in a question about its parts; the parts a step or an answer is about are lit, and the rest step back', { timeout: 60000 }, async () => {
+  const { shapes, labels } = results['python-basics'].result.structuredContent.lesson.blocks.find((b) => b.id === 'alias');
+  const [one, two] = shapes.map((s) => s.id);
+  const words = labels.map((l) => l.text);
+  const lit = { diagram: 'alias', highlight: [one] };
+  const change = {
+    strlist: { type: 'steps', columns: undefined, rows: undefined, diagram: 'alias', items: [{ text: 'Make a list.', highlight: [one] }, { text: 'Name it again.', highlight: [two] }] },
+    loop: { stages: blockOf('python-basics', 'cycle').stages.map((s) => ({ ...s, ...lit })) },
+    check: { questions: [{ kind: 'predict', q: 'What is `b` after `b = a`?', options: ['A copy of the list', 'The same list'], answer: 1, why: ['It copies nothing.', null], reveal: lit }, { kind: 'label', q: 'Name the parts.', diagram: 'alias', targets: [one, two] }] },
+    cards: { cards: [{ front: 'What does `b = a` copy?', back: 'Nothing.', ...lit }, { front: 'Is `a` changed?', back: 'No.' }] },
+  };
+  await lessonIn('python-basics', { place: 'phone', change }, async ({ frame, card }) => {
+    // The one drawing on the card, drawn a pixel for a pixel inside its part: its words, what is lit, and whether the rest
+    // steps back.
+    const drawn = () =>
+      card.locator('svg.doodle:visible').evaluateAll((all) =>
+        all.map((svg) => {
+          const [box, room] = [svg, svg.closest('.body, .band')].map((e) => e.getBoundingClientRect());
+          const rest = [...svg.querySelectorAll('.shape:not(.lit)')].map((g) => Number(getComputedStyle(g).opacity));
+          return {
+            whole: box.height > 60 && box.left > room.left - 1 && box.right < room.right + 1 && Math.abs(box.width - svg.viewBox.baseVal.width) < 1,
+            words: [...svg.querySelectorAll('.label')].map((l) => [l.dataset.label, l.querySelector('text').textContent.trim()]).sort(),
+            lit: [...svg.querySelectorAll('.shape.lit')].map((g) => g.dataset.shape),
+            back: rest.length > 0 && rest.every((o) => o < 0.6),
+          };
+        }),
+      );
+    const says = labels.map((l, i) => [l.on, words[i]]).sort();
+    const shows = async (where, want) => {
+      await until(async () => JSON.stringify(await drawn()), (now) => now === JSON.stringify([{ whole: true, words: says, lit: [], back: false, ...want }]), `the drawing ${where}`);
+    };
+    await goTo(frame, 'alias');
+    await shows('by itself', {});
+    await goTo(frame, 'strlist');
+    await shows('with the first step', { lit: [one], back: true });
+    await press(frame);
+    await shows('with the second step', { lit: [two], back: true });
+    await goTo(frame, 'loop');
+    await shows('with the stages', {});
+    await card.locator('.stage-card').nth(1).click();
+    await shows('with the second stage', { lit: [one], back: true });
+    await goTo(frame, 'check');
+    await card.locator('.opt').nth(1).click();
+    await button(card, 'Think so').click();
+    await shows('in the answer', { lit: [one], back: true });
+    await press(frame);
+    const number = (id) => [id, String([one, two].indexOf(id) + 1)];
+    await shows('in a question about its parts', { words: says.map(([id, text]) => ([one, two].includes(id) ? number(id) : [id, text])).sort() });
+    await goTo(frame, 'cards');
+    assert.deepEqual(await drawn(), [], 'the front of a card has no drawing');
+    await press(frame);
+    await shows('on the back of a card', { lit: [one] });
+  });
+});
+
 test('what a press changes keeps the button under the finger: the main button does not move from card to card, front or back, nor the pose buttons from pose to pose', { timeout: 60000 }, async () => {
   const place = (part) => part.evaluate((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().top].map(Math.round));
   await lessonIn('python-basics', { place: 'panel' }, async ({ frame, card, settled }) => {

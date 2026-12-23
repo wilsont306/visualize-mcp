@@ -685,7 +685,7 @@ export function start() {
 
   // The drawing, and under it what to notice in it.
   function diagramBlock(b, c) {
-    c.body.append(el('figure', { className: 'figure' }, draw(b.id).node, b.text ? el('figcaption', {}, rich(b.text)) : null));
+    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg, b.text ? el('figcaption', {}, rich(b.text)) : null));
   }
 
   // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
@@ -929,7 +929,7 @@ export function start() {
     const trial = b.tries ? tryIt() : null;
 
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.node);
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
     // What scrolls into view under the model, where it sticks on a phone, stops at its height.
@@ -995,7 +995,7 @@ export function start() {
     });
     const list = el('ol', { className: 'stages' }, ...cards.map((card) => el('li', {}, card)));
     const again = b.loop ? el('p', { className: 'loop-note' }, icon('redo'), `After ${b.stages.length}, it starts again at 1.`) : null;
-    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.node), el('div', {}, list, again)));
+    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, again)));
   }
 
   // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
@@ -1042,7 +1042,7 @@ export function start() {
     // The card in play: its front, and under it its back once it is turned. Behind it, unseen, lies every card with its
     // back, so the box is as tall as the tallest, and the buttons stay where they are as a card is turned.
     const front = (card) => el('div', {}, eyebrow('Front'), el('p', { className: 'front' }, rich(card.front)));
-    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && draw(card.diagram, { lit: card.highlight ?? [] }).node);
+    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && draw(card.diagram, { lit: card.highlight ?? [] }).svg);
     const face = el('div', { ariaLive: 'polite' });
     const count = el('p', { className: 'small-note' });
     c.body.append(el('div', { className: 'card-face' }, face, ...b.cards.map((card) => el('div', { className: 'sizer', ariaHidden: 'true' }, front(card), back(card)))), count);
@@ -1191,7 +1191,7 @@ export function start() {
         if (q.reveal) {
           const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
           fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
-          out.push(fig.node);
+          out.push(fig.svg);
         }
         return out;
       },
@@ -1275,7 +1275,7 @@ export function start() {
     const v = {
       q: q.q,
       kind: 'Label the diagram',
-      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), fig.node, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row))),
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), fig.svg, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row))),
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
