@@ -488,6 +488,7 @@ export function start() {
       body,
       band,
       foot,
+      acts,
       // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
       primary(text, fn = NEXT, offText = '') {
         onSure = null;
@@ -820,7 +821,7 @@ export function start() {
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
       else if (stuck()) reveal(box ?? open);
-      else if (travels()) toScreen(c.step.cell.querySelector(':scope > .acts'), ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
+      else if (travels()) toScreen(c.acts, ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
       else if (box) showWithActs(box);
     }
     // The step in play opens; k = -1 closes them all.
@@ -1582,7 +1583,7 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ say, tell, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -3363,7 +3364,7 @@ export function start() {
     const shown = [last, first].filter((part) => part.getClientRects().length);
     if (!shown.includes(first)) return;
     const under = topClear() + 8;
-    const view = viewHeight();
+    const view = viewHeight() - 8; // room for a focus ring there, as at the top
     const top = first.getBoundingClientRect().top;
     const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
     const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
@@ -3380,6 +3381,12 @@ export function start() {
     const acts = part.closest('.cell').querySelector(':scope > .acts');
     if (inlineInChat()) toScreen(acts, part);
     else showPart(part, acts);
+  }
+  // Parts of a card in view in turn, each scrolling as little as it can, where the student sees them: on the screen
+  // inline, else in the frame. Where they don't all fit, the last wins (see toScreen).
+  function showInTurn(...parts) {
+    if (inlineInChat()) toScreen(...parts);
+    else for (const part of parts) showPart(part);
   }
 
   // A step that opens comes into view with its heading at the top, clear of what covers the top of the view (CSS:

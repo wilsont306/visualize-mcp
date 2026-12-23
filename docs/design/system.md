@@ -504,7 +504,7 @@ Five kinds. One state set for all of them.
   one line of pseudocode.
 - The run's own move is the main button: "Next move ↵" while moves remain, then "Continue". Play is the secondary. Leaving
   early is the Next line or the rail. A run with a practice opens it at its last move, and the foot is the practice's: Check,
-  then Continue.
+  then Continue. The practice comes into view with its question, its field and Check.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
   that line shows, with a fold "All 6 lines" on the heading's row. A line too long for its column breaks between clauses and

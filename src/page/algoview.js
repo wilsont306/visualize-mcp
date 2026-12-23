@@ -105,12 +105,12 @@ export function practiceView(problem) {
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary that moves on),
 // record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
-// problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown), say, tell,
+// problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown),
+// showInTurn(...parts) (what show calls to bring parts into view: where they don't all fit, the last wins), say, tell,
 // and btn, player, choice and icon, the buttons and signs every card has. It sets c.onTest, which the page calls when
 // the test path opens the step.
 export function algorithmBlock(b, ctx) {
-  const { c, say, tell, btn, player, choice, icon } = ctx;
-  const inView = ctx.inView ?? ((show) => show());
+  const { c, say, tell, btn, player, choice, icon, inView, showInTurn } = ctx;
   const info = ALGORITHMS[b.algorithm];
   const rand = rng((Math.random() * 2 ** 32) >>> 0);
   let run = trace(b.algorithm, b.input ?? freshArray(8, rand));
@@ -233,7 +233,6 @@ export function algorithmBlock(b, ctx) {
   // press on any of the run's controls gives it back to the run, and the practice waits as it was, with its band (CSS),
   // until it is asked for again or the run ends.
   const main = () => c.step.cell.querySelector('[data-primary]');
-  const acts = () => c.step.cell.querySelector(':scope > .acts');
   const turn = btn('Try one yourself', 'compact');
   let practising = null; // whether the practice has the foot; null before anything has
   function toRun() {
@@ -259,7 +258,7 @@ export function algorithmBlock(b, ctx) {
   // One move on. With Predict on, a round after the first stops for its question; the last move opens practice.
   function forward() {
     if (k >= run.steps.length - 1) return stop();
-    const held = acts().contains(document.activeElement);
+    const held = c.acts.contains(document.activeElement);
     k++;
     moved = true;
     ask.hidden = true;
@@ -274,18 +273,19 @@ export function algorithmBlock(b, ctx) {
       stop();
       reachedEnd = true;
       openPractice();
-      // The foot is the practice's now. Focus goes on from the run's buttons to the practice they lead to, and its
-      // question comes into view under the run, which stays in view as far as it can. On the numbers put in another
-      // order, it goes to the comparisons instead, which say how this order went against the others.
+      // The foot is the practice's now. Focus goes on from the run's buttons to the practice they lead to, which comes
+      // into view under the run: where they don't all fit, its question before the run's last words, and those before
+      // the box to answer in. On the numbers put in another order, it goes to the comparisons instead, which say how
+      // this order went against the others.
       if (reordered()) {
         tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, watched: orderOf(run.input), comparisons: Object.fromEntries(counted()) });
         if (held) {
           runs.focus({ preventScroll: true });
-          inView(() => runs.scrollIntoView({ block: 'nearest' }));
+          inView(() => showInTurn(runs));
         }
       } else if (held) {
         heading.focus({ preventScroll: true });
-        inView(() => practice.querySelector('.q').scrollIntoView({ block: 'nearest' }));
+        inView(() => showInTurn(practice, note, practice.querySelector('.q')));
       }
     } else if (timer) timer = setTimeout(forward, Number(speed.value));
     outcome();
@@ -343,8 +343,8 @@ export function algorithmBlock(b, ctx) {
     main().focus({ preventScroll: true });
     inView(() => {
       const last = runs.hidden ? controls : runs;
-      if (bars.getBoundingClientRect().top < 0 || last.getBoundingClientRect().bottom > innerHeight) acts().scrollIntoView({ block: 'nearest' });
-      bars.scrollIntoView({ block: 'nearest' });
+      if (bars.getBoundingClientRect().top < 0 || last.getBoundingClientRect().bottom > innerHeight) showInTurn(c.acts);
+      showInTurn(bars);
     });
   }
 
@@ -418,12 +418,10 @@ export function algorithmBlock(b, ctx) {
     reveal(heading);
   }
   // The cell in view from top down to its primary, scrolling as little as it can (from top down, where that does not
-  // all fit): the band a check shows, and the button after it, come into view under the answer box.
+  // all fit): the band a check shows, and the button after it, come into view under the answer box. The band, or the
+  // problem's end, is named by itself: a foot that sticks to the view's end is in view already, over what is behind it.
   function reveal(top) {
-    inView(() => {
-      acts().scrollIntoView({ block: 'nearest' });
-      top.scrollIntoView({ block: 'nearest' });
-    });
+    inView(() => showInTurn(c.acts, c.band.hidden ? practice : c.band, top));
   }
   function pose() {
     const kinds = PRACTICE[b.algorithm];

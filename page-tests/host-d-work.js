@@ -376,13 +376,17 @@ function measure({ width, touch, stands }) {
     }
   }
 
-  // The card's heading and its foot are where a question's are. One main button, the only thing in its green, and one more
+  // The card's heading and its foot are where a question's are: the foot at the card's end, once that is in view, since
+  // where it sticks it stands at the view's end till then. One main button, the only thing in its green, and one more
   // beside it at most.
   if (Math.abs(card.querySelector('.card-title').getBoundingClientRect().top - box.top - pad) > 1) say(card.querySelector('.card-title'), `is ${px(card.querySelector('.card-title').getBoundingClientRect().top - box.top)}px from the top of the card, not ${pad}`);
   const [main, ...others] = all('.acts .btn-go, .acts .sec .btn').sort((a, b) => b.matches('.btn-go') - a.matches('.btn-go'));
   for (const e of all('*')) if (e !== main && ground(e) === go) say(e, 'is as green as the main button');
-  const at = main.getBoundingClientRect();
-  if (!main.matches('.btn-go') || [box.right - at.right, box.bottom - at.bottom].some((v) => Math.abs(v - pad) > 1) || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(box.right - at.right)} and ${px(box.bottom - at.bottom)}px from the corner of the card`);
+  const y0 = scrollY;
+  scrollTo(0, document.documentElement.scrollHeight);
+  const [at, end] = [main, card].map((e) => e.getBoundingClientRect());
+  scrollTo(0, y0);
+  if (!main.matches('.btn-go') || [end.right - at.right, end.bottom - at.bottom].some((v) => Math.abs(v - pad) > 1) || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)} and ${px(end.bottom - at.bottom)}px from the corner of the card`);
   if (others.length > 1) say(others[1], 'is a third button at the foot');
   return { off: [...off], stood };
 }
@@ -466,6 +470,61 @@ test('the run fits a panel of 620 by 900px: Next move is in one place and the on
       await press(frame);
       assert.equal(await label(frame), 'Check', 'the last move opens the practice');
       assert.ok((await seen()).filled.every((words) => words !== 'Next move'));
+    });
+  }
+});
+
+// Which of a card's parts, by selector, the student can't see all of: one past an end of the window, or under what lies
+// over the view there. That is the host's (on a phone Claude's message box lies over a full screen, under px of it) or
+// the page's own (the card's foot, or the head, where it sticks).
+async function outOfSight({ tab, card }, parts, under = 0) {
+  const end = tab.viewportSize().height - under;
+  const hidden = [];
+  for (const name of parts) {
+    const part = card.locator(name);
+    const { y, height } = await part.boundingBox();
+    const covered = await part.evaluate((e) => {
+      const { left, top, bottom, width } = e.getBoundingClientRect();
+      return [top + 2, bottom - 2].some((at) => !e.contains(document.elementFromPoint(left + width / 2, at)));
+    });
+    if (y < -1 || y + height > end + 1 || covered) hidden.push(name);
+  }
+  return hidden;
+}
+const MAIN = '.acts [data-primary]';
+
+test('what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, and at the end of a run its last words with the question', { timeout: 120000 }, async () => {
+  for (const [place, height, under] of [['phone', 844, 110], ['panel', 760, 0]]) {
+    const inRun = (use) =>
+      lessonIn('quicksort', { place, full: true, height }, async ({ tab, frame, card, setContext, settled }) => {
+        setContext({ safeAreaInsets: { top: 0, right: 0, bottom: under, left: 0 } });
+        await goTo(frame, 'run');
+        const inSight = async (after, ...parts) => {
+          await settled();
+          assert.deepEqual(await outOfSight({ tab, card }, parts, under), [], `${place}, after ${after}: out of sight`);
+        };
+        await use(frame, card, inSight);
+      });
+    const [heading, q, box] = ['h3', '.q', 'input'].map((part) => `.algo-practice ${part}`);
+    await inRun(async (frame, card, inSight) => {
+      for (let k = 0; k < 6; k++) await press(frame);
+      await button(card, 'Try one yourself').click();
+      await inSight('Try one yourself', heading, q, box, MAIN);
+      // From the largest down is never how a partition leaves the numbers.
+      const numbers = (await card.locator(q).textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
+      await card.locator(box).fill(numbers.sort((a, b) => b - a).join(', '));
+      await press(frame);
+      assert.match(await card.locator('.band').textContent(), /^Not quite/);
+      await inSight('a miss', box, '.band', MAIN);
+      await button(card, 'Need a hint?').click();
+      await inSight('a hint', box, '.band', MAIN);
+      await press(frame);
+      assert.equal(await label(frame), 'Check');
+      await inSight('Try again', box, '.band', MAIN);
+    });
+    await inRun(async (frame, card, inSight) => {
+      for (let k = 0; k < run().steps.length; k++) await press(frame);
+      await inSight('the last move', '.algo-note', q, ...(place === 'panel' ? [box] : []));
     });
   }
 });
