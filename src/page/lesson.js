@@ -307,7 +307,7 @@ export function start({ font }) {
       $('tutor-back').hidden = true; // the way back to the chat is for full screen
       syncTheme(); // the style follows, before what the student was on is brought into view
       viewMoved(field);
-    }
+    } else if (showAgain) inView(showAgain.show); // the chat may say only now how tall it lets the view be
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
   // page is now shown that way. A request the host turns down, or that fails, leaves the mode as it was, and a line by
@@ -2706,18 +2706,23 @@ export function start({ font }) {
   // inline, the chat fits it to the page once it hears the page's new height; and when the view has moved, to full screen
   // or back (moved), the page can hear so before the frame has its new size. A host may slide it there, too. A scroll made
   // on the way can come undone, so show() runs again each time the frame changes size, until the student scrolls, taps or
-  // goes to another step. In the chat it stops once the frame fits the page: the page can't see the student scroll the
-  // chat.
-  function inView(show, { moved = false } = {}) {
+  // goes to another step. In the chat it stops once the frame has its size there, which may be from the start: the page
+  // can't see the student scroll the chat, and would pull it back when the chat gets narrower. A part brought into view
+  // while another is still to be shown again takes its place.
+  function inView(show, { moved = showAgain?.moved } = {}) {
     show();
-    showAgain = inlineInChat() || moved ? show : null;
+    showAgain = onItsWay(moved) ? { show, moved } : null;
   }
-  addEventListener('resize', () => {
-    const show = showAgain;
-    if (!show) return;
-    if (inlineInChat() && innerHeight >= Math.min(document.documentElement.scrollHeight, chatCap() || Infinity)) showAgain = null;
-    show();
-  });
+  // Whether the frame has yet to get the size it is going to. In the chat that is the page's height, up to the most the
+  // chat lets the view be: the frame is shorter until the chat has fitted it, and after a move back it may be as full
+  // screen left it. A pixel off is there: a browser zoomed out rounds it. In full screen the page can't tell, so after a
+  // move it may still be on its way.
+  function onItsWay(moved) {
+    if (!inlineInChat()) return moved;
+    const off = innerHeight - Math.min(document.documentElement.getBoundingClientRect().height, chatCap() || Infinity);
+    return moved ? Math.abs(off) > 1 : off < -1;
+  }
+  addEventListener('resize', () => showAgain && inView(showAgain.show));
   const letGo = () => (showAgain = landing = null);
   for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, letGo, { capture: true, passive: true });
   // A key that scrolls the page lets go too. In a field, the arrows, Home, End and Space are for what is typed there.
@@ -2814,14 +2819,15 @@ export function start({ font }) {
   document.addEventListener('click', (e) => {
     if (document.activeElement !== typing && !e.target.closest?.(VIEW_BUTTONS)) typing = null;
   }, true);
-  // The view has moved, to full screen or back to the chat, and the student stays where they were. The parts of a card
-  // that belong elsewhere now go there (seatParts), and the field they are typing in, if any, keeps the keyboard and
-  // comes into view with the card's actions. To full screen it is the student who goes, by a press of this page's button
-  // or the host's. Back in the chat they may have closed the view to be in the chat, or Claude put it back by itself
-  // while they write there: the chat stays as they have it, unless they pressed this page's button (requested) or are
-  // typing in the field still.
+  // The view has moved, to full screen or back to the chat, and the student stays where they were. The outline is laid
+  // out for where the view is now, which the page's height goes by; the parts of a card that belong elsewhere now go there
+  // (seatParts); and the field the student is typing in, if any, keeps the keyboard and comes into view with the card's
+  // actions. To full screen it is the student who goes, by a press of this page's button or the host's. Back in the chat
+  // they may have closed the view to be in the chat, or Claude put it back by itself while they write there: the chat
+  // stays as they have it, unless they pressed this page's button (requested) or are typing in the field still.
   function viewMoved(field) {
     showAgain = landing = null; // a scroll still to redo was for where the view was
+    layoutOutline();
     seatParts();
     if (!field || field.readOnly || !steps[at]?.cell.contains(field)) return;
     if (display !== 'fullscreen' && !requested && !(document.hasFocus() && document.activeElement === field)) return;

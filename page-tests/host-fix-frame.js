@@ -5,12 +5,13 @@
 // the window (a phone's browser) or as a box (Claude's chat column), and the student presses each button where a thumb
 // reaches it. A chat may cap the view (Claude does, at a height the page may not reach) and may slide the frame to its
 // new height. Every new card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it
-// opens under the step bar, as a step picked in the whole lesson does, and the steps card's last controls stay above the
-// host's bottom inset; inline on a phone the 3D model goes with the step in play; under a cap the main button is in
+// opens under the step bar, as a step picked in the whole lesson does, and the steps card's last controls stay above
+// the host's bottom inset; inline on a phone the 3D model goes with the step in play; under a cap the main button is in
 // reach, and Try it shows its Check; going to full screen and back keeps the student's place, and the field being typed
-// in; the practice page says a long step goes on and keeps to one step at a time; the buttons that change the view are
-// named for what they do in any host, and a request the host turns down says so by its button, wherever the card is
-// scrolled to; and in full screen on a phone a question sent to the chat offers the way back to it.
+// in; once the frame has its size, the chat stays where the student scrolls it; the practice page says a long step goes
+// on and keeps to one step at a time; the buttons that change the view are named for what they do in any host, and a
+// request the host turns down says so by its button, wherever the card is scrolled to; and in full screen on a phone a
+// question sent to the chat offers the way back to it.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -215,6 +216,7 @@ function moves(h, { late = false, insets = null } = {}) {
   const move = async (mode) => {
     const full = mode === 'fullscreen';
     const from = await frameHeight(h);
+    const to = full ? h.screen.height : Math.min(h.seen.sizes.at(-1), h.cap);
     await h.tab.evaluate(([out, px]) => {
       const f = document.getElementById('f');
       if (out) {
@@ -228,10 +230,10 @@ function moves(h, { late = false, insets = null } = {}) {
         document.getElementById('place').remove();
       }
       if (px) f.style.height = `${px}px`;
-    }, [full, late ? (full ? h.screen.height : Math.min(h.seen.sizes.at(-1), h.cap)) : 0]);
+    }, [full, late ? to : 0]);
     if (late) {
-      // The page has seen its size change by the time it is told.
-      await until(() => h.frame.evaluate(() => innerHeight), (px) => px !== from, 'the frame on its way');
+      // The page has seen its size change, where it does, by the time it is told.
+      await until(() => h.frame.evaluate(() => innerHeight), (px) => px !== from || to === from, 'the frame on its way');
       await frames(h.frame);
     }
     h.full = full;
@@ -255,9 +257,10 @@ async function pressHost(h) {
   await h.tab.locator('#icon').click();
   await until(() => h.frame.evaluate(() => document.hasFocus()), (has) => !has, 'the keyboard to be in the chat');
 }
-// The view shown this way, once the frame has the size that goes with it.
+// The view shown this way: the page has heard so (heard), and the frame has the size that goes with it (shownAs).
+const heard = (h, mode) => until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === mode, `the page to be ${mode}`);
 async function shownAs(h, mode) {
-  await until(() => h.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === mode, `the page to be ${mode}`);
+  await heard(h, mode);
   if (mode === 'fullscreen') await until(() => h.frame.evaluate(() => innerHeight), (px) => px === h.screen.height, 'the frame to fill the screen');
   await settled(h);
 }
@@ -830,6 +833,29 @@ test('going to full screen after leaving a field half typed leaves it as it is, 
   }
 });
 
+test('an answer typed on as the view goes to full screen, before the frame has its size there, stays in view with its button', { timeout: 60000 }, async () => {
+  for (const c of TYPING) {
+    const h = await midAnswer(c);
+    try {
+      moves(h);
+      const letGo = await hold(h);
+      await h.frame.locator('#full-btn').click();
+      await heard(h, 'fullscreen');
+      await h.tab.keyboard.type('0');
+      await letGo();
+      await shownAs(h, 'fullscreen');
+      const f = await fieldNow(h.frame, c.field);
+      const said = `${c.name}: ${JSON.stringify(f)}`;
+      assert.equal(f.value, `${c.typed}0`, said);
+      assert.ok(f.field[0] >= 0 && f.field[1] <= f.view, `the field is in view: ${said}`);
+      assert.ok(f.main[1] <= f.view, `its button is in view with it: ${said}`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
 test('moved to a side panel in the middle of an answer, the field stays in view as the panel changes size, until the student scrolls, by wheel or by keyboard', { timeout: 60000 }, async () => {
   for (const by of ['nothing', 'wheel', 'keyboard']) {
     const h = await midAnswer(TYPING[1]);
@@ -860,22 +886,71 @@ test('moved to a side panel in the middle of an answer, the field stays in view 
 });
 
 test('in the chat, once the frame fits a card that opened, the chat stays where the student scrolls it, whatever the frame does next', { timeout: 60000 }, async () => {
-  // The page can't see a scroll of the chat made outside its frame.
-  const h = await inChat({ screen: { width: 760, height: 700 }, width: 717, touch: false, cap: 2000, below: 900, slides: true });
-  try {
-    await teach(h, 'quicksort');
-    while ((await at(h.frame)) !== 'step-run') await tap(h, ['main']);
-    await h.tab.evaluate(() => (window.__chat().scrollTop += 600));
-    const scrolled = await h.tab.evaluate(() => window.__chat().scrollTop);
-    await h.tab.evaluate(() => (document.getElementById('f').style.width = '640px'));
-    await until(() => h.frame.evaluate(() => innerWidth), (w) => w === 640, 'a narrower chat');
-    await settled(h);
-    assert.equal(await h.tab.evaluate(() => window.__chat().scrollTop), scrolled);
-    assert.deepEqual(errors(h), []);
-  } finally {
-    await h.tab.close();
+  // The page can't see a scroll of the chat made outside its frame. A browser zoomed out may round the frame's own view
+  // to a pixel less than the page asked for: it fits all the same.
+  for (const short of [0, 1]) {
+    const h = await inChat({ screen: { width: 760, height: 700 }, width: 717, touch: false, cap: 2000, below: 900, slides: true });
+    try {
+      await h.tab.evaluate((px) => Object.assign(document.getElementById('f').style, { boxSizing: 'border-box', borderBottom: `${px}px solid transparent` }), short);
+      await teach(h, 'quicksort');
+      while ((await at(h.frame)) !== 'step-run') await tap(h, ['main']);
+      assert.equal(await h.frame.evaluate(() => innerHeight), h.seen.sizes.at(-1) - short);
+      await h.tab.evaluate(() => (window.__chat().scrollTop += 600));
+      const scrolled = await h.tab.evaluate(() => window.__chat().scrollTop);
+      await h.tab.evaluate(() => (document.getElementById('f').style.width = '640px'));
+      await until(() => h.frame.evaluate(() => innerWidth), (w) => w === 640, 'a narrower chat');
+      await settled(h);
+      assert.equal(await h.tab.evaluate(() => window.__chat().scrollTop), scrolled, `with the frame ${short}px short`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
   }
 });
+
+// Under a cap the page passes, the frame is as tall as the cap from one long card to the next: it has its size when the
+// card opens, and what the chat does to it later has nothing to do with the card.
+for (const [screen, width, cap] of [[{ width: 760, height: 700 }, 717, 500], [{ width: 760, height: 700 }, 717, 600], [PHONE, 390, 500], [PHONE, 390, 600]]) {
+  test(`at ${width}px, once a card taller than a ${cap}px cap has opened after another, the chat stays where the student scrolls it as it gets narrower`, { timeout: 90000 }, async () => {
+    const h = await inChat({ screen, width, touch: width < 600, cap, below: 2400, scroll: 'box' });
+    try {
+      await teach(h, 'balisong-y2k');
+      while ((await at(h.frame)) !== 'step-move') await tap(h, ['main']);
+      const tall = async () => ({ frame: await frameHeight(h), page: await h.frame.evaluate(() => document.documentElement.scrollHeight) });
+      const chat = () => h.tab.evaluate(() => window.__chat().scrollTop);
+      const chatTo = (y) => h.tab.evaluate((px) => (window.__chat().scrollTop = px), y);
+      const wide = async (px) => {
+        await h.tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
+        await until(() => h.frame.evaluate(() => innerWidth), (w) => w === px, `the frame to be ${px}px wide`);
+      };
+      const pulled = [];
+      // With the foot of the lesson on the screen, and with none of it.
+      for (const [card, y] of [['step-how', 80 + cap], ['step-how', 1500], ['step-you-vs-pro', 80 + cap], ['step-you-vs-pro', 1500]]) {
+        await chatTo(0);
+        while ((await at(h.frame)) !== card) await pressHere(h, (await mark(h.frame, ['onward'])).selector);
+        const { frame, page } = await tall();
+        assert.ok(frame === cap && page > cap, `${card} is past the cap: ${JSON.stringify({ frame, page })}`);
+        assert.ok(wholly(h, await onScreen(h, `#${card} .cell-h`)), `${card} opens with its heading on the screen`);
+        await chatTo(y);
+        assert.equal(await chat(), y);
+        await wide(width - 40);
+        await frames(h.tab, 15); // the chat's own frames: a frame off the screen draws none
+        if ((await chat()) !== y) pulled.push({ card, from: y, to: await chat() });
+        // Wide again, and from the card before, whose page is past the cap too.
+        await chatTo(0);
+        await wide(width);
+        await settled(h);
+        await back(h.frame);
+        await settled(h);
+        assert.equal((await tall()).frame, cap);
+      }
+      assert.deepEqual(pulled, [], 'the chat moved');
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  });
+}
 
 // The chat fits the frame a moment after a card grows, and what the student is on comes into view again then. What they
 // type in between is an answer, not a scroll.
@@ -1005,6 +1080,67 @@ for (const [how, { width, by, ...options }] of [
         assert.deepEqual(errors(h), []);
       } finally {
         await h.tab.close();
+      }
+    }
+  });
+}
+
+// Claude's docs have the frame move before the page is told. A host may answer the page's request before that, or move the
+// frame last. In each, what was being typed comes into view, and that is the end of it: the frame may have its size from
+// the start, as it does under a cap the page passes, and a later change has nothing to do with the way back.
+for (const [how, goBack] of [
+  ['where the host moves the frame and then says so', async (h) => {
+    moves(h, { late: true });
+    await pressOnly(h, '#full-btn');
+  }],
+  ["where the host answers the page's request, then moves the frame and then says so", async (h) => {
+    const move = moves(h, { late: true });
+    h.bridge.onrequestdisplaymode = async ({ mode }) => ({ mode });
+    await pressOnly(h, '#full-btn');
+    await heard(h, 'inline');
+    await move('inline');
+  }],
+  ['where the host says so and then moves the frame', async (h) => {
+    moves(h);
+    const letGo = await hold(h);
+    await pressOnly(h, '#full-btn');
+    await heard(h, 'inline');
+    await letGo();
+  }],
+]) {
+  test(`going back to the chat by the page's button, ${how}, brings what was being typed onto the screen, and the chat then stays where the student scrolls it as it gets narrower`, { timeout: 90000 }, async () => {
+    // A run taller than the cap, and a question that is shorter than the screen.
+    for (const [screen, width] of [[{ width: 760, height: 800 }, 717], [PHONE, 390]]) {
+      for (const [card, cap, field, open] of [[TYPING[0].to, 600, TYPING[0].field, TYPING[0].open], ['step-practice', 2000, 'input.answer', null]]) {
+        const h = await inChat({ screen, width, touch: width < 600, cap, above: 700, below: 2400, scroll: 'box' });
+        try {
+          await teach(h, 'quicksort');
+          while ((await at(h.frame)) !== card) await tap(h, ['skip', 'main', 'onward']);
+          await open?.(h.frame);
+          await settled(h);
+          await moves(h)('fullscreen');
+          await shownAs(h, 'fullscreen');
+          const chatTo = (y) => h.tab.evaluate((px) => (window.__chat().scrollTop = px), y);
+          await chatTo(0); // the lesson's place in the chat is at the foot of the screen
+          await h.frame.locator(`.step[data-state="now"] ${field}`).fill('14, 7');
+          await h.frame.evaluate(() => scrollTo(0, 0));
+          await goBack(h);
+          await shownAs(h, 'inline');
+          await h.tab.keyboard.type('0');
+          const s = await inSight(h, { field, main: '.acts [data-primary]' });
+          const said = `${card} at ${width}px: ${JSON.stringify(s)}`;
+          assert.deepEqual(s.out, [], said);
+          assert.equal(await h.frame.locator(`.step[data-state="now"] ${field}`).inputValue(), '14, 70', said);
+          // On in the chat, past the lesson.
+          await chatTo(2000);
+          await h.tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), width - 40);
+          await until(() => h.frame.evaluate(() => innerWidth), (w) => w === width - 40, 'a narrower chat');
+          await frames(h.tab, 15); // the chat's own frames: a frame off the screen draws none
+          assert.equal(await h.tab.evaluate(() => window.__chat().scrollTop), 2000, `the chat stays: ${said}`);
+          assert.deepEqual(errors(h), []);
+        } finally {
+          await h.tab.close();
+        }
       }
     }
   });
