@@ -829,14 +829,15 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 /* The goal across the card, then the steps line, the safety notes and the list, with the photo in a column beside them.
  * The photo is no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over
  * its height, from lesson.js), so a tall one is whole and has no bands; its caption has the column's width. The list of
- * steps clears it when it opens, while "See the steps" stays where it was. On a phone the photo comes first, as wide as
+ * steps opens under "See the steps", beside the photo, each name whole. On a phone the photo comes first, as wide as
  * the card; in a phone's frame the chat caps, where the card would be taller than the cap, it goes under the buttons
  * (lesson.js, photoFor). */
 #cell-goal .photo img { max-width: calc(240px * var(--photo-shape, 9)); max-height: 240px; }
 @media (min-width: 600px) {
   #cell-goal .photo { float: right; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }
   #cell-goal .photo + * { margin-top: 0; }
-  #cell-goal .plan { clear: right; }
+  #cell-goal .map-row { align-items: start; }
+  #cell-goal .map-row .t { white-space: normal; }
 }
 
 /* ---- The recap -------------------------------------------------------------------------------------------------------------- */
