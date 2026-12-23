@@ -131,6 +131,8 @@ const HYPHEN = /(?<=\p{L}{2})[ -](?=\p{L})|(?<=\p{L})[ -](?=\p{L}{2})/gu;
 // Is the typed text the accepted answer, but for such spaces? The answer is made a pattern, where \n is a space or none.
 const escaped = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 function same(t, a) {
+  // Most wrong answers differ in more than spaces and hyphens, and need no pattern.
+  if (t.replace(/[ -]/g, '') !== a.replace(/[ -]/g, '')) return false;
   const whole = a.match(WHOLE) ?? [];
   const shell = SHELL.test(a);
   let pattern = escaped(a.replace(WHOLE, '\0').replace(shell ? FREE_IN_SHELL : FREE, (found) => `\n${found.trim()}\n`));
