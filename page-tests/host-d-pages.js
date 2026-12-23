@@ -219,10 +219,15 @@ test('from 3 steps to 20 each shows by name: in one column to six, and past six 
       const stepsOf = (count) => Array.from({ length: count }, (_, i) => ({ ...note, id: `s${i + 1}`, title: NAMES[i % NAMES.length], summary: undefined }));
       // Where each row is, from the first.
       const layout = (rows) => rows.map(({ left, top }) => [left, top].map((side, i) => Math.round(side - rows[0][['left', 'top'][i]])));
-      // While it is on its way, once all of it is written.
+      // While it is on its way, once all of it is written. A step on its own is not listed.
       const { args } = results.quicksort;
-      await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, blocks: stepsOf(12) } } });
-      const coming = await until(() => measure(frame), ({ rows }) => rows.length === 12, 'twelve steps on their way');
+      const onItsWay = async (count) => {
+        await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, blocks: stepsOf(count) } } });
+        await until(() => frame.locator('#wait-size').textContent(), (line) => line.startsWith(`${count} step`), `${count} on the way`);
+        return measure(frame);
+      };
+      assert.equal((await onItsWay(1)).rows.length, 0);
+      const coming = await onItsWay(12);
       for (const count of [12, 3, 6, 7, 20]) {
         const what = `${count} steps, ${place}`;
         const blocks = stepsOf(count);

@@ -3657,6 +3657,7 @@ export function start({ font }) {
     $('wait-size').textContent = laidOut ? sizeOf(coming) : '';
     const row = (name, k) => el('div', { className: 'btn-row' }, el('span', { className: 'n' }, String(k + 1)), el('span', {}, rich(name)));
     $('wait-plan').replaceChildren(...Array.from({ length: laidOut ? names.length : 5 }, (_, k) => el('li', {}, names[k] && row(names[k], k))));
+    $('wait-plan').hidden = Boolean(laidOut && names.length < 2); // a step on its own is not listed
     $('wait-body').classList.toggle('many', laidOut && names.length > 6);
     $('wait-body').ariaHidden = names.length ? null : 'true';
   }
