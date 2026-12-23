@@ -29,7 +29,6 @@
   --ds-measure: 34em;
   --font-ui: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif); /* the host's font where it gives one */
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-  --font-hand: "Patrick Hand", "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive; /* a diagram's labels */
 
   /* Space: one 4px scale. The page's padding, the card's, and the gap from the side column to the card go by the frame's
    * width (the media rules below). */
@@ -47,7 +46,7 @@
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
   --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
-  --ds-picture: 360px; --ds-stage: 360px; /* the tallest a photo or a drawing may be, and the 3D model, lower in the chat */
+  --ds-picture: 360px; --ds-stage: 360px; /* the tallest a photo or a drawing may be, and the 3D model: lower in the chat (below) */
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -122,7 +121,7 @@
 @media not all and (min-width: 360px) { :root { --ds-page: var(--ds-s3); } }
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
 @media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-bars: 220px; } }
-:root[data-display="inline"] { --ds-stage: 220px; }
+:root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }
 }
 
@@ -627,7 +626,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .order-list li { display: flex; align-items: center; gap: var(--ds-s1); min-height: var(--ds-tap-main); padding: 0 var(--ds-s1) 0 var(--ds-s3); border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-md); }
 .order-list .item { flex: 1; min-width: 0; }
 /* A row is no wider than the card, and a long name's list fits beside its number. */
-.label-picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s2); }
+.label-picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s2); margin-top: var(--ds-s4); }
 .label-picks label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
 .label-picks select { max-width: calc(100% - var(--ds-num) - var(--ds-s2)); }
 .label-picks .verdict { display: inline-flex; align-items: center; gap: var(--ds-s2); }
@@ -639,27 +638,33 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .status:empty { display: none; }
 
 /* ---- Diagrams ---------------------------------------------------------------------------------------------------- */
-/* Drawn by hand, on a scale of their own: a line and a label are as big as the drawing makes them, and in a narrow
- * column doodle.js draws the labels --dz times bigger, so they stay readable. */
-.doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; max-height: var(--ds-picture); }
-.doodle .line { fill: none; stroke: var(--ds-text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.doodle .line.again { stroke-width: 0.9; opacity: 0.45; }
-.doodle .thin .line { stroke: var(--graphite); stroke-width: 1.1; }
-.doodle .dashed .line { stroke-dasharray: 6 5; }
-.doodle .fill { stroke: none; }
+/* Drawn by hand, a pixel for a pixel: a label is the page's small text at every width, and the shapes take the room the
+ * labels leave them in the column, and no more height than a picture (doodle.js, which reads the column's width and the
+ * text's size off the .ruler). The parts in play are in the figures' orange, and the others step back. */
+.drawing { position: relative; }
+.ruler { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; }
+.ruler span { display: inline-block; white-space: nowrap; }
+.ruler, .doodle { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
+.doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; }
+.doodle .line { fill: none; stroke: var(--ds-text); stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.doodle .line.again { stroke-width: var(--ds-line); opacity: .45; }
+.doodle .thin .line { stroke: var(--graphite); stroke-width: var(--ds-line); }
+.doodle .dashed .line { stroke-dasharray: var(--ds-s2) var(--ds-s1); }
 .doodle .fill.solid { fill: var(--ds-text); }
-.doodle .hatch-line { stroke: var(--graphite); stroke-width: 1; opacity: 0.7; }
-.doodle .shape, .doodle .label { transition: opacity var(--ds-dur-1) var(--ds-ease); }
-.doodle .lit .line { stroke: var(--lit); stroke-width: 2.6; }
-.doodle .lit .line.again { stroke-width: 1.2; }
+.doodle .hatch-line { stroke: var(--graphite); stroke-width: var(--ds-line); opacity: .7; }
+.doodle :is(.shape, .label) { transition: opacity var(--ds-dur-1) var(--ds-ease); }
+.doodle .lit .line { stroke: var(--lit); stroke-width: var(--ds-rule); }
+.doodle .lit .line.again { stroke-width: var(--ds-line); }
 .doodle .lit .fill.solid { fill: var(--lit); }
-.doodle text { font: calc(18px * var(--dz, 1)) var(--font-hand); fill: var(--ds-text); }
-.doodle .leader { fill: none; stroke: var(--graphite); stroke-width: 1; }
+.doodle text { fill: var(--ds-text); }
+.doodle .leader { fill: none; stroke: var(--graphite); stroke-width: var(--ds-line); }
 .doodle .dot { fill: var(--graphite); }
 .doodle .label.lit text { fill: var(--lit-text); }
-.doodle .label.lit .leader { stroke: var(--lit-text); stroke-width: 1.4; }
-.doodle .badge { fill: var(--ds-surface); stroke: var(--ds-text); stroke-width: 1.4; }
-.doodle.dim .shape:not(.lit), .doodle.dim .label:not(.lit) { opacity: 0.55; }
+.doodle .label.lit .leader { stroke: var(--lit-text); }
+.doodle .badge { fill: var(--ds-surface); stroke: var(--ds-control); stroke-width: var(--ds-line); }
+.doodle .numbered text { font-weight: var(--ds-strong); }
+.doodle.dim .shape:not(.lit) { opacity: .55; }
+.doodle.dim .label:not(.lit) text { fill: var(--ds-text-2); }
 /* What to notice in a drawing or a note's photo, under it, read as the lesson's own text. */
 .figure figcaption { margin-top: var(--ds-s3); max-width: var(--ds-measure); font: var(--ds-regular) var(--ds-body) var(--font-ui); color: var(--ds-text); }
 
@@ -735,6 +740,7 @@ tbody th { font-weight: var(--ds-strong); }
 .card-face { display: grid; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); text-align: center; }
 .card-face > * { grid-area: 1 / 1; display: grid; gap: var(--ds-s3); align-content: start; }
 .card-face .eyebrow { justify-content: center; }
+.card-face .drawing { margin-top: var(--ds-s3); }
 .card-face p { margin-inline: auto; }
 .card-face .front { font: var(--ds-strong) var(--ds-head) var(--font-ui); }
 .card-face > :has(> .all) { align-content: center; }

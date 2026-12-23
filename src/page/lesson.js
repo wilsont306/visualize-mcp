@@ -7,7 +7,7 @@
 // questions go to the chat from a short list under Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE
 // the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
-import { drawDiagram } from './doodle.js';
+import { drawDiagram, fitDrawings } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
@@ -16,7 +16,6 @@ import { codeBlock } from './codeview.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, fenced, sentences, tidy } from './asks.js';
 import { holds } from './holds.js';
-import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { sameText, readNumber, asTyped } from './answers.js';
 
@@ -137,7 +136,7 @@ const LETTERS = 'ABCDEFGH';
 const ASK = 'Ask about this step'; // what the Ask button is called, open or closed, in any host
 const VERSION = '0.5.0'; // the page's own, as the host and "About this view" hear it
 
-export function start({ font }) {
+export function start() {
   let host = null;
   let input = null; // what open() was given, to start over from
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
@@ -684,7 +683,7 @@ export function start({ font }) {
 
   // The drawing, and under it what to notice in it.
   function diagramBlock(b, c) {
-    c.body.append(el('figure', { className: 'figure' }, draw(b.id).svg, b.text ? el('figcaption', {}, rich(b.text)) : null));
+    c.body.append(el('figure', { className: 'figure' }, draw(b.id).node, b.text ? el('figcaption', {}, rich(b.text)) : null));
   }
 
   // How to do it, one step at a time: the cell's primary walks the steps (Next, then Continue on the last) and Previous
@@ -928,7 +927,7 @@ export function start({ font }) {
     const trial = b.tries ? tryIt() : null;
 
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.node);
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
     // What scrolls into view under the model, where it sticks on a phone, stops at its height.
@@ -994,7 +993,7 @@ export function start({ font }) {
     });
     const list = el('ol', { className: 'stages' }, ...cards.map((card) => el('li', {}, card)));
     const again = b.loop ? el('p', { className: 'loop-note' }, icon('redo'), `After ${b.stages.length}, it starts again at 1.`) : null;
-    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, again)));
+    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.node), el('div', {}, list, again)));
   }
 
   // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
@@ -1041,7 +1040,7 @@ export function start({ font }) {
     // The card in play: its front, and under it its back once it is turned. Behind it, unseen, lies every card with its
     // back, so the box is as tall as the tallest, and the buttons stay where they are as a card is turned.
     const front = (card) => el('div', {}, eyebrow('Front'), el('p', { className: 'front' }, rich(card.front)));
-    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)));
+    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && draw(card.diagram, { lit: card.highlight ?? [] }).node);
     const face = el('div', { ariaLive: 'polite' });
     const count = el('p', { className: 'small-note' });
     c.body.append(el('div', { className: 'card-face' }, face, ...b.cards.map((card) => el('div', { className: 'sizer', ariaHidden: 'true' }, front(card), back(card)))), count);
@@ -1062,7 +1061,6 @@ export function start({ font }) {
       const card = b.cards[queue[0]];
       if (flipped) {
         face.append(back(card));
-        if (card.diagram) face.append(draw(card.diagram, { lit: card.highlight ?? [] }).svg);
         c.secondary(again);
         c.primary('Knew it', () => answer(true));
       } else {
@@ -1191,7 +1189,7 @@ export function start({ font }) {
         if (q.reveal) {
           const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
           fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
-          out.push(fig.svg);
+          out.push(fig.node);
         }
         return out;
       },
@@ -1275,7 +1273,7 @@ export function start({ font }) {
     const v = {
       q: q.q,
       kind: 'Label the diagram',
-      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), fig.svg, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row))),
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), fig.node, el('div', { className: 'label-picks' }, ...picks.map((p) => p.row))),
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
@@ -3312,6 +3310,7 @@ export function start({ font }) {
   // while another is still to be shown again takes its place.
   function inView(show, { moved = showAgain?.moved } = {}) {
     measureBar(); // the first step brings the bar, and its height goes by the style, which changes as the view moves
+    fitDrawings();
     show();
     showAgain = onItsWay(moved) ? { show, moved } : null;
   }
@@ -3895,7 +3894,7 @@ export function start({ font }) {
 
   // ---- Where the lesson comes from ---------------------------------------------------------------------------------
 
-  let queue = loadFont(font);
+  let queue = Promise.resolve();
   const later = (fn) => {
     queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson: ${err.message}`));
   };
