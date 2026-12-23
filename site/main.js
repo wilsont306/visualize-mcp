@@ -212,6 +212,7 @@ const DEMOS = {
       change(part('here'), 'transform', 'translateY(-36px)', [asks, 'none', 300, BOTH]);
       for (const on of ['rail-2-on', 'track-2', 'rail-3-off', 'track-3-todo']) see(part(on), [0, asks]);
       for (const on of ['rail-2-off', 'rail-2-done', 'track-2-done', 'rail-3-on', 'track-3']) see(part(on), [asks]);
+      change(part('track-ahead'), 'transform', 'translateX(-8px)', [asks, 'none', 300, BOTH]);
       see(part('b-picked'), [guess, wrong]);
       see(part('b-rule'), [wrong, again]);
       pop(part('b-wrong'), [wrong, again]);
@@ -233,7 +234,7 @@ const DEMOS = {
 
       hand(
         [620, 'box', { dx: aside - 20, dy: up + 4, from: [70, 90] }], [sent - 60, 'send', { dx: aside + 2, dy: up + 4 }], [2600],
-        [play - 60, 'play', { dx: 10, dy: 6 }], [play + 900],
+        [play - 60, 'play', { dx: 10, dy: 6 }], [play + 800],
         [asks - 60, 'go-on', { dx: 10, dy: 6 }], [guess - 60, 'b', { at: .3, dy: 6 }], [wrong - 60, 'check', { dy: 6 }], [again - 60, 'try-again', { dy: 6 }],
         [guess2 - 60, 'a', { at: .3, dy: 6 }], [right - 60, 'check', { dy: 6 }], [right + 700],
       );

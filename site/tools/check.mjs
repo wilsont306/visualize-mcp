@@ -286,6 +286,7 @@ check('on a phone the way in is Claude on the web', PHONE, async (page) => {
   await page.locator('#tab-code').click(); // the tab with the most buttons
   const small = await page.locator('button:visible, select:visible, summary:visible, .btn:visible').evaluateAll((buttons) => buttons.map((el) => [el.getBoundingClientRect().height, el.outerHTML.slice(0, 80)]).filter(([height]) => height < 44));
   assert.deepEqual(small, [], 'buttons are 44 pixels tall or more');
+  assert.equal(await page.locator('#tool').evaluate((el) => getComputedStyle(el).fontSize), '16px', 'an iPhone zooms the page in on smaller type');
 });
 
 check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {
@@ -405,6 +406,8 @@ check('with less motion asked for, nothing moves', { reducedMotion: 'reduce' }, 
   assert.equal(await page.locator('[data-pause]:visible').count(), 0, 'nothing to pause');
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   assert.equal(await page.locator('[data-part=correct]').first().evaluate((el) => getComputedStyle(el).opacity), '1');
+  await page.locator('.questions summary').first().click();
+  assert.equal(await moving(), 0, 'a question opens at once');
   await page.emulateMedia({ reducedMotion: 'no-preference' }); // the setting changes: the demos start, and stop again
   await demosReady(page);
   assert.ok(await moving() > 100);
