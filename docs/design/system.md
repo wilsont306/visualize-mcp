@@ -429,14 +429,15 @@ Five kinds. One state set for all of them.
   shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. On a phone the photo comes first, full
   width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
   words beside it.
-- A tall photo keeps the 248px column and is held to 240px in height (`--ds-photo-tall`), at the column's start, so the
-  opening page is no taller for it.
+- A photo taller than it is wide is held to 240px in height (`--ds-photo-tall`), at its column's start, on a phone too, so
+  the opening page is no taller for it. Any other is as wide as its column.
 - A skill's safety notes ("Practise safely", `--ds-cap`) come under the steps, and run on round the photo where it is the
   longer.
 - States: rows hover `--ds-fill`; picking one opens that step. No photo, or one that fails: the steps take the width. Once
   the lesson has started, each row ends in its step's mark and the main button is "Go to step 1".
 - Where the chat caps the view lower than the page, the list folds to its count line; if that is not enough, as on a phone
-  or beside a tall photo, the photo goes under the buttons. The goal and the buttons stay in view.
+  or beside a tall photo, the photo goes under the buttons, with its words beside it from 600px. The goal and the buttons
+  stay in view, also when the chat's font or the photo's size comes in later. A list the student opened stays open.
 - A practice set (the practice tool's page) has no goal and no steps: eyebrow "Practice", its subject, "2 problems · about
   2 min", and "Start" alone.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
