@@ -212,7 +212,7 @@ h1 .line { display: block; }
 .press.go { border-color: #0000; background: var(--go); color: #fff; }
 .press.off { background: #eceae2; color: #5c5b55; }
 .how-sure { display: flex; border: 1px solid var(--control); border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 36px; overflow: hidden; }
-.how-sure i { padding: 0 13px; }
+.how-sure i { padding: 0 13px; white-space: nowrap; }
 .how-sure .on { background: var(--text); color: #fff; }
 .next { padding-right: 8px; color: var(--text-2); font-size: 14px; line-height: 20px; }
 .next .i { width: 16px; height: 16px; margin-left: 2px; vertical-align: -3px; }
@@ -384,6 +384,7 @@ h1 .line { display: block; }
 .field { height: 44px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; font: 450 15px/42px var(--mono); }
 .output { border-color: var(--hair); background: var(--fill); }
 .tried .verdict { height: 44px; }
+.tried .eyebrow { white-space: nowrap; }
 
 .works { margin-top: 76px; text-align: center; }
 .works h3 { color: var(--ink-2); font-size: 15px; font-weight: 460; }
@@ -585,9 +586,16 @@ summary::-webkit-details-marker { display: none; }
 }
 
 @media (max-width: 359px) {
-  .sources li { grid-template-columns: minmax(0, 1fr) 22px; }
+  .press { padding: 0 12px; }
+  .how-sure i { padding: 0 11px; }
+  .sources li { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px; padding: 0 10px; }
   .sheet { display: none; }
   .tally { gap: 10px; }
+  .l-ask { justify-content: center; width: 36px; padding: 0; } /* its icon alone, as in the lesson */
+  .l-ask span { display: none; }
+  .returns .ask code { font-size: 13px; }
+  .lines { padding-inline: 8px; } /* no numbers, so that the type stays big enough to read */
+  .lines li::before { display: none; }
 }
 
 /* ---------- Without the script: no buttons that do nothing ---------- */
