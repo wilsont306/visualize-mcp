@@ -2485,6 +2485,8 @@ export function start({ font }) {
   let cardAt = 0; // where the card the student is on was in the view, when the rows opened
   function showList(open, { refocus = false, from = null, up = true } = {}) {
     if (open === rowsShow()) return;
+    const beside = open ? ROOMY.matches && fitsBeside() : outline === 'side';
+    if (open && !beside) showSettings(false); // one panel over the card at a time
     const cardTop = () => steps[at].row.getBoundingClientRect().top;
     if (open) cardAt = cardTop();
     // The steps the end counts, the nearest to this one first: the strip shows its numbers again once the rows open.
@@ -2492,7 +2494,7 @@ export function start({ font }) {
     if (from === ends[0]) counted.reverse();
     const opener = rowsFrom?.end;
     rowsFrom = from && { end: from, at };
-    if (open ? ROOMY.matches && fitsBeside() : outline === 'side') {
+    if (beside) {
       settings.outline = open ? 'open' : 'folded';
       keepSettings();
     } else listing = open;
@@ -2500,7 +2502,7 @@ export function start({ font }) {
     if (!open) {
       // On a phone the cards are back in place of the rows, and the page goes back to where it was, so the card is
       // where the student left it. In the whole lesson the card comes up instead, as the chat may have scrolled too,
-      // but not when the settings close the rows (up: false): in the chat they are at the page's top.
+      // but not when the settings close the rows (up: false), to come up themselves (showSettings).
       if (!outline) {
         fit(); // the line for a step that needs more room comes back with the card
         if (up && !paced && at > 0) bringUp();
@@ -2508,10 +2510,6 @@ export function start({ font }) {
       }
       if (refocus) [opener, ...toggles].find((b) => b?.offsetParent)?.focus();
       return;
-    }
-    if (listing) {
-      $('settings').hidden = true; // one panel over the card at a time
-      $('settings-btn').setAttribute('aria-expanded', 'false');
     }
     layoutBar();
     if (from) {
@@ -2628,7 +2626,7 @@ export function start({ font }) {
     const by = was && now ? now.middle - was.middle : 0; // how far down they went
     if (now?.card === was?.card && Math.abs(by) < 16) return; // no further than the observer can be off by
     read = now;
-    if (!now || (was && was.size !== now.size) || (held && (shows || held === 'coming'))) return;
+    if (!now || (was && was.size !== now.size) || atSettings() || (held && (shows || held === 'coming'))) return;
     held = null;
     // "You are here" goes to the card they read. While the card they are on still shows, it goes only the way they
     // scroll: down, not back to a card over one they pressed; up, not on to the card under a short one they picked.
@@ -2705,11 +2703,32 @@ export function start({ font }) {
   $('room-btn').addEventListener('click', () => askMode('fullscreen'));
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
+
+  // ---- The settings ------------------------------------------------------------------------------------------------
+  // They open at the page's top, above the cards. On a phone their button is in the step bar, which stays in view further
+  // down the page. In full screen they stick there too, on top of the card (CSS). In a chat that caps the view, where the
+  // page scrolls in its frame, it goes up to them, and once they close the card is back where it was, or stays where it is
+  // if the student has gone on from them since: past them down the page, or to another step.
+  let upFrom = null; // the card the page went up to them from, and where it was in the view
+  const atSettings = () => upFrom !== null && upFrom.row === steps[at].row && inlineInChat() && $('settings').getBoundingClientRect().bottom > $('bar').offsetHeight;
+  function showSettings(open) {
+    if (open !== $('settings').hidden) return;
+    const { row } = steps[at];
+    const cardTop = () => row.getBoundingClientRect().top;
+    const was = atSettings() ? upFrom.top : cardTop();
+    const goesUp = !outline && inlineInChat() && document.documentElement.scrollHeight > innerHeight;
+    upFrom = open && goesUp ? { row, top: was } : null;
+    $('settings').hidden = !open;
+    $('settings-btn').setAttribute('aria-expanded', String(open));
+    if (!goesUp) return;
+    if (open) return showPart($('settings'));
+    scrollBy(0, cardTop() - was);
+    read = null; // the page moved, and not the student (follow)
+  }
   $('settings-btn').addEventListener('click', () => {
     const open = $('settings').hidden;
     if (open && listing) showList(false, { up: false }); // one panel over the card at a time: the settings close the list
-    $('settings').hidden = !open;
-    $('settings-btn').setAttribute('aria-expanded', String(open));
+    showSettings(open);
   });
   for (const r of document.querySelectorAll('input[name="view"]')) {
     r.addEventListener('change', async () => {
