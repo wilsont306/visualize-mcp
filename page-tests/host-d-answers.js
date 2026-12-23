@@ -93,19 +93,21 @@ function drawn({ phone, least }) {
   const rows = [...card.querySelectorAll('.answers > *, .typed')].map((row, k) => {
     const what = `row ${k + 1}`;
     const [style, side] = [getComputedStyle(row), getComputedStyle(row, '::before')];
-    const [key, disc, tag, field] = ['.key', '.disc', '.tag', 'select, input.answer'].map((part) => row.querySelector(part));
+    const [key, disc, tag, field] = ['.key', '.disc', '.tag', 'select:not([hidden]), input.answer'].map((part) => row.querySelector(part));
+    // What stands after its ring, if not a field: a part's name as text, or the option's or the item's words.
+    const name = field ? null : row.querySelector('.name');
+    const words = field ? null : name ?? row.querySelector('.key + span');
     is(`${what}, from the text's edge`, left - box(row).left, 12);
     is(`${what}, past the text's end`, box(row).right - right, 12);
     if (list) is(`the line under ${what}`, line(style, 'Bottom'), '1px hair');
     is(`the sides of ${what}`, `${line(style, 'Left')}, ${line(style, 'Right')}, ${named(style.backgroundColor)}`, 'none, none, none');
     if (box(row).height < 44) off.push(`${what} is ${box(row).height}px tall`);
     const said = [];
-    const words = row.querySelector(':scope > .key + span:not(.pick)');
     if (key) {
       const ring = getComputedStyle(key);
       const marked = key.contains(disc);
       const filled = named(ring.backgroundColor) === 'text';
-      said.push(marked ? markOf(disc) : `${key.textContent}${filled ? ' filled' : ''}`);
+      said.push(marked ? markOf(disc) : `${key.textContent}${filled ? ' filled' : ''}${name ? ` “${name.textContent}”` : ''}`);
       if (marked) is(`behind the mark of ${what}`, `${line(ring, 'Left')}, ${named(ring.backgroundColor)}`, 'none, none');
       else is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
       is(`the ring of ${what}, across`, box(key).width, 24);
@@ -115,7 +117,7 @@ function drawn({ phone, least }) {
     } else said.push('field');
     if (disc && !key?.contains(disc)) {
       said[0] += ` ${markOf(disc)}`;
-      is(`the mark of ${what}, level with its box`, middle(box(disc)), middle(box(field)));
+      is(`the mark of ${what}, level with its answer`, middle(box(disc)), middle(field ? box(field) : firstLine(words)));
     }
     if (side.content !== 'none') {
       const [width, colour] = line(side, 'Left').split(' ');
@@ -129,6 +131,8 @@ function drawn({ phone, least }) {
     }
     if (shown(tag) && tag.innerText) said.push(tag.innerText.trim());
     if (field) is(`the box of ${what}, down`, box(field).height, 44);
+    if (field?.matches('select')) is(`the tooltip of ${what}`, field.title, field.value); // a list may have no room for all of a name
+    if (words && (words.scrollWidth > words.clientWidth || box(words).bottom > box(row).bottom)) off.push(`the words of ${what} run out of it`);
     return said.join(', ');
   });
 
@@ -186,9 +190,9 @@ function drawn({ phone, least }) {
 
 // ---- Every kind of question, every way it can go ------------------------------------------------------------------------
 // A lesson that asks each kind of question once for each way it can go: options, an order and a drawing's names, missed,
-// right, and right but not sure; to practise, a number with its unit and words to type, missed to the worked solution, and
-// right, and options, missed twice. The questions are the examples' own; the first has no hint of its own, so its hint
-// rules an option out.
+// right, and right but not sure, and the names skipped too; to practise, a number with its unit and words to type, missed
+// to the worked solution, and right, and options, missed twice. The questions are the examples' own; the first has no hint
+// of its own, so its hint rules an option out.
 const PICK = () => ({ ...blockOf('quicksort', 'quiz').questions[0], hint: undefined });
 const [NUMBER, WORDS] = [0, 1].map((k) => () => ({ ...blockOf('quicksort', 'practice').problems[k], ...(k ? {} : { unit: 'comparisons' }) }));
 const TRIED = () => {
@@ -200,7 +204,7 @@ function everyKind() {
   const quiz = blockOf('balisong-y2k', 'quiz');
   const [, order, names] = quiz.questions;
   const practice = { ...blockOf('quicksort', 'practice'), sources: quiz.sources, problems: [NUMBER(), NUMBER(), WORDS(), WORDS(), TRIED()] };
-  return { blocks: [...blocks.filter((b) => ['note', 'diagram'].includes(b.type)), { ...quiz, questions: [PICK(), PICK(), PICK(), order, order, order, names, names, names] }, practice] };
+  return { blocks: [...blocks.filter((b) => ['note', 'diagram'].includes(b.type)), { ...quiz, questions: [PICK(), PICK(), PICK(), order, order, order, names, names, names, names] }, practice] };
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
 // Goes through them all. look(kind, state, rows, comments, sure) is called at each state, with what the card should show
@@ -270,13 +274,14 @@ async function everyState({ frame }, look) {
   await look('order', 'not explained', places.map(() => '?, unsure rule'), [UNSURE]);
   await press(frame);
 
-  // The names of a drawing's parts: the same one for all of them, so one is right and stays; then each its own.
+  // The names of a drawing's parts: the same one for all of them, so one is right and stays; then each its own. Once
+  // checked, or skipped, each name stands in its list's place as text.
   const { targets } = blockOf('balisong-y2k', 'quiz').questions[2];
   const { labels } = blockOf('balisong-y2k', 'diagram');
   const parts = targets.map((on) => labels.find((l) => l.on === on).text);
   const all = await card.locator('.label-picks select').first().locator('option').allTextContents();
   const same = all[1];
-  const names = (wrong, right = `✓, right rule`) => parts.map((part, k) => `${k + 1}${part === same ? ` ${right}` : wrong(part)}`);
+  const names = (wrong) => parts.map((part, k) => `${k + 1}${part === same ? ` “${same}” ✓, right rule` : wrong(part)}`);
   const choose = async (named) => {
     for (const [k, pick] of (await card.locator('.label-picks select').all()).entries()) if (await pick.isEnabled()) await pick.selectOption({ label: named(k) });
   };
@@ -284,22 +289,26 @@ async function everyState({ frame }, look) {
   await choose(() => same);
   await look('names', 'chosen', places.slice(0, parts.length), [], ASKED);
   await press(frame);
-  await look('names', 'missed', names(() => ' ✗, wrong rule'), [WRONG]);
+  await look('names', 'missed', names(() => ` “${same}” ✗, wrong rule`), [WRONG]);
   await press(frame); // Try again
   await look('names', 'another try', names(() => ''), []);
   await choose(() => same);
   await press(frame);
-  await look('names', 'missed twice', names((part) => ` ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
+  await look('names', 'missed twice', names((part) => ` “${same}” ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);
-  await look('names', 'right', parts.map((_, k) => `${k + 1} ✓, right rule`), [RIGHT]);
+  await look('names', 'right', parts.map((part, k) => `${k + 1} “${part}” ✓, right rule`), [RIGHT]);
   await press(frame);
   await choose((k) => parts[k]);
   await checkAs(frame, 'Not sure');
-  await look('names', 'right, not sure', parts.map((_, k) => `${k + 1} ?, unsure rule`), [UNSURE]);
+  await look('names', 'right, not sure', parts.map((part, k) => `${k + 1} “${part}” ?, unsure rule`), [UNSURE]);
   await beside(frame, 'Skip').click();
-  await look('names', 'not explained', parts.map((_, k) => `${k + 1} ?, unsure rule`), [UNSURE]);
+  await look('names', 'not explained', parts.map((part, k) => `${k + 1} “${part}” ?, unsure rule`), [UNSURE]);
+  await press(frame);
+  await beside(frame, 'Skip').click(); // the last question: on to the next step
+  await frame.locator('body').press('Alt+ArrowLeft');
+  await look('names', 'skipped', parts.map((_, k) => `${k + 1} “Not named”`), []);
 
   // A number, and words, to type.
   await goTo(frame, 'practice');
@@ -669,4 +678,36 @@ test('a review card says in one line what the student said, in quotes, then asks
       assert.deepEqual(await look(['field']), [`Review 2 of 2 5 ${practice}`, 'You said “14”. Try it on a new case.']);
     });
   }
+});
+
+test('on a narrow phone a long name is whole once it is checked, and the words over its review card wrap beside their icon', { timeout: 60000 }, async () => {
+  const lines = [];
+  for (const width of [320, 340, 390, 430]) {
+    const quiz = blockOf('balisong-y2k', 'quiz');
+    const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+    await lessonIn({ theme: 'light', width, example: 'balisong-y2k', lesson: { blocks: blocks.map((b) => (b === quiz ? { ...b, questions: [b.questions[2]] } : b)) } }, async ({ tab, frame, seen }) => {
+      const card = now(frame);
+      const drawnNow = async () => (await fitted(tab, frame, seen), frame.evaluate(drawn, { phone: true, least: 44 }));
+      await press(frame);
+      await goTo(frame, 'check');
+      const picks = card.locator('.label-picks select');
+      const longest = (await picks.first().locator('option').allTextContents()).reduce((a, b) => (b.length > a.length ? b : a));
+      for (const pick of await picks.all()) await pick.selectOption({ label: longest });
+      // The list has no room for it, which is why its tooltip and the text say it in full.
+      const over = await picks.first().evaluate((list) => {
+        const style = getComputedStyle(list);
+        const pen = Object.assign(document.createElement('canvas').getContext('2d'), { font: style.font });
+        return pen.measureText(list.value).width - (list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      });
+      assert.ok(over > 0, `${width}px: "${longest}" is longer than its list`);
+      await press(frame); // Check
+      const checked = await drawnNow();
+      assert.deepEqual([checked.rows.map((row) => row.match(/“(.*)”/)[1]), checked.off], [[longest, longest, longest], []], `${width}px`);
+      await goTo(frame, 'check-0-review');
+      assert.match(await card.locator('.card-title .eyebrow').innerText(), /^Review 1 of 1 · Label the diagram$/);
+      assert.deepEqual((await drawnNow()).off, [], `${width}px, the review card`);
+      lines.push(await card.locator('.card-title .eyebrow').evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))));
+    });
+  }
+  assert.deepEqual([lines[0], lines.at(-1)], [2, 1], 'two lines on the narrowest, one where there is room');
 });

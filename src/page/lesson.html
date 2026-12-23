@@ -634,12 +634,14 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * would move it nowhere does not show, and once checked none does. */
 .order-list .moves { display: flex; margin-block: calc((var(--row) - var(--ds-tap)) / 2); margin-right: calc((var(--ds-icon-tool) - var(--ds-tap)) / 2); }
 .order-list .moves > :disabled { visibility: hidden; }
-/* A number in the drawing and the list to name it from. The number stays in its ring once it is checked, for the drawing:
- * the mark comes after the name, which makes room for it, then the answer, or under it where the row has no more room. */
+/* A number in the drawing and the list to name it from. Once checked, the name stands in the list's place as text, all of
+ * it. The number stays in its ring, for the drawing: the mark comes after the name, which makes room for it, then the
+ * answer, or under it where the row has no more room. */
 .label-picks > * { --row: var(--ds-tap-main); grid-template-columns: var(--ring) minmax(0, 1fr); padding-block: var(--ds-s1); }
 .pick { display: flex; flex-wrap: wrap; column-gap: var(--ds-s2); }
 .pick > select { text-overflow: ellipsis; }
-.pick:has(.disc) > select { max-width: calc(100% - var(--ds-mark) - var(--ds-s2)); }
+.pick > .name { max-width: calc(100% - var(--ds-mark) - var(--ds-s2)); margin-block: calc((var(--row) - var(--ds-body-row)) / 2); }
+.pick > .none { color: var(--ds-text-2); }
 .pick > .verdict { display: contents; }
 .pick .disc { margin-block: calc((var(--row) - var(--ds-mark)) / 2); }
 .pick .tag { align-self: center; margin-block: var(--ds-s1); }

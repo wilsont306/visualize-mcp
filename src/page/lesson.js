@@ -1249,10 +1249,26 @@ export function start({ font }) {
     const fig = draw(q.diagram, { numbered: q.targets });
     const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
     const offered = shuffle(texts, offerSeed).map((k) => texts[k]);
+    // A part: its number in the drawing, and the list to pick its name from. A list has room for one line of a name, so
+    // all of it is in the list's tooltip, which is not read out after the name itself. Once locked, the name stands in the
+    // list's place as text, whole.
     const picks = q.targets.map((t, k) => {
-      const select = el('select', {}, el('option', { value: '' }, 'Choose…'), ...offered.map((text) => el('option', { value: text }, text)));
+      const select = el('select', { ariaDescription: '' }, el('option', { value: '' }, 'Choose…'), ...offered.map((text) => el('option', { value: text }, text)));
+      const named = el('span', { className: 'name', hidden: true });
       const slot = el('span', { className: 'verdict' });
-      return { select, slot, right: () => select.value === texts[k], row: el('label', {}, el('span', { className: 'key', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), el('span', { className: 'pick' }, select, slot)) };
+      return {
+        select,
+        slot,
+        row: el('label', {}, el('span', { className: 'key', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), el('span', { className: 'pick' }, select, named, slot)),
+        right: () => select.value === texts[k],
+        choose: (text) => (select.value = select.title = text),
+        lock(on) {
+          select.disabled = select.hidden = on;
+          named.hidden = !on;
+          named.textContent = select.value || 'Not named';
+          named.classList.toggle('none', !select.value);
+        },
+      };
     });
     const v = {
       q: q.q,
@@ -1261,9 +1277,8 @@ export function start({ font }) {
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
-        const each = picks.map((p) => p.right());
-        const right = each.every(Boolean);
-        return { right, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: right ? '' : `${each.filter(Boolean).length} of ${each.length} right: the wrong ones are marked.`, because: q.because ?? null };
+        const wrong = picks.filter((p) => !p.right()).length;
+        return { right: !wrong, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: wrong ? `${picks.length - wrong} of ${picks.length} right: the wrong ${wrong === 1 ? 'one is' : 'ones are'} marked.` : '', because: q.because ?? null };
       },
       mark: (r) =>
         picks.forEach((p) => {
@@ -1281,14 +1296,19 @@ export function start({ font }) {
           if (p.right()) return;
           p.row.className = '';
           p.slot.replaceChildren();
-          p.select.value = '';
-          p.select.disabled = false;
+          p.choose('');
+          p.lock(false);
         }),
-      lock: () => picks.forEach((p) => (p.select.disabled = true)),
+      lock: () => picks.forEach((p) => p.lock(true)),
       focus: () => picks.find((p) => !p.select.disabled)?.select.focus(),
       onChange: null,
     };
-    for (const p of picks) p.select.addEventListener('change', () => v.onChange?.());
+    for (const p of picks) {
+      p.select.addEventListener('change', () => {
+        p.choose(p.select.value);
+        v.onChange?.();
+      });
+    }
     return v;
   }
 

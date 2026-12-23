@@ -350,7 +350,8 @@ Five kinds. One state set for all of them.
 - Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
   and one to move it down; one that would move it nowhere does not show.
 - Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
-  longer than its list ends in "…".
+  longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
+  place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.
 
 | State | Looks |
 |---|---|
@@ -369,8 +370,8 @@ Five kinds. One state set for all of them.
   row too.)
 - The other kinds have the same states. An order and a drawing's parts have a mark on every row, ✓ or ✗ as that row went,
   and ? on all of them where the answer is correct but not sure. An item in order: the disc takes the ring's place. A part
-  to name: its number stays in its ring, for the drawing, and the disc comes after the list, then "Answer: …" once the
-  answer is shown, under the list where the row has no room for it. A typed answer: the disc stands in the field's end, and
+  to name: its number stays in its ring, for the drawing, and the disc comes after the name, then "Answer: …" once the
+  answer is shown, under the name where the row has no room for it. A typed answer: the disc stands in the field's end, and
   the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
   has no "Try again": it stays open. A typed answer's mark goes as the answer changes; an option that was tried keeps its ✗,
