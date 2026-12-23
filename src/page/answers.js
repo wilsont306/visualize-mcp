@@ -32,24 +32,26 @@ function tidyOut(s) {
 // An answer that is all signs, such as ; or !=, has only the quotes round it taken off.
 const signs = (s) => s.trim().replace(/^(['"`])((?:(?!\1).)*)\1$/, '$2');
 
+// The text as a plain keyboard types it, whichever apostrophe or dash is in it: "it’s", "1914–1918", "−5".
+const plain = (s) => straighten(s, '').replace(/[‐‑–−]/g, '-').toLowerCase().replace(/\s+/g, ' ');
 // The text without the quotes or backticks it stands in. Quotes that close before its end are its own, as in
 // ' '.join(words), and so are a space just inside them and the backticks of a JavaScript template, `Hi ${name}`.
-const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(['"])(?! )((?:(?!\1).|(?<=\p{L})'(?=\p{L}))+)(?<! )\1?$/u, '$2');
-// Nor a sentence's marks round it. Its own stay: ".5" is not "5", "!x" is not "x", "cd .." is not "cd", and where there is
-// no word, "n!" is not "n".
-const START = /^(?:[\s;:?]|[.,](?!\d))+/;
-const END = /( \.+)?[\s.,;:!?]*$/;
-const END_OF_SUM = /( \.+| ?[!?])?[\s.,;:!?]*$/;
+const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(['"])(?! )((?:(?!\1).|'(?=\p{L}))+)(?<! )\1?$/u, '$2');
+// Nor a sentence's marks round it. Its own stay: ".5" is not "5", "!x" is not "x", "./a" is not "/a", "cd .." is not
+// "cd", and where there is no word, "n!" is not "n".
+const START = /^(?:[\s;:?]|[.,](?!\d|\.?\/))+/;
+const END = /( \.+|\/\.\.)?[\s.,;:!?]*$/;
+const END_OF_SUM = /( ?[!?])?[\s.,;:!?]*$/;
 function bare(s) {
   const t = unwrapped(s).replace(START, '').replace(/\p{L}{2}/u.test(s) ? END : END_OF_SUM, '$1');
   return t === s ? s : bare(t);
 }
 // What is left of them round a typed answer, where the lesson's has none.
-const LEFT = /^(?:\s|['"](?! ))+|(?:[\s.,;:!?]|(?<! )['"])+$/g;
+const LEFT = /^['"]+|(?:[\s.,;:!?]|(?<! )['"])+$/g;
 
 // The words in front that one of the two may leave out: "the far bulge" is "far bulge". But the "a" of "a and b" or "a 1" is
 // a letter, "a few" is not "few", and "a la" and "an der" are Spanish and German.
-const LEAD = /^(?:at (?=[\p{L}\p{N}]))?(?:(?:the|an(?! d)) (?=[\p{L}\p{N}])|a (?!(?:and|or|in|is|if|few|little|las?|los)\b)(?=\p{L}[\p{L}-]|\p{N}.*\p{L}))?/u;
+const LEAD = /^(?:at )?(?:the |an (?!d)|a (?!(?:and|or|in|is|if|few|little|las?|los)\b)(?=\p{L}[\p{L}-]|\p{N}.*\p{L}))?/u;
 
 // A clock time, as a lesson writes one: with a colon, or with am or pm. In minutes, or as text where it could be in the
 // morning or the evening ("6:35"), which only another such time is the same as. Null for anything else.
@@ -60,53 +62,99 @@ function clock(s) {
   return (half ? (h % 12) + (half === 'p' ? 12 : 0) : +h) * 60 + +m;
 }
 // A typed time with its colon put in: "1835", "18.35", "635 pm".
-const asClock = (s) => s.replace(/(?<=^(?:at )?)(?:(\d\d)(\d\d)$|(\d\d?)\.(\d\d)$|(\d\d?) ?(\d\d)(?= ?[ap]\.? ?m))/, '$1$3$5:$2$4$6');
+const asClock = (s) => s.replace(/(\d\d)(\d\d)$|(\d\d?)\.(\d\d)$|(\d\d?) ?(\d\d)(?= ?[ap]\.? ?m)/, '$1$3$5:$2$4$6');
 
-// The words, numbers and signs of an answer. A space beside a sign makes no difference ("id=1" is "id = 1"), nor does one
-// between a number and a letter ("10kg"): one counts between two words or two numbers ("a part" is not "apart").
-const parts = (s) => s.replace(/(?<=\p{N}) (?=\p{L})|(?<=\p{L}) (?=\p{N})/gu, '').match(/[\p{L}\p{M}\p{N}_]+|\S/gu)?.join('\n');
-// But in code more of them count. A typed answer has to have these just as the lesson wrote them:
-const AS_WRITTEN = new RegExp(
-  [
-    // What is in quotes: split(' ') is not split('').
-    /(?<![\p{L}\p{N}])(?:f(?=.[^'"]*\{))?(?:'[^']*'|"[^"]*"|`[^`]*`)/u,
-    // The signs of one operator: "= =" is not "==". So are the 2 and the > that send a shell's errors to a file.
-    /[=!<>+\-*/&|:?]==?|(?<sign>[+\-*/&|<>:?])\k<sign>|[=-]>|<-(?= )|(?<= )2>(?:&1)?/u,
-    // A word of code and its number: "LIMIT5" is not "LIMIT 5". Two names, though a number ends the first: "file1 file2".
-    /(?<![\p{L}\p{N}])(?:select|limit|offset|top|between|and|or|then|else|return|case|exit) \p{N}|(?<=\p{L}\p{N}*)\p{N} (?=\p{L})/u,
-    // The space before an option, a path or a CSS class: "ls-la" is not "ls -la".
-    /(?<=[\p{L}\p{N}.~/'"]) (?:(?:[-+]{1,2}|[.~/\\$#:]+|\*\.)[\p{L}\p{N}][\p{L}\p{N}_-]*|[-~/.]+$)/u,
-    // Or no space there: "div .note" is not "div.note", and "rm -r notes /" is not "rm -r notes/".
-    /[\p{L}\p{N}][.#](?=\p{L})|(?<!\[[^\]]*)\p{L}:(?=\p{L})|\p{L}\/(?= |$)/u,
-    // A shell's test: "[-f a.txt]" is not "[ -f a.txt ]".
-    / ?\[ (?:[-$!]|"\$)[^\],]* \]/u,
-    // The marks that start a line in Markdown: "#Title" is not "# Title", nor "-milk" "- milk".
-    /^(?:#+|[-*+]|\d+[.)]) (?=\p{L}{2})|^#+\p{L}/u,
-    // A length in CSS: "width: 12 px" is not "width: 12px".
-    /(?<=:.*)\p{N}(?:%|(?:px|r?em|v[hw]|fr|deg|m?s)\b)/u,
-  ].map((part) => part.source).join('|'),
+// Then the two may differ in their spaces, but only where one changes nothing. Elsewhere it makes another answer: "ls-la" is
+// not "ls -la", nor "< p>" "<p>", "$ HOME" "$HOME", "div .note" "div.note", "a part" "apart".
+const anyOf = (...parts) => `(?:${parts.map((part) => part.source ?? part).join('|')})`;
+// These stay as the lesson wrote them, and are one \0 in the rules below: what is in quotes, as split(' ') is not split(''), and
+// a sum in CSS, which one space less breaks: "calc(100%-20px)".
+const WHOLE = /(?<![\p{L}\p{N}])(?:f(?=.[^'"]*\{))?(?:'[^']*'|"[^"]*"|`[^`]*`)|calc\([^)]*\)/gu;
+// An operator with no space round it: "x=5", "n-1", "3:1", "x[i:j]". But between letters a - or / may be in a name or a path,
+// "<b>" is a tag, "a:hover" has a colon of its own, and "cat|dog" is a regular expression.
+const OPERATOR = anyOf(
+  /[=!]==|[=!<>+\-*/%&|:]=|[-=]>|\*\*|\/\/|&&|\|\||\?\?|<<|>>|<>|[=+*%&^×÷·≤≥≠→∈]/,
+  /(?<=\P{L})[-/]|[-/](?=\P{L})/,
+  /<(?!\/?\p{L}[^<>&|]*>)|(?<!<\/?\p{L}[^<>&|]*)>/,
+  /(?<=\p{N}|[[{(][^\]})]*):/,
+);
+// Between a number and a letter or its sign: "10 kg", "CO 2", "50 %", "20 °C". But "file1 file2" are two names, and "LIMIT5" is
+// no SQL.
+const NUMBER_AND_UNIT = anyOf(
+  /(?<!\p{L}\p{N}*)(?<=\p{N}) (?=\p{L})|(?<=\p{N})(?=\p{L})|(?<=\p{N}) ?(?=[%°‰\p{Sc}])|(?<=°) ?|(?<=\p{L})(?=\p{N})/,
+  /(?<=\p{L})(?<!(?<![\p{L}\p{N}])(?:select|limit|offset|top|between|and|or|then|else|return|case)) (?=\p{N})/,
+);
+// Every place where a typed answer may have a space or not.
+const FREE = new RegExp(
+  anyOf(
+    // Round a sign with a space on both sides: "x = 5", "a -> b".
+    / [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=[-+±!*&$@~√|.#\\]?[\p{L}\p{N}_([{\0])/,
+    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0])/.source}${OPERATOR}${/(?=[-+±!*&$@~√|\\]?[\p{L}\p{N}_([{\0])/.source}`,
+    // Beside a comma, and round the colon of "a: b".
+    / ?[,;] ?| ?: /,
+    // Inside brackets, and before them: "print (x)". But "[link] (address)" is no link, nor "a [href]" the CSS "a[href]".
+    /(?<=[({]) ?| ?(?=[)}])|(?<=\[)|(?=\])/,
+    /(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\{|\[(?!\p{L}{2})|(?<!: .*)\()/,
+    // CSS wants its numbers as they are: "width: 12px", "margin: 0 auto".
+    `(?<!: .*)${NUMBER_AND_UNIT}`,
+    // After the sign of a number, "$ 5" or "- 3", after one at the start, "=SUM(A1:A5)", "!x" or "+ C", and before one at the
+    // end, "n!" or "i++".
+    /(?<=[\p{Sc}√]) ?(?=\p{N})|(?<=(?:^|[([,;=<>*/+] ?)[-+±]) ?(?=[\p{N}.(])/,
+    /(?<=^[=!>]) ?(?=[\p{L}\p{N}(])|(?<=^[-+]) ?(?=\p{L}(?!\p{L}))| ?(?=[!?]$)|(?<=(?<!\\)[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$)/,
+    // In a tag before its end, and just inside or between tags: "<br />", "<h1> Title </h1>".
+    /(?<=<\/?\p{L}[^<>&|]*) ?(?=\/?>)|(?<=<\p{L}[^<>&|]*>)|(?=<\/\p{L})|(?<=>)(?=<)/,
+    // In a comment: "//note", "/* note */", or HTML's. (The page takes no code with an HTML comment's start in it.)
+    /(?<=^(?:<!-{2}|\/[/*])) ?| ?(?=(?:-{2}>|\*\/)$)/,
+    // And where both ways are common: "int *p" and "int* p", "#include <stdio.h>", "J. K. Rowling".
+    /(?<=^[^*&]*\p{L}) ?[*&] ?(?=\p{L}[^*&]*$)|(?<=#include) |(?<=\p{L}\.) |(?<=\p{L}\.)(?=\p{L}\.)/,
+  ),
   'gu',
 );
-// In an answer of plain words, a hyphen between two is a space: "left-join". Between single letters it is a minus: "x-y".
-const PLAIN = /^(?:[\p{L}\p{M}\p{N} ',]|(?<=\p{L})-(?=\p{L}))+$/u;
-const unhyphened = (s) => s.replace(/(?<=\p{L}{2})-(?=\p{L})|(?<=\p{L})-(?=\p{L}{2})/gu, ' ');
+// But in a shell's command a space ends a word, so it counts everywhere except round "|", "&&" or ">" and beside ";":
+// "export X = 5", "chmod u + x a.sh", "head -n 5a.txt" and "cd my app" are all wrong. A command is known by its first word,
+// by an option ("ls -l", "ls --color=auto"), by a test ([ "$a" = "$b" ]) or by "2>".
+const SHELL = new RegExp(
+  anyOf(
+    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt|sudo|docker|chmod|alias|kill|sleep|exit) |^export \S+=/,
+    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|\[ "?\$| [12]>/,
+  ),
+  'u',
+);
+const FREE_IN_SHELL = / [|&<>]{1,2} | ?; ?|(?<= [12]>>?) ?(?!&)/gu;
+// "km / h" is "km/h" and "x - y" is "x-y", but "docs/ plan.md" is not "docs/plan.md".
+const JOINT = /(?<=\p{L})\/(?=\p{L})|(?<=(?<!\p{L})\p{L})-(?=\p{L}(?!\p{L}))/gu;
+// In an answer of plain words, a hyphen between two is a space: "left-join".
+const PLAIN = /^[\p{L}\p{M}\p{N} ',-]+$/u;
+const HYPHEN = /(?<=\p{L}{2})[ -](?=\p{L})|(?<=\p{L})[ -](?=\p{L}{2})/gu;
+// Is the typed text the accepted answer, but for such spaces? The answer is made a pattern, where \n is a space or none.
+const escaped = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+function same(t, a) {
+  const whole = a.match(WHOLE) ?? [];
+  const shell = SHELL.test(a);
+  let pattern = escaped(a.replace(WHOLE, '\0').replace(shell ? FREE_IN_SHELL : FREE, (found) => `\n${found.trim()}\n`));
+  if (!shell) pattern = pattern.replace(JOINT, '(?:$&| $& )');
+  if (!shell && PLAIN.test(a)) pattern = pattern.replace(HYPHEN, '[ -]');
+  pattern = pattern.replace(/\n+/g, ' ?').replace(/\0/g, () => escaped(whole.shift() ?? '\0'));
+  return new RegExp(`^${pattern}$`, 'u').test(t);
+}
 // A name in small letters has its number with it, as in code: "python 3" is not "python3", while "CO 2" is "CO2".
 const NAMES = /(?<![\p{L}\p{N}])\p{L}*\p{Ll}\p{N}/gu;
-function same(t, a) {
-  if (parts(t) !== parts(a) && !(PLAIN.test(a) && parts(unhyphened(t)) === parts(unhyphened(a)))) return false;
+function hasNames(t, want) {
   let from = 0;
-  return (a.match(AS_WRITTEN) ?? []).every((part) => (from = t.indexOf(part, from) + 1));
+  return (want.match(NAMES) ?? []).every((name) => (from = t.indexOf(name.toLowerCase(), from) + 1));
 }
 
 export function sameText(typed, accepted) {
-  const said = straighten(typed, accepted);
   const want = String(accepted);
-  if (!/[\p{L}\p{N}]/u.test(want)) return said.trim() !== '' && signs(said) === signs(want);
-  let [t, a] = [said, want].map((s) => bare(s.toLowerCase().replace(/\s+/g, ' ')));
+  if (!/[\p{L}\p{N}]/u.test(want)) {
+    const said = straighten(typed, want);
+    return said.trim() !== '' && signs(said) === signs(want);
+  }
+  let [t, a] = [typed, want].map((s) => bare(plain(s)));
   if (!/^[.,!'"]|[.!?'"]$/.test(a)) t = t.replace(LEFT, '');
   const [at, due] = [clock(asClock(t)), clock(a)];
   if (at !== null && due !== null) return at === due;
-  if (want.match(NAMES)?.some((name) => !t.includes(name.toLowerCase()))) return false;
+  if (!hasNames(t, want)) return false;
   if (same(t, a)) return true;
   const [front, lead] = [t, a].map((s) => s.match(LEAD)[0]);
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length));

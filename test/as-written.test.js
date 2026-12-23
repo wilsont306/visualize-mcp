@@ -25,9 +25,9 @@ test('a time, a space, a hyphen, an article or a backtick typed another way is t
     ['LEFT JOIN', [], ['LEFTJOIN']],
     ['apart', [], ['a part']],
     ['a part', [], ['apart']],
-    ['far bulge', ['the far bulge'], []],
+    ['far bulge', ['the far bulge', 'a far bulge'], []],
     ['the far bulge', ['far bulge'], []],
-    ['an hour', [], ['a hour']],
+    ['an hour', ['hour'], ['a hour']],
     ['an', ['an'], ['a']],
     ['a', [], ['the']],
     ['ON students.id = 1', ['ON students.id=1'], []],
@@ -55,6 +55,7 @@ test('an answer that is all signs is the same only as itself', () => {
     ['"', ['”'], ["'", '""', '']],
     ["'", ['’'], ['"', '']],
     ["''", [], ["' '", '"', '']],
+    ['"""', [], ['"', '""']], // Python
     ['!=', ['`!=`'], ['=', '==', '! =']],
     ['.-', [], ['-', '-.']], // Morse
   ]);
@@ -79,6 +80,12 @@ test('a number stands by its letters with or without a space, but not where code
   assertMarks([
     ['10kg', ['10 kg', '10 KG'], ['1 0kg', '100 kg', '10 g', '10']],
     ['12 h 25 min', ['12h25min', '12h 25min'], ['12 h 52 min', '1225', '12 h 2 5 min']],
+    ['12h25min', ['12 h 25 min'], []],
+    ['1 2 3', [], ['123', '12 3']],
+    ['50%', ['50 %'], ['50', '5 0%']],
+    ['20 °C', ['20°C', '20 ° C'], ['20 °F', '20 C']],
+    ['$5', ['$ 5', '$5.'], ['5', '$50']],
+    ['√2', ['√ 2'], ['2']],
     ['2H2O', ['2 H2O'], ['H2O', '2 H20']],
     ['3 x 4 = 12', ['3x4=12'], ['34 = 12']],
     ['CO2', ['CO 2'], ['CO', 'CO22']],
@@ -87,14 +94,20 @@ test('a number stands by its letters with or without a space, but not where code
     ['row3', ['Row3'], ['row 3']],
     ['python3 run.py', ['Python3 run.py'], ['python 3 run.py']],
     ['cp file1 file2', [], ['cp file1file2']],
-    ['LIMIT 5 OFFSET 10', ['limit 5 offset 10'], ['LIMIT5 OFFSET 10', 'LIMIT 5 OFFSET10']],
+    ['LIMIT 5 OFFSET 10', ['limit 5 offset 10'], ['LIMIT5 OFFSET 10', 'LIMIT 5 OFFSET10', 'LIMIT-5 OFFSET 10']],
     ['return 0;', ['return 0'], ['return0;', 'return 1;']],
+    ['brand 5', ['brand5'], ['brand 55']],
   ]);
+  for (const word of ['select', 'top', 'between', 'and', 'or', 'then', 'else', 'case']) assertMarks([[`${word} 5`, [], [`${word}5`]]]);
 });
 
 test('in plain words a hyphen is a space, and a word in front may be left out', () => {
   assertMarks([
     ['T-shirt', ['t shirt'], ['tshirt', 'shirt']],
+    ['T shirt', ['T-shirt'], []],
+    ['plan B', ['plan-B'], ['planB']],
+    ['plan-B', ['plan B'], []],
+    ['10 well-known, old towns', ['10 well known, old towns'], []],
     ['x-y', ['x - y'], ['x y', 'xy']],
     ['x y', [], ['x-y', 'xy']],
     ['price - discount', ['price-discount'], ['price discount']],
@@ -104,76 +117,188 @@ test('in plain words a hyphen is a space, and a word in front may be left out', 
     ['a 10 kg weight', ['10kg weight'], ['10 kg']],
     ['A-level', ['A level'], ['level']],
     ['a 1', ['a1'], ['1']],
-    ['a few', [], ['few']],
     ['a e i o u', [], ['e i o u']],
-    ['a and b', [], ['and b']],
-    ['a la playa', [], ['la playa']], // Spanish
+    ['at -5 °C', ['-5 °C'], ['5 °C']],
+    // The "a" is a letter, part of the amount, or Spanish.
+    ...['and b', 'or b', 'in words', 'is None', 'if x else b', 'few', 'little', 'la playa', 'las doce', 'los niños'].map((rest) => [`a ${rest}`, [], [rest]]),
     ['an der', [], ['der']], // German
+    ['join table1 table2', [], ['join table1-table2', 'join table1table2']],
   ]);
 });
 
 test('the marks round an answer do not count, but its own do', () => {
+  const before = [...'.,;:?\'"'];
+  const after = ['\'', '"', ...'.,;:!?'].concat([...'.,;:!?'].map((mark) => ` ${mark}`));
+  for (const answer of ['gold', 'x1']) assertMarks([[answer, [...before.map((mark) => mark + answer), ...after.map((mark) => answer + mark)], []]]);
   assertMarks([
     ['gold', ['Gold.', 'gold .', '"gold."', "''gold''", '‘gold’', '`gold`.', 'gold!'], ['g old', 'golden', '-gold']],
     ["'gold'", ['gold', '"gold"', '‘gold’'], ["'gold '", "' gold'"]],
     ['Hello, world!', ['hello, world', 'Hello,world!'], ['Hello world!']],
     ['Oui !', ['oui'], ['non !', '!']],
-    ["don't", ['don’t'], ['dont', 'do not']],
+    ["don't", ['don’t', "'don't'"], ['dont', 'do not']],
+    ["'don't'", ["don't"], ['dont']],
     ["dogs'", ['dogs’'], ['dogs', "dog's"]],
     ['.5', ['.5.'], ['5', '.55']],
+    ['.py', ['py'], ['.txt']],
     ['n!', ['n !', '"n!"', 'n!.'], ['n', '!n']],
     ['!x', ['! x'], ['x', 'x!']],
-    ['-5 °C', ['-5°C'], ['5 °C']],
-    ['C++', ['c++.'], ['C', 'C#']],
+    ['-5 °C', ['-5°C', '−5 °C'], ['5 °C']],
+    ['it’s', ["it's"], ['its']],
+    ['1914–1918', ['1914-1918', '1914 - 1918'], ['1914 1918', '1918-1914']],
+    ['’', [], ["'"]],
+    ['C++', ['c++.', 'C ++'], ['C', 'C#', 'C + +']],
+    ['C#', ['C #'], ['C']],
+    ['Cl-', ['Cl -'], ['Cl']],
+    ['-x', ['- x'], ['x']],
+    ['+ C', ['+C'], ['C']],
     ['cd ..', ['`cd ..`'], ['cd', 'cd .', 'cd..']],
+    ['cd ../..', [], ['cd ../', 'cd ..']],
+    ['./run.sh', ['./run.sh.'], ['/run.sh', '../run.sh', './ run.sh']],
+    [':wq', ['wq'], [':w']],
+    ['J. K. Rowling', ['J.K. Rowling', 'J.K.Rowling'], ['K. J. Rowling']],
+    ['J.K. Rowling', ['J. K. Rowling'], ['K.J. Rowling']],
     ['git add .', [], ['git add', 'git add.']],
     ["' '.join(words)", [], ["''.join(words)", 'join(words)']],
     ['`Hello ${name}`', [], ['Hello ${name}', '"Hello ${name}"']],
   ]);
 });
 
-test('a space beside a sign does not count, but where one makes other code it does', () => {
+test('an operator may have a space on both sides or none, but no space inside it', () => {
+  for (const sign of ['==', '===', '!=', '!==', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', ':=', '->', '=>', '**', '//', '&&', '||', '??', '<<', '>>', '<>', ...'=+*%&^<>×÷·≤≥≠→∈']) {
+    const [tight, spaced] = [`x${sign}2`, `x ${sign} 2`];
+    assertMarks([
+      [tight, [spaced, `x ${sign}2`], [`x${sign}${sign}2`, 'x2', 'x 2']],
+      [spaced, [tight, `x${sign} 2`], sign.length > 1 ? [`x ${[...sign].join(' ')} 2`, `x ${sign.slice(1)} 2`] : []],
+    ]);
+  }
+  // A value may begin with a sign or a bracket of its own.
+  for (const value of ['-3', '+3', '±3', '!y', '*y', '&y', '$y', '@y', '~y', '√2', '|y|', '\\pi', '_y', '(y)', '[y]', '{y}', "'y'"]) {
+    assertMarks([
+      [`x = ${value}`, [`x=${value}`], [`x ${value}`]],
+      [`x=${value}`, [`x = ${value}`], [`x${value}`]],
+    ]);
+  }
   assertMarks([
-    // Operators.
-    ['x != 5', ['x!=5'], ['x = 5', 'x == 5', 'x ! = 5']],
-    ['n ** 2', ['n**2'], ['n * 2', 'n * * 2']],
-    ['x -> y', ['x->y'], ['x - > y', 'x - y']],
-    ['x <- 5', ['x<-5'], ['x < -5']], // R
-    ['x < -5', ['x<-5', 'x < - 5'], ['x < 5']],
-    ['int *p;', ['int* p;', 'int * p'], ['int p;', 'int **p;']], // C
+    ['n-1', ['n - 1'], ['n1', 'n 1', '1-n']],
+    ['1/n', ['1 / n'], ['1n', '1 n']],
+    ['3:1', ['3 : 1'], ['31', '3 1']],
+    ['(x+1)(x-1)', ['(x + 1)(x - 1)'], ['(x+1)(x+1)', '(x+1)-(x-1)']],
+    ['a ? b : c', ['a?b:c'], ['a : b ? c']],
+    ['x = -3', ['x = - 3'], ['x = 3']],
+    ['x > .5', ['x>.5'], ['x > 5']],
+    ['a > #b', ['a>#b'], ['a > b']],
+    ['a | b', ['a|b'], ['a || b', 'a b']],
+    // Between letters a - or / may be part of a name, and so may a colon.
+    ['km/h', ['km / h'], ['km/ h', 'kmh', 'h/km']],
+    ['docs/plan.md', [], ['docs/ plan.md', 'docs /plan.md']],
+    ['my-file.txt', [], ['my -file.txt', 'my - file.txt', 'my file.txt']],
+    ['plan-b.txt', [], ['plan - b.txt']],
+    ['a:hover', [], ['a: hover', 'a :hover', 'a hover']],
+    ['localhost:3000', [], ['localhost: 3000', 'localhost 3000']],
+    ['cat|dog', [], ['cat | dog', 'cat dog']], // a regular expression
+    ['\\d+', [], ['\\d +', '\\d']],
+  ]);
+});
+
+test('in code a space counts, but for the places where one changes nothing', () => {
+  assertMarks([
     // Python.
-    ["text.split(' ')", ["text.split( ' ' )"], ["text.split('')", 'text.split()']],
-    ["print('a', end='')", ["print('a',end='')"], ["print('a', end=' ')"]],
-    ["', '.join(words)", ["', '.join( words )"], ["','.join(words)"]],
+    ["text.split(' ')", ["text.split( ' ' )", "text.split (' ')"], ["text.split('')", 'text.split()', "text. split(' ')"]],
+    ["print('a', end='')", ["print('a',end = '')"], ["print('a', end=' ')", "print('a' end='')"]],
     ["', '.join(a) + ', '.join(b)", ["', '.join(a)+', '.join(b)"], ["', '.join(a) + ','.join(b)"]],
-    ['f"{name} is {age}"', [], ['f"{name}is{age}"', '"{name} is {age}"']],
+    ['f"{name} is {age}"', [], ['f"{name} is{age}"', '"{name} is {age}"', 'f "{name} is {age}"']],
     ["f'(x) + g'(x)", ["f'(x)+g'(x)"], ["f(x) + g'(x)"]], // no f-string, a derivative
-    ["['kiwi', 'lime']", ["['kiwi','lime']", '[‘kiwi’, ‘lime’]'], ["['kiwi' 'lime']", '[kiwi, lime]']],
-    ['x[i:j]', ['x[i : j]'], ['x[ij]', 'x[j:i]']],
+    ["['kiwi', 'lime']", ["['kiwi','lime']", "[ 'kiwi', 'lime' ]", '[‘kiwi’, ‘lime’]'], ["['kiwi' 'lime']", '[kiwi, lime]']],
+    ['{"a": 1}', ['{"a":1}', '{ "a" : 1 }'], ['{"a", 1}', '{a: 1}']],
+    ['x[i:j]', ['x[i : j]', 'x [i:j]', 'x[ i:j ]'], ['x[ij]', 'x[j:i]']],
+    ['for _ in range(3):', ['for _ in range( 3 ):'], ['for_in range(3):', 'for _in range(3):']],
+    ['photo.jpg', [], ['photo. jpg', 'photo .jpg', 'phot o.jpg']],
     // SQL.
-    ["WHERE name = 'Ana'", ["where name='Ana'"], ['WHERE name = Ana', "WHERE name = 'An a'"]],
+    ["WHERE name = 'Ana'", ["where name='Ana'"], ['WHERE name = Ana', "WHERE name = 'An a'", "WHEREname = 'Ana'"]],
     ['SELECT * FROM t', ['select*from t'], ['SELECT * FROMt', 'SELECT FROM t']],
-    // The shell.
-    ['ls -la', ['ls  -la'], ['ls-la', 'ls - la', 'ls la']],
-    ['npm install --save-dev jest', [], ['npm install--save-dev jest', 'npm install --save -dev jest']],
-    ['chmod +x run.sh', [], ['chmod+x run.sh', 'chmod x run.sh']],
-    ['cd ~', [], ['cd~', 'cd']],
-    ['ls *.txt', [], ['ls*.txt', 'ls * .txt']],
-    ['rm -r notes/', [], ['rm -r notes /']],
-    ['cat a.txt > b.txt', ['cat a.txt>b.txt'], ['cat a.txt >> b.txt']],
-    ['ls 2> errors.txt', ['ls 2>errors.txt'], ['ls 2 > errors.txt']],
-    ['[ -f a.txt ]', [], ['[-f a.txt]', '[ -f a.txt]']],
-    ['[ -1, 2 ]', ['[-1, 2]'], ['[1, 2]']], // no test, a list
-    // CSS and Markdown.
+    ['x IN (1, 2)', ['x in(1,2)'], ['x IN (12)', 'xIN (1, 2)']],
+    // JavaScript, C and a spreadsheet.
+    ['`${a} + ${b}`', [], ['`${a}+${b}`']],
+    ['if (a) { b(); }', ['if(a){ b(); }'], ['if a { b(); }']],
+    ['// note', ['//note'], ['/ / note', '/ note']],
+    ['/* note */', ['/*note*/'], ['/ * note */', '/* note * /']],
+    ['i++', ['i ++'], ['i + +', 'i+']],
+    ['int *p;', ['int* p;', 'int * p'], ['int p;', 'int **p;']],
+    ['#include <stdio.h>', ['#include<stdio.h>'], ['#include < stdio.h>', '#include stdio.h']],
+    ['=SUM(A1:A5)', ['= SUM( A1 : A5 )'], ['SUM(A1:A5)', '=SUM(A1;A5)']],
+    // HTML.
+    ['<p>', ['<p >'], ['< p>', 'p', '</p>']],
+    ['</p>', ['</p >'], ['< /p>', '< / p >']],
+    ['<a href="x.html">', ['<a href = "x.html">'], ['<ahref="x.html">', '< a href="x.html">']],
+    ['<br />', ['<br/>'], ['< br />', '<br>']],
+    ['<h1>Title</h1>', ['<h1> Title </h1>'], ['<h1>Title< /h1>', '<h 1>Title</h1>', '<h1>Title<h1>']],
+    ['<li>Tea</li><li>Milk</li>', ['<li>Tea</li> <li>Milk</li>'], ['<li>Tea</li>']],
+    ['H<sub>2</sub>O', [], ['H <sub>2</sub>O', 'H<sub>2</sub> O']],
+    ['<!-- note -->', ['<!--note-->'], ['<! -- note -->', '<!-- note -- >']],
+    // CSS.
     ['div .note', ['DIV .note'], ['div.note', 'div note']],
     ['div.note', [], ['div .note']],
-    ['a:hover', [], ['a :hover', 'a hover']],
-    ['font-size: 12px', ['font-size:12px'], ['font-size: 12 px', 'font size: 12px']],
-    ['12px', ['12 px'], ['21px']],
+    ['a[href]', [], ['a [href]']],
+    ['font-size: 12px', ['font-size:12px', 'font-size : 12px'], ['font-size: 12 px', 'font size: 12px', 'font - size: 12px']],
+    ['margin: 0 auto;', ['margin:0 auto'], ['margin: 0auto;', 'margin: 0, auto;']],
+    ['color: rgb(255, 0, 0)', ['color:rgb(255,0,0)'], ['color: rgb (255, 0, 0)']],
+    ['width: calc(100% - 20px)', ['width:calc(100% - 20px)'], ['width: calc(100%-20px)', 'width: calc(100% -20px)']],
+    // Markdown.
     ['# Title', [], ['#Title', 'Title']],
     ['#note', [], ['# note', 'note']],
     ['- milk', [], ['-milk', 'milk']],
-    ['+ C', ['+C'], ['C']], // no list, a constant
+    ['* milk', [], ['*milk']],
+    ['> quote', ['>quote'], ['quote']],
+    ['**bold**', [], ['** bold **', '**bold **', '*bold*']],
+    ['so *very* good', [], ['so * very* good', 'so*very* good']],
+    ['[Google](https://google.com)', [], ['[Google] (https://google.com)', '[Google](https:// google.com)']],
+    ['![A cat](cat.png)', [], ['! [A cat](cat.png)', '[A cat](cat.png)']],
+  ]);
+});
+
+test("in a shell's command a space counts, but round | && and > and beside a ;", () => {
+  for (const command of ['cd', 'ls', 'git', 'mkdir', 'rm', 'mv', 'cp', 'npm', 'npx', 'pip', 'pip3', 'brew', 'apt', 'sudo', 'docker', 'chmod', 'alias', 'kill', 'sleep', 'exit']) {
+    assertMarks([
+      [`${command} my-app`, [], [`${command} my app`]],
+      [`${command} 5`, [], [`${command}5`]],
+    ]);
+  }
+  assertMarks([
+    ['ls -la', ['ls  -la'], ['ls-la', 'ls - la', 'ls la']],
+    ['ls --color=auto', [], ['ls --color = auto', 'ls -- color=auto', 'ls --color auto']],
+    ['npm install --save-dev jest', [], ['npm install--save-dev jest', 'npm install --save -dev jest', 'npm install -- save-dev jest']],
+    ['git checkout -- a.txt', [], ['git checkout --a.txt', 'git checkout-- a.txt']],
+    ['chmod u+x run.sh', [], ['chmod u + x run.sh', 'chmod ux run.sh']],
+    ['chmod +x run.sh', [], ['chmod+x run.sh', 'chmod + x run.sh', 'chmod x run.sh']],
+    ['export X=5', [], ['export X = 5', 'export X5']],
+    ['export const add = (a, b) => a + b;', ['export const add=(a,b)=>a+b'], []], // JavaScript
+    ["alias ll='ls -la'", [], ["alias ll = 'ls -la'", "alias ll='ls-la'"]],
+    ['head -n 5 a.txt', [], ['head -n 5a.txt', 'head - n 5 a.txt']],
+    ['python3 -m venv env', [], ['python3 -mvenv env', 'python3 m venv env', 'python 3 -m venv env']],
+    ['find / -name "*.py"', [], ['find /-name "*.py"', 'find / - name "*.py"', 'find / -name "* .py"']],
+    ['cd docs/plans', [], ['cd docs / plans', 'cd docs plans']],
+    ['cd ~', [], ['cd~', 'cd']],
+    ['cp * notes', [], ['cp*notes', 'cp *notes']],
+    ['rm -r notes/', [], ['rm -r notes /']],
+    ['ls *.txt', [], ['ls*.txt', 'ls * .txt', 'ls *. txt']],
+    ['cat *.txt', [], ['cat*.txt', 'cat * .txt']],
+    ['ls */', [], ['ls*/', 'ls * /']],
+    ['src/*.js', [], ['src / *.js', 'src/ *.js']],
+    ['echo $HOME', [], ['echo $ HOME', 'echo$HOME', 'echo HOME']],
+    ['echo "$x"', [], ['echo"$x"', "echo '$x'"]],
+    ['*/5 * * * *', [], ['*/5 ****', '* /5 * * * *']],
+    ['ls -l | wc -l', ['ls -l|wc -l'], ['ls -l || wc -l', 'ls -l wc -l']],
+    ['cd a && ls -l; pwd', ['cd a&&ls -l;pwd'], ['cd a ls -l; pwd', 'cd a & & ls -l; pwd', 'cd a && ls -l pwd']],
+    ['cat a.txt > b.txt', ['cat a.txt>b.txt'], ['cat a.txt >> b.txt', 'cat a.txt > b .txt']],
+    ['wc -l < a.txt', ['wc -l<a.txt'], ['wc -l > a.txt']],
+    ['cat x 2> y.txt', ['cat x 2>y.txt'], ['cat x 2 > y.txt', 'cat x2> y.txt']],
+    ['cat x 2>y.txt', ['cat x 2> y.txt'], ['cat x 2 >y.txt']],
+    ['cat x 2>&1', [], ['cat x 2> &1', 'cat x 2 >&1']],
+    ['echo x 1>&2', [], ['echo x 1 > &2']],
+    ['[ -f a.txt ]', [], ['[-f a.txt ]', '[ -f a.txt]']],
+    ['if [ ! -f x ]; then', ['if [ ! -f x ];then'], ['if[ ! -f x ]; then', 'if [ !-f x ]; then', 'if [ ! -f x]; then']],
+    ['[ "$a" = "$b" ]', [], ['[ "$a"="$b" ]', '["$a" = "$b"]']],
+    ['[[ $a == b ]]', [], ['[[ $a==b ]]']],
   ]);
 });
 
