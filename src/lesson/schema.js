@@ -1,61 +1,60 @@
 // The tools' input schemas, for the model: the research brief's shape and the lesson's, each field described. zod holds
 // a call to the types and names. The rest is checked by research/brief.js and lesson/check.js, whose messages name the
-// field to fix: counts, lengths, citations, references between blocks, right answers and copying. The lesson's schema
-// states its lengths and counts too, so the model can keep to them the first time (text, some and whole, below).
+// field to fix: counts, lengths, citations, references between blocks, right answers and copying. Both schemas state the
+// lengths and counts too, so the model can keep to them the first time (text, some and whole, below).
 // Server only: the page does not load zod.
 import { z } from 'zod';
 import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
 import { KINDS, SOURCE_TYPES, BRIEF_LIMITS } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
+// ---- Lengths and counts ------------------------------------------------------------------------------------------
+
+// A text of at most max characters, a list of min to max entries, a whole number from min to max. The numbers are for the
+// model to read, in the tool's JSON schema: meta describes and refuses nothing, so the two checks stay the only ones, and
+// name every field to fix at once.
+export const text = (max) => z.string().meta({ maxLength: max });
+const whole = (min, max) => z.number().int().meta({ minimum: min, maximum: max }); // no max: none stated, in place of zod's own
+export const some = (item, min, max) => z.array(item).meta({ minItems: min, ...(max === undefined ? {} : { maxItems: max }) });
+export const sources = some(whole(1), 1).describe("Ids of the research's sources this comes from");
+
 // ---- The research brief -----------------------------------------------------------------------------------------
 
-// Its lengths and counts are stated for the model, not enforced here: checkBrief goes by the same numbers, and names
-// every field to fix at once.
-const briefText = (max = BRIEF_LIMITS.text) => z.string().meta({ maxLength: max });
-const briefList = (item, [min, max]) => z.array(item).meta({ ...(min ? { minItems: min } : {}), maxItems: max });
-
-const cites = z.array(z.number().int()).describe('Ids of the sources this came from');
-const cited = z.strictObject({ text: briefText(), sources: cites });
+const said = text(BRIEF_LIMITS.text);
+const cited = z.strictObject({ text: said, sources });
 const briefSource = z.strictObject({
   id: z.number().int().describe('1, 2, 3...'),
-  title: briefText(BRIEF_LIMITS.short),
+  title: text(BRIEF_LIMITS.short),
   url: z.string().describe('The full address you read'),
   type: z.enum(SOURCE_TYPES),
-  note: briefText().describe('What this source contributed. If you read only a search extract of it, say so'),
+  note: said.describe('What this source contributed. If you read only a search extract of it, say so'),
 });
-const briefExample = z.strictObject({ text: briefText(), source: z.number().int() });
+const briefExample = z.strictObject({ text: said, source: z.number().int() });
 const briefReference = z.strictObject({
-  id: briefText(BRIEF_LIMITS.name).describe('A short name, e.g. "pro-slow"'),
+  id: text(BRIEF_LIMITS.name).describe('A short name, e.g. "pro-slow"'),
   source: z.number().int().describe('A video source'),
   start: z.number().describe("In seconds, as its page or the player's chapters give it: don't guess"),
   end: z.number().describe('In seconds, the same way'),
-  what: briefText().describe('What to watch in this moment'),
+  what: said.describe('What to watch in this moment'),
 });
 
 export const briefSchema = z.strictObject({
-  topic: briefText(BRIEF_LIMITS.short).describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
+  topic: text(BRIEF_LIMITS.short).describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
   kind: z.enum(KINDS).describe('skill: something done with the body or hands; algorithm: a procedure a computer runs; concept: anything else to understand'),
-  summary: briefText().describe('What the research found, in two or three sentences'),
-  sources: briefList(briefSource, BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation`),
-  facts: briefList(cited, BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources. Also where sources disagree, or a simple rule stops being true'),
-  misconceptions: briefList(cited, BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
-  steps: briefList(cited, BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
-  examples: briefList(briefExample, BRIEF_LIMITS.examples).optional().describe('The exercises and worked examples the sources use. Practice is checked against these and must not copy them'),
-  references: briefList(briefReference, BRIEF_LIMITS.references)
+  summary: said.describe('What the research found, in two or three sentences'),
+  sources: some(briefSource, ...BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation`),
+  facts: some(cited, ...BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources. Also where sources disagree, or a simple rule stops being true'),
+  misconceptions: some(cited, ...BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
+  steps: some(cited, ...BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
+  examples: some(briefExample, ...BRIEF_LIMITS.examples).optional().describe('The exercises and worked examples the sources use. Practice is checked against these and must not copy them'),
+  references: some(briefReference, ...BRIEF_LIMITS.references)
     .optional()
     .describe('Skills, optional: moments in a professional or expert video to compare the student with. Leave it out when no video turned up, or its times are not given'),
-  safety: briefList(cited, [0, BRIEF_LIMITS.safety[1]]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
-  prerequisites: briefList(briefText(BRIEF_LIMITS.short), BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
+  safety: some(cited, 0, BRIEF_LIMITS.safety[1]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
+  prerequisites: some(text(BRIEF_LIMITS.short), ...BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
 });
 
 // ---- The lesson -------------------------------------------------------------------------------------------------
-
-// A text of at most max characters, a list of min to max entries, a whole number from min to max. The numbers are for the
-// model to read, in the tool's JSON schema: meta describes and refuses nothing, so lesson/check.js stays the one check.
-export const text = (max) => z.string().meta({ maxLength: max });
-export const some = (item, min, max) => z.array(item).meta({ minItems: min, ...(max === undefined ? {} : { maxItems: max }) });
-const whole = (min, max) => z.number().int().meta({ minimum: min, maximum: max }); // no max: none stated, in place of zod's own
 
 const line = text(LIMITS.line);
 const name = text(LIMITS.id);
@@ -64,7 +63,6 @@ const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram'
 const triple = z.tuple([z.number(), z.number(), z.number()]);
 const highlight = some(name, 1, LIMITS.highlight).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = name.optional().describe('The id of a diagram block in this lesson');
-export const sources = some(whole(1), 1).describe("Ids of the research's sources this comes from");
 
 // What every block has. How to write them is said once, in teach's description.
 const base = {
