@@ -106,7 +106,8 @@ function cspHeader() {
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
 // touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
 export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource } = {}) {
-  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
+  // The window holds the whole frame, as a host's does: the browser loads no photo that is off the screen.
+  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
@@ -505,9 +506,10 @@ export const blockOf = (example, type) => results[example].result.structuredCont
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
 // with the Next line under it, a run under way, the options with How sure, each band, a table, practice, the recap,
-// the Steps list, a review card, a diagram, code with a line's note, the same code in another language, a cycle,
-// flashcards front and back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage
-// step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
+// Contents (from 1050px the outline, folded) and Settings in the card's place, a review card, a diagram, code with a
+// line's note, the same code in another language, a cycle, flashcards front and back, the how-to steps beside their 3D
+// model with a mistake, a why and Try it, the footage step, the 3D model's own card, a lucky guess with its reason, a
+// put-in-order and a label question.
 const WALKS = {
   quicksort: async ({ frame, card, look }) => {
     await look('the opening card');
@@ -538,9 +540,11 @@ const WALKS = {
     await look('practice, after a miss');
     await goTo(frame, 'recap');
     await look('the recap');
-    await frame.locator('[aria-controls="step-map"]:visible').click();
-    await look('the Steps list');
-    await frame.locator('[aria-controls="step-map"]:visible').click();
+    for (const [scene, opener] of [['Contents', '#segs:visible, #map-btn:visible'], ['Settings', '#settings-btn']]) {
+      await frame.locator(opener).click();
+      await look(scene);
+      await frame.locator(opener).click();
+    }
     await press(frame); // Review the 2 I missed
     await look('a review card');
   },

@@ -45,7 +45,8 @@
   --ds-icon: 16px; --ds-icon-tool: 20px; --ds-stroke: 1.75; --ds-stroke-mark: 2.25;
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
-  --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
+  --ds-rail: calc(28px + 20px * var(--k) * var(--kf)); /* 48px: a number, in 20px that grow with the text, and its mark */
+  --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -178,7 +179,7 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 .wrong { --of: var(--ds-wrong); }
 .unsure { --of: var(--ds-unsure); }
 .hint { --of: var(--ds-help); }
-.disc.done { --of: var(--ds-control); border-color: var(--of); background: none; color: var(--of); }
+.disc.done { border-color: var(--ds-control); background: none; color: var(--ds-text-2); }
 /* How each of several went, in a row: a disc for each, a small ring for one not tried, and the one in play as its number
  * on the text's colour, in a disc that grows with the text and is wider for two digits. */
 .marks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1); }
@@ -313,7 +314,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .segs { display: grid; align-content: center; min-height: var(--ds-tap); margin-inline-start: calc(-1 * var(--ds-s2)); padding: calc(var(--ds-cap-row) + var(--ds-s1)) 0 0 var(--ds-s2); }
   .seg-track { flex-wrap: nowrap; min-width: 0; min-height: var(--ds-mark-track); }
   .seg-track .slot { flex: none; margin: 0; }
-  .seg-track .more { font: var(--ds-strong) var(--ds-cap) var(--font-ui); line-height: var(--ds-mark-track); color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
+  .seg-track .more { margin-block: calc((var(--ds-mark-track) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
 }
 @media not all and (min-width: 360px) {
   #bar .ask { width: var(--ds-tap); padding-inline: 0; }
@@ -341,18 +342,18 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .nb[data-outline] .ol-cell { display: block; }
 .ol-box { border-radius: var(--ds-r-md); background: var(--ds-card); }
 :root:not([data-display="inline"]) .ol-box { position: sticky; top: calc(var(--safe-top, 0px) + var(--ds-s2)); }
-.nb[data-outline="strip"] .ol-box { width: var(--ds-rail); margin-left: auto; }
-@media (min-width: 1050px) { .nb[data-outline="strip"] .ol-box { margin-right: calc(var(--ds-tap) / 2 + var(--ds-s2) + var(--ds-icon-tool) / 2 - var(--ds-rail)); } }
+.nb[data-outline="strip"] .ol-box { --n: calc(var(--ds-rail) - var(--ds-s2) - var(--ds-mark-rail)); width: var(--ds-rail); margin-left: auto; }
+@media (min-width: 1050px) { .nb[data-outline="strip"] .ol-box { margin-right: calc(var(--ds-tap) / 2 + var(--ds-s2) + var(--n) / 2 - var(--ds-rail)); } }
 .ol-head { display: flex; align-items: center; margin-bottom: var(--ds-s1); }
 .ol-title { flex: 1; margin: 0; padding-left: var(--ds-s3); }
 .nb[data-outline="strip"] .ol-title { display: none; }
-.nb[data-outline="strip"] .map-btn { place-items: center start; width: 100%; padding-left: var(--ds-s2); }
+.nb[data-outline="strip"] .map-btn { grid-template-columns: var(--n); width: 100%; padding-left: var(--ds-s2); }
 /* What it opened is all there to see, so the tool that folds it is lit under the pointer alone. */
 .nb[data-outline="side"] .map-btn:not(:hover, :active) { background: none; color: var(--ds-text-2); }
 .chips { padding: 0; list-style: none; }
 .chip, .ol-box .more { --row: var(--ds-cap-row); position: relative; display: grid; align-items: center; width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ds-text-2); }
 .chip .o { display: none; }
-.nb[data-outline="strip"] .ol-box :is(.chip, .more) { grid-template-columns: repeat(2, var(--ds-mark-rail)); padding-left: var(--ds-s2); }
+.nb[data-outline="strip"] .ol-box :is(.chip, .more) { grid-template-columns: var(--n) var(--ds-mark-rail); padding-left: var(--ds-s2); }
 .nb[data-outline="strip"] .ol-box :is(.n, .due) { justify-self: center; }
 .nb[data-outline="strip"] .ol-box :is(.t, .s) { display: none; }
 .nb[data-outline="strip"] .chip .disc { --size: var(--ds-mark-rail); }

@@ -3360,7 +3360,7 @@ export function start({ font }) {
     const onCard = is === 'page' || is === 'option' || is === 'main';
     if (onCard && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
-      if (!e.repeat && !panel) jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
+      if (!e.repeat) jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
       return;
     }
     if (e.key === 'Enter') {
