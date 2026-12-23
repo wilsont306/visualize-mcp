@@ -1,0 +1,630 @@
+// A question and what it says back, measured against docs/design/system.md (section 4: Answer options, How sure, The
+// comment, Ask's list, The review card): every kind of question in every state a student meets, on a phone, in Claude's
+// side panel, in the owner's chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
+// pictures show: SHOTS=docs/screenshots saves a sheet of the states in each look and in greys, the missed question and
+// Ask's list.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, results, openHost, until, now, primary, press, label, goTo, blockOf, steady, fitted, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
+
+useHost(['quicksort', 'balisong-y2k']);
+
+// A lesson in Claude's chat, or in full screen, at this width, on a screen of this height: { tab, frame, seen … }. Under
+// 600px it is a phone's, touched. Closed after use.
+async function lessonIn({ theme = 'dark', width = 717, height = 1000, full = false, touch = width < 600, example = 'quicksort', lesson }, use) {
+  const host = await openHost(
+    { updateModelContext: { text: {} }, message: { text: {} } },
+    { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) },
+    { width, touch },
+  );
+  host.tab.setDefaultTimeout(10000);
+  try {
+    await host.tab.setViewportSize({ width: full ? width : 800, height });
+    await paintChat(host.tab, theme);
+    await show(host, { example, lesson });
+    if (full) {
+      await host.frame.locator('#full-top').click();
+      await until(() => host.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+    }
+    await use(host);
+    assert.deepEqual(host.seen.errors, []);
+  } finally {
+    await host.tab.close();
+  }
+}
+
+// On the open question: its k-th option, and the button of this name beside the main one.
+const option = (frame, k) => now(frame).locator('.opt').nth(k);
+const beside = (frame, name) => now(frame).locator('.acts .sec').getByRole('button', { name, exact: true });
+
+// ---- The open question, as it is drawn ----------------------------------------------------------------------------------
+// In the page: rows, each row of its answers in words: the letter or number in its ring ("filled" once it is picked) or
+// "field" for a box to type in, the mark, the rule at the row's side, and what its words say; comments, the word at the
+// head of each and its colour; sure, the segments of How sure, the picked one in brackets; and off, what is not where
+// the system puts it, not its size, or not its colour, a line each. least: the smallest a control may be.
+function drawn({ phone, least }) {
+  const card = document.querySelector('.step[data-state="now"] .cell');
+  const box = (e) => e.getBoundingClientRect();
+  const shown = (e) => Boolean(e?.checkVisibility({ visibilityProperty: true }) && box(e).width > 1);
+  const middle = (r) => r.top + r.height / 2;
+  // Colours, by the system's names for them.
+  const probe = document.body.appendChild(document.createElement('i'));
+  const names = new Map(['text', 'text-2', 'control', 'hair', 'right', 'wrong', 'unsure', 'help', 'on-mark'].map((name) => {
+    probe.style.color = `var(--ds-${name})`;
+    return [getComputedStyle(probe).color, name];
+  }));
+  probe.remove();
+  const named = (colour) => names.get(colour) ?? (/, 0\)$/.test(colour) ? 'none' : colour);
+  const line = (style, side) => (parseFloat(style[`border${side}Width`]) ? `${style[`border${side}Width`]} ${named(style[`border${side}Color`])}` : 'none');
+
+  const off = [];
+  const is = (what, seen, wanted) => (typeof wanted === 'number' ? Math.abs(seen - wanted) <= 1 : seen === wanted) || off.push(`${what}: ${typeof seen === 'number' ? Math.round(seen * 10) / 10 : seen}, not ${wanted}`);
+  // The card's text runs from left to right; its rows and its rules reach 12px past it.
+  const edge = parseFloat(getComputedStyle(card).borderLeftWidth) + parseFloat(getComputedStyle(card).paddingLeft);
+  const [left, right] = [box(card).left + edge, box(card).right - edge];
+  // The first line of the words in node, which are all it holds.
+  const firstLine = (node) => {
+    const words = document.createRange();
+    words.selectNodeContents(node);
+    return [...words.getClientRects()].find((r) => r.width > 1);
+  };
+
+  // The answers.
+  const signs = {};
+  const markOf = (disc) => {
+    const kind = named(getComputedStyle(disc).backgroundColor);
+    signs[kind] = disc.querySelector('svg').innerHTML;
+    is(`the ${kind} mark`, [box(disc).width, box(disc).height].join('x'), '24x24');
+    is(`the sign of the ${kind} mark`, named(getComputedStyle(disc).color), 'on-mark');
+    return { right: '✓', wrong: '✗', unsure: '?' }[kind] ?? kind;
+  };
+  const list = card.querySelector('.answers');
+  if (list) {
+    is('over the answers', box(list).top - box(list.previousElementSibling).bottom, 16);
+    is('the line over the answers', line(getComputedStyle(list), 'Top'), '1px hair');
+  }
+  const rows = [...card.querySelectorAll('.answers > *, .typed')].map((row, k) => {
+    const what = `row ${k + 1}`;
+    const [style, side] = [getComputedStyle(row), getComputedStyle(row, '::before')];
+    const [key, disc, tag, field] = ['.key', '.disc', '.tag', 'select, input.answer'].map((part) => row.querySelector(part));
+    is(`${what}, from the text's edge`, left - box(row).left, 12);
+    is(`${what}, past the text's end`, box(row).right - right, 12);
+    if (list) is(`the line under ${what}`, line(style, 'Bottom'), '1px hair');
+    is(`the sides of ${what}`, `${line(style, 'Left')}, ${line(style, 'Right')}, ${named(style.backgroundColor)}`, 'none, none, none');
+    if (box(row).height < 44) off.push(`${what} is ${box(row).height}px tall`);
+    const said = [];
+    const words = row.querySelector(':scope > .key + span:not(.pick)');
+    if (key) {
+      const ring = getComputedStyle(key);
+      const marked = key.contains(disc);
+      const filled = named(ring.backgroundColor) === 'text';
+      said.push(marked ? markOf(disc) : `${key.textContent}${filled ? ' filled' : ''}`);
+      if (!marked) is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
+      is(`the ring of ${what}, across`, box(key).width, 24);
+      is(`the ring of ${what}, from the text's edge`, box(key).left, left);
+      is(`the ring of ${what}, level with its words`, middle(box(key)), middle(field ? box(field) : firstLine(words)));
+      is(`the words of ${what}, from their ring`, box(field ?? words).left - box(key).right, 12);
+    } else said.push('field');
+    if (disc && !key?.contains(disc)) {
+      said[0] += ` ${markOf(disc)}`;
+      is(`the mark of ${what}, level with its box`, middle(box(disc)), middle(box(field)));
+    }
+    if (side.content !== 'none') {
+      const [width, colour] = line(side, 'Left').split(' ');
+      said.push(`${colour} rule`);
+      is(`the rule of ${what}`, `${width}, ${side.left}, ${side.top}`, '3px, 0px, 0px');
+      is(`the rule of ${what}, down`, parseFloat(side.height), row.clientHeight);
+    }
+    if (words && getComputedStyle(words).textDecorationLine === 'line-through') {
+      said.push('struck out');
+      is(`the words of ${what}`, named(getComputedStyle(words).color), 'text-2');
+    }
+    if (shown(tag) && tag.innerText) said.push(tag.innerText.trim());
+    if (field) is(`the box of ${what}, down`, box(field).height, 44);
+    return said.join(', ');
+  });
+
+  // The comments, straight under the body.
+  let above = box(card.querySelector('.body').querySelector('.answers, .typed')).bottom;
+  const comments = [...card.querySelectorAll('.comment')].filter(shown).map((comment, k) => {
+    const head = comment.querySelector('.band-h');
+    const [colour, mark, rest] = [named(getComputedStyle(head).color), head.firstElementChild, [...comment.children].filter(shown)];
+    const what = `"${head.textContent}"`;
+    is(`over ${what}`, box(comment).top - above, k ? 12 : 16);
+    above = box(comment).bottom;
+    is(`the rule of ${what}`, line(getComputedStyle(comment), 'Left'), `3px ${colour}`);
+    is(`the rule of ${what}, from the text's edge`, left - box(comment).left, 12);
+    is(`the mark of ${what}`, `${box(mark).width}x${box(mark).height}`, '24x24');
+    is(`the mark of ${what}, from the text's edge`, box(mark).left, left);
+    is(`the mark of ${what}, level with it`, middle(box(mark)), middle(firstLine(head.lastChild)));
+    if (mark.matches('.disc')) is(`the mark of ${what} is its colour`, named(getComputedStyle(mark).backgroundColor), colour);
+    for (const [j, part] of rest.entries()) {
+      if (box(part).right > right + 1) off.push(`${what} runs past the text's end`);
+      if (j) is(`line ${j + 1} of ${what}, under the last`, box(part).top - box(rest[j - 1]).bottom, 4);
+    }
+    // Where it says it comes back, that is the last thing it says.
+    const said = [...comment.querySelectorAll(':scope > p')].map((p) => p.innerText.trim()).join(' ');
+    if (/It comes back at the end\.(?!$)/.test(said)) off.push(`${what} goes on after "It comes back at the end."`);
+    return `${head.textContent} (${colour})`;
+  });
+  if ((card.innerText.match(/Not quite/g) ?? []).length > 1) off.push('"Not quite" is there twice');
+
+  // The foot: How sure at the text's edge, beside the main button, or on a phone in a row of its own over it.
+  const [acts, main] = [card.querySelector('.acts'), card.querySelector('[data-primary]')];
+  const group = acts.querySelector('.sure');
+  let sure = null;
+  if (shown(group)) {
+    const segments = [...group.querySelectorAll('.seg')];
+    sure = segments.map((s) => (s.querySelector('input').checked ? `[${s.textContent}]` : s.textContent)).join(' ');
+    const all = box(group.querySelector('.seg-group'));
+    is('How sure, from the text’s edge', box(group).left, left);
+    is('its segments, down', all.height, least);
+    if (phone) {
+      is('its segments, to the text’s end', all.right, right);
+      is('the main button under them', box(main).top - all.bottom, 8);
+    } else is('its segments, level with the main button', middle(all), middle(box(main)));
+  }
+  is('the main button, at the text’s end', box(main).right, right);
+  if (acts.querySelectorAll('.btn').length > 2) off.push('more than two buttons at the foot');
+
+  // Every control in it can be hit, by a finger on a phone. The radios are inside the rows and segments that are pressed.
+  for (const control of card.querySelectorAll('button, summary, select, textarea, input.answer, .opt, .seg')) {
+    if (!shown(control)) continue;
+    const { width, height } = box(control);
+    if (width < least - 0.5 || height < least - 0.5) off.push(`"${(control.textContent || control.getAttribute('aria-label') || control.className).trim().slice(0, 30)}" is ${Math.round(width)}x${Math.round(height)}px to press`);
+  }
+  return { rows, comments, sure, signs, off };
+}
+
+// ---- Every kind of question, every way it can go ------------------------------------------------------------------------
+// A lesson that asks each kind of question once for each way it can go: an option missed twice, one right, one right but
+// not sure; an order and a drawing's names, missed twice and right; a number with its unit and words to type, missed to
+// the worked solution, and right. The questions are the examples' own; the first has no hint of its own, so its hint
+// rules an option out.
+const PICK = () => ({ ...blockOf('quicksort', 'quiz').questions[0], hint: undefined });
+const [NUMBER, WORDS] = [0, 1].map((k) => () => ({ ...blockOf('quicksort', 'practice').problems[k], ...(k ? {} : { unit: 'comparisons' }) }));
+function everyKind() {
+  const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+  const quiz = blockOf('balisong-y2k', 'quiz');
+  const [, order, names] = quiz.questions;
+  const practice = { ...blockOf('quicksort', 'practice'), sources: quiz.sources, problems: [NUMBER(), NUMBER(), WORDS(), WORDS()] };
+  return { blocks: [...blocks.filter((b) => ['note', 'diagram'].includes(b.type)), { ...quiz, questions: [PICK(), PICK(), PICK(), order, order, names, names] }, practice] };
+}
+const LETTERS = ['A', 'B', 'C', 'D'];
+// Goes through them all. look(kind, state, rows, comments, sure) is called at each state, with what the card should show
+// there: a row's words as drawn() gives them, each comment's, and the segments of How sure where it is asked.
+async function everyState({ frame }, look) {
+  const card = now(frame);
+  const ASKED = 'Not sure [Think so] Sure';
+  const [WRONG, RIGHT, HINT, ANSWER] = ['Not quite (wrong)', 'Correct (right)', 'Hint (help)', 'The answer (right)'];
+  await press(frame); // Start
+  await goTo(frame, 'check');
+
+  // Options: 28 is right; 8, then 64 are not, and the hint rules out 17.
+  const { answer } = PICK();
+  const letters = (changed) => LETTERS.map((letter, k) => changed[k] ?? letter);
+  const [first, struck, second] = [0, 1, 3];
+  await look('options', 'open', LETTERS, []);
+  await option(frame, first).click();
+  await look('options', 'picked', letters({ [first]: 'A filled, text rule' }), [], ASKED);
+  await press(frame); // Check
+  await look('options', 'missed', letters({ [first]: '✗, wrong rule' }), [WRONG]);
+  await beside(frame, 'Need a hint?').click();
+  await look('options', 'a hint', letters({ [first]: '✗, wrong rule', [struck]: 'B, struck out' }), [WRONG, HINT]);
+  await press(frame); // Try again
+  await look('options', 'another try', letters({ [struck]: 'B, struck out' }), [HINT]);
+  await option(frame, second).click();
+  await press(frame); // Check
+  await look('options', 'missed twice', letters({ [answer]: '✓, right rule, Answer', [struck]: 'B, struck out', [second]: '✗, wrong rule' }), [WRONG, HINT, ANSWER]);
+  await press(frame); // Next question
+  await option(frame, answer).click();
+  await checkAs(frame, 'Sure');
+  await look('options', 'right', letters({ [answer]: '✓, right rule' }), [RIGHT]);
+  await press(frame);
+  await option(frame, answer).click();
+  await checkAs(frame, 'Not sure');
+  const UNSURE = 'Correct, but you weren’t sure (unsure)';
+  await look('options', 'right, not sure', letters({ [answer]: '?, unsure rule' }), [UNSURE]);
+  await card.locator('.explain').fill('Each partition only peels off the pivot.');
+  await press(frame); // Explain
+  await look('options', 'explained', letters({ [answer]: '?, unsure rule' }), [UNSURE]);
+  await press(frame);
+
+  // An order, one step of it moved, then put right.
+  const { items } = blockOf('balisong-y2k', 'quiz').questions[1];
+  const places = items.map((_, k) => String(k + 1));
+  const order = () => card.locator('.order-list .item').evaluateAll((all) => all.map((e) => e.textContent.replace(/^\d+\. |, [a-z ]+$/g, '')));
+  const move = (k, way) => card.locator('.order-list > li').nth(k).locator('.moves > button').nth(way === 'up' ? 0 : 1).click();
+  const marked = async () => (await order()).map((item, k) => (item === items[k] ? '✓, right rule' : '✗, wrong rule'));
+  await look('order', 'open', places, []);
+  await move(0, 'down');
+  await look('order', 'moved', places, [], ASKED);
+  await press(frame);
+  await look('order', 'missed', await marked(), [WRONG]);
+  await beside(frame, 'Show answer').click();
+  await look('order', 'the answer', await marked(), [WRONG, ANSWER]);
+  await press(frame);
+  for (const [k, item] of items.entries()) for (let from = (await order()).indexOf(item); from > k; from--) await move(from, 'up');
+  await press(frame);
+  await look('order', 'right', places.map(() => '✓, right rule'), [RIGHT]);
+  await press(frame);
+
+  // The names of a drawing's parts: the same one for all of them, so one is right and stays; then each its own.
+  const { targets } = blockOf('balisong-y2k', 'quiz').questions[2];
+  const { labels } = blockOf('balisong-y2k', 'diagram');
+  const parts = targets.map((on) => labels.find((l) => l.on === on).text);
+  const all = await card.locator('.label-picks select').first().locator('option').allTextContents();
+  const same = all[1];
+  const names = (wrong, right = `✓, right rule`) => parts.map((part, k) => `${k + 1}${part === same ? ` ${right}` : wrong(part)}`);
+  const choose = async (named) => {
+    for (const [k, pick] of (await card.locator('.label-picks select').all()).entries()) if (await pick.isEnabled()) await pick.selectOption({ label: named(k) });
+  };
+  await look('names', 'open', places.slice(0, parts.length), []);
+  await choose(() => same);
+  await look('names', 'chosen', places.slice(0, parts.length), [], ASKED);
+  await press(frame);
+  await look('names', 'missed', names(() => ' ✗, wrong rule'), [WRONG]);
+  await press(frame); // Try again
+  await look('names', 'another try', names(() => ''), []);
+  await choose(() => same);
+  await press(frame);
+  await look('names', 'missed twice', names((part) => ` ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
+  await press(frame);
+  await choose((k) => parts[k]);
+  await press(frame);
+  await look('names', 'right', parts.map((_, k) => `${k + 1} ✓, right rule`), [RIGHT]);
+
+  // A number, and words, to type.
+  await goTo(frame, 'practice');
+  for (const [kind, problem, wrongs] of [['a number', NUMBER(), ['14', '16']], ['words', WORDS(), ['half', 'most of them']]]) {
+    const field = card.locator('.answer');
+    await look(kind, 'open', ['field'], []);
+    await field.fill(wrongs[0]);
+    await press(frame); // Check
+    await look(kind, 'missed', ['field ✗, wrong rule'], [WRONG]);
+    await beside(frame, 'Need a hint?').click();
+    await field.fill(wrongs[1]);
+    await look(kind, 'another try', ['field'], [WRONG, HINT]);
+    await press(frame);
+    await beside(frame, 'Show solution').click();
+    await look(kind, 'the solution', ['field ✗, wrong rule'], [WRONG, HINT, 'Worked solution (help)']);
+    await press(frame);
+    await field.fill(String(problem.answer ?? problem.accept[0]));
+    await press(frame);
+    await look(kind, 'right', ['field ✓, right rule'], [RIGHT]);
+    if (kind === 'a number') await press(frame);
+  }
+}
+
+// The sheet of them that SHOTS saves: a column for each kind, two for the options, which have the most states.
+const COLUMNS = [/^options: (open|picked|missed|a hint|another try)$/, /^options: (missed twice|right|explained)/, /^order/, /^names/, /^a number/, /^words/];
+const onSheet = (shots) => COLUMNS.map((column) => [...shots].filter(([name]) => column.test(name)).map(([name, png]) => ({ name, png })));
+// The lesson as it is without colour.
+const inGreys = (tab, on) => tab.evaluate((on) => (document.getElementById('f').style.filter = on ? 'grayscale(1)' : ''), on);
+
+for (const { place, width, full = false } of [{ place: 'phone', width: 390 }, { place: 'panel', width: 620, full: true }, { place: 'chat', width: 717 }, { place: 'full', width: 1280, full: true }]) {
+  for (const theme of ['dark', 'light']) {
+    test(`every kind of question in Claude's ${theme} look at ${width}px: ruled rows, a mark for each result, the comments under them, and nothing said twice or hard to read or press`, { timeout: 120000 }, async () => {
+      const [wrong, off] = [[], new Map()];
+      const signs = {};
+      const [shots, greys] = [new Map(), new Map()];
+      await lessonIn({ theme, width, full, example: 'balisong-y2k', lesson: everyKind() }, async (host) => {
+        const { tab, frame, seen } = host;
+        await everyState(host, async (kind, state, rows, comments, sure = null) => {
+          const name = `${kind}: ${state}`;
+          await (full ? steady(frame) : fitted(tab, frame, seen));
+          await tab.mouse.move(0, 0); // off the row that was pressed, which is filled under the pointer
+          const card = await frame.evaluate(drawn, { phone: width < 600, least: width < 600 ? 44 : 36 });
+          for (const [what, is, wanted] of [['answers', card.rows, rows], ['comments', card.comments, comments], ['How sure', card.sure, sure]]) if (JSON.stringify(is) !== JSON.stringify(wanted)) wrong.push([name, what, is, wanted]);
+          for (const [mark, sign] of Object.entries(card.signs)) assert.equal(sign, (signs[mark] ??= sign), `${name}: a ${mark} mark has one sign`);
+          const { low } = await lowContrast(frame, '.step[data-state="now"] .cell', CHATS[theme]);
+          for (const what of [...card.off, ...low]) if (!off.has(what)) off.set(what, `${name}: ${what}`);
+          if (!SHOTS || !(place === 'chat' || (place === 'phone' && theme === 'light'))) return;
+          const shoot = () => now(frame).locator('.cell').screenshot();
+          shots.set(name, await shoot());
+          if (place !== 'chat' || theme !== 'dark') return;
+          await inGreys(tab, true);
+          greys.set(name, await shoot());
+          await inGreys(tab, false);
+        });
+      });
+      assert.deepEqual(wrong, []);
+      assert.deepEqual([...off.values()], []);
+      assert.deepEqual([Object.keys(signs).sort(), new Set(Object.values(signs)).size], [['right', 'unsure', 'wrong'], 3], 'each mark has a sign of its own');
+      if (shots.size) await saveSheet(place === 'chat' ? `d-answers-${theme}` : 'd-answers-phone', onSheet(shots), place === 'chat' ? 420 : 280);
+      if (greys.size) await saveSheet('d-answers-grey', onSheet(greys), 420);
+    });
+  }
+}
+
+// Quicksort with these questions in its quiz.
+const asking = (questions) => ({ blocks: results.quicksort.result.structuredContent.lesson.blocks.map((b) => (b.type === 'quiz' ? { ...b, questions } : b)) });
+
+test('in greys, where the three marks have much the same ground, their signs still tell them apart', { timeout: 60000 }, async () => {
+  for (const theme of ['dark', 'light']) {
+    await lessonIn({ theme, lesson: asking([PICK(), PICK(), PICK()]) }, async ({ tab, frame }) => {
+      const { answer } = PICK();
+      const discs = {};
+      const shoot = async (mark) => (discs[mark] = (await now(frame).locator('.band-h .disc').screenshot()).toString('base64'));
+      await press(frame);
+      await goTo(frame, 'check');
+      await inGreys(tab, true);
+      await option(frame, 0).click();
+      await press(frame); // Check
+      await shoot('✗');
+      await press(frame); // Try again
+      await option(frame, answer).click();
+      await press(frame);
+      await press(frame); // Next question
+      await option(frame, answer).click();
+      await press(frame);
+      await shoot('✓');
+      await press(frame);
+      await option(frame, answer).click();
+      await checkAs(frame, 'Not sure');
+      await shoot('?');
+      // How much of a disc differs from another by a quarter of the way from black to white, or more.
+      const differ = await tab.evaluate(async (discs) => {
+        const pixels = async (png) => {
+          const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+          const pen = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }).getContext('2d');
+          pen.drawImage(img, 0, 0, 24, 24);
+          return pen.getImageData(0, 0, 24, 24).data.filter((_, i) => i % 4 === 0);
+        };
+        const all = await Promise.all(Object.entries(discs).map(async ([mark, png]) => [mark, await pixels(png)]));
+        return all.flatMap(([a, x], i) => all.slice(i + 1).map(([b, y]) => [`${a} ${b}`, x.filter((v, k) => Math.abs(v - y[k]) >= 64).length / (Math.PI * 12 ** 2)]));
+      }, discs);
+      assert.equal(differ.length, 3);
+      for (const [pair, share] of differ) assert.ok(share >= 0.05, `${theme}, ${pair}: ${Math.round(share * 100)}% of the disc`); // a sign's own strokes are about a tenth
+    });
+  }
+});
+
+// ---- A missed question ----------------------------------------------------------------------------------------------------
+// The one in the design's drawing: a question of two lines, three options, a reason of two lines, and a hint to ask for.
+const DRAWN = () => ({
+  kind: 'predict',
+  q: 'You run Lomuto quicksort on a list that is already in order. Compared with a shuffled list of the same size, it takes…',
+  options: ['far more comparisons', 'about the same', 'fewer comparisons'],
+  answer: 0,
+  why: [null, 'The pivot is always the largest item, so each partition only peels off one item.', 'A list in order is the slowest case for a last-item pivot, not the fastest.'],
+  because: 'Each partition only peels off the pivot, so there are far more of them.',
+  hint: 'Which item is the pivot when the list is in order?',
+});
+
+test('a missed question like the drawing’s ends by 560px in Claude’s chat; its result shows on the answer, in the comment and in the rail, once in words', { timeout: 60000 }, async (t) => {
+  const shots = [];
+  for (const [theme, lesson, most] of [['dark', asking([DRAWN()]), 560], ['light', asking([DRAWN()]), 560], ['dark', undefined, 630]]) {
+    await lessonIn({ theme, lesson }, async ({ tab, frame, seen }) => {
+      await press(frame);
+      await goTo(frame, 'check');
+      await option(frame, lesson ? 1 : 0).click();
+      await press(frame); // Check, as Think so
+      await fitted(tab, frame, seen);
+      const foot = await primary(frame).evaluate((e) => e.getBoundingClientRect().bottom + scrollY);
+      t.diagnostic(`${lesson ? 'the drawing’s question' : 'the example’s, with an option and two lines more'}, ${theme}: the main button ends at ${foot}px`);
+      assert.ok(foot <= most, `${foot}px`);
+      // The mark, on the answer, in the comment and by the step's number: the same sign, in the same colour.
+      const marks = await frame.evaluate(() => ['.step[data-state="now"] .opt .disc', '.step[data-state="now"] .comment .disc', '#chips li:has([aria-current="step"]) .disc'].map((part) => [...document.querySelectorAll(part)].map((e) => [getComputedStyle(e).backgroundColor, e.querySelector('svg').innerHTML].join())));
+      assert.deepEqual(marks.map((all) => all.length), [1, 1, 1], 'one mark in each place');
+      assert.equal(new Set(marks.flat()).size, 1, 'the same one');
+      assert.equal(await label(frame), 'Try again');
+      assert.equal((await now(frame).innerText()).match(/Not quite/g).length, 1, 'said once');
+      assert.match(await frame.locator('#chips [aria-current="step"]').getAttribute('aria-label'), /, not quite$/);
+      assert.equal(await now(frame).locator('.cites').count(), 0, 'the sources wait for the answer');
+      if (SHOTS && lesson) shots.push([{ name: `a missed question, ${theme}`, png: await snap(tab, frame) }]);
+    });
+  }
+  if (SHOTS) await saveSheet('d-answers-miss', shots, 717);
+});
+
+test('a hint, the answer and a worked solution come under what was said before, which stays as it was; the sources come with the answer, on the line of the fold', { timeout: 60000 }, async () => {
+  await lessonIn({}, async ({ frame }) => {
+    const card = now(frame);
+    // What the comments say, and where each starts in the card.
+    const said = () => card.locator('.comment').evaluateAll((all) => all.map((c) => [c.innerText.trim(), Math.round(c.getBoundingClientRect().top - c.closest('.cell').getBoundingClientRect().top)]));
+    const helped = async (...asks) => {
+      let before = await said();
+      assert.equal(before.length, 1);
+      for (const [name, head] of asks) {
+        assert.equal(await card.locator('.cites').count(), 0, 'no sources before the answer');
+        await beside(frame, name).click();
+        const after = await said();
+        assert.deepEqual(after.slice(0, -1), before, `${name}: what was said stays`);
+        assert.ok(after.at(-1)[0].startsWith(head), after.at(-1)[0]);
+        before = after;
+      }
+      assert.equal(await card.locator('.cites').count(), 1);
+    };
+    await press(frame);
+    await goTo(frame, 'check');
+    await option(frame, 0).click();
+    await press(frame);
+    await helped(['Need a hint?', 'Hint'], ['Show answer', 'The answer']);
+    const line = await card.locator('.comment-more').evaluate((e) => [...e.children].map((part) => (part.querySelector('summary') ?? part)).map((part) => [part.innerText, part.getBoundingClientRect().top + part.getBoundingClientRect().height / 2]));
+    assert.deepEqual(line.map(([words]) => words), ['Why each wrong answer is wrong', 'Sources 2, 4']);
+    assert.ok(Math.abs(line[0][1] - line[1][1]) <= 1, 'side by side');
+    await goTo(frame, 'practice');
+    await card.locator('.answer').fill('1');
+    await press(frame);
+    await helped(['Need a hint?', 'Hint'], ['Show solution', 'Worked solution']);
+  });
+});
+
+// ---- How sure -------------------------------------------------------------------------------------------------------------
+test('a pick and Enter check as Think so; the three choices work by mouse, by touch and by the keys, and none of them checks by itself', { timeout: 120000 }, async () => {
+  const { answer } = PICK();
+  const HEADS = { guess: 'Correct, but you weren’t sure', think: 'Correct', sure: 'Correct' };
+  const segment = (frame, name) => now(frame).locator('.seg', { hasText: new RegExp(`^${name}$`) });
+  // Each way to answer a question, and to say how sure: which value it is checked with.
+  const pick = async ({ frame }) => frame.locator('body').press(LETTERS[answer]);
+  const keys = async ({ frame }, ...all) => {
+    for (const key of all) await frame.locator(':focus').press(key);
+  };
+  const WAYS = {
+    keys: [
+      ['think', async (host) => (await pick(host), await keys(host, 'Enter'))],
+      ['guess', async (host) => (await pick(host), await keys(host, 'Tab', 'ArrowLeft', 'Enter'))],
+      ['think', async (host) => (await pick(host), await keys(host, 'Tab', 'Enter'))],
+      ['sure', async (host) => (await pick(host), await keys(host, 'Tab', 'ArrowRight', 'Enter'))],
+    ],
+    mouse: [['guess', 'Not sure'], ['think', 'Think so'], ['sure', 'Sure']].map(([value, name]) => [value, async ({ frame }) => (await option(frame, answer).click(), await segment(frame, name).click(), await press(frame))]),
+    touch: [['guess', 'Not sure'], ['think', 'Think so'], ['sure', 'Sure']].map(([value, name]) => [value, async ({ frame }) => (await option(frame, answer).tap(), await segment(frame, name).tap(), await primary(frame).tap())]),
+  };
+  for (const [way, runs] of Object.entries(WAYS)) {
+    await lessonIn({ width: way === 'touch' ? 390 : 717, lesson: asking(runs.map(PICK)) }, async (host) => {
+      const { frame, seen } = host;
+      const card = now(frame);
+      await press(frame);
+      await goTo(frame, 'check');
+      for (const [k, [value, act]] of runs.entries()) {
+        assert.equal(await card.locator('.sure').count(), 0, 'not asked before there is an answer');
+        await act(host);
+        const told = await until(() => seen.context.find((text) => text.includes(`"question":${k + 1}`)), Boolean, `question ${k + 1} to be told`);
+        assert.match(told, new RegExp(`"sure":"${value}"`), `${way}, ${value}`);
+        assert.equal(await card.locator('.band-h').innerText(), HEADS[value]);
+        if (value === 'guess') await beside(frame, 'Skip').click();
+        await press(frame); // Next question
+      }
+    });
+  }
+  // A choice is a choice: Check alone checks. Think so is the one picked, and the group is named by its question.
+  await lessonIn({}, async ({ frame }) => {
+    await press(frame);
+    await goTo(frame, 'check');
+    await option(frame, 0).click();
+    const group = now(frame).getByRole('radiogroup', { name: 'How sure?' });
+    const picked = () => group.getByRole('radio').evaluateAll((all) => all.map((r) => [r.parentElement.textContent, r.checked]));
+    assert.deepEqual(await picked(), [['Not sure', false], ['Think so', true], ['Sure', false]]);
+    await segment(frame, 'Sure').click();
+    assert.deepEqual([await picked(), await now(frame).locator('.comment').count(), await label(frame)], [[['Not sure', false], ['Think so', false], ['Sure', true]], 0, 'Check']);
+  });
+});
+
+// ---- Ask's list -------------------------------------------------------------------------------------------------------------
+test('Ask’s list opens under what was said and over the buttons, and moves nothing above it; Ask says Close, as wide as it was', { timeout: 60000 }, async () => {
+  const shots = [];
+  for (const [theme, width] of [['dark', 717], ['light', 390], ['light', 1280]]) {
+    const [touch, full] = [width < 600, width === 1280];
+    await lessonIn({ theme, width, full, lesson: asking([DRAWN()]) }, async ({ tab, frame, seen }) => {
+      await press(frame);
+      await goTo(frame, 'check');
+      await option(frame, 1).click();
+      await press(frame);
+      const card = now(frame);
+      const button = card.locator('.ask');
+      const places = () => frame.evaluate(() => ['.ask', 'h2', '.q', '.answers', '.comment'].map((part) => document.querySelector(`.step[data-state="now"] ${part}`).getBoundingClientRect()).map((r) => [r.left, r.top + scrollY, r.width, r.height].map((v) => Math.round(v * 10) / 10)));
+      const face = async () => [(await button.innerText()).trim(), await button.getAttribute('aria-label'), await button.getAttribute('aria-expanded')];
+      const [closed, stood] = [await face(), await places()];
+      assert.deepEqual(closed, ['Ask', 'Ask about this step', 'false']);
+      await (touch ? button.tap() : button.click());
+      await (full ? steady(frame) : fitted(tab, frame, seen));
+      assert.deepEqual(await face(), ['Close', 'Close the questions', 'true']);
+      assert.deepEqual(await places(), stood, 'Ask, the heading, the question and the comment are where they were');
+      const list = await card.evaluate((step) => {
+        const box = (e) => e.getBoundingClientRect();
+        const [list, cell] = [step.querySelector('.ask-list'), step.querySelector('.cell')];
+        const edge = parseFloat(getComputedStyle(cell).borderLeftWidth) + parseFloat(getComputedStyle(cell).paddingLeft);
+        const rows = [...list.querySelectorAll('.btn-row')];
+        const round = (v) => Math.round(v);
+        return {
+          over: round(box(list.querySelector('.eyebrow')).top - box(step.querySelector('.comment')).bottom),
+          under: round(box(step.querySelector('.acts')).top - box(list.lastElementChild).bottom),
+          said: [...list.children].map((part) => part.innerText.trim()),
+          rows: [...new Set(rows.map((row) => [box(row).height >= 44, round(box(cell).left + edge - box(row).left), round(box(row).right - box(cell).right + edge), round(box(row.firstElementChild).left - box(cell).left - edge), getComputedStyle(row).borderBottomWidth, getComputedStyle(row).fontSize, round(box(row.lastElementChild).width), round(box(row).right - box(row.lastElementChild).right)].join(' ')))],
+          other: step.querySelectorAll('.ask-list :is(.key, .disc, input, textarea)').length,
+          enter: [...step.querySelectorAll('.kbd')].filter((e) => e.checkVisibility()).length,
+          first: document.activeElement === rows[0],
+        };
+      });
+      assert.deepEqual(list, {
+        over: 16,
+        under: 16,
+        said: ['Ask', 'Why is my answer wrong?', 'Can you show me a similar example?', 'Which idea do I need here?', 'The answer comes in the chat. Ask anything else there.'],
+        rows: ['true 12 12 0 1px 17px 16 12'], // 44px or more, 12px into the margins, words on the text's edge, a hairline, body text, an arrow of 16px at the end
+        other: 0, // it does not look like an answer, and is no box to type in
+        enter: 0,
+        first: true,
+      });
+      if (SHOTS && !full) shots.push([{ name: `Ask’s list, ${theme}, ${width}px`, png: await snap(tab, frame) }]);
+      await frame.locator(':focus').press('Escape');
+      assert.deepEqual([await face(), await places(), await card.locator('.ask-list').isVisible()], [closed, stood, false], 'closed, as it was');
+      assert.ok(await button.evaluate((e) => e === document.activeElement), 'the keyboard is back on Ask');
+    });
+  }
+  if (SHOTS) await saveSheet('d-answers-ask', shots, 717);
+});
+
+// ---- In sight -------------------------------------------------------------------------------------------------------------
+test('what a press brings up is in sight with the main button, wherever on the screen the press was: How sure, each comment, Ask’s list, what became of a question', { timeout: 120000 }, async () => {
+  const out = [];
+  for (const [width, full] of [[717, false], [390, false], [620, true]]) {
+    await lessonIn({ width, height: 560, full, lesson: asking([DRAWN()]) }, async ({ tab, frame, seen }) => {
+      const card = now(frame);
+      const [foot, touch] = [tab.viewportSize().height, width < 600];
+      // In a chat there are messages over the lesson and under it.
+      if (!full) await tab.evaluate((px) => (document.body.style.paddingBlock = `${px}px`), foot);
+      const settled = () => (full ? steady(frame) : fitted(tab, frame, seen));
+      const see = async (after, ...parts) => {
+        await settled();
+        for (const part of parts) {
+          const box = await card.locator(part).last().boundingBox();
+          if (!box || box.y < -0.5 || box.y + box.height > foot + 0.5) out.push(`${width}px, after ${after}: ${part} ${box ? `is at ${Math.round(box.y)} to ${Math.round(box.y + box.height)}` : 'is not there'}, on a screen of ${foot}`);
+        }
+      };
+      // Presses a control where it stands at the foot of the screen, or at its top, or as near it as the page scrolls.
+      const pressed = async (what, control, parts, { top = false } = {}) => {
+        const from = await control.boundingBox();
+        await (full ? frame : tab).evaluate((by) => scrollBy({ top: by, behavior: 'instant' }), top ? from.y : from.y + from.height - foot);
+        const box = await control.boundingBox();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        await (touch ? tab.touchscreen.tap(x, y) : tab.mouse.click(x, y));
+        await see(what, ...parts);
+      };
+      const main = '[data-primary]';
+      await press(frame);
+      await goTo(frame, 'check');
+      await pressed('a pick', option(frame, 1), ['.sure', main]);
+      await pressed('Check', primary(frame), ['.comment.wrong', main]);
+      await pressed('Need a hint?', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
+      await pressed('Ask', card.locator('.ask'), ['.ask-list', '.acts']);
+      await pressed('a question', card.locator('.ask-list button').last(), ['.tutor', main], { top: true });
+      await pressed('Ask again', card.locator('.ask'), ['.ask-list', '.acts']);
+      await frame.locator(':focus').press('Escape');
+      await see('Esc', '.ask');
+      await pressed('Show answer', beside(frame, 'Show answer'), ['.comment.right', main]);
+    });
+  }
+  assert.deepEqual(out, []);
+});
+
+// ---- The review card ----------------------------------------------------------------------------------------------------------
+test('a review card says in one line what the student said, in quotes, then asks as any question does', { timeout: 60000 }, async () => {
+  for (const [theme, width] of [['dark', 717], ['light', 390]]) {
+    await lessonIn({ theme, width }, async ({ tab, frame, seen }) => {
+      const card = now(frame);
+      await press(frame);
+      await goTo(frame, 'check');
+      await option(frame, 0).click();
+      await press(frame);
+      await goTo(frame, 'practice');
+      await card.locator('.answer').fill('14');
+      await press(frame);
+      await goTo(frame, 'recap');
+      await press(frame); // Review the 2 I missed
+      const look = async (rows) => {
+        await fitted(tab, frame, seen);
+        const { off, ...is } = await frame.evaluate(drawn, { phone: width < 600, least: width < 600 ? 44 : 36 });
+        assert.deepEqual([is.rows, is.comments, off], [rows, [], []]);
+        const was = card.locator('.was');
+        const small = await was.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.childElementCount, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))]);
+        assert.deepEqual(small, ['14px', true, 0, 1], 'a caption of one line, with no code in it');
+        return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
+      };
+      const [quiz, practice] = ['quiz', 'practice'].map((type) => blockOf('quicksort', type).title);
+      assert.deepEqual(await look(LETTERS), [`Review 1 of 2 · Predict 3 ${quiz}`, 'You said “8”. Try it on a new case.']);
+      await goTo(frame, 'practice-0-review');
+      assert.deepEqual(await look(['field']), [`Review 2 of 2 5 ${practice}`, 'You said “14”. Try it on a new case.']);
+    });
+  }
+});
