@@ -1482,6 +1482,7 @@ test('Esc turned down says so by the button where it is in sight; further down t
     const place = () => h.frame.evaluate(() => ({ scrolled: scrollY, keyboard: document.activeElement.closest('.step')?.id ?? 'none' }));
     await h.frame.locator('#map-list .map-row').nth(1).click();
     await h.frame.evaluate(() => scrollTo(0, 0));
+    await settled(h); // seen after Esc, the scroll could change the step before the host answers, and no line would show
     await h.tab.keyboard.press('Escape');
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
     await saidUnder(h, '#full-btn', 'at the top of the page');
