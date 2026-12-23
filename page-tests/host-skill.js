@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, recordClip, PIXEL } from './harness.js';
 
 useHost();
 
@@ -231,38 +231,6 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
   }
 });
 
-// A one-second clip recorded in the browser, as "Film my try" makes one (MediaRecorder's webm has no length in its
-// header), returned as bytes.
-const recordClip = (tab) =>
-  tab.evaluate(async () => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
-    const g = canvas.getContext('2d');
-    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
-    const chunks = [];
-    recorder.ondataavailable = (e) => chunks.push(e.data);
-    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-    recorder.start();
-    const t0 = performance.now();
-    await new Promise((resolve) => {
-      const frame = () => {
-        const k = (performance.now() - t0) / 1000;
-        g.fillStyle = '#fff';
-        g.fillRect(0, 0, 160, 120);
-        g.fillStyle = '#d9733c';
-        g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
-        if (k < 1) requestAnimationFrame(frame);
-        else resolve();
-      };
-      frame();
-    });
-    recorder.stop();
-    await stopped;
-    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
-    let text = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(text);
-  });
-
 test('footage starts with what to look for and the pro moments; your try comes first, the pro clip is folded away, and no player shows before its clip', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS);
   try {
@@ -299,7 +267,7 @@ test('footage starts with what to look for and the pro moments; your try comes f
     assert.match(await pro.textContent(), /Load your clip and the pro clip first\./);
     assert.equal(await pro.getByRole('button', { name: 'Play both' }).count(), 0, 'Play both waits for a comparison');
     // Load my clip: a player with your clip, its length and the part to use, and the way on; the pro clip is still to come.
-    const clip = Buffer.from(await recordClip(tab), 'base64');
+    const clip = await recordClip(tab);
     const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), card.getByRole('button', { name: 'Load my clip' }).click()]);
     await chooser.setFiles({ name: 'my-try.webm', mimeType: 'video/webm', buffer: clip });
     await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^my-try\.webm: \d+\.\d s\.$/.test(t), 'your clip, with its length');

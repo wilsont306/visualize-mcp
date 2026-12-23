@@ -7,6 +7,7 @@
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { AppBridge } from '@modelcontextprotocol/ext-apps/app-bridge';
+import { PYTHON } from '../src/page/python.js';
 
 function playwright() {
   const require = createRequire(import.meta.url);
@@ -203,16 +205,17 @@ export async function snap(tab, frame) {
   await tab.mouse.move(0, 0);
   return tab.screenshot({ fullPage: true, clip: await tab.locator('#f').boundingBox() });
 }
-// A sheet of them in one picture, saved where SHOTS says: columns this wide, each a list of { name, png }, under their
-// names.
+// A sheet of them in one picture, saved where SHOTS says: columns this wide (one width, or one for each), each a list of
+// { name, png }, under their names.
 export async function saveSheet(name, columns, width) {
-  const page = await browser.newPage({ viewport: { width: columns.length * (width + 24) + 24, height: 600 } });
+  const widths = columns.map((_, i) => [width].flat()[i] ?? width);
+  const page = await browser.newPage({ viewport: { width: widths.reduce((all, w) => all + w + 24, 24), height: 600 } });
   try {
     const cell = (shot) => `<figure><figcaption>${shot.name}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`;
     await page.setContent(`<!doctype html><style>
-body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: 1; min-width: 0; }
+body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: none; }
 figure { margin: 0 0 24px; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
-</style>${columns.map((shots) => `<div>${shots.map(cell).join('')}</div>`).join('')}`);
+</style>${columns.map((shots, i) => `<div style="width: ${widths[i]}px">${shots.map(cell).join('')}</div>`).join('')}`);
     await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
   } finally {
     await page.close();
@@ -381,6 +384,61 @@ export async function show({ tab, frame, bridge }, { example = 'quicksort', phot
   await opened(frame);
   if (photo) await until(() => frame.evaluate(() => { const img = document.querySelector('#cell-goal .photo img'); return img.complete && img.naturalWidth > 0; }), Boolean, 'the photo to load');
   return lesson;
+}
+
+// A one-second clip recorded in the browser, as "Film my try" makes one (MediaRecorder's webm has no length in its
+// header), as bytes.
+export const recordClip = async (tab) =>
+  Buffer.from(
+    await tab.evaluate(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = () => {
+          const k = (performance.now() - t0) / 1000;
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, 160, 120);
+          g.fillStyle = '#d9733c';
+          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
+          if (k < 1) requestAnimationFrame(frame);
+          else resolve();
+        };
+        frame();
+      });
+      recorder.stop();
+      await stopped;
+      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    }),
+    'base64',
+  );
+// Python for the page from the local copy of its package, which npm fetches the first time, in place of the CDN.
+export async function servePython(tab) {
+  const version = PYTHON.base.match(/pyodide@([^/]+)\//)[1];
+  const dir = fileURLToPath(new URL(`../node_modules/.cache/pyodide-${version}`, import.meta.url));
+  if (!existsSync(join(dir, 'package', 'pyodide.mjs'))) {
+    mkdirSync(dir, { recursive: true });
+    execFileSync('npm', ['pack', `pyodide@${version}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
+    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
+  }
+  const types = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
+  await tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop();
+    const headers = { 'access-control-allow-origin': '*' };
+    try {
+      await route.fulfill({ body: await readFile(join(dir, 'package', file)), contentType: types[file.split('.').pop()] ?? 'application/octet-stream', headers });
+    } catch {
+      await route.fulfill({ status: 404, headers });
+    }
+  });
 }
 
 // The page as shown: the bottom of its last visible part, plus the column's padding below it.
