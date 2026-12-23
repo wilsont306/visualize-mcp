@@ -321,7 +321,7 @@ function measure({ width, touch, stands }) {
   // Nothing goes past the text on the right but what reaches into the margin, and what is in a box that scrolls.
   for (const e of all('.body *, .band *, .acts *')) {
     const past = e.getBoundingClientRect().right - right;
-    if (past > (e.closest('.table-scroll, .stages, .step-list, .went-wrong, .refs, .steps-rig, .tag') ? 12.5 : 1) && !e.closest('.code-wrap, .table-scroll > *, svg')) say(e, `goes ${px(past)}px past the edge of the text`);
+    if (past > (e.closest('.table-scroll, .stages, .step-list, .went-wrong, .refs, .steps-rig') ? 12.5 : 1) && !e.closest('.code-wrap, .table-scroll > *, svg')) say(e, `goes ${px(past)}px past the edge of the text`);
   }
 
   // Every word is in one of the system's sizes, and code in its own: 15px, which is 14 in small text and as large as the
@@ -460,6 +460,47 @@ test('the run fits a panel of 620 by 900px: Next move is in one place and the on
       assert.ok((await seen()).filled.every((words) => words !== 'Next move'));
     });
   }
+});
+
+test('the word over a bar is whole, inside the run and hides no number: it stands on its bar, or over the one beside it on a line down to its own', { timeout: 120000 }, async () => {
+  const input = [38, 81, 22, 48, 13, 69, 93, 14, 57, 25, 76, 31]; // as many numbers as a lesson may give
+  let raised = 0;
+  for (const place of ['phone', 'panel']) {
+    for (const algorithm of ['selection', 'insertion', 'quick']) {
+      const moves = trace(algorithm, input).steps;
+      await lessonIn('quicksort', { place, change: { run: { algorithm, input } } }, async ({ frame, card, settled }) => {
+        await goTo(frame, 'run');
+        await settled();
+        const seen = await card.evaluate((step, last) => {
+          const box = (e) => e.getBoundingClientRect();
+          const meet = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+          const wrong = [];
+          let [words, over] = [0, 0];
+          for (let k = 1; k < last; k++) {
+            step.querySelector('.acts [data-primary]').click();
+            const tag = step.querySelector('.tag');
+            if (!tag) continue;
+            words++;
+            const [word, run, slot] = [box(tag), box(step.querySelector('.bars')), tag.closest('.slot')];
+            const say = (what) => wrong.push(`move ${k}: "${tag.textContent}" ${what}`);
+            if ([word.left + 2, (word.left + word.right) / 2, word.right - 2].some((x) => document.elementFromPoint(x, (word.top + word.bottom) / 2) !== tag)) say('is cut');
+            if (word.left < run.left - 0.5 || word.right > run.right + 0.5) say('goes past the run');
+            for (const v of step.querySelectorAll('.bar .v')) if (meet(word, box(v))) say(`hides ${v.textContent}`);
+            // The line fills what is between the word and its bar, but the space over the bar.
+            const own = box(slot.querySelector('.bar'));
+            const line = parseFloat(getComputedStyle(slot, '::after').height);
+            if (Math.abs(own.top - word.bottom - line - 4) > 0.5) say(`is ${own.top - word.bottom}px over its bar, on a line of ${line}px`);
+            if (line > 0) over++;
+          }
+          return { words, over, wrong };
+        }, moves.length);
+        assert.deepEqual(seen.wrong, [], `${algorithm}, ${place}`);
+        assert.equal(seen.words, moves.slice(0, -1).filter((s) => s.tag).length);
+        raised += seen.over;
+      });
+    }
+  }
+  assert.ok(raised > 0, 'some word was too wide for its bar');
 });
 
 test('on a phone a line of 33 characters shows whole, in code to read, to change and in another language; a longer one scrolls and says so', { timeout: 60000 }, async () => {

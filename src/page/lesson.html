@@ -819,12 +819,15 @@ tbody th { font-weight: var(--ds-strong); }
  * and the card's foot, as any question does. The pivot wears a tag over its bar, and i sits under the bars. */
 .algo { display: grid; gap: var(--ds-s4) var(--ds-s5); grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1050px) { .algo { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
-.bars { margin-top: var(--ds-s5); display: flex; align-items: flex-end; gap: var(--ds-s1); height: var(--ds-bars); border-bottom: var(--ds-line) solid var(--ds-text-2); scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s5)); }
+.bars { isolation: isolate; margin-top: var(--ds-s5); display: flex; align-items: flex-end; gap: var(--ds-s1); height: var(--ds-bars); border-bottom: var(--ds-line) solid var(--ds-text-2); scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s5)); }
 @media not all and (min-width: 600px) { .bars { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s5)); } }
 .bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
-.bars .bar { position: relative; border: var(--ds-line) solid var(--ds-text-2); border-bottom: 0; border-radius: var(--ds-r-sm) var(--ds-r-sm) 0 0; display: flex; justify-content: center; align-items: flex-start; transition: background-color var(--ds-dur-1) var(--ds-ease); }
+.bars .bar { height: var(--h); border: var(--ds-line) solid var(--ds-text-2); border-bottom: 0; border-radius: var(--ds-r-sm) var(--ds-r-sm) 0 0; display: flex; justify-content: center; align-items: flex-start; transition: background-color var(--ds-dur-1) var(--ds-ease); }
 .bars .bar .v { font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
-.bars .bar .tag { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: var(--ds-s1); padding: 0 var(--ds-s1); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-sm); background: var(--ds-surface); font: var(--ds-strong) var(--ds-cap) var(--font-ui); white-space: nowrap; }
+/* The tag stands on its bar (--h), over the edges of those beside it, or on the bar whose number it would hide (--over;
+ * algoview.js), with a line down to its own. */
+.bars .tag { position: absolute; z-index: 1; bottom: calc(var(--over) + var(--ds-s1)); padding: 0 var(--ds-s1); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-sm); background: var(--ds-surface); font: var(--ds-strong) var(--ds-cap) var(--font-ui); white-space: nowrap; }
+.bars .slot:has(.tag)::after { content: ""; position: absolute; bottom: calc(var(--h) + var(--ds-s1)); left: 50%; height: calc(var(--over) - var(--h)); border-left: var(--ds-line) solid var(--ds-text); }
 .bars .i { position: absolute; top: calc(100% + var(--ds-s1)); left: 0; right: 0; text-align: center; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 /* A pointer: a small arrow up at the slot, with the variable's name under it. */
 .bars .ptrs { position: absolute; top: calc(100% + var(--ds-s1) + var(--ds-cap-row)); left: 0; right: 0; display: flex; justify-content: center; gap: var(--ds-s1); }

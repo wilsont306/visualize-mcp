@@ -17,6 +17,10 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+const boxOf = (node) => node.getBoundingClientRect();
+// Whether one box hides part of another. Boxes whose edges only meet do not.
+const covers = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+
 // What the colours on the bars mean, named for each algorithm: [the bar's role, its words].
 const KEY = {
   bubble: [['compare', 'compared'], ['move', 'swapped'], ['done', 'in place']],
@@ -180,12 +184,14 @@ export function algorithmBlock(b, ctx) {
         const moving = s && ((s.op === 'swap' && (i === s.i || i === s.j)) || (s.op === 'write' && i === s.i));
         const role = moving ? 'move' : s?.op === 'compare' && (i === s.i || i === s.j) && !tagged ? 'compare' : tagged || (s?.op === 'pivot' && i === s.i) ? 'pivot' : '';
         const out = range && !end && !done.has(i) && (i < range.i || i > range.j);
-        const bar = el('div', { className: ['bar', role, done.has(i) && 'done', out && 'out'].filter(Boolean).join(' ') }, el('span', { className: 'v' }, String(v)), tagged ? el('span', { className: 'tag' }, s.tag.text) : null);
-        bar.style.height = `${12 + (88 * v) / max}%`;
+        const bar = el('div', { className: ['bar', role, done.has(i) && 'done', out && 'out'].filter(Boolean).join(' ') }, el('span', { className: 'v' }, String(v)));
         const here = Object.entries(s?.ptr ?? {}).filter(([, at]) => at === i);
-        return el('div', { className: 'slot' }, bar, el('span', { className: 'i' }, String(i)), here.length ? el('span', { className: 'ptrs' }, ...here.map(([name]) => el('b', { className: 'ptr' }, name))) : null);
+        const slot = el('div', { className: 'slot' }, bar, tagged ? el('span', { className: 'tag' }, s.tag.text) : null, el('span', { className: 'i' }, String(i)), here.length ? el('span', { className: 'ptrs' }, ...here.map(([name]) => el('b', { className: 'ptr' }, name))) : null);
+        slot.style.setProperty('--h', `${12 + (88 * v) / max}%`);
+        return slot;
       }),
     );
+    seatTag();
     const tag = s?.tag ? ` The ${s.tag.text}, ${a[s.tag.at]}, is at position ${s.tag.at}.` : '';
     const ptr = s?.ptr ? ` ${Object.entries(s.ptr).map(([name, at]) => `${name} = ${at}`).join(', ')}.` : '';
     bars.setAttribute('aria-label', `Numbers: ${a.join(', ')}.${tag}${ptr}`);
@@ -200,6 +206,22 @@ export function algorithmBlock(b, ctx) {
     runs.hidden = took.size < 2 && !reordered();
     runs.replaceChildren('Comparisons: ', ...counted().flatMap(([o, n], i) => [i ? ' · ' : '', `${o} `, el('b', {}, String(n))]));
   }
+
+  // The tag stands on its own bar. A word wider than the bar keeps within the run, and while it covers the number of
+  // another bar it goes above that bar too, with a line down to its own (CSS).
+  function seatTag() {
+    const tag = bars.querySelector('.tag');
+    if (!tag) return;
+    const own = tag.parentElement;
+    const [run, at, wide] = [boxOf(bars), boxOf(own), tag.offsetWidth];
+    tag.style.left = `${Math.min(Math.max((at.width - wide) / 2, run.left - at.left), run.right - at.left - wide)}px`;
+    let under = own;
+    do {
+      own.style.setProperty('--over', under.style.getPropertyValue('--h'));
+      under = [...bars.children].find((slot) => slot !== own && covers(boxOf(tag), boxOf(slot.querySelector('.v'))));
+    } while (under);
+  }
+  new ResizeObserver(seatTag).observe(bars);
 
   // The caption's box is as tall as the longest thing it says in this run (each is in it, unseen), so what is under it
   // stays where it is from move to move. The last move's tally is left out: the practice comes up with it.
