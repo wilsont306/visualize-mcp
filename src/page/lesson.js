@@ -360,10 +360,9 @@ export function start({ font }) {
   const toggleFull = (e) => askMode(display === 'fullscreen' ? 'inline' : 'fullscreen', e?.currentTarget);
   // The line that says a request to change the view was turned down: just under the button that asked (from), and in view
   // as the button is. It goes at the end of the settings' row or of the box that says what happened to a message, in the
-  // head where that sticks, else under the head or the "needs more room" line. Esc asks from anywhere down the
-  // page: with the button out of sight, the line goes in the open card's foot where that sticks, else at the end of the
-  // view (CSS: .far), and the page stays where it is. It stays while the student is on the step. null puts it away, back
-  // under the head, since a card it was in may go.
+  // head where that sticks, else under the head or the "needs more room" line. Esc asks from anywhere down the page: with
+  // the button out of sight, the line goes in the foot, which sticks, and the page stays where it is. It stays while the
+  // student is on the step. null puts it away, back under the head, since a card it was in may go.
   function modeNote(from) {
     const note = $('mode-note');
     if (!from) {
@@ -374,10 +373,7 @@ export function start({ font }) {
     const button = from.getBoundingClientRect();
     const away = button.bottom <= 0 || button.top >= innerHeight;
     const box = from.closest('fieldset, .tutor') ?? (headSticks() ? from.closest('.top-row') : null) ?? (away && footSticks() ? footNow() : null);
-    const far = !box && away;
-    note.classList.toggle('far', far);
     if (box) box.append(note);
-    else if (far) $('nb').append(note);
     else from.closest('.top-row, .room').after(note);
     note.hidden = false;
     noteOn(note, 'The chat didn’t move the lesson.');
@@ -2745,7 +2741,7 @@ export function start({ font }) {
     }
     steps[k].again = steps[k].seen;
     [at, since] = [k, theirs ? t : Infinity];
-    if ($('mode-note').matches('.far')) modeNote(null); // the line at the foot of the view was for the step left
+    modeNote(null); // a line about the view was for the step left
   }
   // The card the keyboard went to last, by a key or a press. It is the one to go back to, one step at a time (setView),
   // until the student goes on from it: it is off the screen, or they scroll on to read another (follow).
