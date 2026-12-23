@@ -973,6 +973,36 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
   }
 });
 
+test('keys-7: Previous on a how-to card leaves the keyboard on a button in the window: on Previous, or on Next where Previous goes, on the first part', { timeout: 90000 }, async () => {
+  const { blocks } = lessonOf('balisong-y2k');
+  const how = blocks.find((b) => b.type === 'steps');
+  const part = (k) => `${k} of ${how.items.length}`;
+  // A side panel and short windows, where the card ends below the window, going back from part 2 or 4. (Under 600px the
+  // 3D model sticks to the top instead, and the step played stays in view under it: host-walk-skill.js.)
+  for (const [width, height, from] of [[620, 680, 2], [600, 640, 2], [640, 600, 2], [660, 640, 4]]) {
+    const at = `at ${width}x${height}`;
+    const host = await lessonIn('balisong-y2k', filled(width, height), { width, height });
+    const { frame } = host;
+    try {
+      await press(frame);
+      await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Continue
+      await now(frame).locator('[data-primary]').focus();
+      await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on Continue, ${at}`);
+      for (let k = 2; k <= from; k++) await key(host, 'Enter', { part: part(k) }, `Enter: Next, ${at}`);
+      await tabTo(host, /: button "Previous"/);
+      const button = from === 2 ? 'Next' : 'Previous';
+      await key(host, 'Enter', { part: part(from - 1), focus: new RegExp(`: button "${button}`) }, `Enter on Previous, ${at}`);
+      const held = await frame.evaluate(() => {
+        const { top, bottom } = document.activeElement.getBoundingClientRect();
+        return { top, bottom, window: innerHeight };
+      });
+      assert.ok(held.top >= 0 && held.bottom <= held.window, `${at}, ${button} has the keyboard and is in the window: ${JSON.stringify(held)}`);
+    } finally {
+      await host.tab.close();
+    }
+  }
+});
+
 test('keys-8: in the whole lesson, where Continue does not show, the last answer on a card leaves the keyboard on that card', { timeout: 90000 }, async () => {
   const whole = async (name, options = {}) => {
     const host = await lessonIn(name, filled(1200, 800), { width: 1200, height: 800, ...options });

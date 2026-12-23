@@ -624,11 +624,12 @@ export function start({ font }) {
     const count = el('span', { className: 'count' });
     prev.addEventListener('click', () => {
       show(shown - 1);
-      // show puts Previous back in its row, which loses the keyboard's place: it goes back to Previous, so Enter goes
-      // back again, or on to Next on the first step, where Previous goes. On a phone the page stays where show put it,
-      // with the step's words under the model.
-      if (prev.isConnected) prev.focus({ preventScroll: true });
-      else c.step.cell.querySelector('[data-primary]')?.focus({ preventScroll: stuck() });
+      // The keyboard stays on Previous, so Enter goes back again, or goes on to Next on the first step, where Previous
+      // goes. The step's words may have moved their row: it comes into view, unless the model sticks (a phone), where
+      // the page stays where show put it, with the step's words under the model.
+      const held = prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]');
+      held.focus({ preventScroll: true });
+      if (!stuck()) inView(() => showPart(held.closest('.acts')));
     });
     function show(i, { quiet = false } = {}) {
       shown = i;
