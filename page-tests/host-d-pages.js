@@ -300,6 +300,23 @@ test('where the chat caps the view the steps fold to their count, and where that
   }
 });
 
+test('a photo that a low view leaves out of sight under the buttons has loaded before it is scrolled to', { timeout: 60000 }, async () => {
+  const cap = 300;
+  await inPlace(
+    'chat',
+    'dark',
+    async (host) => {
+      const { tab, frame, seen } = host;
+      await show(host, { photo: 'landscape' }); // waits for the photo
+      await fitted(tab, frame, seen, cap);
+      const { card, foot, photo } = await measure(frame);
+      assert.ok(photo.top > foot.bottom && card.top + photo.top >= cap, `all of the photo is under the view: ${JSON.stringify({ card, foot, photo })}`);
+      assert.equal(await frame.evaluate(() => scrollY), 0, 'which nobody scrolled');
+    },
+    { context: { containerDimensions: { maxHeight: cap } } },
+  );
+});
+
 // ---- The recap ----------------------------------------------------------------------------------------------------------
 
 // Through a skill's lesson: eight tries of ten that worked, then a right answer, a wrong one and one skipped; to the recap.

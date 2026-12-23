@@ -3312,8 +3312,10 @@ export function start({ font }) {
     const put = (folded, low) => {
       step.fold?.(folded);
       if (!photo || low === (photo.parentElement === cell)) return;
-      if (low) cell.querySelector(':scope > .acts').after(photo);
-      else c.body.prepend(photo);
+      if (low) {
+        cell.querySelector(':scope > .acts').after(photo);
+        photo.querySelector('img').loading = 'eager'; // it may be out of view there, where a lazy one waits to be scrolled to
+      } else c.body.prepend(photo);
     };
     for (const [folded, low] of [[false, false], [true, false], [false, true], [true, true]]) {
       if (low && !photo) continue;
