@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
+import { checkLesson, cleanLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
@@ -317,7 +317,7 @@ test('two parts with one name: the second is told so, and the rest is checked as
   assert.deepEqual(rig([part('a', 'b'), part('b', 'a'), part('a')], {}), [taken('a'), ...loop(0, 1)]);
 });
 
-test('a list far too long is read to twice its limit, so one lesson cannot keep the server busy', () => {
+test('a list far too long is read to twice its limit, and no further', () => {
   const cards = upto(1000, () => ({ front: '', back: 'b' }));
   const found = check(lessonOf(base('flashcards', { cards })));
   assert.equal(found[0], 'blocks[0].cards: must have 1 to 30 entries, not 1000');
@@ -331,6 +331,67 @@ test('the page still leaves out a block with a list it takes to be too long, and
   assert.deepEqual(lesson, QUICK.lesson);
   assert.deepEqual(leftOut, [{ where: 'blocks[1]', part: 'block', title: 'Too many', at: 1 }]);
   assert.equal(problems[0], 'blocks[1].cards: must have 1 to 30 entries, not 31');
+});
+
+// ---- A text that is far too long ----------------------------------------------------------------------------------
+// The hosted server takes calls of up to 4 MB and does one thing at a time: while it checks a lesson, other students wait.
+
+// Text of the given length, other words for each n: an exercise, or a question that copies none.
+const exercise = (n, length) => upto(length / 4, (i) => (((200 * n + i) * 7919) % 46656).toString(36).padStart(3, '0')).join(' ').padEnd(length, '.');
+const EXERCISES = upto(30, (n) => ({ text: exercise(n, 500), source: 1 }));
+const ordering = (q) => ({ kind: 'order', q, items: ['a', 'b', 'c'] });
+const quiz = (...questions) => base('quiz', { questions });
+
+test('a text far too long is gone through once, so a lesson made of one is refused in no time', () => {
+  const [spaces, lines] = [100_000, 1_000_000];
+  const question = upto(1000, (n) => exercise(n, 1000)).join(' ');
+  // Six languages with 120 pairs of lines each: twice as many of both as they may be, which is as far as they are read.
+  const also = upto(6, (i) => ({ language: `Language ${i}`, code: 'a', match: upto(120, () => ({ python: lines, line: 1 })) }));
+  const lessons = {
+    'a run of spaces': [{ ...lessonOf(base('note', { text: 'A note.' })), topic: `A${' '.repeat(spaces)}topic` }, [`topic: must be at most 120 characters, not ${spaces + 6}`]],
+    'a question, with 30 exercises to hold it against': [lessonOf(quiz(ordering(question))), [`blocks[0].questions[0].q: must be at most 400 characters, not ${question.length}`]],
+    'code, with 720 pairs of its lines and another’s': [
+      lessonOf(base('code', { language: 'python', task: 'run', prompt: 'Run it.', code: `a${'\n'.repeat(lines - 1)}b`, also })),
+      [`blocks[0].code: must be at most 3000 characters, not ${lines + 1}`, `blocks[0].code: must be at most 60 lines, not ${lines}`, 'blocks[0].also: must have 1 to 3 entries, not 6', ...upto(6, (i) => `blocks[0].also[${i}].match: must have 1 to 60 entries, not 120`)],
+    ],
+  };
+  for (const [what, [lesson, problems]] of Object.entries(lessons)) {
+    // The processor's time, which other programs add little to. Gone through again for every space, exercise or pair, each
+    // of these took more than 3 s.
+    const from = process.cpuUsage();
+    const found = checkLesson(cleanLesson(lesson), { brief: { ...NOVEL, examples: EXERCISES } });
+    const took = process.cpuUsage(from).user / 1e6;
+    assert.deepEqual(found, problems, what);
+    assert.ok(took < 1, `${what}: ${took.toFixed(1)} s`);
+  }
+});
+
+test('the research’s exercises are read once for a lesson, however many questions are held against them', () => {
+  let reads = 0;
+  const examples = EXERCISES.map(({ text, source }) => ({ get text() { reads++; return text; }, source }));
+  const readFor = (questions) => {
+    reads = 0;
+    assert.deepEqual(checkLesson(lessonOf(quiz(...upto(questions, (i) => ordering(exercise(30 + i, 400))))), { brief: { ...NOVEL, examples } }), []);
+    return reads;
+  };
+  assert.equal(readFor(15), readFor(1));
+});
+
+test('spaces are kept as they are, and a line break with the spaces round it becomes one', () => {
+  const title = (given) => cleanLesson({ blocks: [{ type: 'steps', title: given }] }).blocks[0].title;
+  assert.equal(title('a   b \t c  '), 'a   b \t c  ');
+  assert.equal(title('  a \n\t \r\n b   c\n'), '  a b   c ');
+});
+
+test('a question that is too long and copies an exercise is told both in one reply, up to twice its length', () => {
+  const said = (q) => checkLesson(lessonOf(quiz(ordering(q))), { brief: { ...NOVEL, examples: EXERCISES } }).map((p) => p.replace(/ \(".*/, ''));
+  // Research may give an exercise in up to 500 characters; a question has 400.
+  const q = EXERCISES[0].text;
+  const more = (length) => `${q} ${exercise(30, length - q.length - 1)}`;
+  const copies = 'blocks[0].questions[0].q: copies an exercise from source 1';
+  assert.deepEqual(said(q), ['blocks[0].questions[0].q: must be at most 400 characters, not 500', copies]);
+  assert.deepEqual(said(more(800)), ['blocks[0].questions[0].q: must be at most 400 characters, not 800', copies]);
+  assert.deepEqual(said(more(801)), ['blocks[0].questions[0].q: must be at most 400 characters, not 801']);
 });
 
 // ---- What the model is told of the blocks, and the room it takes ----------------------------------------------------

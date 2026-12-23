@@ -5,7 +5,7 @@
 // this before it draws one; the page reads it again, leniently (readLesson). Both read its text as the student reads
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
-import { copiedFrom } from '../research/brief.js';
+import { copyFinder } from '../research/brief.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -191,13 +191,14 @@ export function cleanText(text) {
 }
 
 // A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
-// space, as the page shows them. lines holds the paths of the texts that keep their lines; skip, the names of fields
+// space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
+// of a run with no line break in it.) lines holds the paths of the texts that keep their lines; skip, the names of fields
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
-    return lines.has(where) ? kept : kept.replace(/\s*\n\s*/g, ' ');
+    return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
   }
   const at = (k) => (where ? `${where}.${k}` : k);
   if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
@@ -341,8 +342,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     return true;
   };
   // The entries of a list to check. A wrong number of them is one problem, and what is wrong inside them is found too, so
-  // one reply names everything. A list more than twice as long as it may be is read only that far, so that it cannot keep
-  // the server busy.
+  // one reply names everything. A list more than twice as long as it may be is read only that far: more than half of it
+  // has to go, and what is wrong there may go with it.
   const list = (where, v, min, max) => {
     const range = max === Infinity ? `${min} or more` : `${min} to ${max}`;
     if (!Array.isArray(v)) return bad(where, `must be a list of ${range}`), [];
@@ -539,9 +540,11 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
   const refIds = new Set((brief?.references ?? []).map((r) => r.id));
-  const examples = brief?.examples ?? [];
+  const copied = copyFinder(brief?.examples ?? []);
+  // Text that copies one of the sources' exercises. Comparing goes word by word, so text more than twice as long as it may
+  // be is not compared: it is told its length, and most of it has to go.
   const novel = (where, q) => {
-    const e = typeof q === 'string' ? copiedFrom(q, examples) : null;
+    const e = typeof q === 'string' && q.length <= 2 * LIMITS.line ? copied(q) : null;
     if (e) bad(where, `copies an exercise from source ${e.source} ("${e.text.slice(0, 60)}${e.text.length > 60 ? '…' : ''}"): change the situation, the numbers and the wording`);
   };
   const rigs = new Map(); // id -> { duration }
@@ -793,16 +796,18 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
         else program(`${at}.solution`, b.solution);
         if (typeof b.solution === 'string' && typeof b.code === 'string' && b.solution.trim() === b.code.trim()) bad(`${at}.solution`, 'is the same as the starting code: there is nothing to change');
       } else if (task && b.solution !== undefined) bad(`${at}.solution`, `is only for modify and make: a ${task} block is marked against what its own code prints`);
-      // A line number that names a line of the given code.
+      // A number that names a line of a code with so many lines. Each code's lines are counted once, not again for every
+      // number that names one.
       const linesOf = (v) => (typeof v === 'string' ? v.split('\n').length : 0);
-      const lineIn = (where, n, code) => {
-        if (!(Number.isInteger(n) && n >= 1 && n <= linesOf(code))) bad(where, `must be a line of the code, 1 to ${linesOf(code)}`);
+      const lineIn = (where, n, lines) => {
+        if (!(Number.isInteger(n) && n >= 1 && n <= lines)) bad(where, `must be a line of the code, 1 to ${lines}`);
       };
+      const pythonLines = linesOf(b.code);
       if (b.notes !== undefined) {
         const seen = new Set();
         list(`${at}.notes`, b.notes, 1, LIMITS.notes).forEach((n, k) => {
           if (!table(`${at}.notes[${k}]`, n, ['line', 'text'])) return;
-          lineIn(`${at}.notes[${k}].line`, n.line, b.code);
+          lineIn(`${at}.notes[${k}].line`, n.line, pythonLines);
           text(`${at}.notes[${k}].text`, n.text, LIMITS.step);
           if (seen.has(n.line)) bad(`${at}.notes[${k}].line`, `has a note already: one note per line`);
           seen.add(n.line);
@@ -819,19 +824,20 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
             if (names.has(name)) bad(`${w}.language`, `is listed twice`);
             names.add(name);
           }
+          const lines = linesOf(a.code);
           if (typeof a.code !== 'string' || !a.code.trim()) bad(`${w}.code`, 'must be the program in that language, as text');
           else {
             if (a.code.length > LIMITS.code) bad(`${w}.code`, `must be at most ${LIMITS.code} characters, not ${a.code.length}`);
-            if (linesOf(a.code) > LIMITS.codeLines) bad(`${w}.code`, `must be at most ${LIMITS.codeLines} lines, not ${linesOf(a.code)}`);
+            if (lines > LIMITS.codeLines) bad(`${w}.code`, `must be at most ${LIMITS.codeLines} lines, not ${lines}`);
           }
           if (a.match !== undefined) list(`${w}.match`, a.match, 1, LIMITS.codeLines).forEach((m, j) => {
             if (!table(`${w}.match[${j}]`, m, ['python', 'line'])) return;
-            lineIn(`${w}.match[${j}].python`, m.python, b.code);
-            lineIn(`${w}.match[${j}].line`, m.line, a.code);
+            lineIn(`${w}.match[${j}].python`, m.python, pythonLines);
+            lineIn(`${w}.match[${j}].line`, m.line, lines);
           });
           if (a.differs !== undefined) list(`${w}.differs`, a.differs, 1, LIMITS.notes).forEach((d, j) => {
             if (!table(`${w}.differs[${j}]`, d, ['line', 'text'])) return;
-            lineIn(`${w}.differs[${j}].line`, d.line, a.code);
+            lineIn(`${w}.differs[${j}].line`, d.line, lines);
             text(`${w}.differs[${j}].text`, d.text, LIMITS.step);
           });
         });

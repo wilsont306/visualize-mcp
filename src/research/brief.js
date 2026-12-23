@@ -169,10 +169,9 @@ const grams = (t, n = 3) => {
 const numbers = (t) => (t.match(/\d+(?:\.\d+)?/g) ?? []).sort().join(',');
 
 // How much of a problem's wording comes from an example (0 to 1): the share of its word triples found in the example.
-export function overlap(problem, example) {
-  const a = grams(problem);
+export const overlap = (problem, example) => share(grams(problem), grams(example));
+function share(a, b) {
   if (a.size === 0) return 0;
-  const b = grams(example);
   let shared = 0;
   for (const g of a) if (b.has(g)) shared++;
   return shared / a.size;
@@ -180,12 +179,19 @@ export function overlap(problem, example) {
 
 export const COPY_LIMIT = 0.5;
 
-// The example a problem copies, if any: more than half its wording, or the same wording with the same numbers.
-export function copiedFrom(problem, examples = []) {
-  for (const e of examples) {
-    const o = overlap(problem, e.text);
-    const sameNumbers = numbers(problem) !== '' && numbers(problem) === numbers(e.text);
-    if (o > COPY_LIMIT || (sameNumbers && o > 0.25)) return e;
-  }
-  return null;
+// Finds the example a problem copies, if any: more than half its wording, or the same wording with the same numbers. The
+// examples are read once, for however many problems are held against them.
+export function copyFinder(examples = []) {
+  const read = examples.map((e) => ({ example: e, grams: grams(e.text), numbers: numbers(e.text) }));
+  return (problem) => {
+    const asked = grams(problem);
+    const given = numbers(problem);
+    for (const e of read) {
+      const o = share(asked, e.grams);
+      const sameNumbers = given !== '' && given === e.numbers;
+      if (o > COPY_LIMIT || (sameNumbers && o > 0.25)) return e.example;
+    }
+    return null;
+  };
 }
+export const copiedFrom = (problem, examples) => copyFinder(examples)(problem);
