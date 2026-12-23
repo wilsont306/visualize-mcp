@@ -97,7 +97,8 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await now(frame).locator('.ask').click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
     assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
-    await until(() => now(frame).locator('#tutor-note').textContent(), (t) => /^Check the chat/.test(t), 'the note by Ask');
+    const note = now(frame).locator('#tutor-note');
+    await until(async () => (await note.isVisible()) && (await note.textContent()), (t) => /^Check the chat/.test(t), 'the note by Ask, in sight');
 
     // "More problems" posts too.
     await now(frame).getByRole('button', { name: /More problems/ }).click();

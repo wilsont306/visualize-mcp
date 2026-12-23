@@ -19,23 +19,18 @@ const slug = (name) => encodeURIComponent(name.replace(/ /g, '_'));
 export const filePage = (name) => `https://commons.wikimedia.org/wiki/File:${slug(name)}`;
 export const filePath = (name, width = COMMONS.width) => `https://commons.wikimedia.org/wiki/Special:FilePath/${slug(name)}?width=${width}`;
 
-// Every photo a lesson asks for, as [key, image]. The key says where it goes: "lesson" (the goal), a block's id (a
-// note), or "<block id>:<step index>" (a step of a how-to).
+// Every photo a lesson asks for, as [key, image, place]. The key says where it goes: "lesson" (the goal), or a block's
+// id and a number, "<block id>:<n>": 0 for a note's photo, the step's index for a step of a how-to. A block's key has
+// the colon whatever the block is called, so no block's photo can take the goal's. place says where it is in words, for
+// a problem or a note.
 export function photoRefs(lesson) {
   const refs = [];
-  if (lesson?.image) refs.push(['lesson', lesson.image]);
+  if (lesson?.image) refs.push(['lesson', lesson.image, "The lesson's photo"]);
   for (const b of lesson?.blocks ?? []) {
-    if (b?.type === 'note' && b.image) refs.push([b.id, b.image]);
-    if (b?.type === 'steps') (b.items ?? []).forEach((s, i) => s?.image && refs.push([`${b.id}:${i}`, s.image]));
+    if (b?.type === 'note' && b.image) refs.push([`${b.id}:0`, b.image, `Block "${b.id}"'s photo`]);
+    if (b?.type === 'steps') (b.items ?? []).forEach((s, i) => s?.image && refs.push([`${b.id}:${i}`, s.image, `Block "${b.id}", step ${i + 1}'s photo`]));
   }
   return refs;
-}
-
-// Where a photo is, in words, for a problem or a note.
-export function photoPlace(key) {
-  if (key === 'lesson') return "The lesson's photo";
-  const [id, step] = key.split(':');
-  return step === undefined ? `Block "${id}"'s photo` : `Block "${id}", step ${Number(step) + 1}'s photo`;
 }
 
 // Text from the HTML Commons uses for authors ("<a href=…>Jane Doe</a>"), with entities read.
@@ -109,7 +104,7 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch }
     }
   }
 
-  for (const [key, image] of refs) {
+  for (const [key, image, place] of refs) {
     if (image.file) {
       const name = fileName(image.file);
       if (!reached) {
@@ -117,8 +112,8 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch }
         continue;
       }
       const page = found.get(name);
-      if (!page) problems.push(`${photoPlace(key)}: there is no file "${name}" on Wikimedia Commons. Give the exact name of a file you found on commons.wikimedia.org (the part after "File:"), or give "search" with a few words instead.`);
-      else if (!isPicture(page)) problems.push(`${photoPlace(key)}: "${name}" on Wikimedia Commons is not a picture.`);
+      if (!page) problems.push(`${place}: there is no file "${name}" on Wikimedia Commons. Give the exact name of a file you found on commons.wikimedia.org (the part after "File:"), or give "search" with a few words instead.`);
+      else if (!isPicture(page)) problems.push(`${place}: "${name}" on Wikimedia Commons is not a picture.`);
       else media[key] = fromPage(page, image);
       continue;
     }
@@ -127,9 +122,9 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch }
       const j = await ask({ ...INFO, generator: 'search', gsrnamespace: 6, gsrlimit: 8, gsrsearch: image.search }, fetchImpl);
       const best = (j.query?.pages ?? []).filter(isPicture).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))[0];
       if (best) media[key] = { ...fromPage(best, image), searched: image.search };
-      else notes.push(`${photoPlace(key)}: Wikimedia Commons has no picture for "${image.search}", so it is left out. Try other words, or an exact file name.`);
+      else notes.push(`${place}: Wikimedia Commons has no picture for "${image.search}", so it is left out. Try other words, or an exact file name.`);
     } catch (err) {
-      notes.push(`${photoPlace(key)}: the search on Wikimedia Commons failed (${err.message}), so it is left out.`);
+      notes.push(`${place}: the search on Wikimedia Commons failed (${err.message}), so it is left out.`);
     }
   }
   return { media, problems, notes };

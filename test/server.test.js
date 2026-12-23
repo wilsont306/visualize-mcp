@@ -106,11 +106,10 @@ test('the lesson asks to open beside the chat, on resources/read and resources/l
     assert.deepEqual(ui.availableDisplayModes, ['inline'], `inline only on ${where}`);
   }
   assert.deepEqual(listed(address('practice')), practice._meta.ui);
-  // The same page otherwise, with the same access.
-  const { availableDisplayModes: _modes, preferredDisplayMode: _preferred, ...rest } = lesson._meta.ui;
-  const { availableDisplayModes: _inline, ...same } = practice._meta.ui;
-  assert.deepEqual(same, rest);
-  assert.equal(same.prefersBorder, false);
+  // The same page otherwise, asking only for what practice uses: nothing to fetch, no camera, the host's font.
+  const { availableDisplayModes: _inline, ...asked } = practice._meta.ui;
+  assert.deepEqual(asked, { csp: { connectDomains: [], resourceDomains: ['https://assets.claude.ai'] }, permissions: {}, prefersBorder: false });
+  assert.equal(lesson._meta.ui.prefersBorder, false);
 
   // Each page tells the host the modes its address declares: the page reads them from its <html>.
   const modes = (html) => html.match(/<html[^>]*\sdata-modes="([^"]*)"/)?.[1];

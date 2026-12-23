@@ -11,7 +11,7 @@
 // told the page, to copy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, steady, stopped, SHOTS } from './harness.js';
 
 useHost();
 
@@ -86,110 +86,173 @@ const label = async (frame) => (await now(frame).locator('[data-primary] .go-lab
 
 // What does not show whole, with the page scrolled to its top: a box or a line of text past the frame's edge (where
 // nothing scrolls it into view) or in the safe area the host keeps at a side, text cut by a box that clips without
-// scrolling, a label that spills out of its button, controls that overlap, a placeholder longer than its empty field
-// shows, and a page wider than its frame.
-// Each is { kind, what, by } (by: how far, as "12px"; for a placeholder, the lines it needs).
-// problemsIn looks in each of the styles in turn, picked as the settings' list picks them (the list is there whether
-// the panel is open or not), and goes back to the first: [{ style: the look the page then wore, problems }].
-const problemsIn = (frame, styles) =>
-  frame.evaluate(async (wanted) => {
-    const name = (e) => {
-      const parts = [];
-      for (let n = e; n && n.id !== 'nb' && parts.length < 3; n = n.parentElement) parts.unshift(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className ? `.${n.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`);
-      return parts.join(' > ');
-    };
-    // Drawn: not hidden, and not inside a closed <details>.
-    const shown = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && e.getClientRects().length > 0 && !e.closest('.sr-only');
-    // The nearest box around this one that scrolls or clips sideways; for a line of text, its own box counts.
-    const clipperOf = (e, from = e.parentElement) => {
-      for (let p = from; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return p;
-      return null;
-    };
-    const scrolls = (p) => /auto|scroll/.test(getComputedStyle(p).overflowX);
-    const measure = () => {
-      scrollTo(0, 0);
-      // The frame's sides, less the safe area the host asks the page to keep clear (the page holds what the host
-      // said in --safe-left and --safe-right).
-      const inset = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
-      const full = document.documentElement.clientWidth;
-      const L = inset('left');
-      const W = full - inset('right');
-      const out = [];
-      for (const e of document.querySelectorAll('#nb *')) {
-        if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
-        const r = e.getBoundingClientRect();
-        if (!r.width || !r.height || clipperOf(e)) continue;
-        if (r.right > W + 0.5 || r.left < L - 0.5) out.push({ kind: 'out of the frame', what: name(e), by: `${Math.round(Math.max(r.right - W, L - r.left))}px` });
-      }
-      const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
-      const range = document.createRange();
-      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-        const e = t.parentElement;
-        if (!t.nodeValue.trim() || !e || !shown(e) || e.closest('svg')) continue;
-        range.selectNodeContents(t);
-        const r = range.getBoundingClientRect();
-        if (!r.width) continue;
-        const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
-        const clip = clipperOf(e, e);
-        if (!clip) {
-          if (r.right > W + 0.5 || r.left < L - 0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - W, L - r.left))}px` });
-        } else if (!scrolls(clip)) {
-          // A line cut on purpose ends in "…" or is clamped to a few lines.
-          const c = clip.getBoundingClientRect();
-          const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
-          if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - c.right, c.left - r.left))}px` });
-        }
-        const box = e.closest('button, .btn, .seg, .opt, select, th, td');
-        if (box && !e.closest('.chips')) {
-          const b = box.getBoundingClientRect();
-          const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
-          if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: `${Math.round(by)}px` });
-        }
-      }
-      // Controls: what shows of each (the part inside the box that scrolls or clips it) must not lie over another.
-      const controls = [...document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')].filter(shown);
-      const rects = controls.map((e) => {
-        const r = e.getBoundingClientRect();
-        const c = clipperOf(e)?.getBoundingClientRect();
-        return c ? { left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: r.top, bottom: r.bottom } : r;
-      });
-      for (let i = 0; i < controls.length; i++) {
-        for (let j = i + 1; j < controls.length; j++) {
-          if (controls[i].contains(controls[j]) || controls[j].contains(controls[i])) continue;
-          const x = Math.min(rects[i].right, rects[j].right) - Math.max(rects[i].left, rects[j].left);
-          const y = Math.min(rects[i].bottom, rects[j].bottom) - Math.max(rects[i].top, rects[j].top);
-          if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: `${Math.round(Math.min(x, y))}px` });
-        }
-      }
-      // An empty field's placeholder fits the lines the field shows (one, for a box of one row).
-      const pen = document.createElement('canvas').getContext('2d');
-      for (const field of document.querySelectorAll('#nb input[placeholder], #nb textarea[placeholder]')) {
-        if (!shown(field) || field.value) continue;
-        const cs = getComputedStyle(field);
-        pen.font = cs.font;
-        const room = field.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        const lines = Math.ceil(pen.measureText(field.placeholder).width / room);
-        if (lines > (field.rows ?? 1)) out.push({ kind: 'placeholder cut off', what: `${name(field)} "${field.placeholder.slice(0, 28)}"`, by: `${lines} lines` });
-      }
-      if (document.documentElement.scrollWidth > full + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: `${document.documentElement.scrollWidth - full}px` });
-      return out;
-    };
-    const wear = async (style) => {
-      const pick = document.getElementById('style-pick');
-      pick.value = style;
-      pick.dispatchEvent(new Event('change', { bubbles: true }));
-      await null; // the page fits itself to the new style before it is looked at
-    };
-    const seen = [];
-    for (const style of wanted ?? [null]) {
-      if (style) await wear(style);
-      seen.push({ style: document.documentElement.dataset.style, problems: measure() });
+// scrolling, a label that spills out of its button, controls that overlap, a control that reaches out of its card, a
+// placeholder longer than its empty field shows, and a page wider than its frame. In the page, as the look it wears
+// and [{ kind, what, by }] (by: how far, as "12px"; for a placeholder, the lines it needs).
+function shownProblems() {
+  const name = (e) => {
+    const parts = [];
+    for (let n = e; n && n.id !== 'nb' && parts.length < 3; n = n.parentElement) parts.unshift(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className ? `.${n.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`);
+    return parts.join(' > ');
+  };
+  // Drawn: not hidden, and not inside a closed <details>.
+  const shown = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && e.getClientRects().length > 0 && !e.closest('.sr-only');
+  // The nearest box around this one that scrolls or clips sideways; for a line of text, its own box counts.
+  const clipperOf = (e, from = e.parentElement) => {
+    for (let p = from; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return p;
+    return null;
+  };
+  const scrolls = (p) => /auto|scroll/.test(getComputedStyle(p).overflowX);
+  // Whether a box clips what it holds: across, down.
+  const clips = (p) => {
+    const cs = getComputedStyle(p);
+    return [cs.overflowX !== 'visible', cs.overflowY !== 'visible'];
+  };
+  // What shows of a control: its box, cut by each box around it that scrolls or clips it, across or down, to the
+  // inside of that box's borders and scrollbar. A row scrolled up out of its list shows nothing of it there.
+  const showing = (e) => {
+    const b = e.getBoundingClientRect();
+    const r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+    for (let p = e.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const [x, y] = clips(p);
+      if (!x && !y) continue;
+      const c = p.getBoundingClientRect();
+      const left = c.left + p.clientLeft;
+      const top = c.top + p.clientTop;
+      if (x) [r.left, r.right] = [Math.max(r.left, left), Math.min(r.right, left + p.clientWidth)];
+      if (y) [r.top, r.bottom] = [Math.max(r.top, top), Math.min(r.bottom, top + p.clientHeight)];
     }
-    if (wanted?.length > 1) await wear(wanted[0]);
-    return seen;
-  }, styles);
+    return r;
+  };
+  scrollTo(0, 0);
+  // The frame's sides, less the safe area the host asks the page to keep clear (the page holds what the host said in
+  // --safe-left and --safe-right).
+  const inset = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
+  const full = document.documentElement.clientWidth;
+  const L = inset('left');
+  const W = full - inset('right');
+  const out = [];
+  for (const e of document.querySelectorAll('#nb *')) {
+    if (!shown(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || clipperOf(e)) continue;
+    if (r.right > W + 0.5 || r.left < L - 0.5) out.push({ kind: 'out of the frame', what: name(e), by: `${Math.round(Math.max(r.right - W, L - r.left))}px` });
+  }
+  const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    const e = t.parentElement;
+    if (!t.nodeValue.trim() || !e || !shown(e) || e.closest('svg')) continue;
+    range.selectNodeContents(t);
+    const r = range.getBoundingClientRect();
+    if (!r.width) continue;
+    const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
+    const clip = clipperOf(e, e);
+    if (!clip) {
+      if (r.right > W + 0.5 || r.left < L - 0.5) out.push({ kind: 'text out of the frame', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - W, L - r.left))}px` });
+    } else if (!scrolls(clip)) {
+      // A line cut on purpose ends in "…" or is clamped to a few lines.
+      const c = clip.getBoundingClientRect();
+      const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
+      if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - c.right, c.left - r.left))}px` });
+    }
+    const box = e.closest('button, .btn, .seg, .opt, select, th, td');
+    if (box && !e.closest('.chips')) {
+      const b = box.getBoundingClientRect();
+      const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
+      if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: `${Math.round(by)}px` });
+    }
+  }
+  // Controls: what shows of one lies over nothing that shows of another. A control none of which shows is left out.
+  const controls = [];
+  const rects = [];
+  for (const e of document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')) {
+    if (!shown(e)) continue;
+    const r = showing(e);
+    if (r.right - r.left <= 0.5 || r.bottom - r.top <= 0.5) continue;
+    controls.push(e);
+    rects.push(r);
+  }
+  for (let i = 0; i < controls.length; i++) {
+    for (let j = i + 1; j < controls.length; j++) {
+      if (controls[i].contains(controls[j]) || controls[j].contains(controls[i])) continue;
+      const x = Math.min(rects[i].right, rects[j].right) - Math.max(rects[i].left, rects[j].left);
+      const y = Math.min(rects[i].bottom, rects[j].bottom) - Math.max(rects[i].top, rects[j].top);
+      if (x > 2 && y > 2) out.push({ kind: 'overlap', what: `${name(controls[i])} and ${name(controls[j])}`, by: `${Math.round(Math.min(x, y))}px` });
+    }
+  }
+  // A control reaches out of its card where nothing between them clips it: the card has grown too small to hold it.
+  for (const e of controls) {
+    const card = e.closest('.cell');
+    if (!card) continue;
+    let held = false;
+    for (let p = e.parentElement; p && p !== card.parentElement; p = p.parentElement) held ||= clips(p).some(Boolean);
+    if (held) continue;
+    const b = e.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    const by = Math.max(b.right - c.right, c.left - b.left, b.bottom - c.bottom, c.top - b.top);
+    if (by > 1) out.push({ kind: 'out of its card', what: name(e), by: `${Math.round(by)}px` });
+  }
+  // An empty field's placeholder fits the lines the field shows (one, for a box of one row).
+  const pen = document.createElement('canvas').getContext('2d');
+  for (const field of document.querySelectorAll('#nb input[placeholder], #nb textarea[placeholder]')) {
+    if (!shown(field) || field.value) continue;
+    const cs = getComputedStyle(field);
+    pen.font = cs.font;
+    const room = field.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const lines = Math.ceil(pen.measureText(field.placeholder).width / room);
+    if (lines > (field.rows ?? 1)) out.push({ kind: 'placeholder cut off', what: `${name(field)} "${field.placeholder.slice(0, 28)}"`, by: `${lines} lines` });
+  }
+  if (document.documentElement.scrollWidth > full + 1) out.push({ kind: 'page wider than the frame', what: 'html', by: `${document.documentElement.scrollWidth - full}px` });
+  return { style: document.documentElement.dataset.style, problems: out };
+}
+// In the page: looks in each of the styles in turn (or in the look it wears, for null), picked as the settings' list
+// picks them (the list is there whether the panel is open or not), each with the page at its top once it has stopped
+// moving there, and goes back to the first. stopped and shownProblems are the functions of those names.
+async function lookIn(stopped, shownProblems, styles) {
+  const pick = (style) => {
+    const list = document.getElementById('style-pick');
+    list.value = style;
+    list.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const seen = [];
+  for (const style of styles ?? [null]) {
+    if (style) pick(style);
+    scrollTo(0, 0);
+    await stopped();
+    seen.push(shownProblems());
+  }
+  if (styles?.length > 1) {
+    pick(styles[0]);
+    await stopped();
+  }
+  return seen;
+}
+// [{ style: the look the page then wore, problems }], in one call.
+const problemsIn = (frame, styles) => frame.evaluate(`(${lookIn})(${stopped}, ${shownProblems}, ${JSON.stringify(styles)})`);
 // The same, in the look the page wears now.
 const problems = async (frame) => (await problemsIn(frame, null))[0].problems;
+// Waits until the page is as the student sees it: in the chat, the frame as tall as the page asks for, up to the chat's
+// cap; and nothing on the page still moving, before and after that. context: the host context the page is in.
+async function settled({ tab, frame, seen }, context) {
+  const cap = context.displayMode === 'fullscreen' ? null : context.containerDimensions?.maxHeight ?? Infinity;
+  const fits = async () => {
+    const [asked, shows, height, inner] = [seen.sizes.at(-1), await content(frame), await frameHeight(tab), await frame.evaluate(() => innerHeight)];
+    return { ok: inner === height && (cap === null || (Math.abs(asked - shows) <= 4 && Math.abs(height - Math.min(asked, cap)) <= 1)), asked, shows, height, inner };
+  };
+  await until(
+    async () => {
+      await steady(frame);
+      const before = await fits();
+      if (!before.ok) return before;
+      await steady(frame);
+      const after = await fits();
+      return { ...after, ok: after.ok && JSON.stringify(after) === JSON.stringify(before) };
+    },
+    (f) => f.ok,
+    'the frame to take the height the page asks for, and the page to stop moving',
+  );
+}
 
 // Answers the open card's questions or problems one after another, and calls look(where) on each as it opens and
 // after each thing done to it. A choice whose answer the lesson gives is first answered wrong and sure, then right;
@@ -319,15 +382,23 @@ async function walk(frame, look, blocks) {
 }
 
 const THREE = ['playful', 'terminal', 'comic']; // the default; the widest type (all monospace); the thickest outlines and largest text
+// What did not show whole in each of these walks (each [name, walk]), every walk taken before anything is said: each
+// problem with the name of the walk it was in.
+async function inAll(walks) {
+  const found = [];
+  for (const [named, walk] of walks) found.push(...(await walk()).map((p) => `${named}: ${p}`));
+  return found;
+}
 // Python is not fetched here, so the browser says its script did not load; nothing else may go wrong.
 const errors = (seen) => seen.errors.filter((e) => !/ERR_FAILED|Failed to load resource|jsdelivr/.test(e));
 
 // Walks a lesson in a frame this wide and returns what did not show whole, each problem once: what it is, where it
 // was first seen and in which of the styles. In fullscreen each stop is looked at in every style of the settings'
-// list (or the ones named); inline the page wears Claude's look whatever the style, so once. text: the settings' text
-// size, if not Normal.
+// list (or the ones named); inline the page wears Claude's look whatever the style, so once. Each stop is looked at
+// once the page has settled. text: the settings' text size, if not Normal.
 async function shownWhole(lesson, context, width, { change, only = null, text = null } = {}) {
-  const { tab, frame, seen } = await openLesson(lesson, context, { width, change });
+  const host = await openLesson(lesson, context, { width, change });
+  const { tab, frame, seen } = host;
   try {
     assert.equal(await frame.evaluate(() => innerWidth), width);
     if (text) {
@@ -341,6 +412,8 @@ async function shownWhole(lesson, context, width, { change, only = null, text = 
     let stops = 0;
     const look = async (where) => {
       stops += 1;
+      // Beside the chat the frame keeps its height; in the chat it follows the page.
+      if (context.displayMode !== 'fullscreen') await settled(host, context);
       const looks = await problemsIn(frame, styles);
       assert.deepEqual(looks.map((l) => l.style), styles ?? ['native'], `the look at ${where}`);
       for (const { style, problems: here } of looks) {
@@ -366,7 +439,7 @@ async function shownWhole(lesson, context, width, { change, only = null, text = 
 // Every style is looked at where the panel opens and at its narrowest; three at the widths between and beyond.
 for (const [width, only] of [[1200, THREE], [760, THREE], [620, null], [480, THREE], [390, THREE], [320, null]]) {
   test(`beside the chat at ${width}px, every step of each example lesson shows whole in ${only ? 'three styles' : 'every style'}: nothing past the frame, cut off or overlapping`, { timeout: 300000 }, async () => {
-    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width, { only }), [], `${lesson} at ${width}px`);
+    assert.deepEqual(await inAll(LESSONS.map((lesson) => [`${lesson} at ${width}px`, () => shownWhole(lesson, beside(width), width, { only })])), []);
   });
 }
 
@@ -384,26 +457,24 @@ function withLongWords(value, key = '') {
 test('a long word with no place to break still fits its card, in a narrow panel and a wide one: it breaks inside lists, cards and notes too', { timeout: 300000 }, async () => {
   const change = (lesson) => ({ ...lesson, blocks: withLongWords(lesson.blocks) });
   assert.ok(JSON.stringify(change(results['python-basics'].args.lesson)).split(LONG).length > 40, 'the word is in every kind of text');
-  for (const width of [320, 620]) {
-    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(width), width, { change, only: THREE }), [], `${lesson} at ${width}px`);
-  }
+  const walks = [320, 620].flatMap((width) => LESSONS.map((lesson) => [`${lesson} at ${width}px`, () => shownWhole(lesson, beside(width), width, { change, only: THREE })]));
+  assert.deepEqual(await inAll(walks), []);
 });
 
 test('at the Larger text size every step still shows whole in the narrowest panel: a label or a count that is too long for one line wraps', { timeout: 300000 }, async () => {
-  for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, beside(320), 320, { only: THREE, text: 'larger' }), [], `${lesson} at 320px`);
+  assert.deepEqual(await inAll(LESSONS.map((lesson) => [`${lesson} at 320px`, () => shownWhole(lesson, beside(320), 320, { only: THREE, text: 'larger' })])), []);
 });
 
 // In the side panel Claude reports a safe area inset on the edge next to the conversation, and asks views to keep
 // their controls out of it. The page pads itself by the insets, so the narrowest panel is narrower still by that much.
 test('the page keeps clear of a safe area on the side next to the chat: at 320px every step still shows whole, inside it', { timeout: 300000 }, async () => {
   const inset = { top: 0, right: 0, bottom: 0, left: 16 };
-  for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, { ...beside(320), safeAreaInsets: inset }, 320, { only: THREE }), [], `${lesson} at 320px, 16px kept clear on the left`);
+  assert.deepEqual(await inAll(LESSONS.map((lesson) => [`${lesson} at 320px, 16px kept clear on the left`, () => shownWhole(lesson, { ...beside(320), safeAreaInsets: inset }, 320, { only: THREE })])), []);
 });
 
 test("in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest", { timeout: 300000 }, async () => {
-  for (const width of [760, 320]) {
-    for (const lesson of LESSONS) assert.deepEqual(await shownWhole(lesson, inChat(width), width), [], `${lesson} at ${width}px`);
-  }
+  const walks = [760, 320].flatMap((width) => LESSONS.map((lesson) => [`${lesson} at ${width}px`, () => shownWhole(lesson, inChat(width), width)]));
+  assert.deepEqual(await inAll(walks), []);
 });
 
 // The open card's parts as [left, top, width, height] in px, with left and top counted from the card's own corner.
@@ -706,6 +777,7 @@ test('About this view, at the foot of the settings, lists what the host told the
       'Also offered': 'logging',
     });
     assert.match(rows.Page, /\d+\.\d+\.\d+$/);
+    await settled(host, told);
     assert.deepEqual(await problems(frame), [], 'the open fold fits the frame');
 
     // The host moves the view beside the chat and its window narrows: the rows follow.
@@ -767,6 +839,7 @@ test('About this view, at the foot of the settings, lists what the host told the
     assert.equal(rows['Style variables'], '0, fonts no');
     assert.deepEqual([rows.Messages, rows['Model context'], rows['Server tools'], rows.Sampling, rows['Open links']], ['no', 'no', 'no', 'no', 'no']);
     assert.deepEqual([rows.Permissions, rows['Also offered']], ['not given', 'nothing else']);
+    await settled(bare, { displayMode: 'inline' });
     assert.deepEqual(await problems(bare.frame), [], 'the fold fits 320px');
     assert.deepEqual(bare.seen.errors, []);
   } finally {
