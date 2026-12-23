@@ -1,40 +1,43 @@
 // The research step. Before any lesson is built, the model in the chat researches the topic with its own web search
 // and hands the server a brief: where it looked, what it found (each finding citing its sources), the misconceptions
-// people have, the exercises the sources use (so practice can be different), and, for a physical skill, the moments
-// in professional footage to study and how to practise safely. The server keeps the brief and builds lessons only from
-// a saved one. Nothing here searches; it checks that the research is there and holds together.
+// people have, the exercises the sources use (so practice can be different), and, for a physical skill, how to practise
+// safely and, when a video turned up, the moments in it to study. The server keeps the brief and builds lessons only
+// from a saved one. Nothing here searches; it checks that the research is there and holds together.
 
 export const KINDS = ['skill', 'algorithm', 'concept'];
 export const SOURCE_TYPES = ['video', 'article', 'docs', 'paper', 'book', 'forum', 'course'];
 
+// The save_research schema states these too, for the model to read before it writes (lesson/schema.js).
 export const BRIEF_LIMITS = {
   sources: [3, 20],
   domains: 2, // different websites at least
   facts: [3, 40],
   misconceptions: [1, 15],
   examples: [0, 30],
-  references: [1, 10], // professional footage moments, skills only
-  safety: [1, 10], // skills only
+  references: [0, 10], // professional footage moments, skills only, when a video turned up
+  safety: [1, 10], // a skill needs one; other kinds may have some
   steps: [0, 30],
+  prerequisites: [0, 10],
   text: 500,
   short: 160,
+  name: 32, // a reference's id
 };
+const L = BRIEF_LIMITS;
 
-// What to look for, by kind of topic. research_plan returns it, and the save_research description repeats it short.
+// What to look for: what every lesson needs, what each kind of topic needs, and (extra) what to keep only if it turns
+// up on the way. research_plan returns it, with when to stop, and the save_research description repeats it short.
+const EXTRA = "Only if it turns up on the way: the sources' own exercises, what to know or have first, a fact that surprises";
 export const PLAN = {
   common: [
-    'Search the web before writing anything. Use at least 3 sources from at least 2 different websites; prefer primary and expert ones (official docs, textbooks, well-known teachers or practitioners) over content farms.',
-    'Note each source with its exact URL and what it contributed. Every fact you keep must cite the sources it came from; drop what you cannot source.',
-    'Collect the misconceptions and common mistakes that sources (or forums where learners ask questions) mention.',
-    'Collect the exercises or worked examples the sources use, word for word in short. Practice problems are checked against these and must not copy them.',
-    'Find the prerequisites: what a learner should already know.',
+    `Search the web for ${L.sources[0]} or more sources from ${L.domains} or more websites, expert ones first (official docs, textbooks, well-known teachers). Note each exact URL and what it gave you; a page read only as a search extract counts, if its note says so.`,
+    `Keep the facts the lesson needs (${L.facts[0]} or more), each citing its sources. Where sources disagree, or a simple rule stops being true (real coasts, a different machine), keep that as a fact too.`,
+    'Collect the mistakes and wrong ideas learners have.',
     'Find photos on Wikimedia Commons (commons.wikimedia.org) that show the goal (what the result looks like done right) and the steps or parts a photo shows best. Note each exact file name, the part after "File:". The lesson uses them by name.',
   ],
   skill: [
-    'Find at least one professional or expert video of the skill done well, and note the moments to study (start and end in seconds) and what to watch in each. These are the reference footage the student compares their own attempt with.',
-    'Break the skill into its steps as experts teach them, in order, with the grip or stance, the motion and the timing of each.',
-    'Find the safety advice (protective gear, a trainer or practice version of the tool, a safe place to practise) and the injuries or failures beginners run into.',
-    'Note the names experts use for the moves and parts, since the student will search for them too.',
+    'Get the steps as experts teach them, in order: the grip or stance, the motion, the timing, the names of the parts.',
+    'Find out how a beginner can tell it came out right, what each common mistake looks like, how to undo it or start again, and what they need to hand.',
+    'Find the safety advice: gear, a practice version, a safe place, and how beginners get hurt.',
   ],
   algorithm: [
     'Find a standard description (a textbook, a university course or a well-known reference) and its pseudocode.',
@@ -44,8 +47,13 @@ export const PLAN = {
   concept: [
     'Find a clear definition from an authoritative source, and how it is usually explained to beginners (analogies, diagrams).',
     'Find how the parts relate: causes and effects, stages, or a structure that a labelled diagram could show.',
-    'Find a few facts that surprise learners, with sources.',
+    'When the topic is code (a language, SQL, a library), get small programs that run as they are, what each prints, and the errors beginners meet.',
   ],
+  extra: {
+    skill: `${EXTRA}, a professional or expert video. Its start and end times come from its page or the player's chapters: don't guess them.`,
+    algorithm: `${EXTRA}.`,
+    concept: `${EXTRA}.`,
+  },
 };
 
 const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -62,7 +70,6 @@ export function domainOf(url) {
 export function checkBrief(brief) {
   const problems = [];
   const bad = (where, what) => problems.push(`${where}: ${what}`);
-  const L = BRIEF_LIMITS;
   const text = (where, v, max = L.text, optional = false) => {
     if (v === undefined && optional) return true;
     if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
@@ -130,10 +137,10 @@ export function checkBrief(brief) {
       if (!ids.has(e.source)) bad(`examples[${i}].source`, `${JSON.stringify(e.source)} is not a source id`);
     });
   }
-  if (brief.prerequisites !== undefined && list('prerequisites', brief.prerequisites, [0, 10])) brief.prerequisites.forEach((p, i) => text(`prerequisites[${i}]`, p, L.short));
+  if (brief.prerequisites !== undefined && list('prerequisites', brief.prerequisites, L.prerequisites)) brief.prerequisites.forEach((p, i) => text(`prerequisites[${i}]`, p, L.short));
 
   const isSkill = brief.kind === 'skill';
-  if (brief.references !== undefined || isSkill) {
+  if (brief.references !== undefined) {
     if (!isSkill) bad('references', 'are for skills: professional footage to compare with');
     else if (list('references', brief.references, L.references)) {
       brief.references.forEach((r, i) => {

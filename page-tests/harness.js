@@ -57,7 +57,7 @@ export function useHost() {
   before(() => (started = (async () => {
     tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
     client = new Client({ name: 'learn-host-test', version: '0.0.0' });
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
     // The page at the address the tools name, as a host reads it.
     const { tools } = await client.listTools();
     const r = await client.readResource({ uri: tools.find((t) => t.name === 'teach')._meta.ui.resourceUri });

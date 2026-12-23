@@ -28,7 +28,7 @@ let tmp;
 before(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
   client = new Client({ name: 'learn-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 });
 after(async () => {
   await client.close();
@@ -198,7 +198,7 @@ test('the lesson page asks for the tracker domains and the camera, and nothing e
   assert.match(r.contents[0].text, /<title>Lesson<\/title>/);
 });
 
-test('research_plan asks a skill for pro footage and safety', async () => {
+test('research_plan asks a skill for safety advice, and for a pro video if one turns up', async () => {
   const r = await call('research_plan', { topic: 'Balisong Y2K rollover', kind: 'skill' });
   assert.match(r.text, /professional or expert video/);
   assert.match(r.text, /safety/i);
@@ -234,7 +234,9 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     assert.equal((await stat(file)).mode & 0o777, 0o600);
     const baked = JSON.parse((await readFile(file, 'utf8')).match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
     assert.deepEqual(baked.lesson, ex.lesson);
-    assert.deepEqual(baked.brief.sources, ex.research.sources);
+    const { sources, references = [], safety = [] } = ex.research;
+    const used = new Set([...ex.lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
+    assert.deepEqual(baked.brief.sources, sources.filter((s) => used.has(s.id)), 'the sources of what the page shows');
     assert.deepEqual(r.data, baked, 'the result carries what the page shows, for hosts that render it inline');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
     assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');

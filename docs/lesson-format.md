@@ -4,18 +4,22 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Research brief (`save_research`)
 
+`research_plan({ topic, kind, minutes? })` says what to look up and when to stop, since the student is waiting: 3 sources, the facts and the mistakes in hand, after about 6 to 10 searches. Before the search the model writes the student a sentence or two: what it is in plain words, or what to get ready, and that a lesson is coming. `minutes` is how long the student has, when they say so. Under 8, the plan asks for one small part of the topic in 3 or 4 blocks, after about 4 searches, with the rest offered in the chat; from 15, for a lesson of about ten minutes and then the next part.
+
 | Field | Rules |
 |---|---|
 | `topic`, `summary` | text |
 | `kind` | `skill`, `algorithm` or `concept` |
-| `sources` | 3 to 20 sources with `id` (1, 2, ...), `title`, `url` (full http(s) address), `type` (video, article, docs, paper, book, forum, course) and `note`. From at least 2 websites |
-| `facts` | 3 to 40, each `{ text, sources: [ids] }` |
-| `misconceptions` | 1 to 15, each cited the same way |
-| `steps` | optional, cited |
-| `examples` | optional: the sources' own exercises, `{ text, source }`. Practice and quiz questions that copy one are refused |
-| `references` | skills only, required: `{ id, source (a video), start, end (s), what }`, the pro moments to study |
-| `safety` | skills only, required: cited advice |
-| `prerequisites` | optional list of text |
+| `sources` | 3 to 20 sources with `id` (1, 2, ...), `title`, `url` (full http(s) address), `type` (video, article, docs, paper, book, forum, course) and `note` (what it gave; when only a search extract of it was read, the note says so). From at least 2 websites |
+| `facts` | 3 to 40, each `{ text, sources: [ids] }`. Where sources disagree, or a simple rule stops being true, that is a fact too |
+| `misconceptions` | 1 to 15, each cited the same way. The reply to `save_research` names each one, for the lesson to deal with once: in a wrong option, a step's `mistake` or a note |
+| `steps` | optional, at most 30, cited |
+| `examples` | optional, at most 30: the sources' own exercises, `{ text, source }`. Practice and quiz questions that copy one are refused |
+| `references` | skills only, optional, at most 10: `{ id, source (a video), start, end (s), what }`, the moments to study in a professional or expert video. The times come from the video's page or the player's chapters; a video without them is left out, not given a guess |
+| `safety` | 1 to 10 for a skill, optional for the others: cited advice. It shows on the lesson's first card as written |
+| `prerequisites` | optional, at most 10: what to know or have first, for the first block to say |
+
+A text is at most 500 characters, and the topic, a title or a prerequisite at most 160. The input schema states these numbers, and a brief past them is refused with every problem listed. A saved brief is kept for 30 days, so `practice` can set new problems from it another day. The page lists the sources the lesson uses: those its blocks and the safety advice cite, and the videos of the references. A lesson that cites nothing, such as an algorithm on its own, lists them all.
 
 ## Lesson (`teach`)
 
@@ -57,7 +61,7 @@ In any text, code written in backticks, like `` `len(x)` ``, is shown as code.
   - `tone` is `ink` (dark blue-grey), `metal` (light grey, also a part with no tone), `wood` (brown), `skin` (tan), `accent` (orange) or `paper` (cream).
   - The key under the model names every part: by the label on the shape with the same id, in the steps' diagram or another one, or by the part's own id ("bite-handle" reads "bite handle"). So give parts ids a student can read.
 - **algorithm** `{ algorithm: bubble | insertion | selection | merge | quick | heap, input?: 3 to 12 whole numbers from 1 to 99 }`. Under More controls, **In order** and **Reversed** run the same numbers sorted and largest first, and the comparisons each order took show side by side. A lesson about best and worst cases can send the student there, for example in a question's `because`.
-- **footage** `{ track: hands | body, references: [brief reference ids], checkpoints?: [{ name, what }] }`. Needs a skill brief.
+- **footage** `{ track: hands | body, references: [brief reference ids], checkpoints?: [{ name, what }] }`. Needs a skill brief with `references`.
 - **cycle** `{ loop, stages: [{ name, text, diagram?, highlight? }] }`: stages in order. With `loop`, the last leads back to the first, as in a life cycle.
 - **compare** `{ columns: [2 to 4], rows: [{ aspect, cells }] }`: things side by side, with a row for each `aspect`. It also holds a small table: the columns' names in `columns`, and a row for each row of data, or of what a query gives. `aspect` is the row's name, on its left.
 - **flashcards** `{ cards: [{ front, back, diagram?, highlight? }] }`: cards to turn over, for what has to be known by heart.

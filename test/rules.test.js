@@ -32,7 +32,6 @@ const BRIEF_CASES = [
   ['a URL that is not one', (b) => (b.sources[0].url = 'squid industries blog'), /sources\[0\]\.url: must be the full http/],
   ['a fact citing nothing', (b) => (b.facts[0].sources = []), /facts\[0\]\.sources: must list/],
   ['a fact citing a source that is not there', (b) => (b.facts[0].sources = [99]), /facts\[0\]\.sources\[0\]: 99 is not a source id/],
-  ['a skill with no pro footage', (b) => delete b.references, /references: must be a list/],
   ['a skill with no safety advice', (b) => delete b.safety, /safety: must be a list/],
   ['a reference to an article, not a video', (b) => (b.references[0].source = 1), /source 1 is not a video/],
   ['a reference that ends before it starts', (b) => (b.references[0].end = 0), /references\[0\]\.end: must be after start/],
@@ -45,6 +44,12 @@ for (const [name, breakIt, re] of BRIEF_CASES) {
     has(checkBrief(b), re);
   });
 }
+
+test('research on a skill holds together without pro footage', () => {
+  const b = copy(BALI.research);
+  delete b.references;
+  assert.deepEqual(checkBrief(b), []);
+});
 
 test('pro footage references are only for skills', () => {
   const b = copy(QUICK.research);

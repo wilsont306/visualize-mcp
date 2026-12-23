@@ -107,7 +107,7 @@ let tmp;
 before(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'learn-summary-'));
   client = new Client({ name: 'learn-summary-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/server.js', import.meta.url))], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/server.js', import.meta.url))], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 });
 after(async () => {
   await client.close();

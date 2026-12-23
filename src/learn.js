@@ -20,6 +20,12 @@ import { PYTHON } from './page/python.js';
 import { COMMONS, findPhotos } from './media/commons.js';
 
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// A text cut at a word to about max characters.
+const cut = (text, max) => {
+  const chars = [...text];
+  return chars.length > max ? `${chars.slice(0, max).join('').replace(/\s+\S*$/, '')}…` : text;
+};
 
 // Web crypto, so the same code runs in Node and in a Cloudflare Worker.
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -59,9 +65,13 @@ const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS
 const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain this another way". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place.`;
 const HINT_RULE = 'Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again.';
 
+// The search takes minutes, so the student gets something to read first. Said in the same words in the instructions, in
+// the plan, which the model reads just before it searches, and in the learn prompt.
+const FIRST_WORDS = "Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes. Don't give away what the lesson will ask them to guess.";
+
 // Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
-export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
+export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach. ${FIRST_WORDS} If they only want a quick answer, give it and offer a lesson.
 
 While the student works through a lesson, tutor them; don't lecture:
 - ${TOPIC_RULE}
@@ -97,12 +107,20 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
 
-  function researchPlan({ topic, kind }) {
+  // minutes: how long the student has, when they say so. From 8 to 14, a lesson fits as teach describes it.
+  function researchPlan({ topic, kind, minutes }) {
+    const few = minutes < 8;
     const lines = [
-      `Research plan for "${topic}" (${kind}). Do this with web search before writing any lesson:`,
-      ...[...PLAN.common, ...PLAN[kind]].map((s, i) => `${i + 1}. ${s}`),
+      `Research plan for "${topic}" (${kind}).`,
+      FIRST_WORDS,
+      ...(few ? [`They have ${plural(minutes, 'minute')}: research and teach one small part of it, in 3 or 4 blocks whatever teach's text says, and offer the rest in the chat.`] : []),
+      ...(minutes >= 15 ? [`They have ${minutes} minutes: make a lesson of about ten minutes, then the next part.`] : []),
       '',
-      `Then call save_research with what you found. It needs: ${BRIEF_LIMITS.sources[0]}+ sources (from ${BRIEF_LIMITS.domains}+ websites), ${BRIEF_LIMITS.facts[0]}+ facts and ${BRIEF_LIMITS.misconceptions[0]}+ misconceptions, each citing source ids${kind === 'skill' ? ', at least one reference (a moment in a pro video, with start and end in seconds) and safety advice' : ''}. Put the sources' own exercises in examples: practice problems will be checked against them.`,
+      ...[...PLAN.common, ...PLAN[kind]].map((s, i) => `${i + 1}. ${s}`),
+      PLAN.extra[kind],
+      `Stop with ${BRIEF_LIMITS.sources[0]} sources, the facts${kind === 'skill' ? ', the mistakes and the safety advice' : ' and the mistakes'} in hand: the student is waiting. About ${few ? '4' : '6 to 10'} searches are enough; send several at once when one doesn't need another's answer.`,
+      '',
+      'Then call save_research, with source ids on every fact and mistake.',
       'Do not invent sources or URLs: cite only pages you actually read in this conversation.',
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }] };
@@ -120,15 +138,26 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     } catch (err) {
       return failure(`Could not save the research: ${err.message}`);
     }
+    const { misconceptions, prerequisites = [], safety = [] } = cleanBrief(brief); // each text on one line
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${brief.sources.length} sources, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
       ...{
-        skill: ['- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment, and tries: the student does the whole move a number of times and counts how many worked, against the goal\'s target', '- a diagram of the parts and grip', '- footage: the student films their attempt and compares it with the pro references', '- a quiz on the misconceptions, and a note on safety'],
+        skill: [
+          "- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target",
+          '- a diagram of the parts and grip',
+          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn on a hinge (a balisong, gears, a key in a lock), not for parts that slide, rope, cloth, dough, paper or a whole body',
+          ...(brief.references?.length ? ['- footage, when the student wants to film themselves: they compare their attempt with the pro references'] : []),
+          '- a quiz on the misconceptions',
+        ],
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
+      "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
+      ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
+      ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
+      ...(safety.length ? ['The safety lines show on the first card as written, so the lesson need not close by repeating them.'] : []),
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { research: id } };
   }
@@ -149,8 +178,12 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const photos = await findPhotos(lesson, { fetch: fetchImpl });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
-    // The page gets only what it shows from the brief: the sources to link, the footage references and the safety notes.
-    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] });
+    // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that
+    // these and the lesson's blocks cite. A lesson with nothing to cite, such as an algorithm on its own, lists all the
+    // sources it was made from.
+    const { references = [], safety = [] } = brief;
+    const used = new Set([...lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
+    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.size === 0 || used.has(s.id)), references, safety });
     let file = null;
     if (store.saveLesson) {
       try {
@@ -160,7 +193,6 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       }
     }
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
-    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
     const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
     const problemCount = count('practice', 'problems');
@@ -255,8 +287,12 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       'research_plan',
       {
         title: 'Plan the research',
-        description: 'Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept). Call it first, then search, then save_research.',
-        inputSchema: z.strictObject({ topic: z.string().max(160).describe('What the student wants to learn'), kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else') }),
+        description: 'Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept), and when to stop. Call it first, then search, then save_research.',
+        inputSchema: z.strictObject({
+          topic: z.string().max(160).describe('What the student wants to learn'),
+          kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else'),
+          minutes: z.number().int().min(1).optional().describe('How long they have, in minutes, when they say so'),
+        }),
         annotations: { readOnlyHint: true },
       },
       researchPlan,
@@ -266,7 +302,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       'save_research',
       {
         title: 'Save the research',
-        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill at least one pro video reference (start and end in seconds) and safety advice. Returns the research id for teach and practice.`,
+        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. Returns the research id for teach and practice.`,
         inputSchema: briefSchema,
       },
       saveResearch,
@@ -346,8 +382,9 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
 
     const LEARN_STEPS = [
       'Ask what the student wants to learn and what they already know, if that is not clear.',
-      'Call research_plan with the topic and its kind (skill, algorithm or concept).',
-      'Search the web as it says. Read the sources; do not write from memory.',
+      'Call research_plan with the topic, its kind (skill, algorithm or concept) and, if they said, how many minutes they have.',
+      FIRST_WORDS,
+      'Search the web as the plan says, and stop when it says. Read the sources; do not write from memory.',
       'Call save_research with the brief. If it is refused, fix every problem it lists and send it again.',
       'Call teach with the research id and a lesson that is a path: a short idea, then something to do with it (predict, run, try a step, answer), then the next idea. Mix something to see (diagram, rig, algorithm), something to do (code, steps, footage) and something to check (quiz, practice).',
       'Stay with the student as a tutor: when they ask for help, ask what they think or give a hint before the answer; answer from the sources; and when they finish the practice, call practice for new problems aimed at what they missed.',

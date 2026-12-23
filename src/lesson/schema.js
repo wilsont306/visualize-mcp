@@ -5,31 +5,48 @@
 // Server only: the page does not load zod.
 import { z } from 'zod';
 import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
-import { KINDS, SOURCE_TYPES } from '../research/brief.js';
+import { KINDS, SOURCE_TYPES, BRIEF_LIMITS } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
 // ---- The research brief -----------------------------------------------------------------------------------------
 
+// Its lengths and counts are stated for the model, not enforced here: checkBrief goes by the same numbers, and names
+// every field to fix at once.
+const briefText = (max = BRIEF_LIMITS.text) => z.string().meta({ maxLength: max });
+const briefList = (item, [min, max]) => z.array(item).meta({ ...(min ? { minItems: min } : {}), maxItems: max });
+
 const cites = z.array(z.number().int()).describe('Ids of the sources this came from');
-const cited = z.strictObject({ text: z.string(), sources: cites });
+const cited = z.strictObject({ text: briefText(), sources: cites });
+const briefSource = z.strictObject({
+  id: z.number().int().describe('1, 2, 3...'),
+  title: briefText(BRIEF_LIMITS.short),
+  url: z.string().describe('The full address you read'),
+  type: z.enum(SOURCE_TYPES),
+  note: briefText().describe('What this source contributed. If you read only a search extract of it, say so'),
+});
+const briefExample = z.strictObject({ text: briefText(), source: z.number().int() });
+const briefReference = z.strictObject({
+  id: briefText(BRIEF_LIMITS.name).describe('A short name, e.g. "pro-slow"'),
+  source: z.number().int().describe('A video source'),
+  start: z.number().describe("In seconds, as its page or the player's chapters give it: don't guess"),
+  end: z.number().describe('In seconds, the same way'),
+  what: briefText().describe('What to watch in this moment'),
+});
 
 export const briefSchema = z.strictObject({
-  topic: z.string().describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
+  topic: briefText(BRIEF_LIMITS.short).describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
   kind: z.enum(KINDS).describe('skill: something done with the body or hands; algorithm: a procedure a computer runs; concept: anything else to understand'),
-  summary: z.string().describe('What the research found, in two or three sentences'),
-  sources: z
-    .array(z.strictObject({ id: z.number().int().describe('1, 2, 3...'), title: z.string(), url: z.string().describe('The full address you read'), type: z.enum(SOURCE_TYPES), note: z.string().describe('What this source contributed') }))
-    .describe('At least 3 sources from at least 2 websites, found with web search in this conversation'),
-  facts: z.array(cited).describe('What is true about the topic, each citing its sources'),
-  misconceptions: z.array(cited).describe('Mistakes and wrong ideas learners have'),
-  steps: z.array(cited).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
-  examples: z.array(z.strictObject({ text: z.string(), source: z.number().int() })).optional().describe("The exercises and worked examples the sources use. Practice is checked against these and must not copy them"),
-  references: z
-    .array(z.strictObject({ id: z.string().describe('A short name, e.g. "pro-slow"'), source: z.number().int().describe('A video source'), start: z.number().describe('s'), end: z.number().describe('s'), what: z.string().describe('What to watch in this moment') }))
+  summary: briefText().describe('What the research found, in two or three sentences'),
+  sources: briefList(briefSource, BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation`),
+  facts: briefList(cited, BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources. Also where sources disagree, or a simple rule stops being true'),
+  misconceptions: briefList(cited, BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
+  steps: briefList(cited, BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
+  examples: briefList(briefExample, BRIEF_LIMITS.examples).optional().describe('The exercises and worked examples the sources use. Practice is checked against these and must not copy them'),
+  references: briefList(briefReference, BRIEF_LIMITS.references)
     .optional()
-    .describe('Skills: moments in professional footage to compare the student with'),
-  safety: z.array(cited).optional().describe('Skills: how to practise safely (gear, a trainer version, where)'),
-  prerequisites: z.array(z.string()).optional(),
+    .describe('Skills, optional: moments in a professional or expert video to compare the student with. Leave it out when no video turned up, or its times are not given'),
+  safety: briefList(cited, [0, BRIEF_LIMITS.safety[1]]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
+  prerequisites: briefList(briefText(BRIEF_LIMITS.short), BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
 });
 
 // ---- The lesson -------------------------------------------------------------------------------------------------
