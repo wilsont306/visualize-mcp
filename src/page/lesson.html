@@ -882,7 +882,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 /* Where the reader's own colours (a Windows contrast theme) take a part's fill away, what the fill said is said with
  * theirs: the main button, what is chosen and the step they are on in their highlight, a button that is off in their grey,
  * and a mark in their text's colour. Theirs show a clear edge too, so a row that is not the one in play has its rule in the
- * colour of the ground. A drawing keeps its own colours, on the ground they are made for. */
+ * colour of the ground. A figure keeps its own colours, which its key names, on the ground they are made for. */
 @media (forced-colors: active) {
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
@@ -894,8 +894,8 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   .chip[aria-current="step"]::before { content: none; }
   .step-list .btn-row:not([aria-current="step"]), .pseudo li:not(.on) { border-left-color: Canvas; }
   .top-row.stuck::before { border-image-source: linear-gradient(to top, CanvasText var(--ds-line), Canvas 0); }
-  .doodle { forced-color-adjust: none; background: var(--ds-surface); }
-  .ptr::before { forced-color-adjust: none; }
+  .doodle, :is(.bars .bar, .algo-key .sw).out { forced-color-adjust: none; background: var(--ds-surface); }
+  .bars .bar, .sw, .ptr::before, .rig-stage { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
 }
 }
