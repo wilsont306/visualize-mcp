@@ -123,12 +123,13 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext });
 
   // The frame's height, as a chat sets it: inline, the height the page asks for (seen.sizes), up to the cap the host
-  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab.
+  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab. A test of a slow
+  // chat keeps it from doing so (seen.held), and gives the frame its heights itself.
   let context = hostContext;
   const fit = () => {
     const asked = seen.sizes.at(-1);
     const px = context.displayMode === 'fullscreen' ? tab.viewportSize().height : (height ?? Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity));
-    if (px === Infinity) return;
+    if (px === Infinity || seen.held) return;
     // A size can arrive as the test closes the tab.
     tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
   };

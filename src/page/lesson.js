@@ -2648,6 +2648,7 @@ export function start({ font }) {
   const cardTop = () => steps[at].row.getBoundingClientRect().top;
   let openedBy = null; // the end of the rail that Contents was opened from, for the keyboard to go back to
   function openPanel(name, { step, from = null } = {}) {
+    const due = inlineInChat() && Math.abs(frameOff()) > 1; // the chat has yet to fit the frame to the card
     closeAsk();
     openedBy = from;
     if (name === 'settings') askFirst(false);
@@ -2669,7 +2670,7 @@ export function start({ font }) {
       scrollTo(0, 0);
       if (inlineInChat()) toScreen(row);
       else showPart(row);
-    });
+    }, { due });
   }
   // back: the page goes back to where it was, by the card, which may be laid out for another width or view by now; else what
   // closes it takes the page somewhere itself. Where that is not known (y), the whole lesson has the card they are on up.
@@ -3175,12 +3176,13 @@ export function start({ font }) {
   // or back (moved), the page can hear so before the frame has its new size. A host may slide it there, too. A scroll made
   // on the way can come undone, so show() runs again each time the frame changes size, until the student scrolls, taps or
   // goes to another step. In the chat it stops once the frame has its size there, which may be from the start: the page
-  // can't see the student scroll the chat, and would pull it back when the chat gets narrower. A part brought into view
-  // while another is still to be shown again takes its place.
-  function inView(show, { moved = showAgain?.moved } = {}) {
+  // can't see the student scroll the chat, and would pull it back when the chat gets narrower. But a frame the chat was yet
+  // to fit to what the page showed before (due) gets that size first, and may lose the scroll to it, whatever it has now. A
+  // part brought into view while another is still to be shown again takes its place.
+  function inView(show, { moved = showAgain?.moved, due = false } = {}) {
     markStuck(); // how tall what sticks is goes by the style, which changes as the view moves
     show();
-    showAgain = onItsWay(moved) ? { show, moved } : null;
+    showAgain = due || onItsWay(moved) ? { show, moved } : null;
   }
   // Whether the frame has yet to get the size it is going to. In the chat that is the page's height, up to the most the
   // chat lets the view be: the frame is shorter until the chat has fitted it, and after a move back it may be as full
@@ -3188,9 +3190,10 @@ export function start({ font }) {
   // move it may still be on its way.
   function onItsWay(moved) {
     if (!inlineInChat()) return moved;
-    const off = innerHeight - Math.min(document.documentElement.getBoundingClientRect().height, chatCap() || Infinity);
-    return moved ? Math.abs(off) > 1 : off < -1;
+    return moved ? Math.abs(frameOff()) > 1 : frameOff() < -1;
   }
+  // How far off that height it is.
+  const frameOff = () => innerHeight - Math.min(document.documentElement.getBoundingClientRect().height, chatCap() || Infinity);
   addEventListener('resize', () => showAgain && inView(showAgain.show));
   const letGo = () => (showAgain = landing = null);
   for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, letGo, { capture: true, passive: true });

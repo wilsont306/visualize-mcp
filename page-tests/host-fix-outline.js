@@ -143,10 +143,11 @@ const counted = async (frame) => {
   const last = chips.findLastIndex((c) => c.shown);
   return { above: chips.map((_, k) => k).slice(0, first), below: chips.map((_, k) => k).slice(last + 1) };
 };
-// The rows of Contents that show whole, once the chat has made the frame as tall as the page, or as its cap lets it be,
-// and the one the keyboard is on.
+// Waits until the chat has made the frame as tall as the page, and no taller, or as its cap lets it be.
+const fits = (frame, cap = Infinity) => until(() => frame.evaluate(() => [document.documentElement.getBoundingClientRect().height, innerHeight]), ([page, view]) => Math.abs(view - Math.min(page, cap)) <= 1, 'the frame to fit the page');
+// The rows of Contents that show whole, once the frame fits it, and the one the keyboard is on.
 async function rowsInView(tab, frame, cap = Infinity) {
-  await until(() => frame.evaluate(() => [document.documentElement.scrollHeight, innerHeight]), ([page, view]) => view >= Math.min(page, cap) - 1, 'the frame to hold Contents');
+  await fits(frame, cap);
   await steady(frame); // the row they are on is brought into view again once the frame has its height
   const rows = frame.locator('#map-list .map-row');
   const whole = [];
@@ -844,8 +845,7 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
       const { blocks } = (name === 'balisong' ? results['balisong-y2k'].args : long).lesson;
       // Step 2, from its number in the rail.
       await tap(tab, frame.locator('#chips .chip').nth(2), touch);
-      const fits = () => until(() => frame.evaluate(() => [document.documentElement.scrollHeight, innerHeight]), ([page, view]) => view >= Math.min(page, cap ?? Infinity) - 1, 'the frame to fit');
-      await fits();
+      await fits(frame, cap ?? Infinity);
       const { above, below } = await counted(frame);
       assert.ok(below.length > 0, `${what}: the rail leaves out steps below: ${JSON.stringify({ above, below })}`);
       // Contents opens with the nearest of the steps the end counts whole on the screen, and the keyboard on it.
@@ -863,7 +863,7 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
         // Esc gives the keyboard back to the end it came from, there still once the frame fits the card again, and
         // Enter there opens the rows the same way.
         await tab.keyboard.press('Escape');
-        await fits();
+        await fits(frame, cap ?? Infinity);
         assert.equal(await frame.evaluate(() => document.activeElement.id), 'more-down', `${what}: Esc, back to the end`);
         await tab.keyboard.press('Enter');
         assert.deepEqual((await rowsInView(tab, frame, cap ?? Infinity)).whole, whole, `${what}: Enter opens the same rows`);
@@ -872,7 +872,7 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
       assert.equal(await at(frame), `step-${blocks[below[0] - 1]?.id ?? 'recap'}`, `${what}: two taps away`);
       // From the last step, the end above, where the rail has one there.
       await goTo(frame, blocks.length);
-      await fits();
+      await fits(frame, cap ?? Infinity);
       const back = await counted(frame);
       if (back.above.length) {
         ups += 1;
@@ -887,6 +887,45 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
     }
   }
   assert.ok(ups > 0, 'the end above was tried too');
+});
+
+// A chat takes a moment to fit the frame to the page. Contents, closed and opened again within it, finds the frame still
+// as tall as it needs, and then gets the card's height first, which takes the view off the step it opened at.
+test('Contents opened again before the chat has fitted the frame to the card still shows the step it opens at, once the frame fits', { timeout: 120000 }, async () => {
+  const long = await longLesson();
+  for (const by of ['Enter', 'a press']) {
+    const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 760 });
+    try {
+      await tab.setViewportSize({ width: 800, height: 600 });
+      await bridge.sendToolInput({ arguments: long.args });
+      await bridge.sendToolResult(long.taught);
+      await opened(frame);
+      await press(frame);
+      await fits(frame);
+      const [on] = (await counted(frame)).below;
+      await tap(tab, frame.locator('#more-down'));
+      const first = await rowsInView(tab, frame);
+      assert.ok(first.focus === on && first.whole.includes(on) && !first.whole.includes(0), `${by}: Contents opens further down, at step ${on}: ${JSON.stringify(first)}`);
+      // The chat is slow now: the page has asked for the card's height, and for that of Contents, before it gets either.
+      seen.held = true;
+      const asked = seen.sizes.length;
+      await tab.keyboard.press('Escape');
+      await until(() => seen.sizes.length, (n) => n > asked, `${by}: the page to ask for the card's height`);
+      if (by === 'Enter') await tab.keyboard.press('Enter');
+      else await tap(tab, frame.locator('#more-down'));
+      await until(() => seen.sizes.length, (n) => n > asked + 1, `${by}: the page to ask for that of Contents`);
+      const heights = seen.sizes.slice(asked);
+      assert.ok(heights[0] < heights.at(-1) - 100, `${by}: the card's height, then that of Contents: ${heights}`);
+      for (const px of heights) {
+        await tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px);
+        await until(() => frame.evaluate(() => innerHeight), (h) => Math.abs(h - px) <= 1, `${by}: the frame to be ${px}px tall`);
+      }
+      assert.deepEqual(await rowsInView(tab, frame), first, `${by}: the same rows, the keyboard on the same one`);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
 });
 
 // A press counts only if the button is let go where it went down. A chat may slide the frame to each new height, as the
