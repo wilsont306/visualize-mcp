@@ -346,6 +346,8 @@ export function start() {
     $('full-btn').hidden = !canFull;
     const root = document.documentElement;
     root.dataset.display = display;
+    if (chatCap()) root.style.setProperty('--cap', `${chatCap()}px`); // how tall the chat lets the view be (CSS: --ds-stage)
+    else root.style.removeProperty('--cap');
     const name = display === 'fullscreen' ? 'Back to the chat' : 'Expand';
     for (const b of [$('full-btn'), $('full-top')]) {
       b.replaceChildren(icon(display === 'fullscreen' ? 'shrink' : 'expand'));

@@ -122,6 +122,8 @@
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
 @media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-bars: 220px; } }
 :root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; }
+/* On a phone the 3D model has what the rest of its card leaves of the height the chat gives the view, where it says. */
+@media not all and (min-width: 600px) { :root[data-display="inline"] { --ds-stage: clamp(130px, calc(var(--cap, 1000px) - 470px), 220px); } }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }
 }
 
@@ -259,8 +261,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .choice, .tick { display: inline-flex; align-items: center; gap: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .choice { flex-wrap: wrap; max-width: 100%; }
 .choice .seg { min-width: var(--ds-tap); }
-/* On a phone a speed beside what it plays needs no word for it. */
-@media not all and (min-width: 600px) { :is(.rig-scrub, .rig-acts, .play-row) .choice > :first-child { display: none; } }
+/* A speed beside the time it runs needs no word for it, nor, on a phone, beside what it plays. */
+.rig-scrub .choice > :first-child { display: none; }
+@media not all and (min-width: 600px) { :is(.rig-acts, .play-row) .choice > :first-child { display: none; } }
 .tick { min-height: var(--ds-tap); cursor: pointer; }
 .tick input { flex: none; width: var(--ds-icon); height: var(--ds-icon); margin: 0; cursor: inherit; }
 
@@ -685,11 +688,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* The steps' 3D model and its key, with Play this step under them: beside the list where there is room (inline in a
    chat too), so each step and its moment are seen together. On a phone the model sits above the list and stays in view
    under the step bar while the list and Next scroll (lesson.js sets --bar-h and --rig-h, the bar's height and the
-   model's); Play this step scrolls with the list. The model and its key are one block there, on one ground, so the
-   steps don't show through it. */
+   model's); Play this step scrolls with the list. The model and its key are one band there, on one ground, as wide as
+   the list's rows with their rule, so the steps don't show through it or beside it. */
 @media not all and (min-width: 600px) {
-  .steps-rig { padding-bottom: var(--ds-s2); border-radius: var(--ds-r-md); background: var(--ds-fill); }
-  .steps-rig .rig-key { padding-inline: var(--ds-s3); }
+  .steps-rig { margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); background: var(--ds-fill); }
   .rig-also.sizer { display: none; }
   .steps-body:has(> .steps-rig) { display: block; }
   .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; }
@@ -897,14 +899,15 @@ tbody th { font-weight: var(--ds-strong); }
 @media not all and (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.rig-hint { position: absolute; inset: auto var(--ds-s2) var(--ds-s1) auto; pointer-events: none; }
+.rig-stage > .caption { position: absolute; bottom: var(--ds-s1); pointer-events: none; }
+.rig-count { left: var(--ds-s2); }
+.rig-hint { right: var(--ds-s2); }
 .rig-key { margin-top: var(--ds-s2); }
 .rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-key .dim .sw { opacity: .45; }
-.rig-scrub { display: flex; align-items: center; gap: var(--ds-s4); }
-.rig-scrub input { flex: 1; min-width: 0; min-height: var(--ds-tap); margin: 0; }
-.rig-poses-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
-.rig-poses-acts .count { flex: 1; }
+.rig-scrub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
+.rig-scrub input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
+.rig-poses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); }
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
 /* ---- Footage ----------------------------------------------------------------------------------------------------------- */

@@ -39,13 +39,13 @@ function posesList(frames) {
 // A part's id in words, for a key with no better name: "bite-handle" and "biteHandle" read "bite handle".
 const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
-// The rig in its own card (c), as a figure: the drawing, the pose's caption, and the key to the parts; then the time in
-// the move with the speed, and a pose back or on. The card's main button plays it, and once the move has been seen to
-// its end that is Continue, with Play again beside it. With compact set, inside a steps card: the drawing and its key
-// (view), and Play this step with the speed (controls), while the steps move it with go(from, to), which plays the move
-// from one moment to the next (or shows the second at once, without animate), and light the parts each is about with
-// highlight(ids). names: what each part is called, by id, for the key. drawn is false where the device can't draw it:
-// the card lists the poses instead, and a steps card keeps its flat diagram.
+// The rig in its own card (c), as a figure: the drawing, with the pose's number in its corner, the pose's caption, and
+// the key to the parts; then the time in the move, the speed, and a pose back or on. The card's main button plays it,
+// and once the move has been seen to its end that is Continue, with Play again beside it. With compact set, inside a
+// steps card: the drawing and its key (view), and Play this step with the speed (controls), while the steps move it with
+// go(from, to), which plays the move from one moment to the next (or shows the second at once, without animate), and
+// light the parts each is about with highlight(ids). names: what each part is called, by id, for the key. drawn is false
+// where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat diagram.
 export function rigBlock(b, { c, tell, btn, player, choice }, { compact = false, names = {} } = {}) {
   const T = duration(b);
   const frames = filled(b);
@@ -274,7 +274,7 @@ export function rigBlock(b, { c, tell, btn, player, choice }, { compact = false,
   }
 
   const scrub = el('input', { type: 'range', min: 0, max: 1000, step: 1, ariaLabel: 'Time in the move' });
-  const count = el('span', { className: 'count' });
+  const count = el('span', { className: 'caption rig-count' });
   const prev = btn('Previous pose', 'compact');
   const next = btn('Next pose', 'compact');
   const again = player(['Play again']);
@@ -317,11 +317,10 @@ export function rigBlock(b, { c, tell, btn, player, choice }, { compact = false,
   c.leave = stop;
   show(0);
   stop();
-  stage.append(hint);
+  stage.append(count, hint);
   const nodes = [
     el('figure', { className: 'figure' }, stage, captions, key),
-    el('div', { className: 'rig-scrub' }, scrub, speed),
-    el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, count, prev, next),
+    el('div', { className: 'rig-scrub' }, scrub, speed, el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, prev, next)),
   ];
   return { nodes, drawn: true };
 }
