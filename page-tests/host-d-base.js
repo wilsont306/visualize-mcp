@@ -4,12 +4,13 @@
 // corners and lines are the system's and no others, every colour is one of Claude's variables, the parts of the card
 // stand where the system puts them, and text and controls stand out on every ground Claude may put behind the page. The
 // three styles change what a style may and nothing else, the Text and Font settings reach every size, the buttons share
-// one set of states, the marks tell results apart without their colour, and the stylesheet brings no value of its own.
+// one set of states, the marks tell results apart without their colour, the reader's own colours lose nothing, and the
+// stylesheet brings no value of its own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { buildLesson } from '../src/page.js';
-import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, loadClip, trackHands, SHOTS, snap, saveSheet } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -55,12 +56,14 @@ function inUse({ dyes, still, figures, controls }) {
   };
   const none = (colour) => /^rgba\(.*, 0\)$/.test(colour);
   const colour = (kind, value, e) => none(value) || add(kind, from[value] ?? value, e);
+  // A button that is off has an ink and an edge of its own (the main one is grey instead).
+  const inkOf = (e) => (e.closest('button:is(:disabled, [aria-disabled="true"]):not(.btn-go)') ? 'off' : 'ink');
   const plain = (e, style, props) => Object.entries(props).forEach(([prop, value]) => style[prop] === value || add('extra', `${prop} ${style[prop]}`, e));
   const page = getComputedStyle(document.body).fontFamily;
   const words = (e, style) => {
     const row = e.matches('code') && style.display === 'inline' ? 'inline' : parseFloat(style.lineHeight) || style.lineHeight;
     add('type', [parseFloat(style.fontSize), row, Number(style.fontWeight), style.fontFamily === page ? 'ui' : /monospace$/.test(style.fontFamily) ? 'code' : style.fontFamily], e);
-    colour('ink', style.color, e);
+    colour(inkOf(e), style.color, e);
     plain(e, style, { textTransform: 'none', letterSpacing: 'normal', textShadow: 'none' });
   };
 
@@ -70,7 +73,7 @@ function inUse({ dyes, still, figures, controls }) {
     if (!shows || e.closest(`.sr-only, ${still}`)) continue;
     const style = getComputedStyle(e);
     if (e.closest('svg')) {
-      if (e.localName === 'svg') colour('ink', style.color, e);
+      if (e.localName === 'svg') colour(inkOf(e), style.color, e);
       continue;
     }
     // Words of its own, what a box holds or asks for, and words its ::before or ::after adds.
@@ -87,7 +90,7 @@ function inUse({ dyes, still, figures, controls }) {
     const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(style[`border${side}Width`]) > 0 && !none(style[`border${side}Color`]));
     for (const side of sides) {
       add('line', parseFloat(style[`border${side}Width`]), e);
-      colour('edge', style[`border${side}Color`], e);
+      colour(inkOf(e) === 'off' ? 'off edge' : 'edge', style[`border${side}Color`], e);
       plain(e, style, { [`border${side}Style`]: 'solid' });
     }
     if (style.outlineStyle !== 'none') {
@@ -98,6 +101,7 @@ function inUse({ dyes, still, figures, controls }) {
     const filled = !none(style.backgroundColor);
     if (filled && !e.matches(figures)) colour('fill', style.backgroundColor, e);
     if (filled || sides.length || e.matches('img, video')) for (const corner of ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft']) add('corner', parseFloat(style[`border${corner}Radius`]), e);
+    if (e.matches(controls)) plain(e, style, { opacity: '1' });
     if (e.matches(controls) && !e.matches('[aria-disabled="true"], :disabled')) colour('shape', sides.length ? style.borderTopColor : style.backgroundColor, e);
     plain(e, style, { boxShadow: 'none', filter: 'none', backdropFilter: 'none', backgroundImage: 'none' });
   }
@@ -114,7 +118,9 @@ async function read({ tab, frame }) {
 const RESULTS = ['--color-text-success', '--color-text-danger', '--color-text-warning', '--color-text-info'];
 const ROLES = {
   ink: ['--color-text-primary', '--color-text-secondary', '--color-text-inverse', '--ds-on-go', ...RESULTS],
+  off: ['--color-text-disabled'],
   edge: ['--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--color-border-secondary', '--color-border-tertiary', '--color-ring-primary', ...RESULTS],
+  'off edge': ['--color-border-tertiary'],
   fill: ['--color-background-primary', '--color-background-secondary', '--color-border-secondary', '--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--ds-go', ...RESULTS],
   shape: ['--color-text-primary', '--color-text-tertiary', '--ds-go', ...RESULTS],
 };
@@ -272,12 +278,25 @@ function ragged() {
 }
 
 // ---- Every kind of step ------------------------------------------------------------------------------------------------
+// All of these, for what shows now: what breaks the system, a line each, and the sizes, colours and distances it was
+// read from.
+async function measured(host, { theme, width, style = 'claude' }) {
+  const { frame } = host;
+  const touch = width < 600;
+  const found = await read(host);
+  const parts = await frame.evaluate(placed);
+  const { low } = await lowContrast(frame, '#nb', CHATS[theme]);
+  const off = [...offSystem(found, { style, touch }), ...misplaced(parts, { width, style }), ...low, ...(await frame.evaluate(small, touch ? 44 : 36))];
+  for (const look of [broken, cutOff, offCentre, ragged]) off.push(...(await frame.evaluate(look)));
+  return { off, found, parts };
+}
+
 // The four widths the page is seen at: a phone; Claude's side panel as it opens, and full screen, which wear the three
 // styles in turn; and the owner's chat. columns: the scenes on the sheet that SHOTS saves of each.
 const PLACES = [
-  { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['the algorithm run'], ['how-to steps with the 3D model']] },
+  { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['a question in the run'], ['how-to steps with the 3D model']] },
   { name: 'panel', width: 620, full: true, columns: [['a wrong answer', 'the recap', 'code, with a line opened']] },
-  { name: 'chat', width: 717, columns: [['the opening card', 'a note, with the Next line', 'a hint'], ['a right answer', 'the algorithm run', 'a comparison table'], ['code, with a line opened', 'a label question, checked', 'the recap']] },
+  { name: 'chat', width: 717, columns: [['the opening card', 'a note, with the Next line', 'a hint'], ['a right answer', 'the end of the run', 'a comparison table'], ['code, with a line opened', 'a label question, checked', 'the recap']] },
   { name: 'full', width: 1280, full: true, columns: [['the algorithm run', 'how-to steps with the 3D model']] },
 ];
 // A setting, picked: its row's name in the page, and the value.
@@ -305,13 +324,10 @@ for (const { name: place, width, full = false, columns } of PLACES) {
         for (const style of full ? STYLES : ['claude']) {
           if (style !== 'claude') await wear(frame, style);
           const where = `${scene}${full ? `, ${style}` : ''}`;
-          const found = await read(host);
+          const { off: lines, found, parts } = await measured(host, { theme, width, style });
           for (const [kind, value] of found) if (kind === 'type') types.add(`${Math.round(value[0])}`);
-          const parts = await frame.evaluate(placed);
           if (parts && !parts['the main button from the corner'] && style === 'claude') noMain.push(scene);
-          const { low } = await lowContrast(frame, '#nb', CHATS[theme]);
-          const tiny = await frame.evaluate(small, phone ? 44 : 36);
-          for (const line of [...offSystem(found, { style, touch: phone }), ...misplaced(parts, { width, style }), ...low, ...tiny, ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre)), ...(await frame.evaluate(ragged))]) if (!off.has(line)) off.set(line, `${where}: ${line}`);
+          for (const line of lines) if (!off.has(line)) off.set(line, `${where}: ${line}`);
           if (style === 'paper' && (await places(frame)) !== claudes) off.set(`${scene} in paper`, `${scene}: Paper is laid out as Claude's look is`);
           if (SHOTS && columns.flat().includes(scene)) shots.push({ name: where, png: await snap(tab, frame) });
         }
@@ -404,13 +420,17 @@ test('each colour keeps its floor on every ground the page can stand on, in the 
     await lessonIn({ theme, width: 1280, full: true }, async ({ frame }) => {
       for (const style of STYLES) {
         await wear(frame, style);
-        const ink = await inks(frame, { ...role([...TEXTS, ...SHAPES, 'fill', 'surface', 'hair', 'on-mark', 'on-go']), 'go, pressed': 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))', ...Object.fromEntries(CHATS[theme].map((c) => [`the chat's ${c}`, c])) });
+        const ink = await inks(frame, { ...role([...TEXTS, ...SHAPES, 'off', 'fill', 'surface', 'hair', 'on-mark', 'on-go']), 'go, pressed': 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))', ...Object.fromEntries(CHATS[theme].map((c) => [`the chat's ${c}`, c])) });
         const low = [];
         const needs = (least, what, colour, ground) => contrast(over(colour, ground), ground) >= least || low.push(`${what} ${contrast(over(colour, ground), ground).toFixed(2)}`);
         // The chat's own grounds, and the page's two.
         for (const name of [...CHATS[theme].map((c) => `the chat's ${c}`), 'fill', 'surface']) {
           for (const text of TEXTS) needs(4.5, `${text} on ${name}`, ink[text], ink[name]);
           for (const shape of SHAPES) needs(3, `${shape} on ${name}`, ink[shape], ink[name]);
+          // The words of a button that is off can be read still, and stand well back from those of one that works.
+          needs(3, `off on ${name}`, ink.off, ink[name]);
+          const [works, off] = ['text-2', 'off'].map((words) => contrast(over(ink[words], ink[name]), ink[name]));
+          if (works < 1.5 * off) low.push(`off on ${name}: ${off.toFixed(2)}, beside ${works.toFixed(2)}`);
         }
         // A line of Paper's squares, which only the text outside the card can cross: the lesson's title, the Next line.
         for (const text of ['text', 'text-2']) needs(4.5, `${text} on the squares`, ink[text], over(ink.hair, ink.fill));
@@ -487,7 +507,7 @@ const drawn = (part) =>
       probe.style.color = css;
       names[getComputedStyle(probe).color] = name;
     };
-    for (const name of ['text', 'text-2', 'control', 'fill', 'ring', 'go', 'on-go', 'right', 'wrong', 'unsure', 'on-mark']) learn(name, `var(--ds-${name})`);
+    for (const name of ['text', 'text-2', 'control', 'off', 'hair', 'fill', 'ring', 'go', 'on-go', 'right', 'wrong', 'unsure', 'on-mark']) learn(name, `var(--ds-${name})`);
     learn('go, mixed', 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))');
     learn('none', 'transparent');
     probe.remove();
@@ -530,6 +550,21 @@ test('the buttons are of five kinds with one set of states, and no state moves o
       const ring = `3px ring, ${kind === 'row' ? -3 : 2}px`;
       assert.deepEqual(seen, { rest, hover: lit, focus: { ...rest, ring }, pressed: { ...lit, ring } }, kind);
     };
+    // Switched off, either way the page does it: its words or its icon in the ink that only an off button has, and its
+    // edge a hairline, whatever is over it.
+    const off = async (kind, control) => {
+      await tab.mouse.move(0, 0);
+      const { box } = await drawn(control);
+      const look = { ground: 'none', words: 'off', edge: KINDS[kind].edge.replace('control', 'hair'), ring: 'none', opacity: '1', box };
+      for (const way of ['disabled', 'aria-disabled']) {
+        await control.evaluate((e, way) => e.setAttribute(way, 'true'), way);
+        for (const point of [() => tab.mouse.move(0, 0), () => control.hover({ force: true })]) {
+          await point();
+          assert.deepEqual(await drawn(control), look, `${kind}, ${way}`);
+        }
+        await control.evaluate((e, way) => e.removeAttribute(way), way);
+      }
+    };
     const open = async (opener) => {
       await opener.click();
       await tab.mouse.move(0, 0);
@@ -538,10 +573,12 @@ test('the buttons are of five kinds with one set of states, and no state moves o
     };
     const card = now(frame);
     await states('main', primary(frame));
-    await states('secondary', card.getByRole('button', { name: 'I can already: test me' }));
-    await states('tool', frame.locator('#full-btn'));
-    await states('compact', frame.locator('#ask-btn'));
+    for (const [kind, control] of [['secondary', card.getByRole('button', { name: 'I can already: test me' })], ['tool', frame.locator('#full-btn')], ['compact', frame.locator('#ask-btn')]]) {
+      await off(kind, control);
+      await states(kind, control);
+    }
     await open(frame.locator('#ask-btn'));
+    await off('row', card.locator('.ask-list .btn-row').nth(1));
     await states('row', card.locator('.ask-list .btn-row').nth(1));
     await press(frame);
     await open(frame.locator('#settings-btn'));
@@ -552,15 +589,13 @@ test('the buttons are of five kinds with one set of states, and no state moves o
       const { ground, words, edge } = await drawn(segment('normal'));
       assert.deepEqual({ ground, words, edge }, { ground: 'text', words: 'on-mark', edge: '1px text' }, 'the chosen segment, whatever is over it');
     }
-    // One that is off keeps its edge, and does not answer the pointer.
+    // As the student meets it: before the run's first move there is nothing to go back to, and Next move beside it works.
     await goTo(frame, 'run');
-    const back = card.getByRole('button', { name: 'Back', exact: true });
-    assert.ok(await back.isDisabled(), 'there is no move to go back to');
-    for (const point of [() => tab.mouse.move(0, 0), () => back.hover({ force: true })]) {
-      await point();
-      const { ground, words, edge, opacity } = await drawn(back);
-      assert.deepEqual({ ground, words, edge, opacity }, { ground: 'none', words: 'text-2', edge: '1px control', opacity: '1' }, 'a secondary button that is off');
-    }
+    const looks = async (name) => {
+      const { ground, words, edge } = await drawn(card.getByRole('button', { name, exact: true }));
+      return { ground, words, edge };
+    };
+    assert.deepEqual([await looks('Back'), await looks('Next move')], [{ ground: 'none', words: 'off', edge: '1px hair' }, KINDS.compact]);
   });
 });
 
@@ -847,6 +882,100 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
     await steady(frame);
     assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[1], inFoot()], 'with the outline folded');
   });
+});
+
+test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, in the system’s sizes and colours', { timeout: 120000 }, async () => {
+  // In the page: what shows in a part, and the space between one and the next, in pixels.
+  const stack = (e) => {
+    const shown = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE || n.checkVisibility());
+    const boxes = shown.filter((n) => n.nodeType === Node.ELEMENT_NODE).map((n) => n.getBoundingClientRect());
+    return { parts: shown.map((n) => n.localName ?? `the words “${n.data}”`), gaps: boxes.slice(1).map((r, i) => Math.round((r.top - boxes[i].bottom) * 10) / 10) };
+  };
+  for (const { theme, width } of [{ theme: 'dark', width: 717 }, { theme: 'light', width: 390 }]) {
+    await lessonIn({ example: 'balisong-y2k', theme, width, touch: width < 600 }, async (host) => {
+      const { tab, frame } = host;
+      const card = now(frame);
+      await trackHands(tab);
+      await press(frame);
+      await goTo(frame, 'you-vs-pro');
+      await loadClip(host);
+      assert.deepEqual(await card.locator('.clip').evaluate(stack), { parts: ['figcaption', 'div', 'div', 'p', 'label'], gaps: [8, 8, 8, 8] }, `whose clip, the clip, the part to use, its length and Mirrored, ${width}px`);
+      await card.locator('.pro-compare > summary').click();
+      await loadClip(host, 'Load the pro clip');
+      await card.getByRole('button', { name: 'Track and compare' }).click();
+      await until(() => card.locator('.report').innerText(), (words) => words.includes('On average'), 'the comparison to end', 40000);
+      assert.deepEqual(await card.locator('.report').evaluate(stack), { parts: ['p', 'p', 'div', 'ul', 'div'], gaps: [12, 12, 12, 12] }, `the match, what it means, the table, the moments and Ask, ${width}px`);
+      assert.deepEqual((await measured(host, { theme, width })).off, []);
+    });
+  }
+});
+
+// ---- The reader's own colours --------------------------------------------------------------------------------------------
+// In the page: what is lost where the reader's own colours (a Windows contrast theme) take the page's. Their highlight
+// fills the main button and what is chosen, and no other; a button that is off is in their grey, edge and words, and any
+// other has an edge; and of the rows of a list the one in play has the rule. seen: which of these were there to see.
+function lost() {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.forcedColorAdjust = 'none';
+  const theirs = (name) => {
+    probe.style.color = name;
+    return getComputedStyle(probe).color;
+  };
+  const [ground, grey, highlight, onHighlight] = ['Canvas', 'GrayText', 'Highlight', 'HighlightText'].map(theirs);
+  probe.remove();
+  const off = [];
+  const seen = new Set();
+  const check = (what, right, e) => {
+    seen.add(what);
+    if (!right) off.push(`${what}: ${e.className || e.localName} “${e.textContent.trim().slice(0, 40)}”`);
+  };
+  const all = (parts) => [...document.querySelectorAll(parts)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [e, getComputedStyle(e)]);
+  for (const [e, style] of all('.btn')) {
+    const edge = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : ground;
+    if (e.matches(':disabled, [aria-disabled="true"]')) check('a button that is off', edge === grey && style.color === grey, e);
+    else if (e.matches('.btn-go')) check('the main button', style.backgroundColor === highlight && style.color === onHighlight, e);
+    else check('any other button', ![ground, grey].includes(edge) && style.backgroundColor !== highlight && style.color !== grey, e);
+  }
+  for (const [e, style] of all('.seg:is([aria-selected="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .chip[aria-current="step"], .ln.on')) check('what is chosen', style.backgroundColor === highlight && style.color === onHighlight, e);
+  for (const [e, style] of all('.pseudo li, .step-list .btn-row, .map-row')) {
+    const rule = e.matches('.map-row') ? getComputedStyle(e, '::before') : style; // in Contents it is drawn over the row
+    const ruled = rule.content !== 'none' && parseFloat(rule.borderLeftWidth) > 0 && rule.borderLeftColor !== ground;
+    check('the rule of the row in play', ruled === e.matches('.on, [aria-current="step"]'), e);
+  }
+  return { off, seen: [...seen] };
+}
+test('in the reader’s own colours the main button and what is chosen are filled, a button that is off is grey, one row of a list has the rule, and a drawing reads, on every kind of step', { timeout: 300000 }, async () => {
+  const GROUND = { dark: '#000000', light: '#FFFFFF' };
+  // The harder way round: Claude in one mode, the reader's colours in the other.
+  for (const [theme, reader, width] of [['light', 'dark', 717], ['dark', 'light', 390]]) {
+    const off = new Map();
+    const seen = new Set();
+    await everyStep({ theme, width }, async (scene, { tab, frame }) => {
+      await tab.emulateMedia({ forcedColors: 'active', colorScheme: reader });
+      const look = async (when) => {
+        const now = await frame.evaluate(lost);
+        now.seen.forEach((what) => seen.add(what));
+        for (const line of now.off) if (!off.has(line)) off.set(line, `${scene}${when}: ${line}`);
+      };
+      await tab.mouse.move(0, 0);
+      await look('');
+      for (const line of (await lowContrast(frame, '#nb', [GROUND[reader]])).low) if (!off.has(line)) off.set(line, `${scene}: ${line}`);
+      if (scene !== 'a note, with the Next line') return;
+      // Under the pointer, and pressed; and the ring, where the keyboard is on it.
+      const main = primary(frame);
+      await main.hover();
+      await look(', under the pointer');
+      await tab.mouse.down();
+      await look(', pressed');
+      await tab.mouse.move(0, 0);
+      await tab.mouse.up();
+      await main.press('F8');
+      const ring = await main.evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth, getComputedStyle(e).outlineColor === getComputedStyle(e).backgroundColor]);
+      assert.deepEqual(ring, ['solid', '3px', true], 'the ring is in their highlight too');
+    });
+    assert.deepEqual([...off.values()], [], `Claude ${theme}, the reader's ground ${reader}, ${width}px`);
+    assert.deepEqual([...seen].sort(), ['a button that is off', 'any other button', 'the main button', 'the rule of the row in play', 'what is chosen']);
+  }
 });
 
 // ---- The stylesheet ----------------------------------------------------------------------------------------------------
