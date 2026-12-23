@@ -283,7 +283,8 @@ Five kinds. One state set for all of them.
 | Disabled | `--ds-fill` ground, `--ds-text-2` label, no ↵; pressing it moves focus to what is missing, with one caption line ("Pick an answer first") | `--ds-off` words or icon and, where it has an edge, a `--ds-hair` one; the pointer changes nothing; never opacity, never dashed, and never the look of one that works |
 | Busy | label kept, `aria-busy`, a 16px ring icon turning (stops under reduced motion) | — |
 
-- No button is narrower than `--ds-tap`: an answer of one digit is as easy to press as a word.
+- No button is narrower than `--ds-tap`: an answer of one digit is as easy to press as a word. Buttons that share a row
+  in equal parts are in columns of `minmax(min-content, 1fr)`: with `1fr` alone one could be narrower than its words.
 - At most two buttons at the foot: one secondary on the left, the main on the right. One main button per view; Enter
   presses it when focus is in the card and not in a field.
 - The main button keeps its place while a step waits for the student: an open question shows Check, disabled, not an empty

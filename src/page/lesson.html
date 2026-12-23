@@ -542,10 +542,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* How sure: once there is an answer, the first check of a question is one of three buttons, in the main one's place.
  * Enter presses Think so. On a phone the question goes on a line of its own, over the three buttons: of the same width,
  * unless a word needs more. */
-.sure { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(3, 1fr); align-items: center; gap: var(--ds-s2); }
+.sure { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(3, minmax(min-content, 1fr)); align-items: center; gap: var(--ds-s2); }
 .sure-q { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .btn-sure { padding-inline: var(--ds-s1); gap: var(--ds-s1); }
-@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, 1fr); } .sure-q { grid-column: 1 / -1; } }
+@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, minmax(min-content, 1fr)); } .sure-q { grid-column: 1 / -1; } }
 
 /* What comes next: one quiet line, a link to that step. In the foot's left slot while the foot has no other action, else
  * under the card, its words on the card's text edge. An outline open beside the card shows what is next itself. */
