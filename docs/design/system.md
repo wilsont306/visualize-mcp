@@ -107,7 +107,7 @@ rows. It is the only spacing outside the scale.
 
 | Token | Value | Used for |
 |---|---|---|
-| `--ds-tap` | 36px with a mouse, 44px on touch | tools, rail rows, plan rows, segments, folds, compact secondary buttons |
+| `--ds-tap` | 36px with a mouse, 44px on touch | tools, rail rows, plan rows, segments, folds, compact secondary buttons; the least width of any button or segment |
 | `--ds-tap-main` | 44px; in the foot 48px on touch | the main button, secondary buttons, answer rows, Ask's questions, fields, Line notes buttons |
 | `--ds-icon` / `--ds-icon-tool` | 16 / 20px | icons beside words / tool icons |
 | `--ds-mark` / `--ds-mark-rail` / `--ds-mark-track` | 24 / 20 / 16px | mark discs in the card, Contents and the outline, and answer rings / discs in the rail / discs in the phone's track |
@@ -274,6 +274,7 @@ Five kinds. One state set for all of them.
 | Disabled | `--ds-fill` ground, `--ds-text-2` label, no ↵; pressing it moves focus to what is missing, with one caption line ("Pick an answer first") | `--ds-off` words or icon and, where it has an edge, a `--ds-hair` one; the pointer changes nothing; never opacity, never dashed, and never the look of one that works |
 | Busy | label kept, `aria-busy`, a 16px ring icon turning (stops under reduced motion) | — |
 
+- No button is narrower than `--ds-tap`: an answer of one digit is as easy to press as a word.
 - At most two buttons at the foot: one secondary on the left, the main on the right. One main button per view; Enter
   presses it when focus is in the card and not in a field.
 - The main button keeps its place while a step waits for the student: an open question shows Check, disabled, not an empty

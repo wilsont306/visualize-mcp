@@ -265,9 +265,9 @@ function ragged() {
 // The four widths the page is seen at: a phone; Claude's side panel as it opens, and full screen, which wear the three
 // styles in turn; and the owner's chat. columns: the scenes on the sheet that SHOTS saves of each.
 const PLACES = [
-  { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['the algorithm run'], ['how-to steps with the 3D model']] },
+  { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['a question in the run'], ['how-to steps with the 3D model']] },
   { name: 'panel', width: 620, full: true, columns: [['a wrong answer', 'the recap', 'code, with a line opened']] },
-  { name: 'chat', width: 717, columns: [['the opening card', 'a note, with the Next line', 'a hint'], ['a right answer', 'the algorithm run', 'a comparison table'], ['code, with a line opened', 'a label question, checked', 'the recap']] },
+  { name: 'chat', width: 717, columns: [['the opening card', 'a note, with the Next line', 'a hint'], ['a right answer', 'the end of the run', 'a comparison table'], ['code, with a line opened', 'a label question, checked', 'the recap']] },
   { name: 'full', width: 1280, full: true, columns: [['the algorithm run', 'how-to steps with the 3D model']] },
 ];
 // A setting, picked: its row's name in the page, and the value.

@@ -192,7 +192,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
  * icon alone (named, with a tooltip), .btn-row a line of a list, reaching into the card's margins; .seg is a choice.
  * Each is one class, and the states come over them all, so a rule for a part, of two classes, wins over both.
  * A label wraps where one line of it does not fit the card (a narrow panel, larger text), so a button stays inside. */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-width: var(--ds-tap); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
   border: var(--ds-line) solid var(--ds-control); font: var(--ds-strong) var(--ds-body) var(--font-ui); color: var(--ds-text); text-align: center; }
 .compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
@@ -225,7 +225,7 @@ button:is(:disabled, [aria-disabled="true"]) { border-color: var(--ds-hair); bac
  * program, a word each, on to a second row: a word stays whole. */
 .seg-group { display: inline-grid; grid-auto-flow: column; max-width: 100%; padding: var(--ds-line) 0 0 var(--ds-line); }
 .seg-group[role="tablist"] { display: inline-flex; flex-wrap: wrap; }
-.seg { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--ds-tap); margin: calc(-1 * var(--ds-line)) 0 0 calc(-1 * var(--ds-line)); padding: var(--ds-s1) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: 0;
+.seg { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: var(--ds-tap); min-height: var(--ds-tap); margin: calc(-1 * var(--ds-line)) 0 0 calc(-1 * var(--ds-line)); padding: var(--ds-s1) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: 0;
   font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); text-align: center; cursor: pointer; }
 .seg:first-child { border-start-start-radius: var(--ds-r-md); border-end-start-radius: var(--ds-r-md); }
 .seg:last-child { border-start-end-radius: var(--ds-r-md); border-end-end-radius: var(--ds-r-md); }
@@ -790,7 +790,8 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 :is(.bars .bar, .algo-key .sw).move { background: color-mix(in oklch, var(--force) 50%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).pivot { background: color-mix(in oklch, var(--potential) 45%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).done { background: color-mix(in oklch, var(--velocity) 45%, var(--ds-surface)); }
-:is(.bars .bar, .algo-key .sw).out { opacity: 0.35; }
+:is(.bars .bar, .algo-key .sw).out { background: none; border-color: var(--ds-edge); }
+.bars .bar.out .v { color: var(--ds-text-2); }
 .algo-key, .rig-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-s4); }
 .algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
 .algo.has-ptr .algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row) + var(--ds-s2)); }
