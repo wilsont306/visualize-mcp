@@ -1,0 +1,682 @@
+// npm run test:host (with the other page-tests/host*.js files)
+//
+// The opening page, the recap, and the card that stands in for a lesson (docs/design/system.md, section 4): what each
+// shows and says, where its parts stand, and that it reads on every ground a chat may have, in each place Claude shows
+// the page. SHOTS=docs/screenshots saves them all (d-pages-*.png).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, client, load, results, openHost, until, now, at, primary, label, press, opened, steady, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, show, fitted, lowContrast } from './harness.js';
+
+useHost(['quicksort', 'balisong-y2k', 'python-basics']);
+
+const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
+// As long as a goal may be.
+const LONGEST = 'Explain why a newly hatched duckling follows its mother wherever she goes, and predict who or what it will follow when its first hours go differently to usual.';
+
+// Where Claude shows the page: a phone's chat, the side panel as it opens, a chat as wide as the owner's, and full screen.
+// The panel and full screen have a height of their own. In a chat the page is as tall as it asks to be, and the window
+// shows this much of it.
+const PLACES = {
+  phone: { width: 390, height: 844, touch: true },
+  panel: { width: 620, height: 700, full: true },
+  chat: { width: 717, height: 700 },
+  full: { width: 1280, height: 800, full: true },
+};
+async function inPlace(place, theme, see, { context = {}, page } = {}) {
+  const { width, height, full = false, touch = false } = PLACES[place];
+  const host = await openHost(
+    CAPS,
+    { displayMode: full ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...context },
+    { width, touch, page },
+  );
+  const { tab, seen } = host;
+  tab.setDefaultTimeout(10000);
+  try {
+    // The window is wider than the frame, so a bar to scroll it by takes none of the frame's room.
+    await tab.setViewportSize({ width: width + 40, height });
+    if (full) host.setContext({}); // as tall as the window
+    await paintChat(tab, theme);
+    await tab.route(/cdn\.jsdelivr\.net/, () => {}); // Python is left loading: no code is run here
+    await see({ ...host, place, theme, width, height, touch });
+    assert.deepEqual(seen.errors, [], `${place}, ${theme}`);
+  } finally {
+    await tab.close();
+  }
+}
+// Checks an answer, saying how sure: 'Not sure', 'Think so' or 'Sure'.
+const checkAs = (frame, sure) => now(frame).getByRole('button', { name: sure, exact: true }).click();
+const close = (a, b, what) => assert.ok(Math.abs(a - b) <= 0.5, `${what}: ${a}px, not ${b}px`);
+
+// In the page: the parts of the open card, or of the one in a lesson's place, each as its box in pixels from the card's
+// top left corner (null for one that does not show), and where the card is in the frame.
+const measure = (frame) =>
+  frame.evaluate(() => {
+    const card = [...document.querySelectorAll('#cards .cell')].find((e) => e.checkVisibility());
+    const c = card.getBoundingClientRect();
+    const box = (e) => {
+      const r = e?.checkVisibility() ? e.getBoundingClientRect() : null;
+      return r && { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top, width: r.width, height: r.height };
+    };
+    const one = (part) => box(card.querySelector(part));
+    const all = (part) => [...card.querySelectorAll(part)].map(box).filter(Boolean);
+    return {
+      card: { left: c.left, top: c.top + scrollY, width: c.width, height: c.height },
+      goal: one('h2:not(#msg-title), .goal'),
+      photo: one('.photo img, .photo:empty'),
+      words: one('.photo figcaption'),
+      line: one('.plan-h, .plan-more > summary'),
+      rows: all('.plan > li'),
+      numbers: all('.plan .n'),
+      names: all('.plan .n + span'),
+      safety: one('#safety'),
+      foot: one(':scope > .acts'),
+      second: one(':scope > .acts .sec .btn'),
+      main: one(':scope > .acts > .btn-go'),
+    };
+  });
+
+// In the page: what of the open card is off the rules every part keeps. A part to press smaller than this (a link in a
+// line of text left out), words of a size the page has not, and words that reach out of the card.
+const offRules = (frame, least) =>
+  frame.evaluate((least) => {
+    const card = [...document.querySelectorAll('#cards .cell')].find((e) => e.checkVisibility());
+    const c = card.getBoundingClientRect();
+    const shows = (e) => e.checkVisibility({ visibilityProperty: true });
+    const say = (e) => `"${(e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 30)}"`;
+    const small = [...card.querySelectorAll('button, summary, textarea, input, select')]
+      .filter(shows)
+      .map((e) => [e, e.getBoundingClientRect()])
+      .filter(([, r]) => r.width < least - 0.5 || r.height < least - 0.5)
+      .map(([e, r]) => `${say(e)} is ${Math.round(r.width)} by ${Math.round(r.height)}px`);
+    const off = [];
+    const texts = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const [text, of] = [texts.currentNode, texts.currentNode.parentElement];
+      if (!text.data.trim() || !shows(of) || of.closest('.sr-only, svg')) continue;
+      if (![22, 17, 14, 15, 16].includes(parseFloat(getComputedStyle(of).fontSize))) off.push(`${say(of)} is ${getComputedStyle(of).fontSize}`);
+      const words = document.createRange();
+      words.selectNodeContents(text);
+      const r = words.getBoundingClientRect();
+      if (r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom) off.push(`${say(of)} reaches out of the card`);
+    }
+    return [...small, ...off];
+  }, least);
+// The rules above, and words that read on every ground the chat may have.
+async function looks({ frame, theme, touch }, what) {
+  await steady(frame);
+  const read = await lowContrast(frame, '#cards .cell', CHATS[theme]);
+  assert.ok(read.texts > 0, `${what}: there is text`);
+  assert.deepEqual([...read.low, ...(await offRules(frame, touch ? 44 : 36))], [], what);
+}
+// A picture of the frame, for a sheet, when SHOTS names a folder.
+const shots = {};
+const take = async (sheet, column, name, { tab, frame }) => {
+  if (!SHOTS) return;
+  ((shots[sheet] ??= [])[column] ??= []).push({ name, png: await snap(tab, frame) });
+};
+const save = async (sheet, width) => SHOTS && saveSheet(sheet, shots[sheet], width);
+
+// ---- The opening page -------------------------------------------------------------------------------------------------
+
+test('in a chat 717px wide and in the side panel at 620, each 700px tall, the goal, the photo, every step by name and both buttons are in view, for lessons of five and six steps, with a wide photo and a tall one, dark and light', { timeout: 240000 }, async () => {
+  for (const place of ['chat', 'panel']) {
+    for (const theme of ['dark', 'light']) {
+      await inPlace(place, theme, async (host) => {
+        const { tab, frame, height } = host;
+        for (const shape of ['landscape', 'portrait']) {
+          for (const [example, goal] of [['quicksort'], ['quicksort', LONGEST], ['balisong-y2k']]) {
+            const what = `${place}, ${theme}, ${example}${goal ? ' with the longest goal' : ''}, ${shape}`;
+            const lesson = await show(host, { example, photo: shape, lesson: goal ? { goal } : {} });
+            await looks(host, what);
+            const { card, goal: heading, photo, rows, second, main } = await measure(frame);
+            assert.equal(rows.length, lesson.blocks.length, what);
+            for (const [part, box] of Object.entries({ heading, photo, second, main, ...rows })) assert.ok(box && card.top + box.top >= 0 && card.top + box.bottom <= height, `${what}: ${part} is in view: ${JSON.stringify(box)} in a card ${card.top}px down`);
+            // The names show whole, and so does the photo, in its own shape.
+            const names = await now(frame).locator('.plan .btn-row').evaluateAll((all) =>
+              all.map((row) => {
+                const words = document.createRange();
+                words.selectNodeContents(row.querySelector('.t'));
+                const [w, r] = [words, row].map((e) => e.getBoundingClientRect());
+                return { name: row.querySelector('.t').textContent, whole: w.left >= r.left && w.right <= r.right && w.top >= r.top && w.bottom <= r.bottom };
+              }),
+            );
+            assert.deepEqual(names, lesson.blocks.map((b) => ({ name: b.title, whole: true })), what);
+            const [w, h] = PHOTOS[shape];
+            assert.ok(Math.abs(photo.width / photo.height - w / h) < 0.02, `${what}: the photo keeps its shape: ${JSON.stringify(photo)}`);
+          }
+        }
+        // As a press sees it: Start, where it is in the window, opens step 1.
+        assert.equal(await tab.evaluate(() => scrollY), 0);
+        const start = await primary(frame).boundingBox();
+        await tab.mouse.click(start.x + start.width / 2, start.y + start.height / 2);
+        assert.equal(await at(frame), `step-${blockOf('balisong-y2k', 'note').id}`);
+      });
+    }
+  }
+});
+
+test('the parts of the opening page stand where the design has them, at every width, with a wide photo, a tall one and none', { timeout: 240000 }, async () => {
+  for (const place of Object.keys(PLACES)) {
+    await inPlace(place, 'dark', async (host) => {
+      const { frame, touch } = host;
+      for (const shape of ['landscape', 'portrait', null]) {
+        const what = `${place}, ${shape ?? 'no photo'}`;
+        await show(host, { example: 'balisong-y2k', photo: shape });
+        await steady(frame);
+        const { card, goal, photo, words, line, rows, numbers, names, safety, foot, second, main } = await measure(frame);
+        const edge = touch ? 17 : 25; // the card's line and its padding
+        const text = card.width - 2 * edge;
+        close(goal.left, edge, `${what}: the goal is on the text edge`);
+        // Under the goal: beside the steps, a column of 248px, or what the names leave of it; on a phone, over them.
+        const column = Math.min(248, text - 240 - 24);
+        const [w, h] = PHOTOS[shape ?? 'landscape'];
+        if (shape) {
+          const width = Math.min(touch ? text : column, (240 * w) / h);
+          close(photo.top, goal.bottom + 16, `${what}: the photo under the goal`);
+          close(photo.left, touch ? edge : edge + text - column, `${what}: the photo at its column's start`);
+          close(photo.width, width, `${what}: the photo's width`);
+          close(words.top, photo.bottom + 8, `${what}: its words under it`);
+          close(words.right, edge + text, `${what}: they have the column`);
+        } else assert.equal(photo ?? words, null, what);
+        close(line.top, (touch && shape ? words.bottom : goal.bottom) + 16, `${what}: how many steps`);
+        // Each row reaches 12px into the margins: 36px to press, 44 on touch, or more where a name takes two lines.
+        const right = touch || !shape ? edge + text : edge + text - column - 24;
+        rows.forEach((row, i) => {
+          close(row.top, i ? rows[i - 1].bottom : line.bottom + 4, `${what}: row ${i + 1}`);
+          assert.ok(row.height >= (touch ? 44 : 36), `${what}: row ${i + 1} is ${row.height}px tall`);
+          close(numbers[i].left, edge, `${what}: its number is on the text edge`);
+          close(names[i].left, edge + 24 + 8, `${what}: its name after a column of 24px`);
+          assert.ok(names[i].right <= right + 0.5, `${what}: its name ends ${names[i].right}px in, past ${right}px`);
+        });
+        close(safety.top, rows.at(-1).bottom + 16, `${what}: how to stay safe, under the steps`);
+        close(foot.top, Math.max(safety.bottom, touch || !shape ? 0 : words.bottom) + 16, `${what}: the foot under it all`);
+        close(second.left, edge, `${what}: Test me first`);
+        close(main.right, edge + text, `${what}: Start`);
+        close(card.height - main.bottom, edge, `${what}: the card ends under Start`);
+        assert.deepEqual(await now(frame).locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Test me first', 'Start'], what);
+      }
+    });
+  }
+});
+
+test('from 3 steps to 20 each shows by name: in one column to six, and past six in two columns under the photo, with its words beside it', { timeout: 120000 }, async () => {
+  const NAMES = ['What it is', 'Partition around a pivot', 'Watch each pivot land in its place', 'A random pivot avoids the slow case on a list that is in order'];
+  for (const place of ['phone', 'chat']) {
+    await inPlace(place, 'light', async (host) => {
+      const { frame, touch } = host;
+      const note = blockOf('quicksort', 'note');
+      for (const count of [3, 6, 7, 12, 20]) {
+        const what = `${count} steps, ${place}`;
+        const blocks = Array.from({ length: count }, (_, i) => ({ ...note, id: `s${i + 1}`, title: NAMES[i % NAMES.length], summary: undefined }));
+        await show(host, { photo: 'landscape', lesson: { blocks } });
+        await looks(host, what);
+        const { card, photo, words, line, rows, numbers, names } = await measure(frame);
+        const edge = touch ? 17 : 25;
+        const text = card.width - 2 * edge;
+        const two = !touch && count > 6;
+        assert.match(await now(frame).locator('.plan-h').textContent(), new RegExp(`^${count} steps · about \\d+ min · intermediate$`));
+        assert.deepEqual(await now(frame).locator('.plan .btn-row').evaluateAll((all) => all.map((row) => [row.querySelector('.n').textContent, row.querySelector('.t').textContent])), blocks.map((b, i) => [`${i + 1}`, b.title]), what);
+        // Down the first column, then down the second, 24px away, which starts level with it.
+        const lefts = two ? [edge, edge + (text + 24) / 2] : [edge];
+        const columns = lefts.map((left) => rows.map((_, i) => i).filter((i) => Math.abs(numbers[i].left - left) <= 1));
+        assert.deepEqual(columns.flat(), rows.map((_, i) => i), `${what}: ${JSON.stringify(numbers.map((n) => n.left))}`);
+        for (const column of columns) {
+          assert.ok(column.length > 0, `${what}: a column with nothing in it`);
+          assert.ok(Math.abs(rows[column[0]].top - rows[0].top) <= 1, `${what}: the columns start level`);
+          for (const [k, i] of column.entries()) {
+            assert.ok(!k || Math.abs(rows[i].top - rows[column[k - 1]].bottom) <= 1, `${what}: row ${i + 1} under row ${i}`);
+            close(names[i].left, numbers[i].left + 32, `${what}: name ${i + 1}`);
+          }
+        }
+        if (two) {
+          close(photo.left, edge, `${what}: the photo on the text edge`);
+          close(photo.width, 248, `${what}: the photo`);
+          close(words.left, edge + 248 + 24, `${what}: its words beside it`);
+          close(words.top, photo.top, `${what}: level with its top`);
+          close(line.top, Math.max(photo.bottom, words.bottom) + 16, `${what}: the steps under the photo`);
+        }
+      }
+    });
+  }
+});
+
+test('where the chat caps the view the steps fold to their count, and on a phone the photo goes under the buttons: the goal and both buttons stay in view, and a press lists the steps', { timeout: 120000 }, async () => {
+  for (const place of ['phone', 'chat']) {
+    const cap = 600;
+    await inPlace(
+      place,
+      'light',
+      async (host) => {
+        const { tab, frame, seen, touch, setContext } = host;
+        const lesson = await show(host, { example: 'balisong-y2k', photo: 'landscape' });
+        await fitted(tab, frame, seen, cap);
+        const count = now(frame).locator('.plan-more > summary');
+        assert.equal(await count.textContent(), '6 steps · about 10 min · beginner', place);
+        const folded = await measure(frame);
+        assert.equal(folded.rows.length, 0, `${place}: the list is folded`);
+        for (const part of ['goal', 'line', 'second', 'main']) assert.ok(folded.card.top + folded[part].bottom <= cap, `${place}: ${part} is in view: ${JSON.stringify(folded)}`);
+        if (touch) assert.ok(folded.photo.top > folded.foot.bottom, `${place}: the photo is under the buttons: ${JSON.stringify(folded)}`);
+        else close(folded.photo.top, folded.line.top, `${place}: the photo stays beside the line`);
+        await looks(host, `${place}, folded`);
+        await count.press('Enter');
+        await steady(frame);
+        assert.equal((await measure(frame)).rows.length, lesson.blocks.length, `${place}: every step, once it is opened`);
+        assert.ok(await count.evaluate((e) => e === document.activeElement), 'and the keyboard stays there');
+        // With the cap gone everything is in its place.
+        setContext({ containerDimensions: { maxHeight: 3000 } });
+        await until(() => count.count(), (n) => n === 0, `${place}: the list with no fold`);
+        await steady(frame);
+        const open = await measure(frame);
+        assert.equal(open.rows.length, lesson.blocks.length, place);
+        assert.ok(open.photo.top < open.foot.top, `${place}: the photo over the buttons`);
+      },
+      { context: { containerDimensions: { maxHeight: cap } } },
+    );
+  }
+});
+
+// ---- The recap ----------------------------------------------------------------------------------------------------------
+
+// Through a skill's lesson: eight tries of ten that worked, then a right answer, a wrong one and one skipped; to the recap.
+async function throughSkill({ frame }) {
+  const card = now(frame);
+  const [how, quiz] = ['steps', 'quiz'].map((type) => blockOf('balisong-y2k', type));
+  await press(frame);
+  await goTo(frame, how.id);
+  await card.locator('.step-list .btn-row').nth(how.items.length - 1).click();
+  await press(frame); // Try it
+  await card.locator('.try-it input').fill('8');
+  await press(frame);
+  await goTo(frame, quiz.id);
+  await card.locator('.opt').nth(quiz.questions[0].answer).click();
+  await checkAs(frame, 'Sure');
+  await press(frame); // Next question
+  await card.getByRole('button', { name: /^Move ".*" down$/ }).first().click(); // still not the right order
+  await checkAs(frame, 'Think so');
+  await card.getByRole('button', { name: 'Show answer' }).click();
+  await press(frame); // Next question
+  await card.getByRole('button', { name: 'Skip', exact: true }).click();
+  await goTo(frame, 'recap');
+}
+
+// In the page: how far down the recap each of its parts starts, and every number in it with its size.
+const recapParts = (frame) =>
+  now(frame).evaluate((step) => {
+    const PARTS = { Recap: 'h2', 'Explain it in your own words': '#explain-title', 'the goal, asked back': '#explain-goal', 'the box to answer in': '#explain-text', 'Send to Claude': '.inline-acts > .btn', 'how it went': '.tally', 'what to go over': '.look-again', 'the folds': '.folds', 'the foot': '.cell > .acts' };
+    const top = (e) => (e?.checkVisibility() ? e.getBoundingClientRect().top : null);
+    const numbers = [];
+    const texts = document.createTreeWalker(step.querySelector('.cell'), NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) if (/\d/.test(texts.currentNode.data) && texts.currentNode.parentElement.checkVisibility()) numbers.push([texts.currentNode.data.trim(), parseFloat(getComputedStyle(texts.currentNode.parentElement).fontSize)]);
+    return { tops: Object.entries(PARTS).map(([name, part]) => [name, top(step.querySelector(part))]), numbers, heading: parseFloat(getComputedStyle(step.querySelector('h2')).fontSize) };
+  });
+
+for (const place of Object.keys(PLACES)) {
+  for (const theme of ['dark', 'light']) {
+    test(`the opening page and the recap (${place}, ${PLACES[place].width}px, Claude's ${theme} look): the way in with a photo and with safety notes; then explaining it first, how it went, what to go over, and the one thing most worth doing next`, { timeout: 120000 }, async () => {
+      const sheet = `d-pages-${place}-${theme}`;
+      await inPlace(place, theme, async (host) => {
+        const { frame } = host;
+        await show(host, { photo: 'landscape' });
+        await looks(host, 'the opening page');
+        await take(sheet, 0, 'The opening page', host);
+        await show(host, { example: 'balisong-y2k', photo: 'portrait' });
+        await looks(host, 'the opening page of a skill');
+        await take(sheet, 1, 'A skill, with a tall photo', host);
+
+        await throughSkill(host);
+        await looks(host, 'the recap');
+        const { tops, numbers, heading } = await recapParts(frame);
+        assert.ok(tops.every(([, top], i) => top !== null && (!i || top > tops[i - 1][1])), `explaining it comes first: ${JSON.stringify(tops)}`);
+        assert.equal(await now(frame).locator('details .explain-back').count(), 0, 'and is not folded away');
+        assert.ok(numbers.length > 5 && numbers.every(([, size]) => size < heading), `no number is as large as the ${heading}px heading: ${JSON.stringify(numbers)}`);
+        assert.equal(await now(frame).locator('#explain-goal').textContent(), 'How would you land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles?');
+        assert.deepEqual(await recapOf(frame), {
+          tally: '1 correct 1 not quite 1 skipped 8/10 worked, target 8',
+          lists: { 'Go over these': ['6. Fingers, order and parts | Questions 2 and 3 | Not quite'] },
+          main: 'Review the 2',
+        });
+        await take(sheet, 2, 'The recap', host);
+      });
+      await save(sheet, PLACES[place].width);
+    });
+  }
+}
+
+test('Send to Claude posts the goal and the answer once, by its button or by Ctrl+Enter, and opens the key points then; with nothing written it asks for a few sentences', { timeout: 60000 }, async () => {
+  await inPlace('chat', 'light', async (host) => {
+    const { frame, seen } = host;
+    const { topic, goal } = await show(host);
+    await press(frame);
+    await goTo(frame, 'recap');
+    const card = now(frame);
+    const [box, send] = [card.locator('#explain-text'), card.getByRole('button', { name: 'Send to Claude' })];
+    const line = card.locator('.inline-acts > .small-note');
+    const points = () => card.locator('.key-points').evaluate((e) => e.open);
+    assert.equal(await line.textContent(), 'Claude checks it against the sources and answers in the chat.');
+    const [button, note] = [await send.boundingBox(), await line.boundingBox()];
+    assert.ok(note.x > button.x + button.width && note.y < button.y + button.height && note.y + note.height > button.y, 'where it goes stands beside the button');
+
+    await send.click();
+    assert.equal(await line.textContent(), 'Write a few sentences first.');
+    assert.ok(await box.evaluate((e) => e === document.activeElement), 'and the keyboard is in the box');
+    assert.deepEqual([seen.messages, await points()], [[], false]);
+
+    const posts = (text) => `My goal in this lesson on ${topic}: ${goal}\n\nHere is my answer, in my own words:\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
+    await box.fill('Each pivot is the largest item left.');
+    await send.click();
+    await until(() => line.textContent(), (t) => t === 'Check the chat: send it there if Claude asks.', 'what became of it, in the line’s place');
+    assert.deepEqual([seen.messages, await points()], [[posts('Each pivot is the largest item left.')], true]);
+    assert.deepEqual(await send.boundingBox(), button, 'and nothing moved');
+
+    await box.fill('So a split takes off one item.');
+    await box.press('Control+Enter');
+    await until(() => seen.messages, (sent) => sent.length === 2, 'the second message');
+    assert.equal(seen.messages[1], posts('So a split takes off one item.'));
+    assert.equal(await at(frame), 'step-recap', 'and Enter pressed nothing else');
+  });
+});
+
+test('the foot of the recap has one button, for what is most worth doing next: a step not opened yet, the review, a question left, then more practice; and what to go over says what the student did there, with a press for another go', { timeout: 60000 }, async () => {
+  await inPlace('chat', 'dark', async (host) => {
+    const { frame, seen } = host;
+    const [note, quiz, practice] = ['note', 'quiz', 'practice'].map((type) => blockOf('quicksort', type));
+    const { topic } = await show(host, { lesson: { blocks: [note, quiz, practice] } });
+    const card = now(frame);
+    // To the recap by its number beside the card, for its tally, its button and its rows.
+    const recap = async (tally, main, rows = []) => {
+      await frame.locator('#chips .chip').last().click();
+      const { lists, ...shown } = await recapOf(frame);
+      assert.deepEqual({ ...shown, rows: lists['Go over these'] ?? [] }, { tally, main, rows });
+      assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), [main]);
+    };
+    const go = async () => {
+      await press(frame);
+      return at(frame);
+    };
+    const [q] = quiz.questions;
+    const [wrong, missed] = [q, q.again].map(({ options, answer }) => options[answer === 0 ? 1 : 0]);
+    const pick = (words) => card.locator('.opt').filter({ has: frame.getByText(words, { exact: true }) }).click();
+    const row = `2. ${quiz.title} | You said “${wrong}”.`;
+
+    await press(frame);
+    await recap('3 not tried', 'Go to step 2');
+    assert.equal(await go(), 'step-check');
+    await pick(wrong);
+    await checkAs(frame, 'Sure');
+    await recap('1 not quite 2 not tried', 'Review the 1', [`${row} | Not quite`]);
+    assert.equal(await go(), 'step-check-0-review');
+    await pick(missed);
+    await press(frame); // Check
+    await recap('1 not quite 2 not tried', 'Go to step 3', [`${row} Missed in the review. | Not quite`]);
+    await card.locator('.look-again .btn-row').first().click();
+    assert.equal(await at(frame), 'step-check-0-review', 'another go');
+    await pick(q.again.options[q.again.answer]);
+    await press(frame); // Check
+    await recap('1 put right in the review 2 not tried', 'Go to step 3');
+    assert.equal(await go(), 'step-practice');
+    await card.locator('.answer').fill('15');
+    await press(frame); // Check
+    await recap('1 correct 1 put right in the review 1 not tried', 'Answer the 1 you left');
+    assert.equal(await go(), 'step-practice');
+    await press(frame); // Next problem
+    await card.locator('.answer').fill('none');
+    await press(frame); // Check
+    await recap('2 correct 1 put right in the review', 'Practise more');
+    assert.equal(await card.locator('.look-again').isVisible(), false, 'and there is nothing to go over');
+    assert.equal(await go(), 'step-recap');
+    await until(() => seen.messages, (sent) => sent.length === 1, 'the request for more practice');
+    assert.equal(seen.messages[0], `Please give me more practice on ${topic} (use the practice tool). My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; in the review: 1 of 1 right.`);
+  });
+});
+
+test('the recap tells results apart by a sign and a word, not by colour alone: right, not quite, not sure, skipped, put right in the review and not tried', { timeout: 60000 }, async () => {
+  await inPlace('chat', 'light', async (host) => {
+    const { frame } = host;
+    const card = now(frame);
+    const blocks = ['quiz', 'practice'].map((type) => blockOf('python-basics', type));
+    const [quiz] = blocks;
+    await show(host, { example: 'python-basics', lesson: { blocks } });
+    await press(frame);
+    const answer = (q, right) => card.locator('.opt').nth(right ? q.answer : q.answer === 0 ? 1 : 0).click();
+    const [first, second, third] = quiz.questions;
+    await answer(first, true);
+    await checkAs(frame, 'Sure');
+    await press(frame); // Next question
+    await answer(second, false);
+    await checkAs(frame, 'Sure');
+    await card.getByRole('button', { name: 'Show answer' }).click();
+    await press(frame); // Next question
+    await answer(third, true);
+    await checkAs(frame, 'Not sure');
+    await card.locator('.explain').fill('It sorts the list in place.');
+    await press(frame); // Explain
+    await press(frame); // Next question
+    await card.getByRole('button', { name: 'Skip', exact: true }).click();
+    const toRecap = async () => {
+      await goTo(frame, 'recap'); // past the review cards, which stay to come
+      return recapOf(frame);
+    };
+    const { title } = quiz;
+    assert.deepEqual(await toRecap(), {
+      tally: '1 correct 1 not quite 1 not sure 1 skipped 4 not tried',
+      lists: { 'Go over these': [`1. ${title} | Questions 2, 3 and 4 | Not quite`], 'Not tried yet': [`2. ${blocks[1].title}`] },
+      main: 'Review the 3',
+    });
+    // Each count's sign, as it is drawn: its strokes, or the empty ring.
+    const signs = () => card.locator('.tally .got').evaluateAll((all) => Object.fromEntries(all.map((got) => [got.textContent.replace(/[\d\s]+/g, ' ').trim(), [...got.querySelectorAll('path')].map((p) => p.getAttribute('d')).join() || 'a ring'])));
+    const before = await signs();
+    assert.equal(before['not sure'], before.skipped, 'one mark for not sure and skipped, as on their steps: the words tell them apart');
+    assert.equal(new Set(Object.values(before)).size, 4, JSON.stringify(before));
+
+    // The second, put right in the review; the third, missed there; the fourth, still to come. A question comes back as a
+    // new case, where it has one.
+    const again = ({ again: q, ...own }, right) => {
+      const { options, answer } = q ?? own;
+      return card.locator('.opt').filter({ has: frame.getByText(options[right ? answer : answer === 0 ? 1 : 0], { exact: true }) }).click();
+    };
+    await press(frame);
+    await again(second, true);
+    await press(frame); // Check
+    await press(frame); // Continue
+    await again(third, false);
+    await press(frame); // Check
+    assert.equal((await toRecap()).tally, '1 correct 1 not quite 1 skipped 1 put right in the review 4 not tried');
+    const after = await signs();
+    assert.equal(new Set(Object.values(after)).size, 5, JSON.stringify(after));
+  });
+});
+
+
+// ---- In a lesson's place ------------------------------------------------------------------------------------------------
+
+// In the page: what the card in a lesson's place says and offers.
+const wait = (frame) =>
+  frame.evaluate(() => {
+    const words = (e) => (e?.checkVisibility() ? e.textContent.trim() : null);
+    const all = (parts) => [...document.querySelectorAll(`#wait :is(${parts})`)].map(words).filter((text) => text !== null);
+    return { topic: words(document.getElementById('title')), heading: words(document.getElementById('msg-title')), says: words(document.getElementById('msg')), offers: all('button, summary') };
+  });
+
+for (const place of ['chat', 'phone']) {
+  for (const theme of ['dark', 'light']) {
+    test(`what stands in for a lesson, beside a normal step (${place}, Claude's ${theme} look): the opening page filling in as Claude writes it, or in its card what happened, in two short sentences and one thing to do; a recap with nothing to go over, and a message the chat did not take`, { timeout: 120000 }, async () => {
+      const sheet = `d-pages-states-${place}-${theme}`;
+      await inPlace(place, theme, async (host) => {
+        const { tab, frame, bridge, seen } = host;
+        const { args, result } = results.quicksort;
+        const { topic, level, blocks } = args.lesson;
+        const { structuredContent } = result;
+        // The chat's lesson has a photo on its way. The phone's has none, so its steps stand where they will, and a goal of
+        // one line (Ask takes room from a longer one until d-frame puts it in the head).
+        const photo = place === 'chat' ? { image: { search: 'ducklings', alt: 'A mother duck and her ducklings' } } : {};
+        const goal = place === 'chat' ? args.lesson.goal : 'Sort a list by hand.';
+        const stands = {};
+        const state = async (column, name, expected) => {
+          await until(() => wait(frame), ({ heading, says }) => heading === expected.heading && says === expected.says, name);
+          await looks(host, name);
+          assert.deepEqual(await wait(frame), expected, name);
+          assert.ok((expected.says.match(/[.!?](?=\s|$)/g) ?? []).length <= 2 && expected.offers.filter((text) => text !== 'Details').length <= 1, `${name}: two sentences and one thing to do, at most`);
+          stands[name] = (await measure(frame)).card;
+          await take(sheet, column, name, host);
+        };
+
+        // While Claude writes, bars stand where the goal, the photo and the steps will be. A bar shows on every ground.
+        const names = () => frame.locator('#wait-plan > li').evaluateAll((all) => all.map((li) => li.querySelector('.n + span')?.textContent ?? ''));
+        await state(0, 'Writing, with nothing yet', { topic: null, heading: null, says: 'Writing your lesson', offers: [] });
+        assert.deepEqual(await names(), ['', '', '', '', '']);
+        const bars = await frame.evaluate((chats) => {
+          const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+          // How light these colours are, one over the other, as WCAG counts it.
+          const light = (...colours) => {
+            for (const colour of colours) {
+              pen.fillStyle = colour;
+              pen.fillRect(0, 0, 1, 1);
+            }
+            const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+          };
+          const parts = ['#wait-goal', ...(document.getElementById('wait-photo').checkVisibility() ? ['#wait-photo'] : []), '#wait-size', '#wait-plan > li'];
+          return parts.flatMap((part) => {
+            const bar = getComputedStyle(document.querySelector(part), '::before').backgroundColor;
+            return chats.map((chat) => {
+              const [a, b] = [light(chat), light(chat, bar)];
+              return { part, chat, contrast: Math.max(a, b) / Math.min(a, b) };
+            });
+          });
+        }, CHATS[theme]);
+        assert.ok(bars.length >= 9 && bars.every((bar) => bar.contrast > 1.2), JSON.stringify(bars));
+        await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, level, goal, ...photo, blocks: [...blocks.slice(0, 2), { type: 'quiz' }] } } });
+        await until(names, (list) => list[1] === blocks[1].title, 'the first steps by name');
+        await state(0, 'Writing, with two steps', { topic, heading: null, says: 'Writing your lesson', offers: [] });
+        assert.deepEqual([await frame.locator('#wait-goal').textContent(), await names()], [goal, [blocks[0].title, blocks[1].title, '', '', '']]);
+        await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, goal, ...photo } } });
+        await state(1, 'Written, before its photo', { topic, heading: null, says: 'Getting photos and sources', offers: [] });
+        const written = await measure(frame);
+
+        // What became of it. The head keeps the topic of the one on its way.
+        await bridge.sendToolCancelled({ reason: 'user action' });
+        await state(2, 'Stopped', { topic, heading: 'The lesson was stopped', says: 'Claude can make it again when you’re ready.', offers: ['Details', 'Ask Claude to make it again'] });
+        await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: 'The lesson was refused. blocks[1] needs a title.' }] });
+        await state(2, 'Not ready', { topic, heading: 'The lesson isn’t ready', says: 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.', offers: ['Details'] });
+        await bridge.sendToolResult({ content: [{ type: 'text', text: 'The lesson is ready.' }] });
+        await state(2, 'Nothing came', { topic, heading: 'No lesson to show', says: 'The lesson didn’t reach this page. Claude can make it again.', offers: ['Ask Claude to make it again'] });
+        await bridge.sendToolResult({ ...result, structuredContent: { ...structuredContent, lesson: { topic, goal, blocks: [{ type: 'hologram', id: 'a' }] } } });
+        await state(2, 'Can’t be shown', { topic, heading: 'This lesson can’t be shown', says: 'Claude can make it again. If you see this again, start a new chat.', offers: ['Details', 'Ask Claude to make it again'] });
+        await frame.locator('#msg-more > summary').click();
+        assert.match(await frame.locator('#msg-detail').innerText(), /^blocks\[0\]\.type: /);
+        await looks(host, 'Can’t be shown, with its details');
+        await frame.locator('#retry').click();
+        await until(() => frame.locator('#tutor-note').textContent(), (text) => text === 'Check the chat: send it there if Claude asks.', 'what became of the request');
+        assert.equal(seen.messages.length, 1);
+        assert.match(seen.messages[0], /^Can you make the lesson again\? The page couldn’t show it\.\n\n\S/);
+
+        // The lesson: nothing that was written has moved, and its card is where each of these was.
+        await show(host, { photo: place === 'chat' ? 'landscape' : null, lesson: { goal } });
+        await steady(frame);
+        const open = await measure(frame);
+        await take(sheet, 1, 'The opening page', host);
+        for (const part of ['goal', 'line']) close(open[part].top, written[part].top, `${part}, once the lesson is there`);
+        assert.equal(Boolean(written.photo), place === 'chat', 'a place for the photo on its way');
+        if (written.photo) for (const side of ['left', 'top', 'width']) close(open.photo[side], written.photo[side], `the photo’s ${side}, once it is there`);
+        assert.deepEqual(open.rows.map((row) => Math.round(row.top)), written.rows.map((row) => Math.round(row.top)), 'every step’s row, once the lesson is there');
+        for (const [name, card] of Object.entries(stands)) for (const side of ['left', 'top', 'width']) close(card[side], open.card[side], `${name}: the card’s ${side}`);
+
+        // A normal step; then the recap of a lesson with everything right.
+        const [note, quiz] = ['note', 'quiz'].map((type) => blockOf('quicksort', type));
+        await show(host, { lesson: { blocks: [note, quiz] } });
+        await press(frame);
+        await steady(frame);
+        await take(sheet, 0, 'A normal step', host);
+        await goTo(frame, 'check');
+        await now(frame).locator('.opt').nth(quiz.questions[0].answer).click();
+        await checkAs(frame, 'Sure');
+        await goTo(frame, 'recap');
+        assert.deepEqual(await recapOf(frame), { tally: '1 correct', lists: {}, main: 'Practise more' });
+        assert.equal(await now(frame).locator('.look-again').isVisible(), false);
+        await looks(host, 'nothing to go over');
+        await take(sheet, 3, 'Nothing to go over', host);
+
+        // A message the chat did not take: a line in place of the one beside the button, the message to copy, and Copy.
+        bridge.onmessage = undefined; // so the SDK doesn't warn that it is replaced
+        bridge.onmessage = async () => ({ isError: true });
+        const box = now(frame).locator('#explain-text');
+        const line = now(frame).locator('.inline-acts > .small-note');
+        await box.fill('Each pivot is the largest item left.');
+        await now(frame).getByRole('button', { name: 'Send to Claude' }).click();
+        await until(() => line.textContent(), (text) => text === 'If it didn’t reach the chat, you can copy it from here.', 'what became of the message');
+        await looks(host, 'a message the chat did not take');
+        await take(sheet, 3, 'A message the chat did not take', host);
+        const message = await frame.locator('#copy-text').inputValue();
+        assert.match(message, /^My goal in this lesson on [^]*Each pivot is the largest item left\./);
+        await now(frame).getByRole('button', { name: 'Copy', exact: true }).click();
+        await until(() => line.textContent(), (text) => text === 'Copied. Paste it into the chat.', 'what to do next');
+        await box.fill('');
+        await box.press('Control+V');
+        assert.equal(await box.inputValue(), message, 'it is on the clipboard');
+      });
+      await save(sheet, PLACES[place].width);
+    });
+  }
+}
+
+// ---- The practice page ----------------------------------------------------------------------------------------------------
+
+test('the practice page speaks of its problems, never of a goal or a lesson: while they are written, on its opening page, in its recap and when there are none', { timeout: 60000 }, async () => {
+  // The practice tool's own page, with two problems from research a lesson was built from.
+  const { tools } = await client.listTools();
+  const { contents } = await client.readResource({ uri: tools.find((t) => t.name === 'practice')._meta.ui.resourceUri });
+  const { problems, sources } = (await load('quicksort')).lesson.blocks.find((b) => b.type === 'practice');
+  const args = { research: results.quicksort.args.research, problems, sources };
+  const result = await client.callTool({ name: 'practice', arguments: args });
+  for (const [place, theme] of [['chat', 'dark'], ['phone', 'light']]) {
+    await inPlace(
+      place,
+      theme,
+      async (host) => {
+        const { frame, bridge, seen } = host;
+        const card = now(frame);
+        // Every word that shows, and the names and tooltips of what there is to press.
+        const inWords = async (what) => {
+          await looks(host, what);
+          const words = await frame.evaluate(() => [document.getElementById('nb').innerText, ...[...document.querySelectorAll('#nb :is(button, summary, textarea, input)')].filter((e) => e.checkVisibility()).flatMap((e) => [e.ariaLabel, e.title, e.placeholder])].filter(Boolean).join('\n'));
+          assert.doesNotMatch(words, /\b(goals?|lessons?)\b/i, what);
+        };
+        await until(() => wait(frame), ({ says }) => says === 'Writing your practice problems', 'the page to say what is on its way');
+        assert.equal(await frame.locator('#wait-photo').isVisible(), false, 'no photo is on its way');
+        await inWords('while they are written');
+        await bridge.sendToolInput({ arguments: { ...args, title: 'Sorted lists' } });
+        assert.deepEqual(await until(() => wait(frame), ({ topic }) => topic !== null, 'its title'), { topic: 'Sorted lists', heading: null, says: 'Getting your problems ready', offers: [] });
+        await bridge.sendToolResult(result);
+        await opened(frame);
+
+        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 2 min']);
+        assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Start']);
+        assert.equal(await card.locator('.plan').count(), 0, 'no steps to list');
+        await inWords('the opening page');
+        await take(`d-pages-practice-${place}`, 0, 'A practice set', host);
+
+        await press(frame);
+        await card.locator('.answer').fill('15');
+        await press(frame); // Check
+        await press(frame); // Next problem
+        await card.locator('.answer').fill('500');
+        await press(frame); // Check
+        await goTo(frame, 'recap');
+        assert.equal(await card.locator('#explain-goal').textContent(), 'How would you solve a problem like these?');
+        assert.deepEqual(await recapOf(frame), { tally: '1 correct 1 not quite', lists: { 'Go over these': ['1. Practice | Problem 2: you said “500”. | Not quite'] }, main: 'Review the 1' });
+        await inWords('the recap');
+        await take(`d-pages-practice-${place}`, 1, 'Its recap', host);
+        await card.locator('#explain-text').fill('I count one split at a time.');
+        await card.getByRole('button', { name: 'Send to Claude' }).click();
+        await until(() => seen.messages, (sent) => sent.length === 1, 'the message');
+        assert.match(seen.messages[0], /^Here is how I solve problems on Quicksort, in my own words:\n\nI count one split at a time\.\n\n/);
+
+        await bridge.sendToolResult({ content: [{ type: 'text', text: 'Two problems.' }] });
+        await until(() => wait(frame), ({ heading }) => heading === 'No practice set to show', 'the page to say there are none');
+        await inWords('with nothing to show');
+      },
+      { page: contents[0].text },
+    );
+    await save(`d-pages-practice-${place}`, PLACES[place].width);
+  }
+});
