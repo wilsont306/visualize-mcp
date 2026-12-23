@@ -778,8 +778,8 @@ for (const [how, way] of [
 }
 
 test('going to full screen in the middle of an answer, by Expand on the line at the step\'s top, keeps the field being typed in on the screen, with the keyboard', { timeout: 60000 }, async () => {
-  const c = TYPING[0]; // a run, tall at any width: the line shows
-  const h = await midAnswer(c);
+  const c = TYPING[0];
+  const h = await midAnswer(c, { cap: 800 }); // the run is taller: the line shows
   try {
     moves(h);
     await h.frame.locator('#room-btn').click();
