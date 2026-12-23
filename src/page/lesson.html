@@ -196,7 +196,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
  * A label wraps where one line of it does not fit the card (a narrow panel, larger text), so a button stays inside. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
   border: var(--ds-line) solid var(--ds-control); font: var(--ds-strong) var(--ds-body) var(--font-ui); color: var(--ds-text); text-align: center; }
-.compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.compact { min-width: var(--ds-tap); min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
 .btn-tool { flex: none; display: inline-grid; place-items: center; width: var(--ds-tap); height: var(--ds-tap); color: var(--ds-text-2); }
 .btn-tool .ic { width: var(--ds-icon-tool); height: var(--ds-icon-tool); }
@@ -212,7 +212,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
 button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--ds-text-2); cursor: default; }
-.compact:is(:disabled, [aria-disabled="true"]) { color: var(--ds-control); } /* a compact button's words are in --ds-text-2 already */
+.compact:is(:disabled, [aria-disabled="true"]) { border-color: var(--ds-hair); } /* its words are in --ds-text-2 already: its edge says it */
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
 /* A button that plays and pauses is as wide as the widest of what it says, a line each in its ::after, unseen. */
 .play { display: inline-grid; grid-template-columns: auto auto; align-content: center; gap: 0 var(--ds-s2); }
@@ -778,7 +778,7 @@ tbody th { font-weight: var(--ds-strong); }
 /* On touch the numbers are labels, and the lines with a note have a button each under the code (codeview.js). */
 .line-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .lang-panel > .line-notes { margin-top: var(--ds-s2); }
-.line-notes .btn { min-width: var(--ds-tap); padding-inline: var(--ds-s1); font: var(--ds-strong) var(--ds-code) var(--font-mono); color: var(--ds-help); }
+.line-notes .btn { padding-inline: var(--ds-s1); font: var(--ds-strong) var(--ds-code) var(--font-mono); color: var(--ds-help); }
 /* Under the code: Run and Reset, and how to leave the box. */
 .code-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s2); }
 .lang-panel > .code-acts { margin-top: 0; }

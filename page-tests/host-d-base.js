@@ -472,7 +472,7 @@ const drawn = (part) =>
       probe.style.color = css;
       names[getComputedStyle(probe).color] = name;
     };
-    for (const name of ['text', 'text-2', 'control', 'fill', 'ring', 'go', 'on-go', 'right', 'wrong', 'unsure', 'on-mark']) learn(name, `var(--ds-${name})`);
+    for (const name of ['text', 'text-2', 'control', 'hair', 'fill', 'ring', 'go', 'on-go', 'right', 'wrong', 'unsure', 'on-mark']) learn(name, `var(--ds-${name})`);
     learn('go, mixed', 'color-mix(in srgb, var(--ds-go) 90%, var(--ds-text))');
     learn('none', 'transparent');
     probe.remove();
@@ -537,14 +537,14 @@ test('the buttons are of five kinds with one set of states, and no state moves o
       const { ground, words, edge } = await drawn(segment('normal'));
       assert.deepEqual({ ground, words, edge }, { ground: 'text', words: 'on-mark', edge: '1px text' }, 'the chosen segment, whatever is over it');
     }
-    // One that is off keeps its edge, and does not answer the pointer.
+    // One that is off keeps its words and has the faintest edge, and does not answer the pointer.
     await goTo(frame, 'run');
     const back = card.getByRole('button', { name: 'Back', exact: true });
     assert.ok(await back.isDisabled(), 'there is no move to go back to');
     for (const point of [() => tab.mouse.move(0, 0), () => back.hover({ force: true })]) {
       await point();
       const { ground, words, edge, opacity } = await drawn(back);
-      assert.deepEqual({ ground, words, edge, opacity }, { ground: 'none', words: 'text-2', edge: '1px control', opacity: '1' }, 'a secondary button that is off');
+      assert.deepEqual({ ground, words, edge, opacity }, { ground: 'none', words: 'text-2', edge: '1px hair', opacity: '1' }, 'a second button that is off');
     }
   });
 });

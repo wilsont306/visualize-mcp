@@ -491,8 +491,8 @@ Five kinds. One state set for all of them.
   early is the Next line or the rail. A run with a practice opens it at its last move, and the foot is the practice's: Check,
   then Continue.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
-- A compact button that is off ("Back" before the first move) has its label in `--ds-control`: at rest it is in
-  `--ds-text-2` already. It is the one place that role is used for words.
+- A compact button that is off ("Back" before the first move) has its edge in `--ds-hair`. Its words are in `--ds-text-2`
+  at rest already, and keep it.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
   that line shows, with a fold "All 6 lines" on the heading's row. A line too long for its column breaks between clauses and
   hangs from its own indent.
