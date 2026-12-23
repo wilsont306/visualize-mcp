@@ -599,6 +599,99 @@ test('keys-3, keys-7: Esc in the whole lesson, back to a chat that caps the view
   }
 });
 
+// On a phone the 3D model of a how-to card is at the top of the card in full screen, and over the part in play in the
+// chat. The opening card's photo is under the goal, and under the buttons where the chat caps the view.
+const onPhone = (context) => ({ ...context, platform: 'mobile' });
+const modelIn = (frame) => frame.evaluate(() => (document.querySelector('.steps-rig').parentElement.matches('.steps-body') ? 'the card' : 'the list'));
+test('keys-3, keys-7: Esc in full screen on a phone leaves the keyboard on the part of the card it was on, though the page puts that part elsewhere in the chat: the 3D model, its Play button, the opening card’s photo credit', { timeout: 120000 }, async () => {
+  const how = lessonOf('balisong-y2k').blocks.findIndex((b) => b.type === 'steps');
+  const card = `step-${lessonOf('balisong-y2k').blocks[how].id}`;
+  for (const whole of [false, true]) {
+    const host = await lessonIn('balisong-y2k', onPhone(filled(390, 780)), { height: 780, touch: true });
+    const { frame } = host;
+    try {
+      await start(host);
+      await frame.locator('#segs').click();
+      await frame.locator('#map-list .map-row').nth(how + 1).click();
+      for (const [part, on] of [['.rig-canvas', /^step-[\w-]+: canvas/], ['.rig-acts button', `${card}: button "Play the move"`]]) {
+        if ((await state(frame)).display === 'inline') await frame.locator('#full-btn').click();
+        await until(() => state(frame), (s) => s.display === 'fullscreen', 'full screen');
+        if (whole && !(await state(frame)).whole) {
+          await frame.locator('#settings-btn').click();
+          await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+          await until(() => state(frame), (s) => s.whole, 'the whole lesson');
+          await frame.locator('#settings-btn').click();
+        }
+        assert.equal(await modelIn(frame), 'the card');
+        await frame.locator(`#${card} ${part}`).focus();
+        const from = whole ? 'the whole lesson' : 'full screen';
+        await key(host, 'Escape', { display: 'inline', modes: (m) => m.endsWith('inline'), focus: on, ...(whole && { whole: false, view: 'steps', step: card, part: '1 of 4' }) }, `Esc on ${part}, in ${from}`);
+        assert.equal(await modelIn(frame), 'the list');
+        // The next Enter is for that part, and doesn't go on to the next one of the card.
+        if (part === '.rig-canvas') await key(host, 'Enter', {}, 'Enter on the 3D model, back in the chat');
+        else {
+          await key(host, 'Enter', { focus: /: button "(Pause|Play the move)"$/ }, 'Enter on Play the move, back in the chat');
+          await until(() => frame.locator(`#${card} .rig-stage`).getAttribute('data-t'), (t) => Number(t) > 0, 'the move to play');
+        }
+      }
+      assert.deepEqual(errorsOf(host.seen), []);
+    } finally {
+      await host.tab.close();
+    }
+  }
+
+  const photos = { lesson: { file: 'Bars.jpg', src: 'https://upload.wikimedia.org/x/Bars.jpg', page: 'https://commons.wikimedia.org/wiki/File:Bars.jpg', width: 1200, height: 900, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: 'Bars in a row', caption: null } };
+  const host = await lessonIn('quicksort', onPhone(filled(390, 780)), { height: 780, touch: true, photos });
+  const { frame, bridge, seen, setContext } = host;
+  bridge.onrequestdisplaymode = async ({ mode }) => {
+    seen.modes.push(mode);
+    setContext({ displayMode: mode, containerDimensions: { maxHeight: 480 } });
+    return { mode };
+  };
+  try {
+    const under = () => frame.evaluate(() => document.querySelector('#cell-goal .photo').previousElementSibling.className);
+    assert.equal(await under(), 'goal-text');
+    await frame.locator('#cell-goal .photo a').focus();
+    await key(host, 'Escape', { display: 'inline', modes: 'inline' }, 'Esc on the photo’s credit, in full screen');
+    assert.match(await under(), /^acts/);
+  } finally {
+    await host.tab.close();
+  }
+});
+
+test('keys-7: the 3D model takes the keyboard along to its new place as the host moves the lesson or changes its width by itself, and leaves it in the chat while the student writes there', { timeout: 90000 }, async () => {
+  const how = lessonOf('balisong-y2k').blocks.findIndex((b) => b.type === 'steps');
+  const host = await lessonIn('balisong-y2k', onPhone(filled(390, 780)), { height: 780, touch: true });
+  const { tab, frame, setContext } = host;
+  try {
+    await start(host);
+    await frame.locator('#segs').click();
+    await frame.locator('#map-list .map-row').nth(how + 1).click();
+    const speed = frame.locator('.rig-acts select');
+    await speed.focus();
+    const has = await focusOf(frame);
+    setContext({ displayMode: 'inline' });
+    await until(() => modelIn(frame), (place) => place === 'the list', 'the model over the part in play');
+    assert.equal(await focusOf(frame), has, 'back in the chat');
+    for (const [width, place] of [[640, 'the card'], [390, 'the list']]) {
+      await setWidth(tab, frame, width);
+      assert.equal(await modelIn(frame), place);
+      assert.equal(await focusOf(frame), has, `at ${width}px`);
+    }
+    // In the chat's own message box, the student goes on writing.
+    await tab.evaluate(() => document.body.prepend(Object.assign(document.createElement('textarea'), { id: 'message' })));
+    await tab.locator('#message').click();
+    await tab.keyboard.type('What is ');
+    await setWidth(tab, frame, 640);
+    assert.equal(await modelIn(frame), 'the card');
+    await tab.keyboard.type('a latch?');
+    assert.equal(await tab.locator('#message').inputValue(), 'What is a latch?');
+    assert.deepEqual(errorsOf(host.seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('keys-6: arrowing through the Show choices asks the host for nothing; Space on The whole lesson does', { timeout: 60000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717));
   const { frame, seen } = host;
