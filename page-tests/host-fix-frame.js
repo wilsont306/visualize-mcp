@@ -391,7 +391,7 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
       await h.tab.emulateMedia({ reducedMotion: 'no-preference' });
       const still = () => h.frame.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
       await teach(h, 'quicksort');
-      // Slowed down, so that the page looks for the heading while the card still slides.
+      // Slowed down, so that the page looks for the heading while the card still fades in.
       await h.frame.evaluate(() => document.documentElement.style.setProperty('--ds-dur-2', '1s'));
       while ((await at(h.frame)) !== 'step-check') await tap(h, ['main']);
       await still();
