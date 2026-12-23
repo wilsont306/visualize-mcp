@@ -1525,6 +1525,9 @@ test('in the whole lesson the first press on a row of the recap works, though th
       await frame.locator('#step-check .opt').nth(inStep3('wrong')).click();
       await frame.locator('#step-check [data-primary]').click();
       assert.match(await frame.locator('#step-check .band').textContent(), /^Not quite/);
+      // The page keeps what the check says on the screen until the chat has fitted the frame to it: scrolled after that.
+      if (context !== FILLED) await until(() => frame.evaluate(() => Math.abs(document.documentElement.getBoundingClientRect().height - innerHeight)), (off) => off < 1, 'the frame to be as tall as the lesson again');
+      await drawnTwice(frame);
       await toRecap();
       await hold(tab, frame, recap.getByRole('button', { name: 'Try again' }));
       await until(() => frame.evaluate(() => document.querySelector('#chips [aria-current="step"]').getAttribute('aria-label')), (name) => name.startsWith('Review'), `${what}: the review, on the first press`, 2000);
