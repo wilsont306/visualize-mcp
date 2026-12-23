@@ -142,8 +142,15 @@ const focused = (frame) =>
   });
 // The answer picked on the open card, by its place; -1 for none.
 const picked = (frame) => now(frame).locator('.opt input').evaluateAll((all) => all.findIndex((r) => r.checked));
-// To a step by its number in the strip (0: the goal).
-const toStep = (frame, k) => frame.locator('.chip').nth(k).click();
+// To step k (0 is the goal), as a student would: its number, else (one the strip leaves out beside a short card in the
+// chat) its row in the outline, opened for it.
+async function toStep(frame, k) {
+  const number = frame.locator('#chips .chip').nth(k);
+  if (await number.isVisible()) return number.click();
+  await frame.locator('#map-btn').click();
+  await frame.locator('#map-list .map-row').nth(k).click();
+}
+const toRecap = async (frame) => toStep(frame, (await frame.locator('#chips .chip').count()) - 1);
 
 test('decisions: a second press on Ask closes its list; Enter or Space on Ask opens it on the first question; the arrows move through it; Enter sends the one the keyboard is on; Esc closes it and gives the keyboard back to Ask', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
@@ -306,7 +313,11 @@ test('keys-2: a letter pressed in the open list picks no answer: the answer, the
     await until(() => seen.messages, (m) => m.length === 1, 'the question');
     assert.equal(seen.messages[0], `${from(quiz + 1, blocks.length, check, topic)} The question: “${check.questions[0].q}” I haven’t answered it yet. ${HINT}`);
     assert.ok(await now(frame).locator('.band').isHidden(), 'nothing was checked');
-    // With the list closed, a letter picks an answer as before.
+    // With the list closed, a letter picks an answer again, from the card. On Ask, which has the keyboard, it does
+    // nothing: a key pressed on a button is for that button only.
+    await tab.keyboard.press('c');
+    assert.deepEqual([await picked(frame), await focused(frame)], [0, 'Ask']);
+    await now(frame).locator('.opt input').nth(0).focus();
     await tab.keyboard.press('c');
     assert.equal(await picked(frame), 2);
     assert.deepEqual(seen.errors, []);
@@ -700,7 +711,7 @@ test('content-4: the recap’s messages carry Try it’s count; More practice as
     await now(frame).locator('.try-it input').fill('9');
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^9 of 10 worked/);
-    await frame.locator('.chip').last().click();
+    await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
     const tried = `Try it: 9 of ${how.tries.count} worked, target ${how.tries.target}`;
     await ask(frame);
@@ -741,7 +752,7 @@ test('content-4: with the run’s practice right and a question missed, the reca
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
 
-    await frame.locator('.chip').last().click();
+    await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
     const said = 'questions: 0 of 1 right first time; algorithm practice: 1 of 1 right first time';
     await ask(frame);
@@ -754,7 +765,7 @@ test('content-4: with the run’s practice right and a question missed, the reca
       `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: ${said}.`,
     );
     // Back on the opening card.
-    await frame.locator('.chip').first().click();
+    await toStep(frame, 0);
     await ask(frame);
     assert.ok((await tap(frame, seen, 'Can you explain this goal?')).startsWith(`I’m back at the start of the lesson “${topic}”.`));
     assert.deepEqual(seen.errors, []);
@@ -786,7 +797,7 @@ test('content-4: for a code exercise, More practice says what the student predic
         assert.match(await now(frame).locator('.band').textContent(), /^Not quite/, id);
         named.push(`step ${k + 1}, “${blocks[k].title.replace(/[“”]/g, '"')}”, where ${did}`);
       }
-      await frame.locator('.chip').last().click();
+      await toRecap(frame);
       assert.equal(await at(frame), 'step-recap');
       assert.equal(
         await sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'More practice' })),
@@ -822,13 +833,13 @@ test('content-4: with nothing done, the recap says the student is at it, and Mor
     await teach(bridge);
     await opened(frame);
     await press(frame);
-    await frame.locator('.chip').last().click();
+    await toRecap(frame);
     await ask(frame);
     assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. Can you quiz me on this lesson?`);
     assert.equal(await sent(frame, seen, now(frame).locator('[data-primary]')), `Please give me more practice on ${topic} (use the practice tool).`);
 
     // Every step opened, and every check skipped: done, with each one still to put right.
-    await frame.locator('.chip').first().click();
+    await toStep(frame, 0);
     await press(frame); // Show me step 1
     await press(frame); // on to the run
     await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
@@ -838,7 +849,7 @@ test('content-4: with nothing done, the recap says the student is at it, and Mor
     assert.equal(await at(frame), `step-${blocks[3].id}`);
     await press(frame);
     for (const _ of blocks[4].problems) await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).click();
-    await frame.locator('.chip').last().click();
+    await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
     await ask(frame);
     assert.match(await tap(frame, seen, 'Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}”\\. Still to put right: step 2, `));
@@ -964,7 +975,7 @@ test('content-8: on the step that says a part could not be shown, Ask offers to 
     await bridge.sendToolResult(withLesson(lesson));
     await opened(frame);
     await press(frame);
-    await frame.locator('.chip').nth(4).click();
+    await toStep(frame, 4);
     assert.equal(await at(frame), `step-${practice.id}`);
     assert.match(await now(frame).locator('.left-out').textContent(), new RegExp(`“${vs.title}” couldn’t be shown on this page`));
     const teachIt = `Can you teach me “${vs.title}”?`;

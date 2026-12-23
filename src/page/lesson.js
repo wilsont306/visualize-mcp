@@ -486,6 +486,7 @@ export function start({ font }) {
         progress();
       },
       redraw: null, // redraws what the block shows of its results (a quiz's dots) when any result changes
+      leave: null, // stops what the block has going (a run that plays) when its step is left
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
@@ -511,9 +512,10 @@ export function start({ font }) {
   }
 
   // What a step's line says, and its mark. A step with questions, problems or a code exercise takes its mark from what
-  // became of them (itemState), and its line adds how the review went; any other step shows its own outcome.
+  // became of them (itemState), and its line adds how the review went; any other step shows its own outcome. A step the
+  // student has not had in front of them yet is not started, even where the whole lesson has every card drawn.
   function lineOf(step) {
-    if (!step.built) return { text: 'not started', state: 'todo' };
+    if (!step.built || !step.seen) return { text: 'not started', state: 'todo' };
     const own = step.c?.outcome?.() ?? { text: '', state: 'ok' };
     const keys = step.kind === 'block' ? itemKeys(step.block) : [];
     if (!keys.length) return own;
@@ -556,7 +558,8 @@ export function start({ font }) {
   const named = (id) => (OWN.test(id) ? `.${id}` : id);
   // label: the step's number, or mark: an icon for a step without one (a review, the recap).
   function makeStep({ kind, id, title, verb, label = '', mark: markIcon = null, acts = false }) {
-    const step = { kind, id, title, verb, acts, built: false };
+    // seen: the student has had the step in front of them (see lineOf).
+    const step = { kind, id, title, verb, acts, built: false, seen: false };
     step.row = el('article', { className: 'row step', id: `step-${id}` });
     step.row.dataset.state = 'future';
     const mark = () => (markIcon ? icon(markIcon) : label);
@@ -576,6 +579,7 @@ export function start({ font }) {
       if (open) window.dispatchEvent(new Event('resize'));
     });
     step.c = makeCell(step);
+    watch.observe(step.row); // how much of it the screen shows, for the whole lesson in the chat (reading)
     return step;
   }
 
@@ -1643,7 +1647,9 @@ export function start({ font }) {
       const test = firstTest > 0 && !sameWay ? btn('I can already: test me', 'quiet') : null;
       test?.addEventListener('click', () => {
         testPath = true;
-        go(firstTest);
+        if (paced) return go(firstTest);
+        jump(firstTest);
+        steps[firstTest].c.onTest?.();
       });
       c.secondary(test);
       c.primary(problems ? 'Show me problem 1' : 'Show me step 1');
@@ -1997,6 +2003,7 @@ export function start({ font }) {
         const again = itemKeys(s.block).some(owed);
         const title = el('span', { className: 't', id: `again-${s.id}` }, rich(s.title));
         const to = btn(again ? 'Try again' : `Go to step ${blockSteps().indexOf(s) + 1}`, 'quiet');
+        to.dataset.step = steps.indexOf(s);
         if (again) to.setAttribute('aria-describedby', title.id);
         to.addEventListener('click', () => (again ? retry(s) : jump(steps.indexOf(s))));
         return el('li', {}, markOf(s, state), title, el('span', { className: 'o' }, rich(text)), to);
@@ -2034,7 +2041,10 @@ export function start({ font }) {
         const again = marked.filter(([s, state]) => (itemKeys(s.block).length ? itemKeys(s.block).some(owed) : state === 'miss' || state === 'unsure'));
         const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
         const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
-        look.replaceChildren(...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]));
+        // Drawn again only when what they show changes, so a press on one of them is not lost. From a row that goes, the
+        // keyboard goes on to the main button.
+        const held = look.contains(document.activeElement);
+        fill(look, [...rows('Try these again', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))])]);
 
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
@@ -2047,6 +2057,7 @@ export function start({ font }) {
           shownBeside = offer[1] ?? null;
           c.secondary(shownBeside ? beside[shownBeside] : null);
         }
+        if (held) c.refocus();
       };
       step.refresh();
     };
@@ -2177,9 +2188,14 @@ export function start({ font }) {
     if (k > 0) started = true;
     if (steps[k].kind === 'recap') testPath = false; // the test is over: Continue goes step by step again
     const step = steps[k];
+    if (!step.seen) {
+      step.seen = true; // in front of the student now: once they leave it, its line says how it went
+      if (step.built) drawLine(step);
+    }
     build(step);
     step.refresh?.();
     steps.forEach((s, j) => {
+      if (j !== k) s.c.leave?.(); // what a step left has going (a run that plays) stops
       s.row.dataset.state = j < k ? 'done' : j === k ? 'now' : 'future';
       if (j < k) drawLine(s);
       else {
@@ -2269,9 +2285,10 @@ export function start({ font }) {
   // numbers, the segments and the rows; layoutOutline picks what shows.
   const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
   // The numbers and the rows are one Tab stop each: the step you are on, or the one the arrows moved to, takes Tab. The
-  // arrows, Home and End move between them, and Enter or Space opens a step. Each knows the step it opens (data-step),
-  // so the keyboard keeps its step when they are drawn again, or when the outline folds or opens. A step's number is
-  // named for the step and how it went, and described by what the step is for, as its row is.
+  // arrows, Home and End move between them, and Enter or Space opens a step. (An end of the strip, in the chat, is no
+  // stop of its own: the arrows bring in the numbers it counts, see fitNumbers.) Each knows the step it opens
+  // (data-step), so the keyboard keeps its step when they are drawn again, or when the outline folds or opens. A step's
+  // number is named for the step and how it went, and described by what the step is for, as its row is.
   const lists = [$('chips'), $('map-list')];
   const itemsOf = (list) => [...list.querySelectorAll(':scope > li > button')];
   const stepAt = (b) => (b?.dataset.step === undefined ? -1 : Number(b.dataset.step));
@@ -2291,65 +2308,129 @@ export function start({ font }) {
       e.preventDefault();
       const next = items[Math.max(0, Math.min(items.length - 1, to))];
       for (const b of items) b.tabIndex = b === next ? 0 : -1;
+      if (list === $('chips')) fitNumbers(); // in the chat the strip may have left it out
       next.focus();
     });
   }
+  // A box of numbers, segments or rows is drawn again only when what it shows changes (the markup it was last given is
+  // kept here): a press, the keyboard and the scroll in it are left alone while the cards change round it, as a run
+  // that plays does on every move. Drawn again with the keyboard on a step in it, it gives it back to the same step.
+  let drawn = new WeakMap();
+  function fill(box, nodes) {
+    const html = nodes.map((node) => node.outerHTML).join('');
+    if (drawn.get(box) === html) return false;
+    drawn.set(box, html);
+    const kept = box.contains(document.activeElement) ? stepAt(document.activeElement) : -1;
+    box.replaceChildren(...nodes);
+    if (kept >= 0) box.querySelector(`button[data-step="${kept}"]`)?.focus({ preventScroll: true });
+    return true;
+  }
+  let keptAt = null; // the step the boxes last brought into view
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
     layoutOutline();
     if (!lesson) return;
-    const keys = lists.find((list) => list.contains(document.activeElement)); // the keyboard, in the numbers or the rows
-    const held = keys ? stepAt(document.activeElement) : -1;
+    const kept = lists.some((list) => list.contains(document.activeElement)) ? stepAt(document.activeElement) : -1;
     // Where Continue goes, for its row to say so: after the review, when one comes first.
     const next = paced ? pathFrom(at)[0] : null;
     const reviewFirst = next?.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
     const marks = []; // each step's state as its number shows it ('now' for the open one), for the segments and the rows
-    $('chips').replaceChildren(
-      ...steps.map((s, j) => {
-        const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
-        const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
-        marks[j] = state || 'now';
-        const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
-        const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
-        // The name starts with what the number stands for: a step, the goal, a review or the recap.
-        chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
-        chip.setAttribute('aria-description', plain(summaryOf(s))); // not the title, which says the name again
-        chip.dataset.step = j;
-        if (j === at) chip.setAttribute('aria-current', 'step');
-        chip.addEventListener('click', () => jump(j));
-        return el('li', {}, chip);
-      }),
-    );
+    const chips = steps.map((s, j) => {
+      const state = !s.built ? 'todo' : j === at ? '' : s.state ?? 'ok';
+      const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : null;
+      marks[j] = state || 'now';
+      const chip = el('button', { type: 'button', className: `chip ${state}`, title: s.title }, n ?? icon(CHIP[s.kind]));
+      const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built && s.seen ? 'not tried' : 'not started' }[state];
+      // The name starts with what the number stands for: a step, the goal, a review or the recap.
+      chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
+      chip.setAttribute('aria-description', plain(summaryOf(s))); // not the title, which says the name again
+      chip.dataset.step = j;
+      if (j === at) chip.setAttribute('aria-current', 'step');
+      chip.addEventListener('click', () => jump(j));
+      return el('li', {}, chip);
+    });
     $('seg-track').style.setProperty('--n', marks.length); // the gaps between segments shrink as steps are added
-    $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');
-    $('map-list').replaceChildren(...steps.map(row));
-    // The keyboard keeps its step in the numbers and rows drawn afresh.
-    for (const list of lists) {
-      const stop = rove(list, held);
-      if (list === keys) stop?.focus({ preventScroll: true });
-    }
+    const changed = [
+      fill($('chips'), chips),
+      fill($('map-list'), steps.map(row)),
+      fill($('seg-track'), marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` }))),
+    ];
+    // Numbers or rows drawn again have their Tab stop on the step the keyboard is on there, else on the one you are on.
+    lists.forEach((list, i) => changed[i] && rove(list, kept));
     // The opening card's list: what each step is for, and once the lesson has started, how it went.
-    $('plan')?.replaceChildren(...blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
+    if ($('plan')) fill($('plan'), blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
     $('prev').disabled = at <= 0;
     $('onward').disabled = at >= steps.length - 1;
-    showCurrent();
+    // The step you are on comes into view in the boxes when the student goes to another; otherwise they stay as the
+    // student left them, and only what they show is laid out again.
+    if (at !== keptAt) showCurrent();
+    else if (changed.some(Boolean)) showCurrent({ keep: false });
   }
   // The strip's numbers and the outline's rows each scroll in a box of their own. The step you are on stays in view
   // there. Where the numbers or the rows go on past the top or the bottom of the box, they fade out at that end, so it
   // shows there is more to scroll to: as deeply as the box's scroll padding, and no deeper than what is out of sight
-  // past that end (CSS: --above, --below).
+  // past that end (CSS: --above, --below). keep: false leaves the boxes scrolled where they are.
   const scrollers = [$('chips'), $('step-map')];
   const edgeOf = (box) => parseFloat(getComputedStyle(box).scrollPaddingTop) || 0;
-  function showCurrent() {
-    // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
-    if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
+  function showCurrent({ keep = true } = {}) {
+    if (keep) keptAt = at;
+    // Over the card, or beside it in the chat, the frame grows to show the outline's box as tall as its rows need (CSS:
+    // --rows).
+    if (outline === 'over' || outline === 'side') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
+    const was = outlinePlace();
+    fitNumbers();
+    keepPlace(was); // an end of the strip may have gone with the keyboard on it
+    // Rows opened from an end of the strip stay at that end until the student goes to another step.
+    if (rowsFrom?.at !== at) rowsFrom = null;
     for (const box of scrollers) {
+      const rows = box === $('step-map') ? rowsFrom : null;
       const keys = box.contains(document.activeElement) && document.activeElement !== box; // the step the keyboard is on
-      keepInView(box, keys ? document.activeElement : box.querySelector('[aria-current="step"]'));
+      if (keep && rows) box.scrollTop = rows.end === ends[0] ? 0 : box.scrollHeight;
+      if (keep) keepInView(box, keys ? document.activeElement : rows ? null : box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
+  // In the chat the strip does not scroll in its box: Claude asks a view in the chat not to scroll inside itself, and
+  // there a swipe may scroll the chat instead. Where the numbers do not all fit beside the card, the strip shows the
+  // ones round the step you are on, or round the one the arrows moved to (its Tab stop, which so always shows), and at
+  // each end with more, a button that says how many more and opens the outline at that end of its rows (showList): with
+  // the recap below, or the goal above, and the steps the button counts, as many as the box has room for.
+  const ends = [$('more-up'), $('more-down')];
+  let rowsFrom = null; // the end the rows were opened from, and the step they were opened on; null from a button
+  function fitNumbers() {
+    const list = $('chips');
+    const items = [...list.children];
+    for (const item of items) item.hidden = false;
+    // The room the numbers have without the ends is the list's, with every number in it, and that of the ends that show.
+    // An end that shows is not taken away to measure, so the keyboard stays on it.
+    const freed = ends.reduce((px, button) => px + button.offsetHeight, 0);
+    if (outline !== 'strip' || !inlineInChat() || items.length < 2 || list.scrollHeight <= list.clientHeight + freed + 1) {
+      for (const end of ends) end.hidden = true;
+      return;
+    }
+    // How many numbers fit in that room, with this many ends.
+    const style = getComputedStyle(list);
+    const pitch = items[1].offsetTop - items[0].offsetTop;
+    const room = list.clientHeight + freed - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) + (parseFloat(style.rowGap) || 0);
+    if (!freed) ends[0].hidden = false;
+    const end = Math.max(...ends.map((button) => button.offsetHeight));
+    if (!freed) ends[0].hidden = true;
+    const fits = (n) => Math.max(1, Math.floor((room - n * end) / pitch));
+    const k = items.findIndex((item) => item.firstChild.tabIndex === 0);
+    let shown = fits(2);
+    let first = Math.min(Math.max(0, k - Math.floor((shown - 1) / 2)), items.length - shown);
+    if (first <= 0) [first, shown] = [0, fits(1)];
+    else if (first + shown >= items.length) [first, shown] = [items.length - fits(1), fits(1)];
+    items.forEach((item, j) => (item.hidden = j < first || j >= first + shown));
+    for (const [button, more, where] of [[ends[0], first, 'above'], [ends[1], items.length - first - shown, 'below']]) {
+      button.hidden = more <= 0;
+      button.textContent = `+${more}`;
+      button.title = `${more} more ${where}: show every step`;
+      button.setAttribute('aria-label', button.title);
+    }
+  }
+  for (const end of ends) end.addEventListener('click', () => showList(true, { from: end }));
   // Scrolls a box, and nothing around it, to bring a part of it into view: to the middle, when any of it is out of
   // sight or where an end of the box fades out.
   function keepInView(box, part) {
@@ -2359,6 +2440,13 @@ export function start({ font }) {
     const edge = edgeOf(box);
     if (r.top < b.top + edge || r.bottom > b.bottom - edge) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
   }
+  // Whether a part of a box shows whole in it, clear of the ends where it fades out.
+  function inSight(box, part) {
+    const b = box.getBoundingClientRect();
+    const r = part.getBoundingClientRect();
+    const [above, below] = ['--above', '--below'].map((end) => parseFloat(box.style.getPropertyValue(end)) || 0);
+    return r.top >= b.top + above - 0.5 && r.bottom <= b.bottom - below + 0.5;
+  }
   function fade(box) {
     const edge = edgeOf(box);
     box.style.setProperty('--above', `${Math.min(edge, box.scrollTop)}px`);
@@ -2366,8 +2454,12 @@ export function start({ font }) {
   }
   for (const box of scrollers) box.addEventListener('scroll', () => fade(box), { passive: true });
   // A box changes height with the open card and with the frame, and the rows change height with the text's size.
-  const sized = new ResizeObserver(showCurrent);
+  const sized = new ResizeObserver(() => showCurrent());
   for (const part of [...scrollers, $('map-list')]) sized.observe(part);
+  // The room the boxes have changes with the outline's cell, as tall as the card beside it, and with the view's height
+  // (in a chat, once the chat has heard the page's new height): what they show is laid out again, scrolled as it was.
+  new ResizeObserver(() => showCurrent({ keep: false })).observe($('outline'));
+  addEventListener('resize', () => showCurrent({ keep: false }));
 
   // ---- The rows: every step to jump from ----------------------------------------------------------------------------
   // In the open outline, in the list a phone's bar opens, and on the opening card: each step's mark, its number, its
@@ -2449,20 +2541,27 @@ export function start({ font }) {
   // ---- The outline, by the room the frame has -----------------------------------------------------------------------
   // Under 600px (ROOMY) there is none: the bar's segments open the rows in place of the open card. Wider, the outline
   // is open if the student opened it, and from 1050px (WIDE) unless they folded it. Open, it sits beside the cards
-  // ('side') where that leaves the open card CARD_LEAST wide; with less room it stays the strip ('strip'), which opens
-  // over the card ('over') until a step is picked, Esc, or a press outside it.
+  // ('side') where it has its 320px (CSS) and the open card keeps CARD_LEAST; with less room it stays the strip
+  // ('strip'), which opens over the card ('over') until a step is picked, Esc, or a press outside it. Opened over the
+  // card, or in its place on a phone, it moves beside the card once the frame has room for it there.
   const ROOMY = matchMedia('(min-width: 600px)');
   const WIDE = matchMedia('(min-width: 1050px)');
   const CARD_LEAST = 520;
   let outline = null; // 'strip', 'side' or 'over'; null on a phone, and before the lesson starts
   const rowsShow = () => outline === 'side' || listing;
+  // Whether the outline open as the student left it (auto: open where the frame is wide).
+  const keptOpen = () => (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open');
   // Whether the open card keeps its least width with the outline open beside it: measured, as the page would lay it
-  // out.
+  // out, and as if the page's scrollbar took no room. Where the frame has a height of its own, a step taller than the
+  // frame brings one (15px where scrollbars take room) and a shorter step none, so a short step and a tall one get the
+  // same answer, and on a tall one the card gives the scrollbar its width. (A page zoomed in on a tablet can say its
+  // window is narrower than itself: no scrollbar then.)
   function fitsBeside() {
     const nb = $('nb');
     const was = nb.dataset.outline;
     nb.dataset.outline = 'side';
-    const fits = $('cards').getBoundingClientRect().width >= CARD_LEAST - 0.5;
+    const bar = Math.max(0, innerWidth - document.documentElement.clientWidth);
+    const fits = $('cards').getBoundingClientRect().width + bar >= CARD_LEAST - 0.5;
     if (was === undefined) delete nb.dataset.outline;
     else nb.dataset.outline = was;
     return fits;
@@ -2471,7 +2570,12 @@ export function start({ font }) {
     const was = outlinePlace();
     const nb = $('nb');
     const on = !$('bar').hidden && ROOMY.matches;
-    const open = on && (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open') && fitsBeside();
+    const open = on && (listing || keptOpen()) && fitsBeside();
+    // A list the student opened over the card or in its place, with room beside the card now: open there, as kept.
+    if (open && listing && !keptOpen()) {
+      settings.outline = 'open';
+      keepSettings();
+    }
     if (open || $('bar').hidden) listing = false;
     const mode = !on ? null : open ? 'side' : listing ? 'over' : 'strip';
     if (mode) nb.dataset.outline = mode;
@@ -2482,7 +2586,7 @@ export function start({ font }) {
     const shown = open || listing;
     $('step-map').hidden = !shown;
     for (const b of toggles) b.setAttribute('aria-expanded', String(shown));
-    $('map-btn').replaceChildren(icon(shown ? 'left' : 'list'));
+    fill($('map-btn'), [icon(shown ? 'left' : 'list')]);
     $('map-btn').title = shown ? 'Fold the steps' : 'Show the steps by name';
     $('cards').inert = mode === 'over'; // the card under an outline that is over it waits
     keepPlace(was);
@@ -2496,49 +2600,82 @@ export function start({ font }) {
   // steps. Null where it is not in the outline.
   function outlinePlace() {
     const a = document.activeElement;
-    return lists.some((list) => list.contains(a)) || toggles.includes(a) ? { a, step: stepAt(a) } : null;
+    return lists.some((list) => list.contains(a)) || toggles.includes(a) || ends.includes(a) ? { a, step: stepAt(a) } : null;
   }
   // When the outline changes by itself (the frame got wider or narrower) and hides what had the keyboard, the keyboard
   // goes on from the same step in what shows now, its number or its row, else from the button that opens the steps.
   function keepPlace(was) {
     if (!was || was.a.getClientRects().length) return;
     const shows = (b) => b?.getClientRects().length > 0;
-    const same = lists.flatMap(itemsOf).find((b) => was.step >= 0 && stepAt(b) === was.step && shows(b));
-    (same ?? toggles.find(shows))?.focus({ preventScroll: true });
+    const list = lists.find((l) => itemsOf(l).some((b) => was.step >= 0 && stepAt(b) === was.step && shows(b)));
+    (list ? rove(list, was.step) : toggles.find(shows))?.focus({ preventScroll: true });
   }
-  // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from). It changes
-  // with what is above them: the title as the frame gets narrower, the settings, the line for a step that needs room.
-  // And how tall the chat lets the view be, where it says (--cap): an outline over the card asks for no more.
+  // How far the open settings push down what is under them. They come and go above the columns and the open step, so
+  // they take no room from the outline (place) and do not make a step need more room (fit).
+  const settingsHeight = () => ($('settings').hidden ? 0 : $('settings').offsetHeight + parseFloat(getComputedStyle($('settings')).marginTop));
+  // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from), as if the
+  // settings were closed. It changes with what is above them: the title as the frame gets narrower, the line for a
+  // step that needs room. And how tall the chat lets the view be, where it says (--cap): an outline over the card asks
+  // for no more. And how tall a phone's step bar is (--bar-h), for what comes to rest under it: the settings, and a
+  // card brought up.
   function place() {
-    $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY)}px`);
+    $('outline').style.setProperty('--from', `${Math.round($('cols').getBoundingClientRect().top + scrollY - settingsHeight())}px`);
     const box = (inlineInChat() && host?.getHostContext()?.containerDimensions) || {};
     const cap = box.maxHeight ?? box.height;
     if (cap > 0) $('outline').style.setProperty('--cap', `${cap}px`);
     else $('outline').style.removeProperty('--cap');
+    $('nb').style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
   }
   const above = new ResizeObserver(place);
   for (const id of ['title-block', 'settings', 'room']) above.observe($(id));
   // Opens the rows, or puts them away. Beside the cards the outline stays as the student leaves it, and the choice is
   // kept. Over the card, or in its place on a phone, the rows are open until a step is picked or they are closed: then
-  // they take the focus, and closed with Esc give it back to the button that opened them.
+  // they take the focus, and closed with Esc give it back to the button that opened them. from: the end of the strip
+  // they are opened from. They open at that end of the rows (showCurrent), and the focus goes, without scrolling them,
+  // to the step the end counts that is nearest the strip's numbers and shows whole.
   const toggles = [$('map-btn'), $('segs')];
-  function showList(open, { refocus = false } = {}) {
+  let cardAt = 0; // where the card the student is on was in the view, when the rows opened
+  function showList(open, { refocus = false, from = null, up = true } = {}) {
     if (open === rowsShow()) return;
-    if (open ? ROOMY.matches && fitsBeside() : outline === 'side') {
+    const beside = open ? ROOMY.matches && fitsBeside() : outline === 'side';
+    if (open && !beside) showSettings(false); // one panel over the card at a time
+    const cardTop = () => steps[at].row.getBoundingClientRect().top;
+    if (open) cardAt = cardTop();
+    // The steps the end counts, the nearest to it first: the strip shows its numbers again once the rows open.
+    const first = [...$('chips').children].findIndex((item) => !item.hidden);
+    const counted = !from ? [] : steps.map((_, k) => k).filter((k) => $('chips').children[k].hidden && (from === ends[0] ? k < first : k > first));
+    if (from === ends[0]) counted.reverse();
+    const opener = rowsFrom?.end;
+    if (refocus) document.activeElement.blur(); // it goes back to what opened the rows (below), not to the same step's number
+    rowsFrom = from && { end: from, at };
+    if (beside) {
       settings.outline = open ? 'open' : 'folded';
       keepSettings();
     } else listing = open;
     layoutOutline();
     if (!open) {
-      if (refocus) toggles.find((b) => b.offsetParent !== null)?.focus();
+      // On a phone the cards are back in place of the rows, and the page goes back to where it was, so the card is
+      // where the student left it. In the whole lesson the card comes up instead, as the chat may have scrolled too,
+      // but not when the settings close the rows (up: false), to come up themselves (showSettings).
+      if (!outline) {
+        fit(); // the line for a step that needs more room comes back with the card
+        if (up && !paced && at > 0) bringUp();
+        else scrollBy(0, cardTop() - cardAt);
+      }
+      if (refocus) [opener, ...toggles].find((b) => b?.offsetParent)?.focus();
       return;
     }
-    if (listing) {
-      $('settings').hidden = true; // one panel over the card at a time
-      $('settings-btn').setAttribute('aria-expanded', 'false');
-    }
     layoutBar();
-    $('map-list').querySelector('[aria-current="step"]')?.focus();
+    if (from) {
+      const rows = counted.map((k) => $('map-list').children[k].querySelector('.map-row'));
+      return (rows.find((row) => inSight($('step-map'), row)) ?? rows.at(-1))?.focus({ preventScroll: true });
+    }
+    const here = $('map-list').querySelector('[aria-current="step"]');
+    if (!here || outline) return here?.focus();
+    // On a phone the rows are in the page, in place of the card, and the list is taller than the frame was: the step
+    // you are on comes to the middle of the view, and again once the chat has made the frame as tall as the list.
+    here.focus({ preventScroll: true });
+    inView(() => here.scrollIntoView({ block: 'center' }));
   }
   $('segs').prepend(icon('list'));
   for (const b of toggles) b.addEventListener('click', () => showList(!rowsShow()));
@@ -2553,10 +2690,156 @@ export function start({ font }) {
     },
     true,
   );
-  // The room changes with the frame's width, with the host's safe area (the page's own padding) and with where the
-  // page is shown.
+  // The room changes with the frame's width, with the host's safe area (the page's own padding), with where the page is
+  // shown and with the style (a phone's step bar is taller in some).
   addEventListener('resize', layoutOutline);
-  new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display'] });
+  new MutationObserver(layoutOutline).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-display', 'data-style'] });
+
+  // ---- The whole lesson: where the student is -----------------------------------------------------------------------
+  // With every card open, "you are here" is the card the student picked (its row or its number), or pressed or typed in,
+  // and as they scroll, the one they are reading. A card is seen once they scroll down past it, or stay on it to read it
+  // (READS); one not seen yet is not marked done (lineOf). What takes the page past a card without them does not count:
+  // the page bringing a card up, the way back up the page, a key that goes to its other end at once, a chat that scrolls
+  // by itself.
+  const READS = 5000; // a card they stay on for 5 seconds is one they read
+  let since = Infinity; // when they came to the card they are on, by themselves (performance.now)
+  // The step to go back to from the page's top, where the ways back are (setView): the last one they picked, worked in or
+  // read, and not one they only looked at on the way. The goal and the recap, where a look at the whole lesson starts and
+  // ends, are not read by staying on them, and a press in the goal's card, up there too, is not work on a step.
+  let returnTo = null;
+  // The student is on step k now. theirs: they went there, and not the chat, scrolling by itself.
+  function moveTo(k, theirs = true) {
+    const [t, left] = [performance.now(), steps[at]];
+    if (t - since > READS) {
+      left.seen = true;
+      if (left.kind !== 'intro' && left.kind !== 'recap') returnTo = left;
+    }
+    [at, since] = [k, theirs ? t : Infinity];
+  }
+  // The card the keyboard went to last, by a key or a press. It is the one to go back to, one step at a time (setView),
+  // until the student goes on from it: it is off the screen, or they scroll on to read another (follow).
+  let keysOn = null;
+  $('steps').addEventListener('focusin', ({ target }) => (keysOn = steps.find((s) => s.row.contains(target)) ?? null));
+  const tellStep = () => tell({ type: 'step', step: stepName(), block: steps[at].block?.id ?? null });
+  // They picked step k, or pressed or typed in its card.
+  function workOn(k) {
+    const known = k === at && steps[k].seen;
+    if (k !== at) moveTo(k);
+    steps[k].seen = true;
+    if (steps[k].kind !== 'intro') returnTo = steps[k];
+    if (known) return;
+    progress();
+    tellStep();
+  }
+  // Brings up the card the student is on. It stays the one they are on until they scroll, tap or press a key: a short
+  // card, or one near the lesson's end, comes up with the line they read at on another (reading). A chat can scroll
+  // without the page hearing it, so a card that was up is let go once it is off the screen, too. In a frame of a new size
+  // it comes up again.
+  let held = null; // 'coming', then 'up'
+  function bringUp(behavior = 'auto') {
+    held = 'coming';
+    const { row } = steps[at];
+    place(); // a phone's step bar as tall as it is now, for the card to clear
+    row.scrollIntoView({ block: 'start', behavior });
+    // Watched afresh, the observer reports on it even if as much of it shows as before.
+    watch.unobserve(row);
+    watch.observe(row);
+  }
+  // In full screen the page scrolls in its frame. Inline the chat scrolls the frame, out of the page's sight, but an
+  // observer in the frame sees how much of each card the screen cuts off, at its top and at its bottom. (A card that is
+  // off the screen has no entry.)
+  const cuts = new Map();
+  const watch = new IntersectionObserver(
+    (changes) => {
+      for (const { target, isIntersecting, boundingClientRect: card, intersectionRect: part } of changes) {
+        if (isIntersecting) cuts.set(target, { top: part.top - card.top, bottom: card.bottom - part.bottom });
+        else cuts.delete(target);
+      }
+      if (inlineInChat()) follow();
+    },
+    { threshold: Array.from({ length: 101 }, (_, k) => k / 100) },
+  );
+  // The card the student is reading: the one across a line a third of the way down the view, but the first while its top
+  // is in view, and the last in view once the lesson's end is. shows: every card in view; middle: how far down the page
+  // the middle of the view is; size: the frame's. Null while no card shows.
+  function reading() {
+    const cards = steps.map((s) => ({ s, row: s.row.getBoundingClientRect() })).filter(({ row }) => row.height);
+    let [top, bottom] = [0, innerHeight];
+    if (inlineInChat()) {
+      const parts = cards.filter(({ s }) => cuts.has(s.row)).map(({ s, row }) => [row.top + cuts.get(s.row).top, row.bottom - cuts.get(s.row).bottom]);
+      [top, bottom] = [Math.min(...parts.map((p) => p[0])), Math.max(...parts.map((p) => p[1]))];
+    }
+    const shows = cards.filter(({ row }) => row.bottom > top && row.top < bottom).map(({ s }) => s);
+    if (!shows.length) return null;
+    const line = cards.at(-1).row.bottom <= bottom + 1 ? bottom - 1 : top + (bottom - top) / 3;
+    const card = cards[0].row.top >= top - 1 ? cards[0] : cards.findLast(({ row }) => row.top <= line);
+    return { card: card.s, shows, middle: (top + bottom) / 2 + scrollY, size: `${innerWidth} ${innerHeight}` };
+  }
+  let read = null; // where the page last found them reading
+  function follow() {
+    if (paced || !lesson) return;
+    const [was, now] = [read, reading()];
+    const shows = Boolean(now?.shows.includes(steps[at])); // the card they are on
+    if (held && shows) held = 'up';
+    if (now && !now.shows.includes(keysOn)) keysOn = null;
+    const by = was && now ? now.middle - was.middle : 0; // how far down they went
+    if (now?.card === was?.card && Math.abs(by) < 16) return; // no further than the observer can be off by
+    read = now;
+    if (!now || (was && was.size !== now.size) || atSettings() || (held && (shows || held === 'coming'))) return;
+    held = null;
+    // "You are here" goes to the card they read. While the card they are on still shows, it goes only the way they
+    // scroll: down, not back to a card over one they pressed; up, not on to the card under a short one they picked.
+    const to = steps.indexOf(now.card);
+    const next = !shows ? to : by > 0 ? Math.max(at, to) : by < 0 ? Math.min(at, to) : at;
+    const theirs = byHand();
+    const passed = by > 0 && theirs ? steps.slice(Math.min(at, steps.indexOf(was.card)), to + 1).filter((s) => was.shows.includes(s) || now.shows.includes(s)) : [];
+    if (next === at && passed.every((s) => s.seen)) return;
+    if (next !== at) {
+      moveTo(next, theirs);
+      if (scrolling()) keysOn = null;
+    }
+    for (const s of passed) s.seen = true;
+    progress();
+    if (theirs) tellStep();
+  }
+  addEventListener('scroll', () => inlineInChat() || follow(), { passive: true });
+  // A frame of a new size moves the cards, not the student. (The observer can see the new size before the page hears of
+  // it here.)
+  addEventListener('resize', () => {
+    if (paced || !lesson) return;
+    if (held) bringUp();
+    read = reading();
+  });
+  // Whether the student is scrolling: just after a wheel, a finger or a scroll key on the lesson (a flick on a phone goes
+  // on for up to about 3 seconds). And whether the page's moves are theirs. In full screen they are; a chat also scrolls
+  // by itself, to Claude's answer, so there they are theirs only while the student is scrolling.
+  let scrolledAt = -Infinity;
+  const scrolling = () => performance.now() - scrolledAt < 3000;
+  const byHand = () => !inlineInChat() || scrolling();
+  for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
+    addEventListener(
+      type,
+      (e) => {
+        held = null;
+        const scrolls = type === 'keydown' ? /^((Arrow|Page)(Up|Down)|Home|End| )$/.test(e.key) : type !== 'pointerdown';
+        scrolledAt = scrolls ? performance.now() : -Infinity;
+      },
+      { capture: true, passive: true },
+    );
+  }
+  // A press counts once it is let go (a click), so that nothing the student presses is drawn again under it.
+  for (const type of ['click', 'input']) {
+    $('steps').addEventListener(
+      type,
+      (e) => {
+        const k = paced ? -1 : steps.findIndex((s) => s.row.contains(e.target));
+        if (k < 0) return;
+        held = null;
+        workOn(k);
+      },
+      true,
+    );
+  }
 
   // Goes to a step: opens it (step by step), or scrolls to it (the whole lesson).
   function jump(k) {
@@ -2568,14 +2851,13 @@ export function start({ font }) {
       if (k === at + 1 && steps[at] === blockSteps().at(-1)) addReviews();
       return go(k);
     }
-    at = k;
-    steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    layoutBar();
+    workOn(k);
+    returnTo = steps[k]; // the goal too, picked
+    bringUp(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
     // The keyboard goes with it, and the step is named, as one opened step by step is.
     focusStep(steps[k]);
     const name = stepName();
     sayStep(steps[k], steps[k].kind === 'block' ? `Step ${name}` : steps[k].kind === 'review' ? name.replace(/^r/, 'R') : steps[k].kind === 'intro' ? 'Goal' : 'Done');
-    tell({ type: 'step', step: name, block: steps[k].block?.id ?? null });
   }
   // The keyboard on a step: its heading, or the line over it where it has none (the goal, whose card may head its safety
   // notes).
@@ -2593,10 +2875,42 @@ export function start({ font }) {
   $('room-btn').addEventListener('click', () => askMode('fullscreen'));
   $('prev').addEventListener('click', () => jump(at - 1));
   $('onward').addEventListener('click', () => jump(at + 1));
-  $('settings-btn').addEventListener('click', () => {
-    const open = $('settings').hidden;
+
+  // ---- The settings ------------------------------------------------------------------------------------------------
+  // They open at the page's top, above the cards. On a phone their button is in the step bar, which stays in view further
+  // down the page. In full screen they stick there too, on top of the card (CSS). In a chat that caps the view, where the
+  // page scrolls in its frame, it goes up to them, and once they close the card is back where it was, or stays where it is
+  // if the student has gone on from them since: past them down the page, or to another step.
+  let upFrom = null; // the card the page went up to them from, and where it was in the view
+  const atSettings = () => upFrom !== null && upFrom.row === steps[at].row && inlineInChat() && $('settings').getBoundingClientRect().bottom > $('bar').offsetHeight;
+  function showSettings(open) {
+    if (open !== $('settings').hidden) return;
+    const { row } = steps[at];
+    const cardTop = () => row.getBoundingClientRect().top;
+    const was = atSettings() ? upFrom.top : cardTop();
+    const goesUp = !outline && inlineInChat() && document.documentElement.scrollHeight > innerHeight;
+    upFrom = open && goesUp ? { row, top: was } : null;
     $('settings').hidden = !open;
     $('settings-btn').setAttribute('aria-expanded', String(open));
+    if (!goesUp) return;
+    if (open) return showPart($('settings'));
+    scrollBy(0, cardTop() - was);
+    read = null; // the page moved, and not the student (follow)
+  }
+  $('settings-btn').addEventListener('click', () => {
+    const open = $('settings').hidden;
+    if (open && listing) showList(false, { up: false }); // one panel over the card at a time: the settings close the list
+    showSettings(open);
+  });
+  // On top of the card they would hide what the keyboard is on there: once it goes on to the card they close, and that
+  // comes into view. A press on the card leaves them open, so that what is pressed stays under the finger.
+  const overCard = () => getComputedStyle($('settings')).position === 'sticky';
+  let byKey = false; // whether the student last pressed a key, and not the page
+  for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => (byKey = type === 'keydown'), { capture: true, passive: true });
+  $('cards').addEventListener('focusin', ({ target }) => {
+    if (!byKey || $('settings').hidden || !overCard()) return;
+    showSettings(false);
+    showPart(target.closest('label') ?? target);
   });
   // The arrows move through the Show choices, and where the whole lesson would take the lesson out of the chat (it shows
   // in full screen), they only move the keyboard to it: Space, Enter or a click picks it.
@@ -2708,20 +3022,27 @@ export function start({ font }) {
     box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
   });
 
-  // One step at a time, or every card open at once (nothing to press to move on, nothing folded). Back to one step at a
-  // time (Esc in the whole lesson goes back to the chat), the card the keyboard is on is the one that opens, else the
-  // step last gone to.
+  // One step at a time, or every card open at once (nothing to press to move on, nothing folded). The student keeps their
+  // place: the whole lesson opens with the card they are on up. Back from it (Esc there goes back to the chat), the card
+  // the keyboard is on opens, with the keyboard where it was (keysOn); else the step they are on, or from the page's top
+  // the one to go back to (returnTo).
   function setView(stepByStep) {
+    const whole = !paced;
+    const keys = steps.find((s) => s.row.contains(document.activeElement)); // the card the keyboard is on
+    const back = keys && keys === keysOn && keys.kind !== 'intro' ? keys : steps[at]?.kind === 'intro' ? returnTo : steps[at];
+    const k = whole ? steps.indexOf(back) : at;
     paced = stepByStep;
     $('nb').classList.toggle('whole', !paced);
     for (const r of document.querySelectorAll('input[name="view"]')) r.checked = r.value === (paced ? 'steps' : 'whole');
     if (!lesson) return;
     if (paced) {
-      const on = steps.findIndex((s) => s.row.contains(document.activeElement));
-      go(on >= 0 ? on : Math.max(0, at), { quiet: true });
-      if (on >= 0) steps[at].c.refocus(); // the recap draws its rows again as it opens
+      go(Math.max(0, k), { quiet: true });
+      if (whole) scrollTo(0, 0);
+      if (keys && keys !== steps[at]) focusStep(steps[at]); // the card the keyboard was on has gone
       return;
     }
+    [since, returnTo, held, read] = [Infinity, steps[at], null, null];
+    steps[at].seen = true;
     for (const s of steps) {
       build(s);
       s.refresh?.();
@@ -2733,6 +3054,12 @@ export function start({ font }) {
     $('next').hidden = true;
     progress();
     window.dispatchEvent(new Event('resize'));
+    if (at === 0) return;
+    syncTheme(); // the style goes by where the page is now, and how tall the cards are by the style
+    bringUp();
+    // The keyboard goes along from the setting that opened the whole lesson: an arrow key there, to scroll, would change it.
+    // Where the settings stay in view (a phone in full screen), it stays in them.
+    if ($('settings').contains(document.activeElement) && !overCard()) focusStep(steps[at]);
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
   // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole
@@ -2759,11 +3086,11 @@ export function start({ font }) {
     if (lesson && paced && step && canFull && inlineInChat() && host) {
       const box = host.getHostContext()?.containerDimensions ?? {};
       const cap = box.maxHeight ?? box.height;
-      // Where the step ends, without the line (which sits above it), and without Ask's list while it is open: the list
-      // comes and goes, and the step is no taller for it.
+      // Where the step ends, without the line (which sits above it), and without Ask's list or the settings while they
+      // are open: they come and go, and the step is no taller for them.
       const line = room.hidden ? 0 : room.offsetHeight + parseFloat(getComputedStyle(room).marginTop);
       const asked = asking?.list.offsetHeight ?? 0;
-      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked > cap : TALL.has(step.block?.type);
+      tooTall = cap > 0 ? $('nb').offsetTop + step.row.offsetTop + step.row.offsetHeight - line - asked - settingsHeight() > cap : TALL.has(step.block?.type);
     }
     if (room.hidden === tooTall) {
       // While the same step stays open (it grew with an answer), the line comes or goes without moving what the student
@@ -2924,7 +3251,9 @@ export function start({ font }) {
     if (!$('settings').hidden) {
       if (typing && !$('settings').contains(t)) return;
       e.preventDefault();
-      closeSettings({ refocus: inside($('settings'), $('settings-btn')) });
+      const back = inside($('settings'), $('settings-btn'));
+      showSettings(false);
+      if (back) $('settings-btn').focus();
       return;
     }
     if (display === 'fullscreen' && MODES.includes('inline') && !typing) {
@@ -2932,16 +3261,12 @@ export function start({ font }) {
       askMode('inline');
     }
   }
-  const closeSettings = ({ refocus = false } = {}) => {
-    $('settings').hidden = true;
-    $('settings-btn').setAttribute('aria-expanded', 'false');
-    if (refocus) $('settings-btn').focus();
-  };
 
   // ---- Showing a lesson --------------------------------------------------------------------------------------------
 
   function clear() {
     closeAsk();
+    for (const s of steps) s.c.leave?.(); // a run of the lesson that goes stops with it
     for (const old of $('steps').querySelectorAll('[data-sketch]')) chrome.remove(old);
     $('nb').append($('tutor'));
     $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
@@ -2964,6 +3289,8 @@ export function start({ font }) {
     reviewAdded = false;
     started = false;
     testPath = false;
+    [drawn, keptAt, rowsFrom] = [new WeakMap(), null, null]; // the outline starts afresh with the next lesson
+    [since, returnTo, held, read, keysOn] = [Infinity, null, null, null, null];
     $('nb').classList.remove('has-fold', 'unfolded', 'whole');
     $('next').hidden = true;
     $('count').textContent = '';

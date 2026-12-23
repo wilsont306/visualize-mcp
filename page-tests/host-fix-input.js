@@ -206,9 +206,14 @@ const pageHasKeys = async (frame) => {
   await frame.locator('.step[data-state="now"] [data-primary]').focus();
   await frame.evaluate(() => document.activeElement.blur());
 };
-// Goes straight to a step by its place in the outline (the goal is 0), with a click, as a student would point at it.
+// Goes straight to a step by its place in the outline (the goal is 0), with a click, as a student would point at it: its
+// row where the outline is open, else its number in the strip, else (one the strip leaves out in the chat) its row in
+// the outline, opened for it.
 const toStep = async (frame, k) => {
-  await frame.locator('#chips .chip, #map-list .map-row').filter({ visible: true }).nth(k).click();
+  const row = frame.locator('#map-list .map-row').nth(k);
+  const number = frame.locator('#chips .chip').nth(k);
+  if (!(await row.isVisible()) && !(await number.isVisible())) await frame.locator('#map-btn').click();
+  await ((await row.isVisible()) ? row : number).click();
   const open = () => frame.evaluate(() => [...document.querySelectorAll('#steps > .step')].indexOf(document.querySelector('.step[data-state="now"]')));
   await until(open, (at) => at === k, `step ${k} to open`);
 };
@@ -556,11 +561,11 @@ test('keys-3, keys-7: Esc in the whole lesson goes back to the chat on the card 
     // The next Enter is for that question, not the first step.
     await key(host, 'Enter', { band: '', picked: '', focus: new RegExp(`^step-${quiz.id}: input`) }, 'Enter on Try again, back in the chat');
 
-    // The recap draws its rows again as it opens: from one of them, the keyboard goes on to the recap's main button.
+    // From a row of the recap, the keyboard is on the same row still, though the rows are drawn again on the way.
     await frame.locator('#full-btn').click();
     await until(() => state(frame), (s) => s.whole && s.display === 'fullscreen', 'the whole lesson in full screen again');
     await frame.locator('#step-recap .look-again').getByRole('button', { name: 'Try again' }).focus();
-    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: /^step-recap: button "Review the 1 I missed/ }, 'Esc on a row of the recap, in the whole lesson');
+    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: 'step-recap: button "Try again"' }, 'Esc on a row of the recap, in the whole lesson');
   } finally {
     await host.tab.close();
   }
@@ -1411,7 +1416,7 @@ const toStepByChips = async (frame, k) => {
   if (await frame.locator('#segs').isVisible()) {
     await frame.locator('#segs').click();
     await frame.locator('#map-list .map-row').nth(k).click();
-  } else await frame.locator('#chips .chip, #map-list .map-row').filter({ visible: true }).nth(k).click();
+  } else return toStep(frame, k);
   const open = () => frame.evaluate(() => [...document.querySelectorAll('#steps > .step')].indexOf(document.querySelector('.step[data-state="now"]')));
   await until(open, (at) => at === k, `step ${k} to open`);
 };

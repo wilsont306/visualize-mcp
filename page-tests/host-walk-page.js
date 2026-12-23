@@ -57,6 +57,13 @@ const blockOf = (name, type) => lessonOf(name).blocks.find((b) => b.type === typ
 // The step's number in the lesson, and its chip (the goal's chip is 0).
 const n = (name, id) => lessonOf(name).blocks.findIndex((b) => b.id === id) + 1;
 const chip = (frame, k) => frame.locator('#chips .chip').nth(k);
+// To step k (-1 is the recap), as a student would: its number, else (one the strip leaves out beside a short card in
+// the chat) its row in the outline, opened for it.
+async function toStep(frame, k) {
+  if (await chip(frame, k).isVisible()) return chip(frame, k).click();
+  await frame.locator('#map-btn').click();
+  await frame.locator('#map-list .map-row').nth(k).click();
+}
 // What the review asks for a question: its new case where the lesson gives one, else the question again.
 const asked = (q) => q.again ?? q;
 const errors = (seen) => seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource|dynamically imported module/i.test(e));
@@ -243,7 +250,7 @@ test('under the cap, a code step shows what its check says, and Check, without s
       if (width < 560) {
         await frame.locator('#segs').click();
         await frame.locator('#map-list .map-row').nth(n('python', 'squares')).click();
-      } else await chip(frame, n('python', 'squares')).click();
+      } else await toStep(frame, n('python', 'squares'));
       assert.equal(await at(frame), 'step-squares');
       await settled(host);
       await now(frame).locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
@@ -341,7 +348,7 @@ test('a question missed again in the review comes back fresh from the recap, the
   try {
     const [q1, q2, q3, q4] = blockOf('python', 'quiz').questions;
     await press(frame); // Show me step 1
-    await chip(frame, n('python', 'check')).click();
+    await toStep(frame, n('python', 'check'));
     // The first two missed, the last two right.
     for (const q of [q1, q2]) {
       await missTwice(frame, q);
@@ -351,7 +358,7 @@ test('a question missed again in the review comes back fresh from the recap, the
       await answer(frame, q.options[q.answer]);
       await press(frame);
     }
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
     assert.equal(await label(frame), 'Review the 2 I missed');
     await press(frame);
     // In the review: the first missed twice again, the second (a new case) put right.
@@ -415,7 +422,7 @@ test('a practice problem offers its worked solution after two misses, hint or no
     const p4 = blockOf('python', 'practice').problems[3];
     assert.equal(p4.hint, undefined, 'problem 4 has no hint');
     await press(frame);
-    await chip(frame, n('python', 'practice')).click();
+    await toStep(frame, n('python', 'practice'));
     for (let k = 0; k < 3; k++) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.match(await now(frame).locator('.q').textContent(), /colors\[-2\]/);
     // No hint: the solution after the first miss.
@@ -435,7 +442,7 @@ test('the recap asks for the goal itself, right under it, and sends the goal wit
   try {
     const { goal } = lessonOf('quicksort');
     await press(frame);
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
     assert.equal(await at(frame), 'step-recap');
     const recap = now(frame);
     // The goal, then straight away the box to answer it in, folded to keep the recap short.
@@ -524,7 +531,7 @@ test('a round to trace by hand always changes the list, so copying the question 
     await field.fill(wrong[1].join(', '));
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
     await press(frame); // Review the 1 I missed
     assert.equal(await at(frame), 'step-run-0-review');
     const again = await list();
@@ -541,12 +548,12 @@ test('a reason rated "I had it" counts as explained in the review, not as put ri
   const { tab, frame, seen } = await show('python', { python: true });
   try {
     await press(frame);
-    await chip(frame, n('python', 'predict-copy')).click();
+    await toStep(frame, n('python', 'predict-copy'));
     await now(frame).locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
     await press(frame);
     await until(() => now(frame).locator('.band').isVisible(), Boolean, 'the band', 120000);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
     await press(frame); // Review the 1 I missed
     assert.equal(await at(frame), 'step-predict-copy-0-review');
     await now(frame).locator('textarea.reason').fill('backup was copied before the append');

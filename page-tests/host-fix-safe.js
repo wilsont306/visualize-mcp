@@ -482,15 +482,15 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     assert.ok(Object.values(named).includes(lesson.blocks[0].title), 'the block called goal by its own title');
 
     // The note called goal shows its photo as any note does: across the card, not beside the text like the opening
-    // card's; the note called lesson shows its own photo.
+    // card's, nor held to 240px tall as that one is; the note called lesson shows its own photo.
     await frame.locator('.chip').nth(1).click();
     const wide = await now(frame).evaluate((row) => {
       const fig = row.querySelector('.photo');
-      return { float: getComputedStyle(fig).float, width: fig.getBoundingClientRect().width, card: row.querySelector('.cell').getBoundingClientRect().width, container: getComputedStyle(row.querySelector('.cell')).containerType, alt: fig.querySelector('img').alt };
+      return { float: getComputedStyle(fig).float, width: fig.getBoundingClientRect().width, card: row.querySelector('.cell').getBoundingClientRect().width, height: fig.querySelector('img').getBoundingClientRect().height, alt: fig.querySelector('img').alt };
     });
     assert.equal(wide.alt, 'A wide photo');
     assert.equal(wide.float, 'none');
-    assert.equal(wide.container, 'normal');
+    assert.ok(wide.height > 240, `the photo as tall as a note's: ${wide.height}px`);
     assert.ok(wide.width > wide.card * 0.8, `the photo across the card: ${wide.width} of ${wide.card}px`);
     await shoot(tab, frame, 'fix-safe-goal-block');
     await frame.locator('.chip').nth(lesson.blocks.findIndex((b) => b.id === 'lesson') + 1).click();

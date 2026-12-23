@@ -58,6 +58,14 @@ async function taught(name) {
   return { content: [{ type: 'text', text: `Lesson: ${ex.lesson.topic}` }], structuredContent: { brief: { topic: r.topic, kind: r.kind, sources: r.sources, references: r.references ?? [], safety: r.safety ?? [] }, lesson: ex.lesson, media: {} } };
 }
 const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson } });
+// To step k (0 is the goal), as a student would: its number, else (one the strip leaves out beside a short card in the
+// chat) its row in the outline, opened for it.
+async function toStep(frame, k) {
+  const number = frame.locator('#chips .chip').nth(k);
+  if (await number.isVisible()) return number.click();
+  await frame.locator('#map-btn').click();
+  await frame.locator('#map-list .map-row').nth(k).click();
+}
 
 // The open card's list of questions, and its questions as the student reads them.
 const list = (frame) => now(frame).locator('.ask-list');
@@ -274,14 +282,14 @@ test('the list follows what the student has done: the how-to step in play and th
     await py.bridge.sendToolResult(result);
     await opened(py.frame);
     await press(py.frame);
-    await py.frame.locator('.chip').nth(blocks.indexOf(loop) + 1).click();
+    await toStep(py.frame, blocks.indexOf(loop) + 1);
     assert.deepEqual(await ask(py.frame), ['Can you explain this another way?', ...loop.ask, 'Why does it happen in this order?', 'Can you give me an example?']);
     assert.equal(await tap(py.frame, py.seen, 'Why does it happen in this order?'), `${where(loop)} Why does it happen in this order?`);
     await now(py.frame).locator('.stage-card').nth(1).click();
     await ask(py.frame);
     assert.equal(await tap(py.frame, py.seen, 'Why does it happen in this order?'), `${where(loop)} I’m looking at stage 2, “${loop.stages[1].name}”. Why does it happen in this order?`);
 
-    await py.frame.locator('.chip').nth(blocks.indexOf(cards) + 1).click();
+    await toStep(py.frame, blocks.indexOf(cards) + 1);
     const [card] = cards.cards;
     assert.deepEqual(await ask(py.frame), [HINT, 'How can I remember these?']);
     assert.equal(await tap(py.frame, py.seen, HINT), `${where(cards)} The card: “${card.front}” I haven’t turned it over yet. ${HINT}`);
@@ -811,7 +819,7 @@ test('a message is in a form Claude takes: long code is cut, runs of blank lines
     await bridge.sendToolResult(result);
     await opened(frame);
     await press(frame);
-    await frame.locator('.chip').nth(blocks.indexOf(modify) + 1).click();
+    await toStep(frame, blocks.indexOf(modify) + 1);
     // 20,000 characters of code, with ten blank lines in a row, a run of 200 spaces and a zero-width space.
     const line = `total = total + 1${'\n'.repeat(10)}label = "${' '.repeat(200)}"\u200B\n`;
     const code = line.repeat(Math.ceil(20000 / line.length));

@@ -167,7 +167,13 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     assert.ok(await room.isHidden(), 'the quiz step fits');
 
     // Larger text makes a step taller: with the cap just under its foot, the line comes with Larger and goes with Normal.
-    const bottom = () => frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
+    // The step's foot as the line counts it: the settings open above it come and go, and take no room from it.
+    const bottom = () =>
+      frame.evaluate(() => {
+        const settings = document.getElementById('settings');
+        const open = settings.hidden ? 0 : settings.offsetHeight + parseFloat(getComputedStyle(settings).marginTop);
+        return Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY - open);
+      });
     await frame.locator('#settings-btn').click();
     setContext({ containerDimensions: { maxHeight: 2000 } });
     await until(() => room.isHidden(), Boolean, 'no line under a tall cap');

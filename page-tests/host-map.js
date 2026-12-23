@@ -143,7 +143,10 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
 
-    // The outline's button opens it beside the card: every step, its number coloured as the strip had it, and its mark.
+    // The outline's button opens it beside the card, in a chat wide enough for the outline and a 520px card: every
+    // step, its number coloured as the strip had it, and its mark.
+    await tab.setViewportSize({ width: 1280, height: 1000 });
+    await setWidth(tab, frame, 930);
     const toggle = frame.locator('#map-btn');
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     const numbers = (await chips(frame)).map((c) => c || 'now');
