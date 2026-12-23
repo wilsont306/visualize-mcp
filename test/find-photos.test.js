@@ -493,6 +493,29 @@ test('teach says what Commons says each photo shows, beside where it is used, af
   assert.doesNotMatch((await teach(wikimedia())).text, /Commons says/, 'nor has a lesson with no photos');
 });
 
+test('teach says the page opens on the goal and its photo only when the page has one', async () => {
+  const file = 'Balisong closed.jpg';
+  const [known, down] = [wikimedia({ files: { [file]: {} }, searches: { 'closed balisong': [{ name: file }] } }), wikimedia({ status: 503 })];
+  const byName = { goal: { file } };
+  const bySearch = (words) => ({ goal: { search: words } });
+  for (const [what, stub, asked, photo] of [
+    ['a name', known, byName, true],
+    ['a name nobody could check', down, byName, true],
+    ['a search', known, bySearch('closed balisong'), true],
+    ['a search that finds nothing', known, bySearch('zzxqy'), false],
+    ['a search that fails', down, bySearch('closed balisong'), false],
+    ['a photo on a step only', known, { step: { file } }, false],
+    ['no photo', known, {}, false],
+  ]) {
+    const { refused, lines, media } = await teach(stub, asked);
+    assert.equal(refused, false, what);
+    assert.equal(Boolean(media.lesson), photo, what);
+    const [opens, ...more] = lines.filter((l) => l.startsWith('The page opens on '));
+    assert.match(opens, photo ? /^The page opens on the goal and its photo, with a button / : /^The page opens on the goal, with a button /, what);
+    assert.deepEqual(more, []);
+  }
+});
+
 // ---- Where the model is told to look first ------------------------------------------------------------------------
 
 test('the plan, teach and the photo’s own fields say to use a photo that was seen, and what it has to show', async () => {
