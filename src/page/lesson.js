@@ -636,11 +636,13 @@ export function start({ font }) {
     prev.addEventListener('click', () => {
       show(shown - 1);
       // The keyboard stays on Previous, so Enter goes back again, or goes on to Next on the first step, where Previous
-      // goes. The step's words may have moved their row: it comes into view, unless the model sticks (a phone), where
-      // the page stays where show put it, with the step's words under the model.
+      // goes. The step's words and photo may have moved their row. Next comes into view, as the keyboard has just come to
+      // it. Previous does only where the step's words stay in view with it: the step comes first, and the page stays where
+      // it is. Where the model sticks (a phone), the page stays where show put it, with the step's words under the model.
       const held = prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]');
+      const acts = held.closest('.acts');
       held.focus({ preventScroll: true });
-      if (!stuck()) inView(() => showPart(held.closest('.acts')));
+      if (!stuck()) inView(() => showPart(acts, acts, { keep: held === prev ? items[shown].open : null }));
     });
     function show(i, { quiet = false } = {}) {
       shown = i;
@@ -2756,8 +2758,8 @@ export function start({ font }) {
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under the step bar, else first alone, else first's top, just under the bar. A part
   // not shown (a row of actions with nothing in it) is left out. The bar is in the way only where it sticks to the top
-  // (a phone).
-  function showPart(first, last = first) {
+  // (a phone). keep: a part above first whose top stays in view; where it can't, nothing scrolls.
+  function showPart(first, last = first, { keep = null } = {}) {
     const shown = [last, first].filter((part) => part.getClientRects().length);
     if (!shown.includes(first)) return;
     const bar = $('bar');
@@ -2767,6 +2769,7 @@ export function start({ font }) {
     const top = first.getBoundingClientRect().top;
     const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
     const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
+    if (keep && keep.getBoundingClientRect().top - by < under) return;
     if (by) scrollBy(0, by);
   }
 

@@ -9,7 +9,7 @@
 // phone keyboard is marked right, and the boxes it is typed in are big enough that an iPhone doesn't zoom in on them.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, back, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, back, PIXEL, SHOTS } from './harness.js';
 
 useHost();
 
@@ -43,11 +43,13 @@ const filled = (width, height, look = DARK) => ({ ...look, displayMode: 'fullscr
 
 // Opens the stand-in host on a lesson (or a lesson made from one), in a chat of Claude's colour. A full-screen view gets
 // a window of its height. Python is not fetched here: the code steps say it didn't load, which most of these tests don't
-// mind. python: a stand-in for it, and how it answers (see PYTHON).
-async function lessonIn(name, context, { width = context.containerDimensions?.width ?? 760, height = 900, touch = false, lesson = null, python = null } = {}) {
+// mind. python: a stand-in for it, and how it answers (see PYTHON). photos: the lesson's Commons photos, by the key teach
+// sends each under; the image host is answered with a small picture.
+async function lessonIn(name, context, { width = context.containerDimensions?.width ?? 760, height = 900, touch = false, lesson = null, photos = null, python = null } = {}) {
   const host = await open(CAPS, context, { width, touch });
   host.tab.setDefaultTimeout(10000);
   await host.tab.route(/cdn\.jsdelivr\.net/, (r) => r.abort());
+  if (photos) await host.tab.route(/upload\.wikimedia\.org/, (r) => r.fulfill({ contentType: 'image/png', body: PIXEL }));
   await host.tab.evaluate(([bg, scheme]) => {
     document.body.style.background = bg;
     document.documentElement.style.colorScheme = scheme;
@@ -59,7 +61,7 @@ async function lessonIn(name, context, { width = context.containerDimensions?.wi
   if (python) await host.frame.evaluate(PYTHON, python);
   const { args, result } = results[name];
   await host.bridge.sendToolInput({ arguments: args });
-  await host.bridge.sendToolResult(lesson ? { ...result, structuredContent: { ...result.structuredContent, lesson } } : result);
+  await host.bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, ...(lesson && { lesson }), ...(photos && { media: photos }) } });
   await opened(host.frame);
   return host;
 }
@@ -1009,30 +1011,77 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
   }
 });
 
-test('keys-7: Previous on a how-to card leaves the keyboard on a button in the window: on Previous, or on Next where Previous goes, on the first part', { timeout: 90000 }, async () => {
-  const { blocks } = lessonOf('balisong-y2k');
+// By keyboard, on the lesson's how-to card: Continue from the step before it, Next as far as part `from`, then Previous,
+// which keeps the keyboard, or gives it to Next on the first part.
+async function previousFrom(host, { blocks }, from, at) {
+  const { frame } = host;
   const how = blocks.find((b) => b.type === 'steps');
   const part = (k) => `${k} of ${how.items.length}`;
+  await press(frame);
+  await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Continue
+  await now(frame).locator('[data-primary]').focus();
+  await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on Continue, ${at}`);
+  for (let k = 2; k <= from; k++) await key(host, 'Enter', { part: part(k) }, `Enter: Next, ${at}`);
+  await tabTo(host, /: button "Previous"/);
+  await key(host, 'Enter', { part: part(from - 1), focus: new RegExp(`: button "${from === 2 ? 'Next' : 'Previous'}`) }, `Enter on Previous, ${at}`);
+}
+// Where the button that has the keyboard and the words of the how-to card's part in play are, down the window.
+const placed = (frame) =>
+  frame.evaluate(() => {
+    const place = (e) => {
+      const { top, bottom } = e.getBoundingClientRect();
+      return { top, bottom, window: innerHeight };
+    };
+    return { button: place(document.activeElement), words: place(document.querySelector('.step[data-state="now"] [aria-current="step"]')) };
+  });
+const inWindow = ({ top, bottom, window }) => top >= 0 && bottom <= window;
+
+test('keys-7: Previous on a how-to card leaves the keyboard on a button in the window: on Previous, or on Next where Previous goes, on the first part', { timeout: 90000 }, async () => {
   // A side panel and short windows, where the card ends below the window, going back from part 2 or 4. (Under 600px the
   // 3D model sticks to the top instead, and the step played stays in view under it: host-walk-skill.js.)
   for (const [width, height, from] of [[620, 680, 2], [600, 640, 2], [640, 600, 2], [660, 640, 4]]) {
     const at = `at ${width}x${height}`;
     const host = await lessonIn('balisong-y2k', filled(width, height), { width, height });
-    const { frame } = host;
     try {
-      await press(frame);
-      await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Continue
-      await now(frame).locator('[data-primary]').focus();
-      await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on Continue, ${at}`);
-      for (let k = 2; k <= from; k++) await key(host, 'Enter', { part: part(k) }, `Enter: Next, ${at}`);
-      await tabTo(host, /: button "Previous"/);
-      const button = from === 2 ? 'Next' : 'Previous';
-      await key(host, 'Enter', { part: part(from - 1), focus: new RegExp(`: button "${button}`) }, `Enter on Previous, ${at}`);
-      const held = await frame.evaluate(() => {
-        const { top, bottom } = document.activeElement.getBoundingClientRect();
-        return { top, bottom, window: innerHeight };
-      });
-      assert.ok(held.top >= 0 && held.bottom <= held.window, `${at}, ${button} has the keyboard and is in the window: ${JSON.stringify(held)}`);
+      await previousFrom(host, lessonOf('balisong-y2k'), from, at);
+      const { button } = await placed(host.frame);
+      assert.ok(inWindow(button), `${at}, the button with the keyboard is in the window: ${JSON.stringify(button)}`);
+    } finally {
+      await host.tab.close();
+    }
+  }
+});
+
+// The balisong lesson with another how-to card, with neither a 3D model nor a drawing: six short parts, and a photo on
+// part k.
+function bowline(k) {
+  const lesson = structuredClone(lessonOf('balisong-y2k'));
+  const how = lesson.blocks.findIndex((b) => b.type === 'steps');
+  const { type, id, sources } = lesson.blocks[how];
+  const items = [
+    { text: 'Lay the rope over the post and make a small loop in the long end.', tip: 'Leave about 30 cm of the short end to work with.' },
+    { text: 'Bring the short end up through the small loop from below.', mistake: 'Going down through the loop from above: the knot falls apart when you pull it.' },
+    { text: 'Pass the short end round behind the long end.' },
+    { text: 'Bring it back down through the same small loop.', tip: 'It lies beside the part that came up.' },
+    { text: 'Hold both parts of the short end and pull the long end to tighten the knot.', why: 'The small loop grips the short end, and pulling harder makes it grip more.' },
+    { text: 'Check it: a loop that does not slip, and a short end about a hand long.' },
+  ];
+  lesson.blocks[how] = { type, id, sources, title: 'Tie a bowline', summary: 'Six short steps.', items };
+  const photos = { [`${id}:${k - 1}`]: { file: 'Bowline.jpg', src: 'https://upload.wikimedia.org/x/Bowline.jpg', page: 'https://commons.wikimedia.org/wiki/File:Bowline.jpg', width: 1200, height: 900, author: 'Jane Doe', license: 'CC BY-SA 4.0', alt: 'The short end and the small loop', caption: null } };
+  return { lesson, photos };
+}
+test('keys-7: Previous on a how-to card leaves the words of the part it goes back to in the window, however tall the part’s photo makes the card; the buttons come in too where both fit', { timeout: 90000 }, async () => {
+  const { lesson, photos } = bowline(2);
+  for (const [context, bothFit] of [[filled(620, 720), false], [inChat(717, 600), false], [filled(620, 900), true]]) {
+    const { width, height, maxHeight } = context.containerDimensions;
+    const at = `${context.displayMode} at ${width}x${height ?? maxHeight}`;
+    const host = await lessonIn('balisong-y2k', context, { height, lesson, photos });
+    try {
+      await previousFrom(host, lesson, 3, at);
+      assert.ok(await now(host.frame).locator('.photo img').isVisible(), `${at}, part 2 shows its photo`);
+      const { button, words } = await placed(host.frame);
+      assert.ok(inWindow(words), `${at}, part 2's words are in the window: ${JSON.stringify(words)}`);
+      if (bothFit) assert.ok(inWindow(button), `${at}, and so is Previous: ${JSON.stringify(button)}`);
     } finally {
       await host.tab.close();
     }
