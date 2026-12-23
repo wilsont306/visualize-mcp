@@ -26,7 +26,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `docs/handoff-t3-code.md` | The handoff for an agent on the owner's computer (T3 Code): first jobs, checks, gotchas, open items |
 | `docs/releases/` | Release notes, for `gh release create --notes-file` |
 | `docs/examples/` | Worked examples: balisong Y2K, quicksort, Python first steps (with code exercises) |
-| `site/` | Static install website (not deployed) |
+| `site/` | Static install website, live at https://learn-mcp.pages.dev |
 | `docs/design/` | Five UI redesign options and a comparison (`README.md`): calm focus here, the other four in `variants/`, with tools to check and screenshot them (see Open decisions) |
 | `docs/business/plan.md` | Positioning, business model, pricing, launch plan and risks |
 
@@ -39,7 +39,7 @@ npm run test:host        # page-tests/host*.js: the lesson in a stand-in MCP App
 SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's screenshots at 2x (see FEATURES.md)
 npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
-node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
+node site/tools/check.mjs   # the website: every way to install, the demos, layout from 320 to 1440
 ```
 
 Playwright is not a dependency: the page tests find it locally or in the global npm folder. [`FEATURES.md`](../FEATURES.md) lists each feature of the page with the test that drives it and its screenshot. `page-tests/harness.js` is the stand-in host: it sizes the frame as Claude does (as tall as the page asks, up to `containerDimensions.maxHeight`), so tests can check what is in view under the chat's cap.
