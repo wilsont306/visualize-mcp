@@ -102,7 +102,7 @@ const again = (fields, without = 'kind') =>
   z
     .strictObject(Object.fromEntries(Object.entries(fields).map(([k, field]) => [k, bare(field)])))
     .optional()
-    .describe(`The same idea on a new case, without ${without}, for the review: clear by itself, with another right answer`);
+    .describe(`The same idea on a new case, without ${without}, for the review: clear by itself, with a different right answer`);
 
 const choiceFields = { q: line, options, answer, why, because, hint: qhint };
 const predictFields = { ...choiceFields, q: line.describe('A change or situation; the student predicts what happens') };

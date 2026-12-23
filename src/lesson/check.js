@@ -127,7 +127,9 @@ export function lessonNotes(lesson) {
   // Each quiz question and practice problem, by the name a line gives it.
   const asked = lesson.blocks.flatMap((b) => (itemsOf(b) ?? []).map((q, k) => [`"${b.id}" #${k + 1}`, q]));
   const picks = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.options);
-  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || o.length < q.options[q.answer].length)).map(([name]) => name);
+  // How long an option is for the student: the page shows code without its backticks.
+  const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) < seen(q.options[q.answer]))).map(([name]) => name);
   if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
   // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
   // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
@@ -600,7 +602,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       if (!answer(`${at}.answer`, w.answer)) return;
       const twin = before.find(([, b]) => same(w.answer, b));
       if (right.some((r) => same(w.answer, r))) bad(`${at}.answer`, `must be a wrong answer: the page marks ${JSON.stringify(w.answer)} right`);
-      else if (twin) bad(`${at}.answer`, `must differ from wrong[${twin[0]}]: the page can't tell ${JSON.stringify(w.answer)} from it`);
+      else if (twin) bad(`${at}.answer`, `must differ from wrong[${twin[0]}]: the page takes ${JSON.stringify(w.answer)} and ${JSON.stringify(twin[1])} for the same answer`);
       before.push([n, w.answer]);
     });
   };

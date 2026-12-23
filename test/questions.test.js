@@ -2,7 +2,7 @@
 // recap ("keyPoints"), a reason for each likely wrong answer to a typed problem ("wrong"), and a new case of a choice
 // problem ("again"). Then what teach's result says of the questions in the lesson it has just shown, and what the model
 // is told about writing them.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -84,16 +84,12 @@ const said = (change) => {
 
 // The server, as a chat reaches it.
 const store = hostedStore();
-let client;
-let teach;
-before(async () => {
-  await store.saveBrief(`r-${'a'.repeat(24)}`, BRIEF);
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(a);
-  client = new Client({ name: 'learn-questions-test', version: '0.0.0' });
-  await client.connect(b);
-  teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
-});
+await store.saveBrief(`r-${'a'.repeat(24)}`, BRIEF);
+const [toServer, toClient] = InMemoryTransport.createLinkedPair();
+await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(toServer);
+const client = new Client({ name: 'learn-questions-test', version: '0.0.0' });
+await client.connect(toClient);
+const teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
 after(() => client.close());
 async function call(name, args) {
   const r = await client.callTool({ name, arguments: { research: `r-${'a'.repeat(24)}`, ...args } });
@@ -115,7 +111,7 @@ test('a lesson with key points, likely wrong answers and a new case of a choice 
 test('a likely wrong answer that is marked right, or is given twice, is named by its path', () => {
   const at = 'blocks[0].problems';
   const right = (where, answer) => [`${at}${where}.answer: must be a wrong answer: the page marks ${answer} right`];
-  const twice = (where, answer, first) => [`${at}${where}.answer: must differ from wrong[${first}]: the page can't tell ${answer} from it`];
+  const twice = (where, answer, first, taken) => [`${at}${where}.answer: must differ from wrong[${first}]: the page takes ${answer} and ${taken} for the same answer`];
   const wrongAt = (k, answer, again) => (l) => ((again ? l.blocks[0].problems[k].again : l.blocks[0].problems[k]).wrong[0].answer = answer);
 
   assert.deepEqual(said(wrongAt(0, 5)), right('[0].wrong[0]', 5));
@@ -129,9 +125,9 @@ test('a likely wrong answer that is marked right, or is given twice, is named by
   assert.deepEqual(said(wrongAt(1, 'Left Outer  Join')), right('[1].wrong[0]', '"Left Outer  Join"'));
   assert.deepEqual(said(wrongAt(1, "'having'", true)), right('[1].again.wrong[0]', `"'having'"`));
 
-  assert.deepEqual(said((l) => (number(l).wrong[1].answer = 4)), twice('[0].wrong[1]', 4, 0));
-  assert.deepEqual(said((l) => Object.assign(number(l), { tolerance: 0.5, wrong: [3, 7, 7.4].map((answer) => ({ answer, why: 'No.' })) })), twice('[0].wrong[2]', 7.4, 1));
-  assert.deepEqual(said((l) => text(l).wrong.push({ answer: 'inner join.', why: 'No.' })), twice('[1].wrong[1]', '"inner join."', 0));
+  assert.deepEqual(said((l) => (number(l).wrong[1].answer = 4)), twice('[0].wrong[1]', 4, 0, 4));
+  assert.deepEqual(said((l) => Object.assign(number(l), { tolerance: 0.5, wrong: [3, 7, 7.4].map((answer) => ({ answer, why: 'No.' })) })), twice('[0].wrong[2]', 7.4, 1, 7));
+  assert.deepEqual(said((l) => text(l).wrong.push({ answer: 'inner join.', why: 'No.' })), twice('[1].wrong[1]', '"inner join."', 0, '"INNER JOIN"'));
 });
 
 test('the server names what is wrong with key points and likely wrong answers, and who does not take them', () => {
@@ -283,6 +279,9 @@ test('the right option is the longest: named from 3 questions with options on, w
     assert.deepEqual(more, []);
   }
   for (const [longest, all] of [[2, 5], [2, 2], [2, 4], [1, 3]]) assert.deepEqual(notes(lesson(longest, all)), [], `${longest} of ${all}`);
+  // Code is as long as it shows: the page takes its backticks away.
+  const coded = (k) => ({ ...option(true, k), options: [`wrong${k}`, `\`true${k}\``, `right${k}`] });
+  assert.deepEqual(notes(lessonOf(quiz(coded(1), coded(2), coded(3)))), []);
   // Each new case counts, and a choice problem as a question does. A problem with a typed answer has no options.
   const { kind: _kind, because: _because, ...again } = option(true, 7);
   const picked = { ...option(true, 2), solution: ['It is.'] };
@@ -326,17 +325,20 @@ test('the three examples get no lines at all: each has key points, and one has l
   assert.ok(problems.some((p) => p.kind === 'choice' && p.again));
 });
 
-test('in the examples, no reason read before a second try at a practice problem repeats its worked solution', () => {
+test('in the examples, no reason read before a second try gives the answer away: not the right option, nor words of what comes after it', () => {
   // A text's words, four in a row at a time.
   const runs = (text) => {
     const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
     return words.slice(3).map((_, k) => words.slice(k, k + 4).join(' '));
   };
-  const problems = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.problems ?? []));
-  for (const p of problems.flatMap((q) => (q.again ? [q, q.again] : [q]))) {
-    const solved = new Set(p.solution.flatMap(runs));
+  const asked = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.questions ?? b.problems ?? []));
+  for (const p of asked.flatMap((q) => (q.again ? [q, q.again] : [q]))) {
+    const after = new Set([...(p.solution ?? []), p.because ?? ''].flatMap(runs));
     const reasons = [...(p.why ?? []), ...(p.wrong ?? []).map((w) => w.why)].filter(Boolean);
-    for (const why of reasons) assert.deepEqual(runs(why).filter((r) => solved.has(r)), [], `${p.q}\n${why}`);
+    for (const why of reasons) {
+      assert.deepEqual(runs(why).filter((r) => after.has(r)), [], `${p.q}\n${why}`);
+      if (p.options) assert.ok(!` ${why.replace(/[`,.;:?]+(?=\s|$)|`/g, '')} `.includes(` ${p.options[p.answer]} `), `${p.q}\n${why}`);
+    }
   }
 });
 
@@ -370,7 +372,7 @@ test('the schema says it at the field too, for a chat that cuts the description 
   for (const { properties: q } of [...quizzes, ...problems].filter((k) => k.properties.options)) {
     assert.match(q.options.description, /alike in length and form/i);
     assert.match(q.why.description, /before a second try.*null for the right one/);
-    assert.match(q.again.description, /by itself.*another right answer|another right answer.*by itself/);
+    assert.match(q.again.description, /by itself.*a different right answer|a different right answer.*by itself/);
   }
   for (const { properties: q } of quizzes.filter((k) => k.properties.options)) assert.match(q.because.description, /^The rule /);
   assert.match(quizzes.find((k) => k.properties.items).properties.items.description, /on its own/);

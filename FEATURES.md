@@ -15,12 +15,13 @@ Without `SHOTS` the tests run the same and save nothing.
 ## guidance
 
 Claude is asked for lessons that teach. That means plain words, one small goal, every step named, a guess before the
-explanation, a reason with every answer, and about ten minutes long. teach names the questions that have no reason and
-the steps that have no title. A question or problem can carry a new case (`again`) for the review. Order and label
-questions can say why too, and a diagram can say what to notice.
+explanation, a reason with every answer, and about ten minutes long. A question or problem can carry a new case
+(`again`) for the review. Order and label questions can say why too, and a diagram can say what to notice. teach shows
+the lesson and names what the next one should do better: questions with no reason, steps with no title, right options
+that are the longest, new cases with the same right answer, and no key points.
 
 - Driver: `page-tests/host-guidance.js`, "the worked examples follow the guidance"
-- Also: `test/rules.test.js`, `test/limits.test.js`, `test/server.test.js` (`npm test`);
+- Also: `test/rules.test.js`, `test/questions.test.js`, `test/limits.test.js`, `test/server.test.js` (`npm test`);
   `page-tests/host-walk-content.js`, "a balisong order question missed, then shown, says why" and "a Python diagram step
   says what to notice"
 - Screenshots: `guidance.png` (the opening card with the goal and every step by name), `walk-content-why.png`,

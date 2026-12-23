@@ -662,10 +662,10 @@
             ],
             "answer": 1,
             "why": [
-              "4 would be the count if the start were left out too; only the end, 9, is left out.",
+              "That leaves out 4, but a range includes its first number.",
               null,
-              "6 counts both ends, but range never includes its end point.",
-              "9 is where the range stops; len() counts the numbers in it, not its end."
+              "That counts 9 as well.",
+              "9 is where the range stops. `len()` counts how many numbers are in it."
             ],
             "because": "range(4, 9) gives 4, 5, 6, 7 and 8: it stops before 9, so there are 9 − 4 = 5 numbers."
           },
@@ -680,7 +680,7 @@
             "answer": 0,
             "why": [
               null,
-              "That would happen with y = x. The slice x[:] made a new list, so x is untouched.",
+              "That would happen with `y = x`.",
               "Appending to a list is allowed; lists are mutable."
             ],
             "because": "x[:] makes a new list, so appending to y leaves x as [5, 6].",
@@ -694,7 +694,7 @@
               "answer": 0,
               "why": [
                 null,
-                "That would happen with b = a. The slice a[:] made a new list, so a is untouched.",
+                "That would happen with `b = a`.",
                 "Appending to a list is allowed; lists can change."
               ],
               "because": "a[:] makes a new list, so appending to b leaves a as ['x', 'y']."
@@ -710,8 +710,8 @@
             ],
             "answer": 2,
             "why": [
-              "sort did sort the list, but it returns None, and that None was assigned back to t.",
-              "The list was sorted in place; but t no longer refers to it at all.",
+              "The list did get sorted, but `t` was then set to what `sort()` gives back.",
+              "The list did not keep this order, and `t` was then set to what `sort()` gives back.",
               null
             ],
             "because": "sort() sorts the list in place and gives back None, so t = t.sort() makes t None."
@@ -725,7 +725,7 @@
             ],
             "answer": 1,
             "why": [
-              "/ always gives a float, even when it divides evenly. 7 // 7 would give the int 1.",
+              "That is what `7 // 7` shows.",
               null
             ],
             "because": "/ always gives a float, so 7 / 7 is 1.0; use // when you want a whole number."
@@ -822,7 +822,7 @@
             ],
             "answer": 1,
             "why": [
-              "b = a did not copy the list; a and b are two names for one list.",
+              "That would be so if `b` were a copy of `a`.",
               null,
               "Lists can be changed, so append works."
             ],
