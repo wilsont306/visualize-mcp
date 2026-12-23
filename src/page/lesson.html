@@ -333,9 +333,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .nb:has(#bar > .mode-note:not([hidden])) { overflow-anchor: none; }
 @media (min-width: 600px) { #bar > .mode-note { display: none; } }
 /* A step brought into view, or the line at its top, comes to rest under what covers the top of the view: the host's
- * top inset, and on a phone the step bar, which sticks under it (lesson.js sets --bar-h, the bar's height). */
+ * top inset, and on a phone the step bar, which sticks under it (lesson.js sets --bar-h, the bar's height). So do the
+ * parts of a step that are brought into view by themselves on a phone (lesson.js, toScreen). */
 .step, .room { scroll-margin-top: calc(var(--safe-top, 0px) + 8px); }
-@media (max-width: 599px) { .step, .room { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + 8px); } }
+@media (max-width: 599px) { .step, .step :is(input, textarea, .try-it, .band, .acts), .room { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + 8px); } }
 /* One step at a time: only the open step shows, and the outline of steps is the way around. Claude caps the height
  * of a view in the chat and clips the rest, so the page must not keep growing. */
 .nb:not(.whole) .step:not([data-state="now"]) { display: none; }

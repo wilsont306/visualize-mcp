@@ -736,6 +736,31 @@ for (const [chat, options] of [['with no cap', {}], ['with a cap taller than the
   });
 }
 
+// On a phone the step bar sticks to the top of a frame the page scrolls in, so what comes into view stops under it.
+test('on a phone, under a cap the page passes, Try it in steps with no 3D model opens with its heading clear of the step bar', { timeout: 60000 }, async () => {
+  const lesson = structuredClone(results['balisong-y2k'].result.structuredContent.lesson);
+  const how = lesson.blocks.find((b) => b.tries);
+  for (const item of how.items) {
+    delete item.rig;
+    delete item.t;
+  }
+  how.tries.what = 'the blade shuts in one go, with no stop on the way, and both handles end in your palm with the latch closed.';
+  for (const cap of [450, 500, 600]) {
+    const h = await inChat({ cap, below: 900, scroll: 'box' });
+    try {
+      await teach(h, 'balisong-y2k', { lesson });
+      while ((await at(h.frame)) !== `step-${how.id}`) await tap(h, ['main']);
+      assert.equal(await h.frame.locator('.steps-rig').count(), 0);
+      while (!(await h.frame.locator('.try-it').isVisible())) await tap(h, ['main']);
+      const s = { ...(await inSight(h, { heading: '.try-it h3', field: '.try-it input' })), bar: await onScreen(h, '#bar') };
+      assert.deepEqual(s.out, [], `under a ${cap}px cap: ${JSON.stringify(s)}`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
 // ---- chat-2: going to full screen mid-answer keeps the field ----------------------------------------------------
 
 // The open card's field and main button in the frame's view, and whether the field has the keyboard.
@@ -1145,6 +1170,32 @@ for (const [how, goBack] of [
     }
   });
 }
+
+// In a frame the chat caps, the page scrolls in it, and on a phone the step bar sticks to the top of it. The recap's box is
+// a long way above the card's buttons, so it comes back into view from below, to rest at the top.
+test("going back to the chat on a phone, under a cap the page passes, by the page's button, leaves what was being typed in the recap clear of the step bar", { timeout: 90000 }, async () => {
+  for (const cap of [500, 600, 700]) {
+    const h = await inChat({ cap, below: 900, scroll: 'box' });
+    try {
+      await teach(h, 'quicksort');
+      while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'main', 'onward']);
+      await moves(h)('fullscreen');
+      await shownAs(h, 'fullscreen');
+      await h.frame.locator('#step-recap .explain-back > summary').click();
+      await h.frame.locator('#explain-text').fill('The pivot goes to its place');
+      await pressOnly(h, '#full-btn');
+      await shownAs(h, 'inline');
+      await h.tab.keyboard.type('.');
+      assert.equal(await h.frame.locator('#explain-text').inputValue(), 'The pivot goes to its place.');
+      const s = { ...(await inSight(h, { field: '#explain-text' })), bar: await onScreen(h, '#bar') };
+      assert.deepEqual(s.out, [], `under a ${cap}px cap: ${JSON.stringify(s)}`);
+      if (cap === 600) await snap(h, 'fix-frame-recap');
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
 
 // ---- code-3: the practice page ------------------------------------------------------------------------------------
 
