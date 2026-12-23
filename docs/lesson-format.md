@@ -37,7 +37,7 @@ Write for someone who wants to learn this now:
 - A path: a short idea, then something to do with it, then the next idea.
 - A predict question before the block that shows its answer. Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose `because` teaches it.
 - The last question or problem is the goal itself, on a new case (new numbers or a new situation), so the student does what the goal says. When that can't be typed in a word, such as a query or a plan, they choose between whole ones.
-- Options that are alike in length and form, each wrong one a mistake learners make. The page shows them in the order written, so vary the place of the right one.
+- Options that are alike in length and form, each wrong one a mistake learners make. The page shows them in the order written (only the review shuffles them), so vary the place of the right one.
 - A `because` on every choice and predict question: the rule that makes the right answer right. Someone who guessed right reads only that.
 - An `again` on choice and predict questions and on practice problems where you can (see `quiz` and `practice` below): a new case with a different right answer. The review asks it much later, on a card of its own, so it makes sense by itself.
 - Order items that are each clear on their own, since the page shuffles them: "Bring the tail up through the loop", not "up through it".

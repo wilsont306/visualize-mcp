@@ -802,7 +802,7 @@
               },
               {
                 "answer": "['fig', 'kiwi']",
-                "why": "That counts from 1. The first item, 'fig', is at index 0."
+                "why": "That counts from 1. The first item, `'fig'`, is at index 0."
               }
             ],
             "hint": "Index 1 is the second item; the slice stops before index 3.",
@@ -839,14 +839,14 @@
               ],
               "answer": 2,
               "why": [
-                "append adds to the list; it does not start a new one.",
-                "That would be so if mine were a copy, but it is a second name for the same list.",
+                "`append` adds to the list; it does not start a new one.",
+                "That would be so if `mine` were a copy, but it is a second name for the same list.",
                 null
               ],
               "hint": "How many lists are there?",
               "solution": [
-                "mine = langs makes mine another name for the same list.",
-                "Appending through mine adds to that one list, so len(langs) is 3."
+                "`mine = langs` makes `mine` another name for the same list.",
+                "Appending through `mine` adds to that one list, so `len(langs)` is 3."
               ]
             }
           },
@@ -865,7 +865,7 @@
               },
               {
                 "answer": "'navy'",
-                "why": "That is colors[2]. With a minus, you count from the end."
+                "why": "That is `colors[2]`. With a minus, you count from the end."
               }
             ],
             "solution": [
@@ -886,7 +886,7 @@
                 },
                 {
                   "answer": "'winter'",
-                  "why": "That is seasons[3]. With a minus, you count from the end."
+                  "why": "That is `seasons[3]`. With a minus, you count from the end."
                 }
               ],
               "solution": [
