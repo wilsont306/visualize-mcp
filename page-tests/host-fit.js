@@ -67,6 +67,8 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
     assert.ok(full.column >= full.view && full.page >= full.view, `fullscreen fills the frame: ${JSON.stringify(full)}`);
     await frame.locator('#full-btn').click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
+    // Until the page has heard it is back, it still asks for the full screen's height.
+    await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'inline', 'the page to hear it is back in the chat');
     const back = await fitted(frame, seen);
     assert.ok(Math.abs(back.asked - short.asked) <= 4, `back in the chat the page asks for the step again (${back.asked}px, was ${short.asked}px)`);
     assert.deepEqual(seen.errors, []);
