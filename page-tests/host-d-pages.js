@@ -5,7 +5,7 @@
 // the page. SHOTS=docs/screenshots saves them all (d-pages-*.png).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, client, load, results, openHost, until, now, at, primary, label, press, opened, steady, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, show, fitted, lowContrast } from './harness.js';
+import { useHost, client, load, results, openHost, until, now, at, primary, label, press, back, opened, steady, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, show, fitted, lowContrast } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -195,6 +195,17 @@ test('the parts of the opening page stand where the design has them, at every wi
         close(card.height - main.bottom, edge, `${what}: the card ends under Start`);
         assert.deepEqual(await now(frame).locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Test me first', 'Start'], what);
       }
+      if (place !== 'panel') return;
+      // Once it has started, the outline beside the card takes room: the names keep their 240px, and the photo has the rest.
+      await show(host, { photo: 'landscape' });
+      await press(frame);
+      await back(frame);
+      await looks(host, 'come back to');
+      const { card, photo, rows } = await measure(frame);
+      const text = card.width - 50;
+      assert.ok(text < 240 + 24 + 248, `less room than both columns take: ${text}px`);
+      close(photo.width, text - 240 - 24, 'the photo beside the names, with the outline beside the card');
+      assert.ok(rows.every((row) => row.right <= photo.left), `the steps are beside it: ${JSON.stringify([rows, photo])}`);
     });
   }
 });
@@ -203,14 +214,22 @@ test('from 3 steps to 20 each shows by name: in one column to six, and past six 
   const NAMES = ['What it is', 'Partition around a pivot', 'Watch each pivot land in its place', 'A random pivot avoids the slow case on a list that is in order'];
   for (const place of ['phone', 'chat']) {
     await inPlace(place, 'light', async (host) => {
-      const { frame, touch } = host;
+      const { frame, bridge, touch } = host;
       const note = blockOf('quicksort', 'note');
-      for (const count of [3, 6, 7, 12, 20]) {
+      const stepsOf = (count) => Array.from({ length: count }, (_, i) => ({ ...note, id: `s${i + 1}`, title: NAMES[i % NAMES.length], summary: undefined }));
+      // Where each row is, from the first.
+      const layout = (rows) => rows.map(({ left, top }) => [left, top].map((side, i) => Math.round(side - rows[0][['left', 'top'][i]])));
+      // While it is on its way, once all of it is written.
+      const { args } = results.quicksort;
+      await bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, blocks: stepsOf(12) } } });
+      const coming = await until(() => measure(frame), ({ rows }) => rows.length === 12, 'twelve steps on their way');
+      for (const count of [12, 3, 6, 7, 20]) {
         const what = `${count} steps, ${place}`;
-        const blocks = Array.from({ length: count }, (_, i) => ({ ...note, id: `s${i + 1}`, title: NAMES[i % NAMES.length], summary: undefined }));
+        const blocks = stepsOf(count);
         await show(host, { photo: 'landscape', lesson: { blocks } });
         await looks(host, what);
         const { card, photo, words, line, rows, numbers, names } = await measure(frame);
+        if (count === 12) assert.deepEqual(layout(rows), layout(coming.rows), `${what}: as while they were on their way`);
         const edge = touch ? 17 : 25;
         const text = card.width - 2 * edge;
         const two = !touch && count > 6;
@@ -240,35 +259,36 @@ test('from 3 steps to 20 each shows by name: in one column to six, and past six 
   }
 });
 
-test('where the chat caps the view the steps fold to their count, and on a phone the photo goes under the buttons: the goal and both buttons stay in view, and a press lists the steps', { timeout: 120000 }, async () => {
-  for (const place of ['phone', 'chat']) {
+test('where the chat caps the view the steps fold to their count, and where that is not enough (on a phone, or beside a tall photo) the photo goes under the buttons: the goal and both buttons stay in view, and a press lists the steps', { timeout: 120000 }, async () => {
+  for (const [place, shape, low] of [['phone', 'landscape', true], ['chat', 'landscape', false], ['chat', 'portrait', true]]) {
+    const where = `${place}, ${shape}`;
     const cap = 600;
     await inPlace(
       place,
       'light',
       async (host) => {
-        const { tab, frame, seen, touch, setContext } = host;
-        const lesson = await show(host, { example: 'balisong-y2k', photo: 'landscape' });
+        const { tab, frame, seen, setContext } = host;
+        const lesson = await show(host, { example: 'balisong-y2k', photo: shape });
         await fitted(tab, frame, seen, cap);
         const count = now(frame).locator('.plan-more > summary');
-        assert.equal(await count.textContent(), '6 steps · about 10 min · beginner', place);
+        assert.equal(await count.textContent(), '6 steps · about 10 min · beginner', where);
         const folded = await measure(frame);
-        assert.equal(folded.rows.length, 0, `${place}: the list is folded`);
-        for (const part of ['goal', 'line', 'second', 'main']) assert.ok(folded.card.top + folded[part].bottom <= cap, `${place}: ${part} is in view: ${JSON.stringify(folded)}`);
-        if (touch) assert.ok(folded.photo.top > folded.foot.bottom, `${place}: the photo is under the buttons: ${JSON.stringify(folded)}`);
-        else close(folded.photo.top, folded.line.top, `${place}: the photo stays beside the line`);
-        await looks(host, `${place}, folded`);
+        assert.equal(folded.rows.length, 0, `${where}: the list is folded`);
+        for (const part of ['goal', 'line', 'second', 'main']) assert.ok(folded.card.top + folded[part].bottom <= cap, `${where}: ${part} is in view: ${JSON.stringify(folded)}`);
+        if (low) assert.ok(folded.photo.top > folded.foot.bottom, `${where}: the photo is under the buttons: ${JSON.stringify(folded)}`);
+        else close(folded.photo.top, folded.line.top, `${where}: the photo stays beside the line`);
+        await looks(host, `${where}, folded`);
         await count.press('Enter');
         await steady(frame);
-        assert.equal((await measure(frame)).rows.length, lesson.blocks.length, `${place}: every step, once it is opened`);
+        assert.equal((await measure(frame)).rows.length, lesson.blocks.length, `${where}: every step, once it is opened`);
         assert.ok(await count.evaluate((e) => e === document.activeElement), 'and the keyboard stays there');
         // With the cap gone everything is in its place.
         setContext({ containerDimensions: { maxHeight: 3000 } });
-        await until(() => count.count(), (n) => n === 0, `${place}: the list with no fold`);
+        await until(() => count.count(), (n) => n === 0, `${where}: the list with no fold`);
         await steady(frame);
         const open = await measure(frame);
-        assert.equal(open.rows.length, lesson.blocks.length, place);
-        assert.ok(open.photo.top < open.foot.top, `${place}: the photo over the buttons`);
+        assert.equal(open.rows.length, lesson.blocks.length, where);
+        assert.ok(open.photo.top < open.foot.top, `${where}: the photo over the buttons`);
       },
       { context: { containerDimensions: { maxHeight: cap } } },
     );
@@ -524,6 +544,7 @@ for (const place of ['chat', 'phone']) {
         const names = () => frame.locator('#wait-plan > li').evaluateAll((all) => all.map((li) => li.querySelector('.n + span')?.textContent ?? ''));
         await state(0, 'Writing, with nothing yet', { topic: null, heading: null, says: 'Writing your lesson', offers: [] });
         assert.deepEqual(await names(), ['', '', '', '', '']);
+        const blank = await measure(frame);
         const bars = await frame.evaluate((chats) => {
           const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
           // How light these colours are, one over the other, as WCAG counts it.
@@ -579,6 +600,11 @@ for (const place of ['chat', 'phone']) {
         assert.equal(Boolean(written.photo), place === 'chat', 'a place for the photo on its way');
         if (written.photo) for (const side of ['left', 'top', 'width']) close(open.photo[side], written.photo[side], `the photo’s ${side}, once it is there`);
         assert.deepEqual(open.rows.map((row) => Math.round(row.top)), written.rows.map((row) => Math.round(row.top)), 'every step’s row, once the lesson is there');
+        // The first bars had the places of a goal of two lines, a wide photo, the count and five steps: this lesson's.
+        if (place === 'chat') {
+          const [bars, parts] = [blank, open].map(({ goal, photo, line, rows }) => ({ goal, photo, line, ...rows }));
+          for (const part of Object.keys(parts)) for (const side of ['top', 'height']) close(bars[part]?.[side], parts[part][side], `the ${side} of the bar for ${part}`);
+        }
         for (const [name, card] of Object.entries(stands)) for (const side of ['left', 'top', 'width']) close(card[side], open.card[side], `${name}: the card’s ${side}`);
 
         // A normal step; then the recap of a lesson with everything right.
@@ -697,7 +723,8 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         assert.match(seen.messages[0], /^Here is how I solve problems on Quicksort, in my own words:\n\nI count one split at a time\.\n\n/);
 
         await bridge.sendToolResult({ content: [{ type: 'text', text: 'Two problems.' }] });
-        await until(() => wait(frame), ({ heading }) => heading === 'No practice set to show', 'the page to say there are none');
+        const none = await until(() => wait(frame), ({ heading }) => heading === 'No practice set to show', 'the page to say there are none');
+        assert.equal(none.topic, null, 'the subject went with its set');
         await inWords('with nothing to show');
       },
       { page: contents[0].text },

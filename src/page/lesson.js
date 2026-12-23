@@ -3300,9 +3300,9 @@ export function start({ font }) {
     return acts.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) + scrollY;
   }
   // The opening page in a chat that caps the view (past: how far past the cap its buttons end, as fit measures it). Where
-  // it is taller, the list of steps folds to its count line; where that is not enough on a phone, the photo goes under
-  // the buttons, so Start is in reach. What fits is found once for each cap, frame and setting, and a list the student
-  // opened stays open. Without a cap everything is in its place.
+  // it is taller, the list of steps folds to its count line; where that is not enough, as beside a tall photo, the photo
+  // goes under the buttons, so Start is in reach. What fits is found once for each cap, frame and setting, and a list the
+  // student opened stays open. Without a cap everything is in its place.
   function photoFor(step, past) {
     const { cell, c } = step;
     const photo = cell.querySelector('.photo:not([hidden])');
@@ -3315,9 +3315,8 @@ export function start({ font }) {
       if (low) cell.querySelector(':scope > .acts').after(photo);
       else c.body.prepend(photo);
     };
-    const under = photo && !ROOMY.matches; // beside the steps it takes no height from the card
     for (const [folded, low] of [[false, false], [true, false], [false, true], [true, true]]) {
-      if (low && !under) continue;
+      if (low && !photo) continue;
       put(folded, low);
       if (!past || past() <= 0) return;
     }

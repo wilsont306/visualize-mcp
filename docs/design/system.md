@@ -434,8 +434,8 @@ Five kinds. One state set for all of them.
   longer.
 - States: rows hover `--ds-fill`; picking one opens that step. No photo, or one that fails: the steps take the width. Once
   the lesson has started, each row ends in its step's mark and the main button is "Go to step 1".
-- Where the chat caps the view lower than the page, the list folds to its count line; if that is not enough on a phone,
-  the photo goes under the buttons. The goal and the buttons stay in view.
+- Where the chat caps the view lower than the page, the list folds to its count line; if that is not enough, as on a phone
+  or beside a tall photo, the photo goes under the buttons. The goal and the buttons stay in view.
 - A practice set (the practice tool's page) has no goal and no steps: eyebrow "Practice", its subject, "2 problems · about
   2 min", and "Start" alone.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
