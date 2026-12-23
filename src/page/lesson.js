@@ -604,8 +604,8 @@ export function start({ font }) {
   const track = (states, now) =>
     el('span', { className: 'marks', ariaHidden: 'true' }, ...states.map((state, i) => (i === now ? el('span', { className: 'disc now track' }, String(i + 1)) : RESULT[state][0] ? disc(RESULT[state][0], 'track') : el('span', { className: 'slot' }))));
   // The name a block's step takes its elements' ids from (step-<name>, cell-<name>, <name>-title and the rest): the
-  // block's id, unless the page uses that name for a part of its own: the opening card and the recap (goal, recap), the
-  // outline's list (step-map) and a review card (<block>-<n>-review). A block called one of those is named with a dot in
+  // block's id, unless the page uses that name for a part of its own: the opening card and the recap (goal, recap),
+  // Contents (step-map) and a review card (<block>-<n>-review). A block called one of those is named with a dot in
   // front, which no block id has, so the two never share an id. The block keeps its id everywhere else: in the model's
   // context, its photos and what points at it.
   const OWN = /^(?:goal|recap|map)$|-\d+-review$/;
@@ -3336,8 +3336,8 @@ export function start({ font }) {
   // its main button, 'box' for a one-line answer, which the main button checks, 'lines' for a text box of lines, 'page'
   // for the page itself or the card's own words, which only the page gives the keyboard to (tabindex -1: a heading).
   // Null outside what is open, and at any other Tab stop: it has keys of its own, if only the arrows to scroll by (a
-  // table wider than the card, code in another language).
-  const PARTS = { option: '.opt input', main: '[data-primary]', box: 'input.answer', lines: 'textarea', page: '[tabindex="-1"]' };
+  // table wider than the card, code in another language) or to select with (the settings' text to copy).
+  const PARTS = { option: '.opt input', main: '[data-primary]', box: 'input.answer', lines: '.step textarea', page: '[tabindex="-1"]' };
   function keyPlace(t) {
     if (t === document.body || t === document.documentElement) return steps[at] ? { cell: panel ? PANELS[panel] : steps[at].cell, is: 'page' } : null;
     const cell = t.closest?.('.step .cell, .panel');
