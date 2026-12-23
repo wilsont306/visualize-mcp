@@ -716,9 +716,19 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
     await card.locator('.opt').nth(q.answer).click();
     await press(frame);
     assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[3], inFoot()], 'an answered one');
+    // It keeps the keyboard as it goes from one place to the other, but does not take it from the chat's own message box.
+    const focused = () => frame.evaluate(() => document.activeElement.id);
+    await frame.locator('#next').focus();
+    await setWidth(tab, frame, 590);
+    assert.deepEqual([(await lines(frame)).next, await focused()], [underCard(17), 'next'], 'narrower than 600px: under the card');
+    await tab.evaluate(() => document.body.prepend(Object.assign(document.createElement('textarea'), { id: 'message' })));
+    await tab.locator('#message').click();
+    await tab.keyboard.type('What is ');
     // It is a link to that step, and as narrow as the room beside the main button.
     await setWidth(tab, frame, 620);
     assert.deepEqual((await lines(frame)).next, inFoot());
+    await tab.keyboard.type('a pivot?');
+    assert.equal(await tab.locator('#message').inputValue(), 'What is a pivot?');
     await frame.locator('#next').click();
     assert.equal(await at(frame), `step-${results.quicksort.result.structuredContent.lesson.blocks[3].id}`);
   });

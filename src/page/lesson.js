@@ -2331,13 +2331,11 @@ export function start({ font }) {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
     const line = $('next');
-    const held = document.activeElement === line;
     line.hidden = !paced || !next || step.kind === 'intro' || !step.c.goesOn();
     const acts = !line.hidden && ROOMY.matches && step.cell.querySelector(':scope > .acts:has(> .sec:empty)');
-    if (acts && line.parentElement !== acts) acts.prepend(line);
-    else if (!acts && line.previousElementSibling !== $('steps')) $('steps').after(line);
+    if (acts && line.parentElement !== acts) keepKeys(() => acts.prepend(line));
+    else if (!acts && line.previousElementSibling !== $('steps')) keepKeys(() => $('steps').after(line));
     if (line.hidden) return;
-    if (held) line.focus({ preventScroll: true }); // it moved with the keyboard on it
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
     $('next-num').textContent = next.kind === 'block' ? next.label : '';
     $('next-text').replaceChildren(review ? 'Review what you missed' : rich(next.title));
