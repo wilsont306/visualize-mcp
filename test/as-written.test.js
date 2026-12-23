@@ -98,7 +98,7 @@ test('a number stands by its letters with or without a space, but not where code
     ['return 0;', ['return 0'], ['return0;', 'return 1;']],
     ['brand 5', ['brand5'], ['brand 55']],
   ]);
-  for (const word of ['select', 'top', 'between', 'and', 'or', 'then', 'else', 'case']) assertMarks([[`${word} 5`, [], [`${word}5`]]]);
+  for (const word of ['select', 'top', 'between', 'and', 'or', 'not', 'in', 'is', 'if', 'while', 'then', 'else', 'yield', 'void', 'case', 'print', 'echo']) assertMarks([[`${word} 5`, [], [`${word}5`]]]);
   for (const word of ['and', 'or', 'offset', 'then', 'else', 'end', 'as', 'from']) assertMarks([[`5 ${word} x`, [], [`5${word} x`]]]);
   assertMarks([['5 orders', ['5orders'], []]]);
 });
@@ -113,6 +113,10 @@ test('in plain words a hyphen is a space, and a word in front may be left out', 
     ['x-y', ['x - y'], ['x y', 'xy']],
     ['x y', [], ['x-y', 'xy']],
     ['price - discount', ['price-discount'], ['price discount']],
+    ['`left-join`', ['left join'], ['leftjoin']],
+    ['.card-title', ['card-title'], ['.card title', 'card title']],
+    [':first-child', ['first-child'], [':first child']],
+    ['--dry-run', [], ['--dry run', '--dryrun']],
     ['the end', ['end', 'at the end'], ['then end', 'ends']],
     ['at the top', ['the top', 'top', 'at top'], ['on top', 'the stop']],
     ['at night', ['night'], ['the night', 'a night']],
@@ -143,6 +147,9 @@ test('the marks round an answer do not count, but its own do', () => {
     ["dogs'", ['dogs’'], ['dogs', "dog's"]],
     ['.5', ['.5.'], ['5', '.55']],
     ['.py', ['py'], ['.txt']],
+    ['...list', ['... list', '`...list`'], ['list', '..list', '.list']],
+    ['...and so on', ['and so on'], []],
+    ['blue', ['...blue', '... blue'], []],
     ['n!', ['n !', '"n!"', 'n!.'], ['n', '!n']],
     ['!x', ['! x'], ['x', 'x!']],
     ['-5 °C', ['-5°C', '−5 °C'], ['5 °C']],
@@ -180,9 +187,10 @@ test('an operator may have a space on both sides or none, but no space inside it
   for (const value of ['-3', '+3', '±3', '!y', '*y', '&y', '$y', '@y', '~y', '√2', '|y|', '\\pi', '_y', '(y)', '[y]', '{y}', "'y'"]) {
     assertMarks([
       [`x = ${value}`, [`x=${value}`], [`x ${value}`]],
-      [`x=${value}`, [`x = ${value}`], [`x${value}`]],
+      [`x.a=${value}`, [`x.a = ${value}`], [`x.a${value}`]],
     ]);
   }
+  assertMarks([['x=5', ['x = 5'], ['x5', 'x 5']], ['y=mx+b', ['y = mx + b'], ['y=mxb']]]);
   assertMarks([
     ['n-1', ['n - 1'], ['n1', 'n 1', '1-n']],
     ['1/n', ['1 / n'], ['1n', '1 n']],
@@ -232,6 +240,9 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['i++', ['i ++'], ['i + +', 'i+']],
     ['int *p;', ['int* p;', 'int * p'], ['int p;', 'int **p;']],
     ['#include <stdio.h>', ['#include<stdio.h>'], ['#include < stdio.h>', '#include stdio.h']],
+    ['void f(vector<int>& v) { }', ['void f(vector<int>& v) {}'], ['void f(vector<int> v) { }']],
+    ['{a},{b}.c + d', ['{a}, {b}.c+d'], ['{a,b}.c + d']],
+    ['/{a}/{b}, c', ['/{a}/{b},c'], []],
     ['=SUM(A1:A5)', ['= SUM( A1 : A5 )'], ['SUM(A1:A5)', '=SUM(A1;A5)']],
     ['std::max(a, b)', ['std::max (a,b)'], ['std: :max(a, b)']],
     ['x?y==2:z', ['x?y == 2:z'], ['x?y=2:z']],
@@ -257,6 +268,10 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['width : 12px', ['width: 12px'], ['width : 12 px']],
     ['color: rgb(255, 0, 0)', ['color:rgb(255,0,0)'], ['color: rgb (255, 0, 0)']],
     ['a:not(.on)', ['a:not( .on )'], ['a:not (.on)', 'a: not(.on)']],
+    [':nth-child(2)', [':nth-child( 2 )'], [':nth-child (2)']],
+    ['@media screen and (min-width: 600px)', ['@media screen and (min-width:600px)'], ['@media screen and(min-width: 600px)']],
+    ['@media (min-width: 600px)', ['@media(min-width: 600px)'], ['@media min-width: 600px']],
+    ['[data-on="a"] { color: red; }', ['[data-on="a"]{color:red;}'], ['data-on="a" { color: red; }']],
     ['#00FF00', ['#00ff00'], ['#00 FF 00', '# 00FF00']],
     ['width: calc(100% - 20px)', ['width:calc(100% - 20px)'], ['width: calc(100%-20px)', 'width: calc(100% -20px)']],
     // Markdown.
@@ -269,6 +284,9 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['so *very* good', [], ['so * very* good', 'so*very* good']],
     ['[Google](https://google.com)', [], ['[Google] (https://google.com)', '[Google](https:// google.com)']],
     ['![A cat](cat.png)', [], ['! [A cat](cat.png)', '[A cat](cat.png)']],
+    ['[follow-up](a.md)', ['[ follow-up ](a.md)'], ['[follow-up] (a.md)']],
+    ['[e-mail](a.md)', ['[ e-mail ](a.md)'], ['[e-mail] (a.md)']],
+    ['[plan-b](a.md)', ['[ plan-b ](a.md)'], ['[plan-b] (a.md)']],
   ]);
 });
 
@@ -289,6 +307,14 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
     ['export X=5', [], ['export X = 5', 'export X5']],
     ['export const add = (a, b) => a + b;', ['export const add=(a,b)=>a+b'], []], // JavaScript
     ["alias ll='ls -la'", [], ["alias ll = 'ls -la'", "alias ll='ls-la'"]],
+    ["name='Ana'", [], ["name = 'Ana'", "name ='Ana'", "name= 'Ana'"]],
+    ['name="Ana"', ['name="Ana";'], ['name = "Ana"']],
+    ['now=`date`', [], ['now = `date`']],
+    ['dir=/usr/bin', [], ['dir = /usr/bin']],
+    ['file_1=$1', [], ['file_1 = $1', 'file_1=$ 1']],
+    ['local file="$1"', [], ['local file = "$1"']],
+    ['sum=$((a+b))', ['sum=$((a + b))'], ['sum = $((a+b))']],
+    ['--color=auto', [], ['--color = auto', '--color auto']],
     ['head -n 5 a.txt', [], ['head -n 5a.txt', 'head - n 5 a.txt']],
     ['python3 -m venv env', [], ['python3 -mvenv env', 'python3 m venv env', 'python 3 -m venv env']],
     ['find / -name "*.py"', [], ['find /-name "*.py"', 'find / - name "*.py"', 'find / -name "* .py"']],
@@ -302,6 +328,7 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
     ['src/*.js', [], ['src / *.js', 'src/ *.js']],
     ['echo $HOME', [], ['echo $ HOME', 'echo$HOME', 'echo HOME']],
     ['echo "$x"', [], ['echo"$x"', "echo '$x'"]],
+    ['cat ${file}', [], ['cat $ {file}', 'cat {file}']],
     ['*/5 * * * *', [], ['*/5 ****', '* /5 * * * *']],
     ['ls -l | wc -l', ['ls -l|wc -l'], ['ls -l || wc -l', 'ls -l wc -l']],
     ['cd a && ls -l; pwd', ['cd a&&ls -l;pwd'], ['cd a ls -l; pwd', 'cd a & & ls -l; pwd', 'cd a && ls -l pwd']],
@@ -321,6 +348,7 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
     ['if [ ! -f x ]; then', ['if [ ! -f x ];then'], ['if[ ! -f x ]; then', 'if [ !-f x ]; then', 'if [ ! -f x]; then']],
     ['[ "$a" = "$b" ]', [], ['[ "$a"="$b" ]', '["$a" = "$b"]']],
     ['[[ $a == b ]]', [], ['[[ $a==b ]]']],
+    ['[ "x$a" = "x" ]', [], ['[ "x$a"="x" ]']],
   ]);
 });
 
@@ -328,6 +356,9 @@ test('in a regular expression every space counts, and so in a web address that a
   assertMarks([
     ['[a-z]+', ['"[a-z]+"'], ['[a-z ]+', '[a - z]+', '[a-z] +']],
     ['[a-z]', [], ['[a-z ]', '[a - z]']],
+    ['[a-zA-Z]', [], ['[a-zA-Z ]']],
+    ['/[a-z ]+/', [], ['/[ a-z ]+/']],
+    ['return /a,b/', [], ['return /a, b/']],
     ['[0-9]', [], ['[0-9 ]', '[0 - 9]']],
     ['[^ab]', [], ['[^ab ]', '[ ^ab]', '[ab]']],
     ['\\d{2,4}', [], ['\\d{2, 4}', '\\d {2,4}', '\\d{24}']],
@@ -353,6 +384,7 @@ test('in a regular expression every space counts, and so in a web address that a
     ["s.replace(/\\d+/g, '')", ["s.replace(/\\d+/g,'')"], ["s.replace(/\\d +/g, '')", "s.replace(/\\d+/g, ' ')"]],
     ['s.split(/, /)', ['s.split( /, / )'], ['s.split(/,/)']],
     ['p = /a,b/', ['p=/a,b/'], ['p = /a, b/']],
+    ...[...'([{=,:;!?&|'].map((sign) => [`x${sign} /a,b/`, [], [`x${sign} /a, b/`]]),
     // And these are none.
     ['x[n-k]', ['x[n - k]'], ['x[nk]']],
     ['(a+b)*2', ['(a + b) * 2'], ['(a b)*2']],
@@ -398,6 +430,11 @@ test('no text is slow to compare, typed or accepted', () => {
     ['[', 'a-b', '! x'],
     ['p(a', '|b', ' x'],
     ['', '?a=', ' x'],
+    ['', '...a', ' x'],
+    ['@media ', 'a (', ' x'],
+    ['', 'ab-', '(x'],
+    ['[ "', 'a$', ' x'],
+    ['--', 'a-', '=x'],
   ];
   // The processor's own time, so that a busy machine does not count.
   const spent = () => process.cpuUsage().user / 1000;
