@@ -567,11 +567,11 @@ export const PoseLandmarker = HandLandmarker;`;
 export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
-// with the Next line under it, a run under way, the question it asks before a round and its end (where its buttons go
-// off), the options with How sure, each band, a table, practice, the recap, the Steps list, a review card, a diagram,
-// code with a line's note, the same code in another language, a cycle, flashcards front and back, the how-to steps
-// beside their 3D model with a mistake, a why and Try it, the footage step, the 3D model's own card, a lucky guess with
-// its reason, a put-in-order and a label question.
+// with the Next line under it, a run under way, the question it asks before a round (one with a bar set aside), its end
+// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, the Steps list, a
+// review card, a diagram, code with a line's note, the same code in another language, a cycle, flashcards front and
+// back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage step, the 3D model's own
+// card, a lucky guess with its reason, a put-in-order and a label question.
 const WALKS = {
   quicksort: async ({ frame, card, look }) => {
     await look('the opening card');
@@ -583,7 +583,7 @@ const WALKS = {
     await look('the algorithm run');
     await card.getByText('More controls', { exact: true }).click();
     await card.getByLabel('Predict where each pivot lands').check();
-    while (await card.locator('.algo-ask').isHidden()) await move.click();
+    while (await card.locator('.algo:has(.bar.out) .algo-ask').isHidden()) await move.click();
     await look('a question in the run');
     while (await card.locator('.algo-practice').isHidden()) await move.click();
     await look('the end of the run');

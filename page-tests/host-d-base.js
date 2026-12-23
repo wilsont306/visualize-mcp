@@ -897,7 +897,8 @@ test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, i
 // ---- The reader's own colours --------------------------------------------------------------------------------------------
 // In the page: what is lost where the reader's own colours (a Windows contrast theme) take the page's. Their highlight
 // fills the main button and what is chosen, and no other; a button that is off is in their grey, edge and words, and any
-// other has an edge; and of the rows of a list the one in play has the rule. seen: which of these were there to see.
+// other has an edge; of the rows of a list the one in play has the rule; and a figure keeps its colours: each one in its
+// key is there once, and a bar has the one the key gives it. seen: which of these were there to see.
 function lost() {
   const probe = document.body.appendChild(document.createElement('i'));
   probe.style.forcedColorAdjust = 'none';
@@ -922,9 +923,15 @@ function lost() {
   }
   for (const [e, style] of all('.seg:is([aria-selected="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .chip[aria-current="step"], .ln.on')) check('what is chosen', style.backgroundColor === highlight && style.color === onHighlight, e);
   for (const [e, style] of all('.pseudo li, .step-list .btn-row, .map-row')) check('the rule of the row in play', (style.borderLeftColor !== ground) === e.matches('.on, [aria-current="step"]'), e);
+  const key = all('.sw');
+  for (const [e, style] of key) check('a colour in a key', key.filter(([, other]) => other.backgroundColor === style.backgroundColor).length === 1, e.parentElement);
+  for (const [e, style] of all('.bars .bar')) {
+    const role = ['out', 'done', 'pivot', 'move', 'compare'].find((name) => e.classList.contains(name));
+    if (role) check('a bar of a colour in the key', style.backgroundColor === key.find(([swatch]) => swatch.classList.contains(role))[1].backgroundColor, e);
+  }
   return { off, seen: [...seen] };
 }
-test('in the reader’s own colours the main button and what is chosen are filled, a button that is off is grey, one row of a list has the rule, and a drawing reads, on every kind of step', { timeout: 300000 }, async () => {
+test('in the reader’s own colours the main button and what is chosen are filled, a button that is off is grey, one row of a list has the rule, and a figure keeps its colours and reads, on every kind of step', { timeout: 300000 }, async () => {
   const GROUND = { dark: '#000000', light: '#FFFFFF' };
   // The harder way round: Claude in one mode, the reader's colours in the other.
   for (const [theme, reader, width] of [['light', 'dark', 717], ['dark', 'light', 390]]) {
@@ -954,7 +961,7 @@ test('in the reader’s own colours the main button and what is chosen are fille
       assert.deepEqual(ring, ['solid', '3px', true], 'the ring is in their highlight too');
     });
     assert.deepEqual([...off.values()], [], `Claude ${theme}, the reader's ground ${reader}, ${width}px`);
-    assert.deepEqual([...seen].sort(), ['a button that is off', 'any other button', 'the main button', 'the rule of the row in play', 'what is chosen']);
+    assert.deepEqual([...seen].sort(), ['a bar of a colour in the key', 'a button that is off', 'a colour in a key', 'any other button', 'the main button', 'the rule of the row in play', 'what is chosen']);
   }
 });
 
