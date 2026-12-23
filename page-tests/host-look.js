@@ -265,7 +265,7 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
   }
 });
 
-test('beside the photo, See the steps opens the list under the photo, across the card, and stays where it was', { timeout: 60000 }, async () => {
+test('beside the photo, See the steps opens the list right under it, each name whole, and stays where it was', { timeout: 60000 }, async () => {
   const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
   const { tab, frame, seen } = host;
   try {
@@ -278,10 +278,11 @@ test('beside the photo, See the steps opens the list under the photo, across the
     await fitted(tab, frame, seen);
     const open = await opening(frame);
     assert.deepEqual(open.seeSteps, shut.seeSteps, 'See the steps stays where it was');
-    const rows = await frame.locator('#cell-goal .plan .map-row').evaluateAll((all) => all.map((r) => r.getBoundingClientRect().toJSON()));
+    const rows = await frame.locator('#cell-goal .plan .map-row').evaluateAll((all) => all.map((r) => ({ ...r.getBoundingClientRect().toJSON(), whole: r.querySelector('.t').scrollWidth <= r.querySelector('.t').clientWidth })));
     assert.equal(rows.length, lesson.blocks.length);
-    assert.ok(rows[0].top >= bottom(open.caption), `the list starts under the photo's caption: ${rows[0].top}px, ${bottom(open.caption)}px`);
-    assert.ok(rows.every((r) => r.left <= open.goal.x && r.right >= right(open.photo)), `each row runs across the card: ${JSON.stringify(rows[0])}`);
+    const gap = rows[0].top - bottom(open.seeSteps);
+    assert.ok(gap >= 0 && gap <= 16, `the list starts right under what opened it: ${gap}px`);
+    assert.ok(rows.every((r) => r.left <= open.goal.x && r.right <= open.photo.x && r.whole), `each row is beside the photo, with its name whole: ${JSON.stringify(rows)}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

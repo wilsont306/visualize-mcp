@@ -100,18 +100,13 @@ const reach = async (id) => {
   for (let k = 0; k < 20 && (await now().getAttribute('id')) !== `step-${id}`; k++) await primary().click();
   assert.equal(await now().getAttribute('id'), `step-${id}`);
 };
-// Straight to a step by its chip in the step bar, which shows once past the opening card.
+// Straight to a step by its number beside the card. The review cards have one row, which opens the first of them.
 const jump = async (id, p = page) => {
-  if (await p.locator('#bar').isHidden()) await primary(p).click();
-  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
-  await p.locator('.chip').nth(ids.indexOf(`step-${id}`)).click();
+  await p.locator(`#chips [data-step="${id.endsWith('-review') ? '.review' : id}"]`).click();
   assert.equal(await now(p).getAttribute('id'), `step-${id}`);
 };
-// How a step went, as its row in the outline says it once another step is open.
-const went = async (id, p = page) => {
-  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
-  return p.locator(`#map-list [data-step="${ids.indexOf(`step-${id}`)}"] .o`).textContent();
-};
+// How a step went, in full, once another step is open: its row's tooltip in Contents, after the name and what it is for.
+const went = (id, p = page) => p.locator(`#map-list [data-step="${id}"]`).evaluate((row) => row.title.split('\n').slice(row.querySelector('.s') ? 2 : 1).join('\n'));
 const band = () => now().locator('.band');
 const out = (p = page) => now(p).locator('.code-out');
 // Waits for a run to finish: the primary is no longer busy and the status line is clear.
