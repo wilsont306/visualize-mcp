@@ -1,0 +1,662 @@
+// npm run test:host (this file: node --test page-tests/host-d-work.js)
+//
+// The work a step can hold, measured against docs/design/system.md (section 4, from the code area to the footage step):
+// the run of an algorithm, code to read, run, change and write, tables, drawings, cycles, photos and flashcards, how to do
+// something with its 3D model and Try it, the 3D model by itself, and the footage step. Each is looked at in the states a
+// student brings it to, on a phone, in Claude's side panel, in the chat and in full screen, light and dark: its parts stand
+// on the card's edges, its words and lines keep their sizes and stand out on every ground Claude may put behind them, and
+// there is nothing too small to press. The first test does all of it from start to end, as a student would.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { trace } from '../src/engines/algorithms.js';
+import { useHost, results, openHost, until, now, primary, label, press, onward, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, recordClip, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
+
+useHost(['quicksort', 'balisong-y2k', 'python-basics']);
+
+const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
+// The four widths the page is seen at: a phone and the owner's chat, where the host makes the frame as tall as the page,
+// and Claude's side panel as it opens and full screen, whose height is the host's.
+const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: true }, chat: { width: 717 }, full: { width: 1280, full: true } };
+
+// Opens a lesson in one of them, closed after use. full: in full screen, so tall. change: other values for some of its
+// blocks, by their id. python: the page gets Python from a local copy ('runs'), is refused it ('fails'), or is left
+// loading it. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be.
+async function lessonIn(example, { theme = 'dark', place = 'chat', full = PLACES[place].full ?? false, height = 900, change = {}, python, photo, cap }, use) {
+  const { width, touch = false } = PLACES[place];
+  const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
+  const host = await openHost(CAPS, context, { width, touch });
+  const { tab, frame, bridge, seen } = host;
+  tab.setDefaultTimeout(20000);
+  try {
+    await paintChat(tab, theme);
+    if (python === 'runs') await servePython(tab);
+    else await tab.route(/cdn\.jsdelivr\.net/, python === 'fails' ? (route) => route.abort() : () => {});
+    const { args, result } = results[example];
+    const blocks = result.structuredContent.lesson.blocks.map((b) => ({ ...b, ...change[b.id] }));
+    if (photo) {
+      const [[id, shape]] = Object.entries(photo);
+      const [w, h] = { landscape: [960, 533], portrait: [600, 800] }[shape];
+      await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#7A8FA3"/></svg>` }));
+      await bridge.sendToolInput({ arguments: args });
+      await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, media: { [`${id}:0`]: mediaFor(shape).lesson } } });
+      await opened(frame);
+    } else await show(host, { example, lesson: { blocks } });
+    if (full) {
+      await tab.setViewportSize({ width, height });
+      await frame.locator('#full-top:visible, #full-btn:visible').click();
+      await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+    }
+    await press(frame);
+    await use({ ...host, card: now(frame), settled: () => (full ? steady(frame) : fitted(tab, frame, seen, cap)) });
+    // A chat that refuses Python says so in the console.
+    assert.deepEqual(seen.errors.filter((e) => python !== 'fails' || !/jsdelivr|Failed to load resource|dynamically imported module/.test(e)), []);
+  } finally {
+    await tab.close();
+  }
+}
+const button = (card, name) => card.getByRole('button', { name, exact: true });
+// The lesson's run, as the engine has it: its moves, and the rounds it can ask about.
+const run = () => trace(blockOf('quicksort', 'algorithm').algorithm, blockOf('quicksort', 'algorithm').input);
+// The frame may use the camera, which shows a grey picture, or which the student turns down (refuse).
+const camera = (frame, refuse = false) =>
+  frame.evaluate((refuse) => {
+    for (const policy of ['permissionsPolicy', 'featurePolicy']) Object.defineProperty(document, policy, { configurable: true, value: { allowsFeature: (f) => f === 'camera' } });
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (refuse) throw new DOMException('Permission denied', 'NotAllowedError');
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const paint = () => {
+        g.fillStyle = '#7A8AA0';
+        g.fillRect(0, 0, 160, 120);
+        requestAnimationFrame(paint);
+      };
+      paint();
+      return canvas.captureStream(30);
+    };
+  }, refuse);
+// A clip for the footage step, through the button with this name.
+async function loadClip({ tab, card }, name, file) {
+  const buffer = await recordClip(tab);
+  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), button(card, name).click()]);
+  await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
+  await until(() => card.locator('.clip .count', { hasText: file }).textContent(), (t) => /: \d+\.\d s\.$/.test(t), `${file}, with its length`);
+}
+// The hand tracker the page fetches from a CDN, in place of which this one finds a made-up hand in every frame.
+const TRACKER = `let n = 0;
+export const FilesetResolver = { forVisionTasks: async () => ({}) };
+export const HandLandmarker = { createFromOptions: async () => ({ close() {}, detectForVideo: () => ({ landmarks: [Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(n++ / 60 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(i * 1.3), z: 0 }))] }) }) };
+export const PoseLandmarker = HandLandmarker;`;
+
+// ---- From start to end ---------------------------------------------------------------------------------------------------
+// The student's way through each lesson's work, by the main button where there is one: what it says at each press.
+test('d-work driver: the run, code, tables, drawings, cards, the how-to, the 3D model and the footage step are each done from start to end, with the next thing to do on the main button', { timeout: 180000 }, async () => {
+  const done = async (frame, id, how) => assert.match(await went(frame, `step-${id}`), how, id);
+  await lessonIn('quicksort', {}, async ({ frame, card }) => {
+    await goTo(frame, 'run');
+    let pressed = 0;
+    for (; (await label(frame)) === 'Next move'; pressed++) await press(frame);
+    assert.equal(pressed, run().steps.length, 'every move is one press of the main button');
+    assert.equal(await label(frame), 'Check', 'the practice comes after the last move');
+    await button(card, 'Skip').click();
+    assert.equal(await at(frame), 'step-check');
+  });
+  await lessonIn('python-basics', { python: 'runs' }, async ({ frame, card }) => {
+    const says = (what) => until(() => label(frame), (t) => t === what, `the main button to say ${what}`, 40000);
+    await goTo(frame, 'predict-list');
+    await card.locator('.code-guess').fill('4 pear');
+    await says('Run to check');
+    await press(frame);
+    await says('Continue');
+    await press(frame);
+    assert.equal(await at(frame), 'step-alias');
+    await goTo(frame, 'loop');
+    await card.locator('.stage-card').nth(1).click();
+    await press(frame);
+    assert.equal(await at(frame), 'step-squares');
+    for (const [id, code] of [['squares', 'for n in range(1, 6):\n    print(n * n)'], ['total', 'prices = [3, 8, 5]\nprint(sum(prices))']]) {
+      await goTo(frame, id);
+      await card.locator('.code-edit').fill(code);
+      await says('Check');
+      await press(frame);
+      await says('Continue');
+      await press(frame);
+      await done(frame, id, /output matched/);
+    }
+    assert.equal(await at(frame), 'step-cards');
+    for (const {} of blockOf('python-basics', 'flashcards').cards) for (const words of ['Show the back', 'Knew it']) {
+      assert.equal(await label(frame), words);
+      await press(frame);
+    }
+    await says('Continue');
+  });
+  await lessonIn('balisong-y2k', {}, async (host) => {
+    const { frame, card } = host;
+    await goTo(frame, 'move');
+    assert.equal(await label(frame), 'Play');
+    await press(frame);
+    await until(() => label(frame), (t) => t === 'Continue', 'the move to play to its end', 30000);
+    await press(frame);
+    assert.equal(await at(frame), 'step-how');
+    const { items, tries } = blockOf('balisong-y2k', 'steps');
+    for (let k = 1; k < items.length; k++) await press(frame);
+    assert.equal(await label(frame), 'Try it');
+    await press(frame);
+    await card.locator('.try-it input').fill(String(tries.target));
+    await press(frame);
+    await press(frame);
+    assert.equal(await at(frame), 'step-you-vs-pro');
+    await done(frame, 'how', new RegExp(`${tries.target} of ${tries.count} worked`));
+    await loadClip(host, 'Load my clip', 'my-try');
+    assert.equal(await label(frame), 'Continue');
+    await press(frame);
+    assert.equal(await at(frame), 'step-check');
+  });
+});
+
+// ---- Every state of the work, at every width --------------------------------------------------------------------------------
+// The way through a lesson's work, which calls see(name) at each state there is something new to look at in: the lesson,
+// how it is opened, and the walk.
+const WALKS = [
+  ['quicksort', {}, async ({ frame, card, see }) => {
+    await goTo(frame, 'check');
+    await see('a question');
+    await goTo(frame, 'vs');
+    await see('a table');
+  }],
+  ['quicksort', {}, async ({ frame, card, see }) => {
+    await goTo(frame, 'run');
+    await see('the run, to start with');
+    for (let k = 0; k < 6; k++) await press(frame);
+    await see('the run, six moves in');
+    for (const fold of await card.locator('.algo-lines summary:visible, .algo-folds summary').all()) await fold.click();
+    await card.locator('.algo-more .tick').click();
+    while (await card.locator('.algo-ask').isHidden()) await press(frame);
+    await see('the run, its folds open, with a round to guess');
+    await card.locator('.algo-ask button').last().click();
+    await see('the run, a round guessed');
+    await button(card, 'Reversed').click();
+    await button(card, 'Try one yourself').click();
+    await see('the practice of a run');
+    // Two answers that no array of the practice's numbers is, so neither is right.
+    const many = (await card.locator('.algo-practice .q').textContent()).match(/\d+(, \d+)+/)[0].split(', ').length;
+    const answer = async (digit) => {
+      await card.locator('.algo-practice .answer').fill(Array(many).fill(digit).join(', '));
+      await press(frame);
+    };
+    await answer(0);
+    await see('the practice of a run, missed');
+    await press(frame);
+    await answer(1);
+    await see('the practice of a run, over');
+  }],
+  ['python-basics', { python: 'runs' }, async ({ frame, card, see }) => {
+    const over = () => until(() => card.locator('.band:visible, .err-card:visible').count(), (n) => n > 0, 'what the check says', 40000);
+    await goTo(frame, 'indexes');
+    await see('a drawing');
+    await goTo(frame, 'predict-list');
+    await see('code to guess from');
+    await openLine(card);
+    await see('code, a line open');
+    await card.getByRole('tab', { name: 'Java', exact: true }).click();
+    await see('code in Java');
+    await card.getByRole('tab', { name: 'Python', exact: true }).click();
+    await card.locator('.code-guess').fill('3 pear');
+    await press(frame);
+    await over();
+    await see('a guess, not quite');
+    await goTo(frame, 'loop');
+    await card.locator('.stage-card').nth(1).click();
+    await see('a cycle');
+    await goTo(frame, 'squares');
+    await see('code to change');
+    await card.locator('.code-edit').fill('for n in range(1, 6):\n    print(m * n)');
+    await see('code being changed');
+    await press(frame);
+    await over();
+    await see('code with an error');
+    await goTo(frame, 'total');
+    await see('code to write');
+    await goTo(frame, 'cards');
+    await see('a flashcard');
+    await press(frame);
+    await see('a flashcard, turned');
+  }],
+  ['python-basics', { python: 'fails' }, async ({ frame, card, see }) => {
+    await goTo(frame, 'predict-list');
+    await until(() => card.locator('.py-down').isVisible(), Boolean, 'the page to say that Python did not load');
+    await see('code, without Python');
+    await card.locator('.code-guess').fill('4 pear');
+    await press(frame);
+    await see('a guess, sent to Claude');
+  }],
+  ['balisong-y2k', { photo: { intro: 'portrait' } }, async ({ frame, card, see }) => {
+    await goTo(frame, 'intro');
+    await until(() => card.locator('.photo img').evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
+    await see('a photo');
+    await goTo(frame, 'parts');
+    await see('a drawing with long labels');
+    await goTo(frame, 'move');
+    await see('the 3D model');
+    while (await button(card, 'Next pose').isEnabled()) await button(card, 'Next pose').click();
+    await see('the 3D model, watched');
+    await goTo(frame, 'how');
+    await see('how to do it');
+    for (let k = 0; k < 2; k++) await press(frame);
+    await see('how to do it, its third step');
+    for (let k = 0; k < 2; k++) await press(frame);
+    await see('Try it');
+    await card.locator('.try-it input').fill('1');
+    await press(frame);
+    await see('Try it, short of the target');
+  }],
+  ['balisong-y2k', {}, async (host) => {
+    const { tab, frame, card, see } = host;
+    await goTo(frame, 'you-vs-pro');
+    await see('footage');
+    await tab.route(/tasks-vision.*vision_bundle/, (route) => route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+    await loadClip(host, 'Load my clip', 'my-try');
+    await see('footage, a clip in');
+    await card.locator('.pro-compare > summary').click();
+    await loadClip(host, 'Load the pro clip', 'pro');
+    await button(card, 'Track and compare').click();
+    await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
+    await see('footage, compared');
+  }],
+];
+
+// Where the parts of these steps stand, in px from the edge the card's words start on: on it, by their box or by their
+// first letter, or 12px into the margin, as rows, rules and tables do. In a column beside another it is that column's
+// edge. Each of them is seen on the way: the Line notes on a touch screen only.
+const LINE_NOTES = '.line-notes > span';
+const STANDS = {
+  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-key, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
+  words: [0, `.card-title > *, .algo-note, .algo-controls .count, .algo-ask p, .algo-code h3, .algo-folds > :first-child summary, figcaption, ${LINE_NOTES}, .lc-h, .field-label, .code-out, .err-card p, .py-down p, .stages .n, .compare tbody th, .try-it p, .went-wrong .n, .checkpoints li, .refs b, .try-note, .pro-compare summary`],
+  margin: [-12, '.pseudo, .table-scroll, .line-card, .code-out, .err-card, .stages .btn-row, .step-list .btn-row, .try-it, .went-wrong .btn-row, .refs .btn-row'],
+};
+
+// In the page: what is off in the open card, a line each, and which parts of STANDS show.
+function measure({ width, touch, stands }) {
+  const card = document.querySelector('.step[data-state="now"] .cell');
+  const shows = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && [...e.getClientRects()].some((r) => r.width > 1 && r.height > 1);
+  const all = (parts) => [...card.querySelectorAll(parts)].filter((e) => shows(e) && !e.closest('.sr-only'));
+  const px = (v) => Math.round(v * 10) / 10;
+  const off = new Set();
+  const say = (e, what) => off.add(`${e.localName}${[...e.classList].map((c) => `.${c}`).join('')} "${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 24)}" ${what}`);
+  const probe = document.body.appendChild(document.createElement('i'));
+  const colour = (token) => {
+    probe.style.color = `var(${token})`;
+    return getComputedStyle(probe).color;
+  };
+  const [fill, surface, go] = ['--ds-fill', '--ds-surface', '--ds-go'].map(colour);
+  probe.remove();
+  const ground = (e) => getComputedStyle(e).backgroundColor.replace(/^rgba\(.*, 0\)$/, 'none');
+  const phone = width < 600;
+
+  // The card's edges, and the columns: the pseudocode stands beside the bars from 1050px, and the list beside the 3D
+  // model from 600px.
+  const pad = (phone ? 16 : 24) + 1; // the card's padding, inside its edge
+  const box = card.getBoundingClientRect();
+  const [left, right] = [box.left + pad, box.right - pad];
+  const beside = { 'algo-code': width >= 1050, 'steps-walk': !phone && all('.steps-rig').length > 0 };
+  for (const e of all('.algo-code, .steps-walk')) if (e.getBoundingClientRect().left > left + 1 !== beside[e.className]) say(e, beside[e.className] ? 'is under its figure, not beside it' : 'is not on the edge of the text');
+  const letter = (e) => {
+    const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const { data, parentElement } = texts.currentNode;
+      if (!data.trim() || !shows(parentElement)) continue;
+      const first = document.createRange();
+      first.setStart(texts.currentNode, data.search(/\S/));
+      first.setEnd(texts.currentNode, data.search(/\S/) + 1);
+      return first.getBoundingClientRect();
+    }
+  };
+  const stood = [];
+  for (const [by, [px0, parts]] of Object.entries(stands)) {
+    for (const part of parts.split(', ')) {
+      const seen = all(part);
+      if (seen.length) stood.push(part);
+      for (const e of seen) {
+        const from = e.closest('.algo-code, .steps-walk')?.getBoundingClientRect().left ?? left;
+        const at = (by === 'words' ? letter(e) : e.getBoundingClientRect()).left - from;
+        if (Math.abs(at - px0) > 1) say(e, `is ${px(at)}px from the edge of the text, not ${px0}`);
+      }
+    }
+  }
+  // Code runs from side to side of the card on a phone, its numbers on the edge of the text; else it stands on that edge.
+  for (const e of all('.code-wrap')) {
+    const { left: from, right: to } = e.getBoundingClientRect();
+    const out = phone ? pad - 1 : 0;
+    if (Math.abs(from - left + out) > 1 || Math.abs(to - right - out) > 1) say(e, `runs from ${px(from - left)}px to ${px(to - right)}px`);
+  }
+  if (phone) for (const e of all('.code-gutter .ln')) if (Math.abs(letter(e).left - left) > 1 && /^\d$/.test(e.textContent)) say(e, `is ${px(letter(e).left - left)}px from the edge of the text`);
+  // Nothing goes past the text on the right but what reaches into the margin, and what is in a box that scrolls.
+  for (const e of all('.body *, .band *, .acts *')) {
+    const past = e.getBoundingClientRect().right - right;
+    if (past > (e.closest('.table-scroll, .stages, .step-list, .went-wrong, .refs, .steps-rig, .tag') ? 12.5 : 1) && !e.closest('.code-wrap, .table-scroll > *, svg')) say(e, `goes ${px(past)}px past the edge of the text`);
+  }
+
+  // Every word is in one of the system's sizes, and code in its own: 15px, which is 14 in small text and as large as the
+  // heading in one. On a touch screen what can be typed over is 16px, so the page does not zoom, and code to read beside
+  // it is too.
+  const size = (e) => [getComputedStyle(e).fontSize, getComputedStyle(e).lineHeight].join('/');
+  for (const e of all('*')) {
+    if (e.closest('svg') || ![...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())) continue;
+    const { fontSize, fontFamily, display } = getComputedStyle(e);
+    if (!/monospace$/.test(fontFamily)) {
+      if (!['22px/28px', '17px/26px', '14px/20px'].includes(size(e))) say(e, `is ${size(e)}`);
+    } else if (display === 'inline' && !/monospace$/.test(getComputedStyle(e.parentElement).fontFamily)) {
+      const line = getComputedStyle(e.parentElement).fontSize;
+      if (fontSize !== ({ '17px': '15px' }[line] ?? line)) say(e, `is ${fontSize} in a line of ${line}`);
+    } else {
+      const want = e.closest('.algo-key') ? '14px/20px' : touch && e.matches('.code-edit, .code-alt, .ln, .code-guess') ? '16px/24px' : '15px/24px';
+      if (size(e) !== want) say(e, `is ${size(e)}, not ${want}`);
+    }
+  }
+  // What holds the work has no ground of its own, or one that goes with the look: never a dark box in a light look. (The
+  // drawn figures, the marks and what is chosen have their colours.)
+  for (const e of all('.body *')) if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !['none', fill, surface].includes(ground(e))) say(e, `is on ${ground(e)}`);
+
+  // What there is to press is as big as the system says. (Beside code, with a mouse, the numbers are as tall as its lines;
+  // on touch they are not buttons.)
+  const least = touch ? 44 : 36;
+  if (touch) for (const e of all('.code-gutter button')) say(e, 'is a button on touch');
+  for (const e of all('button:not(.ln), summary, select, textarea, input:not([type="radio"], [type="checkbox"], [type="file"]), .seg, .tick, a.btn-row, canvas')) {
+    const { width: w, height: h } = e.getBoundingClientRect();
+    if (w < least - 0.5 || h < least - 0.5) say(e, `is ${px(w)} by ${px(h)}px, under ${least}`);
+  }
+
+  // The card's heading and its foot are where a question's are. One main button, the only thing in its green, and one more
+  // beside it at most.
+  if (Math.abs(card.querySelector('.card-title').getBoundingClientRect().top - box.top - pad) > 1) say(card.querySelector('.card-title'), `is ${px(card.querySelector('.card-title').getBoundingClientRect().top - box.top)}px from the top of the card, not ${pad}`);
+  const [main, ...others] = all('.acts .btn-go, .acts .sec .btn').sort((a, b) => b.matches('.btn-go') - a.matches('.btn-go'));
+  for (const e of all('*')) if (e !== main && ground(e) === go) say(e, 'is as green as the main button');
+  const at = main.getBoundingClientRect();
+  if (!main.matches('.btn-go') || [box.right - at.right, box.bottom - at.bottom].some((v) => Math.abs(v - pad) > 1) || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(box.right - at.right)} and ${px(box.bottom - at.bottom)}px from the corner of the card`);
+  if (others.length > 1) say(others[1], 'is a third button at the foot');
+  return { off: [...off], stood };
+}
+
+// Pictures of the states, for the sheets that SHOTS saves.
+const pictures = new Map();
+for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
+  for (const theme of ['dark', 'light']) {
+    test(`the work of every step at ${width}px, in Claude's ${theme} look: its parts on the card's edges, its words and code in the system's sizes on grounds of the look, easy to read and big enough to press`, { timeout: 420000 }, async (t) => {
+      const off = new Map(); // what is off, with the first state it is seen in
+      const stood = new Set();
+      for (const [example, options, walk] of WALKS) {
+        await lessonIn(example, { ...options, theme, place }, async (host) => {
+          const see = async (name) => {
+            const { tab, frame } = host;
+            await host.settled();
+            await tab.mouse.move(0, 0);
+            const found = await frame.evaluate(measure, { width, touch, stands: STANDS });
+            const { low } = await lowContrast(frame, '#cards, #next', CHATS[theme]);
+            for (const part of found.stood) stood.add(part);
+            for (const line of [...found.off, ...low]) if (!off.has(line)) off.set(line, `${name}: ${line}`);
+            if (SHOTS) pictures.set(`${name}, ${place}, ${theme}`, await snap(tab, frame));
+          };
+          await walk({ ...host, see });
+        });
+      }
+      for (const line of off.values()) t.diagnostic(line);
+      assert.deepEqual([...off.values()], []);
+      const parts = Object.values(STANDS).flatMap(([, list]) => list.split(', '));
+      assert.deepEqual(parts.filter((part) => !stood.has(part)), touch ? [] : [LINE_NOTES], 'every part was seen');
+    });
+  }
+}
+
+// ---- The rules of one kind of step ---------------------------------------------------------------------------------------
+// What the main button says as each step opens, and the button that leaves the step without its work. Where there is none,
+// the Next line does, which names the step after it.
+const OPENS = {
+  quicksort: { run: ['Next move'], vs: ['Continue'] },
+  'python-basics': { indexes: ['Continue'], 'predict-list': ['Run to check', 'Skip'], strlist: ['Continue'], loop: ['Continue'], squares: ['Check', 'Skip'], total: ['Check', 'Skip'], cards: ['Show the back', 'Skip the cards'] },
+  'balisong-y2k': { parts: ['Continue'], move: ['Play'], how: ['Next'], 'you-vs-pro': ['Load my clip'] },
+};
+test('each step opens with the next thing to do as its main button, and can be left with one press', { timeout: 120000 }, async () => {
+  for (const place of ['chat', 'phone']) {
+    for (const [example, steps] of Object.entries(OPENS)) {
+      await lessonIn(example, { place }, async ({ frame, card }) => {
+        const { blocks } = results[example].result.structuredContent.lesson;
+        for (const [id, [main, skip = null]] of Object.entries(steps)) {
+          await goTo(frame, id);
+          const after = blocks.findIndex((b) => b.id === id) + 2;
+          assert.deepEqual([await label(frame), await nextLine(frame)], [main, skip ? null : `Next ${after} ${blocks[after - 1].title}`], `${id}, ${place}`);
+          if (skip) assert.ok(await button(card, skip).isVisible(), `${skip} on ${id}`);
+        }
+      });
+    }
+  }
+});
+
+test('the run fits a panel of 620 by 900px: Next move is in one place and the only thing filled from the first move to the last, and nothing over it moves; then the practice has the foot', { timeout: 120000 }, async () => {
+  for (const theme of ['dark', 'light']) {
+    await lessonIn('quicksort', { place: 'panel', theme }, async ({ frame, card, settled }) => {
+      await goTo(frame, 'run');
+      await settled();
+      // Where each part of the run is, whether all of its card is in the window, and what on it is filled to be pressed.
+      const seen = () =>
+        card.evaluate((step) => {
+          const place = (part) => ['left', 'top', 'width', 'height'].map((side) => Math.round(step.querySelector(part).getBoundingClientRect()[side]));
+          const { top, bottom } = step.querySelector('.cell').getBoundingClientRect();
+          return {
+            whole: scrollY === 0 && top >= 0 && bottom <= innerHeight,
+            places: Object.fromEntries(['.bars', '.algo-caption', '.algo-key', '.algo-controls button', '.algo-code', '.algo-folds', '.acts [data-primary]'].map((part) => [part, place(part)])),
+            filled: [...step.querySelectorAll('button, summary, .seg')].filter((e) => e.checkVisibility() && !/, 0\)$/.test(getComputedStyle(e).backgroundColor)).map((e) => e.innerText.trim()),
+          };
+        });
+      const first = await seen();
+      assert.deepEqual([first.whole, first.filled], [true, ['Next move']], theme);
+      for (let k = 1; k < run().steps.length; k++) {
+        await press(frame);
+        assert.deepEqual(await seen(), first, `${theme}, after move ${k}`);
+      }
+      await press(frame);
+      assert.equal(await label(frame), 'Check', 'the last move opens the practice');
+      assert.ok((await seen()).filled.every((words) => words !== 'Next move'));
+    });
+  }
+});
+
+test('on a phone a line of 33 characters shows whole, in code to read, to change and in another language; a longer one scrolls and says so', { timeout: 60000 }, async () => {
+  const line = 'def most_common(words, limit=10):';
+  assert.equal(line.length, 33);
+  const also = [{ language: 'Ruby', code: `${'x'.repeat(33)}\nend`, match: [{ python: 1, line: 1 }] }];
+  const bare = { also: undefined, notes: undefined, ask: undefined };
+  const change = { 'predict-list': { ...bare, code: `${line}\n    return words`, also }, 'predict-copy': { ...bare, code: `${line.slice(0, -2)}, rest=0):\n    pass` }, squares: { ...bare, code: `${line}\n    pass` } };
+  await lessonIn('python-basics', { place: 'phone', change }, async ({ frame, card }) => {
+    // The room there is for a line, in characters, and whether the box says there is more of it.
+    const fits = () =>
+      card.locator('.code-wrap:visible').evaluate((wrap) => {
+        const box = wrap.querySelector('.code-edit, .code-alt');
+        const one = Object.assign(document.createElement('span'), { textContent: '0'.repeat(100) });
+        one.style.font = getComputedStyle(box).font;
+        document.body.append(one);
+        const char = one.getBoundingClientRect().width / 100;
+        one.remove();
+        const { paddingLeft, paddingRight } = getComputedStyle(box);
+        return { room: Math.floor((box.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / char + 0.01) >= 33, whole: box.scrollWidth <= box.clientWidth, more: wrap.classList.contains('more') };
+      });
+    const whole = { room: true, whole: true, more: false };
+    await goTo(frame, 'predict-list');
+    assert.deepEqual(await fits(), whole, 'code to read');
+    await card.getByRole('tab', { name: 'Ruby', exact: true }).click();
+    assert.deepEqual(await fits(), whole, 'code in another language');
+    await goTo(frame, 'predict-copy');
+    await until(fits, ({ more }) => more, 'a line of 41 characters to say there is more of it');
+    await goTo(frame, 'squares');
+    assert.deepEqual(await fits(), whole, 'code to change');
+  });
+});
+
+test("a drawing's labels are the page's small text at every width, one pixel to one, and the drawing fits again when only its height may change", { timeout: 60000 }, async () => {
+  // A tall drawing: in the chat it is at most 280px tall, and 360 in full screen.
+  const mast = { view: [60, 100], shapes: [{ id: 'mast', kind: 'rect', at: [25, 4], size: [10, 92] }, { id: 'boom', kind: 'path', points: [[35, 70], [58, 70]] }], labels: [{ on: 'mast', text: 'mast', side: 'left' }, { on: 'boom', text: 'boom', side: 'below' }], highlight: [], numbered: [] };
+  await lessonIn('balisong-y2k', { place: 'phone', change: { parts: mast } }, async ({ tab, frame, card, settled }) => {
+    await goTo(frame, 'parts');
+    const drawn = () =>
+      card.locator('svg.doodle').evaluate((svg) => {
+        const { width, height } = svg.getBoundingClientRect();
+        const [, , w] = svg.getAttribute('viewBox').split(' ').map(Number);
+        return { height: Math.round(height), scale: Math.round((100 * width) / w) / 100, labels: [...svg.querySelectorAll('.label text')].map((t) => getComputedStyle(t).fontSize) };
+      });
+    const small = { scale: 1, labels: ['14px', '14px'] };
+    await settled();
+    const { height: inChat, ...rest } = await drawn();
+    assert.deepEqual(rest, small);
+    assert.ok(inChat <= 280 && inChat > 260, `in the chat it is ${inChat}px tall`);
+    await tab.setViewportSize({ width: 390, height: 780 });
+    await frame.locator('#full-top:visible, #full-btn:visible').click();
+    const { height, ...after } = await until(drawn, (d) => d.height > 280, 'the taller drawing');
+    assert.deepEqual(after, small);
+    assert.ok(height <= 360, `in full screen it is ${height}px tall`);
+    for (const width of [620, 717, 1280]) {
+      await setWidth(tab, frame, width);
+      const { height: tall, ...at } = await drawn();
+      assert.deepEqual(at, small, `at ${width}px`);
+      assert.ok(tall > 340 && tall <= 360, `at ${width}px it is ${tall}px tall`);
+    }
+  });
+});
+
+test('what a press changes keeps the button under the finger: the main button does not move from card to card, front or back, nor the pose buttons from pose to pose', { timeout: 60000 }, async () => {
+  const place = (part) => part.evaluate((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().top].map(Math.round));
+  await lessonIn('python-basics', { place: 'panel' }, async ({ frame, card, settled }) => {
+    await goTo(frame, 'cards');
+    await settled();
+    const [, top] = await place(primary(frame));
+    for (let k = 1; k < 2 * blockOf('python-basics', 'flashcards').cards.length; k++) {
+      await press(frame);
+      assert.equal((await place(primary(frame)))[1], top, `after ${k} presses`);
+    }
+  });
+  await lessonIn('balisong-y2k', { place: 'panel' }, async ({ frame, card, settled }) => {
+    await goTo(frame, 'move');
+    await settled();
+    const next = button(card, 'Next pose');
+    const first = await place(next);
+    while (await next.isEnabled()) {
+      await next.click();
+      assert.deepEqual(await place(next), first);
+    }
+  });
+});
+
+test('filming, and a clip that has loaded, come into view with the main button, the video on its dark ground in both looks', { timeout: 120000 }, async () => {
+  for (const [place, theme, height] of [['phone', 'light', 780], ['panel', 'dark', 700]]) {
+    await lessonIn('balisong-y2k', { place, full: true, height, theme }, async ({ frame, card }) => {
+      await camera(frame);
+      await goTo(frame, 'you-vs-pro');
+      const inView = (main) =>
+        until(
+          () => card.evaluate((step) => [step.querySelector('.clip-stage'), step.querySelector('[data-primary]')].map((e) => e.getBoundingClientRect()).every(({ top, bottom }) => top > -1 && bottom < innerHeight + 1)),
+          Boolean,
+          `the clip and ${main} in view in the ${place}`,
+        );
+      assert.equal(await label(frame), 'Film my try');
+      await press(frame);
+      await until(() => label(frame), (words) => words === 'Stop filming', 'filming');
+      await inView('Stop filming');
+      await press(frame);
+      await until(() => label(frame), (words) => words === 'Continue', 'the clip');
+      await inView('Continue');
+      assert.equal(await card.locator('.clip-stage').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(27, 31, 41)');
+    });
+  }
+});
+
+test('results in these steps are told without their colour: what differs is underlined, the line with the error is strong, and a verdict starts with its word', { timeout: 120000 }, async () => {
+  await lessonIn('quicksort', {}, async ({ frame, card }) => {
+    await goTo(frame, 'run');
+    await card.locator('.algo-more summary').click();
+    await card.locator('.algo-more .tick').click();
+    // The first round guessed right, the second not.
+    const [first, second] = run().asks;
+    for (const [round, guess, starts] of [[first, (o) => o.value === first.answer, /^Right: /], [second, (o) => o.value !== second.answer, /^Not quite: /]]) {
+      while (await card.locator('.algo-ask .actions').isHidden()) await press(frame);
+      await card.locator('.algo-ask button').nth(round.options.findIndex(guess)).click();
+      assert.match(await card.locator('.algo-ask').textContent(), starts);
+    }
+  });
+  await lessonIn('python-basics', { python: 'runs' }, async ({ frame, card }) => {
+    const looks = (part) => card.locator(part).evaluateAll((all) => all.map((e) => [e.textContent, getComputedStyle(e).textDecorationLine, getComputedStyle(e).fontWeight]));
+    await goTo(frame, 'predict-list');
+    await card.locator('.code-guess').fill('3 pear');
+    await press(frame);
+    await until(() => looks('.diff mark'), (marks) => marks.length === 2, 'what differs', 40000);
+    assert.deepEqual(await looks('.diff mark'), [['3', 'underline', '600'], ['4', 'underline', '600']]);
+    assert.deepEqual(await card.locator('.diff .lab').allTextContents(), ['You', 'Python']);
+    await goTo(frame, 'squares');
+    await card.locator('.code-edit').fill('for n in range(1, 6):\n    print(m * n)');
+    await press(frame);
+    await until(() => looks('.ln.err'), (lines) => lines.length === 1, 'the line with the error');
+    assert.deepEqual((await looks('.ln.err')).map(([line, , weight]) => [line, weight]), [['2', '600']]);
+    assert.match(await card.locator('.err-card').innerText(), /line 2/i);
+  });
+});
+
+// Which of these rows have a line in their margin, as drawn: whether the first of a row's pixels is not like the one past
+// where its rule ends.
+const ruled = async (tab, rows) =>
+  Promise.all(
+    (await Promise.all((await rows.all()).map((row) => row.screenshot()))).map((png) =>
+      tab.evaluate(async (b64) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
+        g.drawImage(img, 0, 0);
+        const at = (x) => g.getImageData(x * devicePixelRatio, Math.floor(img.height / 2), 1, 1).data.join();
+        return at(1) !== at(4);
+      }, png.toString('base64')),
+    ),
+  );
+test("in the reader's own colours, as in the page's, only the line, the row or the stage in play has a rule in the margin; the bars keep the colours of their key", { timeout: 120000 }, async () => {
+  for (const forcedColors of ['none', 'active']) {
+    const inPlay = async ({ tab, card }, rows, now) => {
+      await tab.mouse.move(0, 0);
+      const want = await card.locator(rows).evaluateAll((all, now) => all.map((e) => e.matches(now)), now);
+      assert.equal(want.filter(Boolean).length, 1, `one of ${rows} is in play`);
+      assert.deepEqual(await ruled(tab, card.locator(rows)), want, `${rows}, forced colours ${forcedColors}`);
+    };
+    await lessonIn('quicksort', { place: 'full' }, async (host) => {
+      await host.tab.emulateMedia({ forcedColors });
+      await goTo(host.frame, 'run');
+      for (let k = 0; k < 6; k++) await press(host.frame);
+      await inPlay(host, '.pseudo li', '.on');
+      const [bar, key] = await Promise.all(['.bars .bar.pivot', '.algo-key .sw.pivot'].map((part) => host.card.locator(part).evaluate((e) => getComputedStyle(e).backgroundColor)));
+      assert.equal(bar, key);
+      assert.doesNotMatch(bar, /^rgba\(.*, 0\)$/, 'the pivot is filled');
+    });
+    await lessonIn('python-basics', { place: 'full' }, async (host) => {
+      await host.tab.emulateMedia({ forcedColors });
+      await goTo(host.frame, 'predict-list');
+      await openLine(host.card);
+      await inPlay(host, '.lang-panel:not([hidden]) .ln', '.on');
+      await goTo(host.frame, 'loop');
+      await host.card.locator('.stage-card').nth(1).click();
+      await inPlay(host, '.stages .btn-row', '[aria-pressed="true"]');
+    });
+    await lessonIn('balisong-y2k', { place: 'full' }, async (host) => {
+      await host.tab.emulateMedia({ forcedColors });
+      await goTo(host.frame, 'how');
+      await inPlay(host, '.step-list .btn-row', '[aria-current="step"]');
+    });
+  }
+});
+
+// ---- The sheets -------------------------------------------------------------------------------------------------------------
+// Each kind of work beside a question step: what is in each column, in the chat (717px) and on a phone (390).
+const SHEETS = {
+  'd-work-run': [['chat', ['a question', 'the run, to start with']], ['chat', ['the run, six moves in', 'the practice of a run, over']], ['phone', ['a question', 'the run, six moves in']]],
+  'd-work-code': [['chat', ['a question', 'code to guess from', 'code, a line open']], ['chat', ['a guess, not quite', 'code with an error', 'code to write']], ['phone', ['code, a line open', 'a guess, not quite']], ['phone', ['a question', 'code with an error']]],
+  'd-work-skill': [['chat', ['a question', 'the 3D model', 'Try it, short of the target']], ['chat', ['how to do it, its third step', 'footage', 'footage, a clip in']], ['phone', ['the 3D model', 'how to do it, its third step', 'footage']]],
+  'd-work-figures': [['chat', ['a question', 'a table', 'a drawing']], ['chat', ['a cycle', 'a flashcard, turned', 'a photo']], ['phone', ['a cycle', 'a drawing with long labels', 'a flashcard, turned']]],
+};
+test('the sheets of the pictures taken on the way', { skip: !SHOTS, timeout: 120000 }, async () => {
+  for (const theme of ['dark', 'light']) {
+    for (const [name, columns] of Object.entries(SHEETS)) {
+      const shots = columns.map(([place, states]) => states.map((state) => ({ name: `${state}, ${PLACES[place].width}px`, png: pictures.get(`${state}, ${place}, ${theme}`) })));
+      await saveSheet(`${name}-${theme}`, shots, columns.map(([place]) => PLACES[place].width));
+    }
+  }
+});
