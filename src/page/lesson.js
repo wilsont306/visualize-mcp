@@ -2730,6 +2730,16 @@ export function start({ font }) {
     if (open && listing) showList(false, { up: false }); // one panel over the card at a time: the settings close the list
     showSettings(open);
   });
+  // On top of the card they would hide what the keyboard is on there: once it goes on to the card they close, and that
+  // comes into view. A press on the card leaves them open, so that what is pressed stays under the finger.
+  const overCard = () => getComputedStyle($('settings')).position === 'sticky';
+  let byKey = false; // whether the student last pressed a key, and not the page
+  for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => (byKey = type === 'keydown'), { capture: true, passive: true });
+  $('cards').addEventListener('focusin', ({ target }) => {
+    if (!byKey || $('settings').hidden || !overCard()) return;
+    showSettings(false);
+    showPart(target.closest('label') ?? target);
+  });
   for (const r of document.querySelectorAll('input[name="view"]')) {
     r.addEventListener('change', async () => {
       const was = settings.view;
@@ -2860,8 +2870,8 @@ export function start({ font }) {
     syncTheme(); // the style goes by where the page is now, and how tall the cards are by the style
     bringUp();
     // The keyboard goes along from the setting that opened the whole lesson: an arrow key there, to scroll, would change it.
-    // Where the settings stay in view (a phone in full screen, CSS), it stays in them.
-    if ($('settings').contains(document.activeElement) && getComputedStyle($('settings')).position !== 'sticky') (steps[at].cell.querySelector('h2') ?? $(`${steps[at].id}-kind`))?.focus({ preventScroll: true });
+    // Where the settings stay in view (a phone in full screen), it stays in them.
+    if ($('settings').contains(document.activeElement) && !overCard()) (steps[at].cell.querySelector('h2') ?? $(`${steps[at].id}-kind`))?.focus({ preventScroll: true });
   }
   // The whole lesson where it fits. In the chat, where Claude caps a view's height and clips the rest, a host that offers
   // full screen gets one step at a time, and the whole lesson opens in full screen; a host that does not gets the whole

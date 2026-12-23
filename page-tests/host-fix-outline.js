@@ -1665,6 +1665,79 @@ test('on a phone in full screen the settings open just under the step bar, in vi
   }, CAPPED);
 });
 
+test('on a phone-wide full screen the settings close once the keyboard goes on from them to the card: what it is on shows there, and not under them', { timeout: 120000 }, async () => {
+  // What has the keyboard (its label, for an option), where it is, and whether it shows: nothing else is over its middle.
+  const on = (frame) =>
+    frame.evaluate(() => {
+      const $ = (id) => document.getElementById(id);
+      const part = document.activeElement.closest('label') ?? document.activeElement;
+      const r = part.getBoundingClientRect();
+      const over = document.elementFromPoint(r.left + r.width / 2, (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2);
+      return { what: part.textContent.trim().slice(0, 30) || part.tagName, card: $('cards').contains(part), settings: $('settings').contains(part), shows: part.contains(over), whole: r.top >= $('bar').getBoundingClientRect().bottom && r.bottom <= innerHeight };
+    });
+  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 390 });
+  const { tab, frame, seen } = host;
+  const size = (height) => windowed(host, { width: 390, height });
+  const openByKey = async () => {
+    await frame.locator('#settings-btn').focus();
+    await tab.keyboard.press('Enter');
+    assert.equal(await frame.locator('#settings').isVisible(), true, 'the settings');
+  };
+  try {
+    await size(480);
+    await beginBalisong(host);
+    while ((await at(frame)) !== 'step-how') await frame.locator('#onward').click();
+    // A view they fill, and one that shows some of the card under them.
+    const places = {
+      'at the top of the card': () => scrollTo(0, 0),
+      'half way down it': () => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2),
+      'its first button under the step bar': () => scrollBy(0, document.querySelector('#step-how .ask').getBoundingClientRect().top - 4),
+    };
+    for (const height of [480, 780]) {
+      await size(height);
+      for (const [place, go] of Object.entries(places)) {
+        await frame.evaluate(go);
+        await openByKey();
+        let stops = 0;
+        while (stops < 6) {
+          await tab.keyboard.press('Tab');
+          await drawnTwice(frame);
+          const now = await on(frame);
+          const what = `390 by ${height}px, ${place}: ${JSON.stringify(now)}`;
+          assert.ok(now.card || now.settings, what);
+          assert.ok(now.shows, `it shows; ${what}`);
+          assert.equal(await frame.locator('#settings').isVisible(), now.settings, `the settings show while the keyboard is in them; ${what}`);
+          if (now.card && stops++ === 0) assert.ok(now.whole, `the first of the card is whole, clear of the step bar; ${what}`);
+        }
+        assert.equal(await frame.locator('#settings-btn').getAttribute('aria-expanded'), 'false');
+      }
+    }
+    // The next step, by its arrow: the keyboard goes to its title.
+    await size(480);
+    await openByKey();
+    await frame.locator('#onward').focus();
+    await tab.keyboard.press('Enter');
+    await drawnTwice(frame);
+    assert.equal(await at(frame), 'step-you-vs-pro');
+    const title = await on(frame);
+    assert.ok(title.card && title.shows && title.whole, `the next step's title: ${JSON.stringify(title)}`);
+    assert.equal(await frame.locator('#settings').isVisible(), false);
+    // A press on the card is no key: the settings stay, so that what is pressed does not move from under the pointer.
+    await frame.locator('#prev').click();
+    await size(1000);
+    await frame.evaluate(() => scrollTo(0, 0));
+    await openByKey();
+    const play = frame.locator('#step-how button', { hasText: /^(Play the move|Pause)$/ });
+    const was = await onScreen(tab, play);
+    await tap(tab, play, false);
+    await until(() => play.textContent(), (label) => label === 'Pause', 'the press to play the move');
+    assert.deepEqual([(await onScreen(tab, play)).y, await frame.locator('#settings').isVisible()], [was.y, true], 'it is where it was, and the settings are open');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('on a phone in a chat under a cap the settings come up when pressed, over the list of steps or further down the page, and "you are here" stays; closed again, the card is where it was', { timeout: 120000 }, async () => {
   const comeUp = async (tab, frame, what) => {
     await tapSettings(tab, frame, true);
