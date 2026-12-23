@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson, cleanLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
 import { createLearn } from '../src/learn.js';
+import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
 
 // Everything the tests wait for is waited for here, before the first of them. When only some are run, by name, Node can
@@ -33,7 +34,7 @@ const upto = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 const long = (max, end) => String(end).padStart(max, 'x'); // a text of max characters that ends in end
 const line = (end) => long(LIMITS.line, end);
 const named = (end) => long(LIMITS.id, end);
-const NOVEL = { kind: 'skill', sources: [{ id: 1 }, { id: 2 }], references: [{ id: named('pro') }], examples: [{ text: 'Count the flips you land in a minute.', source: 1 }] };
+const NOVEL = { topic: 'Flips', kind: 'skill', sources: [{ id: 1 }, { id: 2 }], references: [{ id: named('pro') }], examples: [{ text: 'Count the flips you land in a minute.', source: 1 }] };
 
 // photo: whether its photos are named by file or found by search, as a photo has one of the two.
 function fullest(photo) {
@@ -238,6 +239,34 @@ test('practice states the same numbers for its problems, and its own title and r
   assert.equal((await call(given)).isError, undefined, 'at both limits');
   assert.match((await call({ ...given, title: `${given.title}x` })).content[0].text, new RegExp(`at most ${title.maxLength} characters`));
   assert.match((await call({ ...given, research: `${id}a` })).content[0].text, /no saved research/);
+});
+
+test('practice works for every topic research takes: the heading and the goal it writes keep to the limits', async () => {
+  const problems = [{ kind: 'number', q: 'How many is 2 more than 6?', answer: 8, solution: ['6 + 2 = 8.'] }];
+  const set = async (topic, title) => {
+    const saved = await client.callTool({ name: 'save_research', arguments: { ...QUICK.research, topic } });
+    const r = await client.callTool({ name: 'practice', arguments: { research: saved.structuredContent.research, title, problems, sources: [1] } });
+    assert.equal(r.isError, undefined, `a topic of ${topic.length}: ${r.content[0].text}`);
+    return r.structuredContent.lesson;
+  };
+  const said = (goal) => goal.match(/^More practice on (.*), new problems each time\.$/)[1];
+  // One that fits is there whole.
+  const short = await set('Quicksort');
+  assert.deepEqual([short.topic, said(short.goal)], ['Practice: Quicksort', 'Quicksort']);
+  const words = 'How the moon makes the tides: why most coasts get two high tides a day, what spring and neap tides are, and how to read a tide table before a walk on the beach.'.padEnd(BRIEF_LIMITS.short, '.');
+  // Writing with next to no spaces, and characters that count as two.
+  for (const [what, long, cut] of [['words', words, /^How the moon .*[a-z]…$/], ['one space', '潮汐 '.padEnd(BRIEF_LIMITS.short, '潮'), /^潮汐 潮{80,}…$/], ['pairs', '🌊'.repeat(BRIEF_LIMITS.short / 2), /^(?:🌊){45,}…$/u]]) {
+    const { topic, goal } = await set(long);
+    assert.match(topic.replace(/^Practice: /, ''), cut, what);
+    assert.match(said(goal), cut, what);
+    assert.ok(topic.length <= LIMITS.title && goal.length <= LIMITS.goal, what);
+    assert.ok(long.startsWith(said(goal).slice(0, -1)), what);
+    // The title the model gives is the heading, whatever the topic.
+    assert.equal((await set(long, 'Tides, again')).topic, 'Tides, again');
+  }
+  assert.ok(`${words} `.startsWith(`${said((await set(words)).goal).slice(0, -1)} `), 'cut after a word');
+  // Every length from where the topic first has to be cut.
+  for (const n of [109, 110, 111, 118, 119, 120]) await set(words.slice(0, n));
 });
 
 // ---- The two limits raised ----------------------------------------------------------------------------------------

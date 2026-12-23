@@ -18,15 +18,16 @@ import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
-import { quoted } from './page/asks.js';
+import { clip, quoted } from './page/asks.js';
 import { COMMONS, LOOK, findPhotos, lookForPhotos } from './media/commons.js';
 
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-// A text cut at a word to about max characters.
+// A text of at most max characters, as the limits count them. A longer one is cut after a word, or inside a very long one
+// (some languages put no spaces between words), and ends in ….
 const cut = (text, max) => {
-  const chars = [...text];
-  return chars.length > max ? `${chars.slice(0, max).join('').replace(/\s+\S*$/, '')}…` : text;
+  const t = text.trim();
+  return t.length <= max ? t : `${clip(t, max).slice(0, -1).replace(/[\s,;:]+\S{0,24}$/, '')}…`;
 };
 
 // Web crypto, so the same code runs in Node and in a Cloudflare Worker.
@@ -258,7 +259,13 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
   async function practice({ research, title, problems, sources }) {
     const brief = await findBrief(research);
     if (!brief) return failure(MISSING(research));
-    const lesson = { topic: title ?? `Practice: ${brief.topic}`, goal: `More practice on ${brief.topic}, new problems each time.`, blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }] };
+    // Research takes a longer topic than a heading or a goal holds with the words round it.
+    const about = (before, after, max) => `${before}${cut(brief.topic, max - before.length - after.length)}${after}`;
+    const lesson = {
+      topic: title ?? about('Practice: ', '', LIMITS.title),
+      goal: about('More practice on ', ', new problems each time.', LIMITS.goal),
+      blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }],
+    };
     return render(research, brief, lesson, { practice: true });
   }
 
