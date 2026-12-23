@@ -110,6 +110,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-tap-main` | 44px; in the foot 48px on touch | the main button, secondary buttons, answer rows, Ask's questions, fields, Line notes buttons |
 | `--ds-icon` / `--ds-icon-tool` | 16 / 20px | icons beside words / tool icons |
 | `--ds-mark` / `--ds-mark-rail` / `--ds-mark-track` | 24 / 20 / 16px | mark discs in the card, Contents and the outline, and answer rings / discs in the rail / discs in the phone's track |
+| `--ds-num` | 24px at Normal text, grows with the text | the column of a number before a line, and the ring of a number. Two digits fit, so the lines after 9 and 10 start on one edge. The number stands at the column's start, on the text edge |
 | `--ds-rail` | 48px | the rail's width |
 | `--ds-outline` | 352px | the open outline (one line of a 36-character name at 14px/600) |
 | `--ds-card-max` | 696px | the card at 1050px+ (prose stays held to `--ds-measure`; the room is for the run, code and tables) |

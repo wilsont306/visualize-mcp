@@ -230,7 +230,7 @@ function cutOff() {
   return cut;
 }
 
-// In the page: the signs, letters and numbers that are not in the middle of their disc or ring.
+// In the page: the signs, letters and numbers that are not in the middle of their disc or ring, or do not fit in it.
 function offCentre() {
   const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   return [...document.querySelectorAll('.disc, .opt .key, .label-picks .n, .chip, .nb[data-outline] .map-list .n')].flatMap((e) => {
@@ -238,7 +238,21 @@ function offCentre() {
     const inside = document.createRange();
     inside.selectNodeContents(e);
     const [[x, y], [cx, cy]] = [inside, e].map((part) => middle(part.getBoundingClientRect()));
-    return Math.abs(x - cx) > 1 || Math.abs(y - cy) > 1 ? [`"${e.textContent.trim()}" in ${e.className || e.localName} is ${(x - cx).toFixed(1)}, ${(y - cy).toFixed(1)}px off its middle`] : [];
+    const what = `"${e.textContent.trim()}" in ${e.className || e.localName}`;
+    const wide = inside.getBoundingClientRect().width;
+    return [
+      ...(Math.abs(x - cx) > 1 || Math.abs(y - cy) > 1 ? [`${what} is ${(x - cx).toFixed(1)}, ${(y - cy).toFixed(1)}px off its middle`] : []),
+      ...(wide > e.clientWidth ? [`${what} is ${wide.toFixed(1)}px wide, in ${e.clientWidth}px`] : []),
+    ];
+  });
+}
+
+// In the page: the lists whose words do not start on one edge after their numbers.
+function ragged() {
+  return [...document.querySelectorAll('.plan, .map-list, .step-list, .went-wrong')].flatMap((list) => {
+    const words = [...list.querySelectorAll('.what, .btn-row > span:not(.n), .step-extra')].filter((e) => e.checkVisibility({ visibilityProperty: true }));
+    const starts = [...new Set(words.map((e) => Math.round(e.getBoundingClientRect().left)))];
+    return starts.length > 1 ? [`the lines of ${list.className} start at ${starts.join(', ')}px`] : [];
   });
 }
 
@@ -282,7 +296,7 @@ for (const { name: place, width, full = false, columns } of PLACES) {
           if (parts && !parts['the main button from the corner'] && style === 'claude') noMain.push(scene);
           const { low } = await lowContrast(frame, '#nb', CHATS[theme]);
           const tiny = await frame.evaluate(small, phone ? 44 : 36);
-          for (const line of [...offSystem(found, { style, touch: phone }), ...misplaced(parts, { width, style }), ...low, ...tiny, ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre))]) if (!off.has(line)) off.set(line, `${where}: ${line}`);
+          for (const line of [...offSystem(found, { style, touch: phone }), ...misplaced(parts, { width, style }), ...low, ...tiny, ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre)), ...(await frame.evaluate(ragged))]) if (!off.has(line)) off.set(line, `${where}: ${line}`);
           if (style === 'paper' && (await places(frame)) !== claudes) off.set(`${scene} in paper`, `${scene}: Paper is laid out as Claude's look is`);
           if (SHOTS && columns.flat().includes(scene)) shots.push({ name: where, png: await snap(tab, frame) });
         }
@@ -316,7 +330,7 @@ test('the Text and Font settings reach every size on every kind of step, and lea
       const { frame } = host;
       assert.match(await frame.evaluate(() => getComputedStyle(document.body).fontFamily), font);
       const found = offSystem(await read(host), { k, kf, touch: width < 600 });
-      for (const line of [...found, ...misplaced(await frame.evaluate(placed), { width }), ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre))]) if (!off.has(line)) off.set(line, `${choose}, ${width}px, ${scene}: ${line}`);
+      for (const line of [...found, ...misplaced(await frame.evaluate(placed), { width }), ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre)), ...(await frame.evaluate(ragged))]) if (!off.has(line)) off.set(line, `${choose}, ${width}px, ${scene}: ${line}`);
     });
     assert.deepEqual([...off.values()], []);
   }
@@ -700,6 +714,54 @@ test('the question in play is its number in the row of marks, whole in its disc 
     assert.deepEqual(await marks(), [...Array(11).fill('mark'), '12']);
     assert.deepEqual((await inPlay(frame)).map(({ height }) => height), [16, 20, 20, 21.6]);
   });
+});
+
+test('a number of two digits fits its ring, or its column, at every size of text: the lines of a list start on one edge', { timeout: 120000 }, async () => {
+  // A lesson of 12 steps, with a how-to of 12 and a question with 10 parts to name.
+  const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+  const [how, quiz, note] = ['steps', 'quiz', 'note'].map((type) => blockOf('balisong-y2k', type));
+  const tens = Array.from({ length: 10 }, (_, i) => `b${i}`);
+  const long = [
+    { ...how, items: Array.from({ length: 12 }, (_, i) => ({ ...how.items[i % how.items.length], rig: undefined, t: undefined })) },
+    { ...quiz, questions: [{ kind: 'label', q: 'Name the parts.', diagram: 'boxes', targets: tens }] },
+  ];
+  const boxes = { type: 'diagram', id: 'boxes', title: 'Ten boxes', view: [120, 30], shapes: tens.map((id, i) => ({ id, kind: 'rect', at: [10 + 10 * i, 10], size: [10, 10] })), labels: tens.map((id) => ({ on: id, text: `box ${id}` })) };
+  const lesson = { blocks: [...blocks.map((b) => long.find((l) => l.id === b.id) ?? b), boxes, ...Array.from({ length: 11 - blocks.length }, (_, i) => ({ ...note, id: `note-${i}` }))] };
+  const last = lesson.blocks.at(-1).id;
+  for (const [text, font] of [['normal', 'plain'], ['larger', 'wide'], ['larger', 'book']]) {
+    for (const [width, full] of [[390, false], [717, false], [1280, true]]) {
+      const phone = width < 600;
+      await lessonIn({ example: 'balisong-y2k', lesson, width, full, touch: phone }, async ({ frame }) => {
+        const card = now(frame);
+        // What of the page's numbers and lists is off, with this many of them in sight.
+        const holds = async (what, parts, many) => {
+          await steady(frame);
+          assert.equal(await parts.filter({ visible: true }).count(), many, `${what}, ${width}px`);
+          assert.deepEqual([...(await frame.evaluate(offCentre)), ...(await frame.evaluate(ragged))], [], `${what}, ${text}, ${font}, ${width}px`);
+        };
+        await pick(frame, 'text', text);
+        await pick(frame, 'font', font);
+        await card.locator('.plan-more > summary').click();
+        await holds('the opening card', card.locator('.plan .map-row'), 12);
+        assert.deepEqual(await card.evaluate((e) => [...new Set([e.querySelector('h2'), ...e.querySelectorAll('.plan .n')].map((part) => Math.round(part.getBoundingClientRect().left)))].length), 1, 'its numbers stand on the card’s text edge');
+        await press(frame);
+        if (phone) await frame.locator('#segs').click();
+        if (phone || full) await holds('the list of steps', frame.locator('#map-list .map-row'), 14);
+        if (phone) await frame.locator('#segs').click();
+        await goTo(frame, how.id);
+        await card.locator('.step-list .btn-row').nth(11).click();
+        await holds('a how-to', card.locator('.step-list .btn-row'), 12);
+        await press(frame); // Try it
+        await card.locator('.try-it input').fill('3');
+        await press(frame);
+        await holds('where it went wrong', card.locator('.went-wrong .btn-row'), 12);
+        await goTo(frame, quiz.id);
+        await holds('a label question', card.locator('.label-picks .n'), 10);
+        await goTo(frame, last);
+        if (!phone && !full) await holds('the end of the strip', frame.locator('.chip', { hasText: /^1[012]$/ }), 3);
+      });
+    }
+  }
 });
 
 test('the Next line stands in the foot or under the card, on its text edge, and not while a question is open or beside the open outline; the sources stand under the text', { timeout: 120000 }, async () => {
