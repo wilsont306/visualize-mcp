@@ -68,6 +68,8 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
 - No uppercase and no letter spacing anywhere. Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 - Line length: prose is held to `--ds-measure` 34em (578px at 17px, about 69 characters). Rows, rules and figures run the
   card's full text width.
+- No box cuts words off. They wrap, or a line that has to stay one line ends in "…" and has its whole text in its name and
+  its tooltip.
 
 ### Space
 

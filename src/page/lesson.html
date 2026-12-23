@@ -389,7 +389,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 
 /* A list of steps to jump from: the opening card's, the one a phone's bar opens, and the open outline. A row is the
  * step's mark, its number, its name with how it went beside it, and under them a line that says what the step is for.
- * The mark and the number sit level with the name's first line (--row: its height). */
+ * The mark and the number sit level with the name's first line (--row: its height). The name and how it went share a
+ * line, each no wider than its words. Where both are long and there is not a fifth of the measure for each (a narrow
+ * frame, larger text), how it went goes under the name. */
 .plan, .map-list { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); }
 .map-row { --row: var(--ds-body-row); display: flex; align-items: flex-start; gap: var(--ds-s2); width: 100%; min-height: var(--ds-tap); padding: var(--ds-s2) var(--ds-s3); border-left: var(--ds-rule) solid transparent;
   font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
@@ -400,12 +402,13 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .mk.miss { --of: var(--ds-wrong); }
 .map-row .n { flex: none; min-width: var(--ds-s4); height: var(--row); display: grid; justify-items: end; align-items: center; color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
 .map-row .what { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.map-row .name { display: flex; align-items: baseline; gap: var(--ds-s3); }
-.map-row .t { flex: 0 1 auto; min-width: 0; font: var(--ds-regular) var(--ds-body) var(--font-ui); overflow-wrap: anywhere; }
+.map-row .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-s3); }
+.map-row :is(.t, .o) { flex: 1 1 calc(var(--ds-measure) / 5); max-width: max-content; }
+.map-row :is(.t, .s, .o) { overflow-wrap: anywhere; }
+.map-row .t { font: var(--ds-regular) var(--ds-body) var(--font-ui); }
 .map-row[aria-current="step"] .t { font-weight: var(--ds-strong); }
-.map-row .o { flex: 1 0 auto; max-width: 45%; margin-left: auto; text-align: right; color: var(--ds-text-2); overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.map-row .s { color: var(--ds-text-2); overflow-wrap: anywhere; text-align: start; }
+.map-row .o { margin-left: auto; text-align: right; text-wrap: balance; color: var(--ds-text-2); }
+.map-row .s { color: var(--ds-text-2); text-align: start; }
 /* The outline's rows (.map-list where lesson.js sets data-outline; a phone's list and the opening card's keep the row
  * above). A row starts with its number in a ring, coloured as in the strip, so the numbers stay where they are when
  * the outline opens, and its mark is at its end, level with the name, which stops short of it; the lines under the
@@ -420,7 +423,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .nb[data-outline] .map-list .name { display: contents; }
 .nb[data-outline] .map-list .t { grid-row: 1; padding-right: calc(var(--ds-icon) + var(--ds-s2)); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
 .nb[data-outline] .map-list .s { grid-row: 2; }
-.nb[data-outline] .map-list .o { grid-row: 3; display: none; max-width: none; margin: 0; text-align: left; }
+.nb[data-outline] .map-list .o { grid-row: 3; display: none; margin: 0; text-align: left; }
 .nb[data-outline] .map-list :is([aria-current="step"], .upnext, .went) .o { display: block; }
 .nb[data-outline] .map-list .map-row:not(.went) .how { display: none; }
 .nb[data-outline] .map-list .mk { grid-area: 1 / 3; }

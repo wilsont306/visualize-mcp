@@ -188,11 +188,11 @@ function small(least) {
     .map(([e, r]) => `${e.id || e.className || e.localName} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
 }
 
-// In the page: the words broken over two lines in the label of a button or a segment. A row of a list is left out: it
-// holds the lesson's own words, and a name in code can be wider than the card.
+// In the page: the words broken over two lines in the label of a button or a segment, and in the list of steps. Other
+// rows are left out: they hold the lesson's own words, and a name in code can be wider than the card.
 function broken() {
   const cut = [];
-  for (const e of document.querySelectorAll('button:not(.btn-row, .map-row), .seg, summary')) {
+  for (const e of document.querySelectorAll('button:not(.btn-row), .seg, summary')) {
     if (!e.checkVisibility({ visibilityProperty: true })) continue;
     const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
@@ -203,6 +203,28 @@ function broken() {
         range.setEnd(text, index + word.length);
         if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) cut.push(`"${word}" is broken in "${e.textContent.trim()}"`);
       }
+    }
+  }
+  return cut;
+}
+
+// In the page: the words a box cuts off with nothing to say so. Where they end in "…", or scroll, the rest can be had.
+function cutOff() {
+  const cut = [];
+  const texts = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode;
+    if (!text.data.trim() || !text.parentElement.checkVisibility({ visibilityProperty: true }) || text.parentElement.closest('.sr-only, svg')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const words = range.getBoundingClientRect();
+    let [across, down] = [true, true];
+    for (let e = text.parentElement; e.id !== 'nb'; e = e.parentElement) {
+      const { overflowX, overflowY, textOverflow } = getComputedStyle(e);
+      const box = e.getBoundingClientRect();
+      if (/auto|scroll/.test(overflowX) || textOverflow === 'ellipsis') across = false;
+      if (/auto|scroll/.test(overflowY)) down = false;
+      if ((across && overflowX !== 'visible' && words.right > box.right + 1) || (down && overflowY !== 'visible' && words.bottom > box.bottom + 1)) cut.push(`"${text.data.trim()}" is cut off by ${e.className || e.id || e.localName}`);
     }
   }
   return cut;
@@ -260,7 +282,7 @@ for (const { name: place, width, full = false, columns } of PLACES) {
           if (parts && !parts['the main button from the corner'] && style === 'claude') noMain.push(scene);
           const { low } = await lowContrast(frame, '#nb', CHATS[theme]);
           const tiny = await frame.evaluate(small, phone ? 44 : 36);
-          for (const line of [...offSystem(found, { style, touch: phone }), ...misplaced(parts, { width, style }), ...low, ...tiny, ...(await frame.evaluate(broken)), ...(await frame.evaluate(offCentre))]) if (!off.has(line)) off.set(line, `${where}: ${line}`);
+          for (const line of [...offSystem(found, { style, touch: phone }), ...misplaced(parts, { width, style }), ...low, ...tiny, ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre))]) if (!off.has(line)) off.set(line, `${where}: ${line}`);
           if (style === 'paper' && (await places(frame)) !== claudes) off.set(`${scene} in paper`, `${scene}: Paper is laid out as Claude's look is`);
           if (SHOTS && columns.flat().includes(scene)) shots.push({ name: where, png: await snap(tab, frame) });
         }
@@ -281,10 +303,12 @@ for (const { name: place, width, full = false, columns } of PLACES) {
 }
 
 test('the Text and Font settings reach every size on every kind of step, and leave its spaces alone', { timeout: 300000 }, async () => {
-  // The last is the most a label has to take: Claude's side panel at its narrowest, on touch, in the widest font.
+  // A phone with the text at its largest, and the most a label has to take: Claude's side panel at its narrowest, on
+  // touch, in the widest font.
   for (const { choose, k, kf, font, examples, width } of [
     { choose: ['Large', 'Wide'], k: 1.12, kf: 1, font: /^Verdana/, examples: ['python-basics'], width: 717 },
     { choose: ['Larger', 'Book'], k: 1.25, kf: 1.08, font: /^Charter/, width: 717 },
+    { choose: ['Larger', 'Plain'], k: 1.25, kf: 1, font: /^(?!Verdana|Charter)/, examples: ['quicksort'], width: 390 },
     { choose: ['Larger', 'Wide'], k: 1.25, kf: 1, font: /^Verdana/, width: 320 },
   ]) {
     const off = new Map();
@@ -292,7 +316,7 @@ test('the Text and Font settings reach every size on every kind of step, and lea
       const { frame } = host;
       assert.match(await frame.evaluate(() => getComputedStyle(document.body).fontFamily), font);
       const found = offSystem(await read(host), { k, kf, touch: width < 600 });
-      for (const line of [...found, ...misplaced(await frame.evaluate(placed), { width }), ...(await frame.evaluate(broken)), ...(await frame.evaluate(offCentre))]) if (!off.has(line)) off.set(line, `${choose}, ${width}px, ${scene}: ${line}`);
+      for (const line of [...found, ...misplaced(await frame.evaluate(placed), { width }), ...(await frame.evaluate(broken)), ...(await frame.evaluate(cutOff)), ...(await frame.evaluate(offCentre))]) if (!off.has(line)) off.set(line, `${choose}, ${width}px, ${scene}: ${line}`);
     });
     assert.deepEqual([...off.values()], []);
   }

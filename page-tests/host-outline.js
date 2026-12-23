@@ -568,6 +568,7 @@ test('back on the opening card, its list says how each step went beside its name
       assert.deepEqual(o.plan.map((r) => r.mark), ['ok', 'todo', 'miss', 'ok', 'todo'], `${what}: every step’s mark`);
       assert.deepEqual(o.plan.map((r) => r.said), went, `${what}: how each step went`);
       assert.ok(o.plan.every((r) => r.saidAt === 'beside'), `${what}: on the name’s line: ${JSON.stringify(o.plan.map((r) => r.saidAt))}`);
+      assert.ok(o.plan.every((r) => !r.cut), `${what}: whole`);
       assert.deepEqual(o.plan.map((r) => r.summary), lesson.blocks.map((b) => b.summary), `${what}: what each step is for`);
       assert.ok(o.plan.every((r) => r.summaryUnder), `${what}: under the name`);
       // The outline open beside it says less: how a step went only where there is a result to tell (the question
@@ -752,14 +753,12 @@ test('marks, "you are here", Esc and focus: the rows show each step as its numbe
       assert.equal(o.rows[5].said, 'you are here', `${px}px`);
       assert.equal(o.rows[6].said, 'next, after the review', `${px}px: where Continue goes`);
       assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', `${px}px: focus on the step you are on`);
-      // How each went. A phone's rows all say it, beside the name. The outline's say it under the name where there is
-      // a result to tell (the quiz that was missed), whole, and leave the rest to the mark. Every row has it in its
+      // How each went, whole. A phone's rows all say it, beside the name. The outline's say it under the name where
+      // there is a result to tell (the quiz that was missed), and leave the rest to the mark. Every row has it in its
       // name, for a screen reader.
       if (mode === null) assert.deepEqual(o.rows.map((r) => [r.said, r.saidAt]), went.map((line) => [line, 'beside']), `${px}px`);
-      else {
-        assert.deepEqual(o.rows.map((r) => [r.said, r.saidAt]), went.map((line, k) => (k === 3 || k >= 5 ? [line, 'under'] : [null, null])), `${px}px`);
-        assert.ok(o.rows.every((r) => !r.cut), `${px}px: none of it cut off`);
-      }
+      else assert.deepEqual(o.rows.map((r) => [r.said, r.saidAt]), went.map((line, k) => (k === 3 || k >= 5 ? [line, 'under'] : [null, null])), `${px}px`);
+      assert.ok(o.rows.every((r) => !r.cut), `${px}px: none of it cut off`);
       assert.equal(o.rows[3].called, `3. ${blocks[quiz].title}, not quite, ${went[3]}`);
       assert.equal(o.rows[5].called, `5. ${blocks[4].title}, you are here`);
       assert.equal(o.rows[2].called, `2. ${blocks[1].title}, not started`);
