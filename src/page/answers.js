@@ -51,9 +51,21 @@ function bare(s) {
 // What is left of them round a typed answer, where the lesson's has none.
 const LEFT = /^(?:['"?]|\.{3} ?)+|(?:[\s.,;:!?]|(?<! )['"])+$/g;
 
-// The words in front that one of the two may leave out: "the far bulge" is "far bulge". But the "a" of "a and b" or "a 1" is
-// a letter, "a few" is not "few", and "a la" and "an der" are Spanish and German.
-const LEAD = /^(?:at )?(?:the |an (?!d)|a (?!(?:and|or|in|is|if|few|little|las?|los)\b)(?=\p{L}[\p{L}-]|\p{N}.*\p{L}))?/u;
+const anyOf = (...parts) => `(?:${parts.map((part) => part.source ?? part).join('|')})`;
+// The words in front that one of the two may leave out: "the far bulge" is "far bulge". But the "a" of "a 1" is a letter.
+const LEAD = /^(?:at )?(?:the |an |a (?=\p{L}[\p{L}-]|\p{N}.*\p{L}))?/u;
+// Nor may the first word of these go: "at last" is not "last", and in a lesson on another language "a" is a word that the
+// student has to know. (Which language it is only shows in the answer: by an accent, or by a word English does not have.)
+const NO_LEAD = new RegExp(
+  `^(?:at )?${anyOf(
+    /at (?:all|first|last|least|most|once)$/,
+    /a (?:and|or|in|is|if|few|little)\b/,
+    /a (?:las?|los|mis?|tus?|sus?|casa|veces|menudo)\b/,
+    /a (?:\p{N}+ ans|faim|soif|peur|fini|choisi|vendu|perdu|attendu|eu|vu|lu|bu|pris|dit)\b|a .*[ß-öø-ž]/,
+    /an (?:d|ein)/,
+  )}`,
+  'u',
+);
 
 // A clock time, as a lesson writes one: with a colon, or with am or pm. In minutes, or as text where it could be in the
 // morning or the evening ("6:35"), which only another such time is the same as. Null for anything else.
@@ -68,7 +80,6 @@ const asClock = (s) => s.replace(/(\d\d)(\d\d)$|(\d\d?)\.(\d\d)$|(\d\d?) ?(\d\d)
 
 // Then the two may differ in their spaces, but only where one changes nothing. Elsewhere it makes another answer: "ls-la" is
 // not "ls -la", nor "< p>" "<p>", "$ HOME" "$HOME", "div .note" "div.note", "a part" "apart".
-const anyOf = (...parts) => `(?:${parts.map((part) => part.source ?? part).join('|')})`;
 // These stay as the lesson wrote them, and are one \0 in the rules below.
 const WHOLE = new RegExp(
   anyOf(
@@ -102,8 +113,8 @@ const NOT_IN_CSS = /(?<!(?:\p{L} ?:(?!:)|^@media ).*)/.source;
 // Every place where a typed answer may have a space or not.
 const FREE = new RegExp(
   anyOf(
-    // Round a sign with a space on both sides: "x = 5", "a -> b".
-    / [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=[-+±!*&$@~√|.#\\]?[\p{L}\p{N}_([{\0])/,
+    // Round a sign with a space on both sides: "x = 5", "a -> b". (Not the last star of "0 9 * * 1".)
+    /(?<! \*) [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=[-+±!*&$@~√|.#\\]?[\p{L}\p{N}_([{\0])/,
     `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0])/.source}${OPERATOR}${/(?=[-+±!*&$@~√|\\]?[\p{L}\p{N}_([{\0])/.source}`,
     // Beside a comma, and round the colon of "a: b" and the bar of "P(A|B)".
     / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?![\p{L}+*?{]))/,
@@ -132,7 +143,7 @@ const FREE = new RegExp(
 // belongs to a word: "{a,b}.txt", "src/{a,b}", "{1..5}".
 const SHELL = new RegExp(
   anyOf(
-    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt|sudo|docker|chmod|alias|kill|sleep|exit) |^export \S+=/,
+    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt(?:-get)?|sudo|docker|chmod|alias|kill|sleep|exit) |^export \S+=/,
     /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|\[ "?\w*\$| [12]>|>&\d/,
     /[./]\{[^\s(}]*,|\{(?:[\p{L}\p{N}]+\.\.|[^\s(}]*,[^\s(}]*\}[./\p{L}][^\s(]*(?!\S))/,
   ),
@@ -192,7 +203,7 @@ export function sameText(typed, accepted) {
   // ".card-title", ":first-child" and "--dry-run" are no words but names in code.
   const words = PLAIN.test(a) && !/^[-.:]/.test(unwrapped(plain(want)));
   if (same(t, a, words)) return true;
-  const [front, lead] = [t, a].map((s) => s.match(LEAD)[0]);
+  const [front, lead] = [t, a].map((s) => (NO_LEAD.test(s) ? '' : s.match(LEAD)[0]));
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length), words);
 }
 

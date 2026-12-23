@@ -125,9 +125,19 @@ test('in plain words a hyphen is a space, and a word in front may be left out', 
     ['a 1', ['a1'], ['1']],
     ['a e i o u', [], ['e i o u']],
     ['at -5 °C', ['-5 °C'], ['5 °C']],
-    // The "a" is a letter, part of the amount, or Spanish.
-    ...['and b', 'or b', 'in words', 'is None', 'if x else b', 'few', 'little', 'la playa', 'las doce', 'los niños'].map((rest) => [`a ${rest}`, [], [rest]]),
-    ['an der', [], ['der']], // German
+    // The "a" is a letter or part of the amount, or a word in Spanish or French.
+    ...['and b', 'or b', 'in words', 'is None', 'if x else b', 'few', 'little'].map((rest) => [`a ${rest}`, [], [rest]]),
+    ...['la una', 'las dos', 'los padres', 'mi madre', 'mis padres', 'tu madre', 'tus padres', 'su madre', 'sus padres', 'casa', 'veces', 'menudo'].map((rest) => [`a ${rest}`, [], [rest]]),
+    ...['mangé', '20 ans', 'faim', 'soif', 'peur', 'fini', 'choisi', 'vendu', 'perdu', 'attendu', 'eu', 'vu', 'lu', 'bu', 'pris', 'dit'].map((rest) => [`a ${rest}`, [], [rest]]),
+    ['a taxi', ['taxi'], []],
+    ['a 3 × 4 grid', ['3 × 4 grid'], []],
+    ['an der Wand', [], ['der Wand']], // German
+    ['an einem Tag', [], ['einem Tag']],
+    ['an eel', ['eel'], []],
+    ...['all', 'first', 'last', 'least', 'most', 'once'].map((rest) => [`at ${rest}`, [], [rest]]),
+    ['at least 5', ['least 5'], ['at most 5']],
+    ['at the last', ['the last', 'last'], []],
+    ['at a few', [], ['few']],
     ['join table1 table2', [], ['join table1-table2', 'join table1table2']],
   ]);
 });
@@ -291,7 +301,7 @@ test('in code a space counts, but for the places where one changes nothing', () 
 });
 
 test("in a shell's command a space counts, but round | && and > and beside a ;", () => {
-  for (const command of ['cd', 'ls', 'git', 'mkdir', 'rm', 'mv', 'cp', 'npm', 'npx', 'pip', 'pip3', 'brew', 'apt', 'sudo', 'docker', 'chmod', 'alias', 'kill', 'sleep', 'exit']) {
+  for (const command of ['cd', 'ls', 'git', 'mkdir', 'rm', 'mv', 'cp', 'npm', 'npx', 'pip', 'pip3', 'brew', 'apt', 'apt-get', 'sudo', 'docker', 'chmod', 'alias', 'kill', 'sleep', 'exit']) {
     assertMarks([
       [`${command} my-app`, [], [`${command} my app`]],
       [`${command} 5`, [], [`${command}5`]],
@@ -330,6 +340,7 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
     ['echo "$x"', [], ['echo"$x"', "echo '$x'"]],
     ['cat ${file}', [], ['cat $ {file}', 'cat {file}']],
     ['*/5 * * * *', [], ['*/5 ****', '* /5 * * * *']],
+    ['0 9 * * 1', [], ['0 9 ** 1', '0 9 * *1', '0 9** 1']],
     ['ls -l | wc -l', ['ls -l|wc -l'], ['ls -l || wc -l', 'ls -l wc -l']],
     ['cd a && ls -l; pwd', ['cd a&&ls -l;pwd'], ['cd a ls -l; pwd', 'cd a & & ls -l; pwd', 'cd a && ls -l pwd']],
     ['cat a.txt > b.txt', ['cat a.txt>b.txt'], ['cat a.txt >> b.txt', 'cat a.txt > b .txt']],
