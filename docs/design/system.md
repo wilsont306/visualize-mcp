@@ -161,7 +161,8 @@ documented values, which are also the fallbacks when a host sends none.
   a clear one too. What a fill said is then said in theirs. The main button, a chosen segment, answer ring or line number
   and the current step are `Highlight` with `HighlightText` words, and their focus ring is `Highlight`. A button that is
   off has its words and its edge in `GrayText`. A row that is not in play has its rule in `Canvas`, so one row has the
-  rule. A diagram keeps its own colours, on `--ds-surface`.
+  rule. A figure keeps its own colours, since its key names them: a diagram on `--ds-surface`, a bar on the reader's
+  ground, where one with no fill is an empty box.
 - **The default full-screen style is the same set** ("Claude"): the page stays see-through in the side panel and full
   screen, and Claude's own panel colour shows behind. The student may pick another style (section 6).
 
@@ -508,7 +509,6 @@ Five kinds. One state set for all of them.
   array) and how fast it is. "Try one yourself", a compact button at that row's end, puts the practice in the run's place at
   the foot, and "Back to the run" puts it back.
 - A choice inside a step (a speed) is a segment group, never a menu. Its segments are at least as wide as they are tall.
-- In the reader's own colours the bars and the swatches of a key keep theirs, and one that is out of play is an empty box.
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.
 
 ### Diagrams

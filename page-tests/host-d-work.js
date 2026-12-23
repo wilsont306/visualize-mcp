@@ -612,7 +612,7 @@ const ruled = async (tab, rows) =>
       }, png.toString('base64')),
     ),
   );
-test("in the reader's own colours, as in the page's, only the line, the row or the stage in play has a rule in the margin; the bars keep the colours of their key", { timeout: 120000 }, async () => {
+test("in the reader's own colours, as in the page's, only the line, the row or the stage in play has a rule in the margin; the bars keep the colours of their key, and one out of play is an empty box", { timeout: 120000 }, async () => {
   for (const forcedColors of ['none', 'active']) {
     const inPlay = async ({ tab, card }, rows, now) => {
       await tab.mouse.move(0, 0);
@@ -623,11 +623,13 @@ test("in the reader's own colours, as in the page's, only the line, the row or t
     await lessonIn('quicksort', { place: 'full' }, async (host) => {
       await host.tab.emulateMedia({ forcedColors });
       await goTo(host.frame, 'run');
-      for (let k = 0; k < 6; k++) await press(host.frame);
+      while (!(await host.card.locator('.bars:has(.pivot):has(.out)').count())) await press(host.frame);
       await inPlay(host, '.pseudo li', '.on');
-      const [bar, key] = await Promise.all(['.bars .bar.pivot', '.algo-key .sw.pivot'].map((part) => host.card.locator(part).evaluate((e) => getComputedStyle(e).backgroundColor)));
-      assert.equal(bar, key);
-      assert.doesNotMatch(bar, /^rgba\(.*, 0\)$/, 'the pivot is filled');
+      for (const [role, filled] of [['pivot', true], ['out', false]]) {
+        const [bar, key] = await Promise.all([`.bars .bar.${role}`, `.algo-key .sw.${role}`].map((part) => host.card.locator(part).first().evaluate((e) => getComputedStyle(e).backgroundColor)));
+        assert.equal(bar, key, role);
+        assert.equal(!/^rgba\(.*, 0\)$/.test(bar), filled, `the bar of the ${role === 'out' ? 'number that is out of play is empty' : 'pivot is filled'}, forced colours ${forcedColors}`);
+      }
     });
     await lessonIn('python-basics', { place: 'full' }, async (host) => {
       await host.tab.emulateMedia({ forcedColors });
