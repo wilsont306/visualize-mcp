@@ -662,6 +662,7 @@ export function start({ font }) {
       else c.primary('Continue');
       c.setOutcome(...outcome());
       if (!quiet) {
+        showAgain = null; // a scroll still to redo was for the step left
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
         if (stuck()) inView(() => reveal(items[i].open));

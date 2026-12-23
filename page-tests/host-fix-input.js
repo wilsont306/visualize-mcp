@@ -9,7 +9,7 @@
 // phone keyboard is marked right, and the boxes it is typed in are big enough that an iPhone doesn't zoom in on them.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, back, PIXEL, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, steady, back, PIXEL, SHOTS } from './harness.js';
 
 useHost();
 
@@ -1085,6 +1085,33 @@ test('keys-7: Previous on a how-to card leaves the words of the part it goes bac
     } finally {
       await host.tab.close();
     }
+  }
+});
+
+test('keys-7: in the chat, Previous scrolls for the part it goes back to only: a part opened with Next after it keeps its words in the window as its photo makes the frame grow', { timeout: 60000 }, async () => {
+  // The chat lets the view be a little taller than the card is, until the part with the photo opens.
+  const cap = 760;
+  const { lesson, photos } = bowline(3);
+  Object.assign(lesson.blocks.find((b) => b.type === 'steps').items[2], {
+    tip: 'Keep the small loop open with a finger while you do.',
+    mistake: 'Going round the small loop and not round the long end: the knot slips under load.',
+    why: 'Behind the long end is where the short end gets trapped, which is what holds the knot.',
+  });
+  const host = await lessonIn('balisong-y2k', inChat(717, cap), { lesson, photos });
+  const { frame } = host;
+  const frameTo = (ok, what) => until(() => frame.evaluate(() => innerHeight), ok, `the frame to ${what}`);
+  try {
+    await previousFrom(host, lesson, 3, 'in the chat');
+    await frameTo((h) => h < cap, 'fit the card without the photo');
+    await key(host, 'Enter', { part: '1 of 6', focus: /: button "Next/ }, 'Enter on Previous again');
+    await key(host, 'Enter', { part: '2 of 6' }, 'Enter on Next');
+    await key(host, 'Enter', { part: '3 of 6' }, 'Enter on Next again');
+    await frameTo((h) => h === cap, 'grow with the photo');
+    await steady(frame);
+    const { words } = await placed(frame);
+    assert.ok(inWindow(words), `part 3's words are in the window: ${JSON.stringify(words)}`);
+  } finally {
+    await host.tab.close();
   }
 });
 
