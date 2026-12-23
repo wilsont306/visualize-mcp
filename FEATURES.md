@@ -107,7 +107,7 @@ through the model context. What happened to a message shows right by the button 
 chat, it is offered to copy. While the lesson is written the page says so. A lesson that can't be shown offers "Ask
 Claude to make it again".
 
-- Driver: `page-tests/host-tutor.js`, "Ask sends one full request in one press"
+- Driver: `page-tests/host-tutor.js`, "Ask’s first question is one full request"
 - Screenshots: `tutor.png`, `tutor-check.png`, `tutor-retry.png`, `tutor-loading.png`
 
 ## robust

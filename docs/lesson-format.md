@@ -27,7 +27,7 @@ A text is at most 500 characters, and the topic, a title or a prerequisite at mo
 
 `keyPoints` is what to remember: 2 to 4 texts of at most 160 characters each. The recap shows them as its key points. Without them it makes its own, from the first sentence of each note and the questions' reasons.
 
-A lesson that breaks a rule is refused with every problem listed, each with the field it is in. A list with too many entries, or too few, is named with its count, and what is wrong inside it is listed too; one with more than twice its limit is refused by its count alone. A call to any tool may be 2 MB at most. A lesson is usually about 12 kB, and a brief 7 kB.
+A lesson that breaks a rule is refused with every problem listed, each with the field it is in. A list with too many entries, or too few, is named with its count, and what is wrong inside it is listed too; one with more than twice its limit, and more than 12, is refused by its count alone. A call to any tool may be 2 MB at most. A lesson is usually about 12 kB, and a brief 7 kB.
 
 Write for someone who wants to learn this now:
 

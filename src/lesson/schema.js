@@ -15,9 +15,10 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 // name every field to fix at once.
 export const text = (max) => z.string().meta({ maxLength: max });
 const whole = (min, max) => z.number().int().meta({ minimum: min, maximum: max }); // no max: none stated, in place of zod's own
-// A list of more than most entries (twice max) is refused here all the same, by its count, before zod looks at an entry.
-// The checks read no further than that, and a line on each of a million wrong entries takes the server many seconds.
-export const some = (item, min, max, most = 2 * max) =>
+// A list of more than most entries (twice max, or 12 where max is small) is refused here all the same, by its count,
+// before zod looks at an entry: a line on each of a million wrong entries takes the server many seconds. Up to that, the
+// reply names what else is wrong with the lesson too.
+export const some = (item, min, max, most = Math.max(2 * max, 12)) =>
   z
     .array(item)
     .max(most, { error: ({ input }) => `must have ${min} to ${max ?? most} entries, not ${input.length}` })
@@ -32,7 +33,7 @@ const cited = z.strictObject({ text: said, sources });
 const briefSource = z.strictObject({
   id: z.number().int().describe('1, 2, 3...'),
   title: text(BRIEF_LIMITS.short),
-  url: z.string().describe('The full address you read'),
+  url: z.string().describe('Its full address'),
   type: z.enum(SOURCE_TYPES),
   note: said.describe('What this source contributed. If you read only a search extract of it, say so'),
 });
@@ -133,7 +134,7 @@ const part = z.strictObject({
   size: triple.describe('[x, y, z] in the rig\'s units; a cylinder is [diameter, length, diameter], its length along y'),
   at: triple.optional().describe('Where the hinge is, in the parent\'s frame (for the root: where it stands)'),
   offset: triple.optional().describe("Where the part's centre is from its hinge, in its own frame"),
-  axis: z.enum(AXES).optional().describe('The axis the hinge turns about, in the parent\'s frame (y up, z towards the viewer). Every part but the root needs one, even a fixed one'),
+  axis: z.enum(AXES).optional().describe('The axis the hinge turns about, in the parent\'s frame (y up, z towards the viewer). Every part but the root needs one, even a fixed one; the root has none'),
   tone: z.enum(TONES).optional(),
 });
 const moment = z.number().meta({ minimum: 0, maximum: LIMITS.seconds });

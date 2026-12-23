@@ -61,6 +61,41 @@ const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join
 const ID = /^r-[0-9a-f]{8,32}$/;
 const researchId = text(34).describe('The id save_research returned');
 
+// A tool's input, with the JSON Schema a chat reads in tools/list made once, as this file loads. The SDK asks for it at
+// every tools/list, and a hosted server answers each request with a new instance: made there, it took most of the time.
+const listed = (schema) => {
+  const standard = schema['~standard'];
+  const json = standard.jsonSchema.input({ target: 'draft-2020-12' });
+  return { '~standard': { ...standard, jsonSchema: { ...standard.jsonSchema, input: () => json } } };
+};
+const INPUTS = {
+  research_plan: listed(
+    z.strictObject({
+      topic: z.string().max(160).describe('What the student wants to learn'),
+      kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else'),
+      minutes: z.number().int().min(1).optional().describe('How long they have, in minutes, when they say so'),
+    }),
+  ),
+  save_research: listed(briefSchema),
+  find_photos: listed(
+    z
+      .strictObject({
+        search: z.array(z.string().min(1).max(LIMITS.short)).min(1).max(3).optional().describe('1 to 3 searches, each a few words for what the photo should show, e.g. ["bowline knot", "tying a bowline"]'),
+        files: z.array(z.string().min(1).max(LIMITS.file)).min(1).max(LOOK.photos).optional().describe(`Or the exact names of 1 to ${LOOK.photos} files on Wikimedia Commons, the part after "File:", to see those`),
+      })
+      .refine((v) => Boolean(v.search) !== Boolean(v.files), 'Give "search" or "files", one of the two'),
+  ),
+  teach: listed(z.strictObject({ research: researchId, lesson: lessonSchema })),
+  practice: listed(
+    z.strictObject({
+      research: researchId,
+      title: text(LIMITS.title).optional(),
+      problems: problemsSchema,
+      sources: sources.describe('Ids of the research sources the problems draw on'),
+    }),
+  ),
+};
+
 // What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
 // Wikimedia Commons, which the page only loads as images.
 const DOMAINS = [...new Set([...TRACKER.domains, ...PYTHON.domains])];
@@ -249,7 +284,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
-      ...(practice ? [] : ['The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.']),
+      ...(practice ? [] : [`The page opens on the goal${lesson.image ? ' and its photo' : ''}, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.`]),
       `Tutor, don't lecture. ${TOPIC_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
@@ -293,7 +328,7 @@ Make a lesson someone can learn from now:
 - Ask a predict question before the block that shows its answer, not after.
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
 - Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
-- Give every choice and predict question a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss that does not give the answer away.
+- Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss that does not give the answer away.
 - Add "again" to choice and predict questions and to number, text and choice problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.
 - Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
@@ -330,11 +365,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Plan the research',
         description: 'Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept), and when to stop. Call it first, then search, then save_research.',
-        inputSchema: z.strictObject({
-          topic: z.string().max(160).describe('What the student wants to learn'),
-          kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else'),
-          minutes: z.number().int().min(1).optional().describe('How long they have, in minutes, when they say so'),
-        }),
+        inputSchema: INPUTS.research_plan,
         annotations: { readOnlyHint: true },
       },
       researchPlan,
@@ -344,8 +375,8 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       'save_research',
       {
         title: 'Save the research',
-        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. Returns the research id for teach and practice.`,
-        inputSchema: briefSchema,
+        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with their real URLs, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. Returns the research id for teach and practice.`,
+        inputSchema: INPUTS.save_research,
       },
       saveResearch,
     );
@@ -355,12 +386,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Find photos',
         description: 'Shows you photos from Wikimedia Commons to choose from for a lesson: for each one its exact file name, what Commons says it shows, and a small picture, so you have seen a photo before you use it. Call it in place of web searches for pictures, for a photo of the goal and of a step a photo shows better than words. Give "search" or "files", one of the two. The words you search with name what the photo should show, and nothing about the student.',
-        inputSchema: z
-          .strictObject({
-            search: z.array(z.string().min(1).max(LIMITS.short)).min(1).max(3).optional().describe('1 to 3 searches, each a few words for what the photo should show, e.g. ["bowline knot", "tying a bowline"]'),
-            files: z.array(z.string().min(1).max(250)).min(1).max(LOOK.photos).optional().describe(`Or the exact names of 1 to ${LOOK.photos} files on Wikimedia Commons, the part after "File:", to see those`),
-          })
-          .refine((v) => Boolean(v.search) !== Boolean(v.files), 'Give "search" or "files", one of the two'),
+        inputSchema: INPUTS.find_photos,
         annotations: { readOnlyHint: true, openWorldHint: true },
       },
       seePhotos,
@@ -372,7 +398,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
-        inputSchema: z.strictObject({ research: researchId, lesson: lessonSchema }),
+        inputSchema: INPUTS.teach,
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
       teach,
@@ -384,12 +410,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'More practice',
         description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. Same problem format as teach's practice block.",
-        inputSchema: z.strictObject({
-          research: researchId,
-          title: text(LIMITS.title).optional(),
-          problems: problemsSchema,
-          sources: sources.describe('Ids of the research sources the problems draw on'),
-        }),
+        inputSchema: INPUTS.practice,
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },
       practice,

@@ -361,6 +361,16 @@ test('a step that names a rig hears only what is wrong with the step, whatever i
   assert.deepEqual(said([{ t: 0 }, { t: 2 }], { t: 2 }), []);
   assert.deepEqual(said([{ t: 0 }, { t: 2 }], { t: 3 }), past(2));
   assert.deepEqual(said([{ t: 0 }, {}], { rig: 'x', t: 1 }), [frame(1, 0), 'blocks[1].items[1].rig: "x" is not a rig block in this lesson']);
+  assert.deepEqual(said([{ t: 0 }, { t: 2 }], { rig: undefined, t: 1 }), ['blocks[1].items[1].rig: must name the rig block that t is a time in']);
+});
+
+test('a short list with a few entries too many hides nothing else: one reply names it and what is wrong elsewhere', async () => {
+  const saved = await client.callTool({ name: 'save_research', arguments: QUICK.research });
+  const lesson = lessonOf(base('note', { text: 'A note.', ask: upto(12, (i) => `Question ${i}?`) }), base('flashcards', { cards: [{ front: '', back: 'b' }] }));
+  const { isError, content } = await client.callTool({ name: 'teach', arguments: { research: saved.structuredContent.research, lesson } });
+  assert.equal(isError, true);
+  assert.match(content[0].text, /blocks\[0\]\.ask: must have 0 to 2 entries, not 12/);
+  assert.match(content[0].text, /blocks\[1\]\.cards\[0\]\.front: must be some text/);
 });
 
 test('a list far too long is read to twice its limit, and no further', () => {

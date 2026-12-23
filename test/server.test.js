@@ -187,6 +187,24 @@ test('the page is built once, however many server instances read it', async () =
   assert.equal(builds, 1);
 });
 
+test('the tools’ schemas are turned into JSON once, however many server instances list them', async () => {
+  // As the server sends it: in memory, a message is handed over as it is.
+  const build = createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>' });
+  const list = async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await (await build()).connect(a);
+    const reply = new Promise((resolve) => (b.onmessage = resolve));
+    await b.start();
+    await b.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const { result } = await reply;
+    await b.close();
+    return result.tools.map((t) => t.inputSchema.properties);
+  };
+  const [first, second] = [await list(), await list()];
+  assert.equal(first.length, 5);
+  first.forEach((properties, i) => assert.ok(properties && properties === second[i]));
+});
+
 test('the lesson page asks for the tracker domains and the camera, and nothing else', async () => {
   const r = await client.readResource({ uri: await addressOf(client) });
   const ui = r.contents[0]._meta.ui;

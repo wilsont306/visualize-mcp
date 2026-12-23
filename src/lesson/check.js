@@ -678,7 +678,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
         const where = `${at}.items[${k}]`;
         if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
         if (s.rig !== undefined || s.t !== undefined) {
-          if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
+          if (s.rig === undefined) bad(`${where}.rig`, 'must name the rig block that t is a time in');
+          else if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
           else if (!(isNum(s.t) && s.t >= 0 && s.t <= rigs.get(s.rig))) bad(`${where}.t`, `must be a time in the rig's move, 0 to ${rigs.get(s.rig)} s`);
         }
         text(`${where}.text`, s.text, LIMITS.step);

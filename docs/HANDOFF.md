@@ -39,7 +39,7 @@ npm test                 # unit tests: engines, rules, server over stdio and HTT
 npm run test:host        # page-tests/host*.js: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
 SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's screenshots at 2x (see FEATURES.md)
 npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
-npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
+npm run test:worker      # 4: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: copy buttons, tabs, layout at 3 widths
 ```
 
