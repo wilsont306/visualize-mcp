@@ -1,7 +1,7 @@
 // The lengths and counts the tools' schemas state, so a lesson is not sent back for a limit nobody told the model:
 // every text and list states its own, and each is the one the check uses. Then what a reply says of a list that is too
 // long, what the model is told each kind of block is for, and the room teach takes in a chat.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -9,23 +9,20 @@ import { checkLesson, cleanLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KIND
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
+// Everything the tests wait for is waited for here, before the first of them. When only some are run, by name, Node can
+// run after() while a before(), or an await between two tests, still has to end.
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
+const QUICK = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
 
 // The tools as a chat gets them.
 const store = hostedStore();
-let client;
-let teach;
-let practice;
-before(async () => {
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(a);
-  client = new Client({ name: 'learn-limits-test', version: '0.0.0' });
-  await client.connect(b);
-  const { tools } = await client.listTools();
-  teach = tools.find((t) => t.name === 'teach');
-  practice = tools.find((t) => t.name === 'practice');
-});
+const [ours, theirs] = InMemoryTransport.createLinkedPair();
+await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(ours);
+const client = new Client({ name: 'learn-limits-test', version: '0.0.0' });
+await client.connect(theirs);
+const { tools } = await client.listTools();
 after(() => client.close());
+const [teach, practice] = ['teach', 'practice'].map((name) => tools.find((t) => t.name === name));
 const kinds = () => teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
 
 // ---- The fullest lesson -------------------------------------------------------------------------------------------
@@ -245,7 +242,6 @@ test('practice states the same numbers for its problems, and its own title and r
 
 // ---- The two limits raised ----------------------------------------------------------------------------------------
 
-const QUICK = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
 const base = (type, fields) => ({ type, id: type, sources: [1], ...fields });
 const lessonOf = (...blocks) => ({ topic: 'T', goal: 'G', blocks });
 const check = (lesson) => checkLesson(lesson, { brief: NOVEL });

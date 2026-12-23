@@ -1,7 +1,7 @@
 // The wait before a lesson, and what is left of the research after it: the student gets a word before the search, the
 // plan says when to stop, a skill needs no video, save_research's reply uses what was saved, the page lists the sources
 // the lesson uses, and research on the student's own computer is there when they come back.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -20,15 +20,13 @@ const QUICK = await load('quicksort');
 const copy = (x) => structuredClone(x);
 const without = (x, ...keys) => Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k)));
 
-let tmp;
-let client; // the tools, on a server in this process
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-sooner-'));
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>' })()).connect(a);
-  client = new Client({ name: 'learn-sooner-test', version: '0.0.0' });
-  await client.connect(b);
-});
+// The tools, on a server in this process. They are there before any test is, so that after() can close them even when no
+// test here has the name asked for.
+const tmp = await mkdtemp(join(tmpdir(), 'learn-sooner-'));
+const [ours, theirs] = InMemoryTransport.createLinkedPair();
+await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>' })()).connect(ours);
+const client = new Client({ name: 'learn-sooner-test', version: '0.0.0' });
+await client.connect(theirs);
 after(async () => {
   await client.close();
   await rm(tmp, { recursive: true, force: true });

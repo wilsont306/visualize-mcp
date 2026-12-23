@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
@@ -23,13 +23,10 @@ const BALI = await load('balisong-y2k');
 const QUICK = await load('quicksort');
 const PY = await load('python-basics');
 
-let client;
-let tmp;
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
-  client = new Client({ name: 'learn-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
-});
+// Started before any test is there, so that after() can close it even when no test here has the name asked for.
+const tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
+const client = new Client({ name: 'learn-test', version: '0.0.0' });
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 after(async () => {
   await client.close();
   await rm(tmp, { recursive: true, force: true });

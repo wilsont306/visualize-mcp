@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -14,11 +14,9 @@ const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples
 const QUICK = await load('quicksort');
 const PY = await load('python-basics');
 
-let tmp, hosted;
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-http-'));
-  hosted = await startHttp({ port: 0, store: hostedStore({ dir: join(tmp, 'data') }) });
-});
+// Started before any test is there, so that after() can close it even when no test here has the name asked for.
+const tmp = await mkdtemp(join(tmpdir(), 'learn-http-'));
+const hosted = await startHttp({ port: 0, store: hostedStore({ dir: join(tmp, 'data') }) });
 after(async () => {
   await hosted.close();
   await rm(tmp, { recursive: true, force: true });
