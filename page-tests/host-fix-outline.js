@@ -960,6 +960,8 @@ test('in the chat a number or an end of the strip that is held down stays under 
 
 test('in a chat that slides the frame to its height, a number pressed while it still slides opens its step', { timeout: 120000 }, async () => {
   const long = await longLesson();
+  // Each step has a height of its own, so the page asks for a new one at every press, whichever steps the strip shows.
+  long.taught.structuredContent.lesson.blocks.filter((b) => b.type === 'note').forEach((b, k) => (b.text += '\n\nOne more line.'.repeat(k)));
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
   try {
     await bridge.sendToolInput({ arguments: long.args });
@@ -978,8 +980,8 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       }, part);
       await drawnTwice(frame);
     };
-    // The first number that shows (the goal's), then the last one, and again: each but the first is pressed while the
-    // frame slides for the one before.
+    // The first number that shows, then the last one, and again: each but the first is pressed while the frame slides for
+    // the one before.
     let slides = false;
     for (const end of [0, -1, 0, -1]) {
       const k = (await outline(frame)).chips.flatMap((c, j) => (c.shown ? [j] : [])).at(end);
