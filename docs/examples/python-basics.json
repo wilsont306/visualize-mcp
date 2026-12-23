@@ -840,7 +840,7 @@
               "answer": 2,
               "why": [
                 "`append` adds to the list; it does not start a new one.",
-                "That would be so if `mine` were a copy, but it is a second name for the same list.",
+                "That would be so if `mine` were a copy of `langs`.",
                 null
               ],
               "hint": "How many lists are there?",

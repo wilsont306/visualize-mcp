@@ -326,6 +326,20 @@ test('the three examples get no lines at all: each has key points, and one has l
   assert.ok(problems.some((p) => p.kind === 'choice' && p.again));
 });
 
+test('in the examples, no reason read before a second try at a practice problem repeats its worked solution', () => {
+  // A text's words, four in a row at a time.
+  const runs = (text) => {
+    const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    return words.slice(3).map((_, k) => words.slice(k, k + 4).join(' '));
+  };
+  const problems = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.problems ?? []));
+  for (const p of problems.flatMap((q) => (q.again ? [q, q.again] : [q]))) {
+    const solved = new Set(p.solution.flatMap(runs));
+    const reasons = [...(p.why ?? []), ...(p.wrong ?? []).map((w) => w.why)].filter(Boolean);
+    for (const why of reasons) assert.deepEqual(runs(why).filter((r) => solved.has(r)), [], `${p.q}\n${why}`);
+  }
+});
+
 // ---- What the model is told -------------------------------------------------------------------------------------------
 
 test('teach’s description says each rule for questions and reasons once', () => {
