@@ -142,11 +142,12 @@ async function picturesFor(words, { width, first }, fetchImpl) {
 // ---- Before the lesson: photos to choose from ------------------------------------------------------------------------
 
 // Bytes as base64, with btoa, which Node and Cloudflare Workers both have. Each piece is a multiple of three bytes, so
-// the pieces join up.
+// the pieces join up. apply takes a fifth of the processor time that spreading the bytes does; on Cloudflare's free plan a
+// request has about 10 ms.
 function base64(bytes) {
   const piece = 3 * 8192;
   let out = '';
-  for (let i = 0; i < bytes.length; i += piece) out += btoa(String.fromCharCode(...bytes.subarray(i, i + piece)));
+  for (let i = 0; i < bytes.length; i += piece) out += btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + piece)));
   return out;
 }
 
@@ -163,15 +164,15 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
     await res.body?.cancel();
     throw new Error(res.ok ? `it came as ${type || 'no type'}, not as a picture` : `Wikimedia answered ${res.status}`);
   }
-  const parts = [];
+  const bytes = new Uint8Array(LOOK.characters * (3 / 4));
   let size = 0;
   for await (const part of res.body ?? []) {
+    if (size + part.length > bytes.length) throw new Error('it is too big'); // the rest is not fetched
+    bytes.set(part, size);
     size += part.length;
-    if (size > LOOK.characters * (3 / 4)) throw new Error('it is too big'); // the rest is not fetched
-    parts.push(part);
   }
   if (!size) throw new Error('it is empty');
-  return { data: base64(new Uint8Array(await new Blob(parts).arrayBuffer())), type };
+  return { data: base64(bytes.subarray(0, size)), type };
 }
 
 // Photos to choose from, for up to three searches, or for up to six exact file names. Returns { photos, notes }: each
