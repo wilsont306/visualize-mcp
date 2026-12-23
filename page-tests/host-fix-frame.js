@@ -5,7 +5,7 @@
 // the window (a phone's browser) or as a box (Claude's chat column), and the student presses each button where a thumb
 // reaches it. A chat may cap the view (Claude does, at a height the page may not reach) and may slide the frame to its
 // new height. Every new card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it
-// opens under the step bar, as a step picked in the whole lesson does, and the steps card's last controls stay above
+// opens under the head, as a step picked in the whole lesson does, and the steps card's last controls stay above
 // the host's bottom inset; inline on a phone the 3D model goes with the step in play; under a cap the main button is in
 // reach, and Try it shows its Check; going to full screen and back keeps the student's place, and the field being typed
 // in; once the frame has its size, the chat stays where the student scrolls it; the practice page says a long step goes
@@ -154,25 +154,34 @@ async function onScreen(h, selector) {
 }
 const wholly = (h, box, top = 0, foot = h.screen.height) => Boolean(box) && box.top >= top - 0.5 && box.bottom <= foot + 0.5;
 // The parts of the open card named here (by selector): where they are on the screen, what of the frame is in sight
-// there (under the step bar, which sticks to the frame's top once the page has scrolled in it), and the parts that are
-// not wholly in sight.
+// there (between what sticks to its ends once the page has scrolled in it: the head, and the card's foot), and the parts
+// that are not wholly in sight.
 async function inSight(h, parts) {
   const frame = await h.tab.evaluate(() => {
     const r = document.getElementById('f').getBoundingClientRect();
     return { top: r.top, bottom: r.bottom };
   });
-  const sight = [Math.max(0, frame.top, (await onScreen(h, '#bar'))?.bottom ?? 0), Math.min(h.screen.height, frame.bottom)].map(Math.round);
+  const foot = await stuckFoot(h);
+  const sight = [Math.max(0, frame.top, (await onScreen(h, '#head')).bottom), Math.min(h.screen.height, frame.bottom)].map(Math.round);
   const boxes = {};
   for (const [name, selector] of Object.entries(parts)) boxes[name] = await onScreen(h, `.step[data-state="now"] ${selector}`);
-  return { ...boxes, sight, out: Object.keys(parts).filter((name) => !wholly(h, boxes[name], ...sight)) };
+  const under = async (name) => foot && !(await inFoot(h, `.step[data-state="now"] ${parts[name]}`));
+  const out = [];
+  for (const name of Object.keys(parts)) if (!wholly(h, boxes[name], sight[0], (await under(name)) ? foot.top : sight[1])) out.push(name);
+  return { ...boxes, sight, foot, out };
 }
+// The foot of what is open while it sticks to the end of the view, over what goes on below; and whether a part is in it.
+const stuckFoot = (h) => onScreen(h, '.step[data-state="now"] .acts.stuck, .panel:not([hidden]) .acts.stuck');
+const inFoot = (h, selector) => h.frame.evaluate((s) => Boolean(document.querySelector(s)?.closest('.acts.stuck')), selector);
 // A button brought where a thumb reaches it: what scrolls (the chat inline, the page in full screen) scrolls until the
-// button sits this far down the screen, at 85% of its height. Past the foot of a frame the chat caps, the page scrolls
-// in its frame first.
+// button sits this far down the screen, at 85% of its height, or over the foot that sticks there; one in that foot is in
+// reach already. Past the foot of a frame the chat caps, the page scrolls in its frame first.
 async function reach(h, selector, down = 0.85) {
   assert.ok(await onScreen(h, selector), `${selector} to press`);
+  if (await inFoot(h, selector)) return;
+  const foot = await stuckFoot(h);
   if (!h.full) await h.frame.evaluate((s) => scrollBy(0, Math.max(0, document.querySelector(s).getBoundingClientRect().bottom - innerHeight)), selector);
-  const by = Math.round((await onScreen(h, selector)).bottom - h.screen.height * down);
+  const by = Math.round((await onScreen(h, selector)).bottom - Math.min(h.screen.height * down, foot ? foot.top - 8 : Infinity));
   if (h.full) await h.frame.evaluate((px) => scrollBy(0, px), by);
   else await h.tab.evaluate((px) => window.__chat().scrollBy({ top: px, behavior: 'instant' }), by);
 }
@@ -275,8 +284,8 @@ const mark = (frame, kinds) =>
       main: () => [card.querySelector('.acts [data-primary]')].find(shown),
       // Under "Where did it go wrong?": the third step.
       'wrong:3': () => [card.querySelectorAll('.went-wrong button')[2]].find(shown),
-      // The bar's next step: its arrow on a phone, else the strip's next number.
-      onward: () => [document.getElementById('onward'), document.querySelector('#chips [aria-current="step"]')?.closest('li')?.nextElementSibling?.querySelector('button')].find(shown),
+      // The next step's number in the rail.
+      onward: () => [document.querySelector('#chips [aria-current="step"]')?.closest('li')?.nextElementSibling?.querySelector('button')].find(shown),
     };
     const pick = want.map((k) => find[k]?.() ?? (k.startsWith('text:') ? [...card.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(k.slice(5)) && shown(b)) : null)).find(Boolean);
     if (!pick) return null;
@@ -291,9 +300,17 @@ async function tap(h, kinds, down) {
   await thumb(h, press.selector, down);
   return press;
 }
+// On to the next step whatever its card asks: by its number in the rail, or on a phone by its row in Contents.
+async function goOn(h) {
+  const next = await mark(h.frame, ['onward']);
+  if (next) return pressHere(h, next.selector);
+  await thumb(h, '#segs');
+  const here = await h.frame.evaluate(() => [...document.querySelectorAll('#map-list > li')].findIndex((li) => li.querySelector('[aria-current="step"]')));
+  await thumb(h, `#map-list > li:nth-child(${here + 2}) .map-row`, 0.6);
+}
 // Walks the lesson to its recap, pressing where a thumb reaches: Skip where the card has it, else its main button,
-// else the bar's next step. Each press: the card it left and the one open after it, what was pressed, and where the
-// open card's header, its main button and the step bar are on the screen.
+// else the rail's next number. Each press: the card it left and the one open after it, what was pressed, and where the
+// open card's header, its main button and the head are on the screen.
 async function walk(h, { shot = null, record = null } = {}) {
   const presses = [];
   for (let n = 0; n < 90 && (await at(h.frame)) !== 'step-recap'; n++) {
@@ -301,7 +318,7 @@ async function walk(h, { shot = null, record = null } = {}) {
     const press = await tap(h, ['skip', 'main', 'onward']);
     const to = await at(h.frame);
     const head = await onScreen(h, `#${to} .cell-h`);
-    presses.push({ from, to, after: press.text, head, main: await onScreen(h, `#${to} .acts [data-primary]`), bar: await onScreen(h, '#bar'), room: await onScreen(h, '#room'), ...(record ? await record(to) : {}) });
+    presses.push({ from, to, after: press.text, head, main: await onScreen(h, `#${to} .acts [data-primary]`), bar: await onScreen(h, '#head'), room: await onScreen(h, '#room'), ...(record ? await record(to) : {}) });
     if (shot && to === shot.at && from !== to) await snap(h, shot.name);
   }
   assert.equal(await at(h.frame), 'step-recap', 'the walk reaches the recap');
@@ -410,10 +427,10 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
   }
 });
 
-// ---- phone-3: in full screen on a phone, under the bar and above the host's bottom inset -----------------------
+// ---- phone-3: in full screen on a phone, under the head and above the host's bottom inset ----------------------
 
 for (const insets of [null, CLAUDE_BARS]) {
-  test(`in full screen on a phone${insets ? ", under Claude's header and message box," : ''} every card of balisong-y2k opens under the step bar, and the steps card brings Next or Check above the bottom inset wherever it fits with the step`, { timeout: 180000 }, async () => {
+  test(`in full screen on a phone${insets ? ", under Claude's header and message box," : ''} every card of balisong-y2k opens under the head, and the steps card brings Next or Check above the bottom inset wherever it fits with the step`, { timeout: 180000 }, async () => {
     const h = await fullScreen({ insets });
     try {
       await teach(h, 'balisong-y2k');
@@ -422,7 +439,7 @@ for (const insets of [null, CLAUDE_BARS]) {
       const presses = await walk(h, { record, ...(insets ? { shot: { at: 'step-how', name: 'fix-frame-full' } } : {}) });
       const foot = h.screen.height - h.insets.bottom;
       const under = landings(presses).filter((p) => !wholly(h, p.head, Math.max(h.insets.top, p.bar?.bottom ?? 0), foot));
-      assert.deepEqual(under.map((p) => ({ ...brief(p), bar: p.bar && [p.bar.top, p.bar.bottom] })), [], 'cards that opened with their header under a bar');
+      assert.deepEqual(under.map((p) => ({ ...brief(p), bar: p.bar && [p.bar.top, p.bar.bottom] })), [], 'cards that opened with their header under the head');
       // After each Next and after Try it, the button for the next move is above the bottom inset where it fits there with
       // the step in play (or the box) under the model; where they don't fit together, the step comes first, right under
       // the model, and the button is a scroll away.
@@ -445,7 +462,7 @@ for (const [where, start] of [
   ["in full screen on a phone, under Claude's header and message box", () => fullScreen({ insets: CLAUDE_BARS })],
   ['in a 420px side panel', () => fullScreen({ screen: { width: 420, height: 800 }, touch: false })],
 ]) {
-  test(`${where}, a step picked from the list in a lesson that shows whole opens with its header under the step bar`, { timeout: 60000 }, async () => {
+  test(`${where}, a step picked in Contents in a lesson that shows whole opens with its header just under the head`, { timeout: 60000 }, async () => {
     const h = await start();
     try {
       await teach(h, 'quicksort', { lesson: { ...results.quicksort.result.structuredContent.lesson, pace: 'page' } });
@@ -453,8 +470,8 @@ for (const [where, start] of [
       assert.equal(await h.frame.locator('.step[data-state="now"]').count(), ids.length, 'every card is open');
       for (const k of [3, 5, 2]) {
         await pressHere(h, '#segs');
-        await pressHere(h, `#map-list li:nth-child(${k + 1}) .map-row`);
-        const [bar, head] = [await onScreen(h, '#bar'), await onScreen(h, `#${ids[k]} .cell-h`)];
+        await thumb(h, `#map-list > li:nth-child(${k + 1}) .map-row`, 0.6);
+        const [bar, head] = [await onScreen(h, '#head'), await onScreen(h, `#${ids[k]} .cell-h`)];
         const said = `${ids[k]}: ${JSON.stringify({ bar, head })}`;
         assert.ok(wholly(h, head, bar.bottom, h.screen.height - h.insets.bottom), `its header is clear of the bar: ${said}`);
         assert.ok(head.top - bar.bottom < 40, `and just under it: ${said}`);
@@ -574,25 +591,25 @@ for (const late of [false, true]) {
           await tap(h, ['main']);
         }
         moves(h, { late, insets: CLAUDE_BARS });
-        // The bar grows with the style there, and the host may answer before the page has drawn it: each scroll on the
-        // way has to go by the place the model stays at, just under the bar, or the model ends up over the step.
+        // The head sticks there, and the host may answer before the page has drawn it: each scroll on the way has to go by
+        // the place the model stays at, 8px under the head, or the model ends up over the step.
         await h.frame.evaluate(() => {
-          const [bar, figure, scroll] = [document.getElementById('bar'), document.querySelector('#step-how .steps-rig'), window.scrollBy.bind(window)];
+          const [bar, figure, scroll] = [document.getElementById('head'), document.querySelector('#step-how .steps-rig'), window.scrollBy.bind(window)];
           window.__scrolls = [];
           window.scrollBy = (...by) => {
-            window.__scrolls.push({ model: parseFloat(getComputedStyle(figure).top), bar: parseFloat(getComputedStyle(bar).top) + bar.offsetHeight });
+            window.__scrolls.push({ model: parseFloat(getComputedStyle(figure).top), bar: parseFloat(getComputedStyle(bar).top) + bar.offsetHeight + 8 });
             scroll(...by);
           };
         });
-        // The button is in the step bar, at the top of the frame.
+        // The button is in the head, at the top of the frame.
         const { top } = await onScreen(h, '#full-btn');
         await h.tab.evaluate((px) => (window.__chat().scrollTop += px), top - 60);
         await pressOnly(h, '#full-btn');
         await shownAs(h, 'fullscreen');
         const scrolls = await h.frame.evaluate(() => window.__scrolls);
         const off = scrolls.filter((s) => s.model !== s.bar);
-        assert.ok(scrolls.length > 0 && !off.length, `each scroll goes by the place under the bar, on ${on}: ${JSON.stringify({ scrolls: scrolls.length, off })}`);
-        const [bar, model] = [await onScreen(h, '#bar'), await onScreen(h, '#step-how .steps-rig')];
+        assert.ok(scrolls.length > 0 && !off.length, `each scroll goes by the place under the head, on ${on}: ${JSON.stringify({ scrolls: scrolls.length, off })}`);
+        const [bar, model] = [await onScreen(h, '#head'), await onScreen(h, '#step-how .steps-rig')];
         const part = await onScreen(h, `#step-how ${on === 'the count' ? '.band-h' : '.step-list button[aria-current="step"]'}`);
         const said = `on ${on}: ${JSON.stringify({ bar, model, part })}`;
         const rig = await h.frame.evaluate(() => {
@@ -773,8 +790,8 @@ for (const [chat, options] of [['with no cap', {}], ['with a cap taller than the
   });
 }
 
-// On a phone the step bar sticks to the top of a frame the page scrolls in, so what comes into view stops under it.
-test('on a phone, under a cap the page passes, Try it in steps with no 3D model opens with its heading clear of the step bar', { timeout: 60000 }, async () => {
+// In a frame the chat caps, the page scrolls in it.
+test('on a phone, under a cap the page passes, Try it in steps with no 3D model opens with its heading and its field in view', { timeout: 60000 }, async () => {
   const lesson = structuredClone(results['balisong-y2k'].result.structuredContent.lesson);
   const how = lesson.blocks.find((b) => b.tries);
   for (const item of how.items) {
@@ -789,7 +806,7 @@ test('on a phone, under a cap the page passes, Try it in steps with no 3D model 
       while ((await at(h.frame)) !== `step-${how.id}`) await tap(h, ['main']);
       assert.equal(await h.frame.locator('.steps-rig').count(), 0);
       while (!(await h.frame.locator('.try-it').isVisible())) await tap(h, ['main']);
-      const s = { ...(await inSight(h, { heading: '.try-it h3', field: '.try-it input' })), bar: await onScreen(h, '#bar') };
+      const s = await inSight(h, { heading: '.try-it h3', field: '.try-it input' });
       assert.deepEqual(s.out, [], `under a ${cap}px cap: ${JSON.stringify(s)}`);
       assert.deepEqual(errors(h), []);
     } finally {
@@ -989,7 +1006,7 @@ for (const [screen, width, cap] of [[{ width: 760, height: 700 }, 717, 500], [{ 
       // With the foot of the lesson on the screen, and with none of it.
       for (const [card, y] of [['step-how', 80 + cap], ['step-how', 1500], ['step-you-vs-pro', 80 + cap], ['step-you-vs-pro', 1500]]) {
         await chatTo(0);
-        while ((await at(h.frame)) !== card) await pressHere(h, (await mark(h.frame, ['onward'])).selector);
+        while ((await at(h.frame)) !== card) await goOn(h);
         const { frame, page } = await tall();
         assert.ok(frame === cap && page > cap, `${card} is past the cap: ${JSON.stringify({ frame, page })}`);
         assert.ok(wholly(h, await onScreen(h, `#${card} .cell-h`)), `${card} opens with its heading on the screen`);
@@ -1208,9 +1225,9 @@ for (const [how, goBack] of [
   });
 }
 
-// In a frame the chat caps, the page scrolls in it, and on a phone the step bar sticks to the top of it. The recap's box is
-// a long way above the card's buttons, so it comes back into view from below, to rest at the top.
-test("going back to the chat on a phone, under a cap the page passes, by the page's button, leaves what was being typed in the recap clear of the step bar", { timeout: 90000 }, async () => {
+// The recap's box is a long way above the card's buttons, so in a frame the chat caps it comes back into view from below,
+// to rest at the top.
+test("going back to the chat on a phone, under a cap the page passes, by the page's button, leaves what was being typed in the recap in view", { timeout: 90000 }, async () => {
   for (const cap of [500, 600, 700]) {
     const h = await inChat({ cap, below: 900, scroll: 'box' });
     try {
@@ -1224,7 +1241,7 @@ test("going back to the chat on a phone, under a cap the page passes, by the pag
       await shownAs(h, 'inline');
       await h.tab.keyboard.type('.');
       assert.equal(await h.frame.locator('#explain-text').inputValue(), 'The pivot goes to its place.');
-      const s = { ...(await inSight(h, { field: '#explain-text' })), bar: await onScreen(h, '#bar') };
+      const s = await inSight(h, { field: '#explain-text' });
       assert.deepEqual(s.out, [], `under a ${cap}px cap: ${JSON.stringify(s)}`);
       if (cap === 600) await snap(h, 'fix-frame-recap');
       assert.deepEqual(errors(h), []);
@@ -1375,8 +1392,8 @@ test('a request to change the view that the host turns down says so by the butto
 // Inline, the chat scrolls the frame, so the button can be at the very foot of the screen with nothing under it in sight.
 for (const [chat, context] of [['grows the frame', {}], ['caps the frame', { containerDimensions: { maxHeight: 600 } }]]) {
   test(`in a chat on a phone that ${chat}, a request turned down from a button at the foot of the screen brings its line onto the screen`, { timeout: 60000 }, async () => {
-    // Beside the title, which takes two lines here, and in the step bar.
-    for (const [button, row, step] of [['#full-btn', '#title-block', 'step-goal'], ['#full-btn', '#full-btn', 'step-idea']]) {
+    // In the head, on the opening card and on a step.
+    for (const [button, row, step] of [['#full-btn', '#head', 'step-goal'], ['#full-btn', '#head', 'step-idea']]) {
       const h = await inChat({ above: 740, below: 900, context });
       try {
         await teach(h, 'quicksort');
@@ -1398,7 +1415,7 @@ for (const [chat, context] of [['grows the frame', {}], ['caps the frame', { con
   });
 }
 
-test('The whole lesson, turned down, says so under the choice: it stays while the step does, and goes with the next one', { timeout: 60000 }, async () => {
+test('The whole lesson, turned down, says so under the choice, and goes with the next step', { timeout: 60000 }, async () => {
   const h = await inChat({ screen: { width: 760, height: 900 }, width: 717, touch: false, context: { containerDimensions: { maxHeight: 600 } } });
   try {
     await teach(h, 'quicksort');
@@ -1414,8 +1431,10 @@ test('The whole lesson, turned down, says so under the choice: it stays while th
     const next = await onScreen(h, '#settings fieldset:not(#show-row, [hidden]) .seg');
     assert.ok(next.top >= said.bottom, `the line is above the next row of the settings: ${JSON.stringify({ said, next })}`);
     if (SHOTS) await h.tab.locator('#f').screenshot({ path: join(SHOTS, 'fix-frame-refused-whole.png') });
+    await h.frame.locator('#settings-done').click();
     await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
     assert.equal(await at(h.frame), 'step-run');
+    await h.frame.locator('#settings-btn').click();
     assert.ok(await gone(h), 'the line goes with the step');
     // In full screen the lesson shows whole without asking the host: a line about an earlier request goes with the choice.
     h.setContext({ displayMode: 'fullscreen' });
@@ -1439,9 +1458,9 @@ test('The whole lesson, turned down, says so under the choice: it stays while th
   }
 });
 
-// The settings open under the bar there, no taller than the view below it: the line in the bar makes them give way once,
-// as the bar is drawn, and a second time would report a ResizeObserver loop.
-test('in full screen on a low phone screen, a request turned down with the settings open keeps them whole under the bar, line and all, and gives the room back as the line goes', { timeout: 60000 }, async () => {
+// The settings open in the card's place under the head, which sticks: the line in the head moves them down once, as it is
+// drawn, and a second time would report a ResizeObserver loop.
+test('in full screen on a low phone screen, a request turned down with the settings open keeps them just under the head, line and all, with Done in view, and gives the room back as the line goes', { timeout: 60000 }, async () => {
   const h = await fullScreen({ screen: { width: 390, height: 480 } });
   try {
     await teach(h, 'quicksort');
@@ -1449,25 +1468,27 @@ test('in full screen on a low phone screen, a request turned down with the setti
     turnsDown(h, 'fullscreen');
     await h.frame.evaluate(() => {
       addEventListener('error', (e) => console.error(e.message));
-      scrollTo(0, 100); // down the card, where the bar sticks to the top
+      scrollTo(0, 100); // down the card, where the head sticks to the top
     });
     await pressHere(h, '#settings-btn');
     const under = async (what) => {
-      const [bar, box] = [await onScreen(h, '#bar'), await onScreen(h, '#settings')];
-      assert.ok(Math.abs(box.top - bar.bottom - 8) <= 1 && box.bottom <= 480, `${what}: ${JSON.stringify({ bar, box })}`);
+      const [head, box, done] = [await onScreen(h, '#head'), await onScreen(h, '#settings'), await onScreen(h, '#settings-done')];
+      assert.ok(Math.abs(box.top - head.bottom - 16) <= 1 && done.bottom <= 480, `${what}: ${JSON.stringify({ head, box, done })}`);
       return box.top;
     };
-    const was = await under('the settings, just under the bar');
+    const was = await under('the settings, just under the head');
     await pressHere(h, '#full-btn');
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
-    await saidUnder(h, '#full-btn', 'in the bar');
+    await saidUnder(h, '#full-btn', 'in the head');
     await settled(h);
-    assert.ok((await under('with the line in the bar')) > was + 10, 'the line pushes them down');
+    assert.ok((await under('with the line in the head')) > was + 10, 'the line pushes them down');
     // The next step puts the line away.
-    await pressHere(h, '#onward');
+    await goOn(h);
+    assert.equal(await at(h.frame), 'step-run');
     assert.ok(await gone(h), 'the line goes with the step');
     await h.frame.evaluate(() => scrollTo(0, 100));
     await settled(h);
+    await pressHere(h, '#settings-btn');
     assert.equal(await under('and once it is gone'), was);
     assert.deepEqual(errors(h), []);
   } finally {
@@ -1482,7 +1503,7 @@ test('Esc turned down says so by the button where it is in sight; further down t
     turnsDown(h, 'fullscreen');
     await teach(h, 'quicksort', { lesson: { ...results.quicksort.result.structuredContent.lesson, pace: 'page' } });
     const place = () => h.frame.evaluate(() => ({ scrolled: scrollY, keyboard: document.activeElement.closest('.step')?.id ?? 'none' }));
-    await h.frame.locator('#map-list .map-row').nth(1).click();
+    await h.frame.locator('#chips .chip').nth(1).click();
     await h.frame.evaluate(() => scrollTo(0, 0));
     await settled(h); // seen after Esc, the scroll could change the step before the host answers, and no line would show
     await h.tab.keyboard.press('Escape');
@@ -1490,7 +1511,7 @@ test('Esc turned down says so by the button where it is in sight; further down t
     await saidUnder(h, '#full-btn', 'at the top of the page');
 
     // An answer picked in step 3's question, down the page.
-    await h.frame.locator('#map-list .map-row').nth(3).click();
+    await h.frame.locator('#chips .chip').nth(3).click();
     assert.ok(await gone(h), 'the line goes with a step picked in the outline');
     await h.frame.locator('#step-check .opt').first().click();
     const was = await place();
@@ -1511,31 +1532,35 @@ test('Esc turned down says so by the button where it is in sight; further down t
   }
 });
 
-// Under 600px the step bar sticks to the top of the view, and its button can be pressed from anywhere in a card.
+// Under 600px the head sticks to the top of the view, and its button can be pressed from anywhere in a card; in the chat,
+// where the head goes with the page, from the card's top.
 const STUCK = [
   { where: 'in a 420px side panel', shot: 'fix-frame-refused-panel', shown: 'fullscreen', start: () => fullScreen({ screen: { width: 420, height: 800 }, touch: false }) },
   { where: "in full screen on a phone, under Claude's header and message box", shot: 'fix-frame-refused-phone', shown: 'fullscreen', start: () => fullScreen({ insets: CLAUDE_BARS }) },
   { where: 'in a chat on a phone that caps the view', shown: 'inline', start: () => inChat({ context: { containerDimensions: { maxHeight: 600 } } }) },
 ];
 for (const { where, shot, shown, start } of STUCK) {
-  test(`${where}, a request turned down from the step bar with the card scrolled to its foot says so under the button, and the next card opens clear of the bar`, { timeout: 60000 }, async () => {
+  test(`${where}, a request turned down from the head${shown === 'inline' ? '' : ' with the card scrolled to its foot'} says so under the button, and the next card opens clear of the head`, { timeout: 60000 }, async () => {
     const h = await start();
     try {
       await teach(h, 'quicksort');
       while ((await at(h.frame)) !== 'step-run') await tap(h, ['main']);
-      await h.frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      if (h.full) await h.frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await settled(h);
       turnsDown(h, shown);
-      const parts = async () => ({ button: await onScreen(h, '#full-btn'), bar: await onScreen(h, '#bar'), acts: await onScreen(h, '.step[data-state="now"] .acts') });
+      // The card's own words, and not its foot, which may stick to the view's end.
+      const parts = async () => ({ button: await onScreen(h, '#full-btn'), head: await onScreen(h, '#head'), words: await onScreen(h, '.step[data-state="now"] .algo') });
       const before = await parts();
       await pressHere(h, '#full-btn');
       await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
       await saidUnder(h, '#full-btn', where);
       if (shot) await snap(h, shot);
-      // The button stays under the finger, and the card moves down as the bar grows: what was just under the bar still is.
+      // The button stays under the finger, and the card moves down as the head grows, or the line comes under it in the
+      // chat: what was just under it still is.
       const after = await parts();
+      const grown = h.full ? after.head.bottom - before.head.bottom : (await line(h)).bottom - after.head.bottom;
       assert.equal(after.button.top, before.button.top, 'the button has not moved');
-      assert.ok(Math.abs(after.acts.top - before.acts.top - (after.bar.bottom - before.bar.bottom)) <= 1, `the card moves as far as the bar grows: ${JSON.stringify({ before, after })}`);
+      assert.ok(grown > 10 && Math.abs(after.words.top - before.words.top - grown) <= 1, `the card moves as far as the line takes: ${JSON.stringify({ before, after, grown })}`);
       // Pressed again and turned down again, it says so again, and nothing moves.
       for (let k = 2; k <= 3; k++) {
         await h.frame.evaluate(() => (document.getElementById('announce').textContent = ''));
@@ -1545,12 +1570,12 @@ for (const { where, shot, shown, start } of STUCK) {
         await saidUnder(h, '#full-btn', `${where}, again`);
         assert.deepEqual(await parts(), after, 'nothing has moved');
       }
-      // On to the next card: the line goes, and the card opens clear of the bar.
-      await pressHere(h, '#onward');
+      // On to the next card: the line goes, and the card opens clear of the head.
+      await goOn(h);
       assert.equal(await at(h.frame), 'step-check');
       assert.ok(await gone(h), 'the line goes with the step');
-      const [bar, head] = [await onScreen(h, '#bar'), await onScreen(h, '.step[data-state="now"] .cell-h')];
-      assert.ok(wholly(h, head, bar.bottom, h.screen.height - (h.insets?.bottom ?? 0)), `the next card's heading is clear of the bar: ${JSON.stringify({ bar, head })}`);
+      const [bar, head] = [await onScreen(h, '#head'), await onScreen(h, '.step[data-state="now"] .cell-h')];
+      assert.ok(wholly(h, head, bar.bottom, h.screen.height - (h.insets?.bottom ?? 0)), `the next card's heading is clear of the head: ${JSON.stringify({ bar, head })}`);
       assert.deepEqual(errors(h), []);
     } finally {
       await h.tab.close();
@@ -1573,7 +1598,7 @@ test('in full screen on a phone, a request turned down on the 3D steps leaves th
     await pressHere(h, '#full-btn');
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
     await saidUnder(h, '#full-btn', 'on the 3D steps');
-    await under('with the line in the bar');
+    await under('with the line in the head');
     assert.deepEqual(errors(h), []);
   } finally {
     await h.tab.close();
@@ -1653,7 +1678,7 @@ test('a request turned down on a review card leaves the lesson working: Try agai
     // Try again puts a fresh card in the old one's place.
     await tap(h, ['text:Try again']);
     assert.equal(await at(h.frame), review);
-    const [bar, head] = [await onScreen(h, '#bar'), await onScreen(h, '.step[data-state="now"] .cell-h')];
+    const [bar, head] = [await onScreen(h, '#head'), await onScreen(h, '.step[data-state="now"] .cell-h')];
     assert.ok(wholly(h, head, bar.bottom), `the fresh card opens with its heading on the screen: ${JSON.stringify({ bar, head })}`);
     assert.deepEqual(errors(h), []);
     await teach(h, 'balisong-y2k');

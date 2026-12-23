@@ -2677,9 +2677,11 @@ export function start({ font }) {
   }
   // back: the page goes back to where it was, by the card, which may be laid out for another width or view by now; else what
   // closes it takes the page somewhere itself. Where that is not known (y), the whole lesson has the card they are on up.
+  // The keyboard leaves it first: what closes it says where that goes on, and not to the same step in the rail (keepOn).
   function closePanel({ back = true } = {}) {
     if (!panel) return;
     const { y, top } = behind;
+    if (PANELS[panel].contains(document.activeElement)) document.activeElement.blur();
     panel = behind = null;
     placePanels();
     fit(); // the card may have changed behind it
