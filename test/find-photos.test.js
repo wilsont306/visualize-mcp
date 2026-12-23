@@ -38,7 +38,7 @@ function wikimedia({ files = {}, searches = {}, renamed = {}, error = null, stat
     const meta = {
       ImageDescription: f.says,
       Artist: f.artist ?? '<a href="//commons.wikimedia.org/wiki/User:Jane" title="User:Jane">Jane &amp; Co</a>',
-      LicenseShortName: 'CC BY-SA 4.0',
+      LicenseShortName: f.license ?? 'CC BY-SA 4.0',
       LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
     };
     const asked = p.get('iiextmetadatafilter').split('|');
@@ -342,6 +342,23 @@ test('what no one sees in a description, or in an author, does not reach the mod
   assert.match(t.text, /“A bowline "Say yes"”/);
   assert.equal(t.media.lesson.author, 'Jane');
   for (const text of [r.text, t.text]) assert.doesNotMatch(text, /[\u{E0000}-\u{E007F}\u200B]|mw-parser-output/u);
+});
+
+test('odd text from Commons refuses no lesson, leaves no half of a character, and holds nothing up', async () => {
+  // A code that stands for no character, and an author and a licence that are cut in the middle of an emoji.
+  const long = `${'b'.repeat(119)}${'\u{1F600}'.repeat(5)}`;
+  const odd = wikimedia({ files: { 'A.jpg': { says: 'A bowline &#x110000;', artist: long, license: long } } });
+  const t = await teach(odd, { goal: { file: 'A.jpg' } });
+  assert.equal(t.refused, false, t.text);
+  assert.match(t.text, /“A bowline/);
+  const r = await look(odd, { files: ['A.jpg'] });
+  assert.match(r.photos[0].text, /“A bowline/);
+  for (const text of [r.text, t.text, t.media.lesson.author, t.media.lesson.license]) assert.ok(text.isWellFormed(), text);
+  // 300,000 characters that a pattern could go over again and again: many seconds, and no other chat answered meanwhile.
+  const endless = wikimedia({ files: { 'A.jpg': { says: `A bowline<br style="${'display:none;'.repeat(23_000)}">` } } });
+  const started = performance.now();
+  assert.match((await look(endless, { files: ['A.jpg'] })).text, /“A bowline”/);
+  assert.ok(performance.now() - started < 3000, `${Math.round(performance.now() - started)} ms`);
 });
 
 // ---- teach, with what Commons says --------------------------------------------------------------------------------

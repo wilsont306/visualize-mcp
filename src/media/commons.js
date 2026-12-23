@@ -43,14 +43,23 @@ export function photoRefs(lesson) {
 }
 
 // Text from the HTML Commons uses for authors and descriptions ("<a href=…>Jane Doe</a>"), as a reader sees it there: on
-// one line, with entities read, without styles, hidden elements or characters that no one sees (cleanText).
+// one line, with entities read, without styles, hidden elements or characters that no one sees (cleanText). Only the
+// start of a very long one is read, up to its last whole tag: a pattern takes seconds over text made to be slow for it.
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const LONGEST = 10_000;
+// A character by its name or its code (&amp; &#38; &#x26;). One that stands for no character stays as it is written.
+function entity(written, e) {
+  if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? written;
+  const code = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+  return code <= 0x10ffff ? String.fromCodePoint(code) : written;
+}
 function plain(html) {
-  const text = String(html ?? '')
+  const all = String(html ?? '');
+  const text = (all.length > LONGEST ? all.slice(0, LONGEST).replace(/<[^>]*$/, '') : all)
     .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
     .replace(/<(\w+)\b[^>]*\bdisplay:\s*none\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? m));
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity);
   return cleanText(text)
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:])/g, '$1')
@@ -63,11 +72,13 @@ const saysOf = (page) => clip(plain(page.imageinfo[0].extmetadata?.ImageDescript
 // Who made it and its licence, for the credit. When a file names no author, Commons says who it takes it to be, in a
 // sentence that reads like an error; the credit is the name in it.
 const ASSUMED = /^No machine-readable author provided\. (.+) assumed \(based on copyright claims\)\.$/;
+// The first 120 characters, without half of one at the end.
+const start = (text) => text.slice(0, 120).replace(/[\uD800-\uDBFF]$/, '') || null;
 function creditOf(page) {
   const meta = page.imageinfo[0].extmetadata ?? {};
   return {
-    author: plain(meta.Artist?.value).replace(ASSUMED, '$1').slice(0, 120) || null,
-    license: plain(meta.LicenseShortName?.value) || null,
+    author: start(plain(meta.Artist?.value).replace(ASSUMED, '$1')),
+    license: start(plain(meta.LicenseShortName?.value)),
     licenseUrl: meta.LicenseUrl?.value || null,
   };
 }
