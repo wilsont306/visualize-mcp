@@ -536,8 +536,10 @@ All use the card, the type and the spacing above, at most two short sentences an
   (the call failed: no button, since Claude has the error and usually tries again). The head keeps the topic if it is known.
 - Python did not load: a comment with a `--ds-text-2` rule, "Python didn't load.", secondary "Try again"; the main becomes
   "Check without running".
-- A message the chat did not take: one caption line under the button that sent it, a read-only field with the text, and
-  "Copy" (secondary). Once copied the line says "Copied. Paste it into the chat."
+- What became of a message: one caption line under the button that sent it, brought into view as it goes, with "Back to the
+  chat" (secondary) under it where the lesson covers the chat.
+- A message the chat did not take: that line, a read-only field with the text, and "Copy" (secondary). Once copied the line
+  says "Copied. Paste it into the chat."
 - An empty review: the Review row is not shown.
 
 ---
