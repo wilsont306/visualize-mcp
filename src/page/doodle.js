@@ -394,8 +394,8 @@ export function fitDrawings() {
 // shapes without redrawing.
 export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) {
   const svg = svgEl('svg', { class: 'doodle', role: 'img' });
-  const named = (block.labels ?? []).map((l) => l.text).join(', ');
-  svg.setAttribute('aria-label', `${block.title ?? 'Diagram'}${named ? `. Labelled parts: ${named}` : ''}`);
+  const named = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? String(numbered.indexOf(l.on) + 1) : l.text));
+  svg.setAttribute('aria-label', `${block.title ?? 'Diagram'}${named.length ? `. Labelled parts: ${named.join(', ')}` : ''}`);
   const hatch = `hatch-${++uid}`;
   const groups = new Map(); // shape id -> its <g>
   const marks = new Map(); // shape id -> its label's <g>
@@ -486,11 +486,12 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
     for (const [id, g] of marks) g.classList.toggle('lit', ids.includes(id));
   }
 
-  // It fits its column: drawn once it is laid out, before it is painted, and again whenever the column's width or its
-  // small text changes (the Text and Font settings, a font that comes late). Two boxes with no height tell: one as wide
-  // as the column, and in it the labels' words. The drawing changes the size of neither, so it never sets itself off.
+  // It fits its column: drawn once it is laid out, before it is painted, and again whenever the column's width, the
+  // height a picture may have or its small text changes (full screen and back, the Text and Font settings, a font that
+  // comes late). Two boxes out of sight tell: one as wide as the column, and in it the labels' words, as tall as a
+  // picture may be. The drawing changes the size of neither, so it never sets itself off.
   const words = document.createElement('span');
-  words.textContent = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? numbered.indexOf(l.on) + 1 : l.text)).join(' ');
+  words.textContent = named.join(' ');
   const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
   ruler.append(words);
   const node = Object.assign(document.createElement('div'), { className: 'drawing' });
@@ -498,10 +499,11 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
   let drawn = '';
   const fit = () => {
     const width = Math.floor(ruler.getBoundingClientRect().width);
-    const now = `${width} ${words.offsetWidth} ${words.offsetHeight}`;
+    const height = words.offsetHeight;
+    const now = `${width} ${words.offsetWidth} ${height}`;
     if (width <= 2 * EDGE || now === drawn) return;
     drawn = now;
-    render(fitLabels(block, { width, height: parseFloat(getComputedStyle(ruler).getPropertyValue('--ds-picture')), type: typeAt(ruler), numbered }));
+    render(fitLabels(block, { width, height, type: typeAt(ruler), numbered }));
   };
   made.add(fit);
   const sizes = new ResizeObserver(fit);

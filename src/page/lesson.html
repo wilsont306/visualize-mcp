@@ -642,11 +642,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 
 /* ---- Diagrams ---------------------------------------------------------------------------------------------------- */
 /* Drawn by hand, a pixel for a pixel: a label is the page's small text at every width, and the shapes take the room the
- * labels leave them in the column, and no more height than a picture (doodle.js, which reads the column's width and the
- * text's size off the .ruler). The parts in play are in the figures' orange, and the others step back. */
+ * labels leave them in the column, and no more height than a picture (doodle.js, which reads the column's width, that
+ * height and the text's size off the .ruler). The parts in play are in the figures' orange, and the others step back. */
 .drawing { position: relative; }
 .ruler { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; }
-.ruler span { display: inline-block; white-space: nowrap; }
+.ruler span { display: inline-block; height: var(--ds-picture); white-space: nowrap; }
 .ruler, .doodle { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
 .doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; }
 .doodle .line { fill: none; stroke: var(--ds-text); stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
