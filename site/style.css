@@ -215,7 +215,8 @@ h1 .line { display: block; }
 .how-sure span { border: 1px solid var(--control); border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 36px; overflow: hidden; }
 .how-sure i { padding: 0 13px; white-space: nowrap; }
 .how-sure .on { background: var(--text); color: #fff; }
-.next { padding-right: 8px; color: var(--text-2); font-size: 14px; line-height: 20px; }
+.next { color: var(--text-2); font-size: 14px; line-height: 20px; text-wrap: balance; }
+.foot .next { padding-right: 8px; }
 .next .i { width: 16px; height: 16px; margin-left: 2px; vertical-align: -3px; }
 .l-next { display: none; }
 
@@ -559,8 +560,7 @@ summary::-webkit-details-marker { display: none; }
   .go .i, .foot .next { display: none; }
   .how-sure { position: absolute; inset: auto 0 calc(100% - 4px); grid-area: auto; padding: 12px 12px 0; border-top: 1px solid var(--hair); background: #fff; }
   .how-sure span { line-height: 42px; }
-  .l-next { display: grid; align-items: start; margin: 12px 15px 0; }
-  .l-next p { text-wrap: balance; }
+  .l-next { display: grid; align-items: start; margin: 12px 0 0 15px; }
   .comment { margin-block: 10px; }
 
   .card, .four .card { padding: 20px; }

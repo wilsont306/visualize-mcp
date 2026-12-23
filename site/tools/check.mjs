@@ -307,7 +307,7 @@ for (const width of [360, 390, 768, 1024, 1280, 1440]) {
 // The narrowest phone, the widths on both sides of each change of layout, and some in between.
 check('the demos fit at the widths in between', {}, async (page) => {
   await demosReady(page);
-  for (const width of [320, 335, 345, 359, 375, 430, 520, 640, 641, 670, 720, 900, 1000, 1001, 1050, 1080, 1160]) {
+  for (const width of [320, 335, 359, 375, 430, 640, 641, 670, 740, 741, 900, 1000, 1001, 1050, 1080, 1081, 1160]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForFunction((to) => innerWidth === to, width);
     await drawn(page); // and with it, planned again
