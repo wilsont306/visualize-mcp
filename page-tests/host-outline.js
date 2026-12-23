@@ -220,19 +220,25 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
       assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'the keyboard stays on the button');
       await toggle(frame).click();
       assert.equal((await outline(frame)).mode, 'side');
-      // By keyboard, the first row is next after the button, and its focus ring shows whole inside the list.
+      // By keyboard, the row of the step you are on is next after the button (the rows are one Tab stop: the arrows
+      // move between them), and its focus ring shows whole inside the list; so does the first row's, after Home.
       await toggle(frame).focus();
       await tab.keyboard.press('Tab');
-      const ring = await frame.evaluate(() => {
-        const on = document.activeElement;
-        const list = document.getElementById('step-map').getBoundingClientRect();
-        const r = on.getBoundingClientRect();
-        const s = getComputedStyle(on);
-        const out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
-        return { row: on.matches('#map-list li:first-child .map-row'), visible: on.matches(':focus-visible'), room: Math.min(r.top - list.top, list.bottom - r.bottom, r.left - list.left, list.right - r.right) - out };
-      });
-      assert.ok(ring.row && ring.visible, JSON.stringify(ring));
-      assert.ok(ring.room >= 0, `the ring is not cut off by the list: ${JSON.stringify(ring)}`);
+      const ring = (which) =>
+        frame.evaluate((sel) => {
+          const on = document.activeElement;
+          const list = document.getElementById('step-map').getBoundingClientRect();
+          const r = on.getBoundingClientRect();
+          const s = getComputedStyle(on);
+          const out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+          return { row: on.matches(sel), visible: on.matches(':focus-visible'), room: Math.min(r.top - list.top, list.bottom - r.bottom, r.left - list.left, list.right - r.right) - out };
+        }, which);
+      for (const [which, k] of [['#map-list .map-row[aria-current="step"]', null], ['#map-list li:first-child .map-row', 'Home']]) {
+        if (k) await tab.keyboard.press(k);
+        const on = await ring(which);
+        assert.ok(on.row && on.visible, JSON.stringify(on));
+        assert.ok(on.room >= 0, `the ring is not cut off by the list: ${JSON.stringify(on)}`);
+      }
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -1008,16 +1014,22 @@ test('at 600px and wider full screen and settings sit beside the title, and Alt+
     await frame.locator('#settings-btn').click();
     assert.ok(await frame.locator('#settings').isHidden());
 
-    // No arrows to press: the keyboard goes back and on, from the card and from the outline.
+    // No arrows to press: Alt+← and → go back and on from the card. In the outline the arrows are its own: they move
+    // between the steps, and Enter opens one, while Alt+→ there does nothing.
     assert.equal(await at(frame), 'step-idea');
     await now(frame).locator('h2').focus();
     await tab.keyboard.press('Alt+ArrowRight');
     assert.equal(await at(frame), 'step-run');
-    await frame.locator('.chip').nth(2).focus();
     await tab.keyboard.press('Alt+ArrowRight');
     assert.equal(await at(frame), 'step-check');
     await tab.keyboard.press('Alt+ArrowLeft');
     assert.equal(await at(frame), 'step-run');
+    await frame.locator('.chip').nth(2).focus();
+    await tab.keyboard.press('Alt+ArrowRight');
+    assert.equal(await at(frame), 'step-run', 'Alt+→ in the outline acts there only');
+    await tab.keyboard.press('ArrowDown');
+    await tab.keyboard.press('Enter');
+    assert.equal(await at(frame), 'step-check', 'the outline’s own arrow, then Enter');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

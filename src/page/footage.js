@@ -113,7 +113,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
   // on a phone or tablet Load my clip can film it, since the device offers its camera there; on a computer, the student
   // films on their phone.
   const ELSEWHERE = handheld ? 'Load my clip can film your try: press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
-  const tryNote = el('p', { className: 'small-note try-note', ariaLive: 'polite' });
+  const tryNote = el('p', { className: 'small-note try-note' });
   const film = button('Film my try');
   if (!canFilm()) {
     film.disabled = true;
@@ -165,7 +165,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
   const compare = button('Track and compare');
   const compareWhy = el('span', { className: 'off-why' });
   const progress = el('progress', { max: 1, value: 0, hidden: true });
-  const report = el('div', { className: 'report', ariaLive: 'polite' });
+  const report = el('div', { className: 'report' });
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']].map(([v, t]) => el('option', { value: v, selected: v === '0.5' }, t)));
   const together = button('Play both');
   const playRow = el('div', { className: 'actions', hidden: true }, together, el('label', { className: 'inline' }, 'Speed ', speed));
@@ -175,9 +175,17 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
     playRow.hidden = true;
     report.replaceChildren();
   };
+  // A line in place of the report, said aloud too: what the comparison is at, or why there is none.
+  const inReport = (text, className = '') => {
+    report.replaceChildren(el('p', { className }, text));
+    say(text);
+  };
   const updateCompare = () => {
     const missing = [!ready(you) && 'your clip', !ready(pro) && 'the pro clip'].filter(Boolean);
-    compare.disabled = missing.length > 0 || !progress.hidden;
+    compare.disabled = missing.length > 0;
+    // While it compares it is off, but keeps the keyboard, so that the next key does not act on the card.
+    if (progress.hidden) compare.removeAttribute('aria-disabled');
+    else compare.setAttribute('aria-disabled', 'true');
     compareWhy.textContent = missing.length ? `Load ${missing.join(' and ')} first.` : '';
   };
   updateCompare();
@@ -225,17 +233,18 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
   };
 
   compare.addEventListener('click', async () => {
+    if (!progress.hidden) return; // comparing already
     progress.hidden = false;
     playRow.hidden = true;
     updateCompare();
-    report.replaceChildren(el('p', {}, `Loading the ${b.track === 'hands' ? 'hand' : 'body'} tracker…`));
+    inReport(`Loading the ${b.track === 'hands' ? 'hand' : 'body'} tracker…`);
     try {
       const tracker = await loadTracker(b.track);
       const sides = [pro, you];
       for (let n = 0; n < 2; n++) {
         const s = sides[n];
         const [start, end] = s.range();
-        report.replaceChildren(el('p', {}, `Tracking ${n ? 'your clip' : 'the pro clip'}…`));
+        inReport(`Tracking ${n ? 'your clip' : 'the pro clip'}…`);
         s.frames = await trackVideo(tracker, s.video, { start, end, progress: (k) => (progress.value = (n + k) / 2) });
       }
       tracker.close?.();
@@ -243,7 +252,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
       result = compareAttempts(b.track, toFeatures(pro, false), toFeatures(you, mirror.checked));
       showReport();
     } catch (err) {
-      report.replaceChildren(el('p', { className: 'wrong' }, `Could not track the clips: ${err.message}. The tracker needs the internet the first time.`));
+      inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`, 'wrong');
     } finally {
       progress.hidden = true;
       updateCompare();
@@ -252,11 +261,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
 
   function showReport() {
     playRow.hidden = !result?.ok;
-    if (!result.ok) {
-      report.replaceChildren(el('p', { className: 'wrong' }, result.why));
-      say(result.why);
-      return;
-    }
+    if (!result.ok) return inReport(result.why, 'wrong');
     const send = button('Ask the tutor about this');
     // In the student's words: what the page found, then the question. The figures for each part go to the model's
     // context (tell, below).

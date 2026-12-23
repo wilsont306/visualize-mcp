@@ -516,11 +516,12 @@ test('a tap outside closes the list and does nothing else; so does leaving the s
     await now(frame).locator('.q').click();
     assert.ok(await list(frame).isHidden());
 
-    // Leaving the step by the keyboard (no tap): the list goes with its step, and is closed on coming back.
+    // Leaving the step by the keyboard (no tap), from the card (Alt+arrows act there, not in the list): the list goes
+    // with its step, and is closed on coming back.
     await ask(frame);
-    await frame.locator('body').press('Alt+ArrowRight');
+    await now(frame).locator('h2').press('Alt+ArrowRight');
     assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
-    await frame.locator('body').press('Alt+ArrowLeft');
+    await now(frame).locator('h2').press('Alt+ArrowLeft');
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     assert.ok(await list(frame).isHidden(), 'closed with its step');
     assert.equal(await now(frame).locator('.ask').getAttribute('aria-expanded'), 'false');

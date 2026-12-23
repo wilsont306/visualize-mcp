@@ -19,6 +19,7 @@ import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS
 import { holds } from './holds.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
+import { sameText, readNumber, asTyped } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -180,9 +181,27 @@ export function start({ font }) {
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo once the frame has grown (see inView)
 
+  // Lines as sentences, to say aloud: no two run together.
+  const spoken = (lines) => sentences(...lines.map((line) => (/[.,:;!?…]$/.test(line) ? line : `${line}.`)));
+  // Says words aloud, through #announce: emptied first, so that the same words are read again. What is said in one frame
+  // is said together, the same words once (several code cards can wait on the same Python).
+  const saying = new Set();
   const say = (text) => {
     $('announce').textContent = '';
-    requestAnimationFrame(() => ($('announce').textContent = text));
+    if (!saying.size) {
+      requestAnimationFrame(() => {
+        const all = [...saying];
+        saying.clear();
+        $('announce').textContent = all.length > 1 ? spoken(all) : all[0];
+      });
+    }
+    saying.add(text);
+  };
+  // The words a part of the page shows, to say aloud, without what is folded away. A box's label is left out: it is read
+  // with the box, which takes the keyboard. A drawing has no words of its own.
+  const wordsShown = (node) => {
+    const parts = [...node.children].filter((part) => !part.matches('label'));
+    return spoken(parts.flatMap((part) => (part.innerText ?? '').split('\n')).map((line) => line.trim()).filter(Boolean));
   };
 
   // ---- Theme: the host's, else the system's ----------------------------------------------------------------------
@@ -336,8 +355,11 @@ export function start({ font }) {
     const ask = el('button', { type: 'button', className: 'ask', ariaLabel: ASK, ariaExpanded: 'false' }, icon('ask'), 'Ask');
     const asks = el('div', { className: 'ask-list', id: `${step.id}-asks`, role: 'group', ariaLabel: 'Questions to ask', hidden: true });
     ask.setAttribute('aria-controls', asks.id);
+    asks.setAttribute('aria-describedby', `${asks.id}-note`); // where Claude answers, read with the questions
     const body = el('div', { className: 'body' });
-    const band = el('div', { className: 'band', role: 'status', hidden: true });
+    // What a check says is read out once, through #announce (tell): the band shows with its words, and a live region
+    // that appears with its words is often not read.
+    const band = el('div', { className: 'band', hidden: true });
     const foot = el('div', { className: 'foot' });
     const sec = el('span', { className: 'sec' });
     const why = el('span', { className: 'why-off' });
@@ -375,8 +397,10 @@ export function start({ font }) {
         }
         label.textContent = text;
         onGo = fn;
+        const held = document.activeElement === go;
         acts.classList.toggle('is-next', fn === NEXT);
         c.gate(offText);
+        if (held) c.refocus(); // in the whole lesson a Continue does not show
       },
       // The first check, as Guess / Think so / Sure; fn gets which.
       confident(fn, offText = '') {
@@ -407,20 +431,28 @@ export function start({ font }) {
         }
       },
       // After a check, the button pressed may be gone (How sure, Show answer) or the option picked locked: focus moves
-      // on to the primary, so the keyboard keeps its place. Focus the student put somewhere else stays there.
+      // on to the primary, so the keyboard keeps its place, or to the step's heading where the primary does not show (the
+      // whole lesson has no Continue). Focus the student put somewhere else stays there.
       refocus() {
         const a = document.activeElement;
         const kept = a && a !== document.body && !a.disabled && a.getAttribute('aria-disabled') !== 'true' && a.getClientRects().length > 0;
+        if (kept) return;
         const main = onSure ? sureBtns[1] : go;
-        if (!kept && main.getClientRects().length) main.focus({ preventScroll: true });
+        if (main.getClientRects().length) main.focus({ preventScroll: true });
+        else focusStep(step);
       },
       busy(on) {
         if (on) go.setAttribute('aria-busy', 'true');
         else go.removeAttribute('aria-busy');
       },
       press: () => (onSure ? sureBtns[1] : go).click(),
+      // What stands beside the primary. A button that goes away as it is pressed (a hint opened, Not yet) leaves the
+      // keyboard on the primary; one put back in its row keeps it.
       secondary(...buttons) {
+        const held = sec.contains(document.activeElement) ? document.activeElement : null;
         sec.replaceChildren(...buttons.filter(Boolean));
+        if (held && sec.contains(held)) held.focus({ preventScroll: true });
+        else if (held) c.refocus();
       },
       // The output band: right, notyet, hint or plain; a heading, then at most a few short lines.
       tell(kindOf, head, ...rest) {
@@ -429,7 +461,7 @@ export function start({ font }) {
         const ic = { right: 'yes', wrong: 'no', unsure: 'maybe', notyet: 'notyet', hint: 'hint' }[kindOf];
         band.replaceChildren(el('p', { className: 'band-h' }, ic ? icon(ic) : null, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         chrome.scan(band);
-        say(band.textContent);
+        say(wordsShown(band));
         // It comes into view, with the main button after it where both fit: inline, the chat caps the view.
         inView(() => showPart(band, acts));
       },
@@ -605,11 +637,14 @@ export function start({ font }) {
     const count = el('span', { className: 'count' });
     prev.addEventListener('click', () => {
       show(shown - 1);
-      // show puts Previous back in its row, which loses the keyboard's place: it goes back to Previous, so Enter goes
-      // back again, or on to Next on the first step, where Previous goes. On a phone the page stays where show put it,
-      // with the step's words under the model.
-      if (prev.isConnected) prev.focus({ preventScroll: true });
-      else c.step.cell.querySelector('[data-primary]')?.focus({ preventScroll: stuck() });
+      // The keyboard stays on Previous, so Enter goes back again, or goes on to Next on the first step, where Previous
+      // goes. The step's words and photo may have moved their row. Next comes into view, as the keyboard has just come to
+      // it. Previous comes in with the step's words where both fit, and the words come first where they don't. Where the
+      // model sticks (a phone), the page stays where show put it, with the step's words under the model.
+      const held = prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]');
+      const acts = held.closest('.acts');
+      held.focus({ preventScroll: true });
+      if (!stuck()) inView(() => showPart(held === prev ? items[shown].open : acts, acts));
     });
     function show(i, { quiet = false } = {}) {
       shown = i;
@@ -629,6 +664,7 @@ export function start({ font }) {
       else c.primary('Continue');
       c.setOutcome(...outcome());
       if (!quiet) {
+        showAgain = null; // a scroll still to redo was for the step left
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
         if (stuck()) inView(() => reveal(items[i].open));
@@ -678,7 +714,7 @@ export function start({ font }) {
       let skipped = false;
       c.step.tries = { count: times, target, rounds }; // for the recap and the tutor
       const id = `${b.id}-tries`;
-      const field = el('input', { type: 'text', className: 'answer', id, inputMode: 'numeric', autocomplete: 'off' });
+      const field = asTyped(el('input', { type: 'text', className: 'answer', id, inputMode: 'numeric', autocomplete: 'off' }));
       field.setAttribute('aria-describedby', `${id}-how`);
       const box = el(
         'section',
@@ -1131,10 +1167,11 @@ export function start({ font }) {
     return v;
   }
 
-  const normal = (t) => String(t).toLowerCase().replace(/[\s]+/g, ' ').replace(/^[\s.,;:!?'"]+|[\s.,;:!?'"]+$/g, '');
-  // A practice problem answered by a number or words (a choice uses optionView).
+  // A practice problem answered by a number or words (a choice uses optionView), read as a phone types it (answers.js).
+  // A number box has a keyboard with a minus key, which an iPhone's digits pad lacks: the same one for every number, so
+  // it says nothing of the answer's sign.
   function typedView(q) {
-    const field = el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: q.kind === 'number' ? 'decimal' : 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` });
+    const field = asTyped(el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` }));
     const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
     const v = {
       q: q.q,
@@ -1145,9 +1182,9 @@ export function start({ font }) {
         const typed = field.value.trim();
         let right;
         if (q.kind === 'number') {
-          const x = Number(typed.replace(/,/g, '').match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
+          const x = readNumber(typed);
           right = Number.isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(q.answer));
-        } else right = q.accept.some((a) => normal(a) === normal(typed));
+        } else right = q.accept.some((a) => sameText(typed, a));
         return { right, said: typed, truth: answer, why: '' };
       },
       mark: () => {},
@@ -1381,9 +1418,10 @@ export function start({ font }) {
           progress();
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
-          if (state === 'skipped') return last ? c.next() : show(j + 1);
+          if (state === 'skipped' && !last) return show(j + 1);
           c.secondary(last ? more : null);
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
+          if (state === 'skipped') c.next();
         },
       });
       // Ask is about the question in play and the student's latest answer to it, in their words. The lesson's own
@@ -1673,7 +1711,8 @@ export function start({ font }) {
     const { key, b, q, i, kind, o } = item;
     const round = (cardsMade.get(key) ?? 0) + 1;
     cardsMade.set(key, round);
-    const which = kind === 'quiz' ? `, question ${i + 1}` : kind === 'practice' ? `, problem ${i + 1}` : '';
+    // Named after its step, with its number in brackets: "Sorted input: faster or slower? (question 1)".
+    const which = kind === 'quiz' ? ` (question ${i + 1})` : kind === 'practice' ? ` (problem ${i + 1})` : '';
     const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: `${titleOf(b)}${which}`, verb: 'Review', mark: 'redo', acts: true });
     step.key = key;
     step.of = b; // the block it came from
@@ -1841,11 +1880,11 @@ export function start({ font }) {
         await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
       };
       send.addEventListener('click', sendIt);
-      // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button.
+      // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
       words.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
         e.preventDefault();
-        sendIt();
+        if (!e.repeat) sendIt();
       });
       const ask = lesson.goal
         ? [el('summary', {}, 'Explain it in your own words'), el('label', { className: 'field-label', htmlFor: 'explain-text' }, 'In two or three sentences', el('span', { className: 'sr-only' }, `: ${plain(lesson.goal)}`))]
@@ -2161,8 +2200,8 @@ export function start({ font }) {
     if (!quiet) {
       const r = step.row.getBoundingClientRect();
       if (r.top < 0 || r.top > innerHeight - 120) step.row.scrollIntoView({ block: 'start' });
-      (step.cell.querySelector('h2') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
-      say($('count').textContent + (step.title ? `, ${step.title}` : ''));
+      focusStep(step);
+      sayStep(step, $('count').textContent);
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
       if (testPath) step.c?.onTest?.(); // a check that opens on its question there (a run, on its practice)
     }
@@ -2229,10 +2268,38 @@ export function start({ font }) {
   // at the top has a segment for each step, and opens the same rows in place of the open card. layoutBar draws the
   // numbers, the segments and the rows; layoutOutline picks what shows.
   const CHIP = { intro: 'flag', review: 'redo', recap: 'finish' };
+  // The numbers and the rows are one Tab stop each: the step you are on, or the one the arrows moved to, takes Tab. The
+  // arrows, Home and End move between them, and Enter or Space opens a step. Each knows the step it opens (data-step),
+  // so the keyboard keeps its step when they are drawn again, or when the outline folds or opens. A step's number is
+  // named for the step and how it went, and described by what the step is for, as its row is.
+  const lists = [$('chips'), $('map-list')];
+  const itemsOf = (list) => [...list.querySelectorAll(':scope > li > button')];
+  const stepAt = (b) => (b?.dataset.step === undefined ? -1 : Number(b.dataset.step));
+  // Makes step j's button the list's Tab stop (else the step you are on's, else the first), and gives it back.
+  function rove(list, j = -1) {
+    const items = itemsOf(list);
+    const stop = items.find((b) => j >= 0 && stepAt(b) === j) ?? items.find((b) => b.getAttribute('aria-current') === 'step') ?? items[0];
+    for (const b of items) b.tabIndex = b === stop ? 0 : -1;
+    return stop;
+  }
+  for (const list of lists) {
+    list.addEventListener('keydown', (e) => {
+      const items = itemsOf(list);
+      const k = items.indexOf(e.target);
+      const to = { ArrowDown: k + 1, ArrowRight: k + 1, ArrowUp: k - 1, ArrowLeft: k - 1, Home: 0, End: items.length - 1 }[e.key];
+      if (k < 0 || to === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      const next = items[Math.max(0, Math.min(items.length - 1, to))];
+      for (const b of items) b.tabIndex = b === next ? 0 : -1;
+      next.focus();
+    });
+  }
   function layoutBar() {
     $('bar').hidden = !lesson || (paced && !started);
     layoutOutline();
     if (!lesson) return;
+    const keys = lists.find((list) => list.contains(document.activeElement)); // the keyboard, in the numbers or the rows
+    const held = keys ? stepAt(document.activeElement) : -1;
     // Where Continue goes, for its row to say so: after the review, when one comes first.
     const next = paced ? pathFrom(at)[0] : null;
     const reviewFirst = next?.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
@@ -2246,6 +2313,8 @@ export function start({ font }) {
         const said = { ok: 'done', miss: 'not quite', unsure: 'not sure', todo: s.built ? 'not tried' : 'not started' }[state];
         // The name starts with what the number stands for: a step, the goal, a review or the recap.
         chip.setAttribute('aria-label', `${n ? `Step ${n}: ${s.title}` : s.kind === 'review' ? `Review: ${s.title}` : s.title}${said ? `, ${said}` : ''}`);
+        chip.setAttribute('aria-description', plain(summaryOf(s))); // not the title, which says the name again
+        chip.dataset.step = j;
         if (j === at) chip.setAttribute('aria-current', 'step');
         chip.addEventListener('click', () => jump(j));
         return el('li', {}, chip);
@@ -2255,6 +2324,11 @@ export function start({ font }) {
     $('seg-track').replaceChildren(...marks.map((m, j) => el('i', { className: `seg-step ${m}${steps[j].kind === 'intro' || steps[j].kind === 'recap' ? ' end' : ''}` })));
     const row = (s) => stepRow(s, steps.indexOf(s), marks[steps.indexOf(s)], s === next ? (reviewFirst ? 'next, after the review' : 'next') : '');
     $('map-list').replaceChildren(...steps.map(row));
+    // The keyboard keeps its step in the numbers and rows drawn afresh.
+    for (const list of lists) {
+      const stop = rove(list, held);
+      if (list === keys) stop?.focus({ preventScroll: true });
+    }
     // The opening card's list: what each step is for, and once the lesson has started, how it went.
     $('plan')?.replaceChildren(...blockSteps().map((s) => (started ? row(s) : stepRow(s, steps.indexOf(s), null))));
     $('prev').disabled = at <= 0;
@@ -2271,7 +2345,8 @@ export function start({ font }) {
     // Over the card, the frame grows to show the outline's box as tall as its rows need (CSS: --rows).
     if (outline === 'over') $('outline').style.setProperty('--rows', `${$('ol-box').offsetHeight - $('step-map').clientHeight + $('step-map').scrollHeight}px`);
     for (const box of scrollers) {
-      keepInView(box, box.querySelector('[aria-current="step"]'));
+      const keys = box.contains(document.activeElement) && document.activeElement !== box; // the step the keyboard is on
+      keepInView(box, keys ? document.activeElement : box.querySelector('[aria-current="step"]'));
       fade(box);
     }
   }
@@ -2329,6 +2404,8 @@ export function start({ font }) {
     );
     const state = mark && MARK[mark][1];
     row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
+    row.setAttribute('aria-description', plain(what)); // what it is for: how it went is in its name already
+    row.dataset.step = j;
     if (mark === 'now') row.setAttribute('aria-current', 'step');
     row.addEventListener('click', () => jump(j));
     return el('li', {}, row);
@@ -2391,6 +2468,7 @@ export function start({ font }) {
     return fits;
   }
   function layoutOutline() {
+    const was = outlinePlace();
     const nb = $('nb');
     const on = !$('bar').hidden && ROOMY.matches;
     const open = on && (settings.outline === 'auto' ? WIDE.matches : settings.outline === 'open') && fitsBeside();
@@ -2407,11 +2485,26 @@ export function start({ font }) {
     $('map-btn').replaceChildren(icon(shown ? 'left' : 'list'));
     $('map-btn').title = shown ? 'Fold the steps' : 'Show the steps by name';
     $('cards').inert = mode === 'over'; // the card under an outline that is over it waits
+    keepPlace(was);
     place();
     if (mode === outline) return;
     outline = mode;
     showCurrent(); // the numbers or the rows have just come into sight
     fit(); // the open card is wider or narrower now, so taller or shorter
+  }
+  // Where the keyboard is in the outline: on a number or a row (and the step it opens), or on a button that opens the
+  // steps. Null where it is not in the outline.
+  function outlinePlace() {
+    const a = document.activeElement;
+    return lists.some((list) => list.contains(a)) || toggles.includes(a) ? { a, step: stepAt(a) } : null;
+  }
+  // When the outline changes by itself (the frame got wider or narrower) and hides what had the keyboard, the keyboard
+  // goes on from the same step in what shows now, its number or its row, else from the button that opens the steps.
+  function keepPlace(was) {
+    if (!was || was.a.getClientRects().length) return;
+    const shows = (b) => b?.getClientRects().length > 0;
+    const same = lists.flatMap(itemsOf).find((b) => was.step >= 0 && stepAt(b) === was.step && shows(b));
+    (same ?? toggles.find(shows))?.focus({ preventScroll: true });
   }
   // Where the columns start down the page, for the outline's box to fit in the view under it (CSS: --from). It changes
   // with what is above them: the title as the frame gets narrower, the settings, the line for a step that needs room.
@@ -2478,8 +2571,17 @@ export function start({ font }) {
     at = k;
     steps[k].row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     layoutBar();
-    tell({ type: 'step', step: stepName(), block: steps[k].block?.id ?? null });
+    // The keyboard goes with it, and the step is named, as one opened step by step is.
+    focusStep(steps[k]);
+    const name = stepName();
+    sayStep(steps[k], steps[k].kind === 'block' ? `Step ${name}` : steps[k].kind === 'review' ? name.replace(/^r/, 'R') : steps[k].kind === 'intro' ? 'Goal' : 'Done');
+    tell({ type: 'step', step: name, block: steps[k].block?.id ?? null });
   }
+  // The keyboard on a step: its heading, or the line over it where it has none (the goal, whose card may head its safety
+  // notes).
+  const focusStep = (step) => (step.cell.querySelector('h2[tabindex]') ?? $(`${step.id}-kind`))?.focus({ preventScroll: true });
+  // A step is named aloud as it opens: where it is, then its title, unless they are the same word (the goal).
+  const sayStep = (step, where) => say(where === step.title ? where : `${where}, ${plain(step.title)}`);
   $('prev').append(icon('left'));
   $('onward').append(icon('onward'));
   $('settings-btn').append(icon('sliders'));
@@ -2496,7 +2598,19 @@ export function start({ font }) {
     $('settings').hidden = !open;
     $('settings-btn').setAttribute('aria-expanded', String(open));
   });
-  for (const r of document.querySelectorAll('input[name="view"]')) {
+  // The arrows move through the Show choices, and where the whole lesson would take the lesson out of the chat (it shows
+  // in full screen), they only move the keyboard to it: Space, Enter or a click picks it.
+  const views = [...document.querySelectorAll('input[name="view"]')];
+  for (const r of views) {
+    r.addEventListener('keydown', (e) => {
+      if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const to = views[(views.indexOf(r) + (/Up|Left/.test(e.key) ? views.length - 1 : 1)) % views.length];
+      if (to.value !== 'whole' || to.checked || wholeFits()) return;
+      e.preventDefault();
+      to.focus();
+    });
+  }
+  for (const r of views) {
     r.addEventListener('change', async () => {
       const was = settings.view;
       settings.view = r.value;
@@ -2594,13 +2708,20 @@ export function start({ font }) {
     box.scrollTop = 0; // selecting scrolls to the end: back to its first lines
   });
 
-  // One step at a time, or every card open at once (nothing to press to move on, nothing folded).
+  // One step at a time, or every card open at once (nothing to press to move on, nothing folded). Back to one step at a
+  // time (Esc in the whole lesson goes back to the chat), the card the keyboard is on is the one that opens, else the
+  // step last gone to.
   function setView(stepByStep) {
     paced = stepByStep;
     $('nb').classList.toggle('whole', !paced);
     for (const r of document.querySelectorAll('input[name="view"]')) r.checked = r.value === (paced ? 'steps' : 'whole');
     if (!lesson) return;
-    if (paced) return go(Math.max(0, at), { quiet: true });
+    if (paced) {
+      const on = steps.findIndex((s) => s.row.contains(document.activeElement));
+      go(on >= 0 ? on : Math.max(0, at), { quiet: true });
+      if (on >= 0) steps[at].c.refocus(); // the recap draws its rows again as it opens
+      return;
+    }
     for (const s of steps) {
       build(s);
       s.refresh?.();
@@ -2649,8 +2770,10 @@ export function start({ font }) {
       // is reading: the page scrolls by as much as the line moved the step.
       const kept = step && step === roomFor ? step.row : null;
       const top = kept?.getBoundingClientRect().top;
+      const had = room.contains(document.activeElement); // the keyboard was on Open full screen
       room.hidden = !tooTall;
       if (kept) scrollBy(0, kept.getBoundingClientRect().top - top);
+      if (had && step) focusStep(step);
     }
     roomFor = step ?? null;
   }
@@ -2708,40 +2831,61 @@ export function start({ font }) {
     $('fold-line').setAttribute('aria-expanded', String(open));
   });
 
-  // Enter presses the open cell's primary (Ctrl or Cmd+Enter in a text box); A to H pick an option.
+  // ---- Keys --------------------------------------------------------------------------------------------------------
+  // The page's own keys work from the open card or from the page itself: Enter presses the card's main button (Ctrl or
+  // Cmd+Enter in a text box of lines), A to H pick an option, and Alt+← → go to the step before or after. A key pressed
+  // in a control acts on that control only: a choice in the settings, a box, a clip, the 3D model, a button other than
+  // the main one, the outline, Ask's list. Esc closes what is open, the innermost first. A key held down acts once.
+  //
+  // What a key pressed on t is pressed on, for the page's keys: the open card, and t's part in it: 'option', 'main' for
+  // its main button, 'box' for a one-line answer, which the main button checks, 'lines' for a text box of lines, 'page'
+  // for the page itself or the card's own words, which only the page gives the keyboard to (tabindex -1: a heading).
+  // Null outside the open card, and at any other Tab stop: it has keys of its own, if only the arrows to scroll by (a
+  // table wider than the card, code in another language).
+  const PARTS = { option: '.opt input', main: '[data-primary]', box: 'input.answer', lines: 'textarea', page: '[tabindex="-1"]' };
+  function keyPlace(t) {
+    if (t === document.body || t === document.documentElement) return steps[at] ? { cell: steps[at].cell, is: 'page' } : null;
+    const cell = t.closest?.('.step .cell');
+    if (!cell || cell.closest('.step').dataset.state === 'done' || t.closest('.ask-list, .tutor')) return null;
+    const is = Object.keys(PARTS).find((part) => t.matches(PARTS[part]));
+    return is ? { cell, is } : null;
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || !lesson) return;
-    // The rows are in place of the card or over it: Esc closes them, and the card's keys wait until then.
-    if (listing) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        showList(false, { refocus: true });
-      }
+    // A key that ends a composition (an IME, some phone keyboards) only ends it.
+    if (e.defaultPrevented || e.isComposing || !lesson) return;
+    if (e.key === 'Escape') {
+      if (!e.repeat) escape(e);
       return;
     }
+    // The rows are in place of the card or over it: the card's keys wait until they close.
+    if (listing) return;
     const t = e.target;
-    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+    // A choice in the settings: Enter picks it, as Space does, and does nothing else.
+    if (e.key === 'Enter' && t.matches?.('#settings input[type="radio"]')) {
       e.preventDefault();
-      jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
+      if (!t.checked && !e.altKey && !e.ctrlKey && !e.metaKey) t.click();
       return;
     }
-    const cell = t.closest?.('.step .cell') ?? steps[at]?.cell;
-    if (!cell || cell.closest('.step')?.dataset.state === 'done') return;
+    const place = keyPlace(t);
+    if (!place) return;
+    const { cell, is } = place;
+    const bare = !e.altKey && !e.ctrlKey && !e.metaKey;
+    const onCard = is === 'page' || is === 'option' || is === 'main';
+    if (onCard && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      if (!e.repeat) jump(at + (e.key === 'ArrowLeft' ? -1 : 1));
+      return;
+    }
     if (e.key === 'Enter') {
-      if (e.altKey || e.shiftKey) return;
-      if (t.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return;
-      if (/^(BUTTON|A|SUMMARY|SELECT)$/.test(t.tagName)) return;
-      if (t.closest?.('.tutor')) return;
+      // The main button presses itself; in a text box of lines, Enter is a new line.
+      if (e.altKey || e.shiftKey || is === 'main' || (is === 'lines' && !(e.ctrlKey || e.metaKey))) return;
       const go = cell.querySelector('[data-primary]');
       if (!go || go.offsetParent === null) return;
       e.preventDefault();
       go.click();
       return;
     }
-    // Letters only from inside a step's card or from the page itself, never from the outline, the bar or the settings,
-    // so a key pressed there can't change an answer. (The outline's box is a .cell too, for its look.)
-    if (!t.closest?.('.step .cell') && t !== document.body) return;
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.type === 'radio' && e.key.length === 1)) {
+    if (onCard && bare && e.key.length === 1) {
       const k = LETTERS.indexOf(e.key.toUpperCase());
       if (k < 0) return;
       const radios = [...cell.querySelectorAll('.opt input[type="radio"]:not(:disabled)')];
@@ -2752,6 +2896,47 @@ export function start({ font }) {
       radios[k].dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
+  // A key held down acts once: a repeated Enter presses nothing more, by the page's rule or on a button (the keyboard
+  // moves to what a press brings, such as Continue after a check, and the next repeat would press that). In a text box
+  // of lines it goes on making new lines.
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Enter' && e.repeat && !(e.target.matches?.('textarea:not([readonly])') && !e.ctrlKey && !e.metaKey)) e.preventDefault();
+    },
+    true,
+  );
+  // Esc closes what is open, the innermost first: Ask's list (its own listener, by openAsk), then the outline over the
+  // card or in its place, then the settings. The keyboard goes back to what opened it if it was in what closed, or on
+  // nothing. With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the card, Esc is
+  // its own (in the code, it lets Tab leave).
+  function escape(e) {
+    if (asking) return;
+    const t = e.target;
+    const lost = t === document.body || t === document.documentElement;
+    const inside = (layer, ...openers) => lost || layer.contains(t) || openers.includes(t);
+    if (listing) {
+      e.preventDefault();
+      showList(false, { refocus: inside($('outline'), ...toggles) });
+      return;
+    }
+    const typing = t.matches?.('textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])');
+    if (!$('settings').hidden) {
+      if (typing && !$('settings').contains(t)) return;
+      e.preventDefault();
+      closeSettings({ refocus: inside($('settings'), $('settings-btn')) });
+      return;
+    }
+    if (display === 'fullscreen' && MODES.includes('inline') && !typing) {
+      e.preventDefault();
+      askMode('inline');
+    }
+  }
+  const closeSettings = ({ refocus = false } = {}) => {
+    $('settings').hidden = true;
+    $('settings-btn').setAttribute('aria-expanded', 'false');
+    if (refocus) $('settings-btn').focus();
+  };
 
   // ---- Showing a lesson --------------------------------------------------------------------------------------------
 
@@ -2917,7 +3102,7 @@ export function start({ font }) {
         });
         return q;
       }),
-      el('p', { className: 'small-note' }, 'The answer comes in the chat. Ask anything else in the chat’s message box.'),
+      el('p', { className: 'small-note', id: `${list.id}-note` }, 'The answer comes in the chat. Ask anything else in the chat’s message box.'),
     );
     list.hidden = false;
     button.setAttribute('aria-expanded', 'true');
@@ -3034,9 +3219,12 @@ export function start({ font }) {
     tellHost();
   }
 
+  // A note, and the same words aloud, once: a note that is a live region of its own says them itself. Words it already
+  // shows stay as they are, and are said here.
   const noteOn = (node, text) => {
-    node.textContent = text;
-    say(text);
+    const again = node.textContent === text;
+    if (!again) node.textContent = text;
+    if (again || !node.closest('[role="status"], [aria-live]:not([aria-live="off"])')) say(text);
   };
   // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
   // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a

@@ -7,9 +7,9 @@
 // Attempts are marked against real output: a prediction against what the code prints, an attempt against what the
 // block's solution prints, so nothing here trusts an expected output someone wrote. A guess comes before Run, and
 // help fades in as it is needed: a hint, then the worked solution after the hint or two misses.
-import { sameOutput, samePrediction } from './python.js';
 import { CODE_ASKS, HOLDS, changedAsks, clip, quoted, coded, fenced, sentences } from './asks.js';
 import { holds } from './holds.js';
+import { asTyped, sameOutput, samePrediction } from './answers.js';
 import { LIMITS } from '../lesson/check.js';
 
 function el(tag, props = {}, ...children) {
@@ -20,12 +20,11 @@ function el(tag, props = {}, ...children) {
 const btn = (text, cls = 'outline') => el('button', { type: 'button', className: `btn ${cls}` }, text);
 
 // An editor: a textarea that keeps indentation (Tab indents, Shift+Tab outdents, Enter keeps the line's indent) and
-// runs on Ctrl+Enter or Cmd+Enter. Esc, then Tab or Shift+Tab, moves focus on as usual, so the keyboard can always
-// leave it; keys names a note that says so.
+// runs on Ctrl+Enter or Cmd+Enter, once however long it is held. Esc, then Tab or Shift+Tab, moves focus on as usual,
+// so the keyboard can always leave it; keys names a note that says so. A phone types into it as it is (asTyped).
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 function editor(code, { readOnly = false, onRun, label, keys }) {
-  const ta = el('textarea', { className: 'code-edit', value: code, readOnly, spellcheck: false, autocomplete: 'off', ariaLabel: label });
-  ta.setAttribute('autocapitalize', 'off');
+  const ta = asTyped(el('textarea', { className: 'code-edit', value: code, readOnly, autocomplete: 'off', ariaLabel: label }));
   ta.setAttribute('wrap', 'off');
   if (keys) ta.setAttribute('aria-describedby', keys);
   const fit = () => (ta.rows = Math.min(24, Math.max(2, ta.value.split('\n').length)));
@@ -34,9 +33,10 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
   let leaving = false; // Esc was pressed: the next Tab moves focus instead of indenting
   ta.addEventListener('blur', () => (leaving = false));
   ta.addEventListener('keydown', (e) => {
+    if (e.isComposing) return; // a key that ends a composition (an IME, some phone keyboards) only ends it
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
-      onRun?.();
+      if (!e.repeat) onRun?.();
       return;
     }
     if (e.key === 'Escape') {
@@ -103,6 +103,9 @@ const PLAIN = [
   [/^IndentationError: expected an indented block/, () => 'A line ending in : needs the lines under it indented, usually by 4 spaces.'],
   [/^IndentationError: unexpected indent/, () => "This line is indented, but nothing above it opens a block. Move it back to line up with the line above."],
   [/^IndentationError: unindent does not match/, () => "This line's indent doesn't line up with any line above it."],
+  [/^SyntaxError: invalid character '([‘’‚‛“”„‟])'/, (m) => `This line has a curly quote, \`${m[1]}\`, as phones and word processors type it. Python needs a straight one: \`'\` or \`"\`.`],
+  [/^SyntaxError: invalid character '(.+)' \(U\+/, (m) => `Python can't read \`${m[1]}\` on this line. Phones and pasted text bring in characters like it: type it again from the keyboard.`],
+  [/^SyntaxError: invalid non-printable character/, () => "This line has a hidden character Python can't read, often from pasted text. Delete the spaces round it and type them again."],
   [/^SyntaxError: expected ':'/, () => 'A line starting with if, for, while, def or else needs a : at the end.'],
   [/^SyntaxError: '(.)' was never closed/, (m) => `A bracket ${m[1]} was opened and never closed.`],
   [/^SyntaxError: unterminated string literal/, () => 'A quote was opened and never closed on this line.'],
@@ -142,6 +145,8 @@ function gutter(onPick) {
     on(k) {
       for (const b of node.children) b.classList.toggle('on', b.textContent === String(k));
     },
+    // The keyboard on line k's number, or on the last line's if the code no longer has line k.
+    focus: (k) => node.children[Math.min(k, node.children.length) - 1].focus(),
   };
 }
 
@@ -247,7 +252,10 @@ export function codeBlock(b, ctx) {
     const unguessed = guessing() ? ' I haven’t made my guess yet, so please don’t tell me what it prints. A hint first, please.' : '';
     ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, ${coded(clip(code, 200))}` : ''}?${unguessed}`, ask));
     const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
-    close.addEventListener('click', closeCard);
+    close.addEventListener('click', () => {
+      closeCard();
+      g.focus(k); // back to the line's number, which opened the card
+    });
     const said = note ? el('p', {}, rich(note)) : null;
     lineCard.replaceChildren(
       ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask)].filter(Boolean),
@@ -336,12 +344,20 @@ export function codeBlock(b, ctx) {
   c.body.append(...panels, lineCard);
   const errCard = el('div', { className: 'err-card', hidden: true });
   let lastPlain = null;
-  const out = el('pre', { className: 'code-out', ariaLive: 'polite', hidden: true });
+  const out = el('pre', { className: 'code-out', hidden: true });
   const status = el('p', { className: 'status', role: 'status' });
   const guessId = `guess-${b.id}`;
-  const guess = predicting ? el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it' }) : null;
-  if (predicting) c.body.append(el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?'), guess);
-  if (predicting) guess.after(holds(guess, HOLDS.guess));
+  const guess = predicting ? asTyped(el('textarea', { className: 'code-guess', id: guessId, rows: 1, placeholder: 'As Python prints it', autocomplete: 'off' })) : null;
+  const guessLabel = predicting ? el('label', { className: 'field-label', htmlFor: guessId }, 'Your prediction: what will it print?') : null;
+  if (predicting) c.body.append(guessLabel, guess, holds(guess, HOLDS.guess));
+  // The guess box is as tall as what is typed in it, or as its hint while it is empty (a narrow panel at a larger text
+  // size wraps the hint), up to 8 lines. Its label takes the box's width and the text size, but not its height: when the
+  // label changes size, the box is fitted again.
+  const growGuess = () => {
+    guess.rows = 1;
+    while (guess.rows < 8 && guess.scrollHeight > guess.clientHeight) guess.rows += 1;
+  };
+  if (predicting && typeof ResizeObserver === 'function') new ResizeObserver(growGuess).observe(guessLabel);
   // When Python doesn't load (a blocked CDN, a network blip): one plain line, a way to try again, and meanwhile Claude
   // can check the guess or the code. What the browser said is folded away.
   const tryAgain = btn('Try again', 'quiet');
@@ -356,7 +372,9 @@ export function codeBlock(b, ctx) {
     sent,
     el('details', {}, el('summary', {}, 'Details'), why),
   );
-  c.body.append(status, down, out, errCard);
+  // The output is read aloud as it comes: from a box that is there before it, since one that comes with its words is
+  // often not read.
+  c.body.append(status, down, el('div', { ariaLive: 'polite' }, out), errCard);
   let ran = null; // the code the output box shows the run of, and what it shows: { code, text }
   const runBtn = btn(predicting ? 'Edit and run' : 'Run');
   const reset = btn('Reset code', 'quiet');
@@ -410,8 +428,9 @@ export function codeBlock(b, ctx) {
     if (askClaude) askClaude.hidden = predicting && revealed; // once the guess is in, there is nothing to check
     down.hidden = false;
     gate();
-    ctx.say(down.firstChild.textContent);
-    if (retried) tryAgain.focus();
+    if (down.getClientRects().length) ctx.say(down.firstChild.textContent); // said where it shows, not on another card
+    // After Try again, the keyboard comes back to it, unless the student is typing meanwhile.
+    if (retried && ![guess, ed].includes(document.activeElement)) tryAgain.focus();
   }
   if (ctx.ready) watch(ctx.ready);
 
@@ -432,6 +451,8 @@ export function codeBlock(b, ctx) {
       errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
+  // Runs code. keep: a run of the page's own (the lesson's solution, to compare with), after the student's: what theirs
+  // printed stays, and nothing says it runs.
   async function exec(code, { keep = false } = {}) {
     if (busy) return null;
     if (failed) {
@@ -441,8 +462,10 @@ export function codeBlock(b, ctx) {
     }
     busy = true;
     c.busy(true);
-    if (!keep) out.hidden = true;
-    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Loading Python, then running…' : 'Running…');
+    if (!keep) {
+      out.hidden = true;
+      status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Loading Python, then running…' : 'Running…');
+    }
     try {
       const res = await ctx.run(code);
       status.replaceChildren();
@@ -583,6 +606,7 @@ export function codeBlock(b, ctx) {
     down.hidden = true;
     watch(ctx.reload(ready));
     gate();
+    c.refocus(); // Try again goes with its message: the keyboard goes on to the main button
   });
   askClaude?.addEventListener('click', () => {
     if (predicting && !guess.value.trim()) {
@@ -628,13 +652,13 @@ export function codeBlock(b, ctx) {
   ed.addEventListener('input', () => (reset.hidden = ed.readOnly || ed.value === b.code));
   guess?.addEventListener('input', gate);
   guess?.addEventListener('keydown', (e) => {
-    // Enter checks a one-line guess; Shift+Enter adds a line for output over several lines.
-    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    // Enter checks a one-line guess, once however long it is held; Shift+Enter adds a line for output over several lines.
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
       e.preventDefault();
-      c.press();
+      if (!e.repeat) c.press();
     }
   });
-  guess?.addEventListener('input', () => (guess.rows = Math.min(8, Math.max(1, guess.value.split('\n').length))));
+  guess?.addEventListener('input', growGuess);
   // What Ask offers: about the exercise and the student's prediction or code, by how far they are with it. While an
   // answer is still to give (the prediction not run; the attempt not matched, nor the solution shown), a hint comes
   // first and the lesson's own questions wait. The code goes as it is on screen, with what it printed when it was last

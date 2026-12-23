@@ -8,6 +8,7 @@ import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, 
 import { rng } from './sketch/random.js';
 import { MOVE_ASKS, HOLDS, checkAsks } from './asks.js';
 import { holds } from './holds.js';
+import { asTyped } from './answers.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -68,7 +69,8 @@ function nudge(problem, typed) {
 export function practiceView(problem) {
   const id = `algo-answer-${Math.random().toString(36).slice(2, 8)}`;
   const list = Array.isArray(problem.answer);
-  const field = el('input', { type: 'text', className: 'answer', id, autocomplete: 'off', spellcheck: false, inputMode: list ? 'text' : 'numeric' });
+  // A position or a count is never negative: the digits keyboard has all it needs.
+  const field = asTyped(el('input', { type: 'text', className: 'answer', id, autocomplete: 'off', inputMode: list ? 'text' : 'numeric' }));
   const truth = list ? problem.answer.join(', ') : String(problem.answer);
   const v = {
     q: problem.q,
@@ -150,11 +152,12 @@ export function algorithmBlock(b, ctx) {
   sameNumbers.setAttribute('aria-labelledby', sameId);
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['700', 'Slow'], ['300', 'Normal'], ['90', 'Fast']].map(([v, t]) => el('option', { value: v, selected: v === '300' }, t)));
   const predictBox = el('input', { type: 'checkbox' });
-  // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step.
+  // Enter switches Predict, as Space does, rather than pressing the cell's main button and leaving the step; once,
+  // however long it is held.
   predictBox.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    predictBox.click();
+    if (!e.repeat) predictBox.click();
   });
   const practice = el('section', { className: 'algo-practice', hidden: true, ariaLabel: 'Try one yourself' });
 
@@ -287,6 +290,7 @@ export function algorithmBlock(b, ctx) {
     ask.hidden = true;
     k = Math.max(-1, k - 1);
     draw();
+    if (back.disabled) nextBtn.focus(); // at the start Back switches off: the keyboard goes on to Next move
     say(note.textContent);
   });
   nextBtn.addEventListener('click', () => {
