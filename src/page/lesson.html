@@ -51,6 +51,7 @@
   --ds-text: var(--color-text-primary, #141413);
   --ds-text-2: var(--color-text-secondary, #3D3D3A);
   --ds-control: var(--color-text-tertiary, #73726C);
+  --ds-off: var(--color-text-disabled, rgb(20 20 19 / 50%));
   --ds-edge: var(--color-border-secondary, rgb(31 30 29 / 30%));
   --ds-hair: var(--color-border-tertiary, rgb(31 30 29 / 15%));
   --ds-fill: var(--color-background-secondary, #F5F4ED);
@@ -81,6 +82,7 @@
   --ds-text: var(--color-text-primary, #FAF9F5);
   --ds-text-2: var(--color-text-secondary, #C2C0B6);
   --ds-control: var(--color-text-tertiary, #9C9A92);
+  --ds-off: var(--color-text-disabled, rgb(250 249 245 / 50%));
   --ds-edge: var(--color-border-secondary, rgb(222 220 209 / 30%));
   --ds-hair: var(--color-border-tertiary, rgb(222 220 209 / 15%));
   --ds-fill: var(--color-background-secondary, #262624);
@@ -190,7 +192,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
  * icon alone (named, with a tooltip), .btn-row a line of a list, reaching into the card's margins; .seg is a choice.
  * Each is one class, and the states come over them all, so a rule for a part, of two classes, wins over both.
  * A label wraps where one line of it does not fit the card (a narrow panel, larger text), so a button stays inside. */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-width: var(--ds-tap); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
   border: var(--ds-line) solid var(--ds-control); font: var(--ds-strong) var(--ds-body) var(--font-ui); color: var(--ds-text); text-align: center; }
 .compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
@@ -207,7 +209,9 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 }
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
-button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; color: var(--ds-text-2); cursor: default; }
+/* One that is off stands back from those that work: a fainter label or icon, and a hairline for its edge. The main one
+ * keeps its shape, in grey. */
+button:is(:disabled, [aria-disabled="true"]) { border-color: var(--ds-hair); background-color: transparent; color: var(--ds-off); cursor: default; }
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
 /* ↵, on the button that Enter presses: a touch screen has no such key, and a button that is off or busy waits. */
 .kbd { display: inline-flex; }
@@ -221,7 +225,7 @@ button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; co
  * program, a word each, on to a second row: a word stays whole. */
 .seg-group { display: inline-grid; grid-auto-flow: column; max-width: 100%; padding: var(--ds-line) 0 0 var(--ds-line); }
 .seg-group[role="tablist"] { display: inline-flex; flex-wrap: wrap; }
-.seg { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--ds-tap); margin: calc(-1 * var(--ds-line)) 0 0 calc(-1 * var(--ds-line)); padding: var(--ds-s1) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: 0;
+.seg { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: var(--ds-tap); min-height: var(--ds-tap); margin: calc(-1 * var(--ds-line)) 0 0 calc(-1 * var(--ds-line)); padding: var(--ds-s1) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: 0;
   font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); text-align: center; cursor: pointer; }
 .seg:first-child { border-start-start-radius: var(--ds-r-md); border-end-start-radius: var(--ds-r-md); }
 .seg:last-child { border-start-end-radius: var(--ds-r-md); border-end-end-radius: var(--ds-r-md); }
@@ -235,7 +239,7 @@ button:is(:disabled, [aria-disabled="true"]) { background-color: transparent; co
 input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="file"])), select, textarea { min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-md);
   background: none; color: var(--ds-text); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
 textarea { display: block; width: 100%; resize: vertical; }
-select { max-width: 100%; }
+select { max-width: 100%; opacity: 1; } /* the browser would fade one that is locked */
 option { background: var(--ds-surface); }
 ::placeholder { color: var(--ds-text-2); opacity: 1; }
 .field-label { display: block; margin: var(--ds-s4) 0 var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -590,7 +594,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * reached the chat. It closes with the line or error card it is under. */
 .tutor { margin-block: var(--ds-s3); }
 .tutor:last-child { margin-bottom: 0; }
-.tutor-note { margin-top: var(--ds-s2); }
+.tutor-note, .inline-acts + .small-note:not(:empty) { margin-top: var(--ds-s2); }
 .tutor > .tutor-note { margin: 0; }
 .tutor-note:empty, .tutor-back:has(> [hidden]) { display: none; }
 /* After a question sent from full screen on a phone, the way back to the chat, where Claude answers (lesson.js). */
@@ -810,7 +814,8 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 :is(.bars .bar, .algo-key .sw).move { background: color-mix(in oklch, var(--force) 50%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).pivot { background: color-mix(in oklch, var(--potential) 45%, var(--ds-surface)); }
 :is(.bars .bar, .algo-key .sw).done { background: color-mix(in oklch, var(--velocity) 45%, var(--ds-surface)); }
-:is(.bars .bar, .algo-key .sw).out { opacity: 0.35; }
+:is(.bars .bar, .algo-key .sw).out { background: none; border-color: var(--ds-edge); }
+.bars .bar.out .v { color: var(--ds-text-2); }
 .algo-key, .rig-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-s4); }
 .algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
 .algo.has-ptr .algo-key { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row) + var(--ds-s2)); }
@@ -866,15 +871,17 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 /* What to look for and the pro moments, then your try; the pro clip and the comparison folded under them. A player
  * shows only once its clip is there. */
 .refs, .checkpoints, .moments { display: grid; gap: var(--ds-s1); }
-.clip-slot:empty, .try-note:empty, .off-why:empty { display: none; }
+.clip-slot:empty, .moments:empty, .try-note:empty, .off-why:empty { display: none; }
 .clip { margin-top: var(--ds-s3); max-width: var(--ds-measure); }
+.clip > * + * { margin-top: var(--ds-s2); }
+.clip > .inline { display: block; }
 .clip figcaption { font-weight: var(--ds-strong); }
 .clip-stage { position: relative; background: var(--clip); aspect-ratio: 4 / 3; border-radius: var(--ds-r-md); overflow: hidden; }
 .clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); margin-top: var(--ds-s2); }
+.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
 .secs { width: 88px; }
-.report { margin-top: var(--ds-s3); }
+.report, .report > * + * { margin-top: var(--ds-s3); }
 .similarity { font: var(--ds-strong) var(--ds-head) var(--font-ui); }
 progress { width: 100%; margin-top: var(--ds-s2); }
 
@@ -935,10 +942,17 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .nb:not(.whole) .step[data-state="now"] .cell { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes turn { to { transform: rotate(360deg); } }
-/* Where the reader's own colours take a part's fill away, what the fill said is said with theirs. */
+/* Where the reader's own colours (a Windows contrast theme) take a part's fill away, what the fill said is said with
+ * theirs: the main button and what is chosen in their highlight, a button that is off in their grey. Theirs show a clear
+ * edge too, so a row that is not the one in play has its rule in the colour of the ground. A drawing keeps its own
+ * colours, on the ground they are made for. */
 @media (forced-colors: active) {
-  .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"], .ln.on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .doodle, .ptr::before, .seg-step { forced-color-adjust: none; }
+  .btn-go { border: var(--ds-line) solid Highlight; }
+  .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
+  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"], .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
+  :is(.map-row, .step-list .btn-row):not([aria-current="step"]), .pseudo li:not(.on) { border-left-color: Canvas; }
+  .doodle, .seg-track { forced-color-adjust: none; background: var(--ds-surface); }
+  .ptr::before { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
 }
 }

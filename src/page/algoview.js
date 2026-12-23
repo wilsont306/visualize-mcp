@@ -170,7 +170,7 @@ export function algorithmBlock(b, ctx) {
         const tagged = s?.tag?.at === i;
         const moving = s && ((s.op === 'swap' && (i === s.i || i === s.j)) || (s.op === 'write' && i === s.i));
         const role = moving ? 'move' : s?.op === 'compare' && (i === s.i || i === s.j) && !tagged ? 'compare' : tagged || (s?.op === 'pivot' && i === s.i) ? 'pivot' : '';
-        const out = range && !end && (i < range.i || i > range.j);
+        const out = range && !end && !done.has(i) && (i < range.i || i > range.j);
         const bar = el('div', { className: ['bar', role, done.has(i) && 'done', out && 'out'].filter(Boolean).join(' ') }, el('span', { className: 'v' }, String(v)), tagged ? el('span', { className: 'tag' }, s.tag.text) : null);
         bar.style.height = `${12 + (88 * v) / max}%`;
         const here = Object.entries(s?.ptr ?? {}).filter(([, at]) => at === i);
