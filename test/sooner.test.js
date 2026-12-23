@@ -235,3 +235,56 @@ test('save_research states every length and count it checks, and checks what it 
   assert.equal(over.refused, true);
   for (const re of [/^- summary: must be at most 500 characters, not 501$/m, /^- facts: must have 3 to 40 entries, not 41$/m, /^- misconceptions: must have 1 to 15 entries, not 0$/m]) assert.match(over.text, re);
 });
+
+// ---- What save_research says of what it saved ---------------------------------------------------------------------
+
+// The example's research as a rope skill: no video, and what goes wrong with a bowline.
+const ROPE = {
+  ...without(BALI.research, 'references'),
+  topic: 'How to tie a bowline',
+  misconceptions: [
+    { text: 'It does not matter which way\n  the first small loop is twisted.', sources: [1] },
+    { text: 'Once it is tied it stays tied. In fact it can work loose when it hangs slack, when the pull on it changes from one side to the other, or when the rope is stiff, wet or slippery, so look at it again.', sources: [2, 3] },
+    { text: 'If it looks like a bowline, it is one.', sources: [2] },
+  ],
+  prerequisites: ['A piece of rope about a metre long', 'An overhand knot'],
+};
+
+test('the reply to save_research names each saved mistake on a line of its own, to be dealt with once', async () => {
+  const { text } = await call('save_research', ROPE);
+  const lines = text.split('\n');
+  const from = lines.findIndex((l) => /Deal with each of these mistakes once/.test(l));
+  assert.match(lines[from], /in a wrong option, a step's mistake line or a note/);
+  const named = lines.slice(from + 1, from + 4);
+  assert.equal(named[0], '- It does not matter which way the first small loop is twisted.');
+  assert.match(named[1], /^- Once it is tied it stays tied\. In fact it can work loose .*[a-z]…$/, 'a long one is cut at a word');
+  assert.ok(named[1].length > 120 && named[1].length <= 162, `${named[1].length} characters`);
+  assert.equal(named[2], '- If it looks like a bowline, it is one.');
+  assert.doesNotMatch(lines[from + 4] ?? '', /^- /);
+});
+
+test('the reply says what to say first, and that the safety lines are on the first card already', async () => {
+  const { text } = await call('save_research', ROPE);
+  assert.match(text, /in the first block.*: A piece of rope about a metre long; An overhand knot$/m);
+  assert.match(text, /safety lines show on the first card as written, so the lesson need not close by repeating them/);
+  assert.doesNotMatch(text, /a note on safety/);
+  // Research with neither says nothing of them.
+  const plain = await call('save_research', without(QUICK.research, 'prerequisites', 'safety'));
+  assert.equal(plain.refused, false, plain.text);
+  assert.doesNotMatch(plain.text, /first block|first card/);
+  const none = await call('save_research', { ...QUICK.research, prerequisites: [], safety: [] });
+  assert.equal(none.refused, false, none.text);
+  assert.doesNotMatch(none.text, /first block|first card/);
+});
+
+test('for a skill the reply puts steps with tries first, a rig only for stiff parts, and footage only with a video to compare', async () => {
+  const { text } = await call('save_research', ROPE);
+  const suggested = text.split('\n').filter((l) => l.startsWith('- '));
+  assert.match(suggested[0], /^- steps\b.*\btries\b/);
+  assert.doesNotMatch(suggested[0], /rig/);
+  assert.match(text, /^- a rig .*only for stiff parts that turn or slide \(a balisong, gears, a lock\), not for rope, cloth, dough, paper or a whole body/m);
+  assert.doesNotMatch(text, /footage/i, 'no video in the research, so nothing to compare with');
+  const filmed = await call('save_research', BALI.research);
+  assert.match(filmed.text, /^- footage, when the student wants to film themselves/m);
+  assert.doesNotMatch((await call('save_research', QUICK.research)).text, /\brig\b|footage|tries/, 'an algorithm has other suggestions');
+});

@@ -21,6 +21,11 @@ import { COMMONS, findPhotos } from './media/commons.js';
 
 const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// A text cut at a word to about max characters.
+const cut = (text, max) => {
+  const chars = [...text];
+  return chars.length > max ? `${chars.slice(0, max).join('').replace(/\s+\S*$/, '')}…` : text;
+};
 
 // Web crypto, so the same code runs in Node and in a Cloudflare Worker.
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -132,15 +137,26 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     } catch (err) {
       return failure(`Could not save the research: ${err.message}`);
     }
+    const { misconceptions, prerequisites = [], safety = [] } = cleanBrief(brief); // each text on one line
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${brief.sources.length} sources, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
       ...{
-        skill: ['- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment, and tries: the student does the whole move a number of times and counts how many worked, against the goal\'s target', '- a diagram of the parts and grip', '- footage: the student films their attempt and compares it with the pro references', '- a quiz on the misconceptions, and a note on safety'],
+        skill: [
+          "- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target",
+          '- a diagram of the parts and grip',
+          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn or slide (a balisong, gears, a lock), not for rope, cloth, dough, paper or a whole body',
+          ...(brief.references?.length ? ['- footage, when the student wants to film themselves: they compare their attempt with the pro references'] : []),
+          '- a quiz on the misconceptions',
+        ],
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
+      "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
+      ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
+      ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
+      ...(safety.length ? ['The safety lines show on the first card as written, so the lesson need not close by repeating them.'] : []),
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { research: id } };
   }
