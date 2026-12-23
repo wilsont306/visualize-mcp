@@ -461,10 +461,10 @@ Five kinds. One state set for all of them.
 - On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
   the start, since the notes help with the guess. A second press closes the note.
 - A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about
-  this line".
+  this line". It comes into view as it opens, under a long program too.
 - Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went
   wrong goes on from it under the same rule: Python's word, what it means, and "Ask about this line". It comes into view
-  when the code is run, with the main button: under a long program it starts out of sight.
+  when the code is run, with the main button.
 - The guess field: 44 tall, `--ds-code`.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's.

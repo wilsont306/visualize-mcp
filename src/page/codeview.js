@@ -262,7 +262,8 @@ export function codeBlock(b, ctx) {
   const guessing = () => predicting && !revealed;
   // A line's note, or before the guess, a line that says it waits.
   const noteOf = (text, prefix = '') => (!text ? { note: null, waits: [] } : guessing() ? { note: null, waits: [el('p', { className: 'small-note' }, 'Its note opens after your guess.')] } : { note: `${prefix}${text}`, waits: [] });
-  // quiet: an update of the open card, not one the student asked for, so nothing is read out. again: shows it afresh.
+  // quiet: an update of the open card, not one the student asked for, so nothing is read out and nothing scrolls. again:
+  // shows it afresh.
   function showLine(k, { lang = 'Python', text, note = null, extra = [], of, quiet = false, again }) {
     const code = String(text ?? '').trim();
     const ask = btn('Ask about this line', 'compact');
@@ -280,7 +281,9 @@ export function codeBlock(b, ctx) {
     lineCard.hidden = false;
     shownLine = again;
     for (const p of programs) p.on(p === of ? k : null);
-    if (!quiet) ctx.say(`Line ${k}${said ? `: ${said.textContent}` : ''}`);
+    if (quiet) return;
+    ctx.inView(() => ctx.showInTurn(lineCard));
+    ctx.say(`Line ${k}${said ? `: ${said.textContent}` : ''}`);
   }
   const pyMarks = () => {
     const m = new Map([...notes.keys()].map((k) => [k, 'noted']));
