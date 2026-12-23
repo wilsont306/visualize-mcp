@@ -85,13 +85,11 @@ test('content-6, content-14: teach asks for short summaries and questions, and s
 
   const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
   for (const b of blocks) {
+    // One short line each, twelve times over: how to write them is said above, once.
     const { summary, ask } = b.properties;
     assert.match(summary.description, /about 40 characters \(100 at most\)/);
-    assert.match(summary.description, /without repeating its title/);
-    assert.match(summary.description, /shows .* from the start, so it must not give away the answer to a question the lesson asks/);
     assert.match(ask.description, /Up to 2 questions .* at most 120 characters each/, 'the limit stays');
-    assert.match(ask.description, /about 60 characters, two lines on a button/);
-    assert.match(ask.description, /must not give away the answer to a question the lesson asks/);
+    for (const { description } of [summary, ask]) assert.ok(description.length <= 80, description);
   }
   // content-2: another language's notes wait for a prediction too, and the example of one does not answer a predict.
   const code = blocks.find((b) => b.properties.type.const === 'code');

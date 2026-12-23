@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, lessonNotes, LIMITS } from './lesson/check.js';
-import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
+import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
@@ -45,6 +45,7 @@ const PREFERRED = { lesson: 'fullscreen' };
 const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
 
 const ID = /^r-[0-9a-f]{8,32}$/;
+const researchId = text(34).describe('The id save_research returned');
 
 // What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
 // Wikimedia Commons, which the page only loads as images.
@@ -275,7 +276,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       {
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
-        inputSchema: z.strictObject({ research: z.string().describe('The id save_research returned'), lesson: lessonSchema }),
+        inputSchema: z.strictObject({ research: researchId, lesson: lessonSchema }),
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
       teach,
@@ -288,10 +289,10 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
         title: 'More practice',
         description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. Same problem format as teach's practice block.",
         inputSchema: z.strictObject({
-          research: z.string().describe('The id save_research returned'),
-          title: z.string().optional(),
+          research: researchId,
+          title: text(LIMITS.title).optional(),
           problems: problemsSchema,
-          sources: z.array(z.number().int()).describe('Ids of the research sources the problems draw on'),
+          sources: sources.describe('Ids of the research sources the problems draw on'),
         }),
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },

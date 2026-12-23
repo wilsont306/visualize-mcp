@@ -1,14 +1,247 @@
-// The lengths and counts a lesson is held to: the two limits raised, and what a reply says of a list that is too long.
-import { test } from 'node:test';
+// The lengths and counts the tools' schemas state, so a lesson is not sent back for a limit nobody told the model:
+// every text and list states its own, and each is the one the check uses. Then what a reply says of a list that is too
+// long, and the room teach takes in a chat.
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { checkLesson, readLesson, LIMITS } from '../src/lesson/check.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { checkLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS } from '../src/lesson/check.js';
+import { createLearn } from '../src/learn.js';
+import { hostedStore } from '../src/store.js';
 
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
 
+// The tools as a chat gets them.
+const store = hostedStore();
+let client;
+let teach;
+let practice;
+before(async () => {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(a);
+  client = new Client({ name: 'learn-limits-test', version: '0.0.0' });
+  await client.connect(b);
+  const { tools } = await client.listTools();
+  teach = tools.find((t) => t.name === 'teach');
+  practice = tools.find((t) => t.name === 'practice');
+});
+after(() => client.close());
+const kinds = () => teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
+
+// ---- The fullest lesson -------------------------------------------------------------------------------------------
+// A block of every kind, with questions, problems and shapes of every kind and every optional field, where each text is
+// as long and each list as full as the check allows.
+
 const upto = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 const long = (max, end) => String(end).padStart(max, 'x'); // a text of max characters that ends in end
-const NOVEL = { kind: 'skill', sources: [{ id: 1 }, { id: 2 }], references: [], examples: [] };
+const line = (end) => long(LIMITS.line, end);
+const named = (end) => long(LIMITS.id, end);
+const NOVEL = { kind: 'skill', sources: [{ id: 1 }, { id: 2 }], references: [{ id: named('pro') }], examples: [{ text: 'Count the flips you land in a minute.', source: 1 }] };
+
+// photo: whether its photos are named by file or found by search, as a photo has one of the two.
+function fullest(photo) {
+  const image = () => ({ [photo]: photo === 'file' ? long(LIMITS.file, '.jpg') : long(LIMITS.short, 'words'), alt: long(LIMITS.alt, 'alt'), caption: long(LIMITS.alt, 'caption') });
+  const pointing = () => ({ diagram: named('drawing'), highlight: upto(LIMITS.highlight, (i) => named(`s${i}`)) });
+  const points = () => upto(LIMITS.points, (i) => [i, i]);
+  const shape = {
+    circle: () => ({ at: [9, 9], r: 2 }),
+    ellipse: () => ({ at: [9, 9], r: [2, 1] }),
+    rect: () => ({ at: [0, 0], size: [9, 9], corner: 1 }),
+    path: () => ({ points: points(), curve: true, closed: true }),
+    arrow: () => ({ points: points(), curve: true }),
+    region: () => ({ points: points() }),
+  };
+  const choice = () => ({ options: upto(LIMITS.options, line), answer: LIMITS.options - 1, why: upto(LIMITS.options, (i) => (i < LIMITS.options - 1 ? line(i) : null)) });
+  const asked = () => ({ q: line('asked'), ...choice(), because: line('because'), hint: line('hint') });
+  const question = {
+    choice: () => ({ ...asked(), again: asked() }),
+    predict: () => ({ ...asked(), reveal: pointing(), again: asked() }),
+    order: () => ({ q: line('asked'), items: upto(LIMITS.order, (i) => long(LIMITS.short, i)), because: line('because') }),
+    label: () => ({ q: line('asked'), diagram: named('drawing'), targets: upto(LIMITS.targets, (i) => named(`s${i}`)), because: line('because') }),
+  };
+  const set = () => ({ q: line('set'), hint: line('hint'), solution: upto(LIMITS.solution, line) });
+  const problem = {
+    number: () => ({ ...set(), answer: 8, tolerance: 1, unit: long(LIMITS.short, 'cm') }),
+    text: () => ({ ...set(), accept: upto(LIMITS.accept, (i) => long(LIMITS.short, i)) }),
+    choice: () => ({ ...set(), ...choice() }),
+  };
+  const every = (all, make) => (i) => ({ kind: all[i % all.length], ...make[all[i % all.length]]() });
+  const lastLines = (n) => (i) => ({ line: LIMITS.codeLines - n + 1 + i, text: long(LIMITS.step, i) });
+  const program = (start) => `${start}${'\n#'.repeat(LIMITS.codeLines - 1)}`.padEnd(LIMITS.code, '#');
+  const block = {
+    note: { text: long(LIMITS.note, 'note'), image: image() },
+    diagram: {
+      view: [LIMITS.view, LIMITS.view],
+      shapes: upto(LIMITS.shapes, (i) => ({ ...every(SHAPE_KINDS, shape)(i), id: named(`s${i}`), style: 'thin' })),
+      labels: upto(LIMITS.shapes, (i) => ({ on: named(`s${i}`), text: long(LIMITS.short, i), side: 'left' })),
+      text: line('text'),
+    },
+    steps: {
+      diagram: named('drawing'),
+      items: upto(LIMITS.steps, (i) => ({ text: long(LIMITS.step, i), image: image(), highlight: pointing().highlight, tip: line('tip'), mistake: line('mistake'), why: line('why'), rig: named('model'), t: LIMITS.seconds })),
+      tries: { count: LIMITS.tries, target: LIMITS.tries, what: long(LIMITS.step, 'what') },
+    },
+    cycle: { loop: true, stages: upto(LIMITS.stages, (i) => ({ name: long(LIMITS.short, i), text: line(i), ...pointing() })) },
+    compare: { columns: upto(LIMITS.columns, (i) => long(LIMITS.title, i)), rows: upto(LIMITS.rows, (i) => ({ aspect: long(LIMITS.title, i), cells: upto(LIMITS.columns, line) })) },
+    flashcards: { cards: upto(LIMITS.cards, (i) => ({ front: line(i), back: line(i), ...pointing() })) },
+    quiz: { questions: upto(LIMITS.questions, every(QUESTION_KINDS, question)) },
+    practice: { problems: upto(LIMITS.problems, (i) => { const p = every(PROBLEM_KINDS, problem)(i); return p.kind === 'choice' ? p : { ...p, again: problem[p.kind]() }; }) },
+    algorithm: { algorithm: 'quick', input: upto(LIMITS.array[1], () => 99) },
+    rig: {
+      parts: upto(LIMITS.parts, (i) => ({ id: named(`p${i}`), shape: 'box', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tone: 'ink', ...(i ? { parent: named('p0'), axis: 'x' } : {}) })),
+      keyframes: upto(LIMITS.keyframes, (i) => ({ t: (LIMITS.seconds * i) / (LIMITS.keyframes - 1), caption: line(i), joints: { [named('p1')]: LIMITS.angle }, turn: [0, 0, 0], move: [0, 0, 0] })),
+    },
+    footage: { track: 'hands', references: upto(LIMITS.references, () => named('pro')), checkpoints: upto(LIMITS.checkpoints, (i) => ({ name: long(LIMITS.short, i), what: line(i) })) },
+    code: {
+      language: 'python',
+      task: 'modify',
+      prompt: line('prompt'),
+      code: program('a = 1'),
+      solution: program('a = 2'),
+      hint: line('hint'),
+      notes: upto(LIMITS.notes, lastLines(LIMITS.notes)),
+      also: upto(LIMITS.also, (i) => ({ language: long(LIMITS.language, `Java ${i}`), code: program('a'), match: upto(LIMITS.codeLines, (k) => ({ python: k + 1, line: k + 1 })), differs: upto(LIMITS.notes, lastLines(LIMITS.notes)) })),
+    },
+  };
+  const id = { diagram: named('drawing'), rig: named('model') };
+  return {
+    topic: long(LIMITS.title, 'topic'),
+    goal: long(LIMITS.goal, 'goal'),
+    image: image(),
+    level: 'beginner',
+    pace: 'steps',
+    blocks: BLOCK_TYPES.map((type) => ({
+      type,
+      id: id[type] ?? named(type),
+      title: long(LIMITS.title, 'title'),
+      summary: long(LIMITS.summary, 'summary'),
+      ask: upto(LIMITS.asks, (i) => long(LIMITS.ask, i)),
+      ...(['algorithm', 'rig', 'footage'].includes(type) ? {} : { sources: [1, 2] }),
+      ...block[type],
+    })),
+  };
+}
+
+// ---- Going along a schema, and a lesson ---------------------------------------------------------------------------
+// Each place has a name, such as "blocks[].quiz.questions[].order.items[]": the kind of a block, question, problem or
+// shape is part of it, and "(name)" is a key the model picks.
+
+const kindOf = ({ type, kind } = {}) => (type?.const ?? kind?.const ? `.${type?.const ?? kind.const}` : '');
+function* inSchema(s, name) {
+  if (s.oneOf ?? s.anyOf) {
+    for (const option of s.oneOf ?? s.anyOf) yield* inSchema(option, name + kindOf(option.properties));
+    return;
+  }
+  if (s.type !== 'null') yield [name, s];
+  for (const [k, p] of Object.entries(s.properties ?? {})) yield* inSchema(p, name ? `${name}.${k}` : k);
+  if (s.propertyNames) yield* inSchema(s.propertyNames, `${name}.(name)`);
+  if (typeof s.additionalProperties === 'object') yield* inSchema(s.additionalProperties, `${name}.(name)=`);
+  if (s.type === 'array' && !s.prefixItems) yield* inSchema(s.items, `${name}[]`);
+}
+// Every place in a value, named the same way: { name, where, v, put }. where is how a message names it once it is v; put
+// changes it.
+const KINDS = [...BLOCK_TYPES, ...QUESTION_KINDS, ...PROBLEM_KINDS, ...SHAPE_KINDS];
+function* inValue(v, name, where, put) {
+  if (KINDS.includes(v?.type ?? v?.kind)) name += `.${v.type ?? v.kind}`;
+  yield { name, where: () => where, v, put };
+  if (Array.isArray(v)) {
+    for (const [i, x] of v.entries()) yield* inValue(x, `${name}[]`, `${where}[${i}]`, (to) => (v[i] = to));
+  } else if (v !== null && typeof v === 'object') {
+    const at = (s, k) => (s ? `${s}.${k}` : k);
+    for (const [k, x] of Object.entries(v)) {
+      const joint = name.endsWith('.joints');
+      if (joint) {
+        const rename = (from, to) => Object.assign(v, { [to]: v[from] }) && delete v[from];
+        let key = k;
+        yield { name: `${name}.(name)`, where: (to) => `${where}.${to}`, v: k, put: (to) => { if (to !== key) rename(key, to); key = to; } };
+      }
+      yield* inValue(x, joint ? `${name}.(name)=` : at(name, k), at(where, k), (to) => (v[k] = to));
+    }
+  }
+}
+
+// ---- What the schemas state ---------------------------------------------------------------------------------------
+
+test('every text in teach’s and practice’s schemas states its length, and every list its count', () => {
+  for (const tool of [teach, practice]) {
+    const missing = [];
+    for (const [name, s] of inSchema(tool.inputSchema, '')) {
+      const needs = (key) => Number.isInteger(s[key]) || missing.push(`${name}: ${key}`);
+      if ([s.type].flat().includes('string') && !s.enum && !s.const) needs('maxLength'); // a reason may be text or null
+      if (s.type === 'array' && !s.prefixItems) {
+        needs('minItems');
+        // A block may cite every source the research has.
+        if (!name.endsWith('sources')) needs('maxItems');
+      }
+    }
+    assert.deepEqual(missing, [], tool.name);
+  }
+});
+
+test('the numbers stated are the ones checked: at each one a lesson passes, and one past it is refused with the field named', () => {
+  const stated = new Map(inSchema(teach.inputSchema.properties.lesson, ''));
+  const seen = new Set();
+  for (const photo of ['file', 'search']) {
+    const lesson = fullest(photo);
+    assert.deepEqual(checkLesson(lesson, { brief: NOVEL }), [], 'the fullest lesson passes');
+    const all = [...inValue(lesson, '', '', null)].filter((p) => p.v !== null);
+    // What the check says of one place once its value is changed. Whole numbers to sort are named by their list.
+    const said = (place, to) => {
+      place.put(to);
+      const where = place.where(to).replace(/(\.input)\[\d+\]$/, '$1');
+      const problems = checkLesson(lesson, { brief: NOVEL }).filter((p) => p.startsWith(`${where}: `));
+      place.put(place.v);
+      return problems;
+    };
+    for (const [name, s] of stated) {
+      const [first, last] = [all.find((p) => p.name === name), all.findLast((p) => p.name === name)];
+      if (!first) continue;
+      const fits = (place, to, what) => assert.deepEqual(said(place, to), [], `${name}: ${what} is taken`);
+      const refused = (place, to, what) => assert.notDeepEqual(said(place, to), [], `${name}: ${what} is refused`);
+      seen.add(name);
+      if (s.maxLength !== undefined) {
+        assert.equal(last.v.length, s.maxLength, `${name} takes as many characters as its schema says`);
+        refused(last, `x${last.v}`, `${s.maxLength + 1} characters`);
+      }
+      if (s.maxItems !== undefined && !s.prefixItems) {
+        assert.equal(last.v.length, s.maxItems, `${name} takes as many entries as its schema says`);
+        refused(last, [...last.v, last.v.at(-1)], `${s.maxItems + 1} entries`);
+      }
+      if (s.minItems > 0 && !s.prefixItems) {
+        // There are as many reasons as options and cells as columns, so those are cut with them.
+        const beside = all.find((p) => p.where() === first.where().replace(/\.why$/, '.options').replace(/\.rows\[\d+\]\.cells$/, '.columns'));
+        if (beside !== first) beside.put(beside.v.slice(0, s.minItems));
+        fits(first, first.v.slice(0, s.minItems), `${s.minItems} entries`);
+        beside.put(beside.v);
+        refused(first, first.v.slice(0, s.minItems - 1), `${s.minItems - 1} entries`);
+      }
+      if (s.maximum !== undefined) {
+        assert.equal(last.v, s.maximum, `${name} goes as high as its schema says`);
+        refused(last, s.maximum + 1, s.maximum + 1);
+      }
+      if (s.minimum !== undefined) {
+        fits(first, s.minimum, s.minimum);
+        refused(first, s.minimum - 1, s.minimum - 1);
+      }
+    }
+  }
+  assert.deepEqual([...stated.keys()].filter((name) => !seen.has(name)), [], 'every place in the schema was tried');
+});
+
+test('practice states the same numbers for its problems, and its own title and research id take what they say', async () => {
+  const teaches = kinds().find((b) => b.properties.type.const === 'practice');
+  const { research, title, problems, sources } = practice.inputSchema.properties;
+  assert.deepEqual(problems, teaches.properties.problems);
+  assert.equal(sources.minItems, 1);
+  assert.equal(teach.inputSchema.properties.research.maxLength, research.maxLength);
+  const id = `r-${'a'.repeat(research.maxLength - 2)}`;
+  await store.saveBrief(id, NOVEL);
+  const given = { research: id, title: 'x'.repeat(title.maxLength), problems: [{ kind: 'number', q: 'How many is 2 more than 6?', answer: 8, solution: ['6 + 2 = 8.'] }], sources: [1] };
+  const call = async (args) => client.callTool({ name: 'practice', arguments: args });
+  assert.equal((await call(given)).isError, undefined, 'at both limits');
+  assert.match((await call({ ...given, title: `${given.title}x` })).content[0].text, new RegExp(`at most ${title.maxLength} characters`));
+  assert.match((await call({ ...given, research: `${id}a` })).content[0].text, /no saved research/);
+});
 
 // ---- The two limits raised ----------------------------------------------------------------------------------------
 
@@ -84,4 +317,17 @@ test('the page still leaves out a block with a list it takes to be too long, and
   assert.deepEqual(lesson, QUICK.lesson);
   assert.deepEqual(leftOut, [{ where: 'blocks[1]', part: 'block', title: 'Too many', at: 1 }]);
   assert.equal(problems[0], 'blocks[1].cards: must have 1 to 30 entries, not 31');
+});
+
+// ---- The room it takes ----------------------------------------------------------------------------------------------
+
+test('teach takes less room in each chat: its entry is short, and no long description is said many times over', () => {
+  const size = JSON.stringify(teach).length;
+  assert.ok(size < 44000, `${size} characters`);
+  const said = new Map();
+  JSON.stringify(teach, (k, v) => {
+    if (k === 'description' && typeof v === 'string' && v.length > 80) said.set(v, (said.get(v) ?? 0) + 1);
+    return v;
+  });
+  assert.deepEqual([...said].filter(([, times]) => times > 6), []);
 });
