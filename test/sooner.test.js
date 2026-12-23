@@ -88,8 +88,8 @@ for (const kind of KINDS) {
     assert.match(extra, /the sources' own exercises, what to know or have first, a fact that surprises/);
     assert.equal(/\bvideo\b/.test(extra), kind === 'skill');
     assert.doesNotMatch(text.replace(extra, ''), /\bvideo\b/);
-    // Nothing is made up to get there faster.
-    assert.match(text, /Do not invent sources or URLs/);
+    // Nothing is made up to get there faster. Where a page can't be opened, its extract in the search will do.
+    assert.match(text, /Do not invent sources or URLs: cite only pages you found in this conversation\./);
     assert.match(text, /read only as a search extract counts/);
     assert.ok(text.length <= LONGEST, `${text.length} characters, at most ${LONGEST}`);
     // The line on photos, the last that every kind of topic has.

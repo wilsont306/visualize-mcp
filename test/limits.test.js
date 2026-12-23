@@ -516,6 +516,16 @@ test('teach’s description says what the page can do: SQL, small tables, the ri
   assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
 });
 
+test('a part of a rig that keeps still needs an axis like any other, and the schema says so', () => {
+  const [base, blade] = [{ id: 'base', shape: 'box', size: [1, 1, 1] }, { id: 'blade', parent: 'base', shape: 'box', size: [1, 1, 1], axis: 'x' }];
+  const handle = { id: 'handle', parent: 'blade', shape: 'box', size: [1, 1, 1] };
+  const rig = (...parts) => check(lessonOf({ type: 'rig', id: 'r', parts, keyframes: [{ t: 0 }, { t: 1, joints: { blade: 90 } }] }));
+  assert.deepEqual(rig(base, blade, { ...handle, axis: 'x' }), []);
+  assert.deepEqual(rig(base, blade, handle), ['blocks[0].parts[2].axis: must be one of x, y, z']);
+  const { axis } = kinds().find((b) => b.properties.type.const === 'rig').properties.parts.items.properties;
+  assert.match(axis.description, /Every part but the root needs one, even a fixed one/);
+});
+
 test('teach takes less room in each chat: its entry is short, and no long description is said many times over', () => {
   const size = JSON.stringify(teach).length;
   assert.ok(size < 44000, `${size} characters`);

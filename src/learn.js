@@ -129,7 +129,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       `Stop with ${BRIEF_LIMITS.sources[0]} sources, the facts${kind === 'skill' ? ', the mistakes and the safety advice' : ' and the mistakes'} in hand: the student is waiting. About ${few ? '4' : '6 to 10'} searches are enough; send several at once when one doesn't need another's answer.`,
       '',
       'Then call save_research, with source ids on every fact and mistake.',
-      'Do not invent sources or URLs: cite only pages you actually read in this conversation.',
+      'Do not invent sources or URLs: cite only pages you found in this conversation.',
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }] };
   }

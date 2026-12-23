@@ -129,7 +129,7 @@ const part = z.strictObject({
   size: triple.describe('[x, y, z] in the rig\'s units; a cylinder is [diameter, length, diameter], its length along y'),
   at: triple.optional().describe('Where the hinge is, in the parent\'s frame (for the root: where it stands)'),
   offset: triple.optional().describe("Where the part's centre is from its hinge, in its own frame"),
-  axis: z.enum(AXES).optional().describe('The axis the hinge turns about, in the parent\'s frame (y up, z towards the viewer)'),
+  axis: z.enum(AXES).optional().describe('The axis the hinge turns about, in the parent\'s frame (y up, z towards the viewer). Every part but the root needs one, even a fixed one'),
   tone: z.enum(TONES).optional(),
 });
 const moment = z.number().meta({ minimum: 0, maximum: LIMITS.seconds });
