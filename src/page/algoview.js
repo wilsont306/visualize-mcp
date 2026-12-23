@@ -6,7 +6,8 @@
 // order or largest first, and the comparisons each order took show side by side: the best and worst cases, seen.
 import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, answerShape } from '../engines/algorithms.js';
 import { rng } from './sketch/random.js';
-import { MOVE_ASKS, checkAsks } from './asks.js';
+import { MOVE_ASKS, HOLDS, checkAsks } from './asks.js';
+import { holds } from './holds.js';
 import { asTyped } from './answers.js';
 
 function el(tag, props = {}, ...children) {
@@ -94,6 +95,7 @@ export function practiceView(problem) {
     extras: () => [],
     onChange: null,
   };
+  field.after(holds(field, HOLDS.answer));
   field.addEventListener('input', () => v.onChange?.());
   return v;
 }

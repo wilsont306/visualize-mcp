@@ -6,7 +6,7 @@
 // before the answer, and its result in the step's mark, its line and the recap.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at } from './harness.js';
+import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at, steady } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 
 useHost();
@@ -239,17 +239,37 @@ for (const [width, view] of [[760, { width: 800, height: 600 }], [390, { width: 
       const answer = trace('quick', await practiceArray(frame)).rounds[0];
       // A part of the cell wholly in view, in the host and in the frame, and (unless it comes after the band) less
       // than 150px under the answer box.
-      // Measured once the frame has grown to the page's height: the chat grows it after the page asks, and the page
-      // scrolls again then.
+      // Measured once the page has stopped moving: the chat grows the frame after the page asks, and the page scrolls
+      // again then, in the frame and in the host. The answer box and the part are read in one call, from one layout;
+      // the frame's place in the host is read in the host, so the reading counts once two in a row agree.
       const near = async (sel, what, { after = false } = {}) => {
-        await until(() => frame.evaluate(() => innerHeight >= document.documentElement.scrollHeight), Boolean, 'the frame to fit the page');
-        const [box, part, f] = [await field.boundingBox(), await card(frame).locator(sel).first().boundingBox(), await tab.locator('#f').boundingBox()];
-        assert.ok(part, `${what} is shown`);
-        const gap = Math.round(part.y - (box.y + box.height));
+        const read = async () => {
+          await steady(frame);
+          const inside = await field.evaluate((box, s) => {
+            const part = box.closest('.step').querySelector(s);
+            const ends = (e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom].map(Math.round);
+            return { fits: innerHeight >= document.documentElement.scrollHeight, box: ends(box), part: part?.getClientRects().length ? ends(part) : null };
+          }, sel);
+          const f = await tab.locator('#f').boundingBox();
+          return { ...inside, frame: [f.y, f.y + f.height].map(Math.round) };
+        };
+        let last = null;
+        const { now: p } = await until(
+          async () => {
+            const was = last;
+            last = await read();
+            return { was, now: last };
+          },
+          ({ was, now: n }) => n.fits && JSON.stringify(was) === JSON.stringify(n),
+          `the page to stop moving, to read ${what}`,
+        );
+        assert.ok(p.part, `${what} is shown`);
+        const gap = p.part[0] - p.box[1];
         assert.ok(gap >= 0 && (after || gap < 150), `${what} sits right under the answer box, not ${gap}px below it`);
-        const top = Math.max(0, f.y);
-        const bottom = Math.min(view.height, f.y + f.height);
-        assert.ok(part.y >= top && part.y + part.height <= bottom, `${what} is in view: ${Math.round(part.y)} to ${Math.round(part.y + part.height)}, in ${top} to ${bottom}`);
+        const top = Math.max(0, p.frame[0]);
+        const bottom = Math.min(view.height, p.frame[1]);
+        const [from, to] = [p.frame[0] + p.part[0], p.frame[0] + p.part[1]];
+        assert.ok(from >= top && to <= bottom, `${what} is in view: ${from} to ${to}, in ${top} to ${bottom}`);
       };
 
       // Enter with too few numbers: what to type shows by the box, which keeps the focus.

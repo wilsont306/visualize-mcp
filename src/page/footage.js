@@ -6,6 +6,7 @@
 // the pro's through the alignment, at full, half or quarter speed. A player is made only when its clip is there.
 import { compareAttempts, frameFeatures } from '../engines/motion.js';
 import { loadTracker, trackVideo, BONES } from './tracker.js';
+import { quoted } from './asks.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -264,7 +265,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, chrome, hand
     const send = button('Ask the tutor about this');
     // In the student's words: what the page found, then the question. The figures for each part go to the model's
     // context (tell, below).
-    send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at “${b.title ?? brief.topic}” with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
+    send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at ${quoted(b.title ?? brief.topic)} with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
     const note = el('p', { className: 'tutor-note' });
     report.replaceChildren(
       el('p', { className: 'similarity' }, `Match: ${result.similarity}%`),

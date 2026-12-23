@@ -418,7 +418,8 @@ test("safety notes go across the card under a wide photo and beside a tall one, 
 // How every piece of text in these parts of the page stands out from what is behind it, as WCAG counts contrast. What
 // is behind it: the chat's colour, then each background from the page down to the text, with every opacity on the way.
 // chats: the colours the chat may have behind a page that paints none; the lowest contrast over them is the one given.
-// Left out: text that is not shown, and controls that are switched off. Returns the texts under 4.5:1 (3:1 for large
+// Left out: text that is not shown, controls that are switched off, and what the page has made wait (inert: the card
+// under a list of steps opened over it, dimmed until the list closes). Returns the texts under 4.5:1 (3:1 for large
 // text: 24px, or 18.66px bold), and how many texts it measured.
 const lowContrast = (frame, parts, chats) =>
   frame.evaluate(
@@ -462,7 +463,7 @@ const lowContrast = (frame, parts, chats) =>
         return chats.map((chat) => [over(faded(text, fade), read(chat)), over(faded(bg, fade), read(chat))]);
       };
       const shown = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && [...e.getClientRects()].some((r) => r.width > 1 && r.height > 1);
-      const off = (e) => e.closest(':disabled, [aria-disabled="true"]') !== null;
+      const off = (e) => e.closest(':disabled, [aria-disabled="true"], [inert]') !== null;
       const name = (e) => {
         const path = [];
         for (let n = e; n && n.id !== 'nb' && path.length < 4; n = n.parentElement) path.unshift(n.id ? `#${n.id}` : `${n.localName}${[...n.classList].map((c) => `.${c}`).join('')}`);
@@ -557,6 +558,10 @@ const WALKS = {
     await goTo(frame, 'recap');
     await look('the recap');
     await frame.locator('[aria-controls="step-map"]:visible').click();
+    // The list opens over the card, which waits, dimmed, until it closes: what the student reads is the list.
+    const list = await frame.evaluate(() => ({ outline: document.getElementById('nb').dataset.outline, cardWaits: document.getElementById('cards').inert, rows: document.querySelectorAll('#map-list .map-row').length }));
+    assert.deepEqual([list.outline, list.cardWaits], ['over', true], 'the card waits under the list');
+    assert.ok((await lowContrast(frame, '#step-map', ['#808080'])).texts >= list.rows, "the list's own texts are measured");
     await look('the Steps list');
     await frame.locator('[aria-controls="step-map"]:visible').click();
     await press(frame); // Review the 2 I missed
