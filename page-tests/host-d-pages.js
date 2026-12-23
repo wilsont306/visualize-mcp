@@ -322,6 +322,37 @@ test('the opening page is fitted to the room it has without the card that stood 
   );
 });
 
+test('where the chat caps the view the opening page is fitted again when its card gets narrower or wider: beside the steps’ numbers once the lesson has started, and as the outline beside it opens and folds', { timeout: 60000 }, async () => {
+  const cap = 525;
+  const host = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude('light'), containerDimensions: { maxHeight: cap } }, { width: 1060 });
+  const { tab, frame, seen } = host;
+  try {
+    await show(host, { photo: 'landscape' });
+    const outline = frame.locator('#map-btn');
+    // The card, with how many steps it lists by name and how far down Start ends.
+    const page = async () => {
+      await steady(frame);
+      const { card, main, rows } = await measure(frame);
+      assert.ok(card.top + main.bottom <= cap, `Start is in view: ${JSON.stringify({ card, main })}`);
+      assert.ok(!(await frame.locator('#room').isVisible()), 'with no word of more room');
+      return { width: card.width, rows: rows.length };
+    };
+    const first = await page();
+    assert.equal(first.rows, 5, 'every step at first');
+    await press(frame); // Start
+    await back(frame);
+    const beside = await page();
+    assert.ok(beside.width < first.width && beside.rows === 0, `the steps folded to their count beside the outline: ${JSON.stringify([first, beside])}`);
+    await outline.click();
+    assert.deepEqual(await page(), first, 'every step again with the outline folded');
+    await outline.click();
+    assert.deepEqual(await page(), beside);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a photo that a low view leaves out of sight under the buttons has loaded before it is scrolled to', { timeout: 60000 }, async () => {
   const cap = 300;
   await inPlace(

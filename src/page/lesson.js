@@ -3297,12 +3297,12 @@ export function start({ font }) {
   }
   // The opening page in a chat that caps the view (past: how far past the cap its buttons end, as fit measures it). Where
   // it is taller, the list of steps folds to its count line; where that is not enough, as beside a tall photo, the photo
-  // goes under the buttons, so Start is in reach. What fits is found once for each cap, frame and setting, and a list the
-  // student opened stays open. Without a cap everything is in its place.
+  // goes under the buttons, so Start is in reach. What fits is found once for each cap, setting and width of the card (none
+  // before it shows), and a list the student opened stays open. Without a cap everything is in its place.
   function photoFor(step, past) {
     const { cell, c } = step;
     const photo = cell.querySelector('.photo:not([hidden])');
-    const sizes = past ? JSON.stringify([innerWidth, host.getHostContext().containerDimensions, Boolean(photo), { ...document.documentElement.dataset }]) : '';
+    const sizes = past ? JSON.stringify([cell.offsetWidth, host.getHostContext().containerDimensions, Boolean(photo), { ...document.documentElement.dataset }]) : '';
     if (sizes === (step.fitted ?? '')) return;
     step.fitted = sizes;
     const put = (folded, low) => {
