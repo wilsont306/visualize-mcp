@@ -246,25 +246,41 @@ function misfits() {
   return found;
 }
 
+// How wide the page gets while the demos play a whole round.
+const widest = (page) => page.evaluate(() => {
+  const animations = document.getAnimations();
+  let most = 0;
+  for (let at = 0; at < 20000; at += 250) {
+    for (const animation of animations) animation.currentTime = at;
+    most = Math.max(most, document.documentElement.scrollWidth);
+  }
+  return most;
+});
+
+async function demosFit(page, width) {
+  for (let i = 0; i < Math.max(...Object.values(MOMENTS).map((moments) => moments.length)); i++) {
+    const moments = Object.fromEntries(Object.entries(MOMENTS).map(([demo, times]) => [demo, times[Math.min(i, times.length - 1)]]));
+    await stopAt(page, moments);
+    assert.deepEqual(await page.evaluate(misfits), [], `at ${width}, ${moments.show} ms into the show`);
+  }
+  assert.equal(await widest(page), width, 'as wide as the page gets while the demos play');
+}
+
 for (const width of [360, 390, 768, 1024, 1280, 1440]) {
   check(`nothing scrolls sideways and all words fit at ${width}`, { viewport: { width, height: 800 } }, async (page) => {
     await demosReady(page);
     for (const way of Object.keys(WAYS)) {
       await page.locator(`#tab-${way}`).click();
-      const wide = await page.evaluate(() => {
+      const wide = await page.evaluate((screen) => {
         const out = [...document.querySelectorAll('body *')].filter((el) => {
           const { left, right } = el.getBoundingClientRect();
-          return (left < -1 || right > innerWidth + 1) && el.checkVisibility() && !el.closest('[data-stage]');
-        });
-        return document.documentElement.scrollWidth > innerWidth ? ['the page', ...out.map((el) => el.outerHTML.slice(0, 80))] : out.map((el) => el.outerHTML.slice(0, 80));
-      });
+          return (left < -1 || right > screen + 1) && el.checkVisibility() && !el.closest('[data-stage]');
+        }).map((el) => el.outerHTML.slice(0, 80));
+        return document.documentElement.scrollWidth > screen ? ['the page', ...out] : out;
+      }, width);
       assert.deepEqual(wide, [], `wider than ${width} with ${WAYS[way].tab} open`);
     }
-    for (let i = 0; i < Math.max(...Object.values(MOMENTS).map((moments) => moments.length)); i++) {
-      const moments = Object.fromEntries(Object.entries(MOMENTS).map(([demo, times]) => [demo, times[Math.min(i, times.length - 1)]]));
-      await stopAt(page, moments);
-      assert.deepEqual(await page.evaluate(misfits), [], `at ${moments.show} ms of the show`);
-    }
+    await demosFit(page, width);
   });
 }
 
@@ -427,7 +443,7 @@ for (const width of [360, 1280]) {
     assert.equal(await page.locator('.pill a:visible').getAttribute('href'), '#install');
     assert.equal(await page.locator('button:visible, select:visible').count(), 0, 'no buttons that do nothing');
     assert.deepEqual(await page.evaluate(misfits), []);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
 
     // The demos stand at their ends: what comes and goes on the way there is not to be seen.
     const seen = (demo) => page.locator(`[data-demo=${demo}] [data-stage]`).evaluate((stage) => {
