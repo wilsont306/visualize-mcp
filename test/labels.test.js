@@ -141,3 +141,122 @@ test('a wide column, or one not yet measured, gets the full layout', async () =>
   }
   assert.equal(fitLabels(parts, 316).narrow, true);
 });
+
+// The diagram of a real lesson on SQL joins: owners on the left, dogs on the right, a line for each match. In a narrow
+// column its names were piled up under the last box, and Milo's pointer line ran through Luna and Kiki.
+const box = (id, at) => ({ id, kind: 'rect', at, size: [40, 18], corner: 3 });
+const JOINS = {
+  type: 'diagram',
+  id: 'leashes',
+  view: [160, 120],
+  shapes: [
+    box('ana', [8, 10]),
+    box('ben', [8, 50]),
+    { ...box('cho', [8, 92]), style: 'dashed' },
+    box('rex', [112, 4]),
+    box('milo', [112, 34]),
+    box('luna', [112, 64]),
+    box('kiki', [112, 94]),
+    { id: 'ana-rex', kind: 'path', points: [[48, 19], [112, 13]] },
+    { id: 'ana-milo', kind: 'path', points: [[48, 19], [112, 43]] },
+    { id: 'ana-luna', kind: 'path', points: [[48, 19], [112, 73]] },
+    { id: 'ben-kiki', kind: 'path', points: [[48, 59], [112, 103]] },
+  ],
+  labels: [
+    { on: 'ana', text: 'Ana, id 1', side: 'left' },
+    { on: 'ben', text: 'Ben, id 2', side: 'left' },
+    { on: 'cho', text: 'Cho, id 3', side: 'left' },
+    { on: 'rex', text: 'Rex, owner_id 1', side: 'right' },
+    { on: 'milo', text: 'Milo, owner_id 1', side: 'right' },
+    { on: 'luna', text: 'Luna, owner_id 1', side: 'right' },
+    { on: 'kiki', text: 'Kiki, owner_id 2', side: 'right' },
+  ],
+};
+const NARROW = [330, 390, 470, 530]; // columns in which the drawing is laid out narrow
+// The drawing with some shapes or labels changed: { luna: { style: 'shaded' } }, { luna: { text: 'Lu' } }.
+const change = (list, key, by) => list.map((x) => ({ ...x, ...by[x[key]] }));
+const joins = ({ shapes = {}, labels = {}, more = [] }) => ({ ...JOINS, shapes: [...more, ...change(JOINS.shapes, 'id', shapes)], labels: change(JOINS.labels, 'on', labels) });
+const bounds = (pts) => [0, 1].map((k) => pts.map((p) => p[k])).flatMap((v) => [Math.min(...v), Math.max(...v)]); // [x0, x1, y0, y1]
+const sides = (block, width) => Object.fromEntries(fitLabels(block, width).labels.map((l) => [l.on, l.side]));
+
+test('in the joins drawing no pointer line runs through another box, in a narrow column or a wide one', () => {
+  for (const width of [...NARROW, 560, 760]) {
+    const L = fitLabels(JOINS, width);
+    assert.equal(L.narrow, NARROW.includes(width), `${width}px`);
+    const edges = Object.fromEntries(JOINS.shapes.filter((s) => s.kind === 'rect').map((s) => [s.id, bounds(L.forms.get(s.id).pts)]));
+    for (const l of L.labels) {
+      // In a margin a name stands level with its box: nothing crowds it here.
+      const [, , top, foot] = edges[l.on];
+      const from = [l.side === 'left' ? 0 : JOINS.view[0] * L.S, (top + foot) / 2];
+      const line = l.place ? l.place.leader : [from, L.aim(l.on, from)];
+      const through = Object.keys(edges).filter((id) => id !== l.on && line && segmentCrosses(line, [edges[id][0], edges[id][2], edges[id][1], edges[id][3]]));
+      assert.deepEqual(through, [], `at ${width}px the pointer line of "${l.text}" runs through another box`);
+    }
+  }
+});
+
+test('there each name stands whole in its own box, clear of the outlines, with room for its number in a label question', () => {
+  for (const width of NARROW) {
+    const L = fitLabels(JOINS, width);
+    assert.ok(shownAt(L, width) >= 13, `${width}px: names show at ${shownAt(L, width).toFixed(1)}px`);
+    for (const l of L.labels) {
+      const [x0, x1, y0, y1] = bounds(L.forms.get(l.on).pts);
+      const [left, top, right, foot] = l.place.box;
+      assert.equal(l.side, 'in', `${l.on} at ${width}px`);
+      assert.ok(left > x0 && right < x1 && top > y0 && foot < y1, `${l.on} at ${width}px is in its box`);
+      assert.deepEqual(crossings(L.ideal, l.place.box), [], `${l.on} at ${width}px crosses the drawing`);
+      assert.equal(l.place.lines.join(' '), l.text);
+      assert.ok(Math.min(right - left, foot - top) > 21.9 * L.zoom, `${l.on} at ${width}px: a number's circle is 22px across`);
+    }
+  }
+});
+
+test('a name that does not fit its shape, or cannot be read in it, stays outside, and the others go in', () => {
+  const outside = {
+    'too long': joins({ labels: { luna: { text: 'Luna, a dog that belongs to the owner with id 1' } } }),
+    'no room for its number': joins({ shapes: { luna: { size: [8, 18] } }, labels: { luna: { text: 'L' } } }),
+    shaded: joins({ shapes: { luna: { style: 'shaded' } } }),
+    'shaded, and short enough for the box above': joins({ shapes: { luna: { style: 'shaded' } }, labels: { luna: { text: 'Luna' } } }),
+    'filled in': joins({ shapes: { luna: { style: 'filled' } } }),
+    'round another box': joins({ more: [{ id: 'inner', kind: 'rect', at: [113, 65], size: [38, 16] }] }),
+    'open in the middle': joins({ shapes: { luna: { kind: 'path', closed: true, points: [[112, 62], [152, 62], [152, 64], [114, 64], [114, 82], [152, 82], [152, 84], [112, 84]] } } }),
+  };
+  for (const [why, block] of Object.entries(outside)) {
+    for (const width of NARROW) {
+      const L = fitLabels(block, width);
+      for (const l of L.labels) {
+        assert.equal(l.side === 'in', l.on !== 'luna', `${why}, ${width}px: ${l.on} is ${l.side}`);
+        for (const o of L.labels.filter((x) => x !== l)) assert.ok(!meet(l.place.box, o.place.box), `${why}, ${width}px: "${l.on}" and "${o.on}" overlap`);
+      }
+      assert.ok(L.labels.find((l) => l.on === 'luna').place.leader, `${why}: it keeps its pointer line`);
+    }
+  }
+  // A shape that holds others, as a yard holds the dogs, takes nothing from their names, unless it is shaded.
+  const yard = { id: 'yard', kind: 'rect', at: [108, 1], size: [48, 116] };
+  assert.equal(sides(joins({ more: [yard] }), 390).milo, 'in');
+  assert.notEqual(sides(joins({ more: [{ ...yard, style: 'shaded' }] }), 390).milo, 'in');
+});
+
+// One box with a name, among whatever else is drawn: where its label goes.
+const named = (more, { size = [40, 20], text = 'one' } = {}) => fitLabels({ view: [100, 100], shapes: [{ id: 'one', kind: 'rect', at: [50 - size[0] / 2, 50 - size[1] / 2], size }, ...more], labels: [{ on: 'one', text, side: 'above' }] }, 200).labels[0];
+const OVER_UNDER = [{ id: 'over', kind: 'rect', at: [30, 25], size: [40, 12] }, { id: 'under', kind: 'rect', at: [30, 63], size: [40, 12] }];
+
+test('names go into their shapes only where a pointer line would run through another shape', () => {
+  assert.equal(named(OVER_UNDER).side, 'in', 'between two boxes');
+  assert.notEqual(named([]).side, 'in', 'alone');
+  // A line may cross an arrow or a path, leave the shape that holds its own, pass over one that stands in its own, and
+  // run along the seam of two others, as that of the Earth does between the two halves of the sea.
+  const arrows = [[36, 20, 'over'], [64, 80, 'under']].map(([near, far, id]) => ({ id, kind: 'arrow', points: [[10, far], [50, near], [90, far]] }));
+  assert.notEqual(named(arrows).side, 'in', 'arrows');
+  const loops = [[20, 36, 'over'], [64, 80, 'under']].map(([y0, y1, id]) => ({ id, kind: 'path', closed: true, points: [[20, y0], [80, y0], [80, y1], [20, y1]] }));
+  assert.notEqual(named(loops).side, 'in', 'closed paths');
+  assert.notEqual(named([{ id: 'round', kind: 'rect', at: [10, 20], size: [80, 60] }]).side, 'in', 'the shape that holds it');
+  assert.notEqual(named([{ id: 'small', kind: 'rect', at: [44, 41], size: [12, 4] }]).side, 'in', 'a shape that stands in it');
+  const seam = [[10, 'west'], [90, 'east']].map(([x, id]) => ({ id, kind: 'region', points: [[50, 10], [x, 10], [x, 90], [50, 90], [50, 62], [x + (50 - x) / 2, 50], [50, 38]] }));
+  assert.notEqual(named(seam).side, 'in', 'a seam');
+});
+
+test('a name in its shape breaks into the lines that leave the most room round it', () => {
+  assert.deepEqual(named(OVER_UNDER, { size: [44, 22], text: 'first second' }).place.lines, ['first second']);
+  assert.deepEqual(named(OVER_UNDER, { size: [34, 22], text: 'first second' }).place.lines, ['first', 'second']);
+});
