@@ -46,7 +46,8 @@
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
   --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
-  --ds-bars: 160px; /* a run's bars, taller in the widest frames */
+  --ds-bars: 160px; /* the run's bars, taller in the widest frames */
+  --ds-picture: 360px; --ds-stage: 360px; /* the tallest a photo or a drawing may be, and the 3D model, lower in the chat */
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -636,7 +637,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* ---- Diagrams ---------------------------------------------------------------------------------------------------- */
 /* Drawn by hand, on a scale of their own: a line and a label are as big as the drawing makes them, and in a narrow
  * column doodle.js draws the labels --dz times bigger, so they stay readable. */
-.doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; max-height: 420px; }
+.doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; max-height: var(--ds-picture); }
 .doodle .line { fill: none; stroke: var(--ds-text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .doodle .line.again { stroke-width: 0.9; opacity: 0.45; }
 .doodle .thin .line { stroke: var(--graphite); stroke-width: 1.1; }
@@ -655,17 +656,19 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .doodle .label.lit .leader { stroke: var(--lit-text); stroke-width: 1.4; }
 .doodle .badge { fill: var(--ds-surface); stroke: var(--ds-text); stroke-width: 1.4; }
 .doodle.dim .shape:not(.lit), .doodle.dim .label:not(.lit) { opacity: 0.55; }
-/* A diagram step's text: what to notice in the drawing, under it, read as the lesson's own text. */
-.figure figcaption { margin-top: var(--ds-s3); max-width: var(--ds-measure); }
+/* What to notice in a drawing or a note's photo, under it, read as the lesson's own text. */
+.figure figcaption { margin-top: var(--ds-s3); max-width: var(--ds-measure); font: var(--ds-regular) var(--ds-body) var(--font-ui); color: var(--ds-text); }
 
-/* ---- Steps to follow --------------------------------------------------------------------------------------------- */
-/* The diagram, then the list; the step in play lights its parts. */
+/* ---- Steps to follow, and stages in order ------------------------------------------------------------------------- */
+/* The drawing, then the list, a row each: the one in play, or pressed, has the rule, and lights its parts. */
 .steps-body { display: grid; gap: var(--ds-s4); }
-.step-list { list-style: none; padding: 0; display: grid; counter-reset: s; }
+.step-list, .stages { list-style: none; padding: 0; display: grid; counter-reset: s; }
 .step-list > li { counter-increment: s; }
-.step-list .btn-row { align-items: baseline; padding-left: calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent; border-radius: 0; }
+:is(.step-list, .stages) .btn-row { align-items: baseline; padding-left: calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent; border-radius: 0; }
 .step-list .btn-row::before { content: counter(s); }
-.step-list .btn-row[aria-current="step"] { border-left-color: var(--ds-text); }
+:is(.step-list, .stages) .btn-row:is([aria-current="step"], [aria-pressed="true"]) { border-left-color: var(--ds-text); }
+.stage-card .name { display: block; }
+.loop-note { display: flex; align-items: center; gap: calc(var(--ds-num) - var(--ds-icon) + var(--ds-s3)); }
 .step-extra { margin: var(--ds-s1) 0 var(--ds-s3) calc(var(--ds-num) + var(--ds-s3)); }
 .step-extra > * + * { margin-top: var(--ds-s1); }
 .step-extra p { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -689,6 +692,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-walk:has(.steps-rig) * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
 }
 @media (min-width: 600px) {
+  .steps-body { column-gap: var(--ds-s5); }
   .steps-body:has(> .steps-rig) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; row-gap: var(--ds-s2); align-items: start; }
   .steps-body > .steps-rig, .steps-body > .rig-acts { grid-column: 1; }
   .steps-body:has(> .steps-rig) > .steps-walk { grid-column: 2; grid-row: 1 / span 2; }
@@ -705,30 +709,30 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .went-wrong { display: grid; }
 .went-wrong .btn-row { min-height: var(--ds-tap-main); align-items: baseline; }
 
-/* ---- Stages in order ----------------------------------------------------------------------------------------------- */
-.stages { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--ds-s2); }
-.stages > li { display: flex; align-items: center; gap: var(--ds-s2); }
-.stage-card { max-width: 210px; padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid var(--ds-control); }
-.stage-card .name { display: block; font-weight: var(--ds-strong); }
-.stage-card .text { display: block; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.stage-card[aria-pressed="true"] { border-color: var(--ds-text); }
-.arrow, .loop-note { color: var(--ds-text-2); }
-
 /* ---- Side by side: a table ------------------------------------------------------------------------------------------ */
-.table-scroll { max-width: 100%; overflow-x: auto; }
+/* Ruled, with no box: the rules reach into the card's margins, as a list's rows do, so the first column's words are on
+ * the text edge. One wider than the card scrolls sideways under its first column, which is held on a ground of its own,
+ * and fades at the edge while more is out of sight (lesson.js, tableBox). No column is so narrow that a few words break
+ * a line each. */
+.table-scroll { margin-inline: calc(-1 * var(--ds-s3)); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; }
+.table-scroll.more { mask-image: linear-gradient(to left, transparent, currentColor var(--ds-s6)); }
 table { width: 100%; border-collapse: collapse; border-top: var(--ds-line) solid var(--ds-hair); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
-:is(th, td) { padding: var(--ds-s2) var(--ds-s3); border-bottom: var(--ds-line) solid var(--ds-hair); text-align: start; vertical-align: top; }
+:is(th, td) { min-width: calc(var(--ds-measure) / 5); padding: var(--ds-s2) var(--ds-s3); border-bottom: var(--ds-line) solid var(--ds-hair); text-align: start; vertical-align: top; }
 thead th { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background: var(--ds-surface); }
+tbody th { font-weight: var(--ds-strong); }
+:is(thead, tbody) :first-child:is(th, td) { min-width: 0; }
+.wide :first-child:is(th, td) { position: sticky; left: 0; background: var(--ds-surface); }
 /* In the narrowest frames a table of two things fits without scrolling: closer cells, in the captions' size. */
 @media not all and (min-width: 360px) { table { font: var(--ds-regular) var(--ds-cap) var(--font-ui); } :is(th, td) { padding-inline: var(--ds-s2); } }
 
 /* ---- Flashcards ----------------------------------------------------------------------------------------------------- */
-.card-face { padding: var(--ds-s5); min-height: 160px; display: grid; gap: var(--ds-s3); align-content: center; justify-items: center; text-align: center; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); }
-/* Centred lines are as wide as their words, up to the card's width: a long word breaks there. */
-.card-face p { max-width: min(100%, var(--ds-measure)); margin: 0; }
+/* The one block on a card with an edge: it is a card. As tall as the tallest of them turned (lesson.js). */
+.card-face { display: grid; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); text-align: center; }
+.card-face > * { grid-area: 1 / 1; display: grid; gap: var(--ds-s3); align-content: start; }
+.card-face .eyebrow { justify-content: center; }
+.card-face p { margin-inline: auto; }
 .card-face .front { font: var(--ds-strong) var(--ds-head) var(--font-ui); }
-.card-face .doodle { max-width: 420px; }
+.card-face > :has(> .all) { align-content: center; }
 
 /* ---- Code ----------------------------------------------------------------------------------------------------------- */
 /* Code with its line numbers: one block, so the numbers line up with the rows, whatever the text's size. Pick a number to
@@ -906,18 +910,17 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 progress { width: 100%; margin-top: var(--ds-s2); }
 
 /* ---- Photos ------------------------------------------------------------------------------------------------------------- */
-.photo img { display: block; width: 100%; height: auto; max-height: 360px; object-fit: contain; border-radius: var(--ds-r-md); }
-.step-extra .photo img { max-height: 260px; }
+/* As wide as the card, and no taller than a drawing may be: a tall one stands on the text edge, no wider than its shape
+ * allows at that height (--photo-shape is its width over its height, from lesson.js), so it is whole and has no bands. */
+.photo img { display: block; width: 100%; max-width: calc(var(--ds-picture) * var(--photo-shape, 9)); height: auto; max-height: var(--ds-picture); object-fit: contain; border-radius: var(--ds-r-md); }
 .photo figcaption { margin-top: var(--ds-s2); }
 .credit { display: block; }
 
 /* ---- The opening card ----------------------------------------------------------------------------------------------------- */
 /* The goal across the card, then the steps line, the safety notes and the list, with the photo in a column beside them.
- * The photo is no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over
- * its height, from lesson.js), so a tall one is whole and has no bands; its caption has the column's width. The list of
- * steps clears it when it opens, while "See the steps" stays where it was. On a phone the photo comes first, as wide as
- * the card; in a phone's frame the chat caps, where the card would be taller than the cap, it goes under the buttons
- * (lesson.js, photoFor). */
+ * The photo is held to 240px; its caption has the column's width. The list of steps clears it when it opens, while "See
+ * the steps" stays where it was. On a phone the photo comes first, as wide as the card; in a phone's frame the chat caps,
+ * where the card would be taller than the cap, it goes under the buttons (lesson.js, photoFor). */
 #cell-goal .photo img { max-width: calc(240px * var(--photo-shape, 9)); max-height: 240px; }
 @media (min-width: 600px) {
   #cell-goal .photo { float: right; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }

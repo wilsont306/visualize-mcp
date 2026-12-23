@@ -421,8 +421,12 @@ export function start({ font }) {
   function photo(m) {
     if (!m?.src) return null;
     const img = el('img', { src: m.src, alt: m.alt ?? '', loading: 'lazy', decoding: 'async' });
-    if (m.width && m.height) Object.assign(img, { width: m.width, height: m.height });
     const fig = el('figure', { className: 'photo' }, img);
+    const shape = m.width / m.height; // its width over its height: the photo is held to a height by it (CSS)
+    if (shape > 0 && Number.isFinite(shape)) {
+      Object.assign(img, { width: m.width, height: m.height });
+      fig.style.setProperty('--photo-shape', shape);
+    }
     img.addEventListener('error', () => (fig.hidden = true));
     const credit = el('span', { className: 'credit' }, 'Photo: ', [m.author, m.license].filter(Boolean).join(', '), m.author || m.license ? ', ' : '', linkOut(m.page, 'Wikimedia Commons'));
     fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
@@ -670,6 +674,7 @@ export function start({ font }) {
   const notePhoto = (b) => media[`${b.id}:0`] ?? (b.id === 'lesson' ? null : media[b.id]);
   function noteBlock(b, c) {
     const p = photo(notePhoto(b));
+    p?.classList.add('figure');
     if (p) c.body.append(p);
     String(b.text)
       .split(/\n{2,}/)
@@ -960,15 +965,15 @@ export function start({ font }) {
     return names;
   }
 
+  // Stages in order, a row each. A stage pressed lights its parts in the drawing, which stands with the list as it does
+  // on a card of steps.
   function cycleBlock(b, c) {
     const withDiagram = b.stages.find((s) => s.diagram)?.diagram;
     const fig = withDiagram ? draw(withDiagram) : null;
-    const cards = [];
-    const list = el('ol', { className: 'stages' });
     let picked = -1; // the stage last pressed: what Ask is about
     c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, ${quoted(b.stages[picked].name)}.` });
-    b.stages.forEach((s, i) => {
-      const card = el('button', { type: 'button', className: 'stage-card' }, el('span', { className: 'name' }, `${i + 1}. ${s.name}`), el('span', { className: 'text' }, rich(s.text)));
+    const cards = b.stages.map((s, i) => {
+      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, s.name), ' ', el('span', { className: 'text' }, rich(s.text))));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
         picked = i;
@@ -979,12 +984,26 @@ export function start({ font }) {
         }
         tell({ block: b.id, type: 'cycle', stage: i + 1, name: s.name });
       });
-      cards.push(card);
-      list.append(el('li', {}, card, i < b.stages.length - 1 ? el('span', { className: 'arrow', ariaHidden: 'true' }, '→') : null));
+      return card;
     });
-    c.body.append(list);
-    if (b.loop) c.body.append(el('p', { className: 'loop-note' }, `↻ After ${b.stages.at(-1).name}, it starts again at ${b.stages[0].name}.`));
-    if (fig) c.body.append(el('figure', {}, fig.svg));
+    const list = el('ol', { className: 'stages' }, ...cards.map((card) => el('li', {}, card)));
+    const again = b.loop ? el('p', { className: 'loop-note' }, icon('redo'), `After ${b.stages.length}, it starts again at 1.`) : null;
+    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, again)));
+  }
+
+  // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
+  // .wide), and fades at the edge while more is out of sight (.more).
+  function tableBox(table) {
+    const box = el('div', { className: 'table-scroll' }, table);
+    const fit = () => {
+      box.classList.toggle('wide', box.scrollWidth > box.clientWidth);
+      box.classList.toggle('more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+    };
+    box.addEventListener('scroll', fit, { passive: true });
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(box);
+    sizes.observe(table);
+    return box;
   }
 
   function compareBlock(b, c) {
@@ -994,7 +1013,7 @@ export function start({ font }) {
       el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((col) => el('th', { scope: 'col' }, col)))),
       el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.aspect), ...r.cells.map((x) => el('td', {}, rich(x)))))),
     );
-    c.body.append(el('div', { className: 'table-scroll' }, table));
+    c.body.append(tableBox(table));
   }
 
   function flashcardsBlock(b, c) {
@@ -1013,40 +1032,35 @@ export function start({ font }) {
       if (learnt || notYet) return c.setOutcome(`${learnt} of ${n} learnt`, notYet ? 'unsure' : 'todo');
       c.setOutcome('not tried', 'todo');
     }
-    const side = eyebrow();
-    const front = el('p', { className: 'front' });
-    const back = el('p', { className: 'back', hidden: true });
-    const figSlot = el('div');
-    const face = el('div', { className: 'card-face', ariaLive: 'polite' }, side, front, back, figSlot);
+    // The card in play: its front, and under it its back once it is turned. Behind it, unseen, lies every card with its
+    // back, so the box is as tall as the tallest, and the buttons stay where they are as a card is turned.
+    const front = (card) => el('div', {}, eyebrow('Front'), el('p', { className: 'front' }, rich(card.front)));
+    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)));
+    const face = el('div', { ariaLive: 'polite' });
     const count = el('p', { className: 'small-note' });
-    c.body.append(face, count);
+    c.body.append(el('div', { className: 'card-face' }, face, ...b.cards.map((card) => el('div', { className: 'sizer', ariaHidden: 'true' }, front(card), back(card)))), count);
     const again = btn('Not yet');
     const skip = btn('Skip the cards');
     const restart = btn('Start over');
     function show() {
       const done = queue.length === 0;
-      figSlot.replaceChildren();
       count.textContent = done ? '' : `${queue.length} to go · ${learnt} learnt`;
       allLearnt ||= done;
       outcome();
       if (done) {
-        side.textContent = '';
-        front.textContent = `All ${b.cards.length} learnt.`;
-        back.hidden = true;
+        face.replaceChildren(el('p', { className: 'front all' }, `All ${b.cards.length} learnt.`));
         c.secondary(restart);
         c.primary('Continue');
         return;
       }
       const card = b.cards[queue[0]];
-      side.textContent = flipped ? 'Back' : 'Front';
-      front.replaceChildren(rich(card.front));
-      back.replaceChildren(rich(card.back));
-      back.hidden = !flipped;
-      if (flipped && card.diagram) figSlot.append(draw(card.diagram, { lit: card.highlight ?? [] }).svg);
       if (flipped) {
+        face.append(back(card));
+        if (card.diagram) face.append(draw(card.diagram, { lit: card.highlight ?? [] }).svg);
         c.secondary(again);
         c.primary('Knew it', () => answer(true));
       } else {
+        face.replaceChildren(front(card));
         c.secondary(skip);
         c.primary('Show the back', () => {
           flipped = true;
@@ -1747,10 +1761,6 @@ export function start({ font }) {
       c.eyebrow('Goal');
       const p = photo(media.lesson);
       if (p) c.body.append(p);
-      // The photo's shape, its width over its height: in the chat the card holds the photo to a height by it (CSS), under
-      // the goal or under the buttons (photoFor).
-      const shape = media.lesson?.width / media.lesson?.height;
-      if (p && shape > 0 && Number.isFinite(shape)) c.step.cell.style.setProperty('--photo-shape', shape);
       const mins = Math.max(2, Math.round(lesson.blocks.reduce((t, b) => t + minutesOf(b), 0)));
       const problems = lesson.blocks.every((b) => b.type === 'practice') ? lesson.blocks.reduce((n, b) => n + b.problems.length, 0) : 0;
       c.body.append(el('p', { className: 'eyebrow plan-h' }, `${problems ? plural(problems, 'problem') : plural(lesson.blocks.length, 'step')} · about ${mins} min${lesson.level ? ` · ${lesson.level}` : ''}`));
