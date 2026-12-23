@@ -187,6 +187,23 @@ check('the tabs work from the keyboard', {}, async (page) => {
   assert.ok(await page.evaluate(() => document.querySelector('.way.open').contains(document.activeElement)), 'Tab goes on into the open way');
 });
 
+check('the keyboard shows where it is on every link and button', {}, async (page) => {
+  const seen = new Set();
+  for (;;) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (el === document.body) return null;
+      const all = [...document.querySelectorAll('*')], { outlineStyle, outlineWidth } = getComputedStyle(el);
+      return { index: all.indexOf(el), what: el.outerHTML.slice(0, 90), ring: `${outlineStyle} ${outlineWidth}` };
+    });
+    if (!at || seen.has(at.index)) break;
+    seen.add(at.index);
+    assert.equal(at.ring, 'solid 2px', at.what);
+  }
+  assert.ok(seen.size > 25, `the keyboard only got to ${seen.size} of them`);
+});
+
 // ---------- Copying ----------
 
 check('each topic copies its prompt', {}, async (page) => {
@@ -563,6 +580,8 @@ check('links, ids, icons and the tags for search and sharing', {}, async (page) 
   });
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'an id is there twice');
   assert.deepEqual([...new Set(uses)].sort(), [...symbols].sort(), 'icons used, and icons there');
+  const downloads = await page.locator('a', { hasText: 'Download' }).evaluateAll((all) => all.map((a) => a.getAttribute('href')));
+  assert.deepEqual(downloads, [FILE, FILE, FILE], 'the download at the top, in its tab and at the foot');
   for (const link of new Set(links)) {
     if (link.startsWith('#')) assert.ok(ids.includes(link.slice(1)), `nowhere to go: ${link}`);
     else if (!/^\w+:/.test(link)) assert.equal((await page.request.get(site.address + link)).status(), 200, link);
@@ -578,4 +597,17 @@ check('links, ids, icons and the tags for search and sharing', {}, async (page) 
   const picture = await readFile(join(SITE, 'share.png'));
   assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [1200, 630]);
   assert.deepEqual([meta['og:image:width'], meta['og:image:height']], ['1200', '630']);
+});
+
+check('the browser is told to load nothing from anywhere else', {}, async (page) => {
+  const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  const rules = Object.fromEntries(policy.split('; ').map((rule) => [rule.split(' ')[0], rule.slice(rule.indexOf(' ') + 1)]));
+  assert.equal(rules['default-src'], "'self'");
+  for (const [name, from] of Object.entries(rules)) assert.ok(["'self'", "'none'"].includes(from), `${name} ${from}`);
+});
+
+check('the show counts the sources it lists', { reducedMotion: 'reduce' }, async (page) => {
+  const said = await page.locator('[data-part=ready] b').textContent();
+  const listed = await page.locator('[data-demo=show] .sources small').allTextContents();
+  assert.equal(said, `${listed.length} sources from ${new Set(listed).size} sites.`);
 });
