@@ -92,11 +92,11 @@ async function copy(page, button) {
   return (await page.waitForFunction(() => navigator.clipboard.readText().then((text) => text !== ' ' && text))).jsonValue();
 }
 
-// Stops every demo at one of its moments.
+// Stops each demo that is named at a moment.
 const stopAt = (page, moments) => page.evaluate((times) => {
   for (const animation of document.getAnimations()) {
     const demo = animation.effect.target.closest('[data-demo]')?.dataset.demo;
-    if (!demo) continue;
+    if (!(demo in times)) continue;
     animation.pause();
     animation.currentTime = times[demo];
   }
@@ -350,6 +350,50 @@ check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {
 });
 
 // ---------- Demos ----------
+
+// The show's buttons row by row, as the lesson has them, and the lower edge of its card. On a phone how sure has a row of
+// its own, the main button takes the rest of the row it shares, and what comes next stands under the card.
+const ROWS = {
+  computer: {
+    7150: ['pause next-move', 'edge'],
+    10000: ['hint check-off', 'edge'],
+    11500: ['how-sure check', 'edge'],
+    12800: ['hint try-again', 'edge'],
+    17600: ['next done', 'edge'],
+  },
+  phone: {
+    7150: ['pause next-move', 'edge', 'after-2'],
+    10000: ['hint check-off', 'edge'],
+    11500: ['how-sure', 'hint check', 'edge'],
+    12800: ['hint try-again', 'edge'],
+    17600: ['done', 'edge', 'after-3'],
+  },
+};
+for (const [screen, options] of [['computer', {}], ['phone', PHONE]]) {
+  check(`the show has its buttons where the lesson has them on a ${screen}`, options, async (page) => {
+    await demosReady(page);
+    for (const [moment, expected] of Object.entries(ROWS[screen])) {
+      await stopAt(page, { show: Number(moment) });
+      const { rows, left } = await page.evaluate(() => {
+        const at = (el) => el.getBoundingClientRect(), things = [{ part: 'edge', x: 0, y: at(document.querySelector('.l-card')).bottom }];
+        for (const el of document.querySelectorAll('.lesson :is(.press, .how-sure, .next)')) {
+          const { x, top, bottom } = at(el);
+          if (el.checkVisibility({ checkOpacity: true })) things.push({ part: el.dataset.part, x, y: (top + bottom) / 2, el });
+        }
+        const rows = [];
+        for (const thing of things.sort((a, b) => a.y - b.y)) {
+          if (thing.y - rows.at(-1)?.at(-1).y < 2) rows.at(-1).push(thing);
+          else rows.push([thing]);
+        }
+        const main = things.find(({ el }) => el?.matches('.go')).el, second = things.find(({ el }) => el?.matches('.press:not(.go)'))?.el;
+        const row = at(main.closest('.foot')).width - 24, taken = at(main).width + (second ? at(second).width + 8 : 0);
+        return { rows: rows.map((row) => row.sort((a, b) => a.x - b.x).map(({ part }) => part).join(' ')), left: row - taken };
+      });
+      assert.deepEqual(rows, expected, `${moment} ms into the show`);
+      if (screen === 'phone') assert.ok(Math.abs(left) < 1, `${left} pixels left beside the main button, ${moment} ms into the show`);
+    }
+  });
+}
 
 // The blue is as wide below the show's windows as beside and above them, when there is no pause button to stand in it.
 async function evenRoom(page) {

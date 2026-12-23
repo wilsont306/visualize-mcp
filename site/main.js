@@ -224,9 +224,11 @@ const DEMOS = {
       see(part('a-rule'), [right]);
       pop(part('a-right'), [right]);
       rise(part('correct'), [right + 60], 8);
-      see(part('hint'), [0, guess], [wrong, right]);
+      const above = spot(part('how-sure')).top < spot(part('hint')).top; // on a phone, where it doesn't take Hint's place
+      see(part('hint'), ...(above ? [[0, right]] : [[0, guess], [wrong, right]]));
       see(part('how-sure'), [guess, wrong]);
-      see(part('next'), [right]);
+      see(part('after-2'), [0, asks]);
+      for (const line of ['next', 'after-3']) see(part(line), [right]);
       see(part('check-off'), [0, guess], [again, guess2]);
       see(part('check'), [guess, wrong], [guess2, right]);
       see(part('try-again'), [wrong, again]);

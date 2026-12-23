@@ -211,11 +211,13 @@ h1 .line { display: block; }
 .press .i { width: 16px; height: 16px; }
 .press.go { border-color: #0000; background: var(--go); color: #fff; }
 .press.off { background: #eceae2; color: #5c5b55; }
-.how-sure { display: flex; border: 1px solid var(--control); border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 36px; overflow: hidden; }
+.how-sure, .how-sure span { display: flex; }
+.how-sure span { border: 1px solid var(--control); border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 36px; overflow: hidden; }
 .how-sure i { padding: 0 13px; white-space: nowrap; }
 .how-sure .on { background: var(--text); color: #fff; }
 .next { padding-right: 8px; color: var(--text-2); font-size: 14px; line-height: 20px; }
 .next .i { width: 16px; height: 16px; margin-left: 2px; vertical-align: -3px; }
+.l-next { display: none; }
 
 .answers { margin: 12px -12px 0; }
 .answers li { position: relative; display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-top: 1px solid var(--hair); }
@@ -543,14 +545,22 @@ summary::-webkit-details-marker { display: none; }
   .track span > * { grid-area: 1 / 1; }
   .track .ahead { display: flex; gap: 4px; width: auto; }
   .track b { width: 16px; height: 16px; border-radius: 50%; background: var(--text); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
-  .l-main { padding: 0 8px 8px; }
+  .l-main { flex-direction: column; padding: 0 8px 12px; }
   .step { padding: 14px 14px 0; }
   .step .bars { min-height: 190px; }
   .note { font-size: clamp(13px, 4.2vw, 16px); }
   .l-title { margin-bottom: 10px; font-size: 19px; line-height: 24px; }
-  .foot { flex-direction: column; align-items: stretch; gap: 10px; }
-  .stack.main { justify-items: stretch; }
-  .press .i:last-child { display: none; }
+  /* One row: the second button, and the main one across the rest. How sure stands above them, over the line, and brings
+     its own. What comes next is under the card. */
+  .foot { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .foot .stack { display: contents; }
+  .foot .go { grid-column: 2; }
+  .foot .alone { grid-column: 1 / -1; }
+  .go .i, .foot .next { display: none; }
+  .how-sure { position: absolute; inset: auto 0 calc(100% - 4px); grid-area: auto; padding: 12px 12px 0; border-top: 1px solid var(--hair); background: #fff; }
+  .how-sure span { line-height: 42px; }
+  .l-next { display: grid; align-items: start; margin: 12px 15px 0; }
+  .l-next p { text-wrap: balance; }
   .comment { margin-block: 10px; }
 
   .card, .four .card { padding: 20px; }
