@@ -19,7 +19,7 @@ import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS
 import { holds } from './holds.js';
 import { loadFont } from './font.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, readNumber, asTyped } from './answers.js';
+import { sameText, readNumber, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1080,7 +1080,6 @@ export function start({ font }) {
     const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, rich(text)), tag);
     return { row, radio, tag, key, letter: LETTERS[k] };
   };
-  const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /[[\](){}'"=]|\d/.test(t));
 
   // A choice between options: a quiz choice or predict question, or a practice problem answered by a choice.
   // order: the order the options are shown in (indexes into q.options).

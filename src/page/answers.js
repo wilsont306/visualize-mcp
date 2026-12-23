@@ -112,6 +112,26 @@ export function sameText(typed, accepted) {
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length));
 }
 
+// ---- The look of a question's options ----
+// Set in code type, all of them, where one is code, or a number with no sentence beside it. An apostrophe is not a quote,
+// and a number of things ("3 rows") is not code.
+const CODE_SIGNS = /^(?:`[^`]+`|[\w[\]{}().,:'" +\-*/=<>!%]+)$/;
+const CODE = [
+  /^`/,
+  /[[\]{}=]/, // [1, 2], x = 5
+  /[\w\])]\((?!s\))|^[\w.]+\(s\)$/, // len(x), but not "3 row(s)"
+  /^\((?:.*,.*)?\)$/, // (1, 2)
+  /^(['"]).*\1(?!,? ?\w)|[+*%<>] ?['"]/, // 'gold', name + '!'
+  /^(?=.*\d)[\w.()]+(?: [-+*/%<>!]+ [\w.()]+|[+*/%<>!]+[\w.()]+|(?<=\b\w)-\w\b)+$/, // n - 1
+];
+const NUMBER = /^[^a-z]*\d(?:e[-+]?\d+)?[^a-z]*$/i;
+const isSentence = (t) => (t.match(/[a-z][\w'-]*/gi) ?? []).length > 3;
+export function looksLikeCode(options) {
+  const texts = options.map((t) => t.trim());
+  if (!texts.every((t) => CODE_SIGNS.test(t))) return false;
+  return texts.some((t) => CODE.some((code) => code.test(t))) || (texts.some((t) => NUMBER.test(t)) && !texts.some(isSentence));
+}
+
 // A number as it is typed: "2.5", "-3", "1,000", "15 comparisons". One comma and no point is a decimal point ("2,5"),
 // as many phones type it, unless exactly three digits follow it ("1,000"): then, as wherever there is more than one,
 // commas group thousands. NaN where there is no number.
