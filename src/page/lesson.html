@@ -731,14 +731,14 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * a line each. */
 .table-scroll { margin-inline: calc(-1 * var(--ds-s3)); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; }
 .table-scroll.more { mask-image: linear-gradient(to left, transparent, currentColor var(--ds-s6)); }
-table { width: 100%; border-collapse: collapse; border-top: var(--ds-line) solid var(--ds-hair); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
-:is(th, td) { min-width: calc(var(--ds-measure) / 5); padding: var(--ds-s2) var(--ds-s3); border-bottom: var(--ds-line) solid var(--ds-hair); text-align: start; vertical-align: top; }
+table { --cell: var(--ds-s3); width: 100%; border-collapse: collapse; border-top: var(--ds-line) solid var(--ds-hair); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
+:is(th, td) { min-width: calc(var(--ds-measure) / 5); padding: var(--ds-s2) var(--cell); border-bottom: var(--ds-line) solid var(--ds-hair); text-align: start; vertical-align: top; }
 thead th { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 tbody th { font-weight: var(--ds-strong); }
-:is(thead, tbody) :first-child:is(th, td) { min-width: 0; }
+:is(thead, tbody) :first-child:is(th, td) { min-width: 0; padding-left: var(--ds-s3); }
 .wide :first-child:is(th, td) { position: sticky; left: 0; background: var(--ds-surface); }
 /* In the narrowest frames a table of two things fits without scrolling: closer cells, in the captions' size. */
-@media not all and (min-width: 360px) { table { font: var(--ds-regular) var(--ds-cap) var(--font-ui); } :is(th, td) { padding-inline: var(--ds-s2); } }
+@media not all and (min-width: 360px) { table { --cell: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); } }
 
 /* ---- Flashcards ----------------------------------------------------------------------------------------------------- */
 /* The one block on a card with an edge: it is a card. As tall as the tallest of them turned (lesson.js). */
@@ -918,7 +918,7 @@ tbody th { font-weight: var(--ds-strong); }
 /* What to look for and the pro's moments, a row each, then your try; the pro clip and the comparison folded under them. A
  * player shows only once its clip is there. */
 .refs, .checkpoints, .moments { display: grid; list-style: none; padding: 0; }
-.checkpoints, .moments { gap: var(--ds-s1); }
+.checkpoints { gap: var(--ds-s1); }
 .body > * + h3 { margin-top: var(--ds-s4); }
 .body > h3 + * { margin-top: var(--ds-s1); }
 .body > h3 + .refs { margin-top: 0; }
@@ -938,7 +938,11 @@ tbody th { font-weight: var(--ds-strong); }
 :is(.pro-compare, .report) > * + * { margin-top: var(--ds-s3); }
 .pro-compare > summary + * { margin-top: 0; }
 .similarity { font: var(--ds-strong) var(--ds-head) var(--font-ui); }
+/* Its columns hold a figure each, so they are no wider than that, and all five fit a phone. */
+.report table { --cell: var(--ds-s2); }
+.report :is(th, td) { min-width: 0; }
 .report tbody th { white-space: nowrap; }
+.moments { gap: var(--ds-s3); }
 .moments li { display: flex; align-items: center; gap: var(--ds-s3); }
 .moments span { flex: 1; }
 progress { width: 100%; }

@@ -478,7 +478,9 @@ Five kinds. One state set for all of them.
 - A column is at least a fifth of the measure wide, so a few words do not take a line each.
 - Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), and its far edge fades
   while more is out of sight. One that fits has no ground anywhere.
-- Under 360px: cells have 8px sides and `--ds-cap`, so a table of two things fits without scrolling.
+- Under 360px: cells have 8px sides and `--ds-cap`, so a table of two things fits without scrolling. The first column's
+  words stay on the text edge.
+- The figures of two clips compared: columns as narrow as their words, with 8px sides, so all five fit a phone.
 - Must not: use a second rule weight or fill the header.
 
 ### Figures and the run

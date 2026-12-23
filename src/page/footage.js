@@ -301,7 +301,7 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
           'table',
           {},
           el('thead', {}, el('tr', {}, ...['Part', 'Pro', 'You', 'Pace', 'Most off'].map((h) => el('th', { scope: 'col' }, h)))),
-          el('tbody', {}, ...result.phases.map((p) => el('tr', {}, el('th', { scope: 'row' }, `${p.phase} of ${result.phases.length}`), el('td', {}, `${p.proSeconds} s`), el('td', {}, `${p.yourSeconds} s`), el('td', {}, `${p.tempo}×`), el('td', {}, `${p.feature} ${p.gap > 0 ? '+' : ''}${p.gap}°`)))),
+          el('tbody', {}, ...result.phases.map((p) => el('tr', {}, el('th', { scope: 'row' }, `${p.phase} of ${result.phases.length}`), el('td', {}, `${p.proSeconds}\u00a0s`), el('td', {}, `${p.yourSeconds}\u00a0s`), el('td', {}, `${p.tempo}×`), el('td', {}, `${p.feature} ${p.gap > 0 ? '+' : ''}${p.gap}°`)))),
         ),
       ),
       el('ul', { className: 'moments' }, ...result.feedback.map((f) => {

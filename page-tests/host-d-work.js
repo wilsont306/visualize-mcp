@@ -247,6 +247,7 @@ const WALKS = [
     await loadClip(host, 'Load the pro clip');
     await button(card, 'Track and compare').click();
     await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
+    assert.equal(await card.locator('.report .table-scroll').evaluate((box) => box.scrollWidth <= box.clientWidth), true, 'the figures fit: nothing to scroll to');
     await see('footage, compared');
   }],
 ];
