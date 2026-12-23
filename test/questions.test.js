@@ -1,6 +1,7 @@
 // Questions that need understanding, and reasons that teach. What a lesson may give for that: its key points for the
 // recap ("keyPoints"), a reason for each likely wrong answer to a typed problem ("wrong"), and a new case of a choice
-// problem ("again"). Then what teach's result says of the questions in the lesson it has just shown.
+// problem ("again"). Then what teach's result says of the questions in the lesson it has just shown, and what the model
+// is told about writing them.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -11,6 +12,7 @@ import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const copy = (x) => structuredClone(x);
+const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
 const EXAMPLES = await Promise.all(['balisong-y2k', 'quicksort', 'python-basics'].map(async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'))));
 
 // ---- A lesson with all three ----------------------------------------------------------------------------------------
@@ -83,12 +85,14 @@ const said = (change) => {
 // The server, as a chat reaches it.
 const store = hostedStore();
 let client;
+let teach;
 before(async () => {
   await store.saveBrief(`r-${'a'.repeat(24)}`, BRIEF);
   const [a, b] = InMemoryTransport.createLinkedPair();
   await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(a);
   client = new Client({ name: 'learn-questions-test', version: '0.0.0' });
   await client.connect(b);
+  teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
 });
 after(() => client.close());
 async function call(name, args) {
@@ -306,4 +310,46 @@ test('the three examples get no lines at all: each has key points, and one has l
   const problems = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.problems ?? []));
   for (const kind of ['number', 'text']) assert.ok(problems.some((p) => p.kind === kind && p.wrong && p.again?.wrong), `a ${kind} problem with likely wrong answers, and in its new case`);
   assert.ok(problems.some((p) => p.kind === 'choice' && p.again));
+});
+
+// ---- What the model is told -------------------------------------------------------------------------------------------
+
+test('teach’s description says each rule for questions and reasons once', () => {
+  const RULES = {
+    'options are alike': /alike in length and form/g,
+    'a wrong option is a real mistake': /each wrong one is a mistake learners make/g,
+    'the right option moves': /vary the place of the right one/g,
+    'a why is read before a second try': /read before a second try/g,
+    'a why leaves the rest to them': /leave the right answer and the way to it for them to find/g,
+    'a because holds the rule': /guessed right reads only that/g,
+    'a new case stands alone': /makes sense by itself/g,
+    'a new case has another answer': /different right answer/g,
+    'an order item stands alone': /each clear on its own/g,
+    'where a rule stops': /say where it stops/g,
+    'the last question does what the goal says': /do what the goal says/g,
+    'a whole query to choose': /choose between whole ones/g,
+    'key points': /"keyPoints"/g,
+    'likely wrong answers': /"wrong"/g,
+  };
+  for (const [rule, words] of Object.entries(RULES)) assert.equal(teach.description.match(words)?.length, 1, rule);
+});
+
+test('the schema says it at the field too, for a chat that cuts the description short', () => {
+  const { keyPoints, blocks } = teach.inputSchema.properties.lesson.properties;
+  const items = (type, list) => blocks.items.oneOf.find((b) => b.properties.type.const === type).properties[list].items.oneOf;
+  const [quizzes, problems] = [items('quiz', 'questions'), items('practice', 'problems')];
+  assert.match(keyPoints.description, /recap.*where it stops/);
+  for (const { properties: q } of [...quizzes, ...problems].filter((k) => k.properties.options)) {
+    assert.match(q.options.description, /alike in length and form/i);
+    assert.match(q.why.description, /before a second try.*null for the right one/);
+    assert.match(q.again.description, /by itself.*another right answer|another right answer.*by itself/);
+  }
+  for (const { properties: q } of quizzes.filter((k) => k.properties.options)) assert.match(q.because.description, /^The rule /);
+  assert.match(quizzes.find((k) => k.properties.items).properties.items.description, /on its own/);
+  for (const { properties: q } of problems.filter((k) => !k.properties.options)) assert.match(q.wrong.description, /without the right answer/);
+});
+
+test('the lesson format says the same', () => {
+  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
+  assert.doesNotMatch(FORMAT, /Choice problems do not take one/);
 });

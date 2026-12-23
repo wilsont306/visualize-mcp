@@ -67,11 +67,11 @@ const shape = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('region'), id: name, style, points: some(point, 3, LIMITS.points).describe('a closed outline, shaded inside') }),
 ]);
 
-const options = some(line, 2, LIMITS.options);
+const options = some(line, 2, LIMITS.options).describe("Alike in length and form, each wrong one a mistake learners make. Shown in this order: vary the right one's place");
 const answer = whole(0, LIMITS.options - 1).describe('Index of the right option');
-const why = some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('One per option: why it is wrong, or null for the right one');
+const why = some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option, read before a second try, so without the right answer; null for the right one');
 const qhint = line.optional().describe("A nudge after a miss that doesn't give the answer away");
-const because = line.optional().describe('Why the right option is right, in a sentence; shown with the answer');
+const because = line.optional().describe('The rule that makes the right option right, in a sentence. Someone who guessed right reads only this');
 // A new case of a question or problem, for the review to ask in its place. fields are its own, and without names what
 // they leave out: kind, and a predict's reveal. What each field is for is said on the question or problem itself, so
 // here they are bare.
@@ -80,14 +80,14 @@ const again = (fields, without = 'kind') =>
   z
     .strictObject(Object.fromEntries(Object.entries(fields).map(([k, field]) => [k, bare(field)])))
     .optional()
-    .describe(`The same idea on a new case, in the same fields without ${without}. The review asks it in place of this one`);
+    .describe(`The same idea on a new case, without ${without}, for the review: clear by itself, with another right answer`);
 
 const choiceFields = { q: line, options, answer, why, because, hint: qhint };
 const predictFields = { ...choiceFields, q: line.describe('A change or situation; the student predicts what happens') };
 const question = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('choice'), ...choiceFields, again: again(choiceFields) }),
   z.strictObject({ kind: z.literal('predict'), ...predictFields, reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered'), again: again(predictFields, 'kind or reveal') }),
-  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order; the page shuffles them'), because: line.optional().describe('Why this is the order, in a sentence, e.g. what has to happen before what. The page shows it with the answer') }),
+  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, in a sentence, e.g. what has to happen before what. The page shows it with the answer') }),
   z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart, in a sentence. The page shows it with the answer') }),
 ]);
 

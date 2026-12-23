@@ -216,12 +216,14 @@ Make a lesson someone can learn from now:
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
 - Give every block a "summary": a short line, about 40 characters, that says what the step is for and does not repeat its title ("Guess first: what does a sorted list do?"). The page shows it under the step's name in the outline of steps.
 - One idea per note, and one action per step, starting with a verb.
+- When a rule doesn't hold everywhere, say where it stops, in the block that gives it ("on most coasts").
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
 - Ask a predict question before the block that shows its answer, not after.
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
-- Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
-- Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
-- Add "again" to choice and predict questions and to number, text and choice problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
+- Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
+- Give every choice and predict question a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss that does not give the answer away.
+- Add "again" to choice and predict questions and to number, text and choice problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.
+- Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
 
@@ -240,8 +242,8 @@ Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, 
 - cycle: stages in order, each with what happens in it; loop, when the last leads back to the first.
 - compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.
 - flashcards: cards to turn over, for what has to be known by heart: terms, signs, numbers.
-- quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
-- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
+- quiz: choice and predict, order (items in the right order, each clear on its own: the page shuffles them), label (put a diagram's labels back). Options are alike in length and form, and each wrong one is a mistake learners make. They show in the order written, so vary the place of the right one. Each wrong option has a "why" (null for the right one), read before a second try: say what is wrong with that option, and leave the right answer and the way to it for them to find.
+- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem "wrong": 1 to ${LIMITS.wrong} likely wrong answers, each with a "why" that says what went wrong on the way there, without the right answer.
 
 The lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
