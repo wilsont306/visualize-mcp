@@ -3,7 +3,8 @@
 // The outline of steps and its strip, as the walk of the merged page asked: always whole and never a sliver, whatever
 // is open above them; in the chat the strip does not scroll inside itself, and the ends that say how many more steps
 // there are open the outline at those steps; the outline opens beside the card only where both have their room, and
-// over it elsewhere; and it keeps out of the way of the card, the run and the settings.
+// over it elsewhere; it keeps out of the way of the card, the run and the settings; and a step pressed in it opens,
+// though the frame changes height under the press.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -197,6 +198,30 @@ const goBy = (frame, ms) =>
   }, ms);
 // Two frames drawn: what a press or a new size brings has shown.
 const drawnTwice = (frame) => frame.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+// Whether a press in the middle of a part of the page is on it: it shows there.
+const pressable = (part) =>
+  part.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return e.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+  });
+// The mouse held down on a part of the page while change(1), change(2) and change(3) are made, each one drawn, and then
+// let go. Gives how far the part moved under it (null: it no longer shows).
+async function holdThrough(tab, frame, part, change) {
+  assert.ok(await pressable(part), 'it shows where the mouse presses it');
+  const p = await onScreen(tab, part);
+  await tab.mouse.move(p.x, p.y);
+  await tab.mouse.down();
+  for (const k of [1, 2, 3]) {
+    await change(k);
+    await drawnTwice(frame);
+  }
+  const moved = (await part.isVisible()) ? Math.round((await onScreen(tab, part)).y - p.y) : null;
+  await tab.mouse.up();
+  await drawnTwice(frame);
+  return moved;
+}
+// The step you are on, by its place in the outline (0 is the goal), whichever way the outline shows.
+const stepOn = (frame) => frame.evaluate(() => [...document.querySelectorAll('#chips .chip')].findIndex((c) => c.getAttribute('aria-current') === 'step'));
 
 // The pixels of a PNG as Chromium saves a screenshot (8 bits a channel, RGB or RGBA, not interlaced): at(x, y) is its
 // [r, g, b].
@@ -859,6 +884,161 @@ test('an end of the strip opens the outline at the steps it counts: tapped, with
   }
   assert.ok(ups > 0, 'the end above was tried too');
 });
+
+// A press counts only if the button is let go where it went down. A chat may slide the frame to each new height, as the
+// MCP Apps reference host does, and a card changes its own as what is in it does.
+test('in the chat a number or an end of the strip that is held down stays under the mouse while the frame or the card changes height, and the press counts: the step opens, or the outline', { timeout: 240000 }, async () => {
+  const long = await longLesson();
+  for (const size of [{ width: 760 }, { width: 717, maxHeight: 460 }]) {
+    const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context, containerDimensions: size }, { width: size.width });
+    try {
+      await bridge.sendToolInput({ arguments: long.args });
+      await bridge.sendToolResult(long.taught);
+      await opened(frame);
+      await press(frame);
+      const chips = frame.locator('#chips .chip');
+      const total = await chips.count();
+      // The strip as it is: its first number, its last, and its ends.
+      const strip = async () => {
+        const o = await outline(frame);
+        return { mode: o.mode, first: o.chips.findIndex((c) => c.shown), last: o.chips.findLastIndex((c) => c.shown), ends: o.more.map((m) => m.text) };
+      };
+      const taller = (px) => tab.evaluate((by) => {
+        const f = document.getElementById('f');
+        f.style.height = `${f.offsetHeight + by}px`;
+      }, px);
+      // The open card with this much more room in it than it needs.
+      const roomier = async (px) => {
+        await frame.evaluate((by) => (document.querySelector('.step[data-state="now"] .cell').style.paddingBottom = `${by}px`), px);
+        await drawnTwice(frame);
+      };
+      // On step k, holds down each part of the strip that which() picks while change is made, from a card this roomy.
+      const each = async (k, what, change, { room = 0, which = () => true } = {}) => {
+        const lay = async (px) => {
+          if ((await outline(frame)).mode === 'over') await tab.keyboard.press('Escape');
+          if ((await stepOn(frame)) !== k) await goTo(frame, k);
+          await roomier(px);
+          return strip();
+        };
+        const { first, last, ends } = await lay(room);
+        assert.ok(ends.length > 0, `step ${k}: the strip leaves some out`);
+        const parts = [...Array.from({ length: last - first + 1 }, (_, i) => first + i), ...(first > 0 ? ['#more-up'] : []), ...(last < total - 1 ? ['#more-down'] : [])];
+        for (const part of parts.filter((name) => which(name, first, last))) {
+          const said = `on ${k}, ${what}, ${part} held (${JSON.stringify(await lay(room))})`;
+          assert.equal(await holdThrough(tab, frame, typeof part === 'number' ? chips.nth(part) : frame.locator(part), change), 0, `${said}: it stays under the mouse`);
+          if (typeof part === 'number') assert.equal(await stepOn(frame), part, `${said}: its step opens`);
+          else assert.equal((await outline(frame)).mode, 'over', `${said}: the outline opens`);
+        }
+        await lay(0);
+      };
+      if (size.maxHeight) {
+        await each(1, `the frame a little taller, in a chat ${size.maxHeight}px high`, taller);
+      } else {
+        // With less room the strip loses what is at its end. It has as many places as with the card at its own height:
+        // one is for the end below, and one for the end above if it has one.
+        const shorter = async (k, what) => {
+          const own = await strip();
+          const places = own.last - own.first + 1 + own.ends.length;
+          await each(k, what, (i) => roomier(60 - 20 * i), { room: 60, which: (part, first) => part === '#more-up' || part < first + places - (first > 0 ? 2 : 1) });
+        };
+        // The strip at its start, with an end on both sides, and at its end.
+        for (const k of [0, 4, 12]) {
+          await each(k, 'the frame a little taller', taller);
+          await each(k, 'the card taller', (i) => roomier(20 * i), { which: (part, first, last) => [first, last, '#more-up', '#more-down'].includes(part) });
+          await shorter(k, 'the card shorter');
+        }
+        // A press may leave the keyboard where it was, as in Safari and Firefox on a Mac.
+        await frame.evaluate(() => addEventListener('mousedown', (e) => e.preventDefault()));
+        await shorter(12, 'the card shorter, the button without the keyboard');
+      }
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+});
+
+test('in a chat that slides the frame to its height, a number pressed while it still slides opens its step', { timeout: 120000 }, async () => {
+  const long = await longLesson();
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
+  try {
+    await bridge.sendToolInput({ arguments: long.args });
+    await bridge.sendToolResult(long.taught);
+    await opened(frame);
+    await press(frame);
+    // The chat slides the frame to each height the page asks for: here as far along its way as the test says, so that it
+    // makes no difference how busy the machine is.
+    await tab.evaluate(() => (document.getElementById('f').style.transition = 'height 60s linear'));
+    const asked = () => tab.evaluate(() => document.getElementById('f').style.height);
+    const slid = async (part) => {
+      await tab.evaluate((p) => {
+        const [slide] = document.getElementById('f').getAnimations();
+        slide.pause();
+        slide.currentTime = p * slide.effect.getComputedTiming().duration;
+      }, part);
+      await drawnTwice(frame);
+    };
+    // The first number that shows (the goal's), then the last one, and again: each but the first is pressed while the
+    // frame slides for the one before.
+    let slides = false;
+    for (const end of [0, -1, 0, -1]) {
+      const k = (await outline(frame)).chips.flatMap((c, j) => (c.shown ? [j] : [])).at(end);
+      const p = await onScreen(tab, frame.locator('#chips .chip').nth(k));
+      await tab.mouse.move(p.x, p.y);
+      await tab.mouse.down();
+      if (slides) for (const part of [0.4, 0.6, 0.8]) await slid(part);
+      const was = await asked();
+      await tab.mouse.up();
+      assert.equal(await stepOn(frame), k, `number ${k} opens its step`);
+      await until(asked, (height) => height !== was, `the page to ask for step ${k}'s height`);
+      await slid(0.2);
+      slides = true;
+    }
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// In a side panel and in full screen the numbers and the rows scroll in their boxes.
+for (const [what, size, parts] of [
+  ['a number of the strip', { width: 717, height: 380 }, '#chips .chip'],
+  ['a row beside the card', { width: 1200, height: 420 }, '#map-list .map-row'],
+]) {
+  test(`where the view fills the window, ${what} that is held down while the window changes height stays under the mouse, and opens its step`, { timeout: 120000 }, async () => {
+    const long = await longLesson();
+    const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: size.width });
+    const { tab, frame, bridge, seen } = host;
+    try {
+      await windowed(host, size);
+      await bridge.sendToolInput({ arguments: long.args });
+      await bridge.sendToolResult(long.taught);
+      await opened(frame);
+      await press(frame);
+      const all = frame.locator(parts);
+      const total = await all.count();
+      let tried = 0;
+      // Half way, with more above and below; and at the end.
+      for (const k of [6, total - 1]) {
+        for (let j = 0; j < total; j++) {
+          if ((await stepOn(frame)) !== k) await goTo(frame, k);
+          await windowed(host, size);
+          await drawnTwice(frame);
+          if (!(await pressable(all.nth(j)))) continue;
+          tried += 1;
+          const moved = await holdThrough(tab, frame, all.nth(j), (i) => windowed(host, { ...size, height: size.height + 2 * i }));
+          // Scrolled to their end, they go down with it as the box grows, by as much.
+          assert.ok(moved !== null && Math.abs(moved) <= 6, `on ${k}, ${j} held: it stays under the mouse: moved ${moved}px`);
+          assert.equal(await stepOn(frame), j, `on ${k}, ${j} held: its step opens`);
+        }
+      }
+      assert.ok(tried > 4, `${tried} tried`);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  });
+}
 
 test('in the chat the arrows go on past the numbers the strip shows: each one they reach shows, with the keyboard on it; an end then counts from there, and Enter opens the step', { timeout: 120000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
