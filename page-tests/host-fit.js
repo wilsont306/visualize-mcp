@@ -52,7 +52,7 @@ test('inline, the frame is as tall as the step: it shrinks after a tall step, an
     await press(frame);
     assert.equal(await at(frame), 'step-run');
     const tall = await fitted(frame, seen);
-    await press(frame);
+    await onward(frame);
     assert.equal(await at(frame), 'step-check');
     const short = await fitted(frame, seen);
     assert.ok(short.asked < tall.asked - 200, `after the algorithm (${tall.asked}px) the page asks for less (${short.asked}px)`);
@@ -174,7 +174,7 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     await shoot(tab, frame, 'fit');
 
     // A step that fits has no line.
-    await press(frame);
+    await onward(frame);
     assert.equal(await at(frame), 'step-check');
     assert.ok(await room.isHidden(), 'the quiz step fits');
 
@@ -195,7 +195,7 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     assert.ok(await room.isHidden(), 'the step fits under it');
     await frame.locator('label.seg', { hasText: 'Larger' }).click();
     await until(() => room.isVisible(), Boolean, 'the line once larger text makes the step taller');
-    await frame.locator('label.seg', { hasText: 'Normal' }).click();
+    await frame.locator('#settings label.seg', { hasText: 'Normal' }).click();
     await until(() => room.isHidden(), Boolean, 'no line at the normal size');
     await frame.locator('#settings-btn').click();
 
@@ -236,8 +236,8 @@ test('without a cap from the host, the algorithm, 3D and footage steps offer ful
     await teach(bridge, 'quicksort');
     await opened(frame);
     const quick = [];
-    for (let k = 0; k < 3; k++) {
-      await press(frame);
+    for (const next of [press, press, onward]) {
+      await next(frame);
       quick.push(await shown());
     }
     assert.deepEqual(quick, [{ step: 'step-idea', line: false }, { step: 'step-run', line: true }, { step: 'step-check', line: false }]);

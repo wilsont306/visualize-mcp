@@ -1360,17 +1360,17 @@ test('keys-1: back on a step whose last question was skipped, Enter goes on, and
 });
 
 test('keys-13: Python is said once: that it didn’t load, on a card it is for, however many cards wait on it; and that it runs, though Check runs the lesson’s solution too', { timeout: 90000 }, async () => {
-  const words = (what) => `Python didn't load. Claude can check your ${what} in the chat.`;
+  const words = "Python didn't load. Claude can check your answer in the chat.";
   const { blocks } = lessonOf('python-basics');
   const code = blocks.flatMap((b, k) => (b.type === 'code' ? [k + 1] : []));
   for (const [where, open, says] of [
-    ['on a code card', async (f) => toStep(f, code[2]), [words('code')]],
+    ['on a code card', async (f) => toStep(f, code[2]), [words]],
     ['on a card to read', async (f) => toStep(f, 1), []],
     ['in the whole lesson', async (f) => {
       await f.locator('#settings-btn').click();
       await f.locator('label.seg', { hasText: 'The whole lesson' }).click();
       await until(() => state(f), (s) => s.whole, 'the whole lesson');
-    }, [words('guess')]],
+    }, [words]],
   ]) {
     const host = await lessonIn('python-basics', filled(1200, 800), { width: 1200, height: 800, python: 'wait' });
     const { frame } = host;
@@ -1853,6 +1853,18 @@ async function walkLesson(host) {
         const last = i === b.problems.length - 1;
         reached.push((await key(host, 'Enter', last ? next : { band: '', focus: new RegExp(`^${id(k)}: input`) }, last ? 'Enter: Continue' : 'Enter: Next problem')).step);
       }
+    } else if (b.type === 'algorithm') {
+      // Enter makes one move of the run and leaves the keyboard where it is; then the step is left by the line that says
+      // what comes next, or, where the open outline shows that, by its row there.
+      await key(host, 'Enter', {}, `Enter: Next move of ${b.id}`);
+      assert.match(await now(frame).locator('.algo-controls .count').textContent(), /^Move 1 of /);
+      if (await frame.locator('.next').isVisible()) await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button "Next ?${k + 2} `));
+      else {
+        await tabTo(host, /^outline: button#map-btn/, true);
+        await tabTo(host, new RegExp(`^outline: button "${k + 1}\\. `));
+        await key(host, 'ArrowDown', { focus: new RegExp(`^outline: button "${k + 2}\\. `) }, 'ArrowDown: the next step');
+      }
+      reached.push((await key(host, 'Enter', next, `Enter: on from ${b.id}`)).step);
     } else reached.push((await key(host, 'Enter', next, `Enter: Continue from ${b.id}`)).step);
   }
   return [...new Set(reached)];

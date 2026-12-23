@@ -438,7 +438,7 @@ export function codeBlock(b, ctx) {
     why.textContent = err?.message ?? String(err);
     sent.textContent = '';
     // Once Claude has it, or the step is over, there is nothing left to check.
-    instead.textContent = over || sentOn ? '' : b.task === 'run' ? 'Read the code, then go on.' : `Claude can check your ${predicting ? 'guess' : 'code'} in the chat.`;
+    instead.textContent = over || sentOn ? '' : b.task === 'run' ? 'Read the code, then go on.' : 'Claude can check your answer in the chat.';
     down.hidden = false;
     const pressed = document.activeElement === runBtn; // it goes while Python is not there
     atFoot();

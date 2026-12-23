@@ -10,7 +10,7 @@
 // where there is a result to tell; a phone's list and the opening card's say it for every step, beside the name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, SHOTS } from './harness.js';
+import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, SHOTS, onward } from './harness.js';
 
 useHost();
 
@@ -191,7 +191,7 @@ test('at 1200px the outline is open with a summary on every row, the card keeps 
 
       // Some results: step 2 walked past, step 3 answered wrong.
       await press(frame);
-      await press(frame);
+      await onward(frame);
       assert.equal(await at(frame), 'step-check');
       // A letter pressed on the outline is not an answer to the card's question.
       await row(frame, 3).press('b');
@@ -270,7 +270,7 @@ test('at 760px inline it is folded to a strip of numbers, and opens over the car
       await opened(frame);
       await press(frame);
       await press(frame);
-      await press(frame);
+      await onward(frame);
       await now(frame).locator('.opt').nth(1).click();
       await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
       await frame.locator('.chip').nth(4).click();
@@ -431,7 +431,7 @@ test('inline with no room beside the card, the frame grows to show an outline op
     await teach(bridge, 'quicksort');
     await opened(frame);
     // The rows with the most to say: the question missed, one of the two problems right, and back on the comparison.
-    for (const _ of [1, 2, 3]) await press(frame);
+    for (const next of [press, press, onward]) await next(frame);
     await now(frame).locator('.opt').nth(1).click();
     await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
     await frame.locator('.chip').nth(5).click();
@@ -543,7 +543,7 @@ test('back on the opening card, its list says how each step went beside its name
     // Step 1 read, the run walked past, the question missed, the comparison read, and one of the two problems right.
     await press(frame);
     await press(frame);
-    await press(frame);
+    await onward(frame);
     await now(frame).locator('.opt').nth(1).click();
     await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
     await frame.locator('.chip').nth(4).click();
@@ -791,7 +791,7 @@ test('a row of the outline says how its step went where there is a result to tel
     const quick = results.quicksort.result.structuredContent.lesson;
     await teach(bridge, 'quicksort');
     await opened(frame);
-    for (const _ of [1, 2, 3]) await press(frame);
+    for (const next of [press, press, onward]) await next(frame);
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').nth(quick.blocks[2].questions[0].answer).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();

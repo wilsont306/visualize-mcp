@@ -51,7 +51,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     const down = step.locator('.py-down');
     await down.waitFor({ timeout: 30000 });
     assert.equal(await down.locator('.band-h').textContent(), "Python didn't load.");
-    assert.equal(await down.locator('.band-h + p').textContent(), 'Claude can check your guess in the chat.');
+    assert.equal(await down.locator('.band-h + p').textContent(), 'Claude can check your answer in the chat.');
     assert.equal(await step.locator('.status').textContent(), '', 'no other line about it');
     // What the browser said is folded away.
     const more = down.locator('details');
@@ -97,7 +97,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await jump(frame, 'squares');
     assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, not sure');
     await now(frame).locator('.py-down').waitFor({ timeout: 30000 });
-    assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your code in the chat.');
+    assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your answer in the chat.');
     assert.equal(await label(frame), 'Check without running');
     assert.equal(await now(frame).getByRole('button', { name: 'Run', exact: true }).count(), 0, 'and nothing to press that cannot run');
     assert.deepEqual(unexpected(seen), []);
