@@ -44,6 +44,90 @@ async function call(name, args, on = client) {
 }
 const plan = async (kind, more = {}) => (await call('research_plan', { topic: 'x', kind, ...more })).text;
 
+// ---- A word to the student before the search ---------------------------------------------------------------------
+
+const FIRST_WORDS = /Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes\. Don't give away what the lesson will ask them to guess\./;
+
+test('the instructions ask for a word to the student before the search, right after the order of the tools', () => {
+  const [first] = INSTRUCTIONS.split('\n');
+  const [order, next] = first.split('save_research, then teach. ');
+  assert.match(order, /research_plan, then your own web search, then $/);
+  assert.match(next, new RegExp(`^${FIRST_WORDS.source} If they only want a quick answer, give it and offer a lesson\\.$`));
+  assert.ok(INSTRUCTIONS.length < 2048, `${INSTRUCTIONS.length} characters: some clients cut longer instructions there`);
+});
+
+test('the learn prompt has it as a step between the plan and the search', async () => {
+  const { messages } = await client.getPrompt({ name: 'learn', arguments: { topic: 'tides' } });
+  const steps = messages[0].content.text.split('\n');
+  const at = (re) => steps.findIndex((s) => re.test(s));
+  assert.ok(at(FIRST_WORDS) > at(/research_plan/), 'after the plan is asked for');
+  assert.equal(at(/Search the web/), at(FIRST_WORDS) + 1, 'and just before the search');
+  assert.match(steps[at(/Search the web/)], /stop when it says/);
+});
+
+// ---- The plan ----------------------------------------------------------------------------------------------------
+
+// The longest plan before this one was rewritten, for the topic "x": a skill's.
+const LONGEST = 2065;
+
+for (const kind of KINDS) {
+  test(`the plan for ${kind === 'algorithm' ? 'an' : 'a'} ${kind}: a word to the student first, what is needed, what is extra, and when to stop`, async () => {
+    const text = await plan(kind);
+    const lines = text.split('\n');
+    assert.match(lines[0], new RegExp(`^Research plan for "x" \\(${kind}\\)`));
+    assert.match(lines[1], new RegExp(`^${FIRST_WORDS.source}$`), 'the student reads something before the search');
+    // What is needed.
+    assert.match(text, /3 or more sources from 2 or more websites, expert ones first/);
+    assert.match(text, /facts the lesson needs \(3 or more\), each citing its sources/);
+    assert.match(text, /Where sources disagree, or a simple rule stops being true .*, keep that as a fact too/);
+    assert.match(text, /mistakes and wrong ideas learners have/);
+    assert.match(text, /Then call save_research, with source ids on every fact and mistake/);
+    // When to stop.
+    assert.match(text, /[Aa]bout 6 to 10 searches are enough/);
+    assert.match(text, /Stop with 3 sources, the facts.* in hand: the student is waiting/);
+    // What is extra, and said to be. A video is for a skill, and is never on the list of what is needed.
+    const extra = lines.find((l) => /^Only if it turns up on the way: /.test(l));
+    assert.match(extra, /the sources' own exercises, what to know or have first, a fact that surprises/);
+    assert.equal(/\bvideo\b/.test(extra), kind === 'skill');
+    assert.doesNotMatch(text.replace(extra, ''), /\bvideo\b/);
+    // Nothing is made up to get there faster.
+    assert.match(text, /Do not invent sources or URLs/);
+    assert.match(text, /read only as a search extract counts/);
+    assert.ok(text.length <= LONGEST, `${text.length} characters, at most ${LONGEST}`);
+    // The line on photos, the last that every kind of topic has.
+    assert.ok(text.includes(PLAN.common.at(-1)) && /photo/.test(PLAN.common.at(-1)));
+  });
+}
+
+test('a skill’s plan asks what a beginner needs to know it came out right, and for a video’s times only as they are given', async () => {
+  const text = await plan('skill');
+  for (const re of [/the grip or stance, the motion, the timing/, /the names of the parts/, /tell it came out right/, /what each common mistake looks like/, /undo it or start again/, /what they need to hand/, /safety advice/]) assert.match(text, re);
+  assert.match(text, /a professional or expert video\. Its start and end times come from its page or the player's chapters: don't guess them/);
+  assert.match(text, /Stop with 3 sources, the facts, the mistakes and the safety advice in hand/);
+});
+
+test('a concept’s plan asks for small programs when the topic is code', async () => {
+  assert.match(await plan('concept'), /topic is code \(a language, SQL, a library\).*small programs that run as they are, what each prints, and the errors beginners meet/);
+});
+
+test('research_plan takes the minutes the student has: a small part for a few, a lesson and then the next part for many', async () => {
+  for (const kind of KINDS) {
+    const short = await plan(kind, { minutes: 5 });
+    assert.match(short, /They have 5 minutes: .*one small part.* 3 or 4 blocks whatever teach's text says, and offer the rest in the chat/, kind);
+    assert.match(short, /[Aa]bout 4 searches are enough/);
+    assert.doesNotMatch(short, /6 to 10 searches/);
+    const long = await plan(kind, { minutes: 20 });
+    assert.match(long, /They have 20 minutes: .*about ten minutes, then the next part/);
+    assert.match(long, /[Aa]bout 6 to 10 searches are enough/);
+    // From 8 to 14 minutes a lesson fits as it is.
+    for (const minutes of [8, 14]) assert.equal(await plan(kind, { minutes }), await plan(kind), `${minutes} minutes`);
+  }
+  assert.match(await plan('skill', { minutes: 7 }), /3 or 4 blocks/);
+  assert.match(await plan('skill', { minutes: 15 }), /about ten minutes, then the next part/);
+  assert.match(await plan('skill', { minutes: 1 }), /They have 1 minute: /);
+  for (const minutes of [0, 4.5, '5']) assert.equal((await call('research_plan', { topic: 'x', kind: 'skill', minutes })).refused, true, `${JSON.stringify(minutes)} is not a number of minutes`);
+});
+
 // ---- A skill with no video ----------------------------------------------------------------------------------------
 
 test('research on a skill with no video is saved; with no safety advice it is still refused', async () => {
@@ -98,6 +182,11 @@ test('the tools say a video is optional and safety advice is not, in the words o
   assert.match(references.items.properties.start.description, /[Ss]econds.*its page or the player's chapters/);
   assert.ok(['source', 'start', 'end'].every((f) => references.items.required.includes(f)), 'a reference still needs its times');
   assert.match(safety.description, /at least one/);
+  assert.match((await tool('research_plan')).description, /when to stop/);
+  const { minutes } = (await tool('research_plan')).inputSchema.properties;
+  assert.equal(minutes.type, 'integer');
+  assert.match(minutes.description, /when they say so/);
+  assert.ok(!(await tool('research_plan')).inputSchema.required.includes('minutes'));
 });
 
 // Every length and count in the schema is the one checkBrief goes by: a value at the limit passes, one past it is named

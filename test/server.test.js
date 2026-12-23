@@ -198,7 +198,7 @@ test('the lesson page asks for the tracker domains and the camera, and nothing e
   assert.match(r.contents[0].text, /<title>Lesson<\/title>/);
 });
 
-test('research_plan asks a skill for pro footage and safety', async () => {
+test('research_plan asks a skill for safety advice, and for a pro video if one turns up', async () => {
   const r = await call('research_plan', { topic: 'Balisong Y2K rollover', kind: 'skill' });
   assert.match(r.text, /professional or expert video/);
   assert.match(r.text, /safety/i);
