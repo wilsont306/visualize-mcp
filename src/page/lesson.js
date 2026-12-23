@@ -397,15 +397,16 @@ export function start({ font }) {
 
   // A photo from Wikimedia Commons, with its credit (author, licence, a link to the file). It hides itself if it does not
   // load, so a missing photo costs nothing. Its size keeps its place until it has loaded; where that did not come with it
-  // (Commons did not answer the server), the photo tells it once it is there. One taller than it is wide says its shape,
-  // its width over its height, to be held to a height by (CSS: --tall).
+  // (Commons did not answer the server), the photo tells it once it is there. CSS holds it to a height by its shape
+  // (--photo-shape, its width over its height), on the opening page only where it is taller than wide (.tall).
   function photo(m) {
     if (!m?.src) return null;
     const img = el('img', { src: m.src, alt: m.alt ?? '', loading: 'lazy', decoding: 'async' });
     const fig = el('figure', { className: 'photo' }, img);
     const sized = (width, height) => {
       Object.assign(img, { width, height });
-      if (width < height) fig.style.setProperty('--tall', width / height);
+      fig.style.setProperty('--photo-shape', width / height);
+      fig.classList.toggle('tall', width < height);
     };
     if (m.width > 0 && m.height > 0) sized(m.width, m.height);
     else img.addEventListener('load', () => sized(img.naturalWidth, img.naturalHeight));

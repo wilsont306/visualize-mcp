@@ -869,14 +869,15 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 /* ---- The opening page ----------------------------------------------------------------------------------------------------- */
 /* The goal across the card, then the photo, the steps by name and the safety notes: the first card (#cell-goal), and in
  * its place while the lesson is on its way the same page with bars for what is not written yet (#wait). The photo has the
- * width there is, in its own shape. One taller than it is wide is held to a height, and is no wider than its shape allows
- * there (--tall, its width over its height, from lesson.js; without it there is no limit), so it is whole and has no
- * bands; its words have the width. */
+ * width there is, in its own shape. One taller than it is wide (.tall) is held to a height, and is no wider than its shape
+ * allows there (--photo-shape, its width over its height, from lesson.js), so it is whole and has no bands; its words have
+ * the width. */
 .opening .cell-h { margin-bottom: var(--ds-s4); }
 .opening .body > * + * { margin-top: var(--ds-s4); }
 .opening .photo[hidden] + .way { margin-top: 0; }
 .opening > .photo { margin-top: var(--ds-s4); } /* under the buttons, where the chat caps the view (lesson.js, photoFor) */
-.opening .photo img { max-width: calc(var(--ds-photo-tall) * var(--tall)); max-height: none; }
+.opening .photo img { max-width: none; max-height: none; }
+.opening .tall img { max-width: calc(var(--ds-photo-tall) * var(--photo-shape)); }
 /* Where the card has room, the photo is a column at its end with the steps beside it, and the safety notes run on under
  * the steps, round the photo where it is the longer. More than six steps (.many) are two columns under the photo; there,
  * and under the buttons, it has its words beside it. */
