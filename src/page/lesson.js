@@ -2327,39 +2327,44 @@ export function start({ font }) {
   const WIDE = matchMedia('(min-width: 1050px)');
   const SIGNS = { intro: 'goal', review: 'redo', recap: 'flag' };
 
-  // Whether a step has a result of its own to tell, past that the student was there: it needs another look (a miss, a
-  // skip, not sure), or it asked something of them and an answer is in (a question, a problem, code or a run's practice
-  // answered or skipped; cards all learnt; a count of what worked; a card of the review put right). The recap's line sums
-  // up the other steps', which say it themselves.
-  const hasResult = (s, state) => state === 'miss' || state === 'unsure' || (state === 'ok' && s.acts && s.kind !== 'recap') || Boolean(s.tries?.rounds.length) || itemKeys(s.block).some((key) => !isLeft(key));
-  // How a step went, as its mark and the word beside it: its result where it has one, else that it was read, seen or
-  // watched. Null with nothing to show yet. A step with nothing to mark says its result in its own words ("6 of 10
-  // worked"); one with questions is unsure where the student was, where they skipped, and once the review has put it right.
+  // How a step went, in a mark and a word. Null until something is done there: not started, not tried, not run yet. A step to
+  // read, see or watch, and code to run and play with, is done (✓ in a ring) once the student was there. One with
+  // something to get right has its result, with "skipped", or how the review went, where that says it better than "not
+  // sure"; done in part, it has no mark yet, and its word counts ("1 of 2 tried").
   function wentOf(s) {
-    if (!s.built || !s.seen) return null;
     const { text, state } = lineOf(s);
-    const kind = hasResult(s, state) ? RESULT[state][0] : null;
-    if (!kind) return (s.c.outcome?.().state ?? 'ok') === 'ok' ? { kind: 'done', word: SEEN[s.block?.type] ?? 'seen' } : null;
-    const keys = itemKeys(s.block).filter((key) => itemState(key) === 'unsure');
-    if (!itemKeys(s.block).length) return { kind, word: text.split(' · ')[0] };
-    if (kind !== 'unsure') return { kind, word: kind === 'right' ? 'correct' : 'not quite' };
-    if (keys.every((key) => reviewed.has(key))) return { kind, word: keys.every((key) => reviewed.get(key).right) ? 'put right' : 'explained' };
-    return { kind, word: keys.every((key) => skippedKeys.has(key)) ? 'skipped' : 'not sure' };
+    if (state === 'todo' && text.startsWith('not ')) return null;
+    const { block, tries } = s;
+    const keys = itemKeys(block);
+    const said = text.split(' · ');
+    const done = { mark: 'done', word: SEEN[block?.type] ?? 'seen' };
+    const as = (word) => ({ mark: RESULT[state][0], word });
+    if (tries?.rounds.length) return as(`${tries.rounds.at(-1)} of ${tries.count} worked`);
+    if (!keys.length) return block?.type === 'flashcards' && state === 'ok' ? as('learnt') : state === 'ok' ? done : as(said.at(-1));
+    // A run watched, with its practice still to do.
+    if (state === 'todo') return s.c.outcome().state === 'ok' ? done : as(said[0]);
+    if (state === 'ok') return block.task === 'run' ? { ...done, word: text } : as('correct');
+    if (state === 'miss') return as('not quite');
+    const unsure = keys.filter((key) => itemState(key) === state);
+    if (unsure.every((key) => reviewed.get(key)?.right)) return as('put right');
+    if (unsure.every((key) => reviewed.has(key))) return as('explained');
+    return as(unsure.every((key) => skippedKeys.has(key)) ? 'skipped' : 'not sure');
   }
 
   // The rows of the lists, in order: the goal, each step, the review in one row once anything is to come back, and the
-  // recap. key names a row (data-step): the step's id, or '.review', which no step has. how: all there is to say of how it
-  // went, for the row's tooltip.
+  // recap. key names a row (data-step): the step's id, or '.review', which no step has. mark and word: how it went, the
+  // mark null for none; how: all there is to say of that, for the row's tooltip.
   function stepRows() {
     const rows = steps
       .filter((s) => s.kind !== 'review')
       .map((s) => {
         const here = s === steps[at];
-        const line = lineOf(s);
-        // The one they are on says so. Its mark is there if it has a result, or if they have been there before.
-        const went = !here || s.again || hasResult(s, line.state) ? wentOf(s) : null;
-        const status = went?.word ?? (here ? '' : line.text === 'not started' ? 'not started' : 'not tried');
-        return { key: s.id, n: s.label, sign: SIGNS[s.kind], title: s.title, what: summaryOf(s), here, went, status, how: s.kind === 'intro' || here ? '' : line.text, due: 0, goes: () => jump(steps.indexOf(s)) };
+        const { text } = lineOf(s);
+        const { mark, word } = wentOf(s) ?? { mark: null, word: text };
+        const row = { key: s.id, n: s.label, sign: SIGNS[s.kind], title: s.title, what: summaryOf(s), here, mark, word, how: s.kind === 'intro' ? '' : text, goes: () => jump(steps.indexOf(s)) };
+        // The one they are on says so. Its mark is there if it is a result, or if they have been there before.
+        const told = mark && (s.again || mark !== 'done');
+        return here ? { ...row, mark: told ? mark : null, word: told ? word : '', how: '' } : row;
       });
     const review = reviewRow();
     if (review) rows.splice(-1, 0, review);
@@ -2369,39 +2374,38 @@ export function start({ font }) {
     const cards = steps.filter((s) => s.kind === 'review');
     const due = items().filter((item) => comingBack(item.key)).length;
     if (!cards.length && !due) return null;
-    // Once all are gone over, the row tells how that went by the card that says the most.
-    const worst = due ? null : ['miss', 'unsure', 'ok'].flatMap((state) => cards.filter((s) => lineOf(s).state === state))[0];
-    const went = worst && { kind: RESULT[lineOf(worst).state][0], word: { ok: 'put right', miss: 'not quite', unsure: lineOf(worst).text }[lineOf(worst).state] };
+    // Once all are gone over, the row has the mark of the card that says the most.
+    const worst = due ? null : ['miss', 'unsure', 'ok'].flatMap((state) => cards.map(lineOf).filter((line) => line.state === state))[0];
     const what = due ? `${due} to go over` : `${cards.length} gone over`;
+    const [mark, word] = worst ? [RESULT[worst.state][0], { miss: 'not quite', unsure: worst.text, ok: 'put right' }[worst.state]] : [null, what];
     const goes = () => {
       addReviews();
       progress();
       const waiting = steps.findIndex(waitingCard);
       jump(waiting >= 0 ? waiting : steps.indexOf(cards[0]));
     };
-    return { key: '.review', n: '', sign: SIGNS.review, title: 'Review', what, here: steps[at]?.kind === 'review', went, status: went?.word ?? what, how: '', due, goes };
+    return { key: '.review', n: '', sign: SIGNS.review, title: 'Review', what, here: steps[at]?.kind === 'review', mark, word, how: '', due, goes };
   }
 
   // A row as a button: a chip in the rail and the outline, a map-row in Contents and on the opening card, which show as
   // much of it as they have room for (CSS). Its name says how the step went, as its mark and its word do; what cuts a line
   // short has the whole of it in the tooltip, and what the step is for is read out after its name.
   const capital = (word) => word.replace(/^./, (c) => c.toUpperCase());
-  function stepButton(row, className) {
-    const { key, n, sign, title, what, here, went, status, how, due, goes } = row;
-    const word = here ? 'You are here' : went ? capital(went.word) : '';
+  function stepButton({ key, n, sign, title, what, here, mark, word, how, due, goes }, className) {
+    const shown = here ? 'You are here' : !mark && (word === what || word.startsWith('not ')) ? '' : capital(word);
     const button = el(
       'button',
       { type: 'button', className, title: [title, what, how].filter(Boolean).map(plain).join('\n') },
       el('span', { className: 'n' }, n || icon(sign)),
       el('span', { className: 't' }, rich(title)),
-      word ? el('span', { className: `o ${here ? '' : went.kind}`.trim() }, word) : null,
+      shown ? el('span', { className: `o ${here || !mark ? '' : mark}`.trim() }, shown) : null,
       // In its own direction, as the lesson wrote it (a summary in a right-to-left script reads from the right).
       what ? el('span', { className: 's', dir: 'auto' }, rich(what)) : null,
       due ? el('span', { className: 'due' }, String(due)) : null,
-      went ? disc(went.kind) : null,
+      mark ? disc(mark) : null,
     );
-    button.setAttribute('aria-label', [`${n ? `Step ${n}: ` : ''}${plain(title)}`, status].filter(Boolean).join(', '));
-    button.setAttribute('aria-description', [what === status ? '' : what, how === status ? '' : how].filter(Boolean).map(plain).join('. '));
+    button.setAttribute('aria-label', [`${n ? `Step ${n}: ` : ''}${plain(title)}`, word].filter(Boolean).join(', '));
+    button.setAttribute('aria-description', spoken([what, how].filter((line) => line && line !== word).map(plain)));
     button.dataset.step = key;
     if (here) button.setAttribute('aria-current', 'step');
     button.addEventListener('click', goes);
@@ -2462,9 +2466,9 @@ export function start({ font }) {
         if (fill(list, rows.map((row) => stepButton(row, className)))) rove(list, kept);
       }
       // The opening card's list: what each step is for, and once the lesson has started, how it went.
-      if ($('plan')) fill($('plan'), rows.filter((row) => row.n).map((row) => stepButton(started ? row : { ...row, went: null, status: '', how: '' }, 'map-row')));
+      if ($('plan')) fill($('plan'), rows.filter((row) => row.n).map((row) => stepButton(started ? row : { ...row, mark: null, word: '', how: '' }, 'map-row')));
       const more = () => el('span', { className: 'more', hidden: true });
-      fill($('seg-track'), [more(), ...rows.map(({ here, n, sign, went }) => (here ? el('span', { className: 'disc now track' }, n || icon(sign)) : went ? disc(went.kind, 'track') : el('span', { className: 'slot' }))), more()]);
+      fill($('seg-track'), [more(), ...rows.map(({ here, n, sign, mark }) => (here ? el('span', { className: 'disc now track' }, n || icon(sign)) : mark ? disc(mark, 'track') : el('span', { className: 'slot' }))), more()]);
       $('map-size').textContent = lessonSize();
       const now = steps[at];
       $('map-back-to').textContent = `Back to ${now?.kind === 'block' ? `step ${now.label}` : `the ${{ intro: 'goal', review: 'review', recap: 'recap' }[now?.kind]}`}`;
@@ -2551,9 +2555,9 @@ export function start({ font }) {
     const fits = (from, to) => from >= 0 && to <= last && sizes.slice(from, to + 1).reduce((sum, size) => sum + size, (from > 0 ? end : 0) + (to < last ? end : 0)) <= room;
     let [from, to] = [k, k];
     for (;;) {
-      // An end reached needs no room to say so, which can make up for the parts it brings in.
-      const up = [0, from - 1].find((j) => j < from && fits(j, to));
-      const down = [last, to + 1].find((j) => j > to && fits(from, j));
+      // An end reached needs no room to say so, which can make up for the last parts it brings in.
+      const up = [from - 1, 0].find((j) => j < from && fits(j, to));
+      const down = [to + 1, last].find((j) => j > to && fits(from, j));
       if (up === undefined && down === undefined) return [from, to];
       if (up !== undefined && (down === undefined || k - from <= to - k)) from = up;
       else to = down;
@@ -2561,11 +2565,23 @@ export function start({ font }) {
   }
   // The steps down the side never scroll in themselves: where they are taller than their room, the ones round the step you
   // are on show, or round the one the arrows moved to (the Tab stop, which so always shows), and at each end cut short a
-  // button says how many more there are. While one of them is held down they stay as they are: a press is not lost as the
-  // frame or the card changes height beside them.
+  // button says how many more there are. While one of them is held down (pressed) they stay as they are: a press is not
+  // lost as the frame or the card changes height beside them.
+  let pressed = null;
+  addEventListener('pointerdown', (e) => (pressed = e.button === 0 ? e.target.closest('#ol-box button') : null), true);
+  addEventListener('click', () => (pressed = null), true); // let go, before what the press does
+  $('ol-box').addEventListener('click', fitSteps);
+  // Let go of somewhere else, held too long on touch, or taken away: no click comes.
+  for (const type of ['pointerup', 'contextmenu', 'pointercancel', 'blur']) {
+    addEventListener(type, (e) => {
+      if (!pressed || (type === 'pointerup' && pressed.contains(e.target))) return;
+      pressed = null;
+      fitSteps();
+    });
+  }
   function fitSteps() {
     const items = [...$('chips').children];
-    if (!$('nb').dataset.outline || !items.length || $('ol-box').matches(':active')) return;
+    if (!$('nb').dataset.outline || !items.length || pressed) return;
     for (const part of [...items, ...ends]) part.hidden = false;
     const tall = items.map((item) => item.offsetHeight);
     const end = ends[0].offsetHeight;
@@ -3524,13 +3540,13 @@ export function start({ font }) {
   // where the student is too.
   const postFrom = (step) => (content, note) => post([{ type: 'text', text: sentences(whereAt(step), content.map((c) => c.text).join('\n\n')) }], note);
 
-  // Ask, in the head, opens a few questions under the open card's header, each a button to tap. They sit in the card's own flow, not over
-  // it: the chat sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. The
-  // first is the one for where the student is now (a hint on a check, why after a miss), and the keyboard starts on
-  // it, so Enter sends it and someone who wants just that need not read the list. Then come a part of the lesson the
-  // page could not show here, the lesson's own for the step (none while an answer there is still to give), and the
-  // page's for the kind of step. One tap sends one question. The list is a small menu: Ask pressed again, Esc, the
-  // keyboard leaving it, a tap anywhere else or leaving the step closes it.
+  // Ask, in the head, opens a few questions under the open card's header, each a button to tap. They sit in the card's own
+  // flow, not over it: the chat sizes the frame to the page, so a list hung over the card could be cut off at the frame's
+  // edge. The first is the one for where the student is now (a hint on a check, why after a miss), and the keyboard starts
+  // on it, so Enter sends it and someone who wants just that need not read the list. Then come a part of the lesson the
+  // page could not show here, the lesson's own for the step (none while an answer there is still to give), and the page's
+  // for the kind of step. One tap sends one question. The list is a small menu: Ask pressed again, Esc, the keyboard
+  // leaving it, a tap anywhere else or leaving the step closes it.
 
   // What Ask offers on a step now: what the student is on and did there, in their words (about), and the questions,
   // each as [words, more] or [words, more, alone] (see askList).

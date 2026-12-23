@@ -347,6 +347,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ol-title { flex: 1; margin: 0; padding-left: var(--ds-s3); }
 .nb[data-outline="strip"] .ol-title { display: none; }
 .nb[data-outline="strip"] .map-btn { place-items: center start; width: 100%; padding-left: var(--ds-s2); }
+/* What it opened is all there to see, so the tool that folds it is lit under the pointer alone. */
+.nb[data-outline="side"] .map-btn:not(:hover, :active) { background: none; color: var(--ds-text-2); }
 .chips { padding: 0; list-style: none; }
 .chip, .ol-box .more { --row: var(--ds-cap-row); position: relative; display: grid; align-items: center; width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ds-text-2); }
 .chip .o { display: none; }

@@ -219,10 +219,11 @@ figure { margin: 0 0 24px; } figcaption { font: 600 15px/28px sans-serif; color:
   }
 }
 export const at = (frame) => now(frame).getAttribute('id');
-// A step's row in the list of steps (step-<id> for a block's), which is drawn whether or not the list shows, and how that
-// step went, as its row says it: nothing for the step you are on, whose row says "you are here".
-export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${await frame.locator('#steps > .step').evaluateAll((all, id) => all.findIndex((s) => s.id === id), step)}"]`);
-export const went = async (frame, step) => (await (await rowOf(frame, step)).locator('.o').textContent()).replace(/^next(, after the review)?( · )?/, '');
+// A step's row in Contents (step-<id> for a block's), which is drawn whether or not it shows, and how that step went, as
+// its row has it in full: the tooltip's last line, after the step's name and what it is for. Nothing for the step you are
+// on, whose row says "You are here".
+export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${step.replace(/^step-/, '')}"]`);
+export const went = async (frame, step) => (await rowOf(frame, step)).evaluate((row) => row.title.split('\n').slice(row.querySelector('.s') ? 2 : 1).join('\n'));
 // What the page says aloud next, once the browser has drawn: the step you are on, how a check went.
 export const said = (frame) => until(() => frame.locator('#announce').textContent(), Boolean, 'the page to say something');
 // The Next line as it reads: "Next", the step's number and its name. Null where it does not show.
@@ -271,13 +272,17 @@ export async function setWidth(tab, frame, px) {
   await until(() => frame.evaluate(() => innerWidth), (w) => w === px, `the frame to be ${px}px wide`);
   await steady(frame);
 }
-// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing.
-// A phone's bar has arrows for it. At 600px and wider the steps are down the side instead: the number beside the one
-// you are on in the strip, or its row when the outline is open.
+// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing:
+// by the row beside the one you are on, down the side or, on a phone, in Contents. The review cards share one row, so
+// where there are any it goes by the keys, Alt and an arrow.
 async function beside(frame, by) {
-  const arrow = frame.locator(by > 0 ? '#onward' : '#prev');
-  if (await arrow.isVisible()) return arrow.click();
-  const steps = frame.locator((await frame.locator('#chips').isVisible()) ? '#chips .chip' : '#map-list .map-row');
+  if (await frame.locator('#steps > [id$="-review"]').count()) {
+    await frame.evaluate(() => document.activeElement?.blur());
+    return frame.locator('body').press(by > 0 ? 'Alt+ArrowRight' : 'Alt+ArrowLeft');
+  }
+  const side = await frame.locator('#chips').isVisible();
+  if (!side) await frame.locator('#segs').click();
+  const steps = frame.locator(side ? '#chips .chip' : '#map-list .map-row');
   const k = await steps.evaluateAll((all) => all.findIndex((s) => s.getAttribute('aria-current') === 'step'));
   await steps.nth(k + by).click();
 }
@@ -617,7 +622,7 @@ export async function everyStep({ theme, context = claude(theme), choose = [], e
       await show(host, { example, photo: example === 'quicksort' ? 'landscape' : null });
       if (full) {
         await tab.setViewportSize({ width, height: 900 });
-        await frame.locator('#full-top').click();
+        await frame.locator('#full-btn').click();
         await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
       }
       if (choose.length) {
