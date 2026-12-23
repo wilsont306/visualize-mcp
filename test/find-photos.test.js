@@ -128,14 +128,17 @@ async function look(stub, args) {
     await client.close();
   }
 }
-// What teach answers to the balisong lesson with the photos given: one for the goal, one for the first step.
-async function teach(stub, { goal, step } = {}) {
+// What teach answers to the balisong lesson with the photos given: one for the goal, one for the first step, or the same
+// one for each of 15 steps, the most a how-to has.
+async function teach(stub, { goal, step, everyStep } = {}) {
   const client = await connect(stub);
   try {
     const saved = await client.callTool({ name: 'save_research', arguments: BALI.research });
     const lesson = structuredClone(BALI.lesson);
     if (goal) lesson.image = { alt: 'A closed trainer', ...goal };
-    if (step) lesson.blocks.find((b) => b.type === 'steps').items[0].image = { alt: 'Opening a trainer', ...step };
+    const how = lesson.blocks.find((b) => b.type === 'steps');
+    if (step) how.items[0].image = { alt: 'Opening a trainer', ...step };
+    if (everyStep) how.items = Array.from({ length: 15 }, () => ({ ...how.items[0], image: { alt: 'A trainer', ...everyStep } }));
     const r = await client.callTool({ name: 'teach', arguments: { research: saved.structuredContent.research, lesson } });
     return { refused: r.isError === true, text: r.content[0].text, lines: r.content[0].text.split('\n'), media: r.structuredContent?.media };
   } finally {
@@ -143,6 +146,13 @@ async function teach(stub, { goal, step } = {}) {
   }
 }
 const STEPS = BALI.lesson.blocks.find((b) => b.type === 'steps').id;
+// How long f keeps the server from answering anyone else, in ms: its processor time, which other programs do not add to.
+async function busy(f) {
+  const before = process.cpuUsage();
+  await f();
+  const { user, system } = process.cpuUsage(before);
+  return Math.round((user + system) / 1000);
+}
 
 // ---- The tool ---------------------------------------------------------------------------------------------------
 
@@ -348,7 +358,26 @@ test('what no one sees in a description, or in an author, does not reach the mod
   for (const text of [r.text, t.text]) assert.doesNotMatch(text, /[\u{E0000}-\u{E007F}\u200B]|mw-parser-output/u);
 });
 
-test('odd text from Commons refuses no lesson, leaves no half of a character, and holds nothing up', async () => {
+test('the HTML of a description is read as a reader sees it', async () => {
+  for (const [says, text] of [
+    // A hidden element goes with all it holds, and one with no end tag hides nothing.
+    ['<div style="display:none"><div>creator QS:P170</div> Q5582</div><a>Jane</a>', 'Jane'],
+    ['<p><br style="display:none">Jane, <SPAN STYLE="DISPLAY: NONE">Unknown author</span><b>1890</b></p>', 'Jane, 1890'],
+    ['</b>Tied<li style="display:none"><li>by hand</li>', 'Tied by hand'],
+    // A "<" that starts no tag: in text, in an attribute, in a style.
+    ['Where a < b', 'Where a < b'],
+    ['<span style="display:none" title="<!-- a < b -->">Unknown author</span>Jane', 'Jane'],
+    ['<style>@media (width<600px) { p > a { color: red } }</style>Jane', 'Jane'],
+    // What the limit of 10,000 characters cuts in two, a style or a tag, does not show.
+    [`Jane<style>${'p { color: red } '.repeat(1000)}</style>`, 'Jane'],
+    [`Jane<a title="${'x'.repeat(10_000)}">1890</a>`, 'Jane'],
+  ]) {
+    const { photos } = await look(wikimedia({ files: { 'A.jpg': { says } } }), { files: ['A.jpg'] });
+    assert.equal(photos[0].text.match(/“(.*)”/)?.[1], text, says.slice(0, 80));
+  }
+});
+
+test('odd text from Commons refuses no lesson and leaves no half of a character', async () => {
   // A code that stands for no character, and an author and a licence that are cut in the middle of an emoji.
   const long = `${'b'.repeat(119)}${'\u{1F600}'.repeat(5)}`;
   const odd = wikimedia({ files: { 'A.jpg': { says: 'A bowline &#x110000;', artist: long, license: long } } });
@@ -359,11 +388,24 @@ test('odd text from Commons refuses no lesson, leaves no half of a character, an
   assert.match(r.photos[0].text, /“A bowline/);
   for (const text of [r.text, t.text]) assert.ok(text.isWellFormed(), text);
   assert.deepEqual([t.media.lesson.author, t.media.lesson.license], ['b'.repeat(119), 'b'.repeat(119)]);
-  // 300,000 characters that a pattern could go over again and again: many seconds, and no other chat answered meanwhile.
-  const endless = wikimedia({ files: { 'A.jpg': { says: `A bowline<br style="${'display:none;'.repeat(23_000)}">` } } });
-  const started = performance.now();
-  assert.match((await look(endless, { files: ['A.jpg'] })).text, /“A bowline”/);
-  assert.ok(performance.now() - started < 3000, `${Math.round(performance.now() - started)} ms`);
+});
+
+test('text made to be slow to read holds nothing up, in one photo or in a lesson full of them', async () => {
+  // Each has many places where a tag or a hidden element could start, and no end for them, so a pattern that looks for
+  // one goes over the rest again and again. Commons can send them: in an attribute it leaves what is in <!-- --> as it is.
+  const inTitle = (text) => `A bowline<br title="<!-- ${text}-->">`;
+  const slow = {
+    'much more than is read': `A bowline<br style="${'display:none;'.repeat(23_000)}">`,
+    'open tags, then display:none': inTitle('<a '.repeat(1050) + 'display:none '.repeat(480)),
+    '"<" again and again, cut after a ">"': inTitle(`${'<'.repeat(9900)}> ${'x'.repeat(500)}`),
+  };
+  for (const [what, says] of Object.entries(slow)) {
+    const one = await busy(async () => assert.match((await look(wikimedia({ files: { 'A.jpg': { says } } }), { files: ['A.jpg'] })).text, /“A bowline/));
+    assert.ok(one < 1000, `${what}, in one photo: ${one} ms`);
+    const lesson = wikimedia({ files: { 'A.jpg': { says, artist: says, license: says } } });
+    const all = await busy(async () => assert.equal((await teach(lesson, { everyStep: { file: 'A.jpg' } })).refused, false));
+    assert.ok(all < 1000, `${what}, on 15 steps: ${all} ms`);
+  }
 });
 
 // ---- teach, with what Commons says --------------------------------------------------------------------------------

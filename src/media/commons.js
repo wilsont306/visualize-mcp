@@ -44,7 +44,7 @@ export function photoRefs(lesson) {
 
 // Text from the HTML Commons uses for authors and descriptions ("<a href=…>Jane Doe</a>"), as a reader sees it there: on
 // one line, with entities read, without styles, hidden elements or characters that no one sees (cleanText). Only the
-// start of a very long one is read, up to its last whole tag: a pattern takes seconds over text made to be slow for it.
+// start of a very long one is read.
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const LONGEST = 10_000;
 // A character by its name or its code (&amp; &#38; &#x26;). One that stands for no character stays as it is written.
@@ -53,12 +53,28 @@ function entity(written, e) {
   const code = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
   return code <= 0x10ffff ? String.fromCodePoint(code) : written;
 }
+// A tag: the "/" of an end tag, its name, and the rest of it. The last one can be cut short.
+const TAG = /<(\/?)([a-z!?][^\s/>]*)([^>]*)(?:>|$)/gi;
+// The text between the tags, without that of hidden elements; one with no end tag, such as a <br>, hides nothing. It goes
+// from tag to tag once, so its time grows evenly with the text. Anyone can write a description, and a pattern that looks
+// for an end from every "<" took seconds over one made for it, with nobody else answered meanwhile.
+function visible(html) {
+  const open = new Map(); // the elements it is in, by name: for each, where its text starts if it is hidden
+  let text = '';
+  let at = 0;
+  for (const match of html.matchAll(TAG)) {
+    const [tag, end, written, rest] = match;
+    text += `${html.slice(at, match.index)} `;
+    at = match.index + tag.length;
+    const name = written.toLowerCase();
+    if (!open.has(name)) open.set(name, []);
+    if (end) text = text.slice(0, open.get(name).pop()); // all of it stays when the element was not hidden
+    else open.get(name).push(/\bdisplay:\s*none\b/i.test(rest) ? text.length : undefined);
+  }
+  return text + html.slice(at);
+}
 function plain(html) {
-  const all = String(html ?? '');
-  const text = (all.length > LONGEST ? all.slice(0, LONGEST).replace(/<[^>]*$/, '') : all)
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<(\w+)\b[^>]*\bdisplay:\s*none\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')
+  const text = visible(String(html ?? '').slice(0, LONGEST).replace(/<style\b[\s\S]*?(?:<\/style>|$)/gi, ' '))
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity);
   return cleanText(text)
     .replace(/\s+/g, ' ')
