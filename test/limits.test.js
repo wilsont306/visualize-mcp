@@ -377,6 +377,22 @@ test('the research’s exercises are read once for a lesson, however many questi
   assert.equal(readFor(15), readFor(1));
 });
 
+test('a diagram’s name that is far too long is said by its start, as every step and shape that points at it says it', () => {
+  const [name, other] = ['d'.repeat(100_000), 'e'.repeat(100_000)];
+  const drawing = { type: 'diagram', id: name, view: [9, 9], shapes: [{ kind: 'circle', id: 's', at: [5, 5], r: 1 }], labels: [] };
+  const steps = (diagram) => base('steps', { diagram, items: upto(30, () => ({ text: 'Look.', highlight: upto(20, () => 'x') })) });
+  const labels = quiz({ kind: 'label', q: 'Which?', diagram: name, targets: ['s', 'x'] });
+  const found = check(lessonOf(drawing, steps(name), { ...steps(other), id: 'more' }, labels));
+  const [short, otherShort] = [name, other].map((s) => `${s.slice(0, 64)}…`);
+  for (const said of [
+    `blocks[1].items[29].highlight[19]: "x" is not a shape on diagram "${short}"`,
+    `blocks[2].items[29].diagram: "${otherShort}" is not a diagram in this lesson (diagrams: ${short})`,
+    `blocks[3].questions[0].targets[0]: "s" has no label on diagram "${short}" to name it with`,
+    `blocks[3].questions[0].targets[1]: "x" is not a shape on diagram "${short}"`,
+  ]) assert.ok(found.includes(said), said);
+  assert.ok(found.length > 600 && Math.max(...found.map((p) => p.length)) < 220, 'hundreds of lines, each a short one');
+});
+
 test('spaces are kept as they are, and a line break with the spaces round it becomes one', () => {
   const title = (given) => cleanLesson({ blocks: [{ type: 'steps', title: given }] }).blocks[0].title;
   assert.equal(title('a   b \t c  '), 'a   b \t c  ');

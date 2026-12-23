@@ -406,12 +406,15 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   });
   unit = {};
 
+  // A diagram's id as a message says it: only the start of one far too long, since every step and shape that points at the
+  // diagram says it again.
+  const called = (id) => (String(id).length > 2 * LIMITS.id ? `${String(id).slice(0, 2 * LIMITS.id)}…` : id);
   // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
   const pointAt = (where, diagram, highlight) => {
     const d = diagrams.get(diagram);
-    if (!d) return bad(`${where}.diagram`, `"${diagram}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].join(', ')})` : ''}`), null;
+    if (!d) return bad(`${where}.diagram`, `"${called(diagram)}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].map(called).join(', ')})` : ''}`), null;
     if (highlight !== undefined) list(`${where}.highlight`, highlight, 1, LIMITS.highlight).forEach((h, k) => {
-      if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${diagram}"`);
+      if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${called(diagram)}"`);
     });
     return d;
   };
@@ -518,8 +521,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       const targets = list(`${where}.targets`, q.targets, 1, LIMITS.targets);
       if (new Set(targets).size !== targets.length) bad(`${where}.targets`, 'must all be different');
       targets.forEach((t, k) => {
-        if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${q.diagram}"`);
-        else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${q.diagram}" to name it with`);
+        if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${called(q.diagram)}"`);
+        else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${called(q.diagram)}" to name it with`);
       });
     }
   };
