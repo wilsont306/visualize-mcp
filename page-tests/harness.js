@@ -397,6 +397,10 @@ export const content = (frame) =>
     return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
   });
 export const frameHeight = async (tab) => (await tab.locator('#f').boundingBox()).height;
+// The parts of the page that scroll up and down in themselves, with something out of sight to scroll to. Only a box to
+// type in may.
+export const innerScrolls = (frame) =>
+  frame.evaluate(() => [...document.querySelectorAll('#nb, #nb *')].filter((e) => e.checkVisibility() && !e.matches('textarea') && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => e.id || e.className || e.localName));
 // Waits until the page has asked the host for the height it shows, and the chat has made the frame that tall (or as
 // tall as its cap allows).
 export const fitted = async (tab, frame, seen, cap = Infinity) => {

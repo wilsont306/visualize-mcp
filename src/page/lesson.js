@@ -3414,8 +3414,9 @@ export function start({ font }) {
   function clear() {
     closeAsk();
     for (const s of steps) s.c.leave?.(); // a run of the lesson that goes stops with it
-    $('steps').after($('next')); // out of the card it may be in
-    $('nb').append($('tutor'));
+    // Out of the card they may be in, which goes.
+    $('steps').after($('next'));
+    $('nb').append(room, $('tutor'));
     $('tutor').hidden = $('wait-goal').hidden = $('retry-row').hidden = true;
     modeNote(null);
     $('steps').replaceChildren();
