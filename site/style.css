@@ -141,7 +141,7 @@ h1 .line { display: block; }
 /* Nothing in the show leaves the frame: the lesson waits its turn to the right of its place, and must not make the page
    wider. (Safari before 16 knows only hidden.) */
 .frame { padding: 36px 36px 0; border-radius: 24px; background: var(--squares), var(--wash); overflow: hidden; overflow: clip; }
-.stage { position: relative; display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 14px; height: 556px; }
+.stage { position: relative; display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 14px; min-height: 556px; }
 .window { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; background: #fff; box-shadow: var(--lift); overflow: hidden; }
 .deck { display: flex; align-items: center; justify-content: center; gap: 12px; height: 76px; }
 .bar { width: 132px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .75); overflow: hidden; }
@@ -199,12 +199,12 @@ h1 .line { display: block; }
 .l-title { display: flex; gap: 12px; margin-bottom: 14px; font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -.01em; }
 .l-title i { color: var(--control); }
 .eyebrow { color: var(--text-2); font-size: 14px; font-weight: 600; line-height: 20px; }
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: auto -12px 0; padding: 12px; border-top: 1px solid var(--hair); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: auto -12px 0; padding: 12px; border-top: 1px solid var(--hair); }
 
 /* Things shown one at a time in the same place. */
 .stack { display: grid; align-items: center; justify-items: start; min-width: 0; }
 .stack > * { grid-area: 1 / 1; }
-.stack.main { justify-items: end; }
+.stack.main { flex: none; justify-items: end; }
 
 .press { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; font-size: 16.5px; font-weight: 600; white-space: nowrap; }
 .press .i { width: 16px; height: 16px; }
@@ -213,7 +213,7 @@ h1 .line { display: block; }
 .how-sure { display: flex; border: 1px solid var(--control); border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 36px; overflow: hidden; }
 .how-sure i { padding: 0 13px; }
 .how-sure .on { background: var(--text); color: #fff; }
-.next { color: var(--text-2); font-size: 14px; line-height: 20px; }
+.next { padding-right: 8px; color: var(--text-2); font-size: 14px; line-height: 20px; }
 .next .i { width: 16px; height: 16px; margin-left: 2px; vertical-align: -3px; }
 
 .answers { margin: 12px -12px 0; }
@@ -525,7 +525,7 @@ summary::-webkit-details-marker { display: none; }
 
   .frame { padding: 12px 12px 0; border-radius: 20px; }
   .deck { height: 64px; }
-  .stage { height: auto; }
+  .stage { min-height: 0; }
   .chat-log { padding-bottom: 28px; }
   .rail { display: none; }
   .lesson { font-size: 16px; line-height: 24px; }

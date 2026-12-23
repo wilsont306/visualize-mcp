@@ -82,6 +82,7 @@ function check(name, { path = '', before, ...options }, run) {
 
 const ways = (page) => page.locator('.way:visible').evaluateAll((open) => open.map((way) => way.id.slice('install-'.length)));
 const opened = (page, way) => page.waitForFunction((id) => [...document.querySelectorAll('.way')].every((each) => each.checkVisibility() === (each.id === id)), `install-${way}`);
+const drawn = (page) => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
 const demosReady = (page) => page.waitForFunction(() => !document.querySelector('.deck[hidden], [data-pause][hidden]'));
 
 // Presses a copy button and gives what a paste would then give.
@@ -214,32 +215,51 @@ check('copying works where the clipboard is not offered', {
 
 // ---------- Sizes ----------
 
-// Words in the demos that their box cuts off, that take two lines where there is room for one, or that lie on other words
-// or on a button.
+// What does not fit in the demos: words, marks and buttons that stick out of a box around them, whether it cuts them off or
+// can only be seen; words that take two lines where there is room for one; and what lies on other words or on a button.
 function misfits() {
-  const found = [], apart = (a, b) => a.right < b.left + 2 || b.right < a.left + 2 || a.bottom < b.top + 2 || b.bottom < a.top + 2;
+  const found = [], seen = (el) => el.checkVisibility({ checkOpacity: true });
+  const apart = (a, b) => a.right < b.left + 2 || b.right < a.left + 2 || a.bottom < b.top + 2 || b.bottom < a.top + 2;
   for (const demo of document.querySelectorAll('[data-demo]')) {
-    const stage = demo.querySelector('[data-stage]'), taken = [];
-    const say = (what, words) => found.push(`${demo.dataset.demo}: “${words}” ${what}`);
-    for (const solid of demo.querySelectorAll('[data-pause], .foot, .press, .field')) {
-      if (solid.checkVisibility({ checkOpacity: true })) taken.push({ solid, words: solid.className, at: solid.getBoundingClientRect() });
+    const stage = demo.querySelector('[data-stage]'), last = demo.closest('.card') ?? demo, taken = [];
+    const say = (words, what) => found.push(`${demo.dataset.demo}: “${words}” ${what}`);
+    const inside = (words, el, at, onlySideways) => {
+      for (let box = el; box !== last.parentElement; box = box.parentElement) {
+        const edge = box.getBoundingClientRect(), { overflow, backgroundColor, borderLeftStyle, borderRightStyle } = getComputedStyle(box);
+        if (at.left >= edge.left - 1 && at.right <= edge.right + 1 && (onlySideways || (at.top >= edge.top - 1 && at.bottom <= edge.bottom + 1))) continue;
+        const cuts = overflow !== 'visible', drawn = backgroundColor !== 'rgba(0, 0, 0, 0)' || (borderLeftStyle !== 'none' && borderRightStyle !== 'none');
+        if (seen(el) ? cuts || drawn : cuts && box !== last) say(words, `sticks out of ${box.className || box.localName}`); // what waits to come in may be off to the side
+      }
+    };
+    const alone = (words, node, at) => {
+      for (const other of taken) if (other.words !== words && !other.node.contains(node) && !apart(at, other.at)) say(words, `lies on “${other.words}”`);
+    };
+    for (const button of demo.querySelectorAll('[data-pause], .foot, .press, .field, .how-sure, .l-ask')) {
+      if (!seen(button)) continue;
+      const words = button.dataset.part ?? button.className, at = button.getBoundingClientRect(), place = button.parentElement.getBoundingClientRect();
+      if (place.width && at.width > place.width + 1) say(words, 'is wider than its place'); // no width: a parent that has no box
+      inside(words, button.parentElement, at);
+      taken.push({ words, node: button, at });
+    }
+    for (const mark of stage.querySelectorAll('.mark, .track i')) {
+      if (!seen(mark)) continue;
+      const words = `a mark in ${mark.closest('[class]:not(.mark)').className}`, at = mark.getBoundingClientRect();
+      inside(words, mark.parentElement, at);
+      alone(words, mark, at);
     }
     const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node = walker.currentNode, words = node.data.trim(), parent = node.parentElement, strip = parent.closest('.strip'), range = document.createRange();
       if (!words) continue;
       range.selectNodeContents(node);
-      const lines = [...range.getClientRects()], boxes = [];
-      for (let el = parent; el !== stage; el = el.parentElement) if (getComputedStyle(el).overflow !== 'visible') boxes.push(el.getBoundingClientRect());
-      if (strip && lines.length > 1) say('takes two lines', words);
+      const lines = [...range.getClientRects()];
+      if (strip && lines.length > 1) say(words, 'takes two lines');
       for (const at of lines) {
-        for (const box of boxes) {
-          if (at.left < box.left - 1 || at.right > box.right + 1 || (!strip && (at.top < box.top - 1 || at.bottom > box.bottom + 1))) say('is cut off', words);
-        }
-        const passed = strip && boxes.some((box) => apart(at, box)); // a strip's other lines are out of sight
-        if (passed || parent.closest('.bars') || !parent.checkVisibility({ checkOpacity: true })) continue;
-        for (const other of taken) if (other.node !== node && other.words !== words && !other.solid?.contains(node) && !apart(at, other.at)) say(`lies on “${other.words}”`, words);
-        taken.push({ node, words, at });
+        inside(words, parent, at, strip);
+        const passed = strip && apart(at, strip.getBoundingClientRect()); // a strip's other lines are out of sight
+        if (passed || parent.closest('.bars') || !seen(parent)) continue;
+        alone(words, node, at);
+        taken.push({ words, node, at });
       }
     }
   }
@@ -283,6 +303,17 @@ for (const width of [360, 390, 768, 1024, 1280, 1440]) {
     await demosFit(page, width);
   });
 }
+
+// The widths on both sides of each change of layout, and some in between.
+check('the demos fit at the widths in between', {}, async (page) => {
+  await demosReady(page);
+  for (const width of [375, 430, 520, 640, 641, 670, 720, 900, 1000, 1001, 1050, 1080, 1160]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForFunction((to) => innerWidth === to, width);
+    await drawn(page); // and with it, planned again
+    await demosFit(page, width);
+  }
+});
 
 check('the first screen has the headline, both ways to install and the top of the show', {}, async (page) => {
   for (const part of ['h1', '.ways-in .on-computer', '.pill']) {
@@ -417,7 +448,8 @@ check('a demo plays when it is in view, stops when told, and turns when dragged'
 
 check('with less motion asked for, nothing moves', { reducedMotion: 'reduce' }, async (page) => {
   const moving = () => page.evaluate(() => document.getAnimations().length);
-  await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); })));
+  await page.evaluate(() => document.fonts.ready);
+  await drawn(page);
   assert.equal(await moving(), 0);
   assert.equal(await page.locator('[data-pause]:visible').count(), 0, 'nothing to pause');
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
