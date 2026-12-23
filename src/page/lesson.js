@@ -1302,7 +1302,7 @@ export function start({ font }) {
       },
       mark: typed.mark,
       reveal: () => {},
-      reset: () => field.select(),
+      reset: typed.reset,
       lock: () => (field.readOnly = true),
       focus: () => field.focus(),
       onChange: null,

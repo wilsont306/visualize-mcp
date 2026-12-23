@@ -84,7 +84,7 @@ export function practiceView(problem, disc) {
     },
     mark: typed.mark,
     reveal: () => {},
-    reset: () => field.select(),
+    reset: typed.reset,
     lock: () => (field.readOnly = true),
     unlock: () => (field.readOnly = false),
     focus: () => field.focus(),
