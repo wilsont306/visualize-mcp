@@ -5,7 +5,7 @@
 // reaches the answers, code, fields, tables and cards; diagram labels stay readable on a phone.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, opened, shoot, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, client } from './harness.js';
 
 useHost();
 
@@ -34,7 +34,7 @@ async function jump(frame, id) {
 // Errors other than the requests a test blocks on purpose.
 const unexpected = (seen) => seen.errors.filter((e) => !/net::ERR_FAILED/.test(e));
 
-test("when Python can't load, a code step says so in one plain line, can try again, and can ask Claude to check the guess", { timeout: 60000 }, async () => {
+test("when Python can't load, a code step says so in one plain line, can try again, and its main button has Claude check the guess", { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ message: { text: {} }, updateModelContext: { text: {} } });
   try {
     // The CDN that Python comes from is blocked, as on some school and office networks.
@@ -50,7 +50,8 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     const step = now(frame);
     const down = step.locator('.py-down');
     await down.waitFor({ timeout: 30000 });
-    assert.equal(await down.locator('.band-h').textContent(), "Python didn't load, so this can't run here.");
+    assert.equal(await down.locator('.band-h').textContent(), "Python didn't load.");
+    assert.equal(await down.locator('.band-h + p').textContent(), 'Claude can check your guess in the chat.');
     assert.equal(await step.locator('.status').textContent(), '', 'no other line about it');
     // What the browser said is folded away.
     const more = down.locator('details');
@@ -58,17 +59,19 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     assert.match(await more.textContent(), /Details.*pyodide/s);
     assert.ok(await more.locator('.msg-detail').isHidden(), 'the raw error is folded');
 
-    // Run to check stays off, with the reason beside it, even with a guess typed.
+    // Nothing offers to run it. The main button checks the guess without running: it waits for a guess, as ever, and
+    // says so.
+    assert.deepEqual([await label(frame), await primary(frame).getAttribute('aria-disabled'), await step.locator('.why-off').textContent()], ['Check without running', 'true', 'Type a guess first']);
     await step.locator('.code-guess').fill('4 pear');
-    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true');
-    assert.equal(await step.locator('.why-off').textContent(), "Python isn't loaded");
+    assert.equal(await primary(frame).getAttribute('aria-disabled'), null, 'on, once there is a guess');
 
-    // Claude can check the guess instead: the message has the code and the guess.
-    await down.getByRole('button', { name: 'Ask Claude to check my guess' }).click();
+    // Claude checks the guess: the message has the code and the guess.
+    await press(frame);
     await until(() => seen.messages, (m) => m.length === 1, 'the message to the chat');
     assert.match(seen.messages[0], /fruits = \['fig', 'kiwi', 'lime'\]\nfruits\.append\('pear'\)\nprint\(len\(fruits\), fruits\[-1\]\)/);
     assert.match(seen.messages[0], /My guess[^\n]*\n```\n4 pear\n```/);
     await until(() => down.locator('[role="status"]').textContent(), (t) => /Check the chat/.test(t), 'the sent note');
+    assert.equal(await label(frame), 'Continue', 'sent, the step can go on');
     await tab.mouse.move(0, 0);
     await shoot(tab, frame, 'robust-python-failed');
 
@@ -89,7 +92,14 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await until(() => frame.evaluate(() => window.__workers), (n) => n === 1, 'a new runner trying a worker');
     await until(() => cdn.length, (n) => n > asked, 'Python asked for again');
     await down.waitFor({ state: 'visible' });
-    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'still off while Python is not loaded');
+    assert.equal(await label(frame), 'Continue', 'Claude still has the guess');
+    // The next code step has code to write: Claude checks that, too. The one sent is marked neither right nor wrong.
+    await jump(frame, 'squares');
+    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, not sure');
+    await now(frame).locator('.py-down').waitFor({ timeout: 30000 });
+    assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your code in the chat.');
+    assert.equal(await label(frame), 'Check without running');
+    assert.equal(await now(frame).getByRole('button', { name: 'Run', exact: true }).count(), 0, 'and nothing to press that cannot run');
     assert.deepEqual(unexpected(seen), []);
   } finally {
     await tab.close();
@@ -139,8 +149,10 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     });
     assert.equal(rows.size, '15px');
     for (const [dy, dh] of rows.off) assert.ok(Math.abs(dy) < 0.5 && Math.abs(dh) < 0.5, `line numbers level with the lines: ${JSON.stringify(rows)}`);
-    // The last of these three lines is wider than the box there. The next step's lines fit; a longer one typed in the
-    // editor brings the cue.
+    // All three lines fit there, the longest of them (33 characters) too; the Java doesn't. The next step's lines fit; a
+    // longer one typed in the editor brings the cue.
+    assert.deepEqual(await cue(), { fade: false, note: false });
+    await step.getByRole('tab', { name: 'Java', exact: true }).click();
     await until(cue, (c) => c.fade && c.note, 'the fade and the note, on the phone');
     await jump(frame, 'squares');
     const code = now(frame).locator('.code-edit');

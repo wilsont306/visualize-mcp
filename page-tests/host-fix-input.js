@@ -367,7 +367,7 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
   }
 
   // The same program in another language: its code is a Tab stop, to scroll by the arrows. Enter there does not check a
-  // guess typed above; Enter in the guess box does (Python doesn't load here, so the check says so).
+  // guess typed above; Enter in the guess box does (Python doesn't load here, so Claude gets it to check).
   const py = await lessonIn('python-basics', inChat(717));
   try {
     const { frame: f } = py;
@@ -382,10 +382,10 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await listen(f);
     await key(py, 'Enter', {}, `Enter on the ${b.also[0].language} code`);
     await key(py, 'Alt+ArrowRight', {}, `Alt+→ on the ${b.also[0].language} code`);
-    assert.deepEqual(await said(f), [], 'nothing checked');
+    assert.deepEqual([await said(f), py.seen.messages], [[], []], 'nothing checked');
     await guess.focus();
     await py.tab.keyboard.press('Enter');
-    await until(() => said(f), (s) => s.some((x) => x.text === "Python isn't loaded"), 'Enter in the guess box to check it');
+    await until(() => Promise.resolve(py.seen.messages), (m) => m.length === 1 && /My guess at what it prints:\n```\n4 pear\n```/.test(m[0]), 'Enter in the guess box to check it');
   } finally {
     await py.tab.close();
   }
@@ -1360,17 +1360,17 @@ test('keys-1: back on a step whose last question was skipped, Enter goes on, and
 });
 
 test('keys-13: Python is said once: that it didn’t load, on a card it is for, however many cards wait on it; and that it runs, though Check runs the lesson’s solution too', { timeout: 90000 }, async () => {
-  const WORDS = "Python didn't load, so this can't run here.";
+  const words = (what) => `Python didn't load. Claude can check your ${what} in the chat.`;
   const { blocks } = lessonOf('python-basics');
   const code = blocks.flatMap((b, k) => (b.type === 'code' ? [k + 1] : []));
   for (const [where, open, says] of [
-    ['on a code card', async (f) => toStep(f, code[2]), [WORDS]],
+    ['on a code card', async (f) => toStep(f, code[2]), [words('code')]],
     ['on a card to read', async (f) => toStep(f, 1), []],
     ['in the whole lesson', async (f) => {
       await f.locator('#settings-btn').click();
       await f.locator('label.seg', { hasText: 'The whole lesson' }).click();
       await until(() => state(f), (s) => s.whole, 'the whole lesson');
-    }, [WORDS]],
+    }, [words('guess')]],
   ]) {
     const host = await lessonIn('python-basics', filled(1200, 800), { width: 1200, height: 800, python: 'wait' });
     const { frame } = host;

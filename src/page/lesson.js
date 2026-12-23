@@ -171,6 +171,8 @@ export function start({ font }) {
   // Questions, problems and code exercises skipped on purpose ("block:index"). With those answered wrong, they come back
   // in the review; ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
+  // Those of them that are code Claude was sent to check, as Python did not load: how it went is in the chat.
+  const sentKeys = new Set();
   // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
   const needsReview = (key) => {
     const o = outcomes.get(key);
@@ -580,7 +582,7 @@ export function start({ font }) {
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
-      seat: null, // puts a part whose place goes by where the page is shown (the steps' 3D model) where it belongs now
+      seat: null, // puts right a part that goes by where the page is shown (the steps' 3D model) or by touch (lines of code)
       next: () => advance(step),
     };
     // A press while the primary is off says why and goes to the field that puts it right.
@@ -1560,7 +1562,7 @@ export function start({ font }) {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, btn, tool, icon, brief, post, inView, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ say, tell, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -1604,7 +1606,12 @@ export function start({ font }) {
             tell({ type: 'review', block: b.id, kind: 'code', right });
           }
         : (right, detail) => noteOutcome(b, 0, 'code', right, detail),
-      skip: review ? () => (review.skipped = true) : () => skippedKeys.add(key),
+      skip: review
+        ? () => (review.skipped = true)
+        : ({ sent = false } = {}) => {
+            skippedKeys.add(key);
+            if (sent) sentKeys.add(key);
+          },
       askTutor: (text, from) => askTutor(text, c.step, from),
     });
   };
@@ -1844,7 +1851,7 @@ export function start({ font }) {
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
         if (b.task === 'predict' && o && !o.right) return whyItPrinted(c, step, item);
-        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again:' : 'You skipped this. Try it now:'));
+        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again:' : sentKeys.has(key) ? 'Python didn’t load for this one. Try it now:' : 'You skipped this. Try it now:'));
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
@@ -2057,8 +2064,8 @@ export function start({ font }) {
       };
       // What the student did with one the first time, in their words: they skipped it, or gave an answer, a guess or a
       // prediction. For code they changed or wrote, it is what that code did when it was first checked.
-      const didWith = ({ b, kind, o }) => {
-        if (!o) return 'which I skipped';
+      const didWith = ({ key, b, kind, o }) => {
+        if (!o) return sentKeys.has(key) ? 'which I sent you to check' : 'which I skipped';
         if (o.stopped) return `where my code ${o.stopped === 'time' ? 'ran too long and was stopped' : 'stopped with an error'}`;
         if (o.said == null) return 'where I saw the answer first';
         const said = clip(String(o.said).replace(/\s+/g, ' '), 80);
@@ -3267,10 +3274,11 @@ export function start({ font }) {
   refit.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-font', 'data-style', 'data-touch'] });
   addEventListener('resize', fit);
 
-  // Parts of a card whose place goes by where the page is shown (c.seat) go there when the frame changes size and when
-  // its mode changes, before what is brought into view is measured.
+  // Parts of a card that go by where the page is shown (c.seat) are put right when the frame changes size, when its mode
+  // changes (before what is brought into view is measured), and when touch comes or goes.
   const seatParts = () => steps.forEach((s) => s.c?.seat?.());
   addEventListener('resize', seatParts);
+  new MutationObserver(seatParts).observe(document.documentElement, { attributes: true, attributeFilter: ['data-touch'] });
   // Puts parts of the page in another place in it (move). The browser takes the keyboard off what is moved: what had it
   // there gets it back, unless the keyboard is out in the chat, where the student may be writing.
   function keepKeys(move) {
@@ -3540,6 +3548,7 @@ export function start({ font }) {
     outcomes.clear();
     reviewed.clear();
     skippedKeys.clear();
+    sentKeys.clear();
     cardsMade.clear();
     diagrams.clear();
     steps = [];
@@ -3769,7 +3778,7 @@ export function start({ font }) {
       // Of every question, problem and code exercise: how many were answered, which were skipped on purpose, and which
       // were left unanswered in steps the student opened.
       answered: `${all.filter(([key]) => outcomes.has(key)).length} of ${all.length}`,
-      skipped: all.filter(([key]) => !outcomes.has(key) && skippedKeys.has(key)).map(([, name]) => name),
+      skipped: all.filter(([key]) => !outcomes.has(key) && skippedKeys.has(key)).map(([key, name]) => (sentKeys.has(key) ? `${name} (Python didn't load: sent to you to check)` : name)),
       notAnswered: all.filter(([key]) => opened.has(key.slice(0, key.lastIndexOf(':'))) && isLeft(key)).map(([, name]) => name),
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
       review: all.filter(([key]) => reviewed.has(key)).map(([key, name]) => {
@@ -3820,12 +3829,13 @@ export function start({ font }) {
   // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a
   // message the host took says to check the chat, and one it turned down or didn't answer in time may still be there,
   // so it is offered to copy rather than called a failure. With no host that takes messages, it is offered to copy
-  // straight away. The buttons that post stay usable throughout.
+  // straight away. The buttons that post stay usable throughout. True once the host has it, false where it is offered to
+  // copy, and null while another message is still on its way, when nothing is done.
   let sending = false;
   async function post(content, note) {
     const text = tidy(content.map((c) => c.text).join('\n\n'));
     if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
-    if (sending) return false;
+    if (sending) return null;
     sending = true;
     // A box left open by an earlier message belongs to that one.
     if (!$('tutor').contains(note)) $('tutor').hidden = true;

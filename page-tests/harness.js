@@ -496,6 +496,8 @@ export async function goTo(frame, id) {
   }
   assert.equal(await at(frame), `step-${id}`);
 }
+// Opens the card on a step's first line with a note: by its number, or on touch by its button under the code.
+export const openLine = (card) => card.locator('button.ln.noted:visible, .line-notes:visible button').first().click();
 export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
@@ -544,7 +546,7 @@ const WALKS = {
     await goTo(frame, 'indexes');
     await look('a diagram');
     await goTo(frame, 'predict-list');
-    await card.locator('.code-gutter .ln.noted').first().click();
+    await openLine(card);
     await look('code, with a line opened');
     await card.getByRole('tab', { name: 'Java', exact: true }).click();
     await look('code in another language');

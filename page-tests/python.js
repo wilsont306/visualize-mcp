@@ -674,12 +674,11 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
     const down = now(tab).locator('.py-down');
     await down.waitFor({ timeout: 60000 });
     await now(tab).locator('.code-guess').fill('4 pear');
-    assert.equal(await primary(tab).getAttribute('aria-disabled'), 'true', 'no Run to check while Python is not loaded');
-    await primary(tab).click({ force: true });
-    assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Try again', 'a press on it goes to what puts it right');
+    assert.equal(await primary(tab).textContent(), 'Check without running', 'no Run to check while Python is not loaded');
     flaky.down = false;
     await down.getByRole('button', { name: 'Try again' }).click();
     assert.ok(await down.isHidden(), 'the notice goes while Python loads again');
+    assert.equal(await primary(tab).textContent(), 'Run to check', 'and the step runs its code again');
     await tab.waitForFunction(() => !document.querySelector('.step[data-state="now"] .status').textContent, null, { timeout: 90000 });
     assert.ok(await down.isHidden());
     assert.equal(await primary(tab).getAttribute('aria-disabled'), null, 'Run to check is on');
