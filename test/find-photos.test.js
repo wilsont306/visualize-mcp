@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
+import { LIMITS } from '../src/lesson/check.js';
 import { hostedStore } from '../src/store.js';
 import { COMMONS, filePath } from '../src/media/commons.js';
 
@@ -167,6 +168,7 @@ test('find_photos is listed: it only reads, reaches outside, has no page of its 
     assert.equal(tool._meta?.['ui/resourceUri'], undefined);
     const { search, files } = tool.inputSchema.properties;
     assert.deepEqual([search.minItems, search.maxItems, files.minItems, files.maxItems], [1, 3, 1, 6]);
+    assert.deepEqual([search.items.maxLength, files.items.maxLength], [LIMITS.short, LIMITS.file]);
     assert.match(tool.description, /what the photo should show, and nothing about the student/);
     assert.match(tool.description, /in place of web searches for pictures/);
   } finally {
@@ -250,6 +252,21 @@ test('files gives the ones named, in that order, and says which are not there or
   assert.match(r.last, /"Knots\.pdf" on Wikimedia Commons is not a picture/);
   assert.match(r.last, /[Ll]ook at each picture/);
   assert.equal(stub.asked().length, 1, 'one request for all the names');
+});
+
+test('files takes a name as long as a lesson does, with or without "File:" in front, and says how long a longer one is', async () => {
+  const longest = '.jpg'.padStart(LIMITS.file, 'x');
+  const stub = wikimedia({ files: { [longest]: { says: 'The knot' } } });
+  for (const name of [longest, `File:${longest}`]) {
+    const r = await look(stub, { files: [name] });
+    assert.equal(r.refused, false, r.text);
+    assert.deepEqual(r.photos.map((p) => p.text.match(/"([^"]+)"/)[1]), [longest]);
+  }
+  for (const name of [`x${longest}`, `File:x${longest}`]) {
+    const r = await look(stub, { files: [longest, name] });
+    assert.equal(r.refused, true);
+    assert.match(r.text, /files\.1: must be at most 240 characters, not 241$/);
+  }
 });
 
 test('it takes search or files, one of the two', async () => {

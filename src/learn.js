@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { checkLesson, cleanLesson, cleanBrief, lessonNotes, LIMITS } from './lesson/check.js';
+import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
@@ -68,6 +68,12 @@ const listed = (schema) => {
   const json = standard.jsonSchema.input({ target: 'draft-2020-12' });
   return { '~standard': { ...standard, jsonSchema: { ...standard.jsonSchema, input: () => json } } };
 };
+// A photo's name on Wikimedia Commons, of at most the length Commons takes, as in a lesson. "File:" in front does not count.
+const photoName = z
+  .string()
+  .min(1)
+  .refine((s) => fileName(s).length <= LIMITS.file, { error: ({ input }) => `must be at most ${LIMITS.file} characters, not ${fileName(input).length}` })
+  .meta({ maxLength: LIMITS.file });
 const INPUTS = {
   research_plan: listed(
     z.strictObject({
@@ -81,7 +87,7 @@ const INPUTS = {
     z
       .strictObject({
         search: z.array(z.string().min(1).max(LIMITS.short)).min(1).max(3).optional().describe('1 to 3 searches, each a few words for what the photo should show, e.g. ["bowline knot", "tying a bowline"]'),
-        files: z.array(z.string().min(1).max(LIMITS.file)).min(1).max(LOOK.photos).optional().describe(`Or the exact names of 1 to ${LOOK.photos} files on Wikimedia Commons, the part after "File:", to see those`),
+        files: z.array(photoName).min(1).max(LOOK.photos).optional().describe(`Or the exact names of 1 to ${LOOK.photos} files on Wikimedia Commons, the part after "File:", to see those`),
       })
       .refine((v) => Boolean(v.search) !== Boolean(v.files), 'Give "search" or "files", one of the two'),
   ),
