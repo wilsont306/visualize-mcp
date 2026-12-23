@@ -8,7 +8,7 @@ import { checkLesson, readLesson, LIMITS } from '../src/lesson/check.js';
 import { lessonSchema } from '../src/lesson/schema.js';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
-import { STEP_ASKS, MOVE_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, CODE_ASKS, WHY_ASKS, recapAsks, checkAsks, askList, clip, fenced, sentences, tidy } from '../src/page/asks.js';
+import { STEP_ASKS, MOVE_ASKS, UNSHOWN_ASKS, TRIES_ASKS, CARD_ASKS, CODE_ASKS, WHY_ASKS, recapAsks, changedAsks, checkAsks, askList, clip, fenced, sentences, tidy } from '../src/page/asks.js';
 import { BLOCK_TYPES } from '../src/lesson/check.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
@@ -167,6 +167,10 @@ test('every list the page makes is one to four whole questions, each said once',
     'the recap, with something to put right': recapAsks(true),
     ...Object.fromEntries(Object.entries(CARD_ASKS).map(([k, v]) => [`a flashcard (${k})`, v])),
     ...Object.fromEntries(Object.entries(CODE_ASKS).map(([k, v]) => [`a code exercise (${k})`, v])),
+    'code changed once the exercise was over': changedAsks(false, false),
+    'code changed once the exercise was over, and run': changedAsks(true, false),
+    'code written again under the worked solution': changedAsks(false, true),
+    'code written again under the worked solution, and run': changedAsks(true, true),
     ...Object.fromEntries(Object.entries(WHY_ASKS).map(([k, v]) => [`why it printed that (${k})`, v])),
     'a check not answered': checkAsks('The question: “Q”', null, false).list,
     'a check missed': checkAsks('The question: “Q”', { right: false, said: 'x', truth: 'y' }, false).list,
@@ -222,7 +226,9 @@ test('a question with an answer to give: a hint first, and the lesson’s own wa
   assert.equal(right.about, `${what} I answered “slower” and it was right.`);
   assert.equal(right.list[0], 'Why is that the right answer?');
   assert.ok(!right.sealed);
-  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, false).about, `${what} I guessed “slower” and it was right.`);
+  // A right guess: the student is asked why it is right, so until they have said it (or skipped it), a hint toward it.
+  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, false).about, `${what} I guessed “slower” and it was right. The lesson asks me to say why in my own words first.`);
+  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, true).about, `${what} I guessed “slower” and it was right.`);
 
   // The solution opened before a try; a skip leaves the answer still to give.
   assert.equal(checkAsks(what, { right: false, said: null, truth: null }, true).about, `${what} I saw the answer before I tried it.`);

@@ -10,7 +10,7 @@ import { copiedFrom } from '../research/brief.js';
 export const LIMITS = {
   blocks: 12,
   title: 120, // a topic, a block's title, a column's name
-  summary: 100, // a block's summary: one line under its name in the outline of steps (lessons are asked for about 80)
+  summary: 100, // a block's summary: one line under its name in the outline of steps (lessons are asked for about 40)
   line: 400, // a step, a card's side, a quiz question, an option, an explanation
   short: 80, // a label, a stage's name, a list item
   note: 360, // a note: a few short sentences

@@ -1,9 +1,9 @@
 // What Ask offers on a step: a few questions to tap, each a whole sentence the student would say, short enough for one
 // line of a button. A question is its words, or [words, more] when something goes to the chat with it that the list
-// does not show ("A hint first, please."). The first question of a list is the one for where the student is: Enter, or
-// Ask pressed twice, sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what the student is
-// on and has done (about), and this says what to ask about it. Below, how a message is put together: lesson text in
-// quotes (quoted), code in a fence (fenced), and the whole as Claude takes it (tidy).
+// does not show ("A hint first, please."). The first question of a list is the one for where the student is: the
+// keyboard starts on it, so Enter sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what
+// the student is on and has done (about), and this says what to ask about it. Below, how a message is put together:
+// lesson text in quotes (quoted), code in a fence (fenced), and the whole as Claude takes it (tidy).
 import { cleanText } from '../lesson/check.js';
 
 const HINT_FIRST = 'A hint first, please.';
@@ -56,6 +56,9 @@ export const CODE_ASKS = {
   shown: [WALK, IDEA, ANOTHER],
   broken: ['Can you fix this exercise?', 'What should the code do?'],
 };
+// Code the student changed once the exercise was over, to play with. wasRun: it was run as it is now. again: the worked
+// solution was shown and this is their own go at it, which the page no longer checks, so whether it is right comes first.
+export const changedAsks = (wasRun, again) => [...(again ? ['Is my code right?'] : []), ...(wasRun ? CODE_ASKS.ran : CODE_ASKS.play)];
 // A wrong prediction, back in the review: before the student has written why, and after.
 export const WHY_ASKS = {
   open: [['Why did it print that?', HINT_FIRST], 'Which line should I look at first?'],
@@ -65,20 +68,34 @@ export const WHY_ASKS = {
 // About a question, a problem or an exercise with an answer to give. what: the question, in a sentence. r: the
 // student's latest answer ({ right, said, truth, sure }), or null. shown: the answer is on the card (it was right, or
 // given). Until it is, a hint comes first and the lesson's own questions wait (sealed), since they may lean on the
-// answer.
-export function checkAsks(what, r, shown) {
+// answer. A right guess is on the card only once the student has said why it is right (or skipped that): until then
+// the hint is toward the reason, which is theirs to write. noun names the check in the hints ("the practice problem"),
+// for one that sits far from Ask, so they read as being about it.
+export function checkAsks(what, r, shown, noun = null) {
   const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} ${quoted(clip(r.said, 200))}`;
+  const hint = noun ? `Can you give me a hint for ${noun}?` : HINT;
+  const needed = noun ? `Which idea do I need for ${noun}?` : NEEDED;
   if (!said) {
     if (shown) return { about: `${what} I saw the answer before I tried it.`, list: [WALK, IDEA, ANOTHER] };
-    return { about: `${what} I haven’t answered it yet.`, list: [HINT, 'Can you say the question another way?', NEEDED], sealed: true };
+    return { about: `${what} I haven’t answered it yet.`, list: [hint, noun ? `Can you say ${noun} another way?` : 'Can you say the question another way?', needed], sealed: true };
   }
+  if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
-  if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], HINT, NEEDED], sealed: true };
+  if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], hint, needed], sealed: true };
   return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${quoted(clip(r.truth, 200))}.`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
-// The list under Ask, four at most, each as [words, more]: the step's first question, then the lesson's own for the
-// step (own), then the step's others. The same words show once.
+// What Ask offers for the part of the lesson the page left out before a step (the blocks it could not read, each
+// { title }), second in that step's list. where: where they were, for when it has no one title. The question is about
+// that part, not the step, so it goes without what the student is on (its third entry: alone).
+export function unshownAsk(blocks, where = 'just before this step') {
+  if (blocks.length === 1 && blocks[0].title) return [`Can you teach me ${quoted(clip(blocks[0].title, 120))}?`, 'It couldn’t be shown on my screen.', true];
+  const many = blocks.length > 1;
+  return [`Can you teach me the part${many ? 's' : ''} I couldn’t see?`, `${many ? 'They' : 'It'} came ${where} and couldn’t be shown on my screen.`, true];
+}
+
+// The list under Ask, four at most, each as [words, more] (or [words, more, alone], see unshownAsk): the step's first
+// question, then the lesson's own for the step (own), then the step's others. The same words show once.
 export function askList(list, own = []) {
   const seen = new Set();
   return [list[0], ...own, ...list.slice(1)]

@@ -1,10 +1,11 @@
 // node --test page-tests/host-ask.js
 //
 // Ask opens a short list of questions to tap, in the card under its header: first the one for where the student is
-// (a hint on a check, why after a miss), which Enter or a second press on Ask sends; then the lesson's own for the
-// step (a block's "ask"); then the page's for the kind of step and what the student has done there. One tap sends one
-// message, which says the lesson, the step and what the student did, so it stands on its own in the chat. The list
-// fits the frame under the chat's height cap and on a phone, and never lies over the step.
+// (a hint on a check, why after a miss), which the keyboard starts on, so Enter sends it; then the lesson's own for
+// the step (a block's "ask"); then the page's for the kind of step and what the student has done there. A second
+// press on Ask closes the list. One tap sends one message, which says the lesson, the step and what the student did,
+// so it stands on its own in the chat. The list fits the frame under the chat's height cap and on a phone, and never
+// lies over the step.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at } from './harness.js';
@@ -21,7 +22,8 @@ async function openHost(...args) {
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
 const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
 const CHECK = 'Check the chat: send it there if Claude asks.';
-const FOOT = 'Claude answers in the chat. Ask anything else in its message box.';
+const FOOT = 'The answer comes in the chat. Ask anything else in the chat’s message box.';
+const NAME = 'Ask about this step';
 const HINT = 'Can you give me a hint?';
 const SAY = 'Can you say the question another way?';
 const NEEDED = 'Which idea do I need here?';
@@ -108,18 +110,18 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     // else goes.
     const button = now(frame).locator('.ask');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
-    assert.equal(await button.getAttribute('aria-label'), 'Ask the tutor about this step');
+    assert.equal(await button.getAttribute('aria-label'), NAME);
     assert.deepEqual(await ask(frame), ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?']);
     assert.equal(await button.getAttribute('aria-expanded'), 'true');
     assert.equal(await button.getAttribute('aria-controls'), await list(frame).getAttribute('id'));
-    assert.equal(await button.getAttribute('aria-label'), 'Ask: Can you explain this goal?', 'open, Ask is named by what a press of it does');
-    assert.equal(await now(frame).getByRole('group', { name: 'Questions to ask Claude' }).count(), 1, 'the list has a name');
+    assert.equal(await button.getAttribute('aria-label'), NAME, 'open, Ask keeps its name: a press of it closes the list');
+    assert.equal(await now(frame).getByRole('group', { name: 'Questions to ask' }).count(), 1, 'the list has a name');
     assert.equal(await list(frame).locator('p').textContent(), FOOT);
     assert.equal(await list(frame).locator('input, textarea').count(), 0, 'no box to type in: Claude’s own takes anything else');
     assert.deepEqual(seen.messages, [], 'opening the list sends nothing');
     assert.equal(await tap(frame, seen, 'What should I know before I start?'), `I’m starting the lesson “${topic}”. Its goal: “${goal}” What should I know before I start?`);
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
-    assert.equal(await button.getAttribute('aria-label'), 'Ask the tutor about this step');
+    assert.equal(await button.getAttribute('aria-label'), NAME);
 
     // A reading step: the lesson's own two come after the first.
     await press(frame);
@@ -135,17 +137,21 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.equal(await list(frame).locator('code').textContent(), 'i', 'code in a question shows as code');
     await now(frame).getByRole('button', { name: 'Next move' }).click();
     assert.ok(await list(frame).isHidden(), 'a press elsewhere closes the list');
+    assert.ok(await now(frame).locator('.algo-note').textContent().then((t) => t.startsWith('Press Next move')), 'and does nothing else');
+    await now(frame).getByRole('button', { name: 'Next move' }).click();
     assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Can you explain the idea in plain words?', 'What should I watch for here?']);
     const move = await tap(frame, seen, 'Why does it make this move?');
     assertStands(move, from(2, n, run, topic));
     assert.match(move, new RegExp(`In the quicksort run on ${run.input.join(', ')}, move 1 of \\d+: “[^”]+” Why does it make this move\\?$`));
     await ask(frame);
     assert.ok((await tap(frame, seen, own)).endsWith(` ${run.ask[0]}`), 'its own question goes as the lesson wrote it');
-    // Its practice has an answer to give: a hint first, and the lesson's own wait.
+    // Its practice has an answer to give: a hint first, and the lesson's own wait. Ask is far above it at the top of the
+    // card, so the questions name the practice problem.
     await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
-    assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
+    const named = ['Can you give me a hint for the practice problem?', 'Can you say the practice problem another way?', 'Which idea do I need for the practice problem?'];
+    assert.deepEqual(await ask(frame), named);
     const problem = await now(frame).locator('.algo-practice .q').textContent();
-    assert.equal(await tap(frame, seen, HINT), `${from(2, n, run, topic)} The practice problem: “${problem}” I haven’t answered it yet. ${HINT}`);
+    assert.equal(await tap(frame, seen, named[0]), `${from(2, n, run, topic)} The practice problem: “${problem}” I haven’t answered it yet. ${named[0]}`);
 
     // A quiz before an answer: a hint first, and nothing that could give the answer away.
     await frame.locator('.chip').nth(3).click();
@@ -171,13 +177,14 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...check.ask, IDEA]);
     assert.equal(await tap(frame, seen, check.ask[0]), `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. The answer was “${q.options[q.answer]}”. ${check.ask[0]}`);
 
-    // The recap: a question to check the lesson, and what was missed.
+    // The recap: a question to check the lesson, and what was missed. Not every step was opened, nor every check
+    // answered: the student is at the recap, not done.
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
     assert.deepEqual(await ask(frame), ['Can you quiz me on this lesson?', 'Can you go over what I got wrong?', 'What should I learn next?', 'Where is this used in real life?']);
     assert.equal(
       await tap(frame, seen, 'Can you go over what I got wrong?'),
-      `I’ve finished the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
+      `I’m at the recap of the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
     );
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -353,7 +360,7 @@ test('every question of every list, on every step of the three examples, sends o
       }
       await frame.locator('.chip').last().click();
       assert.equal(await at(frame), 'step-recap');
-      await each(`I’ve finished the lesson “${topic}”.`, `${name}, the recap`);
+      await each(`I’m at the recap of the lesson “${topic}”.`, `${name}, the recap`);
       // Nothing went wrong but the Python download this test blocks.
       assert.deepEqual(seen.errors.filter((e) => !(name === 'python-basics' && /^Failed to load resource/.test(e))), []);
     } finally {
@@ -391,6 +398,7 @@ test('on a step with several problems, the lesson’s own questions wait until e
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the second problem missed');
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED], 'a try is left: a hint first');
+    await now(frame).locator('.ask').click(); // a second press closes the list
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...practice.ask, IDEA, 'Can you ask me another one like this?']);
@@ -428,7 +436,7 @@ test('a step that could not be shown: Ask offers to be walked through it', { tim
   }
 });
 
-test('Enter sends the first question, and so does a second press on Ask; Esc closes the list and gives the keyboard back to Ask; a held key sends nothing', { timeout: 60000 }, async () => {
+test('Enter sends the first question; a second press on Ask closes the list; Esc closes it and gives the keyboard back to Ask; a held key sends nothing', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
@@ -448,7 +456,7 @@ test('Enter sends the first question, and so does a second press on Ask; Esc clo
     await tab.keyboard.press('Enter');
     await list(frame).waitFor();
     assert.equal(await focused(), 'question 1', 'the keyboard is on the first question');
-    assert.deepEqual(await list(frame).locator('button').evaluateAll((all) => all.map((b) => b.querySelector('.kbd')?.textContent ?? '')), ['↵', '', '', ''], 'the first is the one Enter sends');
+    assert.deepEqual(await list(frame).locator('button').evaluateAll((all) => all.map((b) => getComputedStyle(b.querySelector('.kbd')).visibility === 'visible')), [true, false, false, false], 'the first is the one Enter sends');
     assert.deepEqual(seen.messages, []);
     await tab.keyboard.press('Enter');
     await until(() => seen.messages, (m) => m.length === 1, 'the first question');
@@ -457,14 +465,12 @@ test('Enter sends the first question, and so does a second press on Ask; Esc clo
     assert.equal(await focused(), 'Ask', 'the keyboard goes back to Ask');
     await until(() => note(frame), (t) => t === CHECK, 'the note');
 
-    // Ask pressed twice: the same question, for someone who wants just that.
+    // Ask pressed twice: the list opens, then closes, and nothing is sent.
     await button.click();
     assert.ok(await frame.locator('#tutor').isHidden(), 'what happened to the last question gives way to the list');
     await button.click();
-    await until(() => seen.messages, (m) => m.length === 2, 'the first question again');
-    assert.equal(seen.messages[1], first);
-    assert.ok(await list(frame).isHidden());
-    await until(() => note(frame), (t) => t === CHECK, 'the note');
+    assert.ok(await list(frame).isHidden(), 'a second press closes the list');
+    assert.equal(seen.messages.length, 1, 'and sends nothing');
 
     // Tab moves through the questions; Esc closes the list and Ask has the keyboard again. Nothing is sent.
     await button.click();
@@ -482,7 +488,7 @@ test('Enter sends the first question, and so does a second press on Ask; Esc clo
     await tab.keyboard.up('Enter');
     assert.ok(await list(frame).isVisible(), 'the list is open');
     assert.equal(await focused(), 'question 1');
-    assert.equal(seen.messages.length, 2, 'nothing sent by a held key');
+    assert.equal(seen.messages.length, 1, 'nothing sent by a held key');
     await tab.keyboard.press('Escape');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -490,7 +496,7 @@ test('Enter sends the first question, and so does a second press on Ask; Esc clo
   }
 });
 
-test('a tap outside closes the list and still does what it was for; so does leaving the step; one list is open at a time', { timeout: 60000 }, async () => {
+test('a tap outside closes the list and does nothing else; so does leaving the step; one list is open at a time', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { blocks } = results.quicksort.result.structuredContent.lesson;
@@ -500,11 +506,11 @@ test('a tap outside closes the list and still does what it was for; so does leav
     await press(frame);
     await frame.locator('.chip').nth(quiz + 1).click();
 
-    // A tap on an answer: the answer is picked, and the list is gone.
+    // A tap on an answer: the list is gone, and no answer is picked.
     await ask(frame);
     await now(frame).locator('.opt').nth(1).click();
     assert.ok(await list(frame).isHidden(), 'closed by a tap outside it');
-    assert.equal(await now(frame).locator('.opt input').evaluateAll((all) => all.findIndex((r) => r.checked)), 1, 'and the tap picked the answer');
+    assert.equal(await now(frame).locator('.opt input').evaluateAll((all) => all.findIndex((r) => r.checked)), -1, 'and the tap picked no answer');
     // A tap on the card's own text closes it too.
     await ask(frame);
     await now(frame).locator('.q').click();
@@ -519,7 +525,8 @@ test('a tap outside closes the list and still does what it was for; so does leav
     assert.ok(await list(frame).isHidden(), 'closed with its step');
     assert.equal(await now(frame).locator('.ask').getAttribute('aria-expanded'), 'false');
 
-    // The whole lesson on one page: opening one card's list closes another's.
+    // The whole lesson on one page: a press on another card's Ask, outside the open list, closes it; the next opens that
+    // card's. One list is open at a time.
     await frame.locator('#settings-btn').click();
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
     await frame.locator('#settings-btn').click();
@@ -527,6 +534,8 @@ test('a tap outside closes the list and still does what it was for; so does leav
     await frame.locator(`#step-${blocks[0].id} .ask`).click();
     assert.equal(await open().count(), 1);
     assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[0].id}`);
+    await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
+    assert.equal(await open().count(), 0, 'the press outside the list only closes it');
     await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
     assert.equal(await open().count(), 1, 'one list at a time');
     assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[quiz].id}`);
@@ -775,8 +784,10 @@ test('a block with an "ask" the page cannot read is shown without it; a good one
     assert.equal(await now(frame).locator('h2').textContent(), idea.title);
     assert.equal(await frame.locator('.left-out').count(), 0, 'nothing is left out of the lesson');
     assert.deepEqual(await ask(frame), ['Can you explain this another way?', 'Can you give me an example?', 'Why does this matter?']);
+    await frame.locator('body').press('Escape');
     await frame.locator('.chip').nth(2).click();
     assert.deepEqual(await ask(frame), ['What should I watch for here?', 'Can you explain the idea in plain words?', 'Where is this used?']);
+    await frame.locator('body').press('Escape');
     await frame.locator('.chip').nth(4).click();
     assert.equal(await at(frame), `step-${vs.id}`);
     assert.deepEqual(await ask(frame), ['Can you explain the difference?', ...vs.ask, 'When would I use each one?']);

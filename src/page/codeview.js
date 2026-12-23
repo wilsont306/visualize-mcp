@@ -8,7 +8,7 @@
 // block's solution prints, so nothing here trusts an expected output someone wrote. A guess comes before Run, and
 // help fades in as it is needed: a hint, then the worked solution after the hint or two misses.
 import { sameOutput, samePrediction } from './python.js';
-import { CODE_ASKS, HOLDS, clip, quoted, coded, fenced } from './asks.js';
+import { CODE_ASKS, HOLDS, changedAsks, clip, quoted, coded, fenced, sentences } from './asks.js';
 import { holds } from './holds.js';
 import { LIMITS } from '../lesson/check.js';
 
@@ -220,25 +220,32 @@ export function codeBlock(b, ctx) {
   const keys = el('p', { className: 'code-keys', id: `${b.id}-keys` }, 'Esc, then Tab, leaves the code. Ctrl+Enter runs it.');
   const ed = editor(b.code, { readOnly: predicting, onRun: () => (predicting && !revealed ? c.press() : run()), label: 'Python code', keys: keys.id });
   ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines${predicting ? ', read only until you have guessed' : ''}`);
+  const start = ed.value; // the lesson's code as the box holds it (its line ends all one kind), to tell when it was changed
 
-  // Tap a line number: its note (a predict block's open after the guess), and Ask about this line.
+  // Tap a line number: its note, and Ask about this line. On a predict block, before the guess, a note waits for it
+  // (the Python's, and another language's on how it differs, which can tell what the Python prints), and Ask about
+  // this line asks not to be told what the code prints.
   const notes = new Map((b.notes ?? []).map((n) => [n.line, n.text]));
   const original = b.code.split('\n');
   let errLine = null;
   const lineCard = el('div', { className: 'line-card', hidden: true });
   lineCard.setAttribute('role', 'region');
   lineCard.setAttribute('aria-label', 'About this line');
-  let cardLine = null; // the Python line the open card is about, shown afresh once the guess is in
+  let shownLine = null; // the open card, to show afresh once the guess is in: (quiet) => void
   const closeCard = () => {
     lineCard.hidden = true;
-    cardLine = null;
+    shownLine = null;
     for (const g of gutters) g.on(null);
   };
-  // quiet: an update of the open card, not one the student asked for, so nothing is read out.
-  function showLine(k, { lang = 'Python', text, note = null, extra = [], g, quiet = false }) {
+  const guessing = () => predicting && !revealed;
+  // A line's note, or before the guess, a line that says it waits.
+  const noteOf = (text, prefix = '') => (!text ? { note: null, waits: [] } : guessing() ? { note: null, waits: [el('p', { className: 'small-note' }, 'Its note opens after your guess.')] } : { note: `${prefix}${text}`, waits: [] });
+  // quiet: an update of the open card, not one the student asked for, so nothing is read out. again: shows it afresh.
+  function showLine(k, { lang = 'Python', text, note = null, extra = [], g, quiet = false, again }) {
     const code = String(text ?? '').trim();
     const ask = btn('Ask about this line', 'quiet');
-    ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, ${coded(clip(code, 200))}` : ''}?`, ask));
+    const unguessed = guessing() ? ' I haven’t made my guess yet, so please don’t tell me what it prints. A hint first, please.' : '';
+    ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, ${coded(clip(code, 200))}` : ''}?${unguessed}`, ask));
     const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
     close.addEventListener('click', closeCard);
     const said = note ? el('p', {}, rich(note)) : null;
@@ -246,7 +253,7 @@ export function codeBlock(b, ctx) {
       ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask)].filter(Boolean),
     );
     lineCard.hidden = false;
-    cardLine = g === pyGutter ? k : null;
+    shownLine = again;
     for (const other of gutters) other.on(other === g ? k : null);
     if (!quiet) ctx.say(`Line ${k}${said ? `: ${said.textContent}` : ''}`);
   }
@@ -258,11 +265,10 @@ export function codeBlock(b, ctx) {
   const pythonLine = (k, { quiet = false } = {}) => {
     const now = ed.value.split('\n');
     const same = now[k - 1] === original[k - 1];
-    const note = notes.get(k) && same ? (predicting && !revealed ? null : notes.get(k)) : null;
-    const extra = [];
-    if (notes.get(k) && same && predicting && !revealed) extra.push(el('p', { className: 'small-note' }, 'Its note opens after your guess.'));
+    const { note, waits } = noteOf(same ? notes.get(k) : null);
+    const extra = [...waits];
     if (k === errLine && lastPlain?.text) extra.push(el('p', {}, rich(lastPlain.text)));
-    showLine(k, { text: now[k - 1], note, extra, g: pyGutter, quiet });
+    showLine(k, { text: now[k - 1], note, extra, g: pyGutter, quiet, again: (q) => pythonLine(k, { quiet: q }) });
   };
   const pyGutter = gutter((k) => pythonLine(k));
   const gutters = [pyGutter];
@@ -287,11 +293,13 @@ export function codeBlock(b, ctx) {
   for (const a of b.also ?? []) {
     const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
     const lines = a.code.split('\n');
-    const g = gutter((k) => {
+    const otherLine = (k, { quiet = false } = {}) => {
+      const { note, waits } = noteOf(differs.get(k), 'Not like Python: ');
       const extra = [];
       for (const m of (a.match ?? []).filter((x) => x.line === k)) extra.push(el('p', { className: 'small-note' }, `Does the job of Python line ${m.python}: `, el('code', {}, (original[m.python - 1] ?? '').trim())));
-      showLine(k, { lang: a.language, text: lines[k - 1], note: differs.has(k) ? `Not like Python: ${differs.get(k)}` : null, extra, g });
-    });
+      showLine(k, { lang: a.language, text: lines[k - 1], note, extra: [...extra, ...waits], g, quiet, again: (q) => otherLine(k, { quiet: q }) });
+    };
+    const g = gutter((k) => otherLine(k));
     g.render(lines.length, new Map([...differs.keys()].map((k) => [k, 'differs'])));
     gutters.push(g);
     const pre = el('pre', { className: 'code-alt' }, a.code);
@@ -349,6 +357,7 @@ export function codeBlock(b, ctx) {
     el('details', {}, el('summary', {}, 'Details'), why),
   );
   c.body.append(status, down, out, errCard);
+  let ran = null; // the code the output box shows the run of, and what it shows: { code, text }
   const runBtn = btn(predicting ? 'Edit and run' : 'Run');
   const reset = btn('Reset code', 'quiet');
   const hintBtn = b.hint ? btn('Need a hint?', 'quiet') : null;
@@ -363,6 +372,10 @@ export function codeBlock(b, ctx) {
   let solved = false; // the attempt matched
   let broken = false; // the lesson's own solution does not run
   let predicted = null; // the prediction, once it was run: { right, said, truth }
+  // The code the exercise was over with, and what it printed if it was run (text), so that how it went is said of that
+  // code and no other: the lesson's own for a prediction, the attempt that matched, or the code there when the solution
+  // was shown.
+  let settled = null;
   let loading = false;
   let ready = null; // the load this step waits on, or waited on last
   let failed = false; // Python didn't load: nothing runs until it does
@@ -402,10 +415,12 @@ export function codeBlock(b, ctx) {
   }
   if (ctx.ready) watch(ctx.ready);
 
-  const show = (res) => {
+  // What a run of code printed, in the output box.
+  const show = (res, code) => {
     out.hidden = false;
     out.classList.toggle('has-error', Boolean(res.error));
     out.textContent = (res.out || '') + (res.error ? `${res.out ? '\n' : ''}${res.error}` : '') || '(it printed nothing)';
+    ran = { code, text: out.textContent };
     // The error in plain words, and its line marked.
     lastPlain = res.error && !res.timedOut ? plainError(res.error) : null;
     errLine = lastPlain?.line && lastPlain.line <= lineCount() ? lastPlain.line : null;
@@ -413,7 +428,7 @@ export function codeBlock(b, ctx) {
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet');
-      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(ed.value.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
+      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(code.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
       errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
@@ -477,12 +492,13 @@ export function codeBlock(b, ctx) {
   };
 
   async function run() {
-    const res = await exec(ed.value);
+    const code = ed.value;
+    const res = await exec(code);
     if (!res) return;
-    show(res);
+    show(res, code);
     reset.hidden = ed.value === b.code;
     ctx.say(res.error ? 'It stopped with an error.' : 'Ran.');
-    ctx.tell({ block: b.id, type: 'code', task: b.task, ran: ed.value, printed: res.out, error: res.error ?? null });
+    ctx.tell({ block: b.id, type: 'code', task: b.task, ran: code, printed: res.out, error: res.error ?? null });
     if (b.task === 'run' && !over) {
       once(true, { said: null, truth: null });
       c.setOutcome('ran it');
@@ -511,13 +527,14 @@ export function codeBlock(b, ctx) {
       c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python), ...why);
     }
     revealed = true;
-    // A line card open since before the guess now shows the line's note.
-    if (cardLine) pythonLine(cardLine, { quiet: true });
+    // A line card open since before the guess now shows the line's note, in any language.
+    shownLine?.(true);
     guess.readOnly = true;
     ed.readOnly = false;
     wrap.classList.add('edit');
     ed.setAttribute('aria-label', `Python code, ${b.code.split('\n').length} lines`);
     predicted = { right, said: typed.trim(), truth: printed.trim() };
+    settled = { code: start };
     once(right, predicted);
     c.setOutcome(right ? `you said \`${short(typed)}\` · matched` : `you said \`${short(typed)}\` · Python said \`${short(printed)}\``, right ? 'ok' : 'miss');
     ctx.tell({ block: b.id, type: 'code', task: 'predict', predicted: typed, printed: res.out, right });
@@ -526,9 +543,10 @@ export function codeBlock(b, ctx) {
 
   // modify or make: run theirs and the solution, and compare what they print.
   async function check() {
-    const mine = await exec(ed.value);
+    const code = ed.value;
+    const mine = await exec(code);
     if (!mine) return;
-    show(mine);
+    show(mine, code);
     const target = await exec(b.solution, { keep: true });
     if (!target) return;
     if (target.error) {
@@ -537,9 +555,10 @@ export function codeBlock(b, ctx) {
       return finish();
     }
     const right = !mine.error && sameOutput(mine.out, target.out);
-    once(right, { said: mine.error ? 'an error' : mine.out.trim(), truth: target.out.trim() });
+    once(right, { said: mine.out.trim(), truth: target.out.trim(), stopped: mine.timedOut ? 'time' : mine.error ? 'error' : null });
     if (right) {
       solved = true;
+      settled = ran; // the attempt, which the student may have changed while it was checked
       c.tell('right', 'Correct', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
       c.setOutcome(misses ? `output matched after ${misses + 1} tries` : 'output matched', misses ? 'miss' : 'ok');
       finish();
@@ -555,7 +574,7 @@ export function codeBlock(b, ctx) {
       c.setOutcome(`not yet · ${misses} ${misses === 1 ? 'try' : 'tries'}`, 'miss');
       secondaries();
     }
-    ctx.tell({ block: b.id, type: 'code', task: b.task, attempt: ed.value, printed: mine.out, error: mine.error ?? null, right, tries: misses + (right ? 1 : 0) });
+    ctx.tell({ block: b.id, type: 'code', task: b.task, attempt: code, printed: mine.out, error: mine.error ?? null, right, tries: misses + (right ? 1 : 0) });
   }
 
   tryAgain.addEventListener('click', () => {
@@ -595,6 +614,7 @@ export function codeBlock(b, ctx) {
     c.tell('hint', 'Worked solution', el('pre', { className: 'code-show' }, b.solution), 'Read it, then write it yourself without looking.');
     once(false, { said: null, truth: null });
     if (!misses) c.setOutcome('solution seen', 'miss');
+    settled = ran?.code === ed.value ? ran : { code: ed.value };
     finish();
   });
   reset.addEventListener('click', () => {
@@ -617,20 +637,39 @@ export function codeBlock(b, ctx) {
   guess?.addEventListener('input', () => (guess.rows = Math.min(8, Math.max(1, guess.value.split('\n').length))));
   // What Ask offers: about the exercise and the student's prediction or code, by how far they are with it. While an
   // answer is still to give (the prediction not run; the attempt not matched, nor the solution shown), a hint comes
-  // first and the lesson's own questions wait.
+  // first and the lesson's own questions wait. The code goes as it is on screen, with what it printed when it was last
+  // run, or that it was changed or reset since. Once the exercise is over, the message says how it went; code changed
+  // after that is the student's to play with, and the message says so rather than calling it right.
   c.asks = () => {
     const what = `The code exercise: ${quoted(b.prompt)}`;
-    if (predicting) {
-      const code = `${what} Here is the code:${fenced(b.code, LIMITS.code, 'python')}`;
-      if (!predicted) return { about: `${code}I haven’t run it yet.`, list: CODE_ASKS.guess, sealed: true };
-      const printed = fenced(predicted.truth, 600);
-      return { about: `${code}${predicted.right ? `I predicted what it printed:${printed}` : `I predicted:${fenced(predicted.said, 400)}It printed:${printed}`}`, list: CODE_ASKS.ran };
+    // Once the exercise is over, an emptied box leaves the code it was over with to ask about.
+    const now = settled && !ed.value.trim() ? settled.code : ed.value;
+    const here = (whose) => `Here is ${whose}:${fenced(now, LIMITS.code, 'python')}`;
+    const printed = [ran, settled].find((run) => run?.code === now)?.text; // what it printed, if it was run as it is now
+    const did = now === start ? 'reset' : 'changed';
+    const lastRun = printed !== undefined ? `It printed:${fenced(printed, 600)}` : ran || settled ? `I haven’t run it since I ${did} it.` : '';
+    if (b.task === 'run') return { about: sentences(what, here(now === start ? 'the code' : 'my code'), lastRun), list: CODE_ASKS.play };
+    if (broken) return { about: sentences(what, here('my code'), lastRun, 'The lesson’s own solution does not run.'), list: CODE_ASKS.broken };
+    if (!over) {
+      if (predicting) return { about: sentences(what, here('the code'), 'I haven’t run it yet.'), list: CODE_ASKS.guess, sealed: true };
+      return { about: sentences(what, here('my code'), lastRun), list: CODE_ASKS.open, sealed: true };
     }
-    const about = `${what} Here is ${b.task === 'run' ? 'the' : 'my'} code:${fenced(ed.value, 2400, 'python')}${out.hidden ? '' : `It printed:${fenced(out.textContent, 600)}`}`;
-    if (b.task === 'run') return { about, list: CODE_ASKS.play };
-    if (broken) return { about: `${about}The lesson’s own solution does not run.`, list: CODE_ASKS.broken };
-    if (!over) return { about, list: CODE_ASKS.open, sealed: true };
-    return solved ? { about: `${about}It was right.`, list: CODE_ASKS.right } : { about: `${about}I’ve seen the worked solution.`, list: CODE_ASKS.shown };
+    const shown = !predicting && !solved; // the worked solution was shown
+    // Changed since. Under the worked solution it is the student's own go at it, as the card asks; with the lesson's
+    // code put back to start from, there is no go of theirs yet, and the solution is still what there is to ask about.
+    if (now !== settled.code && !(shown && now === start)) {
+      const how = predicting
+        ? `My prediction for the lesson’s code was ${predicted.right ? 'right' : 'wrong'}. Then I changed the code.`
+        : shown
+          ? 'I’ve seen the worked solution. Then I changed my code.'
+          : `My code was right. Then I ${did} it.`;
+      return { about: sentences(what, how, here('my code now'), lastRun), list: changedAsks(printed !== undefined, shown) };
+    }
+    if (predicting) {
+      const truth = fenced(predicted.truth, 600);
+      return { about: sentences(what, here('the code'), predicted.right ? `I predicted what it printed:${truth}` : `I predicted:${fenced(predicted.said, 400)}It printed:${truth}`), list: CODE_ASKS.ran };
+    }
+    return { about: sentences(what, here('my code'), lastRun, shown ? 'I’ve seen the worked solution.' : 'It was right.'), list: shown ? CODE_ASKS.shown : CODE_ASKS.right };
   };
 
   c.setOutcome('not tried', 'todo');
