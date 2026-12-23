@@ -4,6 +4,7 @@
 // can't draw 3D (no WebGL), the poses' captions show as a numbered list instead. THREE is the inlined three.js (a
 // classic script before this one).
 import { poseAt, duration, filled, partOrder } from '../engines/rig.js';
+import { TONES, LIGHTS } from './palette.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -11,7 +12,6 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2' };
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -68,13 +68,13 @@ export function rigBlock(b, { tell, btn }, { compact = false, names = {} } = {})
   // The scene: one group per part, nested parent to child; a part's mesh sits at its offset from its hinge.
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a0, 2.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  scene.add(new THREE.HemisphereLight(LIGHTS.sky, LIGHTS.floor, 2.2));
+  const sun = new THREE.DirectionalLight(LIGHTS.sky, 1.6);
   sun.position.set(3, 5, 4);
   scene.add(sun);
   const turntable = new THREE.Group();
   scene.add(turntable);
-  const ink = new THREE.LineBasicMaterial({ color: 0x2b3448 });
+  const ink = new THREE.LineBasicMaterial({ color: TONES.ink });
   const joints = new Map(); // part id -> its hinge group
   const looks = new Map(); // part id -> its mesh and outline, to light some parts and dim the rest
   let root = null;
@@ -240,7 +240,7 @@ export function rigBlock(b, { tell, btn }, { compact = false, names = {} } = {})
   }));
   // Picks out the parts named, in the drawing and in the key: the rest fade, so a part behind them shows through. With
   // none of this rig's parts named, every part shows as it is.
-  const faint = new THREE.LineBasicMaterial({ color: 0x2b3448, transparent: true, opacity: 0.25, depthWrite: false });
+  const faint = new THREE.LineBasicMaterial({ color: TONES.ink, transparent: true, opacity: 0.25, depthWrite: false });
   function highlight(ids = []) {
     const lit = new Set(ids.filter((id) => looks.has(id)));
     for (const [id, { mesh, edges }] of looks) {

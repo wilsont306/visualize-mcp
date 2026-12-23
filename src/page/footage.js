@@ -7,6 +7,7 @@
 import { compareAttempts, frameFeatures } from '../engines/motion.js';
 import { loadTracker, trackVideo, BONES } from './tracker.js';
 import { quoted } from './asks.js';
+import { TONES } from './palette.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -202,7 +203,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
     const [ox, oy] = [(w - vw) / 2, (h - vh) / 2];
     const P = (p) => [ox + p.x * vw, oy + p.y * vh];
     g.lineWidth = 3;
-    g.strokeStyle = '#d9733c';
+    g.strokeStyle = TONES.accent;
     g.lineCap = 'round';
     for (const [a, b2] of BONES[b.track]) {
       if (!f.landmarks[a] || !f.landmarks[b2]) continue;
