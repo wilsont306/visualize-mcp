@@ -2596,30 +2596,29 @@ export function start({ font }) {
   addEventListener('resize', () => showCurrent({ keep: false }));
 
   // ---- The rows: every step to jump from ----------------------------------------------------------------------------
-  // In the open outline, in the list a phone's bar opens, and on the opening card: each step's mark, its number, its
-  // name, how it went and what it is for. A row opens its step.
+  // In the open outline, and in the list a phone's bar opens: each step's mark, its number, its name, how it went and
+  // what it is for. A row opens its step.
   const MARK = { ok: ['check', 'done'], miss: ['x', 'not quite'], unsure: ['dot', 'not sure'], todo: ['ring', ''], now: ['onward', 'you are here'] };
   // Whether a step has a result of its own to tell, past what its mark (state) says: it needs another look (a miss, a
   // skip, not sure), or it asked something of the student and an answer is in (a question, a problem, code or a run's
   // practice answered or skipped; cards all learnt; a card of the review put right). The recap's line sums up the
   // other steps', which say it themselves.
   const hasResult = (s, state) => state === 'miss' || state === 'unsure' || (state === 'ok' && s.acts && s.kind !== 'recap') || itemKeys(s.block).some((key) => !isLeft(key));
-  // mark: the step's state, or null on the opening card before the lesson starts. next: what the row Continue goes to
-  // says of itself. A row says where it is on the path ("you are here", or next), then how its step went (.how; for the
-  // row Continue goes to, once the step has been opened). The outline shows how it went only where there is a result
-  // to tell (CSS: .went).
+  // mark: the step's state. next: what the row Continue goes to says of itself. A row says where it is on the path
+  // ("you are here", or next), then how its step went (.how; for the row Continue goes to, once the step has been
+  // opened). The outline shows how it went only where there is a result to tell (CSS: .went).
   function stepRow(s, j, mark, next = '') {
     const n = s.kind === 'block' ? String(blockSteps().indexOf(s) + 1) : '';
     const what = summaryOf(s);
     const here = mark === 'now';
     const where = here ? 'you are here' : next;
-    const how = mark && !here && (!next || s.built) ? lineOf(s).text : '';
+    const how = !here && (!next || s.built) ? lineOf(s).text : '';
     const said = [where, how].filter(Boolean).join(' · ');
     const row = el(
       'button',
       { type: 'button', className: ['map-row', next && 'upnext', how && hasResult(s, mark) && 'went'].filter(Boolean).join(' '), title: [what, said].filter(Boolean).map(plain).join(' · ') },
-      mark ? el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])) : null,
-      el('span', { className: `n ${mark ?? ''}`.trim() }, n || icon(CHIP[s.kind])),
+      el('span', { className: `mk ${mark}` }, icon(MARK[mark][0])),
+      el('span', { className: `n ${mark}` }, n || icon(CHIP[s.kind])),
       el(
         'span',
         { className: 'what' },
@@ -2628,7 +2627,7 @@ export function start({ font }) {
         el('span', { className: 's', dir: 'auto' }, rich(what)),
       ),
     );
-    const state = mark && MARK[mark][1];
+    const state = MARK[mark][1];
     row.setAttribute('aria-label', [`${n ? `${n}. ` : ''}${plain(s.title)}`, state, said && said !== state ? plain(said) : ''].filter(Boolean).join(', '));
     row.setAttribute('aria-description', plain(what)); // what it is for: how it went is in its name already
     row.dataset.step = j;
