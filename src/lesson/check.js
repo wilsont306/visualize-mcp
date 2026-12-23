@@ -111,9 +111,10 @@ export function checkLesson(lesson, { brief } = {}) {
   return findProblems(lesson, { brief }).map(say);
 }
 
-// What a lesson checkLesson passed could still do better, for teach's result: the choice and predict questions with no
-// "because" (the reason the right answer is right) and the blocks with no title. Both are optional, so a lesson
-// without them is shown; these lines ask the model to add them next time, one line each.
+// What a lesson checkLesson passed could still do better, for teach's result, in a line for each: the choice and predict
+// questions with no "because" (the reason the right answer is right), the blocks with no title, right options that can be
+// picked by their length, each "again" with the right answer of its question, and a lesson with no key points. The lesson
+// is shown all the same; these lines ask the model to do it next time.
 export function lessonNotes(lesson) {
   const notes = [];
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -123,6 +124,15 @@ export function lessonNotes(lesson) {
   if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
   const untitled = lesson.blocks.filter((b) => b.title === undefined).map((b) => `"${b.id}"`);
   if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the outline of steps.`);
+  // Each quiz question and practice problem, by the name a line gives it.
+  const asked = lesson.blocks.flatMap((b) => (itemsOf(b) ?? []).map((q, k) => [`"${b.id}" #${k + 1}`, q]));
+  const picks = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.options);
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || o.length < q.options[q.answer].length)).map(([name]) => name);
+  if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
+  const right = (q) => (q.options ? q.options[q.answer] : q.accept ? q.accept[0] : `${q.answer}`);
+  const repeated = asked.filter(([, q]) => q.again && sameText(right(q.again), right(q))).map(([name]) => name);
+  if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
+  if (lesson.keyPoints === undefined) notes.push(`No "keyPoints". Next time give the lesson 2 to ${LIMITS.keyPoints} things to remember: the rule, where it stops, any limit that keeps them safe. The recap shows them.`);
   return notes;
 }
 

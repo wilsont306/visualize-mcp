@@ -1,6 +1,6 @@
 // Questions that need understanding, and reasons that teach. What a lesson may give for that: its key points for the
 // recap ("keyPoints"), a reason for each likely wrong answer to a typed problem ("wrong"), and a new case of a choice
-// problem ("again").
+// problem ("again"). Then what teach's result says of the questions in the lesson it has just shown.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -203,7 +203,100 @@ test('the page drops key points, a list of wrong answers and a new case it canno
   }
 });
 
-// ---- The examples --------------------------------------------------------------------------------------------------------
+// ---- What teach's result says of the questions --------------------------------------------------------------------------
+
+// The quiz of a bowline lesson Claude made. The right option is the longest each time, and the new case of the last
+// question has the right answer the page has just shown.
+const BOWLINE = {
+  topic: 'Tie a bowline',
+  goal: 'Tie a loop at the end of a rope that keeps its size when you pull it.',
+  blocks: [
+    {
+      type: 'quiz',
+      id: 'fix',
+      title: 'Find what went wrong',
+      sources: [1],
+      questions: [
+        {
+          kind: 'choice',
+          q: 'You pull the long end and the big loop slides shut like a noose. What went wrong?',
+          options: ['The big loop was wider than your hand', 'The long end was on top in the small loop', "The tail was longer than a hand's width"],
+          answer: 1,
+          why: ['The big loop can be any size.', null, 'A long tail is safe.'],
+          because: 'With the long end on top, the small loop cannot hold the tail.',
+          again: {
+            q: 'A friend’s bowline falls apart at the first pull. Everything after the small loop was right. What should they change?',
+            options: ['Twist the small loop so the tail is on top', 'Pull the long end more gently', 'Make the big loop smaller'],
+            answer: 0,
+            why: [null, 'A hard pull is how you set the knot.', 'The size of the big loop does not decide whether the knot holds.'],
+          },
+        },
+        { kind: 'order', q: 'Put the knot in order.', items: ['Twist a small loop', 'Bring the tail up', 'Take the tail behind the long end'] },
+        {
+          kind: 'predict',
+          q: 'You want the big loop to go through the handle of a bag. When is your last chance to put the tail through the handle?',
+          options: ['Just before you pull the knot tight', 'Just before the tail goes back down the small loop', 'Just before the tail comes up through the small loop'],
+          answer: 2,
+          why: ['By then the big loop is closed.', 'By then the big loop is closed.', null],
+          because: 'The big loop closes the moment the tail comes up through the small loop.',
+          again: {
+            q: 'You are tying a line to a ring on a wall. When is your last chance to put the tail through the ring?',
+            options: ['Just before the tail comes up through the small loop', 'Just before the tail goes behind the long end', 'Just before you pull the long end hard'],
+            answer: 0,
+            why: [null, 'The big loop is closed.', 'The knot is finished by then.'],
+          },
+        },
+      ],
+    },
+  ],
+};
+// A question with options whose right one is the longest, or one as long as another.
+const option = (longest, k = 0) => ({ kind: 'choice', q: `Which one is it, the ${k}th time?`, options: ['a wrong one', longest ? `the right one ${k}` : `right one ${k}`, 'no'], answer: 1, why: ['No.', null, 'No.'], because: 'It is.' });
+const quiz = (...questions) => ({ type: 'quiz', id: 'quiz', title: 'A quiz', sources: [1], questions });
+const practice = (...problems) => ({ type: 'practice', id: 'set', title: 'A set', sources: [1], problems });
+const lessonOf = (...blocks) => ({ ...LESSON, blocks });
+// What teach would say of a lesson the server takes.
+const notes = (lesson) => {
+  assert.deepEqual(checkLesson(lesson, { brief: BRIEF }), []);
+  return lessonNotes(lesson);
+};
+
+test('teach shows a lesson whose questions give themselves away, and names them in a line for each habit', async () => {
+  const { refused, text: reply } = await call('teach', { lesson: BOWLINE });
+  assert.equal(refused, false, reply);
+  const about = reply.split('\n').filter((l) => /Next time/.test(l));
+  assert.equal(about.length, 3, about.join('\n'));
+  assert.match(about[0], /^The right option is the longest on 4 of 4 questions with options: "fix" #1, "fix" #1 again, "fix" #3, "fix" #3 again\. Next time /);
+  assert.match(about[1], /^The "again" of "fix" #3 has the same right answer as its question\. Next time /);
+  assert.match(about[2], /^No "keyPoints"\. Next time /);
+});
+
+test('the right option is the longest: named from 3 questions with options on, when it is so in more than half', () => {
+  const lesson = (longest, all) => lessonOf(quiz(...Array.from({ length: all }, (_, k) => option(k < longest, k))));
+  for (const [longest, all] of [[2, 3], [3, 5], [4, 4]]) {
+    const [line, ...more] = notes(lesson(longest, all));
+    assert.ok(line?.startsWith(`The right option is the longest on ${longest} of ${all} questions with options: "quiz" #1, "quiz" #2`), line);
+    assert.deepEqual(more, []);
+  }
+  for (const [longest, all] of [[2, 5], [2, 2], [2, 4], [1, 3]]) assert.deepEqual(notes(lesson(longest, all)), [], `${longest} of ${all}`);
+  // Each new case counts, and a choice problem as a question does. A problem with a typed answer has no options.
+  const { kind: _kind, because: _because, ...again } = option(true, 7);
+  const picked = { ...option(true, 2), solution: ['It is.'] };
+  delete picked.because;
+  assert.match(notes(lessonOf(quiz({ ...option(true, 1), again }), practice(NUMBER, picked)))[0], /^The right option is the longest on 3 of 3 questions with options: "quiz" #1, "quiz" #1 again, "set" #2\. /);
+});
+
+test('a new case with the right answer of its question is named: the option’s words, the number, or the first accepted answer', () => {
+  const { kind: _kind, because: _because, ...again } = option(false, 1);
+  const moved = { ...again, options: ['no', 'a wrong one', 'Right one 1'], answer: 2, why: ['No.', 'No.', null] };
+  const asked = (v) => quiz({ ...option(false, 1), again: v });
+  const picked = { ...CHOICE, again: { ...CHOICE.again, options: [CHOICE.options[1], CHOICE.again.options[1]] } };
+  const same = [{ ...NUMBER, again: { ...NUMBER.again, answer: 5 } }, { ...TEXT, again: { ...TEXT.again, accept: ['left join', 'HAVING'] } }, picked];
+  assert.deepEqual(notes(lessonOf(asked({ ...again, options: ['a wrong one', 'another right', 'no'] }), practice(NUMBER, TEXT, CHOICE))), [], 'another right answer');
+  const [line, ...more] = notes(lessonOf(asked(moved), practice(...same)));
+  assert.match(line, /^The "again" of "quiz" #1, "set" #1, "set" #2, "set" #3 has the same right answer as its question\. Next time /);
+  assert.deepEqual(more, []);
+});
 
 test('the three examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
   for (const { lesson } of EXAMPLES) {
