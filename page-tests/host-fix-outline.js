@@ -968,10 +968,10 @@ test('in a chat that slides the frame to its height, a number pressed while it s
     await bridge.sendToolResult(long.taught);
     await opened(frame);
     await press(frame);
+    await fitted(frame, seen);
     // The chat slides the frame to each height the page asks for: here as far along its way as the test says, so that it
     // makes no difference how busy the machine is.
     await tab.evaluate(() => (document.getElementById('f').style.transition = 'height 60s linear'));
-    const asked = () => tab.evaluate(() => document.getElementById('f').style.height);
     const slid = async (part) => {
       await tab.evaluate((p) => {
         const [slide] = document.getElementById('f').getAnimations();
@@ -989,10 +989,9 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       await tab.mouse.move(p.x, p.y);
       await tab.mouse.down();
       if (slides) for (const part of [0.4, 0.6, 0.8]) await slid(part);
-      const was = await asked();
       await tab.mouse.up();
       assert.equal(await stepOn(frame), k, `number ${k} opens its step`);
-      await until(asked, (height) => height !== was, `the page to ask for step ${k}'s height`);
+      await fitted(frame, seen); // the page has asked for the new step's height
       await slid(0.2);
       slides = true;
     }
