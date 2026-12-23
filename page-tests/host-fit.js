@@ -1,9 +1,9 @@
 // npm run test:host (with the other page-tests/host*.js files)
 //
 // The lesson fits where Claude shows it. Inline, the frame is as tall as the step, so it shrinks after a tall one; a
-// step taller than the chat lets a view be says so at its top, with one button to full screen; the opening card offers
-// full screen too; the host's safe-area insets pad the page; on a phone the title gives way to the step; inline
-// settings leave out what does nothing there; and the bar's buttons are big enough to tap.
+// step taller than the chat lets a view be says so at its top, with one button to full screen; the head offers full screen
+// from the opening card on; the host's safe-area insets pad the page; on a phone the title takes no room from the step;
+// inline settings leave out what does nothing there; and the head's buttons are big enough to tap.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions, onward, hostColours } from './harness.js';
@@ -116,27 +116,28 @@ test('a photo that does not load leaves no blank space: the frame shrinks to the
   }
 });
 
-test('the opening card offers full screen where the host does; once started, the step bar has it', { timeout: 60000 }, async () => {
+test('the head offers full screen where the host does, from the opening card on, by one button in one place', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, FULL);
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
-    assert.ok(await frame.locator('#bar').isHidden(), 'no step bar on the opening card');
-    const top = frame.locator('#full-btn');
-    assert.ok(await top.isVisible(), 'a full screen button on the opening card');
-    assert.equal(await top.getAttribute('aria-label'), 'Expand');
+    const full = frame.locator('#full-btn');
+    assert.ok(await full.isVisible(), 'a full screen button on the opening card');
+    assert.equal(await full.getAttribute('aria-label'), 'Expand');
+    const place = await full.boundingBox();
     await shoot(tab, frame, 'fit-opening');
-    await top.click();
+    await full.click();
     await until(() => seen.modes, (m) => m.length === 1, 'the fullscreen request');
     assert.equal(seen.modes[0], 'fullscreen');
     // The label follows once the page has the host's answer.
-    await until(() => top.getAttribute('aria-label'), (l) => l === 'Back to the chat', 'the button to say how to go back');
-    await top.click();
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Back to the chat', 'the button to say how to go back');
+    await full.click();
     await until(() => seen.modes, (m) => m.length === 2, 'the request to go back');
     assert.equal(seen.modes[1], 'inline');
+    await until(() => full.getAttribute('aria-label'), (l) => l === 'Expand', 'the page to hear it is back in the chat');
     await press(frame);
-    assert.ok(await top.isHidden(), 'one full screen button at a time');
-    assert.ok(await frame.locator('#full-btn').isVisible(), 'the step bar has it once started');
+    assert.equal(await frame.getByRole('button', { name: 'Expand' }).count(), 1, 'one full screen button on a step, too');
+    assert.deepEqual(await full.boundingBox(), place, 'where it was on the opening card');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -161,14 +162,20 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     assert.ok(await room.isHidden(), 'the opening card fits');
     await press(frame);
     assert.ok(await room.isHidden(), 'the first step fits');
+    const corner = () => frame.evaluate(() => document.querySelector('.step[data-state="now"] .cell').getBoundingClientRect().top + scrollY);
+    const top = await corner();
     await press(frame);
     assert.equal(await at(frame), 'step-run');
     assert.ok(await room.isVisible(), 'the algorithm step is taller than 600px');
     assert.match(await room.textContent(), /^This step needs more room\./);
     assert.equal(await room.getByRole('button').textContent(), 'Expand');
-    // At the top of the step: under the step bar, right above the card.
-    const where = await frame.evaluate(() => ({ bar: document.getElementById('bar').getBoundingClientRect().bottom, line: document.getElementById('room').getBoundingClientRect(), card: document.querySelector('.step[data-state="now"] .cell').getBoundingClientRect().top }));
-    assert.ok(where.line.top >= where.bar && where.line.bottom <= where.card, JSON.stringify(where));
+    // At the top of the step: in its card, right under the heading, so the card starts where the others do.
+    const where = await frame.evaluate(() => {
+      const [heading, line, body] = ['.cell-h', '#room', '.body'].map((part) => document.querySelector(`.step[data-state="now"] .cell > ${part}`).getBoundingClientRect());
+      return { heading: heading.bottom, line: [line.top, line.bottom], body: body.top };
+    });
+    assert.ok(where.line[0] >= where.heading && where.line[0] - where.heading <= 16 && where.line[1] <= where.body, JSON.stringify(where));
+    assert.equal(await corner(), top, 'the card’s top is where it was on the step before');
     // The chat clips the frame at its cap.
     await until(() => frameHeight(tab), (h) => h === 600, 'the frame at the cap');
     await shoot(tab, frame, 'fit');
@@ -179,25 +186,25 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     assert.ok(await room.isHidden(), 'the quiz step fits');
 
     // Larger text makes a step taller: with the cap just under its foot, the line comes with Larger and goes with Normal.
-    // The step's foot as the line counts it: the settings open above it come and go, and take no room from it.
-    const bottom = () =>
-      frame.evaluate(() => {
-        const settings = document.getElementById('settings');
-        const open = settings.hidden ? 0 : settings.offsetHeight + parseFloat(getComputedStyle(settings).marginTop);
-        return Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY - open);
-      });
-    await frame.locator('#settings-btn').click();
+    // The settings, in the card's place while the size is picked, may be taller than the cap: the line is for the step, and
+    // is there or not once they close.
+    const bottom = () => frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
+    const textSize = async (name) => {
+      await frame.locator('#settings-btn').click();
+      await frame.locator('label.seg', { hasText: name }).click();
+      assert.ok(await room.isHidden(), 'no line over the settings');
+      await frame.locator('#settings-btn').click();
+    };
     setContext({ containerDimensions: { maxHeight: 2000 } });
     await until(() => room.isHidden(), Boolean, 'no line under a tall cap');
     const cap = (await bottom()) + 10;
     setContext({ containerDimensions: { maxHeight: cap } });
     await until(() => frameHeight(tab), (h) => h === cap, 'the cap under the step');
     assert.ok(await room.isHidden(), 'the step fits under it');
-    await frame.locator('label.seg', { hasText: 'Larger' }).click();
+    await textSize('Larger');
     await until(() => room.isVisible(), Boolean, 'the line once larger text makes the step taller');
-    await frame.locator('label.seg', { hasText: 'Normal' }).click();
+    await textSize('Normal');
     await until(() => room.isHidden(), Boolean, 'no line at the normal size');
-    await frame.locator('#settings-btn').click();
 
     // A step that grows past the cap gets the line then: the quiz, with the chat's cap just under its foot.
     assert.equal(await at(frame), 'step-check');
@@ -258,7 +265,7 @@ test('without a cap from the host, the algorithm, 3D and footage steps offer ful
   }
 });
 
-test("the host's safe-area insets pad the page", { timeout: 60000 }, async () => {
+test("the host's safe-area insets pad the page, and what stays in view stays inside them", { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen, setContext } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, safeAreaInsets: { top: 20, right: 10, bottom: 40, left: 30 } });
   try {
     await teach(bridge, 'quicksort');
@@ -268,28 +275,44 @@ test("the host's safe-area insets pad the page", { timeout: 60000 }, async () =>
     assert.deepEqual(await pad(), [16 + 20, 16 + 10, 16 + 40, 16 + 30]);
     await fitted(frame, seen);
     await press(frame);
-    // What stays in view as the page scrolls stays below the top inset: the outline of steps, and on a phone the bar.
-    assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('ol-box')).top), '28px', 'the outline sticks 8px below the top inset');
+    // Which of the page's parts stay in view as it scrolls, and how far from the end of the view they stop.
+    const stays = () =>
+      frame.evaluate(() =>
+        Object.fromEntries(Object.entries({ head: '#head', steps: '#ol-box', foot: '.step[data-state="now"] .acts' }).map(([name, part]) => {
+          const s = getComputedStyle(document.querySelector(part));
+          return [name, s.position === 'sticky' ? (name === 'foot' ? s.bottom : s.top) : null];
+        })),
+      );
+    // In the chat, which scrolls the page itself, none does. Where the view has its own height, the steps down the side
+    // stop 8px below the top inset, and so does a phone's bar; the card's foot, 16px over the bottom one.
+    assert.deepEqual(await stays(), { head: null, steps: null, foot: null });
+    setContext({ displayMode: 'fullscreen' });
+    await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+    assert.deepEqual(await stays(), { head: null, steps: '28px', foot: '56px' });
     await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
     await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
-    assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('bar')).top), '20px', "a phone's bar sticks below the top inset");
+    const { head, foot } = await stays();
+    assert.deepEqual([head, foot], ['28px', '56px'], "a phone's bar and the foot");
     setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 } });
     await until(pad, (p) => p[0] === 16, 'the insets to change');
     assert.deepEqual(await pad(), [16, 16, 16, 16]);
+    const plain = await stays();
+    assert.deepEqual([plain.head, plain.foot], ['8px', '16px']);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
   }
 });
 
-test('on a phone the step gets the room: the title gives way after the opening card, no ↵ hints, and How sure starts higher', { timeout: 60000 }, async (t) => {
+test('on a phone the step gets the room: the title is in the 44px of the bar, no ↵ hints, and How sure starts no lower for it', { timeout: 60000 }, async (t) => {
   const phone = { ...FULL, ...LIGHT, platform: 'mobile', deviceCapabilities: { touch: true, hover: false } };
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, phone, { width: 390, touch: true });
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
     await until(() => hostColours(frame), Boolean, "the chat's colours");
-    const titled = await frame.locator('#title-block').isVisible();
+    const head = () => frame.evaluate(() => ({ title: document.getElementById('title').checkVisibility(), tall: document.getElementById('head').offsetHeight }));
+    const goalHead = await head();
     const hints = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .kbd')].filter((k) => k.getClientRects().length).length);
     const goalHints = await hints();
 
@@ -297,31 +320,30 @@ test('on a phone the step gets the room: the title gives way after the opening c
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').first().click();
     const sureTop = () => frame.evaluate(() => Math.round(document.querySelector('.step[data-state="now"] .btn-sure').getBoundingClientRect().top + scrollY));
-    const after = await sureTop();
-    // As before: the title over every step, and the ↵ hints.
-    const old = await frame.evaluateHandle(() => {
+    const titled = await sureTop();
+    // Without the title, the step would start no higher.
+    const without = await frame.evaluateHandle(() => {
       const style = document.head.appendChild(document.createElement('style'));
-      style.textContent = '#title-block { display: block !important; } .kbd { display: inline !important; }';
+      style.textContent = '#title-h { display: none; }';
       return style;
     });
-    const before = await sureTop();
-    const title = await frame.evaluate(() => document.getElementById('title-block').offsetHeight);
-    await old.evaluate((style) => style.remove());
-    t.diagnostic(`How sure starts at ${after}px (with the title over the step, ${before}px)`);
-    assert.ok(titled, 'the title on the opening card');
+    const untitled = await sureTop();
+    await without.evaluate((style) => style.remove());
+    t.diagnostic(`How sure starts at ${titled}px (without the title in the bar, ${untitled}px)`);
+    assert.deepEqual(goalHead, { title: true, tall: 44 }, 'the title in a bar 44px tall on the opening card');
+    assert.deepEqual(await head(), goalHead, 'and on a step');
     assert.equal(goalHints, 0, 'no ↵ on a touch screen');
-    assert.ok(await frame.locator('#title-block').isHidden(), 'the title gives way to the step');
-    assert.ok(title >= 44 && after <= before - title, `How sure starts higher by the title's ${title}px: ${after}px, was ${before}px`);
+    assert.equal(titled, untitled, 'the title takes no room from the step');
     assert.equal(await hints(), 0, 'no ↵ on How sure');
     const spill = await frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
     assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
     await shoot(tab, frame, 'fit-phone');
 
-    // Back on the opening card, the title is back. On a phone the bar of segments opens the Steps list.
-    await frame.locator('#segs').click();
-    await frame.locator('#step-map button').first().click();
+    // On a phone the bar opens Contents, wherever on it the tap lands: on the title too.
+    const title = await frame.locator('#title').boundingBox();
+    await tab.touchscreen.tap(title.x + 20, title.y + title.height / 2);
+    await frame.locator('#step-map .map-row').first().click();
     assert.equal(await at(frame), 'step-goal');
-    assert.ok(await frame.locator('#title-block').isVisible());
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -337,7 +359,7 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
     await press(frame);
     await frame.locator('#settings-btn').click();
     const rows = () => frame.evaluate(() => [...document.querySelectorAll('#settings fieldset')].filter((f) => f.offsetParent).map((f) => f.querySelector('legend').textContent));
-    assert.deepEqual(await rows(), ['Show', 'Mode', 'Text', 'Checks', 'Font'], 'no Style row in the chat');
+    assert.deepEqual(await rows(), ['Show', 'Mode', 'Text', 'Font', 'Checks'], 'no Style row in the chat');
     const view = () => frame.evaluate(() => ({ open: document.querySelectorAll('.step[data-state="now"]').length, picked: document.querySelector('input[name="view"]:checked').value }));
 
     await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
@@ -382,39 +404,39 @@ test('inline, settings leave out the style, and The whole lesson opens in full s
   }
 });
 
-test("the bar's buttons are 44px tall to tap: beside the title, on the outline, and in a phone's thin bar", { timeout: 60000 }, async () => {
+test("the head's buttons and the rail's are 44px tall to tap, and so is a phone's bar", { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { ...FULL, ...LIGHT }, { width: 600, touch: true });
   try {
     await teach(bridge, 'quicksort');
     await opened(frame);
     await press(frame);
     await press(frame);
-    // Each button in view answers a tap anywhere in 44px of height, centred on it, and not just past that. (The
-    // numbers in the outline's strip are 44px apart on a touch screen: page-tests/host-outline.js.)
+    // Each button in view answers a tap anywhere in 44px of height, centred on it, and not just past that. (The rail's
+    // numbers are 44px apart on a touch screen: page-tests/host-outline.js.)
     const reach = () =>
       frame.evaluate(() =>
-        [...document.querySelectorAll('#bar .btn-tool:not([hidden]), #map-btn, #segs')].filter((b) => b.offsetParent !== null).map((b) => {
+        [...document.querySelectorAll('#segs, #bar button, #map-btn')].filter((b) => b.offsetParent !== null).map((b) => {
           const r = b.getBoundingClientRect();
           const x = r.left + r.width / 2;
           const pad = (44 - r.height) / 2;
           const hits = (y) => b.contains(document.elementFromPoint(x, y));
-          return { button: b.getAttribute('aria-label') ?? b.id, in: hits(r.top - pad + 0.5) && hits(r.bottom + pad - 0.5), out: hits(r.top - pad - 1.5) || hits(r.bottom + pad + 1.5) };
+          return { button: b.getAttribute('aria-label') ?? b.innerText.trim(), in: hits(r.top - pad + 0.5) && hits(r.bottom + pad - 0.5), out: hits(r.top - pad - 1.5) || hits(r.bottom + pad + 1.5) };
         }),
       );
-    const height = async () => Math.round((await frame.locator('#bar').boundingBox()).height);
+    const height = async () => Math.round((await frame.locator('#head').boundingBox()).height);
 
-    // Wider than a phone: full screen and settings beside the title, and the button that opens the outline.
+    // Wider than a phone: Ask, full screen and settings beside the title, and the button over the rail that opens Contents.
     const wide = await reach();
-    assert.deepEqual(wide.map((b) => b.button), ['Expand', 'Settings', 'Steps'], JSON.stringify(wide));
+    assert.deepEqual(wide.map((b) => b.button), ['Ask about this step', 'Expand', 'Settings', 'Contents'], JSON.stringify(wide));
     assert.deepEqual(wide.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
 
-    // On a phone the bar of segments stands in for the outline: a thin bar, and the same 44px to tap.
+    // On a phone the title over the track of marks opens Contents: one bar, no taller than what there is to tap.
     await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
     await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
-    assert.ok((await height()) <= 52, `the bar no taller than 52px: ${await height()}px`);
+    assert.equal(await height(), 44, 'the bar is one row');
     const phone = await reach();
-    assert.deepEqual(phone.map((b) => b.button), ['Previous step', 'Steps', 'Next step', 'Expand', 'Settings'], JSON.stringify(phone));
-    assert.deepEqual(phone.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap, the segments too');
+    assert.deepEqual(phone.map((b) => b.button), ['Contents', 'Ask about this step', 'Expand', 'Settings'], JSON.stringify(phone));
+    assert.deepEqual(phone.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap, the title and the marks too');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

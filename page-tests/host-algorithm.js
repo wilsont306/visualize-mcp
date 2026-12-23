@@ -147,7 +147,7 @@ test('watch first: bars, key, note, then Back / Next move / Play; the pivot and 
     await card(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
     assert.match(await went(frame, 'step-run'), /watched to the end · practice skipped/);
-    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not sure`);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, skipped`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -347,7 +347,7 @@ test('a right first answer marks the step right; a later problem is a new kind o
     await press(frame);
     assert.match(await went(frame, 'step-run'), /practice: right first time/);
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
-    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, done`);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, correct`);
   } finally {
     await tab.close();
   }

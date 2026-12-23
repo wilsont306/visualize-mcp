@@ -161,8 +161,9 @@ test('in full screen on a phone the model stays in view under the step bar while
   }
 });
 
-// The stuck model on a phone and what scrolls under it: whether it sticks, the step bar's foot, the model's box and its
-// stage's, and each line of text in the card that scrolls (Play this step and the list), as [top, bottom] in the view.
+// The stuck model on a phone and what scrolls under it: whether it sticks, the place under the head where it does, the
+// model's box and its stage's, and each line of text in the card that scrolls (Play this step and the list), as
+// [top, bottom] in the view.
 const underModel = (frame) =>
   frame.evaluate(() => {
     const card = document.querySelector('.step[data-state="now"]');
@@ -178,7 +179,7 @@ const underModel = (frame) =>
         for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push({ at: box(r), text: t.textContent.trim().slice(0, 24) });
       }
     }
-    return { sticky: getComputedStyle(rig).position, bar: Math.round(document.getElementById('bar').getBoundingClientRect().bottom), rig: box(rig.getBoundingClientRect()), stage: box(rig.querySelector('.rig-stage').getBoundingClientRect()), lines };
+    return { sticky: getComputedStyle(rig).position, under: Math.round(document.getElementById('head').getBoundingClientRect().bottom) + 8, rig: box(rig.getBoundingClientRect()), stage: box(rig.querySelector('.rig-stage').getBoundingClientRect()), lines };
   });
 // How many pixels differ between two shots of the same part, by more than a rounding step, and by how much at most.
 // Only the part's inside counts: a shot rounds the part's box out to whole pixels, so its outer pixels can be what lies
@@ -210,28 +211,29 @@ const differ = (tab, a, b) =>
 // it and again with the text hidden (its stage, where the 3D model is drawn, masked in both): a solid model comes out
 // the same. Returns what differs, or null.
 async function showsThrough(tab, frame, look) {
-  // The page has caught up with the look: the model sticks at the step bar's foot, and the list scrolls into view
-  // under the model's height.
+  // The page has caught up with the look: the model sticks under the head, with as much room between them as the head has
+  // over it, and the list scrolls into view under the model's height.
   const caughtUp = () =>
     frame.evaluate(() => {
       const body = document.querySelector('.step[data-state="now"] .steps-body');
       const set = getComputedStyle(body);
-      const px = (e) => `${e.offsetHeight}px`;
-      return set.getPropertyValue('--bar-h') === px(document.getElementById('bar')) && set.getPropertyValue('--rig-h') === px(body.querySelector('.steps-rig'));
+      const head = document.getElementById('head');
+      return set.getPropertyValue('--bar-h') === `${head.offsetHeight + 16}px` && set.getPropertyValue('--rig-h') === `${body.querySelector('.steps-rig').offsetHeight}px`;
     });
-  await until(caughtUp, Boolean, `${look}: the model's place under the step bar`);
+  await until(caughtUp, Boolean, `${look}: the model's place under the head`);
   await now(frame).locator('.step-list button').nth(2).evaluate((b) => b.click());
   await until(() => inPlay(frame), (k) => k === 2, `${look}: step 3 in play`);
   const before = await underModel(frame);
   const key = [before.stage[1], before.rig[1]];
   const mid = (at) => (at[0] + at[1]) / 2;
-  const nearest = before.lines.map((l) => mid(l.at) - mid(key)).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+  const goes = before.rig[0] - before.under; // how far the model goes with the list, before it sticks
+  const nearest = before.lines.map((l) => mid(l.at) - mid(key) + goes).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
   await frame.evaluate((by) => scrollBy({ top: by, behavior: 'instant' }), Math.round(nearest));
   const u = await underModel(frame);
   const under = u.lines.filter((l) => l.at[0] < u.rig[1] - 2 && l.at[1] > u.stage[1] + 2);
   const said = `${look}: ${JSON.stringify({ ...u, lines: under })}`;
   assert.equal(u.sticky, 'sticky', said);
-  assert.ok(Math.abs(u.rig[0] - u.bar) <= 1, `the model is stuck under the step bar: ${said}`);
+  assert.ok(Math.abs(u.rig[0] - u.under) <= 1, `the model is stuck under the head: ${said}`);
   assert.ok(under.length > 0, `a line of the steps is under the model's key: ${said}`);
   const rig = now(frame).locator('.steps-rig');
   const shot = () => rig.screenshot({ mask: [rig.locator('.rig-stage')] });
@@ -342,7 +344,7 @@ const keyContrast = (key) =>
 // The model's stage as the chat shows it: the share of its pixels in the colour of the wood part and in the accent
 // part's orange. Shaded, the two differ most in how much blue they have for their red.
 async function tones(tab, frame) {
-  await frame.evaluate(() => scrollTo(0, 0)); // clear of the sticky step bar
+  await frame.evaluate(() => scrollTo(0, 0)); // clear of the head, which sticks
   const png = await now(frame).locator('.rig-stage').screenshot();
   return tab.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());

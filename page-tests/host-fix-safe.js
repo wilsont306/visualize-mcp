@@ -460,7 +460,7 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     await press(frame); // Review the one I missed
     await until(() => now(frame).locator('.cell-h .eyebrow').textContent(), (t) => /Review/.test(t ?? ''), 'the review card');
 
-    // No two elements share an id, and each step is named by, and its Ask controls, something in its own row.
+    // No two elements share an id, and each step is named by something in its own row.
     const found = await frame.evaluate(() => {
       const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
       const twice = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
@@ -468,17 +468,26 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
         // Its name: the line over its heading, where it has one, and the heading's words.
         const by = (row.getAttribute('aria-labelledby') ?? '').split(' ').map((id) => document.getElementById(id));
         const said = by.map((e) => (e?.querySelector('.words') ?? e)?.textContent.trim()).filter(Boolean).join(' ');
-        const ask = row.querySelector('.ask');
-        const list = ask && document.getElementById(ask.getAttribute('aria-controls'));
-        return { row: row.id, named: by.every((e) => row.contains(e)) ? said : `outside: ${said}`, asks: Boolean(list && row.contains(list)) };
+        return { row: row.id, named: by.every((e) => row.contains(e)) ? said : `outside: ${said}` };
       });
       return { twice, rows };
     });
     assert.deepEqual(found.twice, [], 'every id once');
-    for (const r of found.rows) {
-      assert.ok(r.named && !r.named.startsWith('outside'), `${r.row} is named inside its row: ${r.named}`);
-      assert.ok(r.asks, `${r.row}: Ask controls its own list`);
+    for (const r of found.rows) assert.ok(r.named && !r.named.startsWith('outside'), `${r.row} is named inside its row: ${r.named}`);
+    // On each of them Ask controls the open card's own list, and shows it.
+    const lists = new Set();
+    for (let k = 0; k < (await frame.locator('.chip').count()); k++) {
+      await frame.locator('.chip').nth(k).click();
+      await frame.locator('#ask-btn').click();
+      const open = await now(frame).evaluate((row) => {
+        const asks = document.getElementById(document.getElementById('ask-btn').getAttribute('aria-controls'));
+        return { row: row.id, list: asks?.id, shows: Boolean(asks?.checkVisibility() && row.contains(asks)) };
+      });
+      assert.ok(open.shows, `${open.row}: Ask opens its own list, not ${open.list}`);
+      lists.add(open.list);
+      await frame.locator('#ask-btn').click();
     }
+    assert.equal(lists.size, lesson.blocks.length + 3, 'the goal, every block, the review and the recap: a list each');
     const named = Object.fromEntries(found.rows.map((r) => [r.row, r.named]));
     assert.equal(Object.values(named).filter((n) => n === 'Recap').length, 1, 'the recap is named Recap, once');
     assert.ok(Object.values(named).includes(lesson.blocks[0].title), 'the block called goal by its own title');
@@ -497,8 +506,10 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     await shoot(tab, frame, 'fix-safe-goal-block');
     await frame.locator('.chip').nth(lesson.blocks.findIndex((b) => b.id === 'lesson') + 1).click();
     assert.equal(await now(frame).locator('.photo img').getAttribute('alt'), 'The note’s photo');
-    // The outline still opens on its own list.
+    // Contents still opens on its own list.
     assert.equal(await frame.locator('#step-map').count(), 1);
+    await frame.locator('#map-btn').click();
+    assert.equal(await frame.locator('#step-map #map-list > li').count(), lesson.blocks.length + 3);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
