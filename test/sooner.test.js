@@ -12,7 +12,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { BRIEF_LIMITS, KINDS, PLAN, checkBrief } from '../src/research/brief.js';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
-import { hostedStore } from '../src/store.js';
+import { hostedStore, userDataDir } from '../src/store.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
@@ -323,4 +323,136 @@ test('a lesson with nothing to cite lists what it was made from: all the sources
   const run = await call('teach', { research: data.research, lesson: { ...QUICK.lesson, blocks: QUICK.lesson.blocks.filter((b) => b.type === 'algorithm') } });
   assert.equal(run.refused, false, run.text);
   assert.deepEqual(idsOf(run), [1, 2, 3, 4]);
+});
+
+// ---- Research on the student's own computer ------------------------------------------------------------------------
+
+const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
+// A local server, as an app starts it: with few variables. Returns its client.
+async function local(env) {
+  const c = new Client({ name: 'learn-sooner-test', version: '0.0.0' });
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, ...env } }));
+  return c;
+}
+async function withLocal(env, use) {
+  const c = await local(env);
+  try {
+    return await use(c);
+  } finally {
+    await c.close();
+  }
+}
+const mode = async (path) => ((await stat(path)).mode & 0o777).toString(8);
+const POSIX = process.platform !== 'win32';
+const DAY = 24 * 60 * 60 * 1000;
+
+test('a second local server teaches and sets practice from research the first one saved', async () => {
+  const dir = join(tmp, 'again');
+  const id = await withLocal({ LEARN_DATA_DIR: dir }, async (c) => (await call('save_research', QUICK.research, c)).data.research);
+  assert.deepEqual(await readdir(dir), [`${id}.json`]);
+  if (POSIX) assert.deepEqual([await mode(dir), await mode(join(dir, `${id}.json`))], ['700', '600'], 'for the user alone');
+  await withLocal({ LEARN_DATA_DIR: dir }, async (c) => {
+    const taught = await call('teach', { research: id, lesson: QUICK.lesson }, c);
+    assert.equal(taught.refused, false, taught.text);
+    assert.match(taught.text, /^File: /m, 'and the lesson is still written as a page of its own');
+    assert.deepEqual(await readdir(dir), [`${id}.json`], 'somewhere else, as before');
+    const { problems, sources } = QUICK.lesson.blocks.find((b) => b.type === 'practice');
+    const more = await call('practice', { research: id, problems, sources }, c);
+    assert.equal(more.refused, false, more.text);
+  });
+});
+
+test('with no LEARN_DATA_DIR it is kept in the user’s own data folder', async () => {
+  const home = await mkdtemp(join(tmp, 'home-'));
+  const env = { HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData', 'Local') };
+  const id = await withLocal(env, async (c) => (await call('save_research', QUICK.research, c)).data.research);
+  const dir = userDataDir({ env, home: () => home });
+  assert.ok(dir.startsWith(home), dir);
+  assert.deepEqual(await readdir(dir), [`${id}.json`]);
+  if (POSIX) assert.deepEqual([await mode(dir), await mode(join(dir, `${id}.json`))], ['700', '600']);
+});
+
+test('the user’s own data folder on each system, and none where it can’t be told', () => {
+  const dir = (platform, env, home) => userDataDir({ platform, env, home: () => home });
+  assert.equal(dir('linux', {}, '/home/ada'), '/home/ada/.local/share/learn-mcp');
+  assert.equal(dir('linux', { XDG_DATA_HOME: '/data/ada' }, '/home/ada'), '/data/ada/learn-mcp');
+  assert.equal(dir('linux', { XDG_DATA_HOME: 'data' }, '/home/ada'), '/home/ada/.local/share/learn-mcp', 'a relative one is not to be used');
+  assert.equal(dir('darwin', { XDG_DATA_HOME: '/data/ada' }, '/Users/ada'), '/Users/ada/Library/Application Support/learn-mcp');
+  assert.equal(dir('win32', { LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local' }, 'C:\\Users\\ada'), 'C:\\Users\\ada\\AppData\\Local\\learn-mcp');
+  assert.equal(dir('win32', {}, 'C:\\Users\\ada'), 'C:\\Users\\ada\\AppData\\Local\\learn-mcp');
+  assert.equal(dir('linux', {}, ''), null, 'not a folder under wherever the app was started');
+  const homeless = () => {
+    throw Object.assign(new Error('no home'), { code: 'ERR_SYSTEM_ERROR' });
+  };
+  assert.equal(userDataDir({ platform: 'linux', env: {}, home: homeless }), null);
+});
+
+// Waits for what a server does in the background, for as long as a busy machine may take.
+async function until(done, what) {
+  for (let i = 0; i < 200; i++) {
+    if (await done()) return;
+    await sleep(50);
+  }
+  assert.fail(`${what}: not within 10 s`);
+}
+const aged = async (path, days) => utimes(path, new Date(Date.now() - days * DAY), new Date(Date.now() - days * DAY));
+
+test('on start, briefs older than 30 days go; newer ones, and files of any other name, stay', async () => {
+  const dir = join(tmp, 'old');
+  await mkdir(join(dir, `r-${'d'.repeat(24)}.json`), { recursive: true });
+  const old = `r-${'a'.repeat(24)}.json`;
+  const files = { [old]: 31, [`r-${'b'.repeat(24)}.json`]: 29, 'r-notes.json': 31, 'notes.json': 31, [`r-${'c'.repeat(24)}.json.bak`]: 31, [`my-r-${'c'.repeat(24)}.json`]: 31 };
+  for (const [name, days] of Object.entries(files)) {
+    await writeFile(join(dir, name), JSON.stringify({ at: Date.now() - days * DAY, brief: QUICK.research }));
+    await aged(join(dir, name), days);
+  }
+  await aged(join(dir, `r-${'d'.repeat(24)}.json`), 31);
+  const all = await readdir(dir);
+  await withLocal({ LEARN_DATA_DIR: dir }, async (c) => {
+    await until(async () => !(await readdir(dir)).includes(old), 'the old brief is deleted');
+    const r = await call('teach', { research: `r-${'b'.repeat(24)}`, lesson: QUICK.lesson }, c);
+    assert.equal(r.refused, false, r.text);
+  });
+  assert.deepEqual((await readdir(dir)).sort(), all.filter((n) => n !== old).sort());
+});
+
+test('a hosted server with a folder does the same, by the days it keeps research', async () => {
+  const dir = join(tmp, 'hosted');
+  await mkdir(dir);
+  for (const [name, days] of [['r-0a.json', 3], ['r-0b.json', 1]]) {
+    await writeFile(join(dir, name), JSON.stringify({ at: Date.now() - days * DAY, brief: { n: name } }));
+    await aged(join(dir, name), days);
+  }
+  const store = hostedStore({ dir, days: 2 });
+  await until(async () => (await readdir(dir)).length === 1, 'the old brief is deleted');
+  assert.deepEqual(await store.loadBrief('r-0b'), { n: 'r-0b.json' });
+});
+
+test('a data folder that can’t be made or written: research goes to the private temporary one, and the server works', async () => {
+  const file = join(tmp, 'a-file');
+  await writeFile(file, 'not a folder');
+  const shut = join(tmp, 'shut');
+  await mkdir(shut);
+  await chmod(shut, 0o500);
+  const gone = join(tmp, 'gone');
+  const folders = [['can’t be made', join(file, 'data')], ['went away after the start', gone]];
+  // Root may write to a folder that is shut, and Windows has no such mode.
+  if (process.getuid?.()) folders.push(['can’t be written', shut]);
+  for (const [what, dir] of folders) {
+    const own = await mkdtemp(join(tmp, 'tmp-'));
+    await withLocal({ LEARN_DATA_DIR: dir, TMPDIR: own, TEMP: own, TMP: own }, async (c) => {
+      if (dir === gone) {
+        await until(() => stat(gone).then(() => true, () => false), 'the folder is made');
+        await rm(gone, { recursive: true });
+      }
+      const saved = await call('save_research', QUICK.research, c);
+      assert.equal(saved.refused, false, `${what}: ${saved.text}`);
+      const taught = await call('teach', { research: saved.data.research, lesson: QUICK.lesson }, c);
+      assert.equal(taught.refused, false, `${what}: ${taught.text}`);
+      const [folder] = await readdir(own);
+      assert.match(folder, /^learn-mcp-.{6}$/, 'a new name each time, so nobody can make it first');
+      assert.ok((await readdir(join(own, folder))).includes(`${saved.data.research}.json`));
+      if (POSIX) assert.deepEqual([await mode(join(own, folder)), await mode(join(own, folder, `${saved.data.research}.json`))], ['700', '600']);
+    });
+  }
 });

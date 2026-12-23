@@ -28,7 +28,7 @@ let tmp;
 before(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
   client = new Client({ name: 'learn-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 });
 after(async () => {
   await client.close();
