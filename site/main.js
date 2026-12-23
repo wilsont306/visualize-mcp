@@ -63,7 +63,7 @@ function show() {
   for (const button of all('[data-pick-system]')) button.setAttribute('aria-pressed', button.dataset.pickSystem === system);
 
   // The picker shows the same way: its command, or its button where there is nothing to copy.
-  const code = one('.open code[id]', panel) ?? one('code[id]', panel), button = one('.btn', panel), link = one('.pill-link');
+  const code = one(':scope .open code[id]', panel) ?? one('code[id]', panel), button = one('.btn', panel), link = one('.pill-link');
   tool.value = way;
   for (const each of all('code, .copy', pill)) each.hidden = !code;
   link.hidden = Boolean(code);
@@ -103,13 +103,14 @@ for (const button of all('[data-pick-system]')) {
   });
 }
 
-// An address like #install-codex, or an old one like #install-npx, opens its tab.
+// An address like #install-codex, or an old one like #install-npx, opens its tab and goes there, as the browser itself
+// does while the page loads.
 function open(behavior) {
   const panel = document.getElementById(location.hash.slice(1))?.closest('.way');
   if (!panel) return;
   way = panel.id.slice('install-'.length);
   show();
-  one('#install').scrollIntoView({ behavior });
+  panel.scrollIntoView({ behavior });
 }
 
 for (const each of all('.tabs, .system')) each.hidden = false;

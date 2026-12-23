@@ -275,10 +275,10 @@ h1 .line { display: block; }
 .bars li:nth-child(7) { z-index: 1; height: calc(12% + 88% * 81 / 93); }
 .bars li:nth-child(8) { height: 100%; }
 .note { margin-top: 12px; }
-.count { --row: 20px; color: var(--text-2); font-size: 14px; }
+.count { --row: 20px; color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
 .run-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; color: var(--text-2); font-size: 14px; line-height: 20px; }
 .run-key > span:not(.count) { display: flex; align-items: center; gap: 7px; }
-.run-key .count { width: 92px; }
+.run-key .count { width: 98px; }
 .run-key i { width: 12px; height: 12px; border: 1px solid var(--text-2); border-radius: 3px; background: var(--in-place); }
 .run-key .pivot { background: var(--pivot); }
 .run-key .checked { background: var(--checked); }
@@ -325,7 +325,7 @@ h1 .line { display: block; }
 .land circle:first-child { stroke: none; }
 .land g circle, .land path { fill: none; }
 .earth .coast { fill: #ffe08a; stroke: #1c2a3d; stroke-width: 2; }
-.day { position: absolute; left: 282px; bottom: 10px; display: flex; align-items: center; gap: 9px; color: #fff; font-size: 14px; line-height: 34px; }
+.day { position: absolute; left: 258px; right: 0; top: 12px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #fff; font-size: 14px; line-height: 34px; }
 .day i { width: 10px; height: 10px; border-radius: 50%; background: #ffe08a; }
 .land g { transform-origin: 112px 160px; }
 .moon { fill: #ece6d3; }
@@ -377,7 +377,7 @@ h1 .line { display: block; }
 .lines li { white-space: pre; counter-increment: line; }
 .lines li::before { content: counter(line); margin-right: 18px; color: var(--control); }
 .runs .lines { margin-top: 10px; }
-.tried { position: absolute; inset: auto 58px -5px 0; display: grid; grid-template-columns: 156px auto 156px 1fr; align-items: end; gap: 14px; }
+.tried { position: absolute; inset: auto 58px -5px 0; display: grid; grid-template-columns: minmax(0, 156px) auto minmax(0, 156px) auto; justify-content: start; align-items: end; gap: 14px; }
 .field { height: 44px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; font: 450 15px/42px var(--mono); }
 .output { border-color: var(--hair); background: var(--fill); }
 .tried .verdict { height: 44px; }
@@ -409,6 +409,7 @@ h1 .line { display: block; }
 [role='tab']:hover { background: var(--tint); }
 [role='tab'][aria-selected='true'] { background: #e6e9ee; color: var(--ink); }
 .way { position: relative; padding-top: 20px; }
+.way > span { position: absolute; top: 0; }
 .way h3 { margin-bottom: 4px; font-size: 18.5px; font-weight: 600; }
 .how { margin-bottom: 12px; }
 .box { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 14px 16px 14px 20px; border-radius: 12px; background: var(--ink); color: #fff; }
@@ -426,8 +427,9 @@ h1 .line { display: block; }
 .box + .by-system { margin-top: 22px; }
 [data-system] + [data-system] { margin-top: 16px; }
 .then { display: flex; align-items: center; gap: 14px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
-/* With the script, one way shows at a time and its tab names it. */
+/* With the script, one way shows at a time and its tab names it. A link to a way stops above it, at the heading. */
 .tabbed .way:not(.open), .tabbed .way h3, .tabbed [data-system]:not(.open) { display: none; }
+.tabbed .way, .tabbed .way > span { scroll-margin-top: var(--to-heading, 240px); }
 .tabbed [data-system] { margin-top: 0; }
 .tabbed .by-system .how { min-height: 40px; padding-top: 6px; }
 
@@ -462,7 +464,7 @@ summary::-webkit-details-marker { display: none; }
   .drawing.right { margin-left: calc(85px + 25vw); }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1000px) {
   .part { padding-top: 104px; }
   .part-small { padding-top: 84px; }
 
@@ -481,6 +483,7 @@ summary::-webkit-details-marker { display: none; }
   .topics .kind { display: none; }
   .topics h3 + p { margin-top: 2px; }
 
+  .kit { --to-heading: 300px; }
   .tabs { flex-direction: column; align-items: flex-start; gap: 8px; }
   [role='tablist'] { margin-left: -13px; }
 }
@@ -497,6 +500,7 @@ summary::-webkit-details-marker { display: none; }
   .on-computer { display: none; }
   .on-phone { display: inline-flex; }
   .btn-small, [role='tab'], .system button { height: 44px; }
+  .tabbed .by-system .how { min-height: 50px; padding-top: 11px; }
 }
 
 @media (max-width: 640px) {
@@ -537,6 +541,7 @@ summary::-webkit-details-marker { display: none; }
   .l-main { padding: 0 8px 8px; }
   .step { padding: 14px 14px 0; }
   .step .bars { min-height: 190px; }
+  .note { font-size: clamp(13px, 4.2vw, 16px); }
   .l-title { margin-bottom: 10px; font-size: 19px; line-height: 24px; }
   .foot { flex-direction: column; align-items: stretch; gap: 10px; }
   .stack.main { justify-items: stretch; }
@@ -550,7 +555,7 @@ summary::-webkit-details-marker { display: none; }
   .tides [data-stage] { grid-template-columns: minmax(0, 1fr); height: auto; }
   .tides .question { margin: 10px 10px 0; }
   .earth { height: auto; max-height: none; margin-bottom: 30px; }
-  .day { left: 20px; }
+  .day { left: 20px; right: auto; top: auto; bottom: 10px; }
   .four .sorts [data-stage] { height: 312px; }
   .four .runs [data-stage] { height: auto; }
   .lines { padding: 14px 12px; font-size: clamp(12px, 3.5vw, 14px); }
@@ -563,7 +568,7 @@ summary::-webkit-details-marker { display: none; }
   .topics .tile { align-self: start; margin-top: 2px; }
   .topics .copy { grid-column: 2; justify-self: start; margin-left: -6px; }
 
-  .kit { padding: 20px 18px 20px; }
+  .kit { --to-heading: 350px; padding: 20px 18px 20px; }
   .box { flex-direction: column; align-items: stretch; padding: 16px; }
   .box .btn { width: 100%; margin: 0; }
   .file { text-align: center; }
@@ -573,6 +578,12 @@ summary::-webkit-details-marker { display: none; }
   .last { padding: 60px 20px 52px; }
   .foot-of-page { grid-template-columns: minmax(0, 1fr); }
   .foot-of-page nav a { padding: 11px 0; }
+}
+
+@media (max-width: 359px) {
+  .sources li { grid-template-columns: minmax(0, 1fr) 22px; }
+  .sheet { display: none; }
+  .tally { gap: 10px; }
 }
 
 /* ---------- Without the script: no buttons that do nothing ---------- */

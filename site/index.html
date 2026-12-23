@@ -86,7 +86,7 @@
     </div>
   </section>
 
-  <section class="show wrap" id="show" aria-labelledby="show-t">
+  <section class="wrap" id="show" aria-labelledby="show-t">
     <h2 class="sr" id="show-t">A lesson, from start to finish</h2>
     <p class="sr">A short demo that plays by itself. Someone types “Teach me quicksort”. Four web pages are found and checked. A lesson opens beside the chat: a sort runs, then a question. The first guess is wrong, and the lesson says why. The second guess is right.</p>
     <div class="frame" data-demo="show">
@@ -94,7 +94,7 @@
 
         <div class="window chat" data-part="chat">
           <p class="chat-top"><svg class="i"><use href="#i-message-square"/></svg>Your chat</p>
-          <div class="chat-log" data-part="log">
+          <div class="chat-log">
             <div class="hello later" data-part="hello">
               <p>What do you want to learn?</p>
               <span data-part="box-place"></span>
@@ -144,8 +144,8 @@
               <li><svg class="i"><use href="#i-list"/></svg></li>
               <li><svg class="i"><use href="#i-circle-dot"/></svg><svg class="mark done"><use href="#m-check"/></svg></li>
               <li><span>1</span><svg class="mark done"><use href="#m-check"/></svg></li>
-              <li data-part="rail-2"><span data-part="rail-2-off">2</span><b class="later" data-part="rail-2-on">2</b><svg class="mark done" data-part="rail-2-done"><use href="#m-check"/></svg></li>
-              <li data-part="rail-3"><span class="later" data-part="rail-3-off">3</span><b data-part="rail-3-on">3</b><svg class="mark wrong" data-part="rail-3-missed"><use href="#m-x"/></svg></li>
+              <li><span data-part="rail-2-off">2</span><b class="later" data-part="rail-2-on">2</b><svg class="mark done" data-part="rail-2-done"><use href="#m-check"/></svg></li>
+              <li><span class="later" data-part="rail-3-off">3</span><b data-part="rail-3-on">3</b><svg class="mark wrong" data-part="rail-3-missed"><use href="#m-x"/></svg></li>
               <li><span>4</span></li>
               <li><span>5</span></li>
               <li data-part="review"><svg class="i"><use href="#i-rotate-cw"/></svg><span class="many">1</span></li>
@@ -189,7 +189,7 @@
                 </div>
                 <div class="foot">
                   <div class="stack"><span class="press later" data-part="hint">Hint</span><span class="how-sure later" data-part="how-sure"><i>Not sure</i><i class="on">Think so</i><i>Sure</i></span><span class="next" data-part="next">Next <b>4 A random pivot avoids the slow case</b><svg class="i"><use href="#i-arrow-right"/></svg></span></div>
-                  <div class="stack main"><span class="press go off later" data-part="check-off">Check</span><span class="press go later" data-part="check">Check<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go later" data-part="try-again">Try again<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go whole" data-part="done">Continue<svg class="i"><use href="#i-corner-down-left"/></svg></span></div>
+                  <div class="stack main"><span class="press go off later" data-part="check-off">Check</span><span class="press go later" data-part="check">Check<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go later" data-part="try-again">Try again<svg class="i"><use href="#i-corner-down-left"/></svg></span><span class="press go" data-part="done">Continue<svg class="i"><use href="#i-corner-down-left"/></svg></span></div>
                 </div>
               </div>
 
@@ -286,7 +286,7 @@
         <div class="demo moves" data-demo="moves" data-turn>
           <p class="sr">Demo: a 3D model of a balisong trainer turns slowly through a rollover.</p>
           <div data-stage aria-hidden="true">
-            <div class="camera" data-part="camera">
+            <div class="camera">
               <div class="joint held" data-part="held">
                 <div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <div class="joint blade" data-part="blade"><div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
