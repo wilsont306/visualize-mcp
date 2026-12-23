@@ -2738,6 +2738,7 @@ export function start({ font }) {
   // can't see the student scroll the chat, and would pull it back when the chat gets narrower. A part brought into view
   // while another is still to be shown again takes its place.
   function inView(show, { moved = showAgain?.moved } = {}) {
+    measureBar(); // the first step brings the bar, and its height goes by the style, which changes as the view moves
     show();
     showAgain = onItsWay(moved) ? { show, moved } : null;
   }
@@ -2810,7 +2811,6 @@ export function start({ font }) {
   // scrollIntoView reaches the chat. A press, a scroll or another step since calls it off.
   function land(step) {
     landing = null;
-    measureBar(); // the first step brings the bar
     // The line that says the step needs more room is at the step's top: it comes into view with it.
     const lead = () => ($('room').getClientRects().length ? $('room') : step.row);
     const y = lead().getBoundingClientRect().top;
