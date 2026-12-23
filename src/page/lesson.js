@@ -120,11 +120,12 @@ export function start({ font }) {
   // time, what they gave and what was right. For the lines, the review and the recap.
   const outcomes = new Map();
   // sure: how sure the student said they were ('sure', 'think' or 'guess'), when the question asked. problem: the kind
-  // of algorithm problem it was, to ask the same kind again in the review.
-  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null, problem = null } = {}) => {
+  // of algorithm problem it was, to ask the same kind again in the review. stopped: the student's code did not run to
+  // its end, by an 'error' or because its 'time' was up; said is what it had printed.
+  const noteOutcome = (b, i, kind, right, { said = null, truth = null, sure = null, problem = null, stopped = null } = {}) => {
     const key = `${b.id}:${i}`;
     if (outcomes.has(key)) return;
-    outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure, problem });
+    outcomes.set(key, { block: b.id, i, kind, right, said, truth, sure, problem, stopped });
     progress();
   };
   // How each went in the review, by "block:index": { right, variant }. right is null for a reason the student wrote that
@@ -1877,16 +1878,26 @@ export function start({ font }) {
           .concat(counted.map((s) => `Try it${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}: ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked, target ${s.tries.target}`))
           .join('; ');
       };
-      // What is still to put right, each with what the student gave, for practice aimed at it.
+      // What the student did with one the first time, in their words: they skipped it, or gave an answer, a guess or a
+      // prediction. For code they changed or wrote, it is what that code did when it was first checked.
+      const didWith = ({ b, kind, o }) => {
+        if (!o) return 'which I skipped';
+        if (o.stopped) return `where my code ${o.stopped === 'time' ? 'ran too long and was stopped' : 'stopped with an error'}`;
+        if (o.said == null) return 'where I saw the answer first';
+        const said = clip(String(o.said).replace(/\s+/g, ' '), 80);
+        if (kind !== 'code') return `where I ${o.right ? 'guessed' : 'answered'} “${said}”`;
+        if (b.task === 'predict') return `where I predicted “${said}”`;
+        return `where my code printed ${said ? `“${said}”` : 'nothing'}`;
+      };
+      // What is still to put right, each with what the student did there, for practice aimed at it.
       const toWorkOn = () => {
         const owing = items().filter((item) => owed(item.key));
-        const each = owing.slice(0, 4).map(({ b, i, kind, o }) => {
+        const each = owing.slice(0, 4).map((item) => {
+          const { b, i, kind } = item;
           const many = kind === 'quiz' ? b.questions.length > 1 : kind === 'practice' && b.problems.length > 1;
           const which = many ? `, ${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}` : '';
-          const said = o?.said == null ? '' : clip(String(o.said).replace(/\s+/g, ' '), 80);
-          const how = !o ? ', which I skipped' : o.said == null ? ', where I saw the answer first' : o.right ? `, where I guessed “${said}”` : `, where I answered “${said}”`;
           const s = blockSteps().find((x) => x.block === b);
-          return `step ${blockSteps().indexOf(s) + 1}, “${s.title}”${which}${how}`;
+          return `step ${blockSteps().indexOf(s) + 1}, “${s.title}”${which}, ${didWith(item)}`;
         });
         return [...each, owing.length > 4 ? `and ${owing.length - 4} more` : ''].filter(Boolean).join('; ');
       };

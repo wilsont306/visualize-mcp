@@ -551,7 +551,7 @@ export function codeBlock(b, ctx) {
       return finish();
     }
     const right = !mine.error && sameOutput(mine.out, target.out);
-    once(right, { said: mine.error ? 'an error' : mine.out.trim(), truth: target.out.trim() });
+    once(right, { said: mine.out.trim(), truth: target.out.trim(), stopped: mine.timedOut ? 'time' : mine.error ? 'error' : null });
     if (right) {
       solved = true;
       settled = ran; // the attempt, which the student may have changed while it was checked

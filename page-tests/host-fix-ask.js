@@ -763,6 +763,55 @@ test('content-4: with the run’s practice right and a question missed, the reca
   }
 });
 
+test('content-4: for a code exercise, More practice says what the student predicted, or what their own code did when it was checked', { timeout: 180000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(BOTH);
+  try {
+    await servePython(tab);
+    const result = await taught('python-basics');
+    const { topic, blocks } = result.structuredContent.lesson;
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    // Misses each exercise on its first check, then presses More practice in the recap: the message names each, with
+    // what the student did there.
+    const missed = async (list) => {
+      await press(frame); // Show me step 1
+      const named = [];
+      for (const [id, text, did] of list) {
+        const k = blocks.findIndex((b) => b.id === id);
+        await toStep(frame, k + 1);
+        await now(frame).locator(blocks[k].task === 'predict' ? '.code-guess' : '.code-edit').fill(text);
+        await press(frame);
+        await now(frame).locator('.band').waitFor({ timeout: 90000 });
+        assert.match(await now(frame).locator('.band').textContent(), /^Not quite/, id);
+        named.push(`step ${k + 1}, “${blocks[k].title}”, where ${did}`);
+      }
+      await frame.locator('.chip').last().click();
+      assert.equal(await at(frame), 'step-recap');
+      assert.equal(
+        await sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'More practice' })),
+        `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: ${named.join('; ')}. My results: code exercises: 0 of ${list.length} right first time.`,
+      );
+    };
+    // A wrong prediction, code that prints nothing, and code that stops on a misspelt name.
+    await missed([
+      ['predict-list', '3\nlime', 'I predicted “3 lime”'],
+      ['squares', 'for n in range(1, 6):\n    n * n', 'my code printed nothing'],
+      ['total', 'print(totl)', 'my code stopped with an error'],
+    ]);
+    // Started over: code that prints the wrong thing, and a loop that never ends, which the page stops.
+    await now(frame).getByRole('button', { name: 'Start over' }).click();
+    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
+    await until(() => at(frame), (id) => id === 'step-goal', 'the opening card');
+    await missed([
+      ['squares', 'for n in range(1, 4):\n    print(n * n)', 'my code printed “1 4 9”'],
+      ['total', 'while True:\n    pass', 'my code ran too long and was stopped'],
+    ]);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('content-4: with nothing done, the recap says the student is at it, and More practice asks for practice only; with every step opened and every check answered or skipped, it says they have finished', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
