@@ -662,7 +662,7 @@
             ],
             "answer": 1,
             "why": [
-              "That leaves out 4, but a range includes its first number.",
+              "That leaves out the first number, but a range includes it.",
               null,
               "That counts 9 as well.",
               "9 is where the range stops. `len()` counts how many numbers are in it."

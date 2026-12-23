@@ -325,21 +325,41 @@ test('the three examples get no lines at all: each has key points, and one has l
   assert.ok(problems.some((p) => p.kind === 'choice' && p.again));
 });
 
+// Each reason in the examples that is read before a second try: p is the question, problem or new case it is in, and answer
+// the one it is given for.
+const REASONS = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.questions ?? b.problems ?? []))
+  .flatMap((q) => (q.again ? [q, q.again] : [q]))
+  .flatMap((p) => [...(p.why ?? []).map((why, k) => ({ p, answer: p.options[k], why })), ...(p.wrong ?? []).map((w) => ({ p, ...w }))])
+  .filter(({ why }) => why);
+// Whether a reason has an answer in it, standing by itself.
+const bare = (text) => ` ${`${text}`.replace(/[`,.;:?]+(?=\s|$)|`/g, '')} `;
+const says = (why, answer) => bare(why).includes(bare(answer));
+
 test('in the examples, no reason read before a second try gives the answer away: not the right option, nor words of what comes after it', () => {
-  // A text's words, four in a row at a time.
-  const runs = (text) => {
-    const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-    return words.slice(3).map((_, k) => words.slice(k, k + 4).join(' '));
-  };
-  const asked = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.questions ?? b.problems ?? []));
-  for (const p of asked.flatMap((q) => (q.again ? [q, q.again] : [q]))) {
-    const after = new Set([...(p.solution ?? []), p.because ?? ''].flatMap(runs));
-    const reasons = [...(p.why ?? []), ...(p.wrong ?? []).map((w) => w.why)].filter(Boolean);
-    for (const why of reasons) {
-      assert.deepEqual(runs(why).filter((r) => after.has(r)), [], `${p.q}\n${why}`);
-      if (p.options) assert.ok(!` ${why.replace(/[`,.;:?]+(?=\s|$)|`/g, '')} `.includes(` ${p.options[p.answer]} `), `${p.q}\n${why}`);
-    }
+  // This finds a reason that says it in the same words. One that says it in others takes a person to find, so read each one.
+  const words = (text = '') => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const runs = (text) => words(text).map((_, k, all) => all.slice(k, k + 4).join(' ')).slice(0, -3); // four in a row
+  const both = (a, b) => [...new Set(a)].filter((x) => b.includes(x));
+  for (const { p, why } of REASONS) {
+    const name = `${p.q}\n${why}`;
+    const after = [...(p.solution ?? []), p.because];
+    assert.deepEqual(both(runs(why), after.flatMap(runs)), [], name);
+    // In any order, at most five of the words that are new there: not in the question, its options or its hint.
+    const asked = [p.q, ...(p.options ?? []), p.hint].flatMap(words);
+    const told = both(words(why), after.flatMap(words)).filter((w) => !asked.includes(w));
+    assert.ok(told.length <= 5, `${name}\n${told}`);
+    if (!p.options) continue;
+    const right = p.options[p.answer];
+    assert.ok(!says(why, right), name);
+    // A word that only the right option has points at it.
+    const others = [p.q, ...p.options.filter((o) => o !== right)].flatMap(words);
+    const own = words(right).filter((w) => w.length > 3 && !others.includes(w));
+    assert.deepEqual(both(own, words(why)), [], name);
   }
+});
+
+test('in the examples, a reason that calls the answer given "That" has the same text for nothing else', () => {
+  for (const { p, answer, why } of REASONS.filter((r) => /^That\b/.test(r.why))) assert.ok(!says(why, answer), `${p.q}\n${answer}: ${why}`);
 });
 
 // ---- What the model is told -------------------------------------------------------------------------------------------

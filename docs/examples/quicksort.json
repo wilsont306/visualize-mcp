@@ -141,7 +141,7 @@
             "answer": 2,
             "why": [
               "The first partition alone makes 7 comparisons, one with each of the other items, and more partitions follow.",
-              "In order, the pivot is the largest item every time, so each partition peels off only one item instead of splitting the list.",
+              "17 is the shuffled list's count. In order, the first pivot is another number, so the splits are different.",
               null,
               "That is 8 × 8: as if all 8 items were compared each time. The range gets shorter after each partition."
             ],
