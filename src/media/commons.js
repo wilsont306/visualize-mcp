@@ -105,7 +105,7 @@ async function ask(params, fetchImpl) {
   const url = new URL(COMMONS.api);
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
   const res = await fetchImpl(url, { headers: HEADERS, signal: AbortSignal.timeout(COMMONS.timeout) });
-  if (!res.ok) throw new Error(`it answered ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`it answered ${res.status}`), { status: res.status });
   const answer = await res.json();
   // Commons also answers 200 with an error in the body, for example when its search is too busy.
   if (answer.error) throw new Error(`it answered ${answer.error.code}`);
@@ -194,6 +194,7 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
   let failed;
   for (const words of search) {
     try {
+      if (failed?.status === 429) throw failed; // "too many requests" asks for a pause, so the others are not sent
       const pages = (await picturesFor(words, { width: LOOK.width, first: 20 }, fetchImpl)).filter(isPhoto);
       if (!pages.length) notes.push(`Wikimedia Commons has no picture for "${words}".`);
       lists.push({ pages, words });

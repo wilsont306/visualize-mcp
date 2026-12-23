@@ -329,6 +329,10 @@ test('when Commons cannot be reached, or answers 200 with an error, find_photos 
       assert.doesNotMatch(r.last, /no file|no picture for/);
     }
   }
+  // "Too many requests" asks for a pause, so the other searches are not sent.
+  const pressed = wikimedia({ status: 429 });
+  await look(pressed, { search: ['bowline knot', 'rope', 'loop'] });
+  assert.equal(pressed.asked().length, 1);
 });
 
 test('what no one sees in a description, or in an author, does not reach the model or the credit', async () => {
