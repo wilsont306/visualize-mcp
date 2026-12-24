@@ -471,7 +471,8 @@ Five kinds. One state set for all of them.
   when the code is run, with the main button.
 - The guess field: 44 tall, `--ds-code`.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
-  characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's.
+  characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
+  that line, however alike the lines are.
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
   change or write. Once a guess is checked, or the code was run, the second button at the foot runs it as it is now: "Edit
   and run" after a guess, else "Run again". Code to change or write has a compact "Run" under it, to try it before Check.

@@ -183,7 +183,8 @@ function codeLines({ btn, touch }, what, open, close) {
 
 // Your guess and what Python printed, each as runs of text with the words that differ marked. A word is a number, a
 // name or one sign of punctuation. The words the two share in order (the longest such run) stay plain, so one missing
-// 90 marks that 90, not every word after it. Spacing is kept, and marked only between two marked words.
+// 90 marks that 90, not every word after it, and a line too many is marked as that line. Spacing is kept, and marked
+// only between two marked words.
 const TOKEN = /\s+|\d+(?:\.\d+)?|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu;
 const space = (t) => /^\s/.test(t);
 const MOST = 250000; // pairs of words compared at most: past that, all of the part that differs is marked
@@ -224,6 +225,25 @@ export function diffWords(typed, printed) {
       else j++;
     }
   }
+  // Lines that start alike match one line too soon: of "row 0" over "row 1" what is left over is the 0 and the next "row".
+  // Words left over that are the same words from the start of their line on are marked there: "row 0".
+  const toLines = (tokens, at, kept) => {
+    const opens = (n) => n === 0 || tokens[at[n] - 1].includes('\n');
+    for (let from = 0, to; from < at.length; from = to) {
+      to = from + 1;
+      if (kept.has(at[from])) continue;
+      while (to < at.length && !kept.has(at[to])) to++;
+      let back = 0;
+      while (!opens(from - back) && kept.has(at[from - back - 1]) && tokens[at[from - back - 1]] === tokens[at[to - back - 1]]) back++;
+      if (!opens(from - back)) continue;
+      for (let k = 1; k <= back; k++) {
+        kept.add(at[to - k]);
+        kept.delete(at[from - k]);
+      }
+    }
+  };
+  toLines(a, wa, keepA);
+  toLines(b, wb, keepB);
   const runs = (tokens, kept) => {
     const marked = (i) => i >= 0 && i < tokens.length && !space(tokens[i]) && !kept.has(i);
     const out = [];
