@@ -318,6 +318,7 @@ const watched = (frame) => frame.evaluate(() => window.__seen);
 test('the keys alone go from the question to Continue: 1 to 3 pick, a letter picks nothing, and at every press the words are there before anything is drawn', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock'), note('after')] }, async ({ tab, frame }) => {
     await at(frame, 0);
+    await tab.clock.install();
     await frame.evaluate(watch);
     const key = async (name) => {
       await tab.keyboard.press(name);
@@ -333,12 +334,16 @@ test('the keys alone go from the question to Continue: 1 to 3 pick, a letter pic
       assert.equal(await picked(), k, `${name} picks the answer with that number`);
     }
     await frame.evaluate(() => (window.__seen.presses = []));
-    await key('Enter'); // Check in 3D
-    // While the thing grows out of the page, the button says what comes next, keeps the keyboard and waits.
-    await key('Enter');
-    await key('Enter');
+    // Check in 3D. While the thing grows out of the page, the button says what comes next, keeps the keyboard and waits. The page's
+    // time stands still and goes on by two frames a press, so that the thing still grows then however busy the machine is.
+    await tab.clock.pauseAt(Date.now() + 60000);
+    for (let i = 0; i < 3; i++) {
+      await tab.keyboard.press('Enter');
+      await tab.clock.runFor(32);
+    }
     const { stages } = PICTURES.lock;
     assert.deepEqual(await primary(frame).evaluate((go) => [go.getAttribute('aria-busy'), go === document.activeElement, go.querySelector('.go-label').textContent]), ['true', true, stages[0].do]);
+    await tab.clock.resume();
     assert.equal((await at(frame, 0)).told, '', 'Enter did nothing while it grew');
     await key('Enter');
     await at(frame, 1);
@@ -1057,7 +1062,7 @@ for (const width of [717, 390]) {
         await tab.keyboard.press('Tab');
       }
       // The switch is one stop: it comes after the names on the picture, and before those under it.
-      if (width === 390) {
+      if (await names.first().evaluate((name) => !name.matches('.scene-name'))) {
         await names.first().focus();
         await tab.keyboard.press('Shift+Tab');
       }
