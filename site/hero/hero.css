@@ -32,7 +32,8 @@
 /* Salt */
 .salt-tag { padding: 3px 8px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 560; line-height: 18px; white-space: nowrap; }
 .salt-tag[hidden] { display: none; }
-.salt-sheet { box-sizing: border-box; width: 220px; padding: 14px 0 0; color: var(--ink); font-size: 13px; line-height: 22px; text-align: center; white-space: nowrap; transform-origin: 0 0; }
+.names .salt-ion { padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: none; } .salt-ion:focus-visible { border-radius: 50%; outline-color: var(--ink); }
+.salt-sheet { box-sizing: border-box; width: 220px; padding: 9px 0 0; color: var(--ink); font-size: 13px; line-height: 22px; text-align: center; white-space: nowrap; transform-origin: 0 0; }
 .salt-sheet b { display: block; font-size: 15px; font-weight: 600; } .salt-sheet p { margin: 0; padding: 0 16px; font-weight: 500; } .salt-sheet .now { background: #ffe98a; } .salt-sheet i { color: #3c66bd; font-style: normal; font-weight: 600; } .salt-sheet u { color: #b8402d; font-weight: 600; text-decoration: none; }
-.salt-sheet svg { display: block; height: 104px; margin: 2px auto 4px; stroke: #243f7a; stroke-width: 3; stroke-linejoin: round; } .salt-sheet .thin, .salt-sheet .stroke { fill: none; stroke-width: 1.8; } .salt-sheet .stroke { opacity: .6; } .salt-sheet .thin { stroke-dasharray: 5 5; }
-.salt-sheet text { fill: #1d2433; stroke: none; font: 600 44px var(--sans); text-anchor: middle; } .salt-sheet .small { font-size: 25px; font-weight: 500; } .salt-sheet small { display: block; margin-top: 6px; padding-top: 4px; border-top: 1px solid #dde3ee; color: var(--ink-2); font-size: 12px; }
+.salt-sheet svg { display: block; height: 104px; margin: 3px auto 5px; stroke: #243f7a; stroke-width: 3; stroke-linejoin: round; } .salt-sheet .thin, .salt-sheet .stroke { fill: none; stroke-width: 1.8; } .salt-sheet .stroke { opacity: .6; } .salt-sheet .thin { stroke-dasharray: 5 5; }
+.salt-sheet text { fill: #1d2433; stroke: none; font: 600 44px var(--sans); text-anchor: middle; } .salt-sheet .small { font-size: 30px; font-weight: 500; } .salt-sheet small { display: block; margin-top: 5px; padding-top: 3px; border-top: 1px solid #dde3ee; color: var(--ink-2); font-size: 12px; line-height: 20px; }
