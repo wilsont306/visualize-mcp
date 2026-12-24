@@ -489,7 +489,7 @@ export function algorithmBlock(b, ctx) {
     }
     if (tries === 1) {
       missed = r.said;
-      c.tell('wrong', 'Not quite', r.why);
+      c.tell('wrong', 'Not quite', c.reason(r.why, { back: problem === first }));
       atFoot(() => {
         c.primary('Try again', again);
         c.secondary(hinted ? null : hint);
@@ -502,7 +502,8 @@ export function algorithmBlock(b, ctx) {
     const watch = btn('Watch it on this array', 'compact');
     const input = problem.input;
     watch.addEventListener('click', () => rerun(input, 'The bars show', { fresh: true }));
-    c.tell('wrong', 'Not quite', `The answer is ${r.truth}.`, problem.why, moves, watch);
+    c.tell('wrong', 'Not quite', r.why);
+    c.tell('answer', 'The answer', r.truth, c.reason(problem.why, { lead: 'Why:' }), moves, watch);
     finish('not quite');
   }
   // One more try: the answer box opens again, with the hint still in view if it was asked for.

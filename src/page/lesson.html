@@ -1043,6 +1043,7 @@ progress { width: 100%; }
  * own. */
 .inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s3); margin-top: var(--ds-s2); }
 .inline-acts > .small-note { flex: 1 1 calc(var(--ds-measure) / 2); margin: 0; }
+@media not all and (min-width: 600px) { .inline-acts > .small-note { min-height: calc(2 * var(--ds-cap-row)); } } /* what is said before takes two lines */
 .inline-acts > .tutor { flex: 1 0 100%; margin: 0; }
 .tally { display: flex; flex-wrap: wrap; gap: var(--ds-s1) var(--ds-s4); max-width: none; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .tally:empty, .look-again:empty { display: none; }

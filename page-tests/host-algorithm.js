@@ -179,7 +179,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     await field.fill(wrong.join(', '));
     await press(frame);
     const band = card(frame).locator('.band');
-    assert.match(await band.textContent(), /^Not quite/);
+    assert.match(await band.textContent(), /^Not quite.* It comes back at the end\.$/, 'what is right about it, and that it is asked again');
     assert.ok(!(await band.textContent()).includes(answer.join(', ')), 'the answer is not shown after one miss');
     assert.equal(await label(frame), 'Try again');
     assert.equal(await practice.locator('.typed.wrong .disc.wrong').count(), 1, 'its mark is at the end of the answer box');
@@ -196,9 +196,10 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     // A second miss shows the answer, with why and a way to watch it on this array.
     await field.fill([...answer.slice(1), answer[0]].join(', '));
     await press(frame);
-    assert.match(await band.textContent(), /^Not quite/);
-    assert.ok((await band.textContent()).includes(`The answer is ${answer.join(', ')}.`));
-    assert.match(await band.textContent(), /lands at position \d/);
+    assert.deepEqual(await band.locator('.band-h').allTextContents(), ['Not quite', 'Hint', 'The answer'], 'the answer is a comment of its own, as a question gives it');
+    const given = band.locator('.comment').last().locator(':scope > p');
+    assert.deepEqual((await given.allTextContents()).slice(0, 2), ['The answer', answer.join(', ')]);
+    assert.match(await given.nth(2).textContent(), /^Why: .*lands at position \d/);
     assert.equal(await label(frame), 'Continue');
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['New problem']);
     await until(() => seen.context, (c) => c.some((t) => /"type":"algorithm practice"/.test(t) && /"right":false/.test(t)), 'the miss in the context');
@@ -215,7 +216,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.deepEqual([await practice.isVisible(), await band.isVisible()], [false, false]);
     for (let left = trace('quick', problem).steps.length; left; left--) await press(frame);
     assert.equal(await label(frame), 'Continue');
-    assert.ok((await band.textContent()).includes(`The answer is ${answer.join(', ')}.`));
+    assert.equal(await given.nth(1).textContent(), answer.join(', '));
     assert.deepEqual([await practice.isVisible(), await band.isVisible()], [true, true]);
 
     // The first answer is what the step records: a miss marks it "not quite", and it comes back in the review.
@@ -323,7 +324,7 @@ for (const [width, view] of [[760, { width: 800, height: 600 }], [390, { width: 
       // A second miss: the answer and why, under the box.
       await field.fill([...answer.slice(1), answer[0]].join(', '));
       await field.press('Enter');
-      assert.ok((await card(frame).locator('.band').textContent()).includes(`The answer is ${answer.join(', ')}.`));
+      assert.deepEqual((await card(frame).locator('.comment').last().locator(':scope > p').allTextContents()).slice(0, 2), ['The answer', answer.join(', ')]);
       await near('.band', 'the answer');
       await near('[data-primary]', 'Continue', { after: true });
     } finally {

@@ -551,7 +551,7 @@ test('a round to trace by hand always changes the list, so copying the question 
     await press(frame); // Try again
     await field.fill(wrong[1].join(', '));
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
     await toStep(frame, -1);
     await press(frame); // Review the 1
     assert.equal(await at(frame), 'step-run-0-review');

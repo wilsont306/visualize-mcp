@@ -608,7 +608,7 @@ export function codeBlock(b, ctx) {
       // Right: the reasons are there to check the thinking against, folded.
       c.tell('right', 'Correct', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'Output'), python), why.length ? el('details', {}, el('summary', {}, 'Why it prints this'), ...why) : null);
     } else {
-      c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python), ...why);
+      c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python), ...why, c.reason('', { back: ctx.comesBack }));
     }
     revealed = true;
     // A line card open since before the guess now shows the line's note, in any language.
@@ -635,7 +635,7 @@ export function codeBlock(b, ctx) {
     if (!target) return;
     if (target.error) {
       broken = true;
-      c.tell('note', 'This exercise has a mistake', 'Its own solution does not run. Ask the tutor to fix it.');
+      c.tell('note', 'This exercise has a mistake', 'Its own solution does not run. Ask Claude to fix it.');
       return finish();
     }
     const right = !mine.error && sameOutput(mine.out, target.out);
@@ -653,7 +653,7 @@ export function codeBlock(b, ctx) {
         'Not quite',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
         mine.error ? null : el('div', { className: 'code-wrap' }, el('pre', { className: 'code-target' }, target.out || '(nothing)')),
-        misses === 1 ? (hintBtn ? 'Try once more, or take a hint.' : 'Try once more.') : solBtn ? 'The worked solution is there when you want it.' : null,
+        misses === 1 ? c.reason(hintBtn ? 'Try once more, or take a hint.' : 'Try once more.', { back: ctx.comesBack }) : solBtn ? 'The worked solution is there when you want it.' : null,
       );
       c.setOutcome(`not yet · ${misses} ${misses === 1 ? 'try' : 'tries'}`, 'miss');
       secondaries();

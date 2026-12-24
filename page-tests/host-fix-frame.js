@@ -1741,7 +1741,7 @@ test("in full screen on a phone, Back to the chat under a sent message, turned d
     await checkAs(h.frame, 'Not sure');
     await card.locator('.explain').fill('Each pass sets aside only the biggest, so it is 7 + 6 + 5 + 4 + 3 + 2 + 1.');
     await tap(h, ['main']);
-    await tap(h, ['text:Ask the tutor to check it']);
+    await tap(h, ['text:Ask Claude to check it']);
     await until(() => h.frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
     turnsDown(h, 'fullscreen');
     await thumb(h, '#tutor-back');
@@ -1749,7 +1749,7 @@ test("in full screen on a phone, Back to the chat under a sent message, turned d
     await saidUnder(h, '#tutor-back', 'from under the message');
     await snap(h, 'fix-frame-refused-asked');
     // Sent again: what the box says is about this message.
-    await tap(h, ['text:Ask the tutor to check it']);
+    await tap(h, ['text:Ask Claude to check it']);
     await until(() => h.seen.messages, (m) => m.length === 2, 'the second message');
     await until(() => h.frame.locator('#tutor-back').isVisible(), Boolean, 'the way back again');
     assert.ok(await gone(h), 'the line about the last request is gone');

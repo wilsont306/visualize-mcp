@@ -117,6 +117,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await now(frame).getByRole('button', { name: /More problems/ }).click();
     await until(() => seen.messages, (m) => m.length === 2, 'the more-problems message');
     assert.match(seen.messages[1], /practice tool/);
+    await until(() => now(frame).locator('.acts:has-text("More problems") + #tutor #tutor-note').allTextContents(), ([t]) => /^Check the chat/.test(t ?? ''), 'what became of it, right under its button');
 
     // Source links go through the host, not a new window.
     const cited = result.structuredContent.brief.sources.find((s) => s.id === practice.sources[0]);

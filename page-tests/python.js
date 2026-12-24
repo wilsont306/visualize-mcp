@@ -168,6 +168,7 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   assert.match(text, /^Not quite/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
+  assert.match(text, /It comes back at the end\.$/, 'the last thing it says is that the review asks it again');
   await primary().click(); // Continue
   assert.match(await went('predict-copy'), /Python said/);
 });
@@ -178,7 +179,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
+  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25\s*Try once more, or take a hint\. It comes back at the end\.$/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');

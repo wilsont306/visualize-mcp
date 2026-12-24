@@ -455,7 +455,7 @@ test('a block that throws while it is drawn leaves a note, the lesson goes on, a
     await bridge.sendToolResult(result);
     await opened(frame);
     await walkTo(frame, 'move');
-    assert.match(await now(frame).locator('.left-out').textContent(), /couldn’t be shown on this page\. Ask the tutor about it\./);
+    assert.match(await now(frame).locator('.left-out').textContent(), /couldn’t be shown on this page\. Ask Claude about it\./);
     assert.match(await now(frame).locator('h2').textContent(), /The rollover, slowly/, 'the heading says what is missing');
     await press(frame);
     assert.equal(await at(frame), 'step-how', 'Continue moves on');

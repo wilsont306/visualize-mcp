@@ -1048,7 +1048,7 @@ test('content-8: on the step that says a part could not be shown, Ask offers to 
   }
 });
 
-test('content-9: Ask the tutor to check it names the question, for order and label questions too', { timeout: 90000 }, async () => {
+test('content-9: Ask Claude to check it names the question, for order and label questions too', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { topic, blocks } = results['balisong-y2k'].result.structuredContent.lesson;
@@ -1068,7 +1068,7 @@ test('content-9: Ask the tutor to check it names the question, for order and lab
       await checkAs(frame, 'Not sure');
       await now(frame).locator('.band textarea.explain').fill(reason);
       await press(frame); // Explain
-      return sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'Ask the tutor to check it' }));
+      return sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'Ask Claude to check it' }));
     };
 
     // The order question, put right with ↑.

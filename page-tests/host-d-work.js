@@ -961,6 +961,27 @@ test('without Python an answer is called sent once the chat took it and not chec
   }
 });
 
+test('a missed code step says that it comes back at the end, once: with the first miss, and not in the review, where it is back', { timeout: 120000 }, async () => {
+  const again = 'It comes back at the end.';
+  await lessonIn('python-basics', { python: 'runs', only: ['predict-copy', 'squares'] }, async ({ frame, card }) => {
+    const band = () => card.locator('.band').textContent();
+    const missed = (what) => until(band, (said) => said.startsWith('Not quite'), what, 40000);
+    await card.locator('.code-guess').fill('a');
+    await until(() => label(frame), (words) => words === 'Run to check', 'Python', 40000);
+    await press(frame);
+    assert.ok((await missed('the guess checked')).endsWith(again), await band());
+    await goTo(frame, 'squares');
+    await press(frame);
+    assert.ok((await missed('the first miss')).endsWith(`Try once more, or take a hint. ${again}`), await band());
+    await card.locator('.code-edit').fill('print(2)');
+    await press(frame);
+    assert.ok((await until(band, (said) => said.endsWith('The worked solution is there when you want it.'), 'the second miss')).startsWith('Not quite'));
+    await goTo(frame, 'squares-0-review');
+    await press(frame);
+    assert.ok((await missed('the miss in the review')).endsWith('Try once more, or take a hint.'), await band());
+  });
+});
+
 test("on a phone a line of 33 characters shows whole and on one row, in the iPhone's wider code font too: in code to read, to change and in another language, in the worked solution and in the review; a longer one scrolls, says so, and leaves the end of that line to read", { timeout: 120000 }, async () => {
   const line = 'def most_common(words, limit=10):';
   assert.equal(line.length, 33);
@@ -1013,7 +1034,7 @@ test("on a phone a line of 33 characters shows whole and on one row, in the iPho
       // The worked solution, after two misses and beside one's own that matched.
       await goTo(frame, 'squares');
       await says(card.locator('.code-edit'), whole, 'code to change');
-      for (const last of ['Try once more.', 'The worked solution is there when you want it.']) {
+      for (const last of ['Try once more. It comes back at the end.', 'The worked solution is there when you want it.']) {
         await press(frame);
         await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
       }

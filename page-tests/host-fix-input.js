@@ -990,7 +990,7 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
       assert.deepEqual(all.filter((t) => t.startsWith('Match')).length, tracker === 'hands' ? 1 : 0, 'the match, once');
     }
     // A message sent from the report: what happened to it is said once too, now that the report is not read by itself.
-    await card.getByRole('button', { name: 'Ask the tutor about this', exact: true }).click();
+    await card.getByRole('button', { name: 'Ask Claude about this', exact: true }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the message');
     await once('Check the chat: send it there if Claude asks.', 'the note under the report');
     assert.deepEqual(errorsOf(seen), []);

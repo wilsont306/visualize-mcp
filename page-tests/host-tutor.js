@@ -244,7 +244,7 @@ async function phone(tab) {
   await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
 }
 
-test('a button lower in a card says what happened right below it: Ask the tutor to check it, Ask about this line', { timeout: 60000 }, async () => {
+test('a button lower in a card says what happened right below it: Ask Claude to check it, Ask about this line', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     await phone(tab);
@@ -265,12 +265,12 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
     const reason = 'The pivot ends up where it belongs.';
     await now(frame).locator('textarea.explain').fill(reason);
     await press(frame);
-    await now(frame).getByRole('button', { name: 'Ask the tutor to check it' }).click();
+    await now(frame).getByRole('button', { name: 'Ask Claude to check it' }).click();
     await until(() => note(frame), (t) => t === CHECK, 'the note');
     assert.equal(seen.messages.length, 1, 'one press, one message');
     assertRequest(seen.messages[0], 'the reason to check');
     assert.ok(seen.messages[0].startsWith(`I’m on step ${k + 1} of ${blocks.length}, “${blocks[k].title}”, in the lesson “${result.structuredContent.lesson.topic}”. Is my reason right?`) && seen.messages[0].includes(reason), seen.messages[0]);
-    await assertByButton(frame, 'Ask the tutor to check it');
+    await assertByButton(frame, 'Ask Claude to check it');
     assert.equal(await now(frame).locator('.foot + #tutor').count(), 0, 'not over the card’s buttons, where Ask’s is');
     await shoot(tab, frame, 'tutor-check');
     assert.deepEqual(seen.errors, []);

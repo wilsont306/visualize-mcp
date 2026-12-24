@@ -31,7 +31,7 @@ function rendererFor(canvas) {
 function posesList(frames) {
   const captions = frames.map((f) => f.caption).filter(Boolean);
   return [
-    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : 'This device can’t draw the 3D model. Ask the tutor to describe the move.'),
+    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : 'This device can’t draw the 3D model. Ask Claude to describe the move.'),
     captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, text))) : null,
   ].filter(Boolean);
 }

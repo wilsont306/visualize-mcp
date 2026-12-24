@@ -374,6 +374,7 @@ export function start() {
       // The way back to the chat is for full screen. Pressed, it goes, and the keyboard goes on to the step.
       const pressed = document.activeElement === $('tutor-back');
       $('tutor-back').hidden = true;
+      if (!$('tutor-note').textContent && $('copy').hidden) $('tutor').hidden = true; // under a part's own note it held nothing else
       if (pressed && steps[at]) focusStep(steps[at]);
       syncTheme(); // the style follows, before what the student was on is brought into view
       viewMoved(field);
@@ -546,6 +547,12 @@ export function start() {
         // It comes into view, with the main button after it where both fit, once what told it is done with the card: the
         // answer locked, and the foot with its next buttons.
         queueMicrotask(() => inView(() => showWithActs(comment)));
+      },
+      // What a comment says in a sentence or two, after its label (lead), if any. back: the review asks it again, and the
+      // last sentence says so. Null with neither.
+      reason(text, { lead = '', back = false } = {}) {
+        if (!text && !back) return null;
+        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && rich(back ? `${ended(text)} ` : text), back && el('span', { className: 'later' }, 'It comes back at the end.'));
       },
       // The last line of a comment, once there is nothing more to answer: what folds away (why each wrong answer is
       // wrong, the worked solution) and the sources, side by side. Null with neither.
@@ -1389,13 +1396,8 @@ export function start() {
     const sure = !practice && settings.sure === 'on' ? choice('How sure?', SURE, 'think') : null;
     sure?.classList.add('sure');
 
-    // What a comment says in a sentence or two, after its label (lead), if any. back: where the question comes back in
-    // the review, the last sentence says so.
-    const reason = (text, { lead = '', back = false } = {}) => {
-      const again = back && later;
-      if (!text && !again) return null;
-      return el('p', {}, text && lead && el('b', {}, `${lead} `), text && rich(again ? `${ended(text)} ` : text), again && el('span', { className: 'later' }, 'It comes back at the end.'));
-    };
+    // Where the question comes back in the review, what a comment says of it ends by saying so.
+    const reason = (text, { lead, back = false } = {}) => c.reason(text, { lead, back: back && later });
     // Why the right answer is right (the question's because), wherever the answer is confirmed or shown: the reason is
     // what the student keeps. Not after a first miss, where it would give the answer away.
     const because = (opts) => reason(last.because, { lead: 'Why:', ...opts });
@@ -1502,7 +1504,7 @@ export function start() {
       c.primary('Explain', () => {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
-        const ask = btn('Ask the tutor to check it');
+        const ask = btn('Ask Claude to check it');
         ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${quoted(r.truth)}. My reason: ${words}`, c.step, ask));
         c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), `“${words}”`), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
@@ -1562,8 +1564,7 @@ export function start() {
       return { text: parts.join(' · '), state: blockState(keys) };
     };
     const more = kind === 'practice' ? btn('More problems like these') : null;
-    const note = el('p', { className: 'small-note' });
-    more?.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], note));
+    more?.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
       const q = list[j];
@@ -1606,7 +1607,6 @@ export function start() {
       };
       if (j > 0) v.focus();
     }
-    c.body.append(note);
     show(0);
   }
 
@@ -1647,6 +1647,7 @@ export function start() {
       // Python didn't load: a new runner tries again from the start, unless another code step has already started one.
       reload: (failed) => (failed === pythonReady ? reloadPython() : pythonReady),
       next: NEXT,
+      comesBack: !review, // a miss is asked again in the review
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
       run: (code) => python()(code),
       record: review
@@ -1773,8 +1774,8 @@ export function start() {
     const blocks = here.filter((x) => x.part === 'block');
     const items = here.filter((x) => x.part !== 'block');
     const lines = [];
-    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', rich(blocks[0].title), '” couldn’t be shown on this page. Ask the tutor about it.'] : ['A part of the lesson couldn’t be shown on this page. Ask the tutor about it.']);
-    if (blocks.length > 1) lines.push([`${blocks.length} parts of the lesson couldn’t be shown on this page. Ask the tutor about them.`]);
+    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', rich(blocks[0].title), '” couldn’t be shown on this page. Ask Claude about it.'] : ['A part of the lesson couldn’t be shown on this page. Ask Claude about it.']);
+    if (blocks.length > 1) lines.push([`${blocks.length} parts of the lesson couldn’t be shown on this page. Ask Claude about them.`]);
     if (items.length) lines.push([`${items.length} ${items[0].part}${items.length > 1 ? 's' : ''} here couldn’t be shown on this page.`]);
     return lines.length ? el('div', { className: 'left-out' }, ...lines.map((parts) => el('p', {}, ...parts))) : null;
   }
@@ -1995,7 +1996,7 @@ export function start() {
     c.asks = () => ({ about: `${exercise}I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
     const skip = btn('Skip');
     const notYet = btn('Not yet');
-    const check = btn('Ask the tutor to check it');
+    const check = btn('Ask Claude to check it');
     const off = () => (box.value.trim() ? '' : 'Write why first');
     box.addEventListener('input', () => c.gate(off()));
     // How the review went: false for Not yet, else null, explained, since the page has no check of a reason (I had it
@@ -2014,7 +2015,7 @@ export function start() {
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
         check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
         if (!reasons) {
-          c.tell('hint', 'Check it with the tutor', 'The lesson has no notes on this code to compare your reason with.');
+          c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
           return c.secondary(check);
         }
@@ -2394,7 +2395,7 @@ export function start() {
     console.error(err);
     const c = step.c;
     const kept = c.body.querySelector(':scope > .left-out'); // the blocks left out before it
-    c.body.replaceChildren(...(kept ? [kept] : []), el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask the tutor about it.')));
+    c.body.replaceChildren(...(kept ? [kept] : []), el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask Claude about it.')));
     c.clear();
     c.secondary();
     c.primary('Continue');
@@ -4016,8 +4017,17 @@ export function start() {
   // The note comes into view, with the box it is in, which may hold the way back to the chat or the text to copy; and with
   // the card's actions, where it stands over them.
   function showNote(note) {
-    const said = $('tutor').contains(note) ? $('tutor') : note;
+    const box = $('tutor');
+    const said = box.contains(note) || (note.nextElementSibling === box && !box.hidden) ? box : note;
     inView(() => (said.matches('.foot + *') ? showWithActs(said) : inlineInChat() ? toScreen(said) : showPart(said)));
+  }
+  // The box right under a note that is a part's own line (the recap's, a code step's), for the way back to the chat or the
+  // text to copy.
+  function boxUnder(note) {
+    $('tutor-note').textContent = '';
+    $('copy').hidden = true;
+    note.after($('tutor'));
+    $('tutor').hidden = false;
   }
   // Posts to the chat as the student's message, in a form Claude takes (tidy), and says on note what happened to it.
   // The chat may put a message in the student's own message box, or ask them to allow it, before it is sent: so a
@@ -4047,7 +4057,8 @@ export function start() {
       // In full screen on a phone the lesson covers the chat: the note says where the answer is, with the way back.
       const covered = coversChat();
       noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.');
-      $('tutor-back').hidden = !covered || !$('tutor').contains(note);
+      if (covered && !$('tutor').contains(note)) boxUnder(note);
+      $('tutor-back').hidden = !covered;
       if (!inlineInChat() && landing === mine && scrollY === y) showNote(note);
       return true;
     } catch {
@@ -4061,10 +4072,8 @@ export function start() {
   // card they are on (the message says which step it was).
   function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
     const box = $('tutor');
-    if (!box.contains(note)) {
-      $('tutor-note').textContent = '';
-      note.after(box);
-    } else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector(':scope > .foot') ?? $('retry-row')).after(box);
+    if (!box.contains(note)) boxUnder(note);
+    else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector(':scope > .foot') ?? $('retry-row')).after(box);
     box.hidden = false;
     $('copy-text').value = text;
     $('copy').hidden = false;

@@ -296,7 +296,7 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
   function showReport() {
     playRow.hidden = !result?.ok;
     if (!result.ok) return inReport(result.why);
-    const send = btn('Ask the tutor about this', 'compact');
+    const send = btn('Ask Claude about this', 'compact');
     // In the student's words: what the page found, then the question. The figures for each part go to the model's
     // context (tell, below).
     send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at ${quoted(b.title ?? brief.topic)} with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));

@@ -717,7 +717,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await checkAs(frame, 'Not sure');
       await card.locator('.explain').fill('The pivot is always the largest.');
       await press(frame);
-      await pressed('Ask the tutor to check it', beside(frame, 'Ask the tutor to check it'), ['.tutor', main]);
+      await pressed('Ask Claude to check it', beside(frame, 'Ask Claude to check it'), ['.tutor', main]);
       await press(frame);
       // Try again before the chat has fitted the frame to the comment: with the comment gone, there is nothing to bring into
       // view, and no error (lessonIn).

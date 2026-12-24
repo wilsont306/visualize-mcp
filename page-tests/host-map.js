@@ -597,7 +597,7 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     assert.equal(await nextLine(frame), null);
     await press(frame);
     await miss(1);
-    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
     assert.equal(await nextLine(frame), `Next 5 ${practice.title}`, 'the Next line follows the test path');
     await press(frame);
     assert.equal(await at(frame), `step-${practice.id}`);

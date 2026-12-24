@@ -765,6 +765,37 @@ test('what became of a message comes into view as it is sent, with the way back 
   }
 });
 
+test('on a phone the recap says what became of an explanation in the room of the line that was there, so nothing under it moves; and in full screen, where the chat is out of sight, gives the way back to it right under', { timeout: 60000 }, async () => {
+  for (const full of [false, true]) {
+    await inPlace('phone', 'dark', async (host) => {
+      const { tab, frame, seen, setContext } = host;
+      await show(host, { lesson: { blocks: [blockOf('quicksort', 'note'), blockOf('quicksort', 'quiz')] } });
+      await press(frame);
+      await goTo(frame, 'recap');
+      if (full) setContext({ displayMode: 'fullscreen' });
+      await steady(frame);
+      const said = now(frame).locator('.explain-back .small-note').last();
+      // From the top of the line to what stands under it.
+      const room = () => frame.evaluate(() => document.querySelector('#cell-recap .tally').getBoundingClientRect().top - document.querySelector('.inline-acts > .small-note').getBoundingClientRect().top);
+      assert.equal(await said.textContent(), 'Claude checks it against the sources and answers in the chat.');
+      const before = await room();
+      await now(frame).locator('textarea').fill('Each split takes off one number.');
+      await now(frame).getByRole('button', { name: 'Send to Claude' }).click();
+      await until(() => said.textContent(), (t) => t === (full ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.'), 'what became of it');
+      const back = now(frame).locator('.inline-acts').getByRole('button', { name: 'Back to the chat' });
+      assert.equal(await back.isVisible(), full);
+      if (!full) return assert.equal(await room(), before, 'nothing under the line moves');
+      const [line, way] = [await said.boundingBox(), await back.boundingBox()];
+      assert.ok(way.y >= line.y + line.height && way.y - line.y - line.height <= 16, `right under the line: ${line.y + line.height} to ${way.y}`);
+      await back.click();
+      await until(() => seen.modes, (m) => m.at(-1) === 'inline', 'the request to go back to the chat');
+      await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'inline', 'the lesson back in the chat');
+      assert.ok(await back.isHidden());
+      assert.equal(await room(), before, 'and its room goes with it');
+    });
+  }
+});
+
 // ---- In a lesson's place ------------------------------------------------------------------------------------------------
 
 // In the page: the head's title and its tools, where each is, and whether the tools can be seen or pressed.
