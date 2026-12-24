@@ -176,8 +176,8 @@ export function* parts(phone) {
     const c = pile(); for (const one of PLUG) c.sheet(plain(turned(one)), { y: (h) => lined(h) - .01, t: .08, top: P.granite[1], side: P.granite[0], print: 0xc4503f, pen: [P.graniteInk, .5, .6], bevel: .005 });
     yield thing('plug', c);
     // Over the way in, behind the casing: two pairs of slabs that lean together, seen from the side, and the corridor behind them, which nothing lines but the stone it lies in
-    const l = pile(), d = pile(); for (const one of SLABS) l.sheet(plain(one), { y: DEEP + .03, t: .2, top: P.white, side: P.whiteSide, print: 0xffffff, pen: [P.roomInk, .8, .9], bevel: .006 }); yield thing('slabs', l);
-    d.sheet(plain(HIDDEN.map(([n, h], i) => [n, h - (i > 1 ? .7 : 0)])), { y: DEEP - .046, t: .02, top: P.room[0], print: 0xd46a58, ink: .8, bevel: 0 }).pen(d.line(HIDDEN, DEEP), [P.roomInk, 0, 1], true); yield thing('hidden', d, { bare: true });
+    const l = pile(), d = pile(); for (const one of SLABS) { const [[, foot], , [, head]] = one; l.sheet(plain(one), { y: (h) => mix(DEEP + .012, DEEP + .11, (h - foot) / (head - foot)), t: .2, top: P.white, side: P.whiteSide, print: 0xffffff, pen: [P.roomInk, .8, .9], bevel: .006 }); } yield thing('slabs', l);
+    d.sheet(plain(HIDDEN.map(([n, h], i) => [n, h + (i > 1 ? -.7 : .4)])), { y: DEEP - .046, t: .02, top: P.room[0], print: 0xd46a58, ink: .8, bevel: 0 }).pen(d.line(HIDDEN, DEEP), [P.roomInk, 0, 1], true); yield thing('hidden', d, { bare: true });
   }
 
   /* The King's Chamber, all of red granite, the five low spaces over it, and the roof that leads the weight to both sides. */
