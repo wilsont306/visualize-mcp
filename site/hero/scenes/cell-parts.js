@@ -40,11 +40,11 @@ export function* parts(phone) {
     p.sheet(cut(f, -.38), { y: -.32, t: .03, top: deep.at(-1), print: 0xf6d3c8, ink: .02 }); taken.push((x, z) => nuc(x, z) - .05); yield thing('nucleus', p);
   }
 
-  /* DNA: one long thread to each part of the nucleus. Every few steps it is wound around a bead, one turn and two thirds; from far one only sees that there are beads. */
+  /* DNA: one long thread to each part of the nucleus. Every few steps it is wound around a bead, one turn and two thirds; from far one only sees that there are beads. As one comes nearer they go from the red of the thread to the pale of their protein. */
   {
-    const thread = pile(), line = pile(), bead = pile(), wound = pile(), helix = pile(), list = [];
+    const thread = pile(), line = pile(), bead = pile(), helix = pile(), list = [], paler = (from, to) => steps(from, to, 7).slice(1), tops = paler(0xb43d50, P.bead), sides = paler(0x7d1f35, 0xe9a79c), prints = paler(P.dna, P.bead);
     bead.sheet(disc(0, 0, .026, 12), { y: .021, t: .042, top: 0xb43d50, side: 0x7d1f35, lip: 0xc9606c, print: P.dna, ink: .92, bevel: .007 });
-    wound.sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: P.bead, side: 0xe9a79c, print: P.bead, bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
+    const wound = (i) => pile().sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: tops[i], side: sides[i], print: prints[i], bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
     const string = (points) => {
       const c = curve(points), n = Math.round(c.getLength() / .072), l = c.getSpacedPoints(n * 2); thread.rod(l.map((v, i) => [v.x, v.y + (i % 2 ? 0 : .012), v.z]), .0066, { top: P.dna, sides: 4 }); line.pen(l.map((v) => [v.x, v.y + .021, v.z]), [P.dna, 1, 1.3]);
       for (let i = 1; i < l.length; i += 2) { const d = l[i].clone().sub(l[i - 1]), a = Math.atan2(d.z, d.x); list.push({ p: l[i], q: new T.Quaternion().setFromAxisAngle(V(0, 1), -a).multiply(new T.Quaternion().setFromAxisAngle(V(1), .30 * Math.sin(i * 1.7))) }); }
@@ -57,7 +57,9 @@ export function* parts(phone) {
     const turns = 7, at = (u, turn) => { const p = c.getPointAt(u), t = c.getTangentAt(u), r = .038 * smooth(0, .07, u) * smooth(1, .93, u), a = u * turns * TAU + turn; return [p.x + t.z * Math.cos(a) * r, p.y + .03 + Math.sin(a) * r, p.z - t.x * Math.cos(a) * r]; };   // a right-handed screw
     for (const [turn, top] of [[0, P.dna], [Math.PI, 0xc64a5a]]) helix.rod(Array.from({ length: turns * 18 + 1 }, (_, i) => at(i / turns / 18, turn)), .010, { top, ink: .92, sides: 5 });
     for (let i = 1; i < turns * 10; i++) { const e = at(i / turns / 10, 0), g = at(i / turns / 10, Math.PI), m = e.map((v, k) => (v + g[k]) / 2), [one, two] = i % 2 ? [0xf3c14d, 0x7fc0b0] : [0x6f9fd8, 0xf4b7a8]; helix.rod([e, m], .005, { top: one, sides: 3 }).rod([m, g], .005, { top: two, sides: 3 }); }
-    yield thing('dna', helix); yield thing('dna', thread, { from: NEAR }); yield thing('dna', line, { upto: NEAR }); yield many('dna', bead, list, { upto: NEAR }); yield many('dna', wound, list, { from: NEAR, bare: true });
+    const near = tops.map((_, i) => (.8 + i / 10) * NEAR);
+    yield thing('dna', helix); yield thing('dna', thread, { from: near[0] }); yield thing('dna', line, { upto: near[0] }); yield many('dna', bead, list, { upto: near[0] });
+    for (const i of tops.keys()) yield many('dna', wound(i), list, { from: near[i], upto: near[i + 1], bare: true });
   }
 
   /* The nucleolus: three kinds of ground, as under the microscope: grains outside, a dense part, and in it the small centres where the work begins. */
