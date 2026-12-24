@@ -319,4 +319,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.7, head: .29, phone: 5.75, ground: FLOOR };
+export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.7, head: .29, phone: 6.1, ground: FLOOR };

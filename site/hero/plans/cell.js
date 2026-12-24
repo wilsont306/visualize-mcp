@@ -26,9 +26,9 @@ const WIDE = {
 // On a phone a rounder cell with only what the way of the protein needs, so that each of it is large.
 const PHONE = {
   at: V(-.3, .86, 4.45), size: .74, cell: [3.4, 3.04], nucleus: [-.3, -.95, 1.08], sheets: [[1.5, 3.75, 1.49, 1.38, .13], [1.6, 3.55, 1.84, 1.7, .095], [1.9, 3.35, 2.17, 2, .085]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
-  golgi: [1.14, .42, .85, .18, .08], mitochondria: [[.25, 1.9, -.12, .9]], lysosomes: [[-1.5, 1.72, .27], [1.62, -1.5, .25]], peroxisomes: [], tracks: [],
+  golgi: [1.14, .42, .85, .18, .08], mitochondria: [[.25, 1.9, -.12, .9]], lysosomes: [[-1.5, 1.72, .27], [1.24, -1.6, .25]], peroxisomes: [], tracks: [],
   rides: [[[-.02, .45], [.5, .5], [1, .42]], [[2.02, .42], [2.3, .38], [2.62, .32]]], traffic: [[0, .1, .96, 26, .5], [1, .04, .97, 30, .2]], gates: [27, 66, 150],
-  labels: { nucleus: [[-.62, .5, -1.7], [-190, 6]], golgi: [[1.62, .44, -.32], [170, 6]], membrane: [[3.02, .06, 1.02], [252, 428]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.42, .42], [.45, -.4], [.3, .8], [.62, .2]],
+  labels: { nucleus: [[-.62, .5, -1.7], [-190, 6]], golgi: [[1.62, .44, -.32], [140, 6]], membrane: [[3.09, .06, .76], [254, 428]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.42, .42], [.45, -.4], [.3, .8], [.62, .2]],
 };
 
 /* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */
