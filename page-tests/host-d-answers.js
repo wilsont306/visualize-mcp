@@ -78,13 +78,16 @@ function drawn({ phone, least, k: scale = 1 }) {
     return pen.measureText(words).width;
   };
 
-  // What is typed shows whole, beside its mark once it has one. The box is as wide as its row lets it, from 600px half the
-  // measure at most. A number's unit stands after the box where that leaves it room for ten digits and the mark, on a line
-  // under it where it would have less than eight: all of it in its row, and no word broken that fits on a line.
+  // What is typed shows whole, beside its mark once it has one, unless its box is full, which a note under it says. The
+  // box is as wide as its row lets it, from 600px half the measure at most. A number's unit stands after the box where that
+  // leaves it room for ten digits and the mark, on a line under it where it would have less than eight: all of it in its
+  // row, and no word broken that fits on a line.
   const typedWhole = (row, field, what) => {
     const style = getComputedStyle(field);
     const sides = ['borderLeftWidth', 'paddingLeft', 'paddingRight', 'borderRightWidth'].reduce((sum, side) => sum + parseFloat(style[side]), 0);
-    if (long(field.value, field) > box(field).width - sides) off.push(`"${field.value}" is cut in the box of ${what}`);
+    const note = row.nextElementSibling;
+    if (shown(note)) is(`the note under ${what}`, box(note).top - box(row).bottom, 8);
+    else if (long(field.value, field) > box(field).width - sides) off.push(`"${field.value}" is cut in the box of ${what}`);
     const unit = row.querySelector('.unit');
     const after = Boolean(unit) && box(unit).top < box(field).bottom; // the unit is after its box, not under it
     const beside = unit && right - left - 8 - long(unit.textContent, unit); // the room for a box with the unit after it
@@ -357,6 +360,8 @@ async function everyState({ frame }, look) {
   for (const [kind, problem, wrongs] of [['a number', NUMBER(), ['14', '16']], ['words', WORDS(), ['half', 'most of them']]]) {
     const field = card.locator('.answer');
     await look(kind, 'open', ['field'], []);
+    await field.fill('x'.repeat(200));
+    await look('a long answer', 'the box is full', ['field'], []);
     await field.fill(wrongs[0]);
     await press(frame); // Check
     await look(kind, 'missed', ['field ✗, wrong rule'], [WRONG]);
