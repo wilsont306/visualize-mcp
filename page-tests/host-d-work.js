@@ -26,9 +26,9 @@ const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: 
 // Opens a lesson in one of them, closed after use. width: another than the place's. full: in full screen, so tall.
 // choose: what the student picks in the settings, by its words there. change: other values for some of the lesson's
 // blocks, by their id. only: the ids of the blocks the lesson has, if not all. blocks: others than its own. python: the
-// page gets Python from a local copy ('runs'), is refused it ('fails'), or is left loading it. photo: a step's photo, by
-// the step's id, in this shape. cap: how tall the chat lets the view be. chat: what becomes of its messages (TAKES).
-// start: the button of the first card that begins the lesson, if not the main one.
+// page gets Python from a local copy ('runs'), is refused it ('fails'), or is left loading it, until use calls refuse()
+// if it does. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be. chat: what
+// becomes of its messages (TAKES). start: the button of the first card that begins the lesson, if not the main one.
 async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, blocks: other, python, photo, cap, only, chat = 'takes', start }, use) {
   const { touch = false } = PLACES[place];
   const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
@@ -36,10 +36,16 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACE
   const { tab, frame, bridge, seen } = host;
   tab.setDefaultTimeout(20000);
   if (chat === 'refuses') bridge.onmessage = async () => ({ isError: true });
+  let refused = python === 'fails';
+  const waiting = []; // what the page asked for of Python, not answered yet
+  const refuse = () => {
+    refused = true;
+    return Promise.all(waiting.splice(0).map((route) => route.abort()));
+  };
   try {
     await paintChat(tab, theme);
     if (python === 'runs') await servePython(tab);
-    else await tab.route(/cdn\.jsdelivr\.net/, python === 'fails' ? (route) => route.abort() : () => {});
+    else await tab.route(/cdn\.jsdelivr\.net/, (route) => (refused ? route.abort() : waiting.push(route)));
     const { args, result } = results[example];
     const blocks = other ?? result.structuredContent.lesson.blocks.filter((b) => !only || only.includes(b.id)).map((b) => ({ ...b, ...change[b.id] }));
     if (photo) {
@@ -61,9 +67,9 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACE
       for (const words of choose) await frame.locator('#settings').getByRole('radio', { name: words, exact: true }).check();
       await frame.locator('#settings-btn').click();
     }
-    await use({ ...host, card: now(frame), settled: () => (full ? steady(frame) : fitted(tab, frame, seen, cap)) });
+    await use({ ...host, card: now(frame), refuse, settled: () => (full ? steady(frame) : fitted(tab, frame, seen, cap)) });
     // A chat that refuses Python says so in the console.
-    assert.deepEqual(seen.errors.filter((e) => python !== 'fails' || !/jsdelivr|Failed to load resource|dynamically imported module/.test(e)), []);
+    assert.deepEqual(seen.errors.filter((e) => !refused || !/jsdelivr|Failed to load resource|dynamically imported module/.test(e)), []);
   } finally {
     await tab.close();
   }
@@ -749,6 +755,53 @@ test("what a press in the run opens is in sight, clear of what lies over the vie
   }
 });
 
+// The words under the bars name Next move then. More controls stands open between them, so on a phone they fill more than
+// the window: Next move is at its end, and what fits over it is there.
+test('In order, Reversed, New array, Start again, Back to the start, Back to the run and Watch it on this array each end with Next move in sight and the keyboard on it, under the bars where both fit', { timeout: 180000 }, async () => {
+  for (const [place, height] of [['chat', 800], ['phone', 740], ['panel', 900]]) {
+    await lessonIn('quicksort', { place, height }, async ({ tab, frame, card, settled }) => {
+      if (place !== 'panel') await tab.setViewportSize({ width: PLACES[place].width + 20, height }); // with room for a scrollbar
+      await goTo(frame, 'run');
+      await card.locator('.algo-more > summary').click();
+      // The button is pressed where the window starts, and where it ends.
+      const starts = async (name, blocks, ready) => {
+        for (const block of blocks) {
+          const when = `${place}, ${name} at the window's ${block}`;
+          await ready();
+          await settled();
+          await button(card, name).evaluate((b, block) => b.scrollIntoView({ block }), block);
+          await button(card, name).click();
+          await settled();
+          assert.match(await card.locator('.algo-note').textContent(), /^Press Next move/, when);
+          assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Next move', when);
+          assert.deepEqual(await outOfSight({ tab, card }, ['.algo-note', MAIN]), [], `${when}: out of sight`);
+          const bars = await outOfSight({ tab, card }, ['.bars']);
+          const main = await card.locator(MAIN).boundingBox();
+          if (place === 'phone') assert.ok(!bars.length || main.y + main.height > height - 20, `${when}: the bars are cut, though there is room under Next move`);
+          else assert.deepEqual(bars, [], `${when}: out of sight`);
+        }
+      };
+      for (const name of ['In order', 'Reversed', 'New array', 'Start again']) {
+        await starts(name, ['start', 'end'], async () => {
+          for (let k = 0; k < 2; k++) await press(frame);
+        });
+      }
+      await starts('Back', ['start', 'end'], () => press(frame));
+      await starts('Back to the run', ['start', 'end'], () => button(card, /^(Try one yourself|Back to the practice)$/).click());
+      await starts('Watch it on this array', ['start'], async () => {
+        await button(card, 'Back to the practice').click();
+        // From the largest down, or with the last two the other way round, is never how a partition leaves the numbers.
+        const numbers = (await card.locator('.algo-practice .q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number).sort((a, b) => b - a);
+        for (const wrong of [numbers, [...numbers.slice(0, -2), ...numbers.slice(-2).reverse()]]) {
+          await card.locator('.algo-practice input').fill(wrong.join(', '));
+          await press(frame); // Check
+          if (wrong === numbers) await press(frame); // Try again
+        }
+      });
+    });
+  }
+});
+
 // The chat has a box of its own to write in, outside the page.
 test('a run that has played to its end takes the student on to the practice, unless they write to Claude by then: the cursor stays in that box and the page where it is', { timeout: 90000 }, async () => {
   for (const writes of [false, true]) {
@@ -820,6 +873,29 @@ test("below a program longer than the view, a line's note is in sight when it op
         await settled();
         assert.equal(await card.locator('.err-card').isVisible(), said === 'stopped');
         assert.deepEqual(await outOfSight({ tab, card }, parts), [], `${place}, once it ${said}: out of sight`);
+      });
+    }
+  }
+});
+
+test('a check that waited for Python when it fails to load ends with what to do instead in view, and the button for it; under a student who is still typing nothing moves', { timeout: 90000 }, async () => {
+  for (const [place, height] of [['chat', 640], ['phone', 740]]) {
+    for (const waits of [true, false]) {
+      await lessonIn('python-basics', { place }, async ({ tab, frame, card, settled, refuse }) => {
+        await tab.setViewportSize({ width: PLACES[place].width + 20, height }); // with room for a scrollbar
+        await goTo(frame, 'predict-list');
+        await card.locator('.code-guess').fill('4 pear');
+        await settled();
+        await card.locator(MAIN).evaluate((b) => b.scrollIntoView({ block: 'end' }));
+        if (waits) await press(frame);
+        await until(() => card.locator('.status').innerText(), (words) => words === (waits ? 'Loading Python, then running…' : 'Loading Python… type your guess meanwhile.'), 'Python on its way');
+        await settled();
+        const before = await card.locator('.code-guess').boundingBox();
+        await refuse();
+        await until(() => label(frame), (words) => words === 'Check without running', 'Python not loaded');
+        await settled();
+        if (waits) assert.deepEqual(await outOfSight({ tab, card }, ['.py-down', MAIN]), [], `${place}: out of sight`);
+        else assert.deepEqual(await card.locator('.code-guess').boundingBox(), before, `${place}: the box typed in stays where it is`);
       });
     }
   }
@@ -1218,6 +1294,33 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
   });
 });
 
+test('a deck lays a drawing that its cards share out once, however many cards there are, and not again as one is turned', { timeout: 60000 }, async () => {
+  const [drawing] = DRAWINGS.filter((d) => d.id === 'cell-three');
+  const measured = {};
+  for (const many of [1, 20]) {
+    const cards = Array.from({ length: many }, (_, i) => ({ front: `Part ${i + 1}?`, back: 'This one.', diagram: drawing.id, highlight: [drawing.labels[i % drawing.labels.length].on] }));
+    await lessonIn('quicksort', { blocks: [drawing, { type: 'flashcards', id: 'deck', title: 'Its parts', cards, sources: [1] }] }, async ({ frame, card, settled }) => {
+      // Each time it is laid out its words are measured.
+      await frame.evaluate(() => {
+        const measure = CanvasRenderingContext2D.prototype.measureText;
+        globalThis.__measured = 0;
+        CanvasRenderingContext2D.prototype.measureText = function (words) {
+          globalThis.__measured += 1;
+          return measure.call(this, words);
+        };
+      });
+      await goTo(frame, 'deck');
+      await settled();
+      await press(frame); // Show the back
+      await until(() => card.locator('svg.doodle:visible .label').count(), (n) => n === drawing.labels.length, 'the drawing on the back');
+      await settled();
+      measured[many] = await frame.evaluate(() => globalThis.__measured);
+    });
+  }
+  assert.ok(measured[1] > drawing.labels.length, `its words are measured: ${JSON.stringify(measured)}`);
+  assert.equal(measured[20], measured[1]);
+});
+
 test('what a press changes keeps the button under the finger: the main button does not move from card to card, front or back, nor the pose buttons from pose to pose', { timeout: 60000 }, async () => {
   const place = (part) => part.evaluate((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().top].map(Math.round));
   await lessonIn('python-basics', { place: 'panel' }, async ({ frame, card, settled }) => {
@@ -1287,6 +1390,25 @@ test("in the footage step a refused camera says why under the button pressed, wi
       assert.deepEqual([await label(frame), await card.locator('.clip video').count()], ['Continue', 1], 'the clip is still in');
       await loadClip(host);
       assert.equal(await why.isVisible(), false, 'it has nothing left to say');
+    });
+  }
+});
+
+test('with no clip in yet, a refused camera brings its line into view with Load my clip, which it names and which is the main button then', { timeout: 60000 }, async () => {
+  for (const [place, height] of [['chat', 700], ['phone', 620]]) {
+    await lessonIn('balisong-y2k', { place }, async ({ tab, frame, card, settled }) => {
+      await tab.setViewportSize({ width: PLACES[place].width + 20, height }); // with room for a scrollbar
+      await camera(frame);
+      await frame.evaluate(() => (navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }));
+      await goTo(frame, 'you-vs-pro');
+      await settled();
+      assert.equal(await label(frame), 'Film my try');
+      await card.locator(MAIN).evaluate((b) => b.scrollIntoView({ block: 'end' }));
+      await press(frame);
+      await until(() => label(frame), (words) => words === 'Load my clip', 'the clip to be loaded instead');
+      await settled();
+      assert.match(await card.locator('.try-note').innerText(), /Load my clip/);
+      assert.deepEqual(await outOfSight({ tab, card }, ['.try-note', MAIN]), [], `${place}: out of sight`);
     });
   }
 });
