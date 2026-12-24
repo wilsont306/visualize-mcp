@@ -664,7 +664,11 @@ test('what a press brings up is in sight with the main button, wherever on the s
       const [foot, touch] = [tab.viewportSize().height, width < 600];
       // In a chat there are messages over the lesson and under it.
       if (!full) await tab.evaluate((px) => (document.body.style.paddingBlock = `${px}px`), foot);
-      const settled = () => (full ? steady(frame) : fitted(tab, frame, seen));
+      // At rest: a chat has fitted the frame to the page, and the page has brought back into view what that moved.
+      const settled = async () => {
+        if (!full) await fitted(tab, frame, seen);
+        await steady(frame);
+      };
       const see = async (after, ...parts) => {
         await settled();
         for (const part of parts) {
@@ -674,6 +678,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       };
       // Presses a control where it stands at the foot of the screen, or at its top, or as near it as the page scrolls.
       const pressed = async (what, control, parts, { top = false } = {}) => {
+        await settled();
         const from = await control.boundingBox();
         await (full ? frame : tab).evaluate((by) => scrollBy({ top: by, behavior: 'instant' }), top ? from.y : from.y + from.height - foot);
         const box = await control.boundingBox();
