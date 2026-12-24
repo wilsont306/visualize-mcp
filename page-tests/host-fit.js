@@ -191,7 +191,7 @@ test('inline, a step taller than the chat lets the view be says so at its top, w
     const bottom = () => frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
     const textSize = async (name) => {
       await frame.locator('#settings-btn').click();
-      await frame.locator('label.seg', { hasText: name }).click();
+      await frame.locator('#settings label.seg', { hasText: name }).click();
       assert.ok(await room.isHidden(), 'no line over the settings');
       await frame.locator('#settings-btn').click();
     };
@@ -339,7 +339,10 @@ test('on a phone the step gets the room: the title is in the 44px of the bar, no
     assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
     await shoot(tab, frame, 'fit-phone');
 
-    // On a phone the bar opens Contents, wherever on it the tap lands: on the title too.
+    // On a phone the bar opens Contents, wherever on it the tap lands: on the title too, which is where it stays once the
+    // chat has made the frame as tall as the card, grown by the answer.
+    const { asked } = await fitted(frame, seen);
+    await until(() => frame.evaluate(() => innerHeight), (h) => Math.abs(h - asked) <= 1, 'the frame to take the height asked for');
     const title = await frame.locator('#title').boundingBox();
     await tab.touchscreen.tap(title.x + 20, title.y + title.height / 2);
     await frame.locator('#step-map .map-row').first().click();
