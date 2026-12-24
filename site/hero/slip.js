@@ -8,8 +8,8 @@ export function slip(stage, back) {
     get wide() { return about.lastChild.offsetLeft + about.lastChild.offsetWidth; },
     // `names`: the layer the names stand in
     tell(what, says, names) {
-      if (about.inert) { const at = document.activeElement; came = names.contains(at) ? at : null; }
-      this.back(); name.textContent = what; line.textContent = says; void about.offsetWidth; about.classList.add('told'); button.focus({ preventScroll: true });
+      const at = document.activeElement, focusVisible = at.matches(':focus-visible'); if (about.inert) came = names.contains(at) ? at : null;   // the ring goes along to the button, if the keyboard had one
+      this.back(); name.textContent = what; line.textContent = says; void about.offsetWidth; about.classList.add('told'); button.focus({ preventScroll: true, focusVisible });
     },
     // Only the way back, with nothing said.
     back() { about.inert = false; stage.classList.add('near'); about.classList.remove('told'); },
