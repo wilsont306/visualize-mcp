@@ -7,7 +7,7 @@ const PARTS = {
   king: ['King’s Chamber', 'All of red granite; an empty coffin stands in it'], gallery: ['Grand Gallery', 'A passage 48 m long and 8.6 m high'], queen: ['Queen’s Chamber', 'Only a name: no queen lay here'],
   mouth: ['Entrance', '17 m up, on the north side'], pit: ['Unfinished chamber', 'Cut 30 m down in the rock, then given up'], casing: ['White casing', 'Smooth stone outside; nearly all of it is gone'], person: ['A person', '1.7 m tall, drawn to the same scale'], visitor: ['A person', '1.7 m tall; the pyramid was 147 m high'],
   spaces: ['Five low spaces', 'Why there are five is not certain'], roof: ['Leaning roof', 'Leads the weight to both sides'], coffin: ['Stone coffin', 'Empty, and its lid is gone'], plug: ['Granite blocks', 'Slid down to close the way up'],
-  crack: ['Cracked beams', 'All nine are cracked, and all are still up'], unseen: ['Hidden space', 'Found with cosmic rays in 2017; nobody has been in it'], steps: ['Stepped walls', 'Seven courses, each 7.5 cm further in'], shaft: ['Narrow shafts', '20 cm wide: nobody knows what for'], niche: ['Niche', 'What stood in it is not known'], well: ['Rough shaft', 'Maybe the workers’ way out'],
+  crack: ['Cracked beams', 'All nine are cracked, and all are still up'], unseen: ['Hidden space', 'Found with cosmic rays in 2017; nobody has reached it yet'], steps: ['Stepped walls', 'Seven courses, each 7.5 cm further in'], shaft: ['Narrow shafts', '20 cm wide: nobody knows what for'], niche: ['Niche', 'What stood in it is not known'], well: ['Rough shaft', 'Maybe the workers’ way out'],
   slabs: ['Leaning slabs', 'Four huge ones; likely to keep the weight off the way in'], hidden: ['Hidden corridor', 'About 9 m long; cosmic rays showed that it is there'],
   way: ['Passage', 'Only 1.2 m high, so one has to stoop'], stone: ['Core', 'Limestone from next door, roughly cut'], rock: ['Bedrock', 'The hill of limestone it all stands on'],
 };
@@ -32,7 +32,7 @@ const wide = (spot) => ({
 });
 const small = (spot) => { const from = near(spot); return {
   eye: eye(true), fit: { tall: 6.9, wide: 9.3, words: 0 }, rest: -.75,
-  names: [['king', spot(-15.2, 49.6, HEART), [1.35, -2.35]], ['gallery', spot(36.5, 28.2, LINED), [-1.5, -2.2]], ['mouth', spot(101, 19.2, LINED), [-3.5, -1.5]], ['pit', spot(-9.2, -27.6, -.3), [1.2, 3.75]]],
+  names: [['king', spot(-15.2, 49.6, HEART), [1.35, -2.35]], ['gallery', spot(36.5, 28.2, LINED), [-1.5, -2.2]], ['mouth', spot(101, 19.2, LINED), [-3.5, -1.5]], ['pit', spot(-9.2, -27.6, -.3), [.62, 3.3]]],
   // … a little further to the left there, so that the names have room beside it, and without the person outside, who does not come into the picture
   near: { ...from, mouth: { ...from.mouth, inner: from.mouth.inner.slice(0, 4) }, king: { ...from.king, at: spot(-13.4, 53.6, .2) }, pit: { at: spot(7, -19, -.2), r: .8, rise: 60, inner: [['rock', spot(-2.5, -15.5, -.2), [.55, -.36]], ['well', spot(23.5, -15.4, -.2), [-.16, -.62]]] } },
 }; };

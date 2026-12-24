@@ -31,6 +31,8 @@ const broken = (loops, by) => { const walls = by.flatMap(sides); return loops.fl
 const linked = (list) => { const key = ([x, y]) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`, next = new Map(list.map(([a, b]) => [key(a), [a, b]])), loops = []; while (next.size) { let [k] = next.keys(); const l = []; while (next.has(k)) { const [a, b] = next.get(k); next.delete(k); l.push(a); k = key(b); } if (l.length > 2) loops.push(l); } return loops; };
 const middle = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ALL = box(-300, 300, -99, 99), joined = (a, b) => linked([...broken(a, b).filter((e) => !has(b, middle(e))), ...broken(b, a).filter((e) => !has(a, middle(e)))]), less = (a, b) => linked([...broken(a, b).filter((e) => !has(b, middle(e))), ...broken(b, a).filter((e) => has(a, middle(e))).map(([p, q]) => [q, p])]);
 const all = (list) => list.map((l) => [l]).reduce(joined), within = (a, l) => less(a, less([ALL], [l]));   // `within`: what of a region lies in an outline
+// … without the corners that are nearer to the one before than `least`: those two become one, halfway
+const tidy = (l, least = .31) => { const i = l.findIndex((a, i) => { const b = l[(i + 1) % l.length]; return hyp(a[0] - b[0], a[1] - b[1]) < least; }); if (i < 0) return l; const j = (i + 1) % l.length, one = middle([l[i], l[j]]); return tidy(l.map((p, k) => (k === i ? one : p)).filter((_, k) => k !== j), least); };
 const GLASS = .8;   // Over all that stands: from there a line of the page is seen whole, as if nothing stood before it
 // The white stone around the ways, as thick as this. That of the way up ends where the way down passes it.
 const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, thinner = 0) => { const l = wider(HOLLOWS[k], thick(k) - thinner); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
@@ -111,10 +113,10 @@ export function* parts(phone) {
   /* The ways in: white stone around them, as high as a wall, and in it what they are: low passages, a tall gallery, rooms. */
   {
     const ways = ['down', 'up', 'level', 'queen', 'gallery', 'door', 'ante', 'sill'], { floor, tall, foot: n0, head: n1 } = GALLERY, DOOR = 91, p = pile(), e = pile(), g = pile(), q = pile();
-    const out = less(less(less(less(all(ways.map((k) => lining(k))), foot), beyond), all(ways.map((k) => HOLLOWS[k]))), [box(-16, -5.95, 41, 61)]);
-    // … cut into pieces for the names, each with the room it is around, and drawn as one
-    const rooms = [[e, box(DOOR, 300, -99, 99)], [g, wider(HOLLOWS.gallery, 1.95)], [q, box(-7, 6.4, 15, 35)]], whose = (at) => rooms.find(([, l]) => has([l], at))?.[0] ?? p, edges = rooms.map(([, l]) => l);
-    for (const [to, shape] of [...rooms.map(([to, l]) => [to, within(out, l)]), [p, edges.reduce((rest, l) => less(rest, [l]), out)]]) {
+    const out = less(less(less(less(all(ways.map((k) => lining(k))), foot), beyond), all(ways.map((k) => HOLLOWS[k]))), [box(-16, -5.95, 41, 61)]).map((l) => tidy(l));
+    // … cut into pieces for the names, each with the room it is around. The passages between them reach half a metre into those, so that no joint shows.
+    const apiece = (by) => [box(DOOR + by, 300, -99, 99), wider(HOLLOWS.gallery, 2.9 - by), box(-7, 6.9 - by, 15, 35)], edges = apiece(0), rooms = [e, g, q].map((to, i) => [to, edges[i]]), whose = (at) => rooms.find(([, l]) => has([l], at))?.[0] ?? p;
+    for (const [to, shape] of [...rooms.map(([to, l]) => [to, within(out, l)]), [p, apiece(.5).reduce((rest, l) => less(rest, [l]), out)]]) {
       to.sheet(shapes(shape), { y: LINED, t: .26, top: P.white, side: P.whiteSide, print: 0xffffff, bevel: .008 }); const low = shape.flat().filter(([, h]) => Math.abs(h) < 1e-6).map(([n]) => n); if (low.length) to.front(Math.max(...low), Math.min(...low), LINED, P.whiteSide);
     }
     for (const l of broken(out, edges)) whose(middle(l)).pen(p.line(l, LINED - .008), [P.roomInk, .9, 1]);
@@ -164,7 +166,7 @@ export function* parts(phone) {
     yield thing('king', p); yield thing('spaces', s); yield thing('roof', r); yield thing('coffin', t);
   }
 
-  /* What goes through the stone unseen: the four narrow shafts, and the space that nobody has entered. */
+  /* What goes through the stone unseen: the four narrow shafts, and the space that nobody has reached. */
   {
     const p = pile(), real = pile();
     // … each as straight as it is, over the steps in the stone; where it goes past the gallery it is left out
@@ -190,7 +192,6 @@ export function* parts(phone) {
     yield play('dash', new Pile().sheet(flat([...round(-.34, 0, .2, .5, 1.5), ...round(.34, 0, .2, -.5, .5)]), { y: .03, t: .03, ...lit, pen: [line, .5, .7] }), 90);
     const tile = (long, tall) => new Pile().sheet(flat([[-long, -tall], [long, -tall], [long, tall], [-long, tall]].map((p) => p.map((v) => v / 2))), { y: .03, t: .03, ...lit });
     yield play('ledge', tile(EDGES.long, .3), 7 * EDGES.many); yield play('lamp', tile(1.04, .86), 5 * 5);
-    const [ridge] = ROOFS[0], tent = (l) => flat(turned(l).map(([n, h]) => [ridge[0] - n, ridge[1] - h])); yield play('tent', new Pile().sheet(ROOFS.slice(0, 2).map(tent), { y: .05, t: .3, ...lit, pen: [line, .9, .9] }));
     const crack = CRACK.map(([n, h]) => [CRACK[0][0] - n, CRACK[0][1] - h]); yield play('mark', new Pile().sheet(flat([...crack.map(([x, z]) => [x + .3, z]), ...crack.map(([x, z]) => [x - .3, z]).reverse()]), { y: .012, t: .01, ...lit }));
   }
 

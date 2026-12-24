@@ -1,6 +1,6 @@
 // The plan of Khufu's pyramid: its section from north to south, laid into the page. Measured in metres, n north of the middle and h above the pavement; after Petrie's survey of 1883, and where he could not look, after Perring, Dormion and the study of 2023 (Procureur and others).
 // One looks east, so north is at the left. The rooms do not lie in one plane: each is shown opened from the west.
-import { clamp, even, hyp, mix } from '../sheets.js';
+import { clamp, even, hyp, mix, smooth } from '../sheets.js';
 
 export const HALF = 115.17, TOP = 146.6, ROCK = 38.6;   // half a side, the height when it was new, how much of the rock is shown
 export const wide = (h) => HALF * (1 - h / TOP);       // half its width at a height
@@ -15,7 +15,7 @@ export const sight = (phone) => { const { at: [x, y, z], rise } = eye(phone), a 
 export const hides = (phone, tall) => tall / Math.tan(eye(phone).rise * Math.PI / 180) / METRE;   // so many metres of what lies below it does a wall hide from him that is so tall
 
 /* ---- The ways and rooms. Each reaches a hand into the next, so that together they are one hollow. ---- */
-const lane = (n0, h0, n1, h1, tall = 1.3) => [[n1, h1], [n0, h0], [n0, h0 + tall], [n1, h1 + tall]];   // a sloping passage, down or up from north to south
+const lane = (n0, h0, n1, h1, tall = 1.34) => [[n1, h1], [n0, h0], [n0, h0 + tall], [n1, h1 + tall]];   // a sloping passage, down or up from north to south, 1.2 m high measured across
 const slope = (from, to, n) => mix(from[1], to[1], (n - from[0]) / (to[0] - from[0]));
 const DOWN = [[101.86, 16.97], [7.71, -30]], UP = [[76.62, 4.4], [41.31, 21.67]];
 const down = (n) => slope(...DOWN, n), up = (n) => slope(...UP, n);
@@ -23,7 +23,7 @@ const down = (n) => slope(...DOWN, n), up = (n) => slope(...UP, n);
 export const GALLERY = { foot: 41.31, head: -1.56, tall: 8.6, floor: (n) => 42.08 - .494 * n, steps: [0, .62, 2.45, ...Array.from({ length: 7 }, (_, i) => 2.45 + (i + 1) * 6.15 / 7)], high: (i) => .125 + (i ? (i - 1) * .0115 : .03) };
 export const HOLLOWS = {
   down: lane(112, down(112), 7.4, down(7.4)), low: box(-1.3, 8.2, -30, -28.85), up: lane(76.75, up(76.75), 41, up(41)), level: box(2.3, 41.6, 21.67, 22.9), queen: [[-2.61, 21.19], [2.61, 21.19], [2.61, 25.88], [0, 27.42], [-2.61, 25.88]],
-  gallery: [[-1.56, 43], [0, 43], [0, 42.08], [41.31, 21.67], [41.31, 30.27], [-1.56, 51.45]], door: box(-3.1, -1.3, 43.01, 44.12), ante: box(-5.84, -2.88, 43, 46.8), sill: box(-8.7, -5.6, 43.02, 44.13), king: box(-13.63, -8.4, 43, 48.84),
+  gallery: [[-1.56, 43], [0, 43], [0, 42.08], [41.31, 21.67], [41.31, 30.27], [-1.56, 51.45]], door: box(-3.1, -1.3, 43.01, 44.12), ante: box(-6, -2.88, 43, 46.8), sill: box(-8.7, -5.6, 43.02, 44.13), king: box(-13.63, -8.4, 43, 48.84),
   unfinished: [[-9.4, -30.6], [-6.6, -30.7], [-6.5, -32.7], [-4.1, -32.7], [-4, -30.4], [-1.1, -30.3], [-1.1, -26.8], [-9.4, -26.9]], blind: box(-25.7, -9.2, -30.9, -30.1),
 };
 export const DUG = { down: [[66.55, 0], [7.4, -29.4], [-1.2, -29.4]], blind: [[-9.3, -30.5], [-25.7, -30.5]] };   // the middle of the ways that are cut into the rock
@@ -50,8 +50,11 @@ export const UNSEEN = even(RING, RING.reduce((sum, [n, h], i) => sum + hyp(n - R
 
 /* ---- Somebody 1.7 m tall, who walks in: how long his pieces are, from joint to joint ---- */
 export const LIMB = .42, BACK = .54;                   // a thigh, a shin, half an arm; and from the hip to the shoulders
-// The floor he goes on, and how much of its height he has over him: the low places make him stoop.
-export const floor = (n) => (n > UP[0][0] ? down(n) : n > UP[1][0] ? up(n) : n > 0 ? GALLERY.floor(n) : 43), LOW = [[100.9, 41.6], [-1.5, -2.9], [-5.8, -8.5]];
+// What he goes on: the passages, the gallery with the high step at its head, and the rooms behind it. Around the granite blocks he goes by a way of his own, `aside` from 0 to 1.
+const floor = (n) => (n > UP[0][0] ? down(n) : n > UP[1][0] ? up(n) : n > .6 ? GALLERY.floor(n) : mix(43, GALLERY.floor(.6), clamp(n / .6)));
+export const aside = (n) => smooth(78.2, 74.9, n) * smooth(66, 70, n), tread = (n) => floor(n) + 2.2 * aside(n);
+// Where it is so low that he has to stoop: he begins to, he does, he still does, he is up again.
+export const LOW = [[101.75, 101.55, 41.6, 40.7], [-.1, -.7, -3.2, -3.9], [-4.3, -5, -8.6, -9.1]];
 
 /* ---- The stone: courses thick at the foot and thinner upwards. From far one here stands for four; from near there are 200, as many as one can count today. ---- */
 const N = 50; export const courses = (fine) => Array.from({ length: N * fine + 1 }, (_, k) => { const u = k / N / fine; return TOP * u * (1.32 - .32 * u); });
