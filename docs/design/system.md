@@ -495,14 +495,15 @@ Five kinds. One state set for all of them.
 - The run: bars 160 tall (220 at 1050px+), 1px `--ds-text-2` edges, radius 4 at the top; values `--ds-cap`/600; the index row
   `--ds-cap` `--ds-text-2`; pointers in `--ds-code`/600 `--ds-help`. The narration is the figure's caption, 56px under the bars
   (36 in a run with no pointers).
-  Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`) and a compact "Back".
+  Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`), its first line level with a compact
+  "Back".
 - The word for the number a move is about ("pivot", "smallest") is a tag on its bar: `--ds-cap`/600 on `--ds-surface`, with a
   1px `--ds-text` edge. It stays inside the run. Where it would hide the number of the bar beside it, it goes above that
   bar too, on a 1px line down to its own.
 - A bar outside the part being worked on is hollow, its number in `--ds-text-2`. One in its final place keeps its colour to
   the end.
-- The caption's box is as tall as the run's longest line, so nothing under it moves from move to move. So is the box of the
-  one line of pseudocode.
+- Nothing moves from move to move: the box of the caption, of the count and of the one line of pseudocode is each as tall
+  as the longest thing it says in the run.
 - The run's own move is the main button: "Next move ↵" while moves remain, then "Continue". Play is the secondary. Leaving
   early is the Next line or the rail. A run with a practice opens it at its last move, and the foot is the practice's: Check,
   then Continue. The practice comes into view with its question, its field and Check.

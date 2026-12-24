@@ -18,11 +18,12 @@ const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 // and Claude's side panel as it opens and full screen, whose height is the host's.
 const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: true }, chat: { width: 717 }, full: { width: 1280, full: true } };
 
-// Opens a lesson in one of them, closed after use. full: in full screen, so tall. change: other values for some of its
+// Opens a lesson in one of them, closed after use. width: another than the place's. full: in full screen, so tall.
+// choose: what the student picks in the settings, by its words there. change: other values for some of the lesson's
 // blocks, by their id. python: the page gets Python from a local copy ('runs'), is refused it ('fails'), or is left
 // loading it. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be.
-async function lessonIn(example, { theme = 'dark', place = 'chat', full = PLACES[place].full ?? false, height = 900, change = {}, python, photo, cap }, use) {
-  const { width, touch = false } = PLACES[place];
+async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, python, photo, cap }, use) {
+  const { touch = false } = PLACES[place];
   const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
   const host = await openHost(CAPS, context, { width, touch });
   const { tab, frame, bridge, seen } = host;
@@ -47,6 +48,11 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', full = PLACES
       await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
     }
     await press(frame);
+    if (choose.length) {
+      await frame.locator('#settings-btn').click();
+      for (const words of choose) await frame.locator('#settings').getByRole('radio', { name: words, exact: true }).check();
+      await frame.locator('#settings-btn').click();
+    }
     await use({ ...host, card: now(frame), settled: () => (full ? steady(frame) : fitted(tab, frame, seen, cap)) });
     // A chat that refuses Python says so in the console.
     assert.deepEqual(seen.errors.filter((e) => python !== 'fails' || !/jsdelivr|Failed to load resource|dynamically imported module/.test(e)), []);
@@ -492,6 +498,36 @@ async function outOfSight({ tab, card }, parts, under = 0) {
   return hidden;
 }
 const MAIN = '.acts [data-primary]';
+
+test('nothing under the caption and the count moves from move to move, however long they get, at every width and with Larger text', { timeout: 240000 }, async () => {
+  const eight = [38, 81, 22, 48, 13, 69, 93, 14];
+  const runs = [['quick', eight], ['bubble', eight], ['quick', [...eight, 57, 5, 76, 31]]];
+  for (const options of [{ place: 'full' }, { place: 'full', width: 1100 }, { place: 'panel', choose: ['Larger'] }, { place: 'phone', choose: ['Larger'] }, { place: 'phone', width: 320 }]) {
+    let grew = 0; // the runs in which the count comes to take another line
+    for (const [algorithm, input] of runs) {
+      await lessonIn('quicksort', { ...options, change: { run: { algorithm, input } } }, async ({ frame, card, settled }) => {
+        await goTo(frame, 'run');
+        await settled();
+        const seen = await card.evaluate((step, last) => {
+          const [from, main, said] = [step.getBoundingClientRect(), step.querySelector('.acts [data-primary]'), document.createRange()];
+          const where = () => Object.fromEntries(['.algo-note', '.algo-key', '.count', '.algo-controls .btn', '.algo-code', '.algo-folds', '.acts'].map((part) => [part, Math.round(step.querySelector(part).getBoundingClientRect().top - from.top)]));
+          const [first, lines] = [where(), new Set()];
+          const moved = [];
+          for (let k = 1; k < last; k++) {
+            main.click();
+            said.selectNodeContents(step.querySelector('.algo-controls .count'));
+            lines.add(Math.round(said.getBoundingClientRect().height));
+            for (const [part, top] of Object.entries(where())) if (top !== first[part]) moved.push(`${part} by ${top - first[part]}px at move ${k}`);
+          }
+          return { moved, grew: lines.size > 1 };
+        }, trace(algorithm, input).steps.length);
+        assert.deepEqual(seen.moved, [], `${JSON.stringify(options)}, ${algorithm} on ${input.length} numbers`);
+        grew += seen.grew;
+      });
+    }
+    assert.ok(grew, `${JSON.stringify(options)}: in some run the count takes a line more on the way`);
+  }
+});
 
 test('what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, and at the end of a run its last words with the question', { timeout: 120000 }, async () => {
   for (const [place, height, under] of [['phone', 844, 110], ['panel', 760, 0]]) {

@@ -155,8 +155,8 @@ a { color: inherit; text-underline-offset: var(--ds-s1); }
 code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: 1; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
 /* A caption: what a part says about itself, its counts, its credits and its sources. */
 .caption, .small-note, .meta, .count, .status, .cites, .srcs, .credit, .tutor-note, .mode-note, .why-off, .off-why, .alt-note, .code-keys, .unit, .was,
-.photo figcaption, .algo-key, .algo-runs, .rig-key, .range-row, .about-list { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.count, .algo-runs, .about-list dd { font-variant-numeric: tabular-nums; }
+.photo figcaption, .algo-key, .algo-tally, .algo-runs, .rig-key, .range-row, .about-list { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.count, .algo-tally, .algo-runs, .about-list dd { font-variant-numeric: tabular-nums; }
 /* The eyebrow: one line over what it names, in sentence case. */
 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); margin-bottom: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .eyebrow:empty { display: none; }
@@ -844,14 +844,15 @@ tbody th { font-weight: var(--ds-strong); }
 :is(.bars .bar, .algo-key .sw).out { background: none; border-color: var(--ds-edge); }
 .bars .bar.out .v { color: var(--ds-text-2); }
 /* The caption clears the index row under the bars, and the pointers' row where the run has one. Its box is as tall as
- * the longest line of the run (algoview.js puts them all in it, unseen), so nothing under it moves from move to move. */
+ * the longest caption of the run, and the count's (.algo-tally) as its longest count (algoview.js puts them in there,
+ * unseen), so nothing under them moves from move to move. */
 .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
 .has-ptr .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row)); }
-.algo-caption, .rig-caption { display: grid; }
-:is(.algo-caption, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
+.algo-caption, .algo-tally, .rig-caption { display: grid; }
+:is(.algo-caption, .algo-tally, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
 .sizer { visibility: hidden; }
 /* What is said of i, each count and each clause of the pseudocode stay on one line where they fit. */
-:is(.algo-caption p, .algo-controls .count, .pseudo code) > span { display: inline-block; text-indent: 0; }
+:is(.algo-caption p, .algo-tally > *, .pseudo code) > span { display: inline-block; text-indent: 0; }
 /* The round's question, between the caption it follows from and the key. */
 .algo-ask { margin-top: var(--ds-s3); }
 .algo-key, .rig-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-s4); }
@@ -859,8 +860,9 @@ tbody th { font-weight: var(--ds-strong); }
 :is(.algo-key, .rig-key) li { display: inline-flex; align-items: center; gap: var(--ds-s2); }
 .sw { flex: none; width: var(--ds-s3); height: var(--ds-s3); border: var(--ds-line) solid var(--ds-text-2); border-radius: var(--ds-r-sm); }
 .algo-key .ptr { flex-direction: row; gap: var(--ds-s1); font-size: inherit; line-height: inherit; }
-/* How far the run is, and one move back. Under it, the comparisons each order of the same numbers took, side by side. */
-.algo-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-s3); margin-top: var(--ds-s2); }
+/* How far the run is, and Back, level with its first line. Under them, the comparisons each order of the same numbers took,
+ * side by side. */
+.algo-controls { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-s3); margin-top: var(--ds-s2); }
 .algo-controls .btn { flex: none; }
 .algo-runs { margin-top: var(--ds-s2); }
 .algo-runs b { color: var(--ds-text); }

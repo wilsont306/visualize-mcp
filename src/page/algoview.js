@@ -141,9 +141,10 @@ export function algorithmBlock(b, ctx) {
   const caption = el('div', { className: 'algo-caption' });
   const ask = el('div', { className: 'algo-ask', hidden: true });
   const count = el('span', { className: 'count' });
+  const tally = el('div', { className: 'algo-tally' });
   const back = btn('', 'compact');
   back.append(icon('left'), 'Back');
-  const controls = el('div', { className: 'algo-controls', role: 'group', ariaLabel: 'The run' }, count, back);
+  const controls = el('div', { className: 'algo-controls', role: 'group', ariaLabel: 'The run' }, tally, back);
   const play = player(['Play']);
   // The comparisons each order of these numbers took, side by side, once they have been put in another order.
   const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
@@ -199,8 +200,7 @@ export function algorithmBlock(b, ctx) {
     [...code.children].forEach((li, i) => li.classList.toggle('on', s?.line === i));
     const writes = sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0);
     const compares = sofar.filter((x) => x.op === 'compare').length;
-    const counts = [`Move ${k + 1} of ${run.steps.length}`, `${compares} ${compares === 1 ? 'comparison' : 'comparisons'}`, `${writes} ${writes === 1 ? 'write' : 'writes'}`, predictions.asked && `predictions ${predictions.right} of ${predictions.asked} right`];
-    count.replaceChildren(...counts.filter(Boolean).flatMap((words, i) => [i ? ' · ' : '', el('span', {}, words)]));
+    count.replaceChildren(...counts(k + 1, compares, writes));
     note.replaceChildren(...moveWords(!s ? START : end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
     back.disabled = k < 0;
     turnTo();
@@ -224,9 +224,20 @@ export function algorithmBlock(b, ctx) {
   }
   new ResizeObserver(seatTag).observe(bars);
 
-  // The caption's box is as tall as the longest thing it says in this run (each is in it, unseen), so what is under it
-  // stays where it is from move to move. The last move's tally is left out: the practice comes up with it.
-  const captions = () => caption.replaceChildren(note, ...[...new Set([START, ...run.steps.map((s) => s.note)])].map((words) => el('p', { className: 'sizer', ariaHidden: 'true' }, ...moveWords(words))));
+  // How far the run is: "Move 6 of 37 · 4 comparisons · 0 writes", and how the predictions went once there are some.
+  function counts(at, compares, writes) {
+    const all = [`Move ${at} of ${run.steps.length}`, `${compares} ${compares === 1 ? 'comparison' : 'comparisons'}`, `${writes} ${writes === 1 ? 'write' : 'writes'}`, predictions.asked && `predictions ${predictions.right} of ${predictions.asked} right`];
+    return all.filter(Boolean).flatMap((words, i) => [i ? ' · ' : '', el('span', {}, words)]);
+  }
+
+  // The caption's box and the count's are as tall as the longest thing they say in this run (each caption is in its box,
+  // unseen, and the last count in its own), so what is under them stays where it is from move to move. The last move's
+  // totals are left out of the caption: the practice comes up with them.
+  const unseen = (tag, words) => el(tag, { className: 'sizer', ariaHidden: 'true' }, ...words);
+  function hold() {
+    caption.replaceChildren(note, ...[...new Set([START, ...run.steps.map((s) => s.note)])].map((words) => unseen('p', moveWords(words))));
+    tally.replaceChildren(count, unseen('span', counts(run.steps.length, run.comparisons, run.writes)));
+  }
 
   // ---- The card's foot: the run's, or the practice's ----
   // While there is a move to make the foot is the run's: Next move is the main button, Play stands beside it, and the
@@ -304,6 +315,7 @@ export function algorithmBlock(b, ctx) {
         predictions = { right: predictions.right + (right ? 1 : 0), asked: predictions.asked + 1 };
         ask.replaceChildren(el('p', { className: right ? 'right' : 'wrong' }, `${right ? 'Right' : 'Not quite'}: ${x.why}`));
         tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, q: x.q, predicted: o.text, right, predictions: `${predictions.right} of ${predictions.asked}` });
+        hold();
         draw();
         say(ask.textContent);
         toRun();
@@ -327,7 +339,7 @@ export function algorithmBlock(b, ctx) {
     }
     k = -1;
     answered.clear();
-    captions();
+    hold();
     draw();
     toRun();
   }
@@ -541,7 +553,7 @@ export function algorithmBlock(b, ctx) {
     return move ? { about: move, list: MOVE_ASKS } : null;
   };
   outcome();
-  captions();
+  hold();
   draw();
   toRun();
   // On the test path ("I can already: test me") the step is its practice: each time the path opens it, the problem
