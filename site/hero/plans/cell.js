@@ -1,5 +1,5 @@
 // The plan of the cell: where each part lies, seen from above. x to the right, z towards the reader, y up; the page is y = 0, and the cell is let into it.
-import { TAU, clamp, hyp, mix, toLine } from '../sheets.js';
+import { TAU, hyp, toLine } from '../sheets.js';
 
 const WIDE = {
   cell: [4.72, 2.72, 2.32], bounds: [-5.6, -3.6, 5.6, 3.6],                                   // half axes, and how much fuller than an ellipse; all that stands there
@@ -9,7 +9,7 @@ const WIDE = {
   golgi: [2.02, .22, 7], hub: [.92, .5],                                                      // … and how many sacs
   mitos: [[-2.36, 1.36, .52, -.36, 1.04], [.42, 1.52, -.08, -.40, 1.08], [2.72, 1.24, -.44, -.40, 1.06], [3.52, -.30, 1.32, -.42, .98], [2.72, -1.40, .46, -.42, 1], [-3.12, -1.22, -.78, -.38, .92]],   // … turn, height, size
   lysos: [[-1.30, 1.72, .18, -.44], [3.86, .50, .2, -.40], [1.52, 1.42, .17, -.50], [-3.66, .42, .17, -.36]],   // … size, height
-  vesicles: [[1.0, -.42, .1, -.47], [1.22, 1.08, .085, -.5], [.72, -.82, .085, -.5], [3.06, .52, .11, -.44], [2.86, -.72, .1, -.42], [2.92, -.04, .115, -.40], [4.08, -.12, .115, -.12], [2.2, 1.62, .09, -.5], [-.55, 1.86, .1, -.5], [1.32, -.72, .08, -.5]],
+  vesicles: [[1.0, -.42, .1, -.47], [1.22, 1.08, .085, -.5], [.72, -.82, .085, -.5], [3.06, .52, .11, -.44], [2.86, -.72, .1, -.42], [2.92, -.04, .115, -.40], [4.08, -.12, .115, -.12], [-.55, 1.86, .1, -.5], [1.32, -.72, .08, -.5]],
   tracks: [[.55, 1.75, .3], [1.05, 1.15, -.2], [1.75, 1.35, .3], [2.35, 2.2, .35], [-.42, 2.3, -.3], [-.95, 1.7, .2], [-1.65, 1.5, -.25], [.1, 1, .1], [2, 1.75, -.15]],   // which way each sets out from the centrioles, how far it goes, how it bends
   gates: 13,
 };
@@ -21,9 +21,6 @@ const PHONE = {
   vesicles: [[.75, .02, .1, -.47], [2.28, .35, .11, -.40], [2.15, .98, .1, -.42], [.1, 1.4, .09, -.5]], tracks: [[.7, 1.1, .3], [1.5, 1, -.2], [2.3, 1.4, .3], [-.5, 1.6, -.3], [-1.3, 1.5, .2], [.1, .8, .1]], gates: 10,
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
-
-// The wave in which things rise starts at the nucleus: its middle, how far it goes, and how much slower it is towards the reader and away.
-export const heart = ({ nucleus: [x, z], cell: [a, b] }) => [x, z, Math.max(a + Math.abs(x), b + Math.abs(z)), a / b > 1.4 ? 1.35 : 1];
 
 /* ---- The bowl of the cell ---- */
 export const FLOOR = -.70, LEDGES = [[.37, .11], [.47, -.01], [.60, -.13], [.77, -.27], [.97, -.41], [1.20, -.55]];   // how far in from the edge each step begins, and how high it lies
@@ -47,4 +44,3 @@ export const roughHigh = (k) => -.03 - k * .11;
 
 /* ---- The Golgi: sacs on circles around a place to the right of it, the first one next to the nucleus ---- */
 export const golgi = ({ golgi: [x, z, n] }) => { const c = [x + 1.62, z - .1], bend = [-.03, .05, -.02, .04, 0, .02, -.06]; return { c, sacs: Array.from({ length: n }, (_, k) => ({ r: 2.02 - k * .143, half: .5 - .01 * k + bend[k], y: -.56 + k * .078 })), at: (k, a, out = 0) => { const r = 2.02 - k * .143 + out; return [c[0] - Math.cos(a) * r, c[1] + Math.sin(a) * r]; } }; };
-export { clamp, mix };

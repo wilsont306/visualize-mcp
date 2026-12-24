@@ -14,6 +14,8 @@ const unlab = ([L, a, b]) => { const l = (L + .3963 * a + .2158 * b) ** 3, m = (
 export const tint = (from, to, t) => { const a = lab(from), b = lab(to); return unlab(a.map((v, i) => mix(v, b[i], t))); };
 export const steps = (from, to, n) => Array.from({ length: n }, (_, i) => tint(from, to, n > 1 ? i / (n - 1) : 0));
 const paler = (c, t) => c.map((v) => shown(mix(light(v), 1, t)));
+// How much black ink stands for a colour on a page without colours, from 0 to 1: light ones become a few light greys, dark ones stay ink.
+const inked = (c) => { const [l] = lab(c); return l > .72 ? (1 - l) * .75 : l > .62 ? .42 : .82; };
 
 /* ---- Cutting: a field on a grid, and the outlines where it passes a level (inside is below it, and on the left hand) ---- */
 export function field(f, [x0, z0, x1, z1], step) {
@@ -51,19 +53,19 @@ export const ringed = (x, z, r, inner, n = 14, wave, wave2 = wave) => ({ outer: 
 // distance to a closed outline, below 0 inside
 export const toLine = (l) => (x, z) => { let d = 1e9, odd = false; for (let i = 0, n = l.length, j = n - 1; i < n; j = i++) { const ax = l[j][0], az = l[j][1], ex = l[i][0] - ax, ez = l[i][1] - az, wx = x - ax, wz = z - az, t = clamp((wx * ex + wz * ez) / (ex * ex + ez * ez)), bx = wx - ex * t, bz = wz - ez * t; d = Math.min(d, bx * bx + bz * bz); if ((l[i][1] > z) !== (az > z) && x < ex * (z - az) / ez + ax) odd = !odd; } return Math.sqrt(d) * (odd ? -1 : 1); };
 
-/* ---- A pile of sheets, and the pen lines on it. `late(x, z)`, from 0 to 1, is how late what stands there rises out of the page. ---- */
+/* ---- A pile of sheets, and the pen lines on it ---- */
 export class Pile {
-  constructor(late = () => 0) { Object.assign(this, { late, place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], ink: [], weight: [] } }); this.at(); }
-  // Sets what follows down at a place, turned and sized. Put down like this, or with a `root`, it rises in one piece; otherwise point by point.
-  at(x, y = 0, z = 0, turn = 0, size = 1, root = x === undefined ? null : [x, z]) { this.m = { x: x ?? 0, y, z, c: Math.cos(turn), s: Math.sin(turn), size }; this.wait = root && this.late(...root); return this; }
-  point([x, y, z]) { const { m } = this, a = m.x + (x * m.c - z * m.s) * m.size, b = m.z + (x * m.s + z * m.c) * m.size; return [a, m.y + y * m.size, b, this.wait ?? this.late(a, b)]; }
+  constructor() { Object.assign(this, { place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], ink: [], weight: [] } }); this.at(); }
+  // Sets what follows down at a place, turned and sized.
+  at(x = 0, y = 0, z = 0, turn = 0, size = 1) { this.m = { x, y, z, c: Math.cos(turn), s: Math.sin(turn), size }; return this; }
+  point([x, y, z]) { const { m } = this; return [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size]; }
   put(x, y, z, nx, ny, nz, paper, print) {
-    const { m } = this, [a, b, c, late] = this.point([x, y, z]); this.place.push(a, b, c); this.normal.push(nx * m.c - nz * m.s, ny, nx * m.s + nz * m.c, 0);
-    this.paper.push(paper[0], paper[1], paper[2], late * 255); this.print.push(print[0], print[1], print[2], 0); return this.place.length / 3 - 1;
+    const { m } = this; this.place.push(...this.point([x, y, z])); this.normal.push(nx * m.c - nz * m.s, ny, nx * m.s + nz * m.c, 0); this.paper.push(...paper, 0); this.print.push(...print); return this.place.length / 3 - 1;
   }
-  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them, `print`: on the flat page; `pen`: [colour, weight in 3D, on the page] of the line along the edge.
-  sheet(shapes, { y, t = .04, top, side, lip, print = top, pen, bevel = Math.min(.009, t * .3), inside = true }) {
-    top = rgb(top); print = rgb(print); side = side ? rgb(side) : paler(top, .28); lip = lip ? rgb(lip) : paler(side, .35);
+  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them; on the flat page `print`, its colour, and `ink`, how black it is there without colours;
+  // `pen`: [colour, weight in 3D, on the page] of the line along the edge.
+  sheet(shapes, { y, t = .04, top, side, lip, print = top, ink = inked(print), pen, bevel = Math.min(.009, t * .3), inside = true }) {
+    top = rgb(top); print = [...rgb(print), ink * 255]; side = side ? rgb(side) : paler(top, .28); lip = lip ? rgb(lip) : paler(side, .35);
     const rows = bevel ? [[bevel, 0, .75, .66, lip], [0, bevel, .75, .66, lip], [0, bevel, 1, .02, side], [0, t, 1, .02, side]] : [[0, 0, 1, .02, side], [0, t, 1, .02, side]], m = rows.length;
     for (const { outer, holes } of [shapes].flat()) {
       const loops = [outer, ...holes], start = [], lean = loops.map((l) => l.map((_, i) => { const a = l[(i + l.length - 1) % l.length], b = l[(i + 1) % l.length], x = b[1] - a[1], z = a[0] - b[0], d = hyp(x, z) || 1; return [x / d, z / d]; }));
@@ -80,24 +82,24 @@ export class Pile {
   // a line drawn along points [x, y, z]
   pen(line, [colour, weight, flat = weight], closed = false) {
     const L = this.pens, c = rgb(colour), q = line.map(([x, y, z]) => this.point([x, y + .002 / this.m.size, z]));
-    for (let i = 0; i < q.length - !closed; i++) { L.a.push(...q[i]); L.b.push(...q[(i + 1) % q.length]); L.ink.push(c[0], c[1], c[2], 0); L.weight.push(weight, flat); } return this;
+    for (let i = 0; i < q.length - !closed; i++) { L.a.push(...q[i]); L.b.push(...q[(i + 1) % q.length]); L.ink.push(...c, 0); L.weight.push(weight, flat); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
-  rod(line, r, { top, print = top, sides = 6, pen = null }) {
-    top = rgb(top); print = rgb(print); const from = this.place.length / 3, n = line.length, thick = typeof r === 'function' ? r : () => r, up = V(0, 1), along = V(), s = V(), u = V();
+  rod(line, r, { top, print = top, ink = inked(print), sides = 6, pen = null }) {
+    top = rgb(top); print = [...rgb(print), ink * 255]; const from = this.place.length / 3, n = line.length, thick = typeof r === 'function' ? r : () => r, up = V(0, 1), along = V(), s = V(), u = V();
     line.forEach((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], R = thick(i / (n - 1)); along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); s.crossVectors(along, Math.abs(along.y) > .9 ? V(1) : up).normalize(); u.crossVectors(s, along); for (let k = 0; k < sides; k++) { const w = k / sides * TAU, c = Math.cos(w), d = Math.sin(w), [x, y, z] = ['x', 'y', 'z'].map((q) => s[q] * c + u[q] * d); this.put(p[0] + x * R, p[1] + y * R, p[2] + z * R, x, y, z, top, print); } });
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) { const a = from + i * sides + k, b = from + i * sides + (k + 1) % sides; this.index.push(a, a + sides, b, b, a + sides, b + sides); }
     if (pen) this.pen(line.map(([x, y, z], i) => [x, y + thick(i / (n - 1)), z]), pen); return this;
   }
-  // The arrays, as small as they go: whole numbers for colours and ways.
+  // The arrays, as small as they go: whole numbers for colours and ways, in fours, as graphics cards like them.
   get arrays() {
     const { a, b, ink, weight } = this.pens, sheets = this.index.length ? { position: Float32Array.from(this.place), normal: Int8Array.from(this.normal, (v) => v * 127), paper: Uint8Array.from(this.paper), print: Uint8Array.from(this.print), index: Uint32Array.from(this.index) } : null;
     return { sheets, pens: a.length ? { a: Float32Array.from(a), b: Float32Array.from(b), ink: Uint8Array.from(ink), weight: Float32Array.from(weight) } : null };
   }
 }
-// Many of one small thing: [{ p, turn or q, size, c: its tone, root: what it rises with }].
-export function crowd(pile, list, late = () => 0) {
+// Many of one small thing: [{ p, turn or q, size, c: its tone }].
+export function crowd(pile, list) {
   const place = new Float32Array(list.length * 16), tone = new Uint8Array(list.length * 4), M = new T.Matrix4(), Q = new T.Quaternion(), S = V(), up = V(0, 1);
-  list.forEach(({ p, turn = 0, q, size = 1, c = 0xffffff, root = [p.x, p.z] }, i) => { M.compose(p, q ?? Q.setFromAxisAngle(up, -turn), S.setScalar(size)).toArray(place, i * 16); tone.set([...rgb(c), late(...root) * 255], i * 4); });
+  list.forEach(({ p, turn = 0, q, size = 1, c = 0xffffff }, i) => { M.compose(p, q ?? Q.setFromAxisAngle(up, -turn), S.setScalar(size)).toArray(place, i * 16); tone.set(rgb(c), i * 4); });
   return { ...pile.arrays, place, tone, count: list.length };
 }

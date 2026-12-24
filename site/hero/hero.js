@@ -14,17 +14,17 @@ async function ask(words) {
 
 /* ---- The two ways a picture is made. Each fetches what it needs and gives a function that fills a frame. ---- */
 const kits = {
-  // a drawing that rises out of the page
+  // a drawing: at the left of a line as a textbook prints it, at its right in 3D
   async drawn(name) {
     const [{ picture }, { default: scene }] = await Promise.all([import('./picture.js'), import(`./scenes/${name}.js`), document.fonts.ready]); return (frame) => picture(frame, scene, { calm, phone: small.matches });
   },
   // things on a desk, and over them a book that a line pulls away; what it says and its button have a bar of their own
   async desk(name) {
-    const [{ desk }, { slider }, { default: scene }, { default: book }] = await Promise.all([import('./desk.js'), import('./slider.js'), import(`./scenes/${name}.js`), import(`./books/${name}.js`), document.fonts.ready]);
+    const [{ desk }, { book }, { default: scene }, { default: print }] = await Promise.all([import('./desk.js'), import('./books/book.js'), import(`./scenes/${name}.js`), import(`./books/${name}.js`), document.fonts.ready]);
     return (frame) => {
-      const stage = frame.appendChild(element('div', 'hero-stage')), bar = frame.appendChild(element('div', 'hero-bar')), act = bar.appendChild(element('button', 'act')), say = bar.appendChild(element('p', 'say')), d = desk(stage, { still: calm.matches }), line = slider(stage, d, calm); act.type = 'button'; say.setAttribute('role', 'status');
-      d.onsay = (text) => { say.textContent = text ?? book.hint ?? ''; }; d.onbutton = (text) => { act.textContent = text; }; act.addEventListener('click', () => { line.clear(); d.act(); }); d.onsay(); d.onbutton(scene.action); d.show(scene); line.open(book);
-      return { play() { if (!calm.matches) d.play(); }, pause: d.pause, resize() { d.resize(); line.draw(); }, calm() { d.still = calm.matches; if (calm.matches) d.pause(); } };
+      const stage = frame.appendChild(element('div', 'hero-stage')), bar = frame.appendChild(element('div', 'hero-bar')), act = bar.appendChild(element('button', 'act')), say = bar.appendChild(element('p', 'say')), d = desk(stage, { still: calm.matches }), over = book(stage, d, print, calm); act.type = 'button'; say.setAttribute('role', 'status');
+      d.onsay = (text) => { say.textContent = text ?? print.hint ?? ''; }; d.onbutton = (text) => { act.textContent = text; }; act.addEventListener('click', () => { over.clear(); d.act(); }); d.onsay(); d.onbutton(scene.action); d.show(scene); over.open();
+      return { play() { if (!calm.matches) d.play(); }, pause: d.pause, resize() { d.resize(); over.resize(); }, calm() { d.still = calm.matches; if (calm.matches) d.pause(); } };
     };
   },
 };

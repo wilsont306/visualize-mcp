@@ -1,6 +1,6 @@
 // An animal cell: what its parts are called and do, where their names stand, and how near one can go.
 import { even } from '../sheets.js';
-import { heart, plan, wall } from '../plans/cell.js';
+import { plan, wall } from '../plans/cell.js';
 
 // What each part is called, and what it does in a few words.
 const PARTS = {
@@ -12,10 +12,10 @@ const PARTS = {
 // From far the small parts count as the one they belong to.
 const OWN = { dna: 'nucleus', nucleolus: 'nucleus', pore: 'nucleus', gate: 'membrane', atp: 'mito' };
 
-// `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them.
+// `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest.
 // Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
 const WIDE = {
-  eye: { at: [0, -.12, .10], rise: 60 }, fit: { tall: 5.67, wide: 10.06, words: 234 }, parts: PARTS, own: OWN,
+  eye: { at: [0, -.12, .10], rise: 60 }, fit: { tall: 5.67, wide: 10.06, words: 234 }, rest: -.6, parts: PARTS, own: OWN,
   names: [['rough', [-2.98, -.4, .35], [-5.5, .93]], ['membrane', [-4.1, .22, -1.18], [-5, -1.907]], ['nucleus', [-1.9, -.05, -.75], [-4.69, -2.526]], ['smooth', [.9, -.17, -1.62], [2.38, -2.577]], ['golgi', [2.35, -.1, -.45], [4.92, -2.06]], ['mito', [3.62, -.3, -.2], [5.05, -.31]], ['lyso', [3.86, -.3, .5], [5.46, 1.263]]],
   // … and from near: the middle of what is seen, how much around it, how steeply, and the smaller parts with a name there.
   near: {
@@ -26,9 +26,9 @@ const WIDE = {
     lyso: { at: [3.86, -.32, .5], r: .42, rise: 50 }, membrane: { at: [-4.05, .1, -1.15], r: .62, rise: 52, inner: [['gate', [-4.4, .2, .6], [.6, .7]]] }, gate: { at: [-4.45, .2, .6], r: .3, rise: 50 }, hub: { at: [1.02, -.45, .4], r: .5, rise: 50, inner: [['thread', [1.5, -.55, .9], [.7, .8]]] }, thread: { at: [1.5, -.6, 1], r: .5, rise: 50 },
   },
 };
-const PHONE = { ...WIDE, eye: { at: [0, -.12, .06], rise: 62 }, fit: { tall: 6.9, wide: 6.4, words: 8 }, names: [['nucleus', [-1.2, -.05, -1.3], [-1.6, -3.1]], ['golgi', [1.6, -.1, .1], [1.2, -3.1]], ['mito', [.55, -.3, 2.1], [1.4, 3.05]]] };
+const PHONE = { ...WIDE, eye: { at: [0, -.12, .06], rise: 62 }, fit: { tall: 6.9, wide: 6.4, words: 8 }, rest: -.5, names: [['nucleus', [-1.2, -.05, -1.3], [-1.6, -3.1]], ['golgi', [1.12, -.1, -.28], [1.3, -3.1]], ['mito', [.55, -.3, 2.1], [1.4, 3.05]]] };
 
 export default {
-  name: 'cell', action: 'Send a protein out', layout: (phone) => (phone ? PHONE : WIDE), hop: { nucleus: .1, dna: .1, nucleolus: .1, pore: .1, rough: .12, ribosome: .12, smooth: .2, golgi: .2, mito: .25, atp: .25, lyso: .25, vesicle: .3, hub: .2 },
-  ground(phone) { const L = plan(phone); return { bounds: L.bounds, hole: [even(wall(L), .06).reverse()], heart: heart(L) }; },
+  name: 'cell', action: 'Send a protein out', layout: (phone) => (phone ? PHONE : WIDE),
+  ground(phone) { const L = plan(phone); return { bounds: L.bounds, hole: [even(wall(L), .06).reverse()] }; },
 };

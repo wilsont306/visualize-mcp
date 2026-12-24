@@ -1,53 +1,41 @@
-// The line between the book and the desk: the same thing as a flat page on its left, and standing on the desk on its right.
-// It crosses once by itself when a subject opens, then belongs to the visitor: mouse, finger or arrow keys.
-import { clamp, ease, mix } from './desk.js';
+// The line in the box: at its left a page out of a book, at its right the same thing in 3D. It comes in by itself once, then a mouse, a finger or the arrow keys move it.
+// What either side looks like is not its business: `moved` is told where the line is, from 0 at the left edge to 1 at the right one, and sees to it that `turn` is called with every frame while the line goes somewhere by itself.
+const WAIT = 600, CROSS = 1600, ASIDE = 560;   // how long the whole page lies there at first, how long the line then takes to its place, and out of the way
+const ease = (u) => u * u * (3 - 2 * u), NEAR = 4;   // a hand that has moved less than this many pixels has not moved the line
 
-const HOLD = 600, CROSS = 1600, WAVE = .42;
+// `page`: what the left side is called; `rest`: a function that says where the line comes to rest; `grip`: how far down its handle stands; `through`: gets a click on what lies under the line
+export function slider(stage, { calm, page, rest, grip, moved, through }) {
+  const seam = stage.appendChild(document.createElement('div')), range = stage.appendChild(document.createElement('input')); seam.className = 'seam'; range.className = 'seam-range'; seam.hidden = range.hidden = true; seam.style.setProperty('--grip', grip);
+  seam.innerHTML = '<b class="seam-page"></b><b class="seam-solid">3D</b><i><svg viewBox="0 0 22 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M16 2l4.5 5-4.5 5"/></svg></i>'; seam.firstChild.textContent = page;
+  Object.assign(range, { type: 'range', min: 0, max: 100, step: 1 }); range.setAttribute('aria-label', `Line between the ${page.toLowerCase()} and 3D`);
+  let at = 1, way = null, held = null, home = null, own = false;   // `way`: where the line is going by itself; `home`: where it comes back to when it has gone out of the way; `own`: the visitor has put it somewhere
 
-export function slider(stage, d, calm) {
-  const add = (tag, name) => { const el = document.createElement(tag); el.className = name; stage.append(el); return el; };
-  const page = add('div', 'book'), seam = add('div', 'seam'), range = add('input', 'seam-range');
-  seam.innerHTML = '<b class="seam-from"></b><b class="seam-to">In 3D</b><i><svg viewBox="0 0 22 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M16 2l4.5 5-4.5 5"/></svg></i>'; Object.assign(range, { type: 'range', min: 0, max: 100, step: 1 }); range.setAttribute('aria-label', 'From the page to 3D');
-  let at = 1, wave = 0, book, way = null, held = null, asked = 0, last = 0, moved = 0;
-
-  const split = () => at > .001;
-  // The handle stays in reach at either edge; on a phone it is a tab half out of the way.
-  const tuck = (x) => { const room = d.phone ? 2 : 26; return Math.max(0, room - x) - Math.max(0, room - (d.W - x)); };
   const set = (to) => {
-    at = clamp(to); const x = at * d.W; page.style.clipPath = `inset(0 ${(d.W - x).toFixed(1)}px 0 0)`; seam.style.transform = `translateX(${x.toFixed(1)}px)`; seam.style.setProperty('--tuck', `${tuck(x).toFixed(1)}px`);
-    d.names.inert = at > .97; page.inert = !split(); stage.classList.toggle('split', split()); seam.classList.toggle('parked', !split()); seam.classList.toggle('at-start', at < .16); seam.classList.toggle('at-end', at > .84); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
+    at = Math.min(1, Math.max(0, to)); const wide = stage.clientWidth, x = at * wide, shown = Math.round(at * 100); seam.style.setProperty('--at', at.toFixed(5));
+    seam.classList.toggle('no-page', x < 104); seam.classList.toggle('no-solid', wide - x < 60); seam.classList.toggle('parked', at < .001); range.value = shown; range.setAttribute('aria-valuetext', shown > 99 ? `All ${page.toLowerCase()}` : shown < 1 ? 'All 3D' : `${shown}% ${page.toLowerCase()}, ${100 - shown}% 3D`); moved(at);
   };
-  // One loop for the crossing and for the wave that dies down behind the line.
-  const turn = (t) => {
-    asked = 0; const dt = last ? Math.min(50, t - last) : 16; last = t;
-    if (way) { way.t += dt; const u = clamp((way.t - way.hold) / way.long); if (way.t > way.hold) wave = Math.min(WAVE, wave + dt / 500); set(mix(way.from, way.to, ease(u))); if (u === 1) { const { then } = way; way = null; then?.(); } }
-    else { if (!held || t - moved > 90) wave = wave < .004 ? 0 : wave * Math.exp(-dt / 170); set(at); }
-    if (way || wave || held) asked = requestAnimationFrame(turn); else { last = 0; d.shade(); d.wake(); }
-  };
-  const run = () => { if (!asked) { last = 0; asked = requestAnimationFrame(turn); } };
-  const go = (to, long, hold = 0, then) => { if (calm.matches) { way = null; wave = 0; set(to); then?.(); return; } way = { from: at, to, long, hold, then, t: 0 }; run(); };
-  const take = (to) => { way = null; if (!calm.matches) { wave = Math.min(WAVE, wave + Math.abs(to - at) * 3); moved = performance.now(); run(); } set(to); };
+  const go = (to, long, wait = 0, then = null) => { way = { from: at, to, long, wait, then, t: 0 }; if (calm.matches) turn(0); else moved(at); };
+  // One frame of the line's own way; true as long as there is more of it.
+  function turn(ms) {
+    if (!way) return false; way.t += ms; const { from, to, long, wait, then, t } = way, u = calm.matches ? 1 : Math.min(1, (t - wait) / long); if (u < 0) return true;
+    if (u === 1) way = null; set(from + (to - from) * ease(u)); if (u === 1) then?.(); return !!way;
+  }
+  const take = (to) => { way = home = null; own = true; set(to); };
 
-  const where = (e) => (e.clientX - stage.getBoundingClientRect().left) / d.W;
+  /* ---- By hand ---- */
+  const where = (e) => { const { left, width } = stage.getBoundingClientRect(); return (e.clientX - left) / width; };
   seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e), from: e.clientX, still: !e.target.closest('i') }; seam.setPointerCapture(e.pointerId); seam.classList.add('held', 'by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
-  seam.addEventListener('pointermove', (e) => { if (held?.id !== e.pointerId || (held.still && Math.abs(e.clientX - held.from) < 4)) return; held.still = false; take(where(e) + held.off); });
-  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still } = held; held = null; seam.classList.remove('held'); if (still && end === 'pointerup') press(e); });
-  // The line can be taken a little beside itself. A touch there that does not move it is meant for what lies under it.
-  const press = (e) => { const [part, button] = ['[data-part]', '.names button'].map((what) => document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest(what)).find((el) => el && stage.contains(el))); if (e.clientX < seam.getBoundingClientRect().left + 22 && part) touch(part.dataset.part); else button?.click(); };
-  // what is printed can be touched; a click beside it brings the line there
-  const touch = (id) => { d.now.leave?.(); book.touch(d, id); draw(); };
-  page.addEventListener('click', (e) => { const part = e.target.closest('[data-part]'); if (part) touch(part.dataset.part); else go(where(e), 500); });
-  page.addEventListener('keydown', (e) => { const part = e.target.closest('[data-part]'); if (part && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); touch(part.dataset.part); } });
-  range.addEventListener('keydown', () => seam.classList.remove('by-hand'));
-  range.addEventListener('input', () => take(1 - range.value / 100));
+  seam.addEventListener('pointermove', (e) => { if (held?.id !== e.pointerId || (held.still && Math.abs(e.clientX - held.from) < NEAR)) return; held.still = false; take(where(e) + held.off); });
+  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still } = held; held = null; seam.classList.remove('held'); if (still && end === 'pointerup') through(e); });
+  range.addEventListener('keydown', () => seam.classList.remove('by-hand')); range.addEventListener('input', () => take(range.value / 100));
 
-  const clear = () => { if (split()) go(0, 700); };
-  const draw = () => { if (!book) return; const on = page.contains(document.activeElement) && document.activeElement.dataset.part; page.innerHTML = book.draw(d); set(at); if (on) page.querySelector(`[data-part="${on}"]`)?.focus({ preventScroll: true }); };
-  d.onchange = draw; d.onzoom = (near) => { if (near) clear(); d.say(near ? 'Tap beside it to go back' : 'Tap any part to go up close'); };
   return {
-    draw,
-    open(next) { book = next; seam.firstChild.textContent = next.kind; at = 1; wave = 0; next.start?.(d); draw(); seam.style.setProperty('--grip', next.grip ?? .5); go(typeof next.rest === 'function' ? next.rest(d) : next.rest, CROSS, HOLD, () => { if (next.first && book === next) { touch(next.first); d.say(); } }); },
-    // out of the way, when the scene is played
-    clear,
+    turn,
+    // Shows the whole page, then comes in. `then` is called when it has come to rest.
+    open(then) { seam.hidden = range.hidden = false; own = false; home = null; set(1); go(rest(), CROSS, WAIT, then); },
+    // out of the way, to the left, so that all is in 3D; and back to where it stood
+    aside() { if (seam.hidden) return; home ??= way ? way.to : at; go(0, ASIDE); }, back() { if (home === null) return; go(own ? home : rest(), ASIDE); home = null; },
+    // The box has another size: a line nobody has touched stays at its place in the picture.
+    resize() { if (own || home !== null) set(at); else if (way) way.to = rest(); else set(seam.hidden ? 1 : rest()); },
   };
 }

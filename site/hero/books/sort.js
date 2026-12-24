@@ -25,6 +25,6 @@ function draw(d) {
   return p.page;
 }
 
-export default { kind: 'Exam paper', hint: 'Tap the smaller of the two marked numbers', draw, touch: (d, id) => d.now.pick(id === 'left' ? 0 : 1), grip: .67,
+export default { kind: 'Exam paper', hint: 'Tap the smaller of the two marked numbers', draw, touch: (d, id) => d.now.pick(id === 'left' ? 0 : 1), grip: '67%',
   // the line rests between two numbers, never on one
   rest(d) { const { left, home, BACK, SIDE } = places(d.phone), x = d.phone ? (home({ side: 0, i: 3 }) + left[1]) / 2 : home({ side: 1, i: 2.5 }); return d.place(V(x, .07, BACK + SIDE / 2))[0] / d.W; } };
