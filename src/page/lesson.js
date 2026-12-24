@@ -729,7 +729,7 @@ export function start() {
         photo(media[`${b.id}:${i}`]),
       );
       const open = el('button', { type: 'button', className: 'btn-row' }, el('span', {}, rich(s.text)));
-      open.addEventListener('click', () => show(i));
+      open.addEventListener('click', () => show(i, { pressed: open }));
       return { li: el('li', {}, open, extra.childElementCount ? extra : null), open, extra };
     });
     const prev = btn('Previous');
@@ -737,15 +737,10 @@ export function start() {
     prev.addEventListener('click', () => {
       show(shown - 1);
       // The keyboard stays on Previous, so Enter goes back again, or goes on to Next on the first step, where Previous
-      // goes. The step's words and photo may have moved their row. Next comes into view, as the keyboard has just come to
-      // it. Previous comes in with the step's words where both fit, and the words come first where they don't. On a phone
-      // with the model, the page stays where show put it, with the step's words under the model.
-      const held = prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]');
-      const acts = held.closest('.acts');
-      held.focus({ preventScroll: true });
-      if (!stuck() && !travels()) inView(() => showPart(held === prev ? items[shown].open : acts, acts));
+      // goes. show has brought the step into view, with their row where both fit.
+      (prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]')).focus({ preventScroll: true });
     });
-    function show(i, { quiet = false } = {}) {
+    function show(i, { quiet = false, pressed = c.acts } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
@@ -767,9 +762,7 @@ export function start() {
       if (!quiet) {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
-        // A scroll still to redo was for the step left: this step's takes its place, or none does.
-        if (stuck() || travels() || footSticks()) inView(bring);
-        else showAgain = null;
+        inView(() => bring(pressed));
       }
     }
     // The parts a step is about, lit on the model or the diagram; none lights none.
@@ -782,9 +775,6 @@ export function start() {
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
     }
-    // Where the card's foot sticks to the view's end (CSS), Next stays put and the list goes on behind it: the step in
-    // play is brought into view there too.
-    const footSticks = () => getComputedStyle(c.acts).position === 'sticky';
     // On a phone the model sticks under the step bar (CSS), so the list and Next scroll under it. The step in play, or
     // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
     // step comes first.
@@ -825,15 +815,16 @@ export function start() {
     c.seat = seat;
     // What the student is on, in view with the model and with what they press next: the step in play, or Try it while it
     // is open. Where they don't all fit, the model and the step's words come first, and the count's field, which has the
-    // keyboard. With the count in, it is what the page says of it, and where it went wrong.
-    function bring() {
+    // keyboard. With the count in, it is what the page says of it, and where it went wrong. A step pressed in the list
+    // stays where it is, with what it opened.
+    function bring(pressed = c.acts) {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
       else if (stuck()) reveal(box ?? li);
       else if (travels()) toScreen(c.acts, ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
       else if (box) showWithActs(box);
-      else showInTurn(li, open);
+      else showInTurn(pressed, li, open);
     }
     // The step in play opens; k = -1 closes them all.
     function mark(k) {

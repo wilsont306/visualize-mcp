@@ -732,29 +732,44 @@ test("below a program longer than the view, a line's note is in sight when it op
   }
 });
 
-// Where the card's foot sticks to the view's end (system.md, Foot of a card), Next is pressed in one place and the list
-// goes on behind it. Where it doesn't, Next is at the list's end, and the page stays where the student scrolled it.
-test('a how-to longer than the view keeps its 3D model in sight, over the list on a phone, else beside it with its buttons, in a low window too; the step in play comes into view where the list goes on behind the model or the foot', { timeout: 180000 }, async () => {
+// Next is at the list's end, or at the view's, where the card's foot sticks there (system.md, Foot of a card): the step
+// it opens may be far from it.
+test('in a how-to longer than the view the step that Next or Previous opens comes into view, in the chat too, and Next with it where both fit, while a step pressed in the list stays where it is; its 3D model keeps in sight where the page scrolls in its frame, over the list on a phone, else beside it with its buttons, in a low window too', { timeout: 240000 }, async () => {
   const { items } = blockOf('balisong-y2k', 'steps');
   const long = Array.from({ length: 12 }, (_, k) => items[k % items.length]);
   const flat = long.map(({ rig, t, ...item }) => item);
-  for (const [place, model] of [['phone', true], ['panel', true], ['full', true], ['phone', false], ['panel', false]]) {
-    await lessonIn('balisong-y2k', { place, full: true, change: { how: { items: model ? long : flat } } }, async ({ tab, frame, card, settled }) => {
+  for (const [place, full, model] of [['phone', true, true], ['panel', true, true], ['full', true, true], ['phone', true, false], ['panel', true, false], ['phone', false, true], ['chat', false, true], ['phone', false, false], ['chat', false, false]]) {
+    await lessonIn('balisong-y2k', { place, full, change: { how: { items: model ? long : flat } } }, async ({ tab, frame, card, settled }) => {
       await goTo(frame, 'how');
+      // In the chat the window is the chat's, which scrolls the frame, and the model beside the list goes with the page.
+      if (!full) await tab.setViewportSize({ width: PLACES[place].width, height: 700 });
       const sticks = await card.locator('.acts').evaluate((foot) => getComputedStyle(foot).position === 'sticky');
-      const stays = !model ? [] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
-      const comes = [...(sticks || (model && place === 'phone') ? ['.step-list li:has([aria-current="step"])'] : []), ...(sticks ? [MAIN] : [])];
+      const stays = !model || place === 'chat' ? [] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
+      const where = `${place}, ${full ? 'full screen' : 'in the chat'}, ${model ? 'with' : 'without'} the model`;
       const seen = async (after, ...parts) => {
         await settled();
-        assert.deepEqual(await outOfSight({ tab, card }, [...stays, ...parts]), [], `${place}, ${model ? 'with' : 'without'} the model, ${after}: out of sight`);
+        assert.deepEqual(await outOfSight({ tab, card }, [...stays, ...parts]), [], `${where}, ${after}: out of sight`);
       };
-      for (let k = 2; k <= long.length; k++) {
-        await press(frame);
+      const goes = async (name, k) => {
+        await button(card, name).click();
         assert.equal(await card.locator('.step-list > li').evaluateAll((all) => all.findIndex((li) => li.querySelector('[aria-current="step"]')) + 1), k);
-        await seen(`at step ${k}`, ...comes);
+        await seen(`${name}, to step ${k}`, '.step-list li:has([aria-current="step"])', ...(sticks || k === long.length ? [MAIN] : []));
+      };
+      for (let k = 2; k <= long.length; k++) await goes('Next', k);
+      for (const k of [11, 10, 9]) await goes('Previous', k);
+      // On a phone with the model the page brings the step under the model, wherever it was pressed.
+      if (place !== 'phone' || !model) {
+        const row = card.locator('.step-list > li > button').nth(4);
+        await row.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+        const { y } = await row.boundingBox();
+        await row.click();
+        await settled();
+        assert.equal(Math.round((await row.boundingBox()).y - y), 0, `${where}: a step pressed in the list moved`);
       }
+      await card.locator('.step-list > li > button').last().click();
       await press(frame);
-      await seen('at Try it', '.try-it input', MAIN);
+      // Its button is off until a count is in the field, and comes into view with one (host-fix-frame.js, phone-5).
+      await seen('at Try it', '.try-it input', ...(place === 'phone' && !full && model ? [] : [MAIN]));
     });
   }
   // A phone on its side, or a low window: the model is only as tall as leaves its buttons in sight beside the list, and
