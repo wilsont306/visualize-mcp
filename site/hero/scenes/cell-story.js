@@ -6,7 +6,7 @@ import { behind, carried, curve, door, gene, golgi, onNucleus, onRough, over, pl
 const STEPS = [
   [0, 'A recipe in the DNA is copied', 2.2], [2.8, 'The copy, a message, leaves by a pore', 4], [4.8, 'A ribosome reads it and builds a protein', 6.7], [7.1, 'The protein folds inside the rough ER', 8.5],
   [8.9, 'A small bag, a vesicle, carries it on', 10.2], [11.7, 'The Golgi finishes it and sorts it', 13], [13.9, 'A new vesicle takes it to the membrane', 15.2], [16.3, 'The two join, and the protein is out', 17.4],
-  [18.5, ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'So do the enzymes that digest food', 'A real cell takes half an hour or more'], 19.6],
+  [18.5, ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'Digestive enzymes get out this way too', 'A real cell takes half an hour or more'], 19.6],
 ], END = 21;
 const LINKS = 40, BEADS = 22, BAG = .1, HERE = [{ p: V() }];   // how many links the message has and how many beads the protein; how large a bag is; and "where it was cut"
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), between = (t, a, b, c, d) => soft(t, a, b) * (1 - soft(t, c, d));   // there from b to c
