@@ -36,8 +36,8 @@ export function* parts(phone) {
     });
     // the places of the sorted list are written in front of it
     if (last) numbers.forEach((_, i) => { const [x, y, z1] = to(across(L, r, i), frames(L, r)[0][3] - .09, foot); trays.at(x, y, z1).sheet(typed(String(i), 0, 0, phone ? .2 : .15), { y: .003, t: .002, bevel: 0, top: 0x44547f, ink: .9 }); });
-    // near by, the two numbers in front of each merge say how the code calls them
-    if (r && !last) { const called = pile(); ROWS[r].parts.forEach(({ length: many }, g) => { const i = g * many, word = g % 2 ? 'right' : 'left', n = numbers[i], h = foot + n * SHEET, size = .135; let at = -.3 * size * (word.length + 3); called.at(...to(across(L, r, i), z, h), 0, w * small(h)); for (const text of [word, '[0]']) { called.sheet(shapes(letters(text, at, .368, size, 0, true)), { y: .005, t: .003, bevel: 0, top: P[word], ink: 1 }); at += text.length * .6 * size; } }); yield thing(NAMES[r], called, { from: NEAR, bare: true, player: 'called' }); }
+    // near by, the two numbers in front of each merge have a tag that says how the code calls them
+    if (r && !last) { const called = pile(); ROWS[r].parts.forEach(({ length: many }, g) => { const i = g * many, word = g % 2 ? 'right' : 'left', n = numbers[i], h = foot + n * SHEET, size = .13; let at = -.3 * size * (word.length + 3); called.at(...to(across(L, r, i), z, h), 0, w * small(h)).sheet(card(at - .03, .258, .03 - at, .397, .03), { y: .005, t: .002, bevel: 0, top: P.card }); for (const text of [word, '[0]']) { called.sheet(shapes(letters(text, at, .362, size, 0, true)), { y: .008, t: .002, bevel: 0, top: P[word], ink: 1 }); at += text.length * .6 * size; } }); yield thing(NAMES[r], called, { from: NEAR, bare: true, player: 'called' }); }
     yield thing(NAMES[r], trays); yield thing(NAMES[r], tens, { upto: phone ? undefined : NEAR, player: 'numbers' }); if (!phone) yield thing(NAMES[r], ones, { from: NEAR, player: 'numbers', bare: true });
   }
 
