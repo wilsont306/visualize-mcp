@@ -1,10 +1,12 @@
-// Cuts merge sort out of sheets: the ground of the tree, the plates of its parts, a pile of paper for every number in every row, the ways between them, and the card with the code. Runs in the worker; the plan says where everything lies.
-import { TAU, Pile, cut, disc, field, hyp, rgb, steps, tint, toLine } from '../sheets.js';
-import { FOOT, NAMES, ROWS, across, around, high, merges, plan, plates, way, ways } from '../plans/sort.js';
+// Cuts merge sort out of sheets: the trays its parts lie in, a pile of paper for every number in every row, the ways from pile to pile, and the card with the code. Runs in the worker; the plan says where everything lies on the page.
+// At the left of the line it is the plain figure of a textbook: frames, numbers and thin lines. What stands below them is white there, and has no lines.
+import { TAU, Pile, disc, hyp, mix, rgb, steps, tint, toLine } from '../sheets.js';
+import { DEEP, LAST, NAMES, ORDER, RIM, ROWS, SHEET, across, frames, lift, merges, plan, way, ways } from '../plans/sort.js';
 
-// One box of pigments: the ground, the edges of the plates [low, high], the numbers from the smallest to the largest, and the two words of the code that have a colour.
-const INK = 0x1f2f57, P = { ground: [0xdbe6f8, 0xb0c5ec], step: [0xa3b9e4, 0xe2eafa], edge: 0x5d77a8, plate: 0xfbfcff, side: 0xdbe4f4, left: 0x2f5ec4, right: 0xb8402d, number: [0xd6eed8, 0x9ad6c3, 0x5fbcc0, 0x4a98c9, 0x5a78cf] };
-const LEAST = 12, MOST = 50, mark = (n) => { const c = P.number, q = (n - LEAST) / (MOST - LEAST) * (c.length - 1), i = Math.min(c.length - 2, q | 0); return tint(c[i], c[i + 1], q - i); };   // small numbers are pale and low, large ones deep and high
+// One box of pigments: the ink, the trays [low, high], the numbers from the smallest to the largest, the round plates where two parts are merged, and the two words of the code that have a colour.
+const INK = 0x1f2f57, P = { tray: [0x9db6e6, 0xdfe9fb], floor: 0xe9f0fc, edge: 0x5d77a8, sign: { top: 0xf08a74, side: 0xd1604c, pen: 0x8e2f2f, ink: 0x4a1416 }, card: 0xfbfcff, side: 0xdbe4f4, left: 0x2f5ec4, right: 0xb8402d, number: [0xd6eed8, 0x9ad6c3, 0x5fbcc0, 0x4a98c9, 0x6c78d6] };
+const shade = (n) => { const c = P.number, q = ORDER.indexOf(n) / (ORDER.length - 1) * (c.length - 1), i = Math.min(c.length - 2, q | 0); return tint(c[i], c[i + 1], q - i); };   // in even steps from the smallest number to the largest
+const GREY = .07;                      // how grey a number is printed whose part is in order: all but those of the list one starts with
 const CODE = ['def merge(left, right):', '    merged = []', '    while left and right:', '        if left[0] <= right[0]:', '            merged.append(left.pop(0))', '        else:', '            merged.append(right.pop(0))', '    return merged + left + right'];
 
 /* ---- Letters as outlines, [how wide, its lines], in two hundredths of their size: Newsreader for what is printed, Geist Mono for the code ---- */
@@ -28,59 +30,69 @@ function written(letters, text, x, z, size, to = 0) {
 }
 
 export function* parts(phone) {
-  const L = plan(phone), { rows } = L, pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), PLATE = .035, NEAR = phone ? 1e9 : 170;   // from how many pixels to a unit one sees the small things; a phone never gets there
+  const L = plan(phone), { rows } = L, { small, to } = lift(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), NEAR = phone ? 1e9 : 115;   // from how many pixels to a unit one sees the small things; a phone never gets there
+  const PRINTS = 1, flat = (p, line, weight, closed) => p.pen(line.map(([x, z]) => to(x, z, PRINTS)), [INK, 0, weight], closed);   // a line that is only on the page: it is printed over everything that stands there
 
-  /* The ground: two thin sheets, cut around everything that stands on them, and open between the two halves. */
-  {
-    const p = pile(), [, z0, , z1] = L.bounds, f = field(around(L), [-L.reach, z0, L.reach, z1], .055);
-    [.27, .15].forEach((out, i) => p.sheet(cut(f, out).map(({ outer, holes }) => ({ outer, holes: holes.filter((l) => Math.abs(area(l)) > 1) })), { y: .02 + i * .025, t: .03, top: P.ground[i], side: tint(P.ground[i], 0xffffff, .5), print: 0xdfe7f5, ink: [.02, .05][i], pen: [P.edge, .55, i ? 0 : .5] })); yield thing('ground', p);
-  }
-
-  /* The ways of the numbers from row to row, like ribbons. */
-  for (let r = 0; r < rows.length - 1; r++) {
-    const p = pile(), broad = (rows[r][2] + rows[r + 1][2]) * .16, y = high(L, r);
-    for (const w of ways(r)) { const c = mark(w.n), lift = PLATE + .006 + (w.k < w.i ? .012 : 0) + w.i * .001; ribbon(p, way(L, r, w), broad, (z) => y(z) + lift, { top: tint(c, INK, .12), print: tint(c, 0xffffff, .62), pen: tint(c, INK, .72) }); }
-    yield thing('way', p);
-  }
-
-  /* The rows. What belongs together lies on one plate, as in the boxes of a list, and a number is a pile with as many sheets as it says: from far one sees its tens, from near every sheet. */
-  for (const [r, [z, foot, W, sheet]] of rows.entries()) {
-    const last = r === rows.length - 1, base = pile(), tens = pile(), ones = pile(), small = pile(), levels = Math.round(foot / .05) + 1, tone = steps(P.step[0], P.step[1], levels), numbers = ROWS[r].parts.flat(), y = foot + PLATE;
-    for (const [a, b, c, d] of plates(L, r)) {
-      for (let k = 0; k < levels; k++) { const out = (levels - k) * .022; base.sheet(card(a - out, b - out, c + out, d + out, .07 + out), { y: .03 + k / levels * y, t: .05, top: tone[k], side: tint(tone[k], 0xffffff, .4), print: 0xf4f6fb, ink: .03, pen: [P.edge, .5, k ? 0 : .5] }); }
-      base.sheet(card(a, b, c, d, .07), { y, t: .04, top: P.plate, side: P.side, print: 0xffffff, pen: [INK, 1.1, 1.2] });
+  /* The rows. What belongs together lies in one tray, as in the frame of a list, and a number is a pile with as many sheets as it says: from far one sees its tens, from near every sheet. */
+  for (const [r, [z, w, , , , foot]] of rows.entries()) {
+    const last = r === LAST, base = pile(), tens = pile(), ones = pile(), numbers = ROWS[r].parts.flat(), k = small(foot), level = Math.max(1, Math.round(foot / .05)), tone = steps(P.tray[0], P.tray[1], level + 1);
+    const front = last ? 0 : to(0, z, foot + ORDER.at(-1) * SHEET)[2] + w * DEEP / 2 * k + RIM;                          // where a tray ends towards the reader: it holds the foot of the highest pile
+    for (const [a, b, c, d] of frames(L, r)) {
+      const [x0, , z0] = to(a, b, foot), [x1, , z1] = to(c, d, foot), shape = card(x0, z0, x1, last ? z1 : front, .07, 5);
+      for (let q = 0; q < level; q++) base.sheet(shape, { y: (q + 1) / level * (foot - .03), t: (foot - .03) / level, top: tone[q], side: tone[q], print: tint(tone[q], 0xffffff, .3), ink: 0, pen: [P.edge, .45, 0] });
+      base.sheet(shape, { y: foot, t: .03, top: P.floor, side: tone[level], print: P.floor, ink: 0, pen: [INK, 1, 0] }); flat(base, card(a, b, c, d, .07, 5).outer, 1.2, true);
     }
     numbers.forEach((n, i) => {
-      const x = across(L, r, i), c = mark(n), ink = tint(c, INK, .78), side = tint(c, 0xffffff, .20), print = tint(c, 0xffffff, .36), group = last ? 5 : 10, box = (k, q) => { const e = .5 + Math.floor((n - 1) / 10 - Math.floor(k / 10)) * .012; return card(-e, -e, e, e, .085, q); };
-      for (const p of [base, tens, ones]) p.at(x, y, z, 0, W);
-      for (let k = 0; k < n; k += group) { const up = Math.min(n, k + group), top = up === n; tens.sheet(box(k, 3), { y: up * sheet, t: (up - k) * sheet, top: top ? c : side, side, lip: top ? tint(c, 0xffffff, .5) : tint(side, INK, .25), bevel: .012, print, pen: [ink, top ? 1.05 : up % 10 ? .2 : .4, top ? 1.2 : up % 10 ? 0 : .55] }); }
-      if (!phone) for (let k = 0; k < n; k++) { const top = k === n - 1, even = k % 2; ones.sheet(box(k, top ? 5 : 2), { y: (k + 1) * sheet, t: sheet, top: top ? c : side, side: even ? tint(side, 0xffffff, .45) : side, lip: tint(side, INK, .42), bevel: top ? .009 : .006, print, pen: top ? [ink, 1.05, 1.2] : k % 10 === 9 ? [ink, .8, .55] : undefined }); }
-      base.sheet(written(PRINTED, String(n), 0, .215, .66, .5), { y: n * sheet + .005, t: .003, bevel: 0, top: 0x14203f, ink: 1 });
+      const x = across(L, r, i), h = n * SHEET, s = w * small(foot + h), t = SHEET / s, [X, , Z] = to(x, z, foot + h), c = shade(n), ink = tint(c, INK, .78), side = tint(c, 0xffffff, .15), print = tint(c, 0xffffff, .3), box = (q, m) => { const e = Math.floor((n - 1) / 10 - Math.floor(q / 10)) * .008; return card(-.5 - e, -.5 * DEEP - e, .5 + e, .5 * DEEP + e, .085, m); };
+      for (const p of [base, tens, ones]) p.at(X, foot, Z, 0, s);
+      for (let q = 0; q < n; q += 10) { const up = Math.min(n, q + 10), top = up === n; tens.sheet(box(q, 4), { y: up * t, t: (up - q) * t, top: top ? c : side, side, lip: top ? tint(c, 0xffffff, .5) : tint(side, INK, .25), bevel: .012, print, ink: 0, pen: [ink, top ? 1.05 : .4, top ? 1.2 : 0] }); }
+      if (!phone) for (let q = 0; q < n; q++) { const top = q === n - 1; ones.sheet(box(q, top ? 5 : 2), { y: (q + 1) * t, t, top: top ? c : side, side: q % 2 ? tint(side, 0xffffff, .45) : side, lip: tint(side, INK, .42), bevel: top ? .009 : .006, print, ink: 0, pen: top ? [ink, 1.05, 1.2] : q % 10 === 9 ? [ink, .8, 0] : undefined }); }
+      if (r) base.sheet(card(-.488, .012 - DEEP / 2, .488, DEEP / 2 - .012, .075, 5), { y: n * t + .002, t: .002, bevel: 0, top: c, print, ink: GREY });   // only its face is grey on the page
+      base.sheet(written(PRINTED, String(n), 0, .225, .68, .5), { y: n * t + .005, t: .003, bevel: 0, top: 0x14203f, ink: 1 });
     });
-    // the places of the sorted list are written in front of it, and on the first number of each part how the code calls it
-    if (last) numbers.forEach((_, i) => base.at(across(L, r, i), y, z + W / 2 + .145).sheet(written(TYPED, String(i), 0, 0, .115, .5), { y: .003, t: .002, bevel: 0, top: 0x5a6c96, ink: .8 }));
-    if (r && !last && !phone) { let i = 0; ROWS[r].parts.forEach(({ length: n }, g) => { const word = g % 2 ? 'right' : 'left', size = .15; let at = -.3 * size * (word.length + 3); small.at(across(L, r, i), y, z, 0, W); for (const text of [word, '[0]']) { small.sheet(written(TYPED, text, at, .41, size), { y: numbers[i] * sheet + .005, t: .003, bevel: 0, top: text === word ? P[word] : INK, ink: 1 }); at += text.length * .6 * size; } i += n; }); }
-    yield thing(NAMES[r], base); yield thing(NAMES[r], tens, { upto: NEAR }); if (!phone) yield thing(NAMES[r], ones, { from: NEAR }); if (r && !last && !phone) yield thing(NAMES[r], small, { from: NEAR });
+    // the places of the sorted list are written in front of it
+    if (last) numbers.forEach((_, i) => { const [x, y, z1] = to(across(L, r, i), frames(L, r)[0][3] - .09, foot); base.at(x, y, z1).sheet(written(TYPED, String(i), 0, 0, .15, .5), { y: .003, t: .002, bevel: 0, top: 0x44547f, ink: .9 }); });
+    // near by, the two numbers in front of one merge say how the code calls them
+    if (r === 2 && !phone) { const called = pile(); [[4, 'left'], [6, 'right']].forEach(([i, word]) => { const n = numbers[i], h = foot + n * SHEET, size = .135; let at = -.3 * size * (word.length + 3); called.at(...to(across(L, r, i), z, h), 0, w * small(h)); for (const text of [word, '[0]']) { called.sheet(written(TYPED, text, at, .368, size), { y: .005, t: .003, bevel: 0, top: P[word], ink: 1 }); at += text.length * .6 * size; } }); yield thing(NAMES[r], called, { from: NEAR }); }
+    yield thing(NAMES[r], base); yield thing(NAMES[r], tens, { upto: NEAR }); if (!phone) yield thing(NAMES[r], ones, { from: NEAR });
+  }
+
+  /* The ways of the numbers from row to row: strips of paper from pile to pile, each as high as its number stands, so that they cross like roads. On the page each is a line, which stops at the round plate where two parts are merged. */
+  for (let r = 0; r < LAST; r++) {
+    const p = pile(), broad = phone ? .17 : .15, [foot0, foot1] = [rows[r][5], rows[r + 1][5]], signs = merges(L).filter(([m]) => m === r);
+    for (const w of ways(r)) {
+      const c = shade(w.n), on = way(L, r, w), [from, end] = [on[0], on.at(-1)], line = [[from[0], from[1] - RIM], ...on, [end[0], end[1] + RIM]];
+      strip(p, line.map(([x, z], q) => to(x, z, mix(foot0, foot1, q / (line.length - 1)) + w.n * SHEET - .002)), broad, .03, { top: tint(c, 0xffffff, .12), side: tint(c, INK, .25), print: tint(c, 0xffffff, .3), pen: tint(c, INK, .72) });
+      for (const run of signs.reduce((runs, sign) => runs.flatMap((l) => beside(l, sign)), [on])) if (run.length > 1) flat(p, run, 1.1);
+    }
+    yield thing('way', p, { bare: true });
   }
 
   /* Where two parts are merged a round plate says what is asked there, again and again. */
   {
-    const p = pile(), R = .125; for (const [r, x, z] of merges(L)) p.at(x, high(L, r)(z) + .075, z).sheet(disc(0, 0, R + .02, 28), { y: -.02, t: .05, top: P.step[1], side: P.side, print: 0xffffff, pen: [P.edge, .5, 0] }).sheet(disc(0, 0, R, 28), { y: 0, t: .03, top: P.plate, side: P.side, print: 0xffffff, pen: [INK, .9, 1] }).sheet(written(TYPED, '<=', 0, R * .36, R * 1.1, .5), { y: .003, t: .002, bevel: 0, top: INK, ink: 1 });
+    const p = pile(), SIGN = tint(P.sign.top, 0xffffff, .12); for (const [, x, z, R, h] of merges(L)) { const [X, Y, Z] = to(x, z, h); p.at(X, Y, Z, 0, R * small(h)); for (const y of [-.26, -.13, 0]) p.sheet(disc(0, 0, 1, 40), { y, t: .13, top: P.sign.top, side: P.sign.side, print: SIGN, ink: 0, bevel: .03, pen: [P.sign.pen, y ? .5 : 1, y ? 0 : 1.2] }); p.sheet(disc(0, 0, .97, 40), { y: .005, t: .005, bevel: 0, top: P.sign.top, print: SIGN, ink: .16 }).sheet(written(TYPED, '<=', 0, .38, 1.06, .5), { y: .01, t: .006, bevel: 0, top: P.sign.ink, ink: 1 }); }
     yield thing('merge', p);
   }
 
-  /* The card with the code that merges two parts. */
+  /* The card with the code: from far the lines that decide, from near all that merges two parts. */
   if (L.card) {
-    const [x, z, size] = L.card, p = pile().at(x, 0, z), row = size * 1.62, wide = 39 * .6 * size + .24, tall = CODE.length * row + .16;
-    for (const [e, y, top] of [[.035, .03, 0xdfe7f6], [.018, .055, 0xeaf0fa], [0, .08, P.plate]]) p.sheet(card(-e, -e, wide + e, tall + e, .05), { y, t: .025, top, side: 0xd9e3f4, print: e ? 0xf8fafd : 0xffffff, pen: e ? [P.edge, .5, 0] : [INK, 1, 1.2] });
-    CODE.forEach((line, i) => { let at = .12; for (const text of line.split(/\b(left|right)\b/)) { const c = P[text] ?? 0x1d2747; p.sheet(written(TYPED, text, at, .08 + (i + .74) * row, size), { y: .0825, t: .002, bevel: 0, top: c, ink: .95 }); at += text.length * .6 * size; } });
-    yield thing('code', p);
+    const p = pile(), h = .12, [x, , z] = to(...L.card, h), far = CODE.slice(3, 7).map((l) => l.slice(8)), wide = 2.02, tall = .74; for (const [y, top] of [[-.08, 0xdfe7f6], [-.04, 0xeaf0fa], [0, P.card]]) p.at(x, h, z).sheet(card(0, 0, wide, tall, .05, 5), { y, t: .04, top, side: tint(P.tray[0], 0xffffff, .3), print: 0xffffff, ink: 0, pen: y ? [P.edge, .5, 0] : [INK, 1, 1.2] }); yield thing('code', p);
+    const write = (lines, size, row, from) => { const p = pile().at(x, h, z); lines.forEach((line, i) => { let at = .1; for (const text of line.split(/\b(left|right)\b/)) { p.sheet(written(TYPED, text, at, from + i * row, size), { y: .0025, t: .002, bevel: 0, top: P[text] ?? 0x1d2747, ink: .95 }); at += text.length * .6 * size; } }); return p; };
+    yield thing('code', write(far, .098, .165, .15), { upto: NEAR }); yield thing('code', write(CODE, .061, .085, .107), { from: NEAR });
   }
 }
 
-// A flat ribbon along points [x, z], `broad` wide, at the height y(z); on the page it is a line.
-function ribbon(p, line, broad, y, { top, print, pen }) {
-  top = rgb(top); print = [...rgb(print), 0]; const sides = [[], []], from = p.place.length / 3, n = line.length;
-  line.forEach((q, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], x = b[0] - a[0], z = b[1] - a[1], d = hyp(x, z), h = y(q[1]); [1, -1].forEach((s, k) => { const at = [q[0] + s * z / d * broad / 2, h, q[1] - s * x / d * broad / 2]; sides[k].push(at); p.put(...at, 0, 1, 0, top, print); }); if (i) { const k = from + i * 2; p.index.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
-  for (const s of sides) p.pen(s, [pen, .7, 0]); p.pen(line.map((q) => [q[0], y(q[1]) + .002, q[1]]), [pen, 0, 1.1]);
+// What of a line of the page lies outside a round plate: its pieces, cut at the rim.
+function beside(line, [, x, z, R]) {
+  const runs = [[]], off = ([u, v]) => hyp(u - x, v - z) - R; line.forEach((q, i) => { const a = line[i - 1], d = a && off(a), e = off(q); if (a && d * e < 0) { const t = d / (d - e), rim = [mix(a[0], q[0], t), mix(a[1], q[1], t)]; if (e < 0) runs.at(-1).push(rim); else runs.push([rim]); } if (e >= 0) runs.at(-1).push(q); }); return runs;
+}
+// A strip of paper along points [x, y, z], `broad` wide and t thick, with a pen line along both its edges.
+function strip(p, line, broad, t, { top, side, print, pen }) {
+  top = rgb(top); side = rgb(side); print = [...rgb(print), 0]; const edges = [[], []], from = p.place.length / 3, n = line.length;
+  line.forEach(([x, y, z], i) => {
+    const a = line[i - 1], b = line[i + 1], [dx, dz] = a && b ? [b[0] - a[0], b[2] - a[2]] : [0, 1], d = hyp(dx, dz);   // it leaves a pile, and comes to one, straight
+    [1, -1].forEach((s, k) => { const nx = s * dz / d, nz = -s * dx / d, u = x + nx * broad / 2, v = z + nz * broad / 2; edges[k].push([u, y, v]); p.put(u, y, v, 0, 1, 0, top, print); p.put(u, y, v, nx, .1, nz, side, print); p.put(u, y - t, v, nx, .1, nz, side, print); });
+    if (i) { const q = from + i * 6, o = q - 6; p.index.push(o, o + 3, q, o + 3, q + 3, q); for (const k of [1, 4]) p.index.push(o + k, q + k, o + k + 1, q + k, q + k + 1, o + k + 1); }
+  });
+  for (const e of edges) p.pen(e, [pen, .7, 0]);
 }

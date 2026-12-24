@@ -1,30 +1,31 @@
 // Merge sort: what the parts of the picture are called and do, where their names stand, and how near one can go.
-import { ROWS, plan } from '../plans/sort.js';
+import { LAST, ROWS, frames, lift, plan, sign, spot } from '../plans/sort.js';
 
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
-  list: ['Unsorted list', 'Eight numbers, in any order'], single: ['Single numbers', 'One number alone is always in order'], pair: ['Sorted pairs', 'Two at a time, the smaller one first'], half: ['Sorted halves', 'Each half is in order by itself'],
+  list: ['Unsorted list', 'Eight numbers, in any order'], single: ['Single numbers', 'Halved until each one stands alone'], pair: ['Sorted pairs', 'Two at a time, the smaller one first'], half: ['Sorted halves', 'Each half is in order by itself'],
   sorted: ['Sorted list', `All in order, after ${ROWS.reduce((n, { compared }) => n + compared, 0)} comparisons`], merge: ['Merge', 'The smaller of the two in front goes first'], code: ['The code', 'These lines do every one of the merges'],
 };
 const OWN = { way: 'merge' };                                                  // from far the ways count as the merging
+const [WIDE, PHONE] = [plan(false), plan(true)];
 
 // `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest: between two numbers of every row.
 // Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
-const WIDE = {
-  eye: { at: [0, .1, .06], rise: 60 }, fit: { tall: 5.67, wide: 10.06, words: 234 }, rest: 0, parts: PARTS, own: OWN,
-  names: [['list', [-2.14, .55, -1.96], [-4.0, -2.26]], ['pair', [-3.72, .27, .06], [-5.0, -.5]], ['half', [-2.86, .2, 1.06], [-5.0, .66]], ['sorted', [-3.34, .15, 2.52], [-5.0, 1.86]], ['single', [4.23, .43, -.945], [5.0, -1.9]], ['merge', [2.33, .27, .06], [5.0, -.02]], ['code', [4.75, .08, 1.0], [5.5, .55]]],
+const wide = {
+  eye: WIDE.eye, fit: { tall: 6, wide: 10.06, words: 234 }, rest: 0, parts: PARTS, own: OWN,
+  names: [['list', spot(WIDE, 0, 0, -.5, -.1), [-3.75, -2.42]], ['pair', spot(WIDE, 2, 0, -.5, 0), [-4.7, -.62]], ['half', spot(WIDE, 3, 0, -.5, 0), [-4.7, .42]], ['sorted', spot(WIDE, 4, 0, -.5, 0), [-4.7, 1.5]], ['single', spot(WIDE, 1, 7, .5, -.1), [5.0, -1.75]], ['merge', sign(WIDE, 5, .96, .12), [5.0, .04]], ['code', lift(WIDE).to(WIDE.card[0] + .32, WIDE.card[1] + .74, .12), [5.2, 1.85]]],
   near: {
-    list: { at: [-.12, .40, -2.05], r: 1.26, rise: 50 }, single: { at: [2.2, .4, -1.15], r: 1.0, rise: 50 }, pair: { at: [2.2, .35, -.2], r: .95, rise: 50 }, half: { at: [2.05, .3, .45], r: 1.0, rise: 50 },
-    merge: { at: [2.1, .2, .27], r: .9, rise: 56, inner: [['code', [2.24, .29, .06], [.45, -.98]]] }, sorted: { at: [1.74, .42, 1.98], r: 1.02, rise: 49 }, code: { at: [4.83, .08, 1.42], r: .5, rise: 62 },
+    list: { at: [-.12, .4, -2.1], r: 1.26, rise: 48 }, single: { at: [2.4, .4, -1.3], r: 1.1, rise: 48, turn: -.16 }, pair: { at: [2.25, .35, -.25], r: 1.0, rise: 50, turn: -.18 }, half: { at: [2.05, .3, .5], r: 1.1, rise: 48, turn: -.16 },
+    merge: { at: [2.15, .35, .25], r: .95, rise: 54, turn: -.16, inner: [['code', sign(WIDE, 5, 0, -.92), [.45, -.98]]] }, sorted: { at: [-.1, .35, 1.4], r: 1.95, rise: 42, turn: -.16 }, code: { at: [5.27, .08, 1.12], r: .55, rise: 62 },
   },
 };
-const PHONE = {
-  ...WIDE, eye: { at: [0, .1, 0], rise: 62 }, fit: { tall: 8.9, wide: 8.3, words: 4 },
-  names: [['list', [-1.2, .955, -3.31], [-2.6, -3.85]], ['single', [3.6, .75, -1.7], [3.3, -3.85]], ['sorted', [1.3, .35, 3.33], [1.9, 4.05]]],
+const phone = {
+  ...wide, eye: PHONE.eye, fit: { tall: 8.9, wide: 8.3, words: 4 },
+  names: [['list', spot(PHONE, 0, 2, 0, -.5), [-2.5, -4.1]], ['single', spot(PHONE, 1, 7, .5, -.5), [3.3, -4.1]], ['sorted', lift(PHONE).to(1.77, frames(PHONE, LAST)[0][3], PHONE.rows[LAST][5]), [2.05, 4.0]]],   // … on the rim of its tray, between the places 5 and 6
   near: {
-    list: { at: [0, .45, -2.45], r: 2.45, rise: 54 }, single: { at: [1.9, .4, -1.5], r: 1.6, rise: 52 }, pair: { at: [1.9, .35, -.1], r: 1.5, rise: 52 }, half: { at: [1.7, .3, 1.4], r: 1.6, rise: 52 },
-    merge: { at: [1.9, .2, .5], r: 1.5, rise: 56 }, sorted: { at: [1.75, .4, 2.55], r: 1.7, rise: 52 },
+    list: { at: [0, .35, -2.9], r: 2.4, rise: 52 }, single: { at: [1.9, .4, -1.5], r: 1.6, rise: 50, turn: -.08 }, pair: { at: [1.95, .35, -.2], r: 1.5, rise: 50, turn: -.12 }, half: { at: [1.8, .3, 1.1], r: 1.6, rise: 50, turn: -.14 },
+    merge: { at: [1.9, .3, .3], r: 1.5, rise: 54, turn: -.12 }, sorted: { at: [0, .3, 1.5], r: 2.9, rise: 44, turn: -.16 },
   },
 };
 
-export default { name: 'sort', action: 'Run it', layout: (phone) => (phone ? PHONE : WIDE), ground(phone) { const L = plan(phone); return { bounds: L.bounds, hole: [] }; } };
+export default { name: 'sort', action: 'Run it', layout: (small) => (small ? phone : wide), ground: (small) => ({ bounds: plan(small).bounds, hole: [] }) };
