@@ -34,7 +34,7 @@
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
 
 /* The book: the same thing flat on a printed page, up to the line that brings it onto the desk. */
-.book { z-index: 1; pointer-events: auto; background: #f5f3ec; } .book svg { display: block; } .book .leaf { fill: #f5f3ec; stroke: #2b2a28; stroke-width: 1.2; }
+.hero-stage > .book { z-index: 1; height: calc(100% + 1px); pointer-events: auto; background: #f5f3ec; } .book svg { display: block; } .book .leaf { fill: #f5f3ec; stroke: #2b2a28; stroke-width: 1.2; }
 .book text { fill: #2b2a28; font-family: Newsreader, Georgia, serif; white-space: pre; } .book .bold { font-weight: 700; } .book .slant { font-style: italic; } .book .rules { font-family: var(--mono); }
 .split .hint { visibility: hidden; } .split canvas { cursor: pointer; }
 /* the line, its handle, and what is on either side */
