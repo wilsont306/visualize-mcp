@@ -9,8 +9,8 @@ const STEPS = [
 ], END = 19.5;
 // Of those who leave: when the first water sets out for it; on which sides three take hold of it while it still stands in the crystal, and on which side of it each of these comes up; when it comes loose, and when it is where it floats to; when it sets out on the way back, and when it is home.
 const LEAVES = [
-  [1.9, [[-1.05, -.85], [-.2, -.2], [.65, .65]], 7.1, 8.8, 15.1, 16.65], [8.7, [[-.3, -.3], [.7, .7], [1.7, 1.3]], 11, 12.3, 15.2, 16], [11.65, [[-.5, -.5], [.5, .15], [1.45, .95]], 12.7, 13.9, 14.95, 15.95],
-  [11.95, [[-.25, .5], [.85, .85], [1.85, 2]], 13, 14.1, 14.95, 15.8], [13.45, [[-.4, -.4], [.55, .4], [1.55, 1.55]]],
+  [1.9, [[-1.05, -.85], [-.2, -.2], [.65, .65]], 7.1, 8.8, 15.1, 16.65], [8.7, [[-.2, -.3], [.7, .7], [1.7, 1.3]], 11, 12.3, 15.2, 16], [11.65, [[-.5, -.6], [.5, -.25], [1.45, .1]], 12.7, 13.9, 14.95, 15.95],
+  [11.95, [[-.2, .5], [.85, .85], [1.7, 2]], 13, 14.1, 14.95, 15.8], [13.45, [[-.4, -.4], [.55, 1], [1.55, 1.55]]],
 ];
 const NEVER = [90, 91, 92, 93], DRY = 14.9, LOW = 17.3, AGAIN = 18.1;   // the last one stays. When the water begins to go, when it is all gone, and when it and the picture at rest come back
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), between = (t, a, b, c, d) => soft(t, a, b) * (1 - soft(t, c, d));   // there from b to c
@@ -39,16 +39,18 @@ export function story(phone) {
   const crew = (w) => { const q = Math.floor(w / 6), k = w % 6, [first] = LEAVES[q], [loose, there] = free(q), shown = k < 3 && q < 2, comes = k < 3 ? first + k * .16 : mix(loose, there, [.7, .44, .2][k - 3]); return { q, k, by: q ? k : BY[k], shown, comes, near: comes + (shown ? 1 : .65) }; };
   const held = (w, t) => {
     const { q, k, by, shown, comes, near } = crew(w), { what } = ions[q], home = homes[q], p = at(q, t), floating = (L.goes[q]?.[3] ?? 0) + k / 6 * TAU, [side, from] = LEAVES[q][1][k] ?? [floating];
-    const turned = shown ? soft(t, near - .1, near + .5) : soft(t, near - .45, near + .1), far = shown ? mix(1.42, 1, soft(t, near + .5, near + .85)) : mix(1.3, 1, soft(t, near - .25, near + .15)), till = q ? free(q)[0] : 4.75, shine = shown ? between(t, near, near + .05, till, till + .05) : 0;
+    const turned = shown ? soft(t, near - .1, near + .5) : soft(t, near - .45, near + .1), far = shown ? mix(1.42, 1, soft(t, near + .5, near + .85)) : k < 3 ? mix(1.3, 1, soft(t, near - .25, near + .15)) : 1, till = q ? free(q)[0] : 4.75, shine = shown ? between(t, near, near + .05, till, till + .05) : 0;
     const o = holding(L, { what, x: p.x, y: p.y, z: p.z }, mix(side, floating, gone(q, t)), by, far); o.way += (1 - turned) * (by % 2 ? 2.3 : -2.3); if (shine) o.lit = what === 'Na' ? [shine] : [0, by % 2 ? shine : 0, by % 2 ? 0 : shine]; if (t >= near) return o;
     const u = soft(t, comes, near), x = k < 3 ? clamp(home.x + Math.cos(from) * 1.5, -half + .35, half - .35) : o.x, z = k < 3 ? clamp(home.z + Math.sin(from) * 1.5, L.water + .45, foot - .4) : o.z; return { x: mix(x, o.x, u), y: mix(FLOOR + .16, o.y, 1 - (1 - u) ** 2), z: mix(z, o.z, u * u), way: o.way, size: soft(t, comes - .1, comes + .25), pale: 1 - soft(t, comes, comes + .6) };
   };
-  // When it dries they let go of their ion: three as it sets out for home, the others when it gets there. Those who have a free way up to the open end fly off, and leave no shadow on the ground; the rest is water among water again.
-  const lets = (q, k) => { const [, , back, home] = free(q); return q === last ? DRY + .05 + k * .12 : k < 3 ? home - .35 + k * .05 : back - (k > 3 ? .15 : .05); }, flies = (q, k) => q === last || goes[q].z < (k < 3 ? .5 : -.5);
+  // What is there at rest goes a little down and fades at first, and comes up again at the end: the three waters at the corner, then each ion that floats, as one with its six, then the water alone. `n`: which of these
+  const rest = (n, o, t) => { const from = AGAIN + n * .06, here = Math.max(1 - soft(t, 0, .35), soft(t, from, from + .75)); return here ? { ...o, y: o.y - .38 * (1 - here), size: smooth(0, .4, here), pale: 1 - here } : null; };
+  // When it dries they let go of their ion: three as it sets out for home, which stay behind, the others when it gets there. Those who have a free way up to the open end fly off, and leave no shadow on the ground; the rest is water among water again.
+  const lets = (q, k) => { const [, , back, home] = free(q); return q === last ? DRY + .05 + k * .08 : k < 3 ? home - .35 + k * .05 : back - (k > 3 ? .15 : .05); }, flies = (q, k) => q === last || goes[q].z < (k < 3 ? .5 : -.5);
   const water = (w, t) => {
-    const here = w < rests ? Math.max(1 - soft(t, 0, .35), soft(t, AGAIN + w * .015, AGAIN + .75 + w * .015)) : 0; if (here) return { ...all[w], y: mix(FLOOR + .12, all[w].y, here), size: smooth(0, .4, here), pale: 1 - here };
-    const o = held(w, t), { q, k } = crew(w), from = lets(q, k); if (t < from) return o;
-    if (!flies(q, k)) { const u = even(t, from, from + .5), p = at(q, t), out = 1 + .45 * u * u; return { ...o, x: mix(p.x, o.x, out), y: o.y - .25 * u * u, z: mix(p.z, o.z, out), size: 1 - smooth(.55, 1, u), pale: smooth(0, .8, u) }; }
+    const still = w < rests && rest(Math.floor((w + 3) / 6), all[w], t); if (still) return still;
+    const { q, k } = crew(w), from = lets(q, k), then = k < 3 ? t : Math.min(t, from), o = held(w, then); if (t < from) return o;
+    if (!flies(q, k)) { const u = even(t, from, from + .35), p = at(q, then), out = 1 + .45 * u * u; return { ...o, x: mix(p.x, o.x, out), y: o.y - .25 * u * u, z: mix(p.z, o.z, out), size: 1 - smooth(.55, 1, u), pale: smooth(0, .8, u) }; }
     const u = even(t, from, from + 1); return { x: mix(o.x, k < 3 ? half * (.05 + k * .1) : o.x * 1.2, smooth(0, 1, u)), y: o.y + .9 * smooth(0, .4, u), z: mix(o.z, L.water - 1.1, u * u), way: o.way + u * (w % 2 ? 1 : -1), size: 1 - smooth(.6, 1, u), pale: .75 * u, shade: 1 - smooth(0, .4, u) };
   };
   // The water they are in goes down to the foot of the beaker, and with it what lies on the ground, strip by strip.
@@ -61,7 +63,7 @@ export function story(phone) {
   const told = (t) => {
     const list = [], up = raised(t); list[ONE.crystal] = { p: up }; for (let w = 0; w < all.length; w++) lay(list, w, water(w, t));
     ions.forEach((_, q) => { const p = at(q, t), gone = p.distanceTo(homes[q].clone().add(up)), seen = smooth(.25, .5, gone); list[ONE.ion(q)] = { p }; if (q && gone < .12) list[ONE.dark(q)] = { p: up }; if (seen) list[ONE.below(q)] = { p: under(q), size: seen }; });
-    floats.forEach((o, i) => { const here = Math.max(1 - soft(t, 0, .35), soft(t, AGAIN, AGAIN + .8)); if (here > .02) list[ONE.floats(i)] = { p: V(o.x, mix(FLOOR, o.y, here), o.z), size: here, pale: 1 - here }; }); return [...list];
+    floats.forEach((o, i) => { const { size, pale, ...p } = rest(i + 1, o, t) ?? {}; if (size > .02) list[ONE.floats(i)] = { p: place(p), size, pale }; }); return [...list];
   };
 
   /* ---- Yellow: what it is about, and what holds. It lies over the balls, along the reader's line of sight. ---- */
