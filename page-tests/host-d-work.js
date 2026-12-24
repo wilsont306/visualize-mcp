@@ -26,9 +26,9 @@ const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: 
 // Opens a lesson in one of them, closed after use. width: another than the place's. full: in full screen, so tall.
 // choose: what the student picks in the settings, by its words there. change: other values for some of the lesson's
 // blocks, by their id. only: the ids of the blocks the lesson has, if not all. blocks: others than its own. python: the
-// page gets Python from a local copy ('runs'), is refused it ('fails'), or is left loading it. photo: a step's photo, by
-// the step's id, in this shape. cap: how tall the chat lets the view be. chat: what becomes of its messages (TAKES).
-// start: the button of the first card that begins the lesson, if not the main one.
+// page gets Python from a local copy ('runs'), is refused it ('fails'), or is left loading it, until use calls refuse()
+// if it does. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be. chat: what
+// becomes of its messages (TAKES). start: the button of the first card that begins the lesson, if not the main one.
 async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, blocks: other, python, photo, cap, only, chat = 'takes', start }, use) {
   const { touch = false } = PLACES[place];
   const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
@@ -36,10 +36,16 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACE
   const { tab, frame, bridge, seen } = host;
   tab.setDefaultTimeout(20000);
   if (chat === 'refuses') bridge.onmessage = async () => ({ isError: true });
+  let refused = python === 'fails';
+  const waiting = []; // what the page asked for of Python, not answered yet
+  const refuse = () => {
+    refused = true;
+    return Promise.all(waiting.splice(0).map((route) => route.abort()));
+  };
   try {
     await paintChat(tab, theme);
     if (python === 'runs') await servePython(tab);
-    else await tab.route(/cdn\.jsdelivr\.net/, python === 'fails' ? (route) => route.abort() : () => {});
+    else await tab.route(/cdn\.jsdelivr\.net/, (route) => (refused ? route.abort() : waiting.push(route)));
     const { args, result } = results[example];
     const blocks = other ?? result.structuredContent.lesson.blocks.filter((b) => !only || only.includes(b.id)).map((b) => ({ ...b, ...change[b.id] }));
     if (photo) {
@@ -61,9 +67,9 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACE
       for (const words of choose) await frame.locator('#settings').getByRole('radio', { name: words, exact: true }).check();
       await frame.locator('#settings-btn').click();
     }
-    await use({ ...host, card: now(frame), settled: () => (full ? steady(frame) : fitted(tab, frame, seen, cap)) });
+    await use({ ...host, card: now(frame), refuse, settled: () => (full ? steady(frame) : fitted(tab, frame, seen, cap)) });
     // A chat that refuses Python says so in the console.
-    assert.deepEqual(seen.errors.filter((e) => python !== 'fails' || !/jsdelivr|Failed to load resource|dynamically imported module/.test(e)), []);
+    assert.deepEqual(seen.errors.filter((e) => !refused || !/jsdelivr|Failed to load resource|dynamically imported module/.test(e)), []);
   } finally {
     await tab.close();
   }
@@ -867,6 +873,29 @@ test("below a program longer than the view, a line's note is in sight when it op
         await settled();
         assert.equal(await card.locator('.err-card').isVisible(), said === 'stopped');
         assert.deepEqual(await outOfSight({ tab, card }, parts), [], `${place}, once it ${said}: out of sight`);
+      });
+    }
+  }
+});
+
+test('a check that waited for Python when it fails to load ends with what to do instead in view, and the button for it; under a student who is still typing nothing moves', { timeout: 90000 }, async () => {
+  for (const [place, height] of [['chat', 640], ['phone', 740]]) {
+    for (const waits of [true, false]) {
+      await lessonIn('python-basics', { place }, async ({ tab, frame, card, settled, refuse }) => {
+        await tab.setViewportSize({ width: PLACES[place].width + 20, height }); // with room for a scrollbar
+        await goTo(frame, 'predict-list');
+        await card.locator('.code-guess').fill('4 pear');
+        await settled();
+        await card.locator(MAIN).evaluate((b) => b.scrollIntoView({ block: 'end' }));
+        if (waits) await press(frame);
+        await until(() => card.locator('.status').innerText(), (words) => words === (waits ? 'Loading Python, then running…' : 'Loading Python… type your guess meanwhile.'), 'Python on its way');
+        await settled();
+        const before = await card.locator('.code-guess').boundingBox();
+        await refuse();
+        await until(() => label(frame), (words) => words === 'Check without running', 'Python not loaded');
+        await settled();
+        if (waits) assert.deepEqual(await outOfSight({ tab, card }, ['.py-down', MAIN]), [], `${place}: out of sight`);
+        else assert.deepEqual(await card.locator('.code-guess').boundingBox(), before, `${place}: the box typed in stays where it is`);
       });
     }
   }

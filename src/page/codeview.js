@@ -477,9 +477,12 @@ export function codeBlock(b, ctx) {
     down.hidden = false;
     const pressed = document.activeElement === runBtn; // it goes while Python is not there
     atFoot();
-    if (down.getClientRects().length) ctx.say(`${down.firstChild.textContent} ${instead.textContent}`.trim()); // said where it shows, not on another card
+    const shows = down.getClientRects().length > 0; // not on another card
+    if (shows) ctx.say(`${down.firstChild.textContent} ${instead.textContent}`.trim());
     // From Try again or Run, the keyboard goes to Try again, unless the student is typing meanwhile.
     if (pressed || (retried && ![guess, ed].includes(document.activeElement))) tryAgain.focus();
+    // A run or a check that waited for Python ends with this: what to do instead, in view with the button for it.
+    if (shows && busy) ctx.inView(() => ctx.showInTurn(down, c.acts));
   }
   if (ctx.ready) watch(ctx.ready);
 
