@@ -17,11 +17,11 @@ const FACE = V(0, Math.sin(.58), Math.cos(.58)), RIGHT = V(1), UP = FACE.clone()
 // `reach`: how far to the right the hand leads an ion. `tag`: its place on a phone. `labelled`: the ions with a label, by column, row and layer.
 const WIDE = {
   cols: 7, rows: 4, deep: 5, foot: [-3.1, 4.5], free: 2, water: 96, sea: [-2.1, .5, 6.35, .74, .74], reach: 2.7, sheet: 5.75, ruler: [2.5, 5.36], labelled: { Cl: [0, 3, 0], Na: [3, 3, 0] },
-  lanes: { Cl: [[.55, 2.7], [2.06, 2.6], [2.7, 2.6]], Na: [[.45, 5.05], [1.76, 5], [2.7, 3.1]] }, spots: [[2.42, 3.5], [1.75, 2.55], [1.65, 4.8], [-.85, 5.55]],
+  lanes: { Cl: [[.55, 2.7], [2.06, 2.6], [2.7, 2.6]], Na: [[.45, 5.05], [1.76, 5], [2.7, 3.1]] }, spots: [[2.3, 3.5], [1.75, 2.55], [1.65, 4.8], [-.85, 5.55]],
 };
 const PHONE = {
-  cols: 5, rows: 4, deep: 3, foot: [-.72, 5.84], free: 1, water: 44, sea: [-.55, 1.9, 7.3, .68, 1.35], reach: 2, tag: [1.27, .3], labelled: { Cl: [0, 3, 0], Na: [3, 3, 0] },
-  lanes: { Cl: [[1.75, 4], [2.5, 3.95]], Na: [[1.6, 6.2], [2.5, 6.15]] }, spots: [[1.6, 6.05]],
+  cols: 5, rows: 4, deep: 3, foot: [-.72, 5.84], free: 1, water: 44, sea: [-.55, 1.7, 7.3, .68, 1.35], reach: 2, tag: [1.27, .3], labelled: { Cl: [0, 3, 0], Na: [3, 3, 0] },
+  lanes: { Cl: [[1.55, 6.05], [2.6, 5.95]], Na: [[1.68, 3.6], [2.5, 3.55]] }, spots: [[1.72, 3.6]],
 };
 
 /* ---- A ball drawn by hand: a flat tint, one hard step of shade, a few strokes in it, and a sign that faces the reader ---- */
@@ -99,15 +99,16 @@ function mount(d) {
   }
   const beside = (o, { step }) => cells.get(String(o.at.map((n, k) => n + step[k]))), friends = (o) => SIDES.map((s) => beside(o, s)).filter(Boolean);
   const open = (o) => SIDES.filter((s) => !beside(o, s) && (o.at[1] || s.step[1] >= 0));   // the table is no way out
-  // HIGH: how high an ion travels at most, so that nothing leaves the picture at the top. `exit`: where it comes out. `past`: how far a place is past the crystal's right face.
-  const HIGH = 2.25, exit = (o) => { const p = o.home.clone(); for (const s of open(o)) p.addScaledVector(s.way, STEP * 2); p.y = Math.min(p.y, HIGH); return p; }, past = (p) => dir.copy(p).sub(foot).dot(SIDES[0].way) - (cols - 1) / 2 * STEP;
-  // Whoever is held by fewest goes next: of those the corner by the water, from the top down.
-  const next = () => { const score = (o) => friends(o).length * 1000 - (o.at[0] + o.at[2]) * 60 - o.at[1] * 9 - o.at[0]; return [...cells.values()].sort((a, b) => score(a) - score(b))[0] ?? null; };
+  // `lower`: the kind whose lane is in front, lower on the page. HIGH: how high an ion travels at most, so that nothing leaves the picture at the top.
+  // `exit`: where it comes out, over the top only if it goes to the lane behind or has no other way. `past`: how far a place is past the crystal's right face, or its front if the lane is there.
+  const lower = plan.lanes.Na[0][1] > plan.lanes.Cl[0][1] ? 'Na' : 'Cl', HIGH = 2.25, exit = (o) => { const p = o.home.clone(), ways = open(o); for (const s of ways) if (!s.step[1] || o.what !== lower || ways.length === 1) p.addScaledVector(s.way, STEP * 2); p.y = Math.min(p.y, HIGH); return p; }, past = (o, p) => { dir.copy(p).sub(foot); return Math.max(dir.dot(SIDES[0].way) - (cols - 1) / 2 * STEP, o.what === lower ? dir.dot(SIDES[2].way) - (deep - 1) / 2 * STEP : -9); };
+  // Whoever is held by fewest goes next: of those the corner by the water, from the top down; then along the side, or on a phone along the front, away from the labels.
+  const next = () => { const score = (o) => friends(o).length * 1000 - o.at[0] * 61 - o.at[2] * (plan.tag ? 140 : 60) - o.at[1] * 9; return [...cells.values()].sort((a, b) => score(a) - score(b))[0] ?? null; };
 
-  /* Water: at work for an ion, idle at a spot, or not in use (under the table). Out of the lake it grows where it is wanted, and dries up where it is. */
+  /* Water: at work for an ion, idle at a spot, or not in use (far under the table). Out of the lake it grows where it is wanted, and dries up where it is. */
   const SIX = [0, 1, 2, 3, 4, 5]; let side = 9, shore = 0, middle = 0;   // from the middle of the page to its edge; the left end of the lake; the height on the page between the two lanes
   const waters = Array.from({ length: plan.water }, (_, i) => { const beat = (.5 + i * .618) % 1, w = { p: V(0, -9), v: V(), q: new T.Quaternion(), rest: turnTo(flat((.375 + beat * .75) * TAU)), beat, goal: V(), job: null, slot: 0, way: V(), side: 1, spot: null, near: 0, size: 0, mark: 0, c: PENS.O }; w.of = w; return w; });
-  const crew = (o) => waters.filter((w) => w.job === o), fresh = ({ x, y, z }) => { const w = waters.find((one) => one.p.y < 0); if (w) { w.p.set(x, Math.max(SIZE.O, y), z); w.v.set(0, 0, 0); } return w; };
+  const crew = (o) => waters.filter((w) => w.job === o), fresh = ({ x, y, z }) => { const w = waters.find((one) => one.p.y < -5); if (w) { w.p.set(x, Math.max(SIZE.O, y), z); w.v.set(0, 0, 0); } return w; };
   // Every spot has its water, but for those where a free ion is to be: there it dries up.
   const refill = () => {
     for (const s of plan.spots) {
@@ -139,15 +140,15 @@ function mount(d) {
   const work = (o) => { turn = o; if (o) open(o).forEach((s, k) => send(o, k, s.way)); refill(); };
   // Whoever held the ion lets go, and the waters that pulled at it take their places in its ring.
   const release = (o) => {
-    o.ties = friends(o); cells.delete(String(o.at)); o.free = true; order.push(o); if (o !== held) o.via = exit(o);
+    o.ties = friends(o); cells.delete(String(o.at)); o.free = true; order.push(o); tagged = null; if (o !== held) o.via = exit(o);
     const here = crew(o), left = [...SIX]; if (here.length) o.spin = Math.atan2(here[0].way.dot(UP), here[0].way.dot(RIGHT));
     for (const w of here) { left.sort((a, b) => ring(o, b).dot(w.way) - ring(o, a).dot(w.way)); w.slot = left.shift(); w.side = w.slot % 2 ? 1 : -1; } float();
   };
   const back = (o) => { for (const w of crew(o)) w.job = null; order.splice(order.indexOf(o), 1); cells.set(String(o.at), o); o.free = false; o.goal.copy(o.home); o.via = exit(o); float(); };
 
   /* What happens, and when. A stage has its words, its least time, what it does, and what must be over before the next. */
-  let queue = null, until = 0, going = null, left = 0, beat = 0, hush = 0, flood = 0, wet = 0, chapter = 0;
-  const ready = () => { if (!turn || turn.free) work(next()); }, pull = [() => { ready(); return PULLS[turn.what]; }, 2, null, () => !d.still && turn.strain < .85], off = () => release(turn);
+  let queue = null, until = 0, going = null, left = 0, beat = 0, hush = 0, flood = 0, wet = 0, chapter = 0, might = 0;   // `might`: how hard the waters pull at the ion they are at
+  const ready = (force = 1) => { might = force; if (!turn || turn.free) work(next()); }, pull = [() => { ready(); return PULLS[turn.what]; }, 2, null, () => !d.still && turn.strain < .85], off = () => release(turn);
   // The next one goes when the one before it is nearly at its place.
   const clear = () => { const last = order.at(-1); return !last || last.p.distanceTo(last.goal) < .9; }, peel = () => { if (left && (d.still || turn.strain > .8 && clear())) { release(turn); left--; work(next()); } return left > 0; };
   // One after the other they set out for home: until all have, or until all are there.
@@ -157,7 +158,7 @@ function mount(d) {
     ['Let more go', [['Each one gone loosens the next', 2, () => { left = 3; ready(); }, peel], ['Row by row, the least held go first', 2, () => { left = 3; }, peel]]],
     ['Let it dry', [['As it dries, the ions meet again', 1.5, () => { flood = 0; for (const w of crew(turn)) w.job = null; turn = null; }, ebb(false)], ['Plus to minus, they stack again', 2, null, ebb(true)]]],
   ];
-  const rest = () => { queue = going = null; left = 0; if (cells.size < 9) chapter = 2; ready(); }, halt = () => { rest(); d.button(CHAPTERS[chapter][0]); };
+  const rest = () => { queue = going = null; left = 0; if (cells.size < 9) chapter = 2; ready(.18); }, halt = () => { rest(); d.button(CHAPTERS[chapter][0]); };
   const step = () => {
     if (!queue?.length) { queue = [...CHAPTERS[chapter][1]]; chapter = (chapter + 1) % CHAPTERS.length; }
     const [words, long, go, more] = queue.shift(); d.say(typeof words === 'string' ? words : words()); d.button(queue.length ? 'Next' : CHAPTERS[chapter][0]); going = more; until = time + long; hush = 0; go?.();
@@ -185,11 +186,11 @@ function mount(d) {
     const at = (w) => 1 - Math.exp(-w * dt); asked = [turn, hot, held]; wet = mix(wet, flood, at(1.7)); shore = sea.flood(wet, Math.min(8.5, side));   // on a very wide page the lake stays by the crystal
     for (const o of ions) {
       const mine = o === turn && !o.free; o.was.copy(o.p); if (o.via && (dt === Infinity || o.p.distanceTo(o.via) < (o.free ? .3 : .12))) o.via = null;
-      o.strain = mix(o.strain, mine ? crew(o).reduce((low, w) => Math.min(low, w.near), 1) * (queue ? 1 : .3) : 0, at(3.2)); aim.copy(o.via ?? o.goal).add(o.pull); if (mine && o !== held) for (const s of open(o)) aim.addScaledVector(s.way, STEP * o.strain * (.2 + .03 * Math.sin(time * 2)));
+      o.strain = mix(o.strain, mine ? crew(o).reduce((low, w) => Math.min(low, w.near), 1) * might : 0, at(3.2)); aim.copy(o.via ?? o.goal).add(o.pull); if (mine && o !== held) open(o).forEach((s, k) => aim.addScaledVector(s.way, STEP * o.strain * (.34 + .07 * Math.sin(time * 4 + k * 2.1))));   // each water pulls at its side, by turns the more
       // Free ions make way for the one in the hand, as far as the reader sees them apart.
       if (o.free && held?.free && o !== held) { dir.set(aim.x - held.p.x, 0, (aim.z - held.p.z) * FACE.y); const room = Math.max(0, 1.4 - dir.length()); dir.normalize(); aim.x += dir.x * room; aim.z += dir.z * room / FACE.y; }
       // Its way leads over the crystal, never through it: first up, then across.
-      if (dt < Infinity && o !== held && (o.free ? !o.via && past(o.p) < .45 : o.via && past(o.via) < .45 && Math.hypot(o.via.x - o.p.x, o.via.z - o.p.z) > .4)) { aim.y = HIGH; if (o.p.y < 1.9 && past(o.p) < .9) { aim.x = o.p.x; aim.z = o.p.z; } }
+      if (dt < Infinity && o !== held && (o.free ? !o.via && past(o, o.p) < .45 : o.via && past(o, o.via) < .45 && Math.hypot(o.via.x - o.p.x, o.via.z - o.p.z) > .4)) { aim.y = HIGH; if (o.p.y < 1.9 && past(o, o.p) < .9) { aim.x = o.p.x; aim.z = o.p.z; } }
       follow(o.p, o.v, aim, o === held ? 14 : 2.8, dt); o.lit = mix(o.lit, asked.includes(o) ? 1 : 0, at(8));
       // An ion that has left the picture is not drawn, and its waters are free for others; so are those of one that is led onto dry paper.
       const gone = o.out && !o.via && o.p.distanceTo(o.goal) < .4; if (gone || o.free && !inLake(o)) for (const w of crew(o)) w.job = null; else if (o.free) close(o);
@@ -239,9 +240,10 @@ function mount(d) {
     // The tag says what holds the ion in question, and fills up while it is pulled. It stands over or under the water that is at it: by the crystal towards the middle, out in the water towards the edge, where there is room. On a phone it has a place of its own beside the crystal.
     tag.hidden = !o; if (!o) return; const n = friends(o).length, busy = crew(o), pulling = busy.filter((w) => w.near > .8).length, crowd = `${pulling} water${pulling === 1 ? '' : 's'}`;
     write(tag, o.free ? inLake(o) ? `${crowd}${plan.tag ? '\n' : ' '}round it` : 'no water here' : `${n} ions hold it\n${queue ? `${crowd} pull${pulling === 1 ? 's' : ''}` : !open(o).length ? 'no way out' : o === held ? 'pull harder' : 'pull it off'}`); tag.style.setProperty('--pull', `${effort * 100}%`);
-    const [w, h] = tag.half, reach = o.r * (busy.length ? (NEAR[o.what] + SIZE.O) / o.s : 1) + h + 2, low = o.y > middle;
-    if (o.free || !plan.tag && !busy.length) aim.set(o.x, o.y + (o.free && (low || o.y - reach < h + 2) ? reach : -reach), -50);
-    else if (plan.tag) aim.set(...d.spot(V(plan.tag[0], 0, plan.tag[1])).slice(0, 2), -50);
+    const [w, h] = tag.half, reach = o.r * (busy.length ? (NEAR[o.what] + SIZE.O) / o.s : 1) + h + 2, low = o.free && o !== held ? o.what === lower : o.y > middle;
+    const own = plan.tag && d.spot(V(plan.tag[0], 0, plan.tag[1]));
+    if (o.free || !plan.tag && !busy.length) { const under = o.free && (low || o.y - reach < h + 2); aim.set(own && !under ? Math.max(o.x, own[0]) : o.x, o.y + (under ? reach : -reach), -50); }
+    else if (own) aim.set(own[0], own[1], -50);
     else { const y = o.y + (low ? -1 : 1) * (reach + 12); aim.set(o.x + 6, y, 0); for (const b of cells.values()) if (b !== o && Math.abs(b.y - y) < b.r + 20) aim.x = Math.max(aim.x, b.x + b.r + 6); }
     tagAt.lerp(aim, o === tagged ? u : 1); tagged = o; tag.style.transform = `translate(${tagAt.x}px, ${tagAt.y}px) translate(${tagAt.z}%, -50%)`;
     // A line goes from the edge of the tag to the edge of an ion in the crystal.
@@ -299,6 +301,6 @@ export default {
   labels: [
     { text: 'Chloride ion, Cl⁻', at: (d) => d.root.userData.end('Cl'), to: [0, -12] },
     { text: 'Sodium ion, Na⁺', at: (d) => d.root.userData.end('Na'), to: [0, -26] },
-    { text: 'Water, H₂O', at: (d) => d.phone ? d.root.userData.end('O') : null, to: [0, -20] },
+    { text: 'Water, H₂O', at: (d) => d.phone ? d.root.userData.end('O') : null, to: [0, -13] },
   ],
 };
