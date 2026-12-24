@@ -142,7 +142,7 @@ function mount(d) {
   const knife = new T.Plane(V(0, 0, -1)), lid = new T.Plane(V(0, -1, 0)); for (const [group, plane] of [[shell, knife], [face, lid]]) group.traverse(({ material }) => { if (material) Object.assign(material, { clippingPlanes: [plane], clipShadows: true }); });
 
   /* What it shows in the middle: rooms, the shafts behind them, the part shown larger, a scale, north, and somebody 1.7 m tall */
-  const S = 55, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = SHAFTS.map((l) => l.flat());
+  const S = 48, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = SHAFTS.map((l) => l.flat());
   add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); add(pen(shafts, .4, INK, .07), open); const lit = add(pen(shafts, 1.8, C.yellow, .065), open);
   add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 25, foot + 8, .5);
   const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -6.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
@@ -151,7 +151,7 @@ function mount(d) {
   const low = [H0]; while (low.at(-1) < H1 - .5) low.push(low.at(-1) + .6 + rnd() * .2);
   const rag = low.map(() => rnd()), left = (k) => P0 + .3 + rag[k >> 1] * 1.5, right = (k) => Math.min(P1, -2.6 + (H1 - low[(k >> 1 << 1) + 1]) * 1.06 + rag[(k >> 1) + 9] * .9), last = low.length - 2;
   const { king, ante, door, sill, gallery } = ROOMS, hall = trim(trim(gallery, ([n]) => P1 - n), ([, h]) => h - H0), high = [king, ...GAPS], rooms = [...high, ante, door, sill, hall];
-  const chunk = masonry(heart, low, left, right, [.9, 1.9], .06, rooms); add(walls([[...chunk].reverse()], 6, mat(STONE[0])), heart);
+  const chunk = masonry(heart, low, left, right, [.9, 1.9], .06, rooms); add(walls([[...chunk].reverse()], 6, mat(STONE[0])), heart); add(pen(edges(chunk), .16, INK, -6), heart);
   for (const [list, back] of [[high, 3.2], [[ante, door, sill], .85], [[hall], 1.05]]) { flat(add(walls(list, back, red), heart)); add(sheet(list, deep, -back), heart); }
   add(sheet(GRANITE, granite, .012), heart); add(sheet(ROOF, mat(STONE[1]), .012), heart); add(pen([...GRANITE, ...ROOF].flatMap(edges), .06, THIN, .02), heart); add(pen([chunk, ...rooms].flatMap(edges), .1, INK, .03), heart);
   // Joints on the tops of its steps, and on its top
@@ -203,7 +203,7 @@ function mount(d) {
   function settle() {
     const now = [way, s, shut, light, told].join(); if (now === drawn) return; drawn = now; slice();
     const p = [...WAYS[way].slice(0, MILES[way].findLastIndex((m) => m < s - 1e-6) + 1), spot(way, s)], here = p.at(-1), i = p.findIndex(([, h]) => h > H0 + .7), near = i > 0 && here[0] < P1 && !closed();
-    far(s < .1 ? [] : p); close(near ? [along(p[i - 1], p[i], (H0 + .7 - p[i - 1][1]) / (p[i][1] - p[i - 1][1])), ...p.slice(i)] : []); dot.position.set(...here, 1.2); dot.scale.setScalar(1);
+    far(s < .1 ? [] : p); close(near ? [along(p[i - 1], p[i], (H0 + .7 - p[i - 1][1]) / (p[i][1] - p[i - 1][1])), ...p.slice(i)] : []); dot.position.set(...here, 1.2); dot.scale.setScalar(told ? 1 : 1.5);
     const stoop = Math.max(...[door, sill].map(([[a], [b]]) => ease(1.5 + Math.min(here[0] - a, b - here[0]) * 2)));   // in the low passages before and after the antechamber
     walker.position.set(near ? here[0] : -9.2, near ? here[1] - .7 : 43, near ? -.5 - .55 * clamp((-8.4 - here[0]) / .8) : -1.05); walker.scale.y = near ? 1 - .4 * stoop : 1; figure.color.set(near ? C.yellow : C.white);
     rays.set(fall.map((f) => { const u = ease((light - f.late) / .5), c = f.through ? C.yellow : C.soft; return u ? { ...between(f.from, f.from.clone().lerp(f.to, u), f.through ? .9 : .6), c } : { ...none, c }; })); ring.visible = light > 1;
@@ -262,7 +262,7 @@ function mount(d) {
         const u = 1 - Math.exp(-dt * 14); if (way !== aim.way || Math.abs(s - aim.s) > .02) go({ way, s }, aim, u); else ({ way, s } = aim);
         shut = Math.abs(shut - aim.shut) < .004 ? aim.shut : mix(shut, aim.shut, u / 3); light = aim.light;
       }
-      settle(); if (!told && dt) dot.scale.setScalar(1 + .2 * Math.max(0, Math.sin(t * 2)));   // until somebody touches it, a slow beat at the entrance: begin here
+      settle(); if (!told && dt) dot.scale.setScalar(1.5 + .3 * Math.max(0, Math.sin(t * 2)));   // until somebody touches it, a slow beat at the entrance: begin here
       tie.hidden = !at.both || closed();
     },
     move(x, y) { const to = !playing && nearest(x, y); if (!to) return back(); kept ??= { aim, told }; lead(to); hand('grab'); }, leave: back,
