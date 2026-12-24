@@ -28,3 +28,9 @@
 .code-sheet { box-sizing: border-box; width: 312px; margin: 0; padding: 16px 0 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: pre; transform-origin: 0 0; }
 .code-sheet span { display: block; padding: 0 18px; } .code-sheet .now { background: #ffe98a; } .code-sheet b { font-weight: 700; } .code-sheet i { color: #3c66bd; font-style: normal; } .code-sheet u { color: #b8402d; text-decoration: none; }
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
+
+/* The area under a curve */
+.sum { color: var(--ink); font: 560 25px/1 var(--mono); letter-spacing: -.03em; transform-origin: 0 0; }
+.tag { color: var(--ink); font: 560 14.5px/1 var(--sans); white-space: nowrap; transform-origin: 0 0; }
+.off { color: #b8402d; }
+.share { color: #243f7a; font: 600 13.5px/1 var(--mono); transform-origin: 0 0; }
