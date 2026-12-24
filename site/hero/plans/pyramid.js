@@ -58,14 +58,17 @@ const N = 50; export const courses = (fine) => Array.from({ length: N * fine + 1
 
 // How far a place is from an outline, in metres: 0 within it
 export const apart = ([n, h], line) => { let d = 1e9, odd = false; for (let i = 0, j = line.length - 1; i < line.length; j = i++) { const [a, b] = line[j], [c, e] = line[i], u = c - a, v = e - b, t = clamp(((n - a) * u + (h - b) * v) / (u * u + v * v)); d = Math.min(d, hyp(n - a - u * t, h - b - v * t)); if ((e > h) !== (b > h) && n < (a - c) * (h - e) / (b - e) + c) odd = !odd; } return odd ? 0 : d; };
-const AROUND = [HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLOWS.ante, box(-16, -5.9, 41.6, 61.3), ...ROOFS, lane(97, down(97), 40, down(40))].map((line) => { const [n, h] = [0, 1].map((i) => line.map((p) => p[i])); return { line, n0: Math.min(...n), n1: Math.max(...n), h0: Math.min(...h), h1: Math.max(...h) }; });
-export const nearest = (p) => { const [n, h] = p; let d = 1e9; for (const { line, n0, n1, h0, h1 } of AROUND) if (Math.max(n0 - n, n - n1, h0 - h, h - h1) < d) d = Math.min(d, apart(p, line)); return d; };
+const boxed = (line) => { const [n, h] = [0, 1].map((i) => line.map((p) => p[i])); return { line, n0: Math.min(...n), n1: Math.max(...n), h0: Math.min(...h), h1: Math.max(...h) }; }, off = ([n, h], { n0, n1, h0, h1 }) => Math.max(n0 - n, n - n1, h0 - h, h - h1);
+// … and from the nearest of several, if one of them is nearer than `d`
+export const nearestOf = (lines, all = lines.map(boxed)) => (p, d = 1e9) => { for (const one of all) if (off(p, one) < d) d = Math.min(d, apart(p, one.line)); return d; };
+export const nearest = nearestOf([HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLOWS.ante, box(-16, -5.9, 41.6, 61.3), ...ROOFS, lane(97, down(97), 40, down(40))]);
+const behind = nearestOf([BEHIND]);
 
 /* ---- How high it all stands. The pyramid leans out of the page, its tip most; around the rooms the stone is taken away, step by step; the rock goes down into the page. ---- */
 const STEP = .19, FLOOR = .02;
 export const lean = (h) => .59 + .10 * h / TOP;
 // … and how many steps down that is. Along the outside the stone is left as it was, but for the place where the way goes in; and around the hidden corridor it stays, so that this lies in it.
-export const stone = ([n, h]) => { const full = lean(h), t = clamp((nearest([n, h]) - 4) / 40), down = apart([n, h], BEHIND) < 2.5 ? 2 : Math.round((1 - t) * (full - FLOOR) / STEP); return [Math.max(FLOOR, full - down * STEP), down]; };
+export const stone = ([n, h]) => { const full = lean(h), t = clamp((nearest([n, h]) - 4) / 40), down = behind([n, h], 2.5) < 2.5 ? 2 : Math.round((1 - t) * (full - FLOOR) / STEP); return [Math.max(FLOOR, full - down * STEP), down]; };
 export const over = ([n, h]) => Math.max(...[[0, 0], [-3, 0], [3, 0], [0, 2.4], [0, -2.4]].map(([a, b]) => stone([n + a, h + b])[0])) + .012;   // just over all stone around a place
 export const LINED = .21, WAY = .175, HEART = .25;     // the white stone around the ways, the ways themselves, and the granite of the King's Chamber
 export const BEDS = [0, -10.6, -14.6, -18.6, -22.4, -26, -29.8, -34].map((h, i) => ({ h, y: -.03 - i * .046, wave: (n) => (i ? .35 * Math.sin(n * .031 + i * 1.7) + .22 * Math.sin(n * .21 + i * 2.3) + .16 * Math.sin(n * .53 + i) : 0) }));
