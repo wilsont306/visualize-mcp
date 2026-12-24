@@ -1,5 +1,6 @@
 // An animal cell: what its parts are called and do, where their names stand, and what one sees when one goes up to them.
 import { even, hyp } from '../sheets.js';
+import { story } from './cell-story.js';
 import { ball, carried, gene, golgi, mito, onNucleus, onRough, outward, plan, pores, ribosomes, skin, track, wall } from '../plans/cell.js';
 
 // What each part is called, and what it does in a few words.
@@ -24,7 +25,7 @@ const near = (L, phone) => {
   const views = {
     nucleus: () => ({ at: [nx, -.1, nz], r: 1.14 * nr, rise: 54, inner: [['dna', middle, [-1.15, -.66]], ['nucleolus', [L.core[0], -.06, L.core[1]], [1, -.8]], ['pore', beside(next(gates.filter(({ up }) => up > .5), [nx + (phone ? .3 : .6), 0, nz + nr]).at, .06, .02), [1, phone ? .95 : .73]]] }),
     dna: () => ({ at: middle, r: .42 }), nucleolus: () => ({ at: [L.core[0], -.1, L.core[1]], r: .4 }), pore: (place) => { const { at, way, up } = next(gates, place); return { at, r: .32, rise: Math.max(32, up * 57 + 4), turn: Math.max(-.5, Math.min(.5, Math.atan2(...way) * .6)) }; },
-    rough: () => ({ at: [shelf[0], -.25, shelf[1]], r: .7 * nr, rise: 50, inner: [['ribosome', next(rough, [shelf[0] - .3, 0, shelf[1] + .1]).at, [-1.1, -.7]]] }), ribosome: (place) => ({ at: next(rough, place).at, r: .16, rise: 48 }), free: (place) => ({ at: place, r: .2, rise: 60 }),
+    rough: () => ({ at: [shelf[0], -.25, shelf[1]], r: .7 * nr, rise: 50, inner: [['ribosome', next(rough, [shelf[0] - .05, 0, shelf[1] + .1]).at, [-1.1, -.7]]] }), ribosome: (place) => ({ at: next(rough, place).at, r: .16, rise: 48 }), free: (place) => ({ at: place, r: .2, rise: 60 }),
     smooth: () => ({ at: [L.smooth[0][0] + .3 * L.smooth[0][2], -.25, L.smooth[0][1] + .1], r: L.smooth[0][2], rise: 52 }), golgi: () => ({ at: sac, r: 1.02 * sacs[0].r * Math.sin(sacs[0].half) + .12, rise: 52, inner: [['vesicle', rider.at, phone ? [-1.1, .8] : [-1.25, -.95]]] }),
     vesicle: (place) => { const { at, rides } = next(load, place), [x, y, z] = rider.foot; return rides ? { at: [(x + at[0]) / 2, y, (z + at[2]) / 2], r: .19, rise: 46, inner: [['motor', [x, y + .05, z], [-1, .55]], ['thread', rail, [1, .85]]] } : { at, r: .2, rise: 60 }; },
     motor: () => ({ at: beside(rider.foot, 0, -.04), r: .1, rise: 38 }), thread: (place) => ({ at: place, r: .3, rise: 60 }), hub: () => ({ at: [L.hub[0] + .08, -.42, L.hub[1] - .04], r: .5, inner: [['thread', track(L, 1, .22), [1, .75]]] }),
@@ -45,6 +46,6 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'cell', parts: PARTS, own: OWN, layout: (phone) => ({ ...LAYOUTS[phone ? 'phone' : 'wide'], near: near(plan(phone), phone) }),
+  name: 'cell', parts: PARTS, own: OWN, story, action: 'Send a protein out', layout: (phone) => ({ ...LAYOUTS[phone ? 'phone' : 'wide'], near: near(plan(phone), phone) }),
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, hole: [even(wall(L), .06).reverse()] }; },
 };

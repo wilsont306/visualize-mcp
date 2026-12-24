@@ -1,6 +1,6 @@
 // Cuts an animal cell, open at the page, out of sheets. Runs in the worker; the plan says where everything lies.
 import { T, TAU, V, Pile, clamp, crowd, cut, disc, even, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
-import { FLOOR, LEDGES, MITO, ball, carried, curve, edgeOf, gene, golgi, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned, wall } from '../plans/cell.js';
+import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned, wall } from '../plans/cell.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in. NEAR: things too small for the whole picture are only drawn when a unit is at least so many pixels large.
 const NEAR = 250, INK = 0x1f2f57, P = {
@@ -44,7 +44,7 @@ export function* parts(phone) {
   {
     const thread = pile(), line = pile(), bead = pile(), wound = pile(), helix = pile(), list = [];
     bead.sheet(disc(0, 0, .026, 12), { y: .021, t: .042, top: 0xb43d50, side: 0x7d1f35, lip: 0xc9606c, print: P.dna, ink: .92, bevel: .007 });
-    wound.sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: P.bead, side: 0xe9a79c, print: P.bead, bevel: .006 }).rod(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * TAU * 1.67; return [Math.cos(a) * .027, i / 24 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 5 });
+    wound.sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: P.bead, side: 0xe9a79c, print: P.bead, bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
     const string = (points) => {
       const c = curve(points), n = Math.round(c.getLength() / .072), l = c.getSpacedPoints(n * 2); thread.rod(l.map((v, i) => [v.x, v.y + (i % 2 ? 0 : .012), v.z]), .0066, { top: P.dna, sides: 4 }); line.pen(l.map((v) => [v.x, v.y + .021, v.z]), [P.dna, 1, 1.3]);
       for (let i = 1; i < l.length; i += 2) { const d = l[i].clone().sub(l[i - 1]), a = Math.atan2(d.z, d.x); list.push({ p: l[i], q: new T.Quaternion().setFromAxisAngle(V(0, 1), -a).multiply(new T.Quaternion().setFromAxisAngle(V(1), .30 * Math.sin(i * 1.7))) }); }
@@ -85,18 +85,19 @@ export function* parts(phone) {
   function angle(x, z) { const a = Math.atan2(z - nz, x - nx); return a < 0 ? a + TAU : a; }   // a quarter turn faces the reader, half a turn is left
 
   /* The rough ER: flat sacs that lie around the nucleus like terraces, lower and wider as they go out, with ribosomes on them. */
-  // Two parts, the smaller one on top; the message runs between them.
-  const ribosome = (low, high, ink) => pile().sheet(disc(0, 0, .027, 14, (a) => 1 + .05 * Math.cos(2 * a) + .05 * Math.cos(3 * a + 1)), { y: .022, t: .024, top: low, side: low, lip: ink, bevel: .005, print: 0x5a73b8 }).sheet(disc(.010, 0, .021, 12, (a) => 1 - .22 * Math.cos(2 * a)), { y: .037, t: .017, top: high, side: low, lip: ink, bevel: .004, print: 0x5a73b8 });
+  // Two parts, the smaller one on top; the message runs between them. From near they are cut finer.
+  const ribosome = (low, high, ink, fine) => pile().sheet(disc(0, 0, .027, 14 * fine, (a) => 1 + .05 * Math.cos(2 * a) + .05 * Math.cos(3 * a + 1)), { y: .022, t: .024, top: low, side: low, lip: ink, bevel: .005, print: 0x5a73b8 }).sheet(disc(.010, 0, .021, 12 * fine, (a) => 1 - .22 * Math.cos(2 * a)), { y: .037, t: .017, top: high, side: low, lip: ink, bevel: .004, print: 0x5a73b8 });
+  const both = (part, colours, list) => [many(part, ribosome(...colours, 1), list, { upto: 2 * NEAR }), many(part, ribosome(...colours, 2), list, { from: 2 * NEAR, bare: true })];
   {
-    const n = L.rough.length, tone = steps(P.rough[1], P.rough[0], 6), R = nr + .15 + (n - 1) * .195 + .3, box = [nx - R * 1.04, nz - R, nx + R * .8, nz + R], message = pile(), lists = ribosomes(L);
+    const n = L.rough.length, tone = steps(P.rough[1], P.rough[0], 6), R = nr + .15 + (n - 1) * .195 + .3, box = [nx - R * 1.04, nz - R, nx + R * .8, nz + R], p = pile(), message = pile(), lists = ribosomes(L);
     for (let k = 0; k < n; k++) {
-      const p = pile(), [from, to] = L.rough[k], mid = (from + to) / 2, half = (to - from) / 2, y = roughHigh(k), f = field((x, z) => { const a = angle(x, z), r = hyp((x - nx) / 1.04, z - nz), w = reach(L, k, a); return smax(smax(r - w, nr - .37 + k * .195 - r, .06), (Math.abs(a - mid) - half) * r, .16); }, box, .045);
+      const [from, to] = L.rough[k], mid = (from + to) / 2, half = (to - from) / 2, y = roughHigh(k), f = field((x, z) => { const a = angle(x, z), r = hyp((x - nx) / 1.04, z - nz), w = reach(L, k, a); return smax(smax(r - w, nr - .37 + k * .195 - r, .06), (Math.abs(a - mid) - half) * r, .16); }, box, .045);
       p.sheet(cut(f, .012), { y: y - .05, t: .03, top: tone[k], side: tint(P.rough[1], 0xffffff, .5), print: 0xa9bfe9 }).sheet(cut(f), { y, t: .03, top: tone[k], print: 0xa9bfe9, pen: [P.roughInk, k === n - 1 ? 1 : .55, .8] });
       if (k === n - 1) taken.push((x, z) => Math.max(hyp((x - nx) / 1.04, z - nz) - reach(L, k, angle(x, z)) - .04, (Math.abs(angle(x, z) - mid) - half) * nr));
-      yield thing('rough', p);
     }
-    for (const row of lists) if (row.length > 3) message.rod(new T.CatmullRomCurve3(row.flatMap(({ at: [x, y, z] }, i) => { const n = row[i + 1]?.at; return n ? [V(x, y + .0155, z), V((x + n[0]) / 2 + .008, y + .0115, (z + n[2]) / 2 + (i % 2 ? .006 : -.006))] : [V(x, y + .0155, z)]; })).getPoints(row.length * 6).map((v) => v.toArray()), .0034, { top: P.message, sides: 4, pen: [P.nucleusInk, .5, 0] });
-    yield many('ribosome', ribosome(0xbfc4dc, 0xffffff, 0x7486c0), lists.flat().map(({ at, k, a, size }) => ({ p: V(...at), turn: a + size * 9, size, c: tint(tone[k], 0x2b4a9e, .5) }))); yield thing('ribosome', message, { from: NEAR });
+    yield thing('rough', p);
+    for (const row of lists) if (row.length > 3) message.rod(new T.CatmullRomCurve3(row.flatMap(({ at: [x, y, z] }, i) => { const n = row[i + 1]?.at; return n ? [V(x, y + .0155, z), V((x + n[0]) / 2 + .008, y + .0115, (z + n[2]) / 2 + (i % 2 ? .006 : -.006))] : [V(x, y + .0155, z)]; })).getPoints(row.length * 5).map((v) => v.toArray()), .0034, { top: P.message, sides: 4, pen: [P.nucleusInk, .5, 0] });
+    yield* both('ribosome', [0xbfc4dc, 0xffffff, 0x7486c0], lists.flat().map(({ at, k, a, size }) => ({ p: V(...at), turn: a + size * 9, size, c: tint(tone[k], 0x2b4a9e, .5) }))); yield thing('ribosome', message, { from: NEAR });
   }
 
   /* The smooth ER: a net of tubes, two storeys of paper lace. */
@@ -166,23 +167,23 @@ export function* parts(phone) {
     for (const one of L.vesicles) { const at = ball(L)(one); cup(v.at(...at, at[0] * 5, one[2])); load(v); taken.push((q, s) => hyp(q - at[0], s - at[2]) - one[2]); }
     // The one that rides on a track is not there while the story is told, which needs that track.
     const [i, t, size] = L.rider, { foot, turn, side, at } = carried(L, i, t, size); taken.push((q, s) => hyp(q - at[0], s - at[2]) - size);
-    yield thing('vesicle', load(cup(pile().at(...at, 1, size))), { bare: true }); yield thing('motor', walker(pile().at(...foot, turn), side), { from: 100, bare: true });
+    yield thing('vesicle', load(cup(pile().at(...at, 1, size))), { player: 'rider', bare: true }); yield thing('motor', walker(pile().at(...foot, turn), side), { player: 'rider', from: 100, bare: true });
     yield thing('lyso', p); yield thing('vesicle', v);
   }
 
   /* The membrane's two rows of lipids, heads out and tails in, and the channels that sit in it, with what they let through. */
   {
-    const head = pile().sheet(disc(0, 0, .035, 16), { y: .017, t: .02, top: 0xd3def1, print: 0xa9bce2, side: 0xb4c5e4, lip: 0x8ba3d2, bevel: .007 }), tails = pile(), tail = pile(), gates = pile(), ions = pile(), list = [], { n, out, doors, at } = skin(L), apart = (i, k) => Math.min(Math.abs(i - k), n - Math.abs(i - k));
-    for (const o of [-.012, .012]) tail.rod([[.030, .002, o * .8], [.050, .002, o], [.072, .002, o * .55], [.097, .002, o * 1.1]], .0046, { top: 0x9fb4dd, sides: 5 });
+    const head = pile().sheet(disc(0, 0, .035, 16), { y: .017, t: .02, top: 0xd3def1, print: 0xa9bce2, side: 0xb4c5e4, lip: 0x8ba3d2, bevel: .007 }), tails = pile(), tail = pile(), gates = pile(), ions = pile(), list = [], parting = [], { n, out, doors, at } = skin(L), { middle, reach } = door(L), apart = (i, k) => Math.min(Math.abs(i - k), n - Math.abs(i - k));
+    for (const o of [-.012, .012]) tail.rod([[.030, .002, o * .8], [.050, .002, o], [.072, .002, o * .55], [.097, .002, o * 1.1]], .0046, { top: 0x9fb4dd, sides: 4 });
     for (let i = 0; i < n; i++) if (doors.every((k) => apart(i, k) >= 1.6)) for (const [inn, s] of [[.058, 1], [.254, -1]]) {
-      const [x, z] = at(i, inn), [ox, oz] = out[i]; list.push({ p: V(x, .22, z), turn: Math.atan2(-oz * s, -ox * s) }); for (const [o, b] of [[-.012, -.004], [.014, .022]]) tails.pen([at(i, inn + s * .034, o), at(i, inn + s * .066, o + b * .2), at(i, inn + s * .098, o + b)].map(([x, z]) => [x, .222, z]), [0x8fa5d2, .8, 0]);
+      const [x, z] = at(i, inn), [ox, oz] = out[i]; (apart(i, middle) > reach ? list : parting).push({ p: V(x, .22, z), turn: Math.atan2(-oz * s, -ox * s) }); for (const [o, b] of [[-.012, -.004], [.014, .022]]) tails.pen([at(i, inn + s * .034, o), at(i, inn + s * .066, o + b * .2), at(i, inn + s * .098, o + b)].map(([x, z]) => [x, .222, z]), [0x8fa5d2, .8, 0]);
     }
     const shapes = [-1, 1].map((s) => field((u, v) => smin(hyp(u - .105, v - s * .052) - .043, smin(hyp(u + .105, v - s * .052) - .043, Math.max(Math.abs(u) - .11, Math.abs(v - s * .058) - .030), .03), .03), [-.2, -.15, .2, .15], .012));
     for (const k of doors) {
       const [x, z] = at(k, .156), turn = Math.atan2(out[k][1], out[k][0]); gates.at(x, .22, z, turn); for (const f of shapes) gates.sheet(cut(f), { y: .045, t: .045, top: 0xb9c8e6, side: 0x9db1da, print: 0xc3d0ea, pen: [P.cellInk, .5, .8], bevel: .008 }).sheet(cut(f, -.016), { y: .062, t: .02, top: 0xc6d3ee, print: 0xc3d0ea, bevel: .006 });
       ions.at(x, .22, z, turn); for (const [u, v] of [[.262, .03], [.205, -.012], [.118, .001], [.052, -.004], [-.016, .006], [-.098, 0], [-.176, .010], [-.236, -.022], [-.29, .03]]) ions.sheet(disc(u, v, .0088, 10), { y: Math.abs(u) > .19 ? .014 : .04, t: .012, bevel: .003, top: 0xee8f7f, side: 0xb8463f, pen: [P.nucleusInk, .45, 0] });
     }
-    yield many('lipid', head, list); yield thing('lipid', tails, { upto: NEAR }); yield many('lipid', tail, list, { from: NEAR, bare: true }); yield thing('gate', gates); yield thing('gate', ions, { from: NEAR, bare: true });
+    yield many('lipid', head, list); yield thing('lipid', tails, { upto: NEAR }); yield many('lipid', tail, list, { from: NEAR, bare: true }); yield many('lipid', head, parting, { player: 'door' }); yield many('lipid', tail, parting, { player: 'door', from: NEAR, bare: true }); yield thing('gate', gates); yield thing('gate', ions, { from: NEAR, bare: true });
   }
 
   /* The centrioles, two barrels at right angles, each of nine times three tubes, and the tracks that set out from them. */
@@ -203,6 +204,16 @@ export function* parts(phone) {
   /* Free ribosomes on the floor, with room between them. */
   {
     const spots = [], rnd = random(9); for (let i = 0; i < 4000 && spots.length < (phone ? 40 : 90); i++) { const x = (rnd() * 2 - 1) * L.cell[0], z = (rnd() * 2 - 1) * L.cell[1]; if (edge(x, z) < -1.27 && taken.every((f) => f(x, z) > .06) && spots.every((q) => hyp(q.p.x - x, q.p.z - z) > .17)) spots.push({ p: V(x, FLOOR + .015, z), turn: rnd() * TAU, size: 1.1 }); }
-    yield many('free', ribosome(0x4a68b4, 0x7f9ddf, 0x2b4a9e), spots);
+    yield* both('free', [0x4a68b4, 0x7f9ddf, 0x2b4a9e], spots);
+  }
+  /* What moves in the story, each cut in the middle of everything. What is new, the message and the protein, has the yellow of the marker; nothing else in the cell has it. */
+  {
+    const play = (player, part, p) => thing(part, p, { player, bare: true }), open = (r, inner) => { const gap = .85, arc = (q, a, b) => Array.from({ length: 21 }, (_, i) => { const w = mix(a, b, i / 20); return [Math.cos(w) * q, Math.sin(w) * q]; }); return { outer: [...arc(r, gap, TAU - gap), ...arc(inner, TAU - gap, gap)], holes: [] }; };
+    const beads = (player, n, pen, top = 0xffd23f, side = 0xe5a51e) => many('story', pile().sheet(disc(0, 0, 1, 12), { y: .7, t: 1.3, top, side, bevel: .3, pen: [0x5a3d08, pen, pen] }), Array(n).fill({ p: V(), size: 0 }), { player, bare: true });
+    yield beads('message', 40, .4); yield beads('protein', 22, .8); yield beads('sugar', 2, .8, 0xffffff, 0xd9e2f4);
+    yield play('bag', 'story', cup(pile())); yield play('open bag', 'story', cup(pile(), (r, inner) => (inner ? open(r, inner) : disc(0, 0, r, 24)))); yield play('legs', 'story', walker(pile(), -1));
+    yield play('reader', 'story', pile().sheet(disc(0, 0, .027, 24, (a) => 1 + .05 * Math.cos(2 * a) + .05 * Math.cos(3 * a + 1)), { y: .022, t: .024, top: 0xdfe6f7, side: 0xa9b9de, bevel: .005, pen: [P.roughInk, .9, .9] }).sheet(disc(.010, 0, .021, 22, (a) => 1 - .22 * Math.cos(2 * a)), { y: .037, t: .017, top: 0xffffff, side: 0xc3cfea, bevel: .004, pen: [P.roughInk, .9, .9] }));
+    yield play('copier', 'story', pile().sheet(cut(field((x, z) => smin(hyp(x + .018, z) - .038, hyp(x - .03, z - .012) - .028, .03), [-.09, -.08, .09, .08], .008)), { y: .035, t: .04, top: 0xe4e1f8, side: 0xa9a3dc, bevel: .012, pen: [P.smoothInk, .9, .9] }));
+    yield play('window', 'story', pile().sheet(disc(0, 0, 1, 48), { y: .10, t: .12, top: 0xffffff, bevel: .03, pen: [P.roughInk, 1, 1] }).sheet(disc(0, 0, .88, 48), { y: .12, t: .03, top: 0xb9cbf4, bevel: 0, pen: [P.roughInk, .6, .6] }));
   }
 }

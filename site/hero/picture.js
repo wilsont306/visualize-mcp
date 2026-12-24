@@ -18,7 +18,7 @@ const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(documen
 export function picture(frame, scene, { calm, phone }) {
   const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone;
   const stage = frame.appendChild(html('div', 'hero-stage drawn')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer.domElement, marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
-  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', at * W > tell.offsetLeft - CLEAR[+!phone]); cut = true; wake(); }, through: (e) => press(e) });
+  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - CLEAR[+!phone]); cut = true; wake(); }, through: (e) => press(e) });
   const layer = stage.appendChild(html('div', 'names')), about = slip(stage, () => leave()), tell = scene.story && stage.appendChild(html('div', 'tell')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
   let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0; const full = Math.min(2, devicePixelRatio); let dots = full;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved
 
@@ -83,12 +83,12 @@ export function picture(frame, scene, { calm, phone }) {
   /* ---- Pointing: a part and its name light up, the others go a little paler ---- */
   let lit = null, aim = null, down = null; const pale = {};
   function point(part) { if (part === lit) return; lit = part; stage.classList.toggle('aim', !!part); for (const n of named) { const it = n.part === part; n.b.classList.toggle('on', it); for (const e of [n.b, n.g]) e.classList.toggle('dim', !!part && !it); } wake(); }
-  // The part at a place in the box, and where on it that is. A small part counts as the one it belongs to, until one is near enough to see it.
-  const found = ([x, y]) => { const { part: id, at } = light.pick(x / W * 2 - 1, 1 - y / H * 2) ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] ? { part, at } : null; };
+  // The part at a place in the box, and where on it that is. A small part counts as the one it belongs to, until one is near enough to see it. `story` is what moves in a story: a click on it is one on the button.
+  const found = ([x, y]) => { const { part: id, at } = light.pick(x / W * 2 - 1, 1 - y / H * 2) ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null; };
   const fade = (ms) => {
     let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
   };
-  const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; }, press = (e) => { aim = null; const it = found(place(e)); if (it) visit(it.part, it.at); else leave(); };
+  const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; }, press = (e) => { aim = null; const it = found(place(e)); if (it?.part === 'story') act.click(); else if (it) visit(it.part, it.at); else leave(); };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); });
   canvas.addEventListener('pointerdown', (e) => { down = place(e); }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (e.detail < 2 && (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM)) press(e); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
 
