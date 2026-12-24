@@ -1,6 +1,7 @@
 // Puts the chosen subject in the box, and what one could ask about it in the headline. The words, the buttons and a still picture of each subject are there before this arrives, and without it.
 const SCENES = { biology: 'cell', cs: 'sort', chemistry: 'salt', maths: 'area', history: 'pyramid' };   // hero/scenes/<name>.js, and its still pictures hero/<name>.webp and hero/<name>-phone.webp
-const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], asks = document.querySelector('.asks'), calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
+const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], asks = document.querySelector('.asks'), quiet = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
+const calm = { matches: quiet.matches };   // whether the visitor wants less movement. Pictures ask for this in every frame, and never `quiet` itself: a browser tells of no change that somebody has already seen.
 const ANYTHING = 1100;                  // how long the headline says "anything", before it says what is in the box
 
 /* ---- The question stands in the headline, in the marked words. Only this function knows that. ---- */
@@ -23,5 +24,5 @@ async function show(subject) {
 const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
 for (const tab of tabs) tab.addEventListener('click', () => { if (tab.dataset.subject === chosen) return; show(tab.dataset.subject); ask(words()); });
 new ResizeObserver(() => live?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
-calm.addEventListener('change', () => { live?.calm(); run(); }); small.addEventListener('change', () => show(chosen));   // on a small screen it is another picture
+quiet.addEventListener('change', () => { calm.matches = quiet.matches; live?.calm(); run(); }); small.addEventListener('change', () => show(chosen));   // on a small screen it is another picture
 row.classList.add('live'); show(chosen); setTimeout(() => ask(words()), ANYTHING);
