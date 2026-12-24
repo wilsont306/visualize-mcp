@@ -141,7 +141,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     renderer, camera, parts, add,
     // What has to be done once before the first drawing, and again when the graphics card has lost everything: in pieces, so that the page never stands still for long.
     async prepare() { await learn(); for (const _ of bake()) await new Promise(requestAnimationFrame); },
-    // The part one sees at a place on the screen (from -1 to 1), and where on it that is. All of it is drawn once more for that, as numbers, when one first asks after the reader has moved.
+    // The part one sees at a place on the screen (from -1 to 1), and where on it that is. All of it is drawn once more for that, as numbers, when one first asks after the reader or something in it has moved.
     pick(x, y) {
       if (!seen || !then.equals(now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))) {
         then.copy(now); seen = new Uint8Array(wide * tall * 4); ids.setSize(wide, tall); for (const l of lines) l.visible = false; renderer.setClearColor(0x000000, 1); take(which, camera, ids); renderer.readRenderTargetPixels(ids, 0, 0, wide, tall, seen);
@@ -151,7 +151,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     },
     // Where players are now: a list like a crowd's for each, or none when it is not there; `balls`: the round shadows they throw, [x, y, z, r]
     put(name, list) {
-      let where = null; for (const m of players[name]) {
+      let where = null; seen = null; for (const m of players[name]) {
         const { pens } = m.userData, g = m.geometry; if (m.userData.away = !list?.length) continue;
         if (m.isInstancedMesh) { where = m.instanceMatrix.array; stand(list, where, g.attributes.tone.array); m.count = list.length; m.instanceMatrix.needsUpdate = g.attributes.tone.needsUpdate = true; }
         else if (pens) { for (const k of ['a', 'b']) { const from = pens[k], to = g.attributes[k]; for (let i = 0; i < list.length; i++) for (let j = 0; j < from.length; j += 3) ray.fromArray(from, j).applyMatrix4(now.fromArray(where, i * 16)).toArray(to.array, i * from.length + j); to.needsUpdate = true; } g.instanceCount = list.length * pens.a.length / 3; }
