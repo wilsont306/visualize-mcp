@@ -651,10 +651,10 @@ test('a 12-step lesson with review cards: in the chat the rail and the outline s
     assert.equal(await at(frame), 'step-recap');
     await holds('on the recap', 'strip', [false, false]);
 
-    // The outline in a frame wide enough for it, held to the same: the page holds as much of it as the card is tall, or ten
-    // rows, and its ends show the steps they count, with the keyboard on the nearest.
+    // The outline in a frame wide enough for it, held to the same: all of it beside the recap, and beside a shorter card as
+    // much as the card is tall, or ten rows. Its ends show the steps they count, with the keyboard on the nearest.
     await setWidth(tab, frame, 1060);
-    await holds('the outline, on the recap', 'side', [true, false]);
+    await holds('the outline, on the recap', 'side', [false, false]);
     await chip(frame, 13).click();
     assert.equal(await at(frame), `step-${checks[0].id}-0-review`, 'the review’s row opens the first card that waits');
     const review = await holds('the outline, on a review card', 'side', [true, false]);
