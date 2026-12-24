@@ -7,7 +7,6 @@ import { studio } from './studio.js';
 const THERE = 820, ON = 640;            // how long the way up to a part takes, and from one to the next
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
 const BESIDE = 16;                      // what moves in a story is hard to hit: a click so many pixels beside it still counts
-const CLEAR = [26, 52];                 // how many pixels the handle of the line, and what stands at its foot, need beside the button: on a phone, and else
 const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
 // `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement. `phone`: a small screen.
@@ -23,7 +22,7 @@ const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(documen
 export function picture(frame, scene, { calm, phone }) {
   const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone;
   const stage = frame.appendChild(html('div', 'hero-stage drawn')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
-  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - CLEAR[+!phone]); cut = true; wake(); }, through: (e) => press(e) });
+  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot)); cut = true; wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
   let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0; const full = Math.min(2, devicePixelRatio); let dots = full;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved
 
