@@ -4,18 +4,18 @@ import { clamp, hyp, mix } from '../sheets.js';
 
 export const HALF = 115.17, TOP = 146.6, ROCK = 38.6;   // half a side, the height when it was new, how much of the rock is shown
 export const wide = (h) => HALF * (1 - h / TOP);       // half its width at a height
-const box = (n0, n1, h0, h1) => [[n0, h0], [n1, h0], [n1, h1], [n0, h1]];
+export const box = (n0, n1, h0, h1) => [[n0, h0], [n1, h0], [n1, h1], [n0, h1]];
 
 /* ---- Where a place lies in the picture: a metre is this long, and the pavement runs here ---- */
-export const M = .034, FOOT = 1.9;
-export const at = ([n, h]) => [-n * M, FOOT - h * M], back = (x, z) => [-x / M, (FOOT - z) / M];
+const M = .034, FOOT = 1.9;
+export const at = ([n, h]) => [-n * M, FOOT - h * M];
 
 /* ---- The ways and rooms. Each reaches a hand into the next, so that together they are one hollow. ---- */
 const lane = (n0, h0, n1, h1, tall = 1.3) => [[n1, h1], [n0, h0], [n0, h0 + tall], [n1, h1 + tall]];   // a sloping passage, down or up from north to south
 const slope = (from, to, n) => mix(from[1], to[1], (n - from[0]) / (to[0] - from[0]));
 const DOWN = [[101.86, 16.97], [7.71, -30]], UP = [[76.62, 4.4], [41.31, 21.67]];
 const down = (n) => slope(...DOWN, n), up = (n) => slope(...UP, n);
-export const GALLERY = { foot: 41.31, head: -1.56, step: 0, tall: 8.6, floor: (n) => 42.08 - .494 * n };   // the steps in its walls run along with its floor
+export const GALLERY = { foot: 41.31, head: -1.56, tall: 8.6, floor: (n) => 42.08 - .494 * n };   // the steps in its walls run along with its floor
 export const HOLLOWS = {
   down: lane(112, down(112), 7.4, down(7.4)), low: box(-1.3, 8.2, -30, -28.85), up: lane(77.9, up(77.9), 41, up(41)), level: box(2.3, 41.6, 21.67, 22.9), queen: [[-2.61, 21.19], [2.61, 21.19], [2.61, 25.88], [0, 27.42], [-2.61, 25.88]],
   gallery: [[-1.56, 43], [0, 43], [0, 42.08], [41.31, 21.67], [41.31, 30.27], [-1.56, 51.45]], door: box(-3.1, -1.3, 43.01, 44.12), ante: box(-5.84, -2.88, 43, 46.8), sill: box(-8.7, -5.6, 43.02, 44.13), king: box(-13.63, -8.4, 43, 48.84),
@@ -25,7 +25,6 @@ export const HOLLOWS = {
 export const WELL = [[41.9, 22.2], [42.2, 12.6], [39.6, 6.2], [39.4, 0], [30.6, -9.4], [21.9, -18.2], [19.4, -24.6]];
 // Over the King's Chamber: five rows of granite beams with low spaces between them, and a pointed roof of limestone.
 const STACK = [48.84, 50.6, 51.6, 53.2, 54.1, 55.7, 56.9, 58.5, 59.6, 61.3];
-export const SPACES = [...[1, 3, 5, 7].map((i) => box(-13.63, -8.4, STACK[i] - .02, STACK[i + 1] + .02)), [[-13.63, 61.28], [-8.4, 61.28], [-8.4, 62.4], [-11.02, 64.05], [-13.63, 62.4]]];
 export const BEAMS = [0, 2, 4, 6, 8].map((i) => [-15.7 - i % 3 * .35, -6.2 + i % 4 * .2, STACK[i], STACK[i + 1]]);
 export const WALLS = { granite: [box(-16.2, -5.9, 41.6, 43), box(-15.9, -13.63, 43, 48.84), box(-8.4, -5.9, 44.12, 48.84), box(-15.7, -13.63, 50.6, 51.6), box(-8.4, -6.3, 50.6, 51.6), box(-15.4, -13.63, 53.2, 54.1), box(-8.4, -6.6, 53.2, 54.1)], lime: [box(-15.6, -13.63, 55.7, 56.9), box(-8.4, -6.4, 55.7, 56.9), box(-15.3, -13.63, 58.5, 59.6), box(-8.4, -6.5, 58.5, 59.6)] };
 export const ROOFS = [[[-11.02, 64.05], [-11.02, 67], [-17.3, 63.05], [-16.4, 60.7]], [[-11.02, 67], [-11.02, 64.05], [-5.64, 60.7], [-4.74, 63.05]], [[0, 27.42], [0, 29.9], [-5, 27], [-4.2, 24.9]], [[0, 29.9], [0, 27.42], [4.2, 24.9], [5, 27]]];
@@ -51,6 +50,5 @@ export const rock = ([n, h]) => BEDS.findLast((b) => h <= b.h + b.wave(n))?.y ??
 
 // The edge of the hole in the page through which one sees the rock
 const REACH = [146, -134], torn = (h, i) => 2.2 * Math.sin(h * .31 + i) + 1.3 * Math.sin(h * .83 + i * 2) + h * .12;
-export const earth = (more = 0) => { const p = []; for (let n = REACH[1]; n <= REACH[0]; n += 4) p.push([n, 0]); for (let h = -2; h > -ROCK; h -= 2) p.push([REACH[0] + torn(h, 1) + more, h]); for (let n = REACH[0] - 4; n >= REACH[1] + 4; n -= 4) p.push([n, -ROCK + .9 * Math.sin(n * .07) + .5 * Math.sin(n * .19) - more]); for (let h = 2 - ROCK; h < 0; h += 2) p.push([REACH[1] - torn(h, 4) - more, h]); return p.reverse(); };
+const earth = () => { const p = []; for (let n = REACH[1]; n <= REACH[0]; n += 4) p.push([n, 0]); for (let h = -2; h > -ROCK; h -= 2) p.push([REACH[0] + torn(h, 1), h]); for (let n = REACH[0] - 4; n >= REACH[1] + 4; n -= 4) p.push([n, -ROCK + .9 * Math.sin(n * .07) + .5 * Math.sin(n * .19)]); for (let h = 2 - ROCK; h < 0; h += 2) p.push([REACH[1] - torn(h, 4), h]); return p.reverse(); };
 export const page = () => [...earth().filter(([, h]) => h < 0), [REACH[0], 0], [HALF, 0], [0, TOP], [-HALF, 0], [REACH[1], 0]];
-export { box };
