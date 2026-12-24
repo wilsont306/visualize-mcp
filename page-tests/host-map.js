@@ -5,7 +5,7 @@
 // and a test path that goes from check to check. page-tests/host-outline.js has the steps down the side at each width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at, toQuestions, onward, back, setWidth, nextLine, checkAs } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, label, press, onward, goTo, opened, shoot, at, toQuestions, back, setWidth, nextLine, checkAs } from './harness.js';
 
 useHost();
 
@@ -172,7 +172,7 @@ test('the steps as a list: buttons on the opening card, and Contents and the out
     assert.equal(await at(frame), `step-${blocks[quiz - 1].id}`);
 
     // Some results: the quiz missed, a practice problem right.
-    await press(frame);
+    await onward(frame); // past the run, whose main button is its own next move
     await missTwice(frame, blocks[quiz].questions[0]);
     while ((await at(frame)) !== 'step-practice') await press(frame); // on past the comparison, to the practice
     await now(frame).locator('.answer').fill('15');
@@ -322,8 +322,9 @@ test('on a phone the head has a mark for every step under the title, and a tap o
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    // Read and watch, miss the quiz, then on to the comparison.
-    while ((await at(frame)) !== `step-${blocks[quiz].id}`) await press(frame);
+    // Read, past the run, miss the quiz, then on to the comparison.
+    await press(frame);
+    await goTo(frame, blocks[quiz].id);
     await missTwice(frame, blocks[quiz].questions[0]);
     await press(frame);
     assert.equal(await at(frame), `step-${blocks[quiz + 1].id}`);
@@ -477,7 +478,8 @@ test('the Next line, the rail, the outline and Contents read clearly in every st
     await bridge.sendToolResult(result);
     await opened(frame);
     // Step 1 read, the run walked past, a miss on step 3, and on to step 4: every mark but the amber one.
-    for (const _ of [1, 2, 3]) await press(frame);
+    for (const _ of [1, 2]) await press(frame);
+    await onward(frame);
     await now(frame).locator('.opt').nth(1).click();
     await checkAs(frame, 'Think so');
     await frame.locator('.chip').nth(4).click();

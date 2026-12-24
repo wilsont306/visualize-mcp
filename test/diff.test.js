@@ -34,6 +34,21 @@ test('lines count as words apart, and spacing alone is not a difference', () => 
   assert.equal(whole(python2), '4 pear', 'trailing space is left out');
 });
 
+test('a line too many is marked as that line, however alike the lines are', () => {
+  const [you, python] = diffWords('row 1\nrow 2\nrow 3', 'row 0\nrow 1\nrow 2');
+  assert.deepEqual([marked(you), marked(python)], [['row 3'], ['row 0']]);
+  assert.equal(whole(you), 'row 1\nrow 2\nrow 3');
+  assert.equal(whole(python), 'row 0\nrow 1\nrow 2');
+  // Two lines too many, in the middle; and one at the end.
+  const [you2, python2] = diffWords('n = 1\nn = 2\nn = 3\nn = 4', 'n = 1\nn = 4');
+  assert.deepEqual([marked(you2), marked(python2)], [['n = 2\nn = 3'], []]);
+  const [you3, python3] = diffWords('a: 1\na: 2\na: 3', 'a: 1\na: 2');
+  assert.deepEqual([marked(you3), marked(python3)], [['a: 3'], []]);
+  // Within a line, only the words that differ.
+  const [you4, python4] = diffWords('total: 1 2 2 3', 'total: 1 2 3');
+  assert.deepEqual([marked(you4), marked(python4)], [['2'], []]);
+});
+
 test('long output stays quick: only the part between what is the same is compared', () => {
   const lines = Array.from({ length: 4000 }, (_, i) => `line ${i}`);
   const changed = lines.slice();

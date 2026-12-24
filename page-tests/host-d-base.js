@@ -17,10 +17,6 @@ useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 const STYLES = ['claude', 'paper', 'bold'];
 
 // ---- What is drawn --------------------------------------------------------------------------------------------------
-// What still has values of its own, each with the reason and the build that moves it. Nothing else may.
-const STILL = {
-  'svg.doodle': 'a diagram is drawn in units of its own and scales with them: its labels and its lines (d-work)',
-};
 // Filled from the figures' palette (palette.js), or a drawing's own ground.
 const FIGURES = '.bars .bar, .sw, .rig-stage, .clip-stage';
 // What there is to press or to fill in. Its shape shows by its edge, or by its fill where it has no edge. (A row has
@@ -32,7 +28,7 @@ const DYES = Object.fromEntries(Object.keys(TOKENS).map((name, i) => [name, `rgb
 // In the page: each size, weight, corner, line and colour in use on what shows there now, as [kind, value, the first
 // part that has it]. Claude's variables take their dyes while this reads the page, so a colour there says which variable
 // it came from; one that came from none is given as it is.
-function inUse({ dyes, still, figures, controls }) {
+function inUse({ dyes, figures, controls }) {
   const root = document.documentElement;
   const worn = Object.keys(dyes).map((name) => [name, root.style.getPropertyValue(name)]);
   for (const [name, colour] of Object.entries(dyes)) root.style.setProperty(name, colour);
@@ -63,17 +59,18 @@ function inUse({ dyes, still, figures, controls }) {
   const words = (e, style) => {
     const row = e.matches('code') && style.display === 'inline' ? 'inline' : parseFloat(style.lineHeight) || style.lineHeight;
     add('type', [parseFloat(style.fontSize), row, Number(style.fontWeight), style.fontFamily === page ? 'ui' : /monospace$/.test(style.fontFamily) ? 'code' : style.fontFamily], e);
-    colour(inkOf(e), style.color, e);
+    colour(inkOf(e), e.localName === 'text' ? style.fill : style.color, e);
     plain(e, style, { textTransform: 'none', letterSpacing: 'normal', textShadow: 'none' });
   };
 
   colour('fill', getComputedStyle(document.body).backgroundColor, document.body);
   for (const e of document.body.querySelectorAll('*')) {
     const shows = e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && [...e.getClientRects()].some((r) => r.width > 1 && r.height > 1);
-    if (!shows || e.closest(`.sr-only, ${still}`)) continue;
+    if (!shows || e.closest('.sr-only')) continue;
     const style = getComputedStyle(e);
     if (e.closest('svg')) {
       if (e.localName === 'svg') colour(inkOf(e), style.color, e);
+      if (e.localName === 'text') words(e, style); // a drawing's label
       continue;
     }
     // Words of its own, what a box holds or asks for, and words its ::before or ::after adds.
@@ -110,7 +107,7 @@ function inUse({ dyes, still, figures, controls }) {
 }
 async function read({ tab, frame }) {
   await tab.mouse.move(0, 0); // off what a scene pressed, which is drawn as it is under the pointer
-  return frame.evaluate(inUse, { dyes: DYES, still: Object.keys(STILL).join(', '), figures: FIGURES, controls: CONTROLS });
+  return frame.evaluate(inUse, { dyes: DYES, figures: FIGURES, controls: CONTROLS });
 }
 
 // ---- What the system allows -----------------------------------------------------------------------------------------
@@ -591,13 +588,13 @@ test('the buttons are of five kinds with one set of states, and no state moves o
       const { ground, words, edge } = await drawn(segment('normal'));
       assert.deepEqual({ ground, words, edge }, { ground: 'text', words: 'on-mark', edge: '1px text' }, 'the chosen segment, whatever is over it');
     }
-    // As the student meets it: before the run's first move there is nothing to go back to, and Next move beside it works.
+    // As the student meets it: before the run's first move there is nothing to go back to, and Try one yourself under it works.
     await goTo(frame, 'run');
     const looks = async (name) => {
       const { ground, words, edge } = await drawn(card.getByRole('button', { name, exact: true }));
       return { ground, words, edge };
     };
-    assert.deepEqual([await looks('Back'), await looks('Next move')], [{ ground: 'none', words: 'off', edge: '1px hair' }, KINDS.compact]);
+    assert.deepEqual([await looks('Back'), await looks('Try one yourself')], [{ ground: 'none', words: 'off', edge: '1px hair' }, KINDS.compact]);
   });
 });
 
@@ -895,7 +892,7 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
   });
 });
 
-test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, in the system’s sizes and colours', { timeout: 120000 }, async () => {
+test('a clip’s parts stand 8px apart under whose it is, and those of a comparison of two 12px, in the system’s sizes and colours', { timeout: 120000 }, async () => {
   // In the page: what shows in a part, and the space between one and the next, in pixels.
   const stack = (e) => {
     const shown = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE || n.checkVisibility());
@@ -910,7 +907,7 @@ test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, i
       await press(frame);
       await goTo(frame, 'you-vs-pro');
       await loadClip(host);
-      assert.deepEqual(await card.locator('.clip').evaluate(stack), { parts: ['figcaption', 'div', 'div', 'p', 'label'], gaps: [8, 8, 8, 8] }, `whose clip, the clip, the part to use, its length and Mirrored, ${width}px`);
+      assert.deepEqual(await card.locator('.clip').evaluate(stack), { parts: ['figcaption', 'div', 'p', 'div'], gaps: [4, 8, 8] }, `whose clip, the clip, its length and the part to use, ${width}px`);
       await card.locator('.pro-compare > summary').click();
       await loadClip(host, 'Load the pro clip');
       await card.getByRole('button', { name: 'Track and compare' }).click();
@@ -1021,9 +1018,7 @@ function rulesOf(css, within = []) {
 // Lengths a rule still has of its own, by the build that replaces the part, or by why they are no size of a part.
 const LENGTHS = {
   'words for a screen reader alone, in a box of one pixel': ['.sr-only'],
-  'd-work: the drawings, the run, the cycle, the flashcards, the 3D model, the clips and the photos': [
-    '.doodle', '.doodle text', '.steps-rig .rig-stage', '.stage-card', '.card-face', '.card-face .doodle', '.bars', '.rig-stage', '.body > .rig-stage', ':root[data-display="inline"] .body > .rig-stage', '.secs', '.photo img', '.step-extra .photo img',
-  ],
+  'd-work: the indents of the pseudocode, and the column of line numbers on a phone, in the code’s own characters': ['.pseudo code', '.ln'],
 };
 
 test('the stylesheet takes every value from its tokens, a style sets tokens and nothing else, and no colour is in the page’s code', { timeout: 60000 }, async () => {
@@ -1031,7 +1026,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   const rules = rulesOf(css);
   assert.match(css.trim(), /^@layer tokens, parts, over;/);
   assert.deepEqual([...new Set(rules.map((rule) => rule.within[0]))], ['@layer tokens', '@layer parts', '@layer over']);
-  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
+  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 1050px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
 
   // The styles set what section 6 lets them.
   const MAY_SET = ['--ds-behind', '--ds-card', '--ds-control', '--ds-edge', '--ds-ground', '--ds-line', '--ds-strong'];
@@ -1060,7 +1055,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
       if (value.includes('!important')) off.push(line);
       if (within[0] === '@layer tokens') continue;
       if (prop.startsWith('--ds-') || COLOUR.test(value) || /shadow|filter/.test(prop)) off.push(line);
-      if (TYPE[prop] && !TYPE[prop].test(value) && selector !== '.doodle text') off.push(line);
+      if (TYPE[prop] && !TYPE[prop].test(value)) off.push(line);
       if ((value.match(LENGTH) ?? []).some((length) => !/^(0px|100v[wh])$/.test(length))) own.add(selector);
       if (!within.includes('@media (forced-colors: active)')) for (const word of value.replace(/var\(--[\w-]+|"[^"]*"|'[^']*'/g, ' ').match(/(?<![\w-])[a-z]+(?![\w(-])/gi) ?? []) words.add(word);
     }

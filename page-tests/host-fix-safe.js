@@ -284,7 +284,7 @@ test('with Python not loaded, the guess and the code go to Claude whole, in a me
     await guess.fill('4 pear '.repeat(1200).slice(0, 8200));
     assert.equal((await guess.inputValue()).length, 1000);
     await until(() => step.locator('.code-guess + p[role="status"]').textContent(), (t) => t === 'This box holds up to 1,000 characters.', 'the guess’s note');
-    await step.getByRole('button', { name: 'Ask Claude to check my guess' }).click();
+    await step.getByRole('button', { name: 'Check without running' }).click();
     await until(() => Promise.resolve(seen.messages.length), (k) => k === 1, 'the guess sent');
     const predict = py.lesson.blocks.find((b) => b.id === 'predict-list');
     assert.ok(seen.messages[0].length < 8000, `${seen.messages[0].length} characters`);
@@ -299,7 +299,7 @@ test('with Python not loaded, the guess and the code go to Claude whole, in a me
     await edit.locator('.code-edit').fill('total = total + 1\n'.repeat(500).slice(0, 9000));
     assert.equal((await edit.locator('.code-edit').inputValue()).length, 6000);
     await until(() => edit.locator('.code-wrap + p[role="status"]').textContent(), (t) => t === 'This box holds up to 6,000 characters.', 'the editor’s note');
-    await edit.getByRole('button', { name: 'Ask Claude to check my code' }).click();
+    await edit.getByRole('button', { name: 'Check without running' }).click();
     await until(() => Promise.resolve(seen.messages.length), (k) => k === 2, 'the code sent');
     assert.ok(seen.messages[1].length < 8000, `${seen.messages[1].length} characters`);
     assert.ok(seen.messages[1].includes('total = total + 1\n'.repeat(500).slice(0, 6000).trimEnd()), 'the code whole');

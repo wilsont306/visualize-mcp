@@ -93,7 +93,7 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 // The box a shape covers, in the diagram's units: [x0, y0, x1, y1]. Shapes are checked before this is asked.
-export function shapeBox(s) {
+function shapeBox(s) {
   if (s.kind === 'circle') return [s.at[0] - s.r, s.at[1] - s.r, s.at[0] + s.r, s.at[1] + s.r];
   if (s.kind === 'ellipse') return [s.at[0] - s.r[0], s.at[1] - s.r[1], s.at[0] + s.r[0], s.at[1] + s.r[1]];
   if (s.kind === 'rect') return [s.at[0], s.at[1], s.at[0] + s.size[0], s.at[1] + s.size[1]];

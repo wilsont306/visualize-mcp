@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, rowOf, went, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, loadClip, PIXEL } from './harness.js';
 
 useHost();
 
@@ -14,7 +14,7 @@ const balisong = () => results['balisong-y2k'];
 
 // Presses the open step's primary until the step with this id is open, failing if a press leaves the page where it was
 // (a press may open the next step, or walk a steps card to its next step). Try it, at the end of a steps card, is
-// skipped, which moves on.
+// skipped, which moves on, and a move to watch is left for the next step.
 async function walkTo(frame, id) {
   const where = () => frame.evaluate(() => {
     const step = document.querySelector('.step[data-state="now"]');
@@ -28,7 +28,7 @@ async function walkTo(frame, id) {
       continue;
     }
     const here = await where();
-    await press(frame);
+    await ((await label(frame)) === 'Play' ? onward(frame) : press(frame));
     await until(where, (x) => x !== here, `a press to move on from ${here}`, 3000);
   }
   throw new Error(`never reached step-${id}`);
@@ -232,38 +232,6 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
   }
 });
 
-// A one-second clip recorded in the browser, as "Film my try" makes one (MediaRecorder's webm has no length in its
-// header), returned as bytes.
-const recordClip = (tab) =>
-  tab.evaluate(async () => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
-    const g = canvas.getContext('2d');
-    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
-    const chunks = [];
-    recorder.ondataavailable = (e) => chunks.push(e.data);
-    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-    recorder.start();
-    const t0 = performance.now();
-    await new Promise((resolve) => {
-      const frame = () => {
-        const k = (performance.now() - t0) / 1000;
-        g.fillStyle = '#fff';
-        g.fillRect(0, 0, 160, 120);
-        g.fillStyle = '#d9733c';
-        g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
-        if (k < 1) requestAnimationFrame(frame);
-        else resolve();
-      };
-      frame();
-    });
-    recorder.stop();
-    await stopped;
-    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
-    let text = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(text);
-  });
-
 test('footage starts with what to look for and the pro moments; your try comes first, the pro clip is folded away, and no player shows before its clip', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS);
   try {
@@ -282,8 +250,12 @@ test('footage starts with what to look for and the pro moments; your try comes f
     await card.locator('.refs a').first().click();
     await until(() => seen.links, (l) => l.some((u) => u.includes(`t=${refs[0].start}s`)), 'the pro moment to open at its second, through the host');
     assert.deepEqual(seen.requests.filter((u) => /youtube|youtu\.be/.test(u)), [], 'not in the frame');
-    // Two ways to bring your try; no players, file pickers or seconds boxes until a clip is there.
-    for (const name of ['Film my try', 'Load my clip']) assert.ok(await card.getByRole('button', { name }).isVisible(), name);
+    // The main button brings your try. This frame may not use the camera (the stand-in host doesn't allow it): there is no
+    // button for filming, which can't work, and the note says what to do. No players, file pickers or seconds boxes until
+    // a clip is there.
+    assert.equal(await label(frame), 'Load my clip');
+    assert.equal(await card.getByRole('button', { name: 'Film my try' }).count(), 0);
+    assert.equal(await card.locator('.try-note').textContent(), 'This chat can’t use your camera. Film your try on your phone, then press Load my clip.');
     assert.equal(await card.locator('video').count(), 0, 'no empty players');
     assert.equal(await card.locator('input[type="file"]:visible, input[type="number"]:visible').count(), 0);
     // The pro side waits, folded, with its reason on the button that can't work yet.
@@ -295,15 +267,12 @@ test('footage starts with what to look for and the pro moments; your try comes f
     assert.ok(await compare.isDisabled());
     assert.match(await pro.textContent(), /Load your clip and the pro clip first\./);
     assert.equal(await pro.getByRole('button', { name: 'Play both' }).count(), 0, 'Play both waits for a comparison');
-    // This frame may not use the camera (the stand-in host doesn't allow it): Film my try is off and says what to do.
-    assert.ok(await card.getByRole('button', { name: 'Film my try' }).isDisabled());
-    assert.equal(await card.locator('.try-note').textContent(), 'This chat can’t use your camera. Film your try on your phone, then press Load my clip.');
-    // Load my clip: a player with your clip, its length and the part to use; the pro clip is still to come.
-    const clip = Buffer.from(await recordClip(tab), 'base64');
-    const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), card.getByRole('button', { name: 'Load my clip' }).click()]);
-    await chooser.setFiles({ name: 'my-try.webm', mimeType: 'video/webm', buffer: clip });
-    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^my-try\.webm: \d+\.\d s\.$/.test(t), 'your clip, with its length');
+    // Load my clip: a player with your clip, its length and the part to use, and the way on; the pro clip is still to come.
+    await loadClip({ tab, frame });
     assert.equal(await card.locator('video').count(), 1);
+    assert.equal(await label(frame), 'Continue');
+    assert.ok(await card.getByRole('button', { name: 'Load my clip' }).isVisible(), 'another clip can take its place');
+    assert.ok(!(await card.locator('.try-note').isVisible()), 'the note about the camera has nothing left to say');
     assert.ok(Number(await card.locator('.clip input.secs').nth(1).inputValue()) > 0, 'to: the end of the clip, a number');
     assert.match(await pro.textContent(), /Load the pro clip first\./);
     assert.ok(await compare.isDisabled());
@@ -360,11 +329,13 @@ test('Film my try records the student where the camera may be used, and says so 
     await walkTo(frame, footage.id);
     const card = now(frame);
     const film = card.getByRole('button', { name: /^(Film my try|Stop filming)$/ });
+    assert.equal(await label(frame), 'Film my try', 'the main button');
     assert.equal(await film.isDisabled(), false);
     assert.equal(await card.locator('.try-note').textContent(), '');
     await film.click();
     await until(() => card.locator('.try-note').textContent(), (t) => t === 'The camera can’t be used here. Film your try on your phone, then press Load my clip.', 'the refusal, in plain words');
     assert.equal(await card.locator('video').count(), 0);
+    assert.equal(await label(frame), 'Load my clip', 'the way that is left is the main button');
     // Filming: the player shows the camera, then the recording, with its length; the clip counts as mirrored.
     await film.click();
     await until(() => film.textContent(), (t) => t.trim() === 'Stop filming', 'filming to start');
@@ -374,6 +345,7 @@ test('Film my try records the student where the camera may be used, and says so 
     await film.click();
     await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording: \d+\.\d s\.$/.test(t), 'the recording, with its length');
     assert.equal(await film.textContent(), 'Film my try');
+    assert.equal(await label(frame), 'Continue');
     assert.equal(await card.getByLabel('Mirrored (filmed with the selfie camera)').isChecked(), true);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -393,13 +365,14 @@ test('the 3D move plays beside its steps: each step plays its moment, in view', 
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    // The rig's own card stays on the way: the whole move first, with every control.
+    // The rig's own card stays on the way: the whole move first, with every control, and Play the main button.
     await walkTo(frame, 'move');
+    assert.equal(await label(frame), 'Play');
     const controls = (await now(frame).locator('.body button').allInnerTexts()).map((t) => t.trim());
-    for (const name of ['Play', 'Previous pose', 'Next pose']) assert.ok(controls.includes(name), `the rig card has ${name}: ${controls}`);
+    for (const name of ['Previous pose', 'Next pose']) assert.ok(controls.includes(name), `the rig card has ${name}: ${controls}`);
     assert.equal(await now(frame).getByRole('button', { name: 'Previous pose' }).count(), 1, 'its name is what it says');
-    assert.match(await now(frame).textContent(), /pose 1 of 5/);
-    await press(frame);
+    assert.match(await now(frame).textContent(), /Pose 1 of 5/);
+    await onward(frame);
     assert.equal(await at(frame), `step-${how.id}`);
     // The model takes the flat diagram's place, beside the list at this width, so the step and its moment are seen together.
     assert.equal(await now(frame).locator('.steps-figure svg.doodle').count(), 0, 'no flat diagram');

@@ -116,6 +116,9 @@ rows. It is the only spacing outside the scale.
 | `--ds-outline` | 352px | the open outline (one line of a 36-character name at 14px/600) |
 | `--ds-card-max` | 696px | the card at 1050px+ (prose stays held to `--ds-measure`; the room is for the run, code and tables) |
 | `--ds-photo` | 248px | the opening page's figure column at 600px+ |
+| `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
+| `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
+| `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
@@ -158,7 +161,8 @@ documented values, which are also the fallbacks when a host sends none.
   a clear one too. What a fill said is then said in theirs. The main button, a chosen segment, answer ring or line number
   and the current step are `Highlight` with `HighlightText` words, and their focus ring is `Highlight`. A button that is
   off has its words and its edge in `GrayText`. A row that is not in play has its rule in `Canvas`, so one row has the
-  rule. A figure keeps its own colours, since its key names them: a diagram, or a bar with no fill, on `--ds-surface`.
+  rule. A figure keeps its own colours, since its key names them: a diagram on `--ds-surface`, a bar on the reader's
+  ground, where one with no fill is an empty box.
 - **The default full-screen style is the same set** ("Claude"): the page stays see-through in the side panel and full
   screen, and Claude's own panel colour shows behind. The student may pick another style (section 6).
 
@@ -202,7 +206,7 @@ out again as a step grows past that height.
 | Next line | under the card | in the foot's left slot; under the card when the foot has a second action | none beside the open outline, which shows what is next; with the outline folded, as at 600 to 1049 |
 | Opening page | goal, photo across, caption, the steps, foot | goal across; the steps beside the photo (photo column 248) | as at 600 to 1049 |
 | Code | the code block runs to the card's edges | in the card | in the card |
-| Pseudocode in the run | folded to the line in play | folded to the line in play | open beside the bars |
+| Pseudocode in the run | folded to its heading | folded to the line in play | open beside the bars |
 
 - The card's left edge is the same in every state at a given width (80px at 717 and 620, 484 at 1280, 16 on a phone),
   the opening page included: the rail is there from the first view. So is its top, 16px under the head.
@@ -530,34 +534,156 @@ Five kinds. One state set for all of them.
 
 - Language tabs: a segment group, 12px above the code.
 - Block: `--ds-fill` ground, 1px `--ds-hair` edge, radius 8, padding 12 × 16, `--ds-code` in `--ds-text`, no resize grip.
+  Code the student can change has the edge of a field, `--ds-control`.
   Gutter: numbers in `--ds-code` `--ds-text-2`, right-aligned, 1px `--ds-hair` rule; a line with a note: `--ds-help`/600,
-  dotted underline. Lines too long scroll sideways with a fade at the edge, never wrap.
-- On a phone the block runs to the card's edges, and its numbers sit on the text edge, so 33 characters fit at 390px.
-- On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line.
-- Output: a comment with a `--ds-text-2` rule and the label "Output". The guess field: 44 tall, `--ds-code`.
+  dotted underline; the line a note is open on: the margin rule, its number in `--ds-text`/600. Lines too long scroll
+  sideways, never wrap; the fade at the edge is 12px, so the end of a shorter line is still read. The block is as tall as
+  its lines and the bar that scrolls them, so it never scrolls up or down.
+- On touch all of the block has the size of a box to type in (`--ds-typed`), code to read too, so it does not change from
+  tab to tab, or when a guess opens the code to change.
+- On a phone the block runs to the card's edges, and its numbers sit on the text edge, with no rule between them and the
+  code, so 33 characters fit at 390px. A character is 0.6 of the size wide in every phone's font (`font-size-adjust`): the
+  iPhone's own is a little wider. A number of two digits hangs into the margin.
+- A program to read by itself (the worked solution, the one a review asks about) is the same block with no numbers, in
+  `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
+  program should print stands in such a block, and wraps.
+- On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
+  the start, since the notes help with the guess. A second press closes the note.
+- A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about
+  this line". It comes into view as it opens, under a long program too.
+- Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went
+  wrong goes on from it under the same rule: Python's word, what it means, and "Ask about this line". It comes into view
+  when the code is run, with the main button.
+- The guess field: 44 tall, `--ds-code`.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
-  characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's.
+  characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
+  that line, however alike the lines are.
+- The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
+  change or write. Once a guess is checked, or the code was run, the second button at the foot runs it as it is now: "Edit
+  and run" after a guess, else "Run again". Code to change or write has a compact "Run" under it, to try it before Check.
+  "Reset code" is compact and under the code too, once it is changed, with how to leave the box by keyboard beside it once
+  the box has had the focus.
 - Must not: be a dark box in a light look; use a size other than `--ds-code`; offer three actions at the foot.
 
 ### Tables
 
-- No box. A 1px `--ds-hair` rule above, under the header row and between rows; header `--ds-cap`/600 `--ds-text-2`; cells
-  `--ds-body`, padding 8 × 12; the first column `--ds-strong`. Wider than the card: the table scrolls sideways with its
-  first column held (on `--ds-surface`).
+- No box. A 1px `--ds-hair` rule above, under the header row and between rows, reaching 12px into the margins, so the
+  first column's words are on the text edge; header `--ds-cap`/600 `--ds-text-2`; cells `--ds-body`, padding 8 × 12; the
+  first column `--ds-strong`.
+- A column is at least a fifth of the measure wide, so a few words do not take a line each.
+- Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), and its far edge fades
+  while more is out of sight. One that fits has no ground anywhere.
+- Under 360px: cells have 8px sides and `--ds-cap`, so a table of two things fits without scrolling. The first column's
+  words stay on the text edge.
+- The figures of two clips compared: columns as narrow as their words, with 8px sides, so all five fit a phone.
 - Must not: use a second rule weight or fill the header.
 
 ### Figures and the run
 
 - A figure is the picture, then its caption (`--ds-body`, what to notice), then its key (`--ds-cap` `--ds-text-2`, 12px
   swatches with radius 4).
+- A picture is as wide as the card and at most `--ds-picture` tall, less in the chat, so it is seen with what there is to
+  do about it.
 - The run: bars 160 tall (220 at 1050px+), 1px `--ds-text-2` edges, radius 4 at the top; values `--ds-cap`/600; the index row
-  `--ds-cap` `--ds-text-2`; pointers in `--ds-code`/600 `--ds-help`. The narration is the figure's caption, 56px under the bars.
-  Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`) and a compact "Back".
+  `--ds-cap` `--ds-text-2`; pointers in `--ds-code`/600 `--ds-help`. The narration is the figure's caption, 56px under the bars
+  (36 in a run with no pointers).
+  Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`), its first line level with a compact
+  "Back". Where it wraps, a dot ends a line and never starts one.
+- On a phone the bars, the caption and Next move are in one view of 620px, about what Claude's header and message box leave
+  of one 844px tall (a guess, not measured): the key is over the bars, and less is between them and the foot. Play brings
+  the bars into view.
+- The word for the number a move is about ("pivot", "smallest") is a tag on its bar: `--ds-cap`/600 on `--ds-surface`, with a
+  1px `--ds-text` edge. It stays inside the run. Where it would hide the number of the bar beside it, it goes above that
+  bar too, on a 1px line down to its own.
+- A bar outside the part being worked on is hollow, its number in `--ds-text-2`. One in its final place keeps its colour to
+  the end.
+- Nothing moves from move to move: the box of the caption, of the count and of the one line of pseudocode is each as tall
+  as the longest thing it says in the run.
 - The run's own move is the main button: "Next move ↵" while moves remain, then "Continue". Play is the secondary. Leaving
-  early is the Next line or the rail.
+  early is the Next line or the rail. A run with a practice opens it at its last move, and the foot is the practice's: Check,
+  then Continue. The practice comes into view with its question, its field and Check, under the run's last words, or under
+  the comparisons when the numbers were in another order. Where the student has gone to write to Claude while it played, the
+  cursor and the view stay as they are.
+- Before the first move the caption says how to see it, and names only buttons that are on the card: Next move and Play, or
+  "Back to the run" while the practice has the foot.
+- A round's question, once Predict is ticked, is a comment under the caption with a compact button for each answer. What
+  the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why,
+  with Next move in view.
+- A play button keeps one width whatever its word: Play, Pause, Play again.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
-  that line shows, with a fold "All 6 lines".
+  that line shows, and on a phone none, with a fold "All 6 lines" on the heading's row. A line too long for its column
+  breaks between clauses and hangs from its own indent.
+- What a run needs less often is folded under it: "More controls" (the speed, the same numbers in order and reversed, a new
+  array) and how fast it is, which a phone shows once "More controls" is open. "Try one yourself", a compact button at that
+  row's end, puts the practice in the run's place at the foot, and "Back to the run" puts it back.
+- What a fold holds comes into view as the student opens it, clear of a foot that sticks.
+- A choice inside a step (a speed) is a segment group, never a menu. Its segments are at least as wide as they are tall.
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.
+
+### Diagrams
+
+- Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
+  orange. A part that is not in play steps back; its label keeps its contrast, in `--ds-text-2`.
+- Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave: the blank a lesson
+  puts round its shapes is not drawn. The shapes are at most `--ds-picture` tall, and rows of labels over and under them
+  may add about a quarter.
+- A label stands in its own shape where its words fit, with no line, and hatching stops behind it: the number in a tree's
+  circle, the name in a box. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
+- Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
+  be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
+  where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+- No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
+  either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
+  never the words.
+- Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
+- A label the student is asked for is its number in a 24px ring, drawn and said alike.
+- Must not: shrink the words with the drawing, or say in its name what the question asks.
+
+### Cycles, photos and flashcards
+
+- A cycle is a list of rows: number, name at 600, what happens. The one pressed has the margin rule and lights its part of
+  the drawing. After the last, one caption line with ↻ says that it starts again.
+- A photo keeps its own shape: across the card, or on the text edge at `--ds-picture` where it is tall. What to notice is
+  the figure's caption; who took it is a caption line in `--ds-text-2`, its link underlined.
+- A flashcard is the one block on a card with an edge (1px `--ds-edge`, radius 8), since it is a card. The front in
+  `--ds-head`/600; turned, the front stays and the back comes under it, with its drawing. It is as tall as the tallest of
+  them turned, so the buttons keep their places. Foot: "Show the back", then "Knew it" with "Not yet" beside it.
+- Must not: crop a photo or put bands round it; turn or slide a card.
+
+### Steps to follow, and the 3D model
+
+- How to do it is a list of rows, a number and a step's words. The one in play has the margin rule, with its tip, its
+  common mistake, its why and its photo under it, on its words' edge.
+- The drawing stands over the list, and beside it at 1050px+. The 3D model stands beside it at 600px+, square. On a phone it
+  is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
+  the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
+- In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
+  fit. A step pressed in the list stays where it is.
+- "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
+- Try it is a comment with a `--ds-text-2` rule: what to do, the target, and one field for the count, with "of 10" after it.
+  Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.
+- The 3D model in its own card is a figure on `--ds-fill`, radius 8, 4 by 3 up to `--ds-stage`: "Pose 1 of 5" in one lower
+  corner and "Drag to turn" in the other, then the pose's caption and the key. Under it the slider, the speed, "Previous
+  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. A speed beside its slider has
+  no label.
+- The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
+- A part's edges are drawn in line: dark on a light look, light on a dark one.
+- Must not: put the pose's words or the controls over the model; count the poses twice.
+
+### The footage step
+
+- Order: what to look for, the pro's moments (rows, each a link that opens at its second), your try, then a fold, "Compare
+  with a pro clip".
+- The main button is what comes next: "Film my try" (or "Load my clip" where the page cannot film), "Stop filming", then
+  Continue once a clip is in. The other of the two is compact, over the clip. The Next line leaves the step without a clip.
+- A clip has a box only once there is one: the eyebrow "You" or "Pro", the video on `--clip` in both looks, its name and
+  length, and From and To to use a part of it. Filming, and a clip that has loaded, come into view with the main button.
+- A file that cannot be played leaves one caption line in the box's place: "This clip can't be played here. Try another
+  file."
+- Why the camera cannot be used is one caption line, under the buttons, that says what to do in its place. It goes once a
+  clip comes after it.
+- What a comparison is at, or why there is none, is one line under its button in `--ds-text`. Red is for an answer.
+- Must not: show an empty player, or a main button that is off.
 
 ### The review card
 
@@ -611,7 +737,10 @@ All use the card, the type and the spacing above, at most two short sentences an
   fold "Details". The same card says that nothing reached the page, that the lesson was stopped, or that it isn't ready
   (the call failed: no button, since Claude has the error and usually tries again). The head keeps the topic if it is known.
 - Python did not load: a comment with a `--ds-text-2` rule, "Python didn't load.", secondary "Try again"; the main becomes
-  "Check without running".
+  "Check without running", which sends the student's answer to Claude to check. After it the main is Continue; the step has
+  a ? and comes back at the end, since the page cannot tell if the answer is right. Its line says "sent to Claude to
+  check", or "not checked" where the chat did not take the message; so do its rows in the lists of steps and in the recap,
+  in a word ("Sent", "Not checked").
 - What became of a message: one caption line under the button that sent it, brought into view as it goes, with "Back to the
   chat" (secondary) under it where the lesson covers the chat.
 - A message the chat did not take: that line, a read-only field with the text, and "Copy" (secondary). Once copied the line

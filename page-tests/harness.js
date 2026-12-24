@@ -7,6 +7,7 @@
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { AppBridge } from '@modelcontextprotocol/ext-apps/app-bridge';
+import { PYTHON } from '../src/page/python.js';
 
 function playwright() {
   const require = createRequire(import.meta.url);
@@ -228,16 +230,17 @@ export async function snap(tab, frame) {
   await tab.mouse.move(0, 0);
   return tab.screenshot({ fullPage: true, clip: await tab.locator('#f').boundingBox() });
 }
-// A sheet of them in one picture, saved where SHOTS says: columns this wide, each a list of { name, png }, under their
-// names.
+// A sheet of them in one picture, saved where SHOTS says: columns this wide (one width, or one for each), each a list of
+// { name, png }, under their names.
 export async function saveSheet(name, columns, width) {
-  const page = await browser.newPage({ viewport: { width: columns.length * (width + 24) + 24, height: 600 } });
+  const widths = columns.map((_, i) => [width].flat()[i] ?? width);
+  const page = await browser.newPage({ viewport: { width: widths.reduce((all, w) => all + w + 24, 24), height: 600 } });
   try {
     const cell = (shot) => `<figure><figcaption>${shot.name}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`;
     await page.setContent(`<!doctype html><style>
-body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: 1; min-width: 0; }
+body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: none; }
 figure { margin: 0 0 24px; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
-</style>${columns.map((shots) => `<div>${shots.map(cell).join('')}</div>`).join('')}`);
+</style>${columns.map((shots, i) => `<div style="width: ${widths[i]}px">${shots.map(cell).join('')}</div>`).join('')}`);
     await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
   } finally {
     await page.close();
@@ -430,6 +433,27 @@ export async function show({ tab, frame, bridge }, { example = 'quicksort', phot
   return lesson;
 }
 
+// Python for the page from the local copy of its package, which npm fetches the first time, in place of the CDN.
+export async function servePython(tab) {
+  const version = PYTHON.base.match(/pyodide@([^/]+)\//)[1];
+  const dir = fileURLToPath(new URL(`../node_modules/.cache/pyodide-${version}`, import.meta.url));
+  if (!existsSync(join(dir, 'package', 'pyodide.mjs'))) {
+    mkdirSync(dir, { recursive: true });
+    execFileSync('npm', ['pack', `pyodide@${version}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
+    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
+  }
+  const types = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
+  await tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop();
+    const headers = { 'access-control-allow-origin': '*' };
+    try {
+      await route.fulfill({ body: await readFile(join(dir, 'package', file)), contentType: types[file.split('.').pop()] ?? 'application/octet-stream', headers });
+    } catch {
+      await route.fulfill({ status: 404, headers });
+    }
+  });
+}
+
 // The page as shown: the bottom of its last visible part, plus the column's padding below it.
 export const content = (frame) =>
   frame.evaluate(() => {
@@ -444,11 +468,12 @@ export const innerScrolls = (frame) =>
   frame.evaluate(() => [...document.querySelectorAll('#nb, #nb *')].filter((e) => e.checkVisibility() && !e.matches('textarea') && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => e.id || e.className || e.localName));
 // Waits until the page has asked the host for the height it shows, and the chat has made the frame that tall (or as
 // tall as its cap allows).
-export const fitted = async (tab, frame, seen, cap = Infinity) => {
-  const sized = await until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 1, 'the page to ask for its height');
-  await until(() => frameHeight(tab), (h) => Math.abs(h - Math.min(sized.asked, cap)) <= 1, 'the frame to take the height asked for');
-  return sized;
-};
+export const fitted = (tab, frame, seen, cap = Infinity) =>
+  until(
+    async () => ({ asked: seen.sizes.at(-1), shows: await content(frame), tall: await frameHeight(tab) }),
+    ({ asked, shows, tall }) => Math.abs(asked - shows) <= 1 && Math.abs(tall - Math.min(asked, cap)) <= 1,
+    'the page to ask for its height, and the frame to take it',
+  );
 
 // How every piece of text in these parts of the page stands out from what is behind it, as WCAG counts contrast. What
 // is behind it: the chat's colour, then each background from the page down to the text, with every opacity on the way.
@@ -547,6 +572,8 @@ export async function goTo(frame, id) {
   }
   assert.equal(await at(frame), `step-${id}`);
 }
+// Opens the card on a step's first line with a note: by its number, or on touch by its button under the code.
+export const openLine = (card) => card.locator('button.ln.noted:visible, .line-notes:visible button').first().click();
 export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
 // quicksort's five steps, over and over, each time with names of their own: a lesson of n steps, for show. (teach takes 12
 // at most; the page takes what it gets.)
@@ -558,7 +585,7 @@ export const quicksortOf = (n) => ({
   }),
 });
 
-// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
+// A one-second clip recorded in the browser, as Film my try records one (its webm has no length in its header), as bytes.
 const recordClip = async (tab) =>
   Buffer.from(
     await tab.evaluate(async () => {
@@ -674,7 +701,7 @@ const WALKS = {
     await goTo(frame, 'indexes');
     await look('a diagram');
     await goTo(frame, 'predict-list');
-    await card.locator('.code-gutter .ln.noted').first().click();
+    await openLine(card);
     await look('code, with a line opened');
     await card.getByRole('tab', { name: 'Java', exact: true }).click();
     await look('code in another language');

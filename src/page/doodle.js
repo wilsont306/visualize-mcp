@@ -1,19 +1,21 @@
 // A lesson's diagram, drawn by hand in SVG: the model names a few shapes in a coordinate box and labels some of them;
 // this traces each shape as a pencil line that wavers, overshoots its start and is gone over twice, shades regions
-// with hatching, and writes the labels in the margins with a leader line to their shape. The same diagram can be drawn
-// again with other shapes lit (a step, a flashcard) or with some labels swapped for numbers (a label quiz). In a column
-// too narrow for its labels to be read (a phone), the labels move above and below their shapes and are drawn bigger.
+// with hatching, and writes each label in its shape, or by it with a leader line into it. The same diagram can be drawn
+// again with other shapes lit (a step, a flashcard) or with some labels swapped for numbers (a label quiz). It is drawn
+// a pixel for a pixel: the labels are the page's small text at every width, and the shapes take the room they leave.
 import { rng, noise1, hashSeed } from './sketch/random.js';
-import { shapeBox } from '../lesson/check.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const FONT = 16; // label text, in px at full size, as measured
-const DRAWN = 18; // and as drawn (lesson.html: .doodle text)
-const READABLE = 13; // the smallest a label may show at, in px
-const LINE = 18; // one label line
-const WRAP_SIDE = 19; // characters on one line of a label in a side margin
-const WRAP_TOP = 30; // and above or below a shape
-const MARGIN = 150; // a side margin that holds labels
+const ASIDE = 7; // how wide a label in a side margin may be, in lines of its text
+const OVER = 11; // and one above or below its shape, where two fit side by side in the column
+const EDGE = 8; // px round the shapes, whose corners the hand runs past, and from a shape to a label above or below it
+const CLEAR = 6; // px the words keep off every outline
+const GAP = 14; // px from the shapes to a label in a margin, and between two labels side by side
+const NEAR = 4; // px between two labels one above the other, and from the words to a leader line
+const GROWN = 3; // how many times bigger the shapes may be than their lesson's own view would draw them
+// The page's small text, about, until there is a page to measure it in: a line's height, how far down it the letters
+// stand, and how wide some words are.
+const PLAIN = { line: 20, base: 15, width: (words) => words.length * 7.3 };
 let uid = 0;
 
 const svgEl = (tag, attrs = {}) => {
@@ -22,17 +24,21 @@ const svgEl = (tag, attrs = {}) => {
   return n;
 };
 
-// Words into lines of at most n characters (a longer word keeps its own line).
-export function wrap(text, n) {
-  const lines = [];
-  let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    if (line && line.length + 1 + word.length > n) {
-      lines.push(line);
-      line = word;
-    } else line = line ? `${line} ${word}` : word;
-  }
-  if (line) lines.push(line);
+// Words into lines no wider than most px (a longer word keeps its own line), and as even as they go: the narrowest lines
+// that are no more of them.
+function wrap(text, most, width) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const into = (px) => {
+    const lines = [];
+    for (const word of words) {
+      const longer = `${lines.at(-1)} ${word}`;
+      if (lines.length && width(longer) <= px) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    return lines;
+  };
+  let lines = into(most);
+  for (let px = most - 4, less; (less = into(px)).length === lines.length && px > 0; px -= 4) lines = less;
   return lines;
 }
 
@@ -82,6 +88,18 @@ function outline(s, S) {
   }
   if (!closed) out.push(pts.at(-1));
   return { pts: out, closed };
+}
+
+// The box round some points: [left, top, right, bottom].
+const extent = (pts) => [Math.min, Math.max].flatMap((end) => [0, 1].map((d) => end(...pts.map((p) => p[d]))));
+
+// The diagram without the blank its lesson left round the shapes, as the labels have room of their own here. The shapes
+// are measured as they are drawn: a curve runs past its points.
+function trimmed(block) {
+  const [x0, y0, x1, y1] = extent(block.shapes.flatMap((s) => outline(s, 1).pts));
+  const [w, h] = [Math.max(x1 - x0, block.view[0] / GROWN), Math.max(y1 - y0, block.view[1] / GROWN)];
+  const move = ([x, y]) => [x - (x0 + x1 - w) / 2, y - (y0 + y1 - h) / 2];
+  return { ...block, view: [w, h], shapes: block.shapes.map((s) => (s.points ? { ...s, points: s.points.map(move) } : { ...s, at: move(s.at) })) };
 }
 
 // Points spaced about every `step` px along a polyline.
@@ -151,39 +169,12 @@ function nearest(pts, p) {
 
 // ---- Keeping labels off the drawing -------------------------------------------------------------------------------
 
-// The width of a line of label text in px as drawn, measured with the real font when there is a canvas to measure
-// with. Otherwise an estimate: Patrick Hand averages about 0.37 of its size per character in ordinary text, and
-// 0.42 of FONT comes to a little more than that at the drawn size (all capitals run to 0.6).
-let ctx2d;
-function textWidth(line) {
-  try {
-    ctx2d ??= document.createElement('canvas').getContext('2d');
-    if (ctx2d) {
-      ctx2d.font = `${DRAWN}px "Patrick Hand", "Comic Sans MS", cursive`;
-      const w = ctx2d.measureText(line).width;
-      if (w > 0) return w;
-    }
-  } catch {}
-  return line.length * FONT * 0.42;
-}
-
-// Does the segment a-b pass through the box [x0, y0, x1, y1]? (Liang-Barsky clipping.)
+// Does the segment a-b pass through the box? They overlap, and the box's corners are not all on one side of it.
 function segmentHitsBox([ax, ay], [bx, by], [x0, y0, x1, y1]) {
-  let t0 = 0;
-  let t1 = 1;
-  const dx = bx - ax;
-  const dy = by - ay;
-  for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]]) {
-    if (p === 0) {
-      if (q < 0) return false;
-    } else {
-      const r = q / p;
-      if (p < 0) t0 = Math.max(t0, r);
-      else t1 = Math.min(t1, r);
-      if (t0 > t1) return false;
-    }
-  }
-  return true;
+  if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(ay, by) < y0 || Math.min(ay, by) > y1) return false;
+  const side = (x, y) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+  const [a, b, c, d] = [side(x0, y0), side(x1, y0), side(x0, y1), side(x1, y1)];
+  return Math.min(a, b, c, d) <= 0 && Math.max(a, b, c, d) >= 0;
 }
 
 // The area of a closed outline, and whether a point is inside it (even-odd rule).
@@ -205,10 +196,10 @@ function inside([x, y], pts) {
   }
   return hit;
 }
-// The point halfway along an open line.
-function halfway(pts) {
+// The point at a share of an open line's length.
+function along(pts, share) {
   const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-  let left = lens.reduce((a, b) => a + b, 0) / 2;
+  let left = lens.reduce((a, b) => a + b, 0) * share;
   for (let i = 0; i < lens.length; i++) {
     if (left <= lens[i] && lens[i] > 0) {
       const t = left / lens[i];
@@ -218,232 +209,355 @@ function halfway(pts) {
   }
   return pts.at(-1);
 }
-
-const boxesMeet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-
-// Where an above or below label's text would sit, in the art's px: centred on its shape, just outside it, or lifted
-// off further by off px (then a leader line reaches back to the shape). zoom: the label is drawn that much bigger.
-function topBox(l, side, lines, off = 0, zoom = 1) {
-  const tw = Math.max(...lines.map(textWidth)) * zoom;
-  const cx = (l.box[0] + l.box[2]) / 2;
-  const hh = lines.length * LINE * zoom;
-  const [near, far] = [2 * zoom, 6 * zoom];
-  if (side === 'above') return [cx - tw / 2 - near, l.box[1] - far - hh - off, cx + tw / 2 + near, l.box[1] - near - off];
-  return [cx - tw / 2 - near, l.box[3] + near + off, cx + tw / 2 + near, l.box[3] + far + hh + off];
-}
-
-const LIFT = 6; // px a blocked label is lifted per try
-const LIFTS = 30; // tries before it goes to a side margin
-
-// Picks a place for each label so its text crosses no shape's outline and no other label. A label asked for above or
-// below keeps its place when that is clear; else it is lifted away from its shape, a little at a time, until it is
-// clear (and gets a leader line back to the shape); else the same on the other side; else it goes to a side margin,
-// where labels are spread apart with leader lines. Side labels stay where asked. Each label left above or below gets
-// place: { box, off }, so the margins can make room for it.
-function placeLabels(labels, paths, w, S) {
-  const placed = [];
-  const clear = (box) => !placed.some((b) => boxesMeet(b, box)) && ![...paths.values()].some((pts) => pts.some((p, i) => i > 0 && segmentHitsBox(pts[i - 1], p, box)));
-  for (const l of labels) {
-    if (l.side !== 'above' && l.side !== 'below') continue;
-    const lines = wrap(l.text, WRAP_TOP);
-    let found = null;
-    for (const side of [l.side, l.side === 'above' ? 'below' : 'above']) {
-      for (let k = 0; k <= LIFTS && !found; k++) {
-        const box = topBox(l, side, lines, k * LIFT);
-        if (clear(box)) found = { side, box, off: k * LIFT };
-      }
-      if (found) break;
-    }
-    if (found) {
-      l.side = found.side;
-      l.place = found;
-      placed.push(found.box);
-    } else l.side = (l.box[0] + l.box[2]) / 2 <= (w * S) / 2 ? 'left' : 'right';
+// Where an outline is first and last met by the line across it at v: an upright one (d 0), or a level one (d 1).
+function met(pts, d, v) {
+  const at = [];
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    if ((a[d] - v) * (b[d] - v) <= 0) at.push(a[1 - d] + (a[d] === b[d] ? 0 : ((b[1 - d] - a[1 - d]) * (v - a[d])) / (b[d] - a[d])));
   }
-  return placed;
+  return [Math.min(...at), Math.max(...at)];
 }
 
-const NARROW_LIFTS = 60; // tries, in a narrow column, before a label may sit where a leader line crosses it
-const CLEAR = 6; // px a narrow label keeps off the outlines, which the hand overshoots at corners
-const APART = 4; // px between narrow labels, at full size: a line of the font stands taller than LINE
+const within = (v, least, most) => Math.min(Math.max(v, least), most);
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const boxesMeet = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+const grow = ([x0, y0, x1, y1], dx, dy = dx) => [x0 - dx, y0 - dy, x1 + dx, y1 + dy];
+const apart = (a, b) => Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3]));
+// Does the line a-b run through a shape, or along its edge?
+const through = ([ax, ay], [bx, by], { mid: [mx, my], rough }) =>
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].some((k) => inside([(ax + ((bx - ax) * k) / 10) * 0.97 + mx * 0.03, (ay + ((by - ay) * k) / 10) * 0.97 + my * 0.03], rough));
+// Do the lines a-b and c-d cross?
+function cross([a, b], [c, d]) {
+  const turn = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b);
+}
 
-// In a narrow column every label goes above or below its shape, since side margins would make the diagram too wide
-// to read, and is drawn zoom times its full size. Each takes the nearest clear place on either side (a side label
-// tries first the side nearer its shape), lifted away from its shape a little at a time if need be: clear of every
-// outline, of the labels placed before it and of their leader lines, with its own leader line crossing none of them.
-// The narrowest go first, so short names sit by their parts, and long ones, which read well further off, move.
-function placeNarrow(labels, ideal, aim, artH, zoom) {
-  const placed = []; // { side, box, off, leader }
-  const crossed = ([x0, y0, x1, y1]) => [...ideal.values()].some((pts) => pts.some((p, i) => i > 0 && segmentHitsBox(pts[i - 1], p, [x0 - CLEAR, y0 - CLEAR, x1 + CLEAR, y1 + CLEAR])));
-  const wide = (l) => Math.max(...wrap(l.text, WRAP_TOP).map(textWidth));
-  for (const l of [...labels].sort((a, b) => wide(a) - wide(b))) {
-    const lines = wrap(l.text, WRAP_TOP);
-    const first = l.side === 'above' || l.side === 'below' ? l.side : (l.box[1] + l.box[3]) / 2 < artH / 2 ? 'above' : 'below';
-    const sides = [first, first === 'above' ? 'below' : 'above'];
-    const spot = (side, k) => {
-      const box = topBox(l, side, lines, k * LIFT * zoom, zoom);
-      const from = [(box[0] + box[2]) / 2, side === 'above' ? box[3] : box[1]];
-      return { side, box, off: k * LIFT * zoom, leader: [from, aim(l.on, from)] };
+// ---- Where the labels go ------------------------------------------------------------------------------------------
+// A label stands in its shape, or as near it as it can. Each way to set them all out has a price, in px of leader line:
+// the length of its lines and, for whatever else makes a drawing harder to read, the length of line that is as bad. The
+// cheapest is drawn.
+const LAID = 10000; // a label on top of another
+const STRUCK = 4000; // a line through a label, and each px that they are too wide for the column
+const ASTRAY = 400; // a label in a shape that isn't its own
+const THROUGH = 240; // a line through another labelled shape, or along its edge
+const NEARER = 40; // a label right by another labelled shape, and farther from its own
+const CROSSED = 40; // two lines that cross
+const ASKED = 40; // a label on another side than its lesson asked for
+const BROKEN = 24; // each line of a label past the fewest
+const UNLIKE = 12; // of two shapes of a size, one with its label in it and one with it outside
+const ASKEW = 0.4; // each px a line runs aslant, or a label stands aside of its line
+const HIGHER = 1; // each px the drawing is taller than a picture
+const SMALL = 900; // the shapes at half the size they would have with no labels
+
+const SHARES = [0.5, 0.25, 0.75, 0, 1]; // where along its shape a label stands
+const ENDS = [0.5, 0, 1]; // what of the label is there: its middle, or one of its ends
+const STEPS = Array.from({ length: 10 }, (_, i) => i * (i + 6)); // px it is moved off, less at a time close by
+
+// Tells at once whether there is ink in a box: a map of it in cells, each with the sum of those above and left of it.
+function inkMap(outlines, view) {
+  const cell = Math.max(...view) / 400;
+  const [nx, ny] = view.map((v) => Math.ceil(v / cell) + 3);
+  const at = (i, j) => j * (nx + 1) + i;
+  const sum = new Int32Array(at(0, ny + 1));
+  for (const pts of outlines) for (const [x, y] of resample(pts, cell / 2)) sum[at(Math.floor(x / cell) + 2, Math.floor(y / cell) + 2)] = 1;
+  for (let j = 1; j <= ny; j++) for (let i = 1; i <= nx; i++) sum[at(i, j)] += sum[at(i - 1, j)] + sum[at(i, j - 1)] - sum[at(i - 1, j - 1)];
+  const corner = (v, n) => within(Math.floor(v / cell) + 1, 0, n);
+  return ([x0, y0, x1, y1]) => {
+    const [i0, j0, i1, j1] = [corner(x0, nx), corner(y0, ny), corner(x1 + cell, nx), corner(y1 + cell, ny)];
+    return sum[at(i1, j1)] - sum[at(i0, j1)] - sum[at(i1, j0)] + sum[at(i0, j0)] > 0;
+  };
+}
+
+// What the labels go by, in the drawing's own units: every shape with its outline (pts), its box and its middle, and the
+// shapes it stands in; for one with a label, also the points round it that the label stands off (rim), by side. The
+// label's line runs to the middle of a closed shape if that is clear (seen): well inside it, and neither near the edge of
+// another shape nor in one that it stands in only partly. A shape more than twice its size is its ground, and does not
+// count. Else, as in a case drawn round its parts, and for an open line, it runs to the rim itself, but not where another
+// shape is, or it would be unclear which is meant.
+function survey({ shapes, labels = [], view }) {
+  const parts = shapes.map((s) => {
+    const { pts: open, closed } = outline(s, 1);
+    const pts = closed ? [...open, open[0]] : open;
+    const box = extent(pts);
+    const [w, h] = [box[2] - box[0], box[3] - box[1]];
+    const rough = pts.length > 60 ? pts.filter((p, i) => i % 5 === 0) : pts; // enough to tell what is in it
+    return { id: s.id, closed, solid: closed && s.style === 'filled', pts, rough, box, w, h, mid: [box[0] + w / 2, box[1] + h / 2], area: closed ? area(pts) : 0, named: labels.some((l) => l.on === s.id) };
+  });
+  // The shapes each stands in, whole or in part. Those that it only touches, as a table's rows do, are not among them.
+  for (const p of parts) {
+    const [over, outer] = [new Set(), new Set()];
+    for (const q of parts.filter((x) => x !== p && x.closed && boxesMeet(p.box, x.box))) {
+      const share = p.rough.filter((pt) => inside(pt.map((v, d) => v + (p.mid[d] - v) * 0.05), q.rough)).length / p.rough.length;
+      if (share) over.add(q);
+      if (share === 1 && p.area < q.area) outer.add(q);
+    }
+    Object.assign(p, { over, outer, solid: p.solid || [...outer].some((q) => q.solid) });
+  }
+  for (const p of parts.filter((q) => q.named)) {
+    const others = parts.filter((q) => q !== p);
+    p.holds = others.some((q) => q.outer.has(p));
+    const covers = (q, a) => q.closed && q.area < p.area && inside(a, q.rough);
+    const clear = (q) => distance(nearest(q.pts, p.mid), p.mid) > Math.min(p.w, p.h) / 8;
+    p.seen = p.closed && inside(p.mid, p.rough) && clear(p) && others.every((q) => !q.closed || q.area > 2 * p.area || (clear(q) && (p.outer.has(q) || !inside(p.mid, q.rough))));
+    const close = Math.max(...view) / 40;
+    const alone = (points) => {
+      const free = points.filter((a) => !others.some((q) => covers(q, a) || (apart([...a, ...a], q.box) < close && distance(nearest(q.pts, a), a) < close)));
+      return p.seen || !free.length ? points : free;
     };
-    let found = null;
-    let fallback = null; // clear of outlines and labels, though a leader line crosses it
-    for (let k = 0; k < 1000 && !found && !(fallback && k > NARROW_LIFTS); k++) {
-      for (const side of sides) {
-        const at = spot(side, k);
-        const [x0, y0, x1, y1] = at.box;
-        const room = APART * zoom;
-        if (crossed(at.box) || placed.some((p) => boxesMeet(p.box, [x0 - room, y0 - room, x1 + room, y1 + room]))) continue;
-        fallback ??= at;
-        if (placed.some((p) => segmentHitsBox(...at.leader, p.box) || segmentHitsBox(...p.leader, at.box))) continue;
-        found = at;
-        break;
+    if (p.closed) {
+      const [x0, y0, x1, y1] = p.box;
+      const across = SHARES.map((t) => x0 * (1 - t) + x1 * t).map((x) => [x, met(p.pts, 0, x)]);
+      const down = SHARES.map((t) => y0 * (1 - t) + y1 * t).map((y) => [y, met(p.pts, 1, y)]);
+      p.rim = { above: alone(across.map(([x, [y]]) => [x, y])), below: alone(across.map(([x, [, y]]) => [x, y])), left: alone(down.map(([y, [x]]) => [x, y])), right: alone(down.map(([y, [, x]]) => [x, y])) };
+    } else {
+      const points = alone(SHARES.slice(0, 3).map((t) => along(p.pts, t)));
+      p.rim = { above: points, below: points, left: points, right: points };
+    }
+  }
+  return { parts, inked: inkMap(parts.map((p) => p.pts), view) };
+}
+
+// The ways to set some words in lines: in one, in two and so on, each as even as it goes.
+function settings(text, type) {
+  const ways = [];
+  for (let most = type.width(text); ; most = ways.at(-1).w - 1) {
+    const lines = wrap(text, most, type.width);
+    if (lines.length === ways.at(-1)?.lines.length) return ways; // its longest word goes no narrower
+    ways.push({ lines, w: Math.max(0, ...lines.map(type.width)), h: lines.length * type.line });
+  }
+}
+
+// A label's place in its own shape, at S px a unit: as near the middle as it is clear of all ink and of other shapes.
+// None in one that is solid, or has shapes of its own in it.
+function placeIn({ part, number, ways }, { parts, inked }, S) {
+  if (!part.closed || part.solid || part.holds) return null;
+  const others = parts.filter((p) => p !== part && p.closed && !part.outer.has(p));
+  for (const way of ways) {
+    // Letters are lower than their line, so they have room of their own over and under them. A number's disc has none.
+    const [dx, dy] = [way.w / 2 + CLEAR, way.h / 2 + (number ? CLEAR : 0)].map((v) => v / S);
+    for (const down of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+      for (const across of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+        const mid = [part.box[0] + part.w * across, part.box[1] + part.h * down];
+        if (!inside(mid, part.rough) || inked(grow([...mid, ...mid], dx, dy)) || others.some((p) => inside(mid, p.rough))) continue;
+        const [x, y] = [mid[0] * S - way.w / 2, mid[1] * S - way.h / 2];
+        return { ...way, side: 'in', box: [x, y, x + way.w, y + way.h], leader: null, cost: 0 };
       }
     }
-    l.place = found ?? fallback ?? spot(first, 0);
-    l.side = l.place.side;
-    placed.push(l.place);
   }
-  return placed.map((p) => p.box);
+  return null;
 }
 
-// Spreads labels that want to sit at y so they do not overlap, keeping them within [top, bottom].
-function spread(items, top, bottom) {
-  items.sort((a, b) => a.want - b.want);
-  let y = top;
-  for (const it of items) {
-    it.y = Math.max(it.want - it.h / 2, y);
-    y = it.y + it.h + 4;
-  }
-  let over = y - 4 - bottom;
-  for (let i = items.length - 1; i >= 0 && over > 0; i--) {
-    const room = i === 0 ? items[i].y - top : items[i].y - (items[i - 1].y + items[i - 1].h + 4);
-    const move = Math.min(over, Math.max(0, room));
-    for (let k = i; k < items.length; k++) items[k].y -= move;
-    over -= move;
-  }
-}
-
-// Where a label's leader line ends, so it is plain which part it names: the middle of a closed shape, or the middle
-// of an open line. A closed shape whose middle falls inside a smaller shape (a case drawn round its parts) is aimed at
-// instead from its nearest edge, as is any shape whose middle is outside it. forms: shape id -> its outline in px;
-// ideal: the same as points that come back to their start.
-function aimer(forms, ideal) {
-  const aims = new Map();
-  for (const [id, o] of forms) {
-    if (!o.closed) {
-      aims.set(id, halfway(o.pts));
-      continue;
+// A label's places by its shape, at S px a unit: those clear of ink, the cheapest first (near), and a row for each label
+// over and under the drawing, where there is always room (past). across, down: the shapes' size. slack: the px of the
+// column that they leave.
+function placesBy({ part, side: asked, over, aside }, inked, S, { across, down, slack, line, rows }) {
+  const px = ([x, y]) => [x * S, y * S];
+  const rim = Object.fromEntries(Object.entries(part.rim).map(([side, points]) => [side, points.map(px)]));
+  const place = (way, side, point, x, y) => {
+    const box = [x, y, x + way.w, y + way.h];
+    const to = part.seen ? px(part.mid) : point;
+    // Its line starts at the edge that faces the shape, right across from where it runs to if it can.
+    const d = side === 'above' || side === 'below' ? 0 : 1;
+    const from = d ? [side === 'left' ? box[2] + NEAR : x - NEAR, within(to[1], y + line / 2, box[3] - line / 2)] : [within(to[0], x + NEAR, box[2] - NEAR), side === 'above' ? box[3] : y];
+    const length = part.seen ? Math.min(...rim[side].map((p) => distance(p, from))) : distance(to, from);
+    const askew = Math.abs(from[d] - to[d]) + Math.abs((box[d] + box[d + 2]) / 2 - from[d]) / 2;
+    return { ...way, side, box, leader: [from, to], cost: length + askew * ASKEW + (asked && asked !== side ? ASKED : 0) + way.more * BROKEN };
+  };
+  const [near, past] = [[], []];
+  const add = (way, side, point, x, y) => {
+    if (Math.max(EDGE, -x) + Math.max(EDGE, x + way.w - across) > slack + 0.01) return false;
+    if (inked([(x - CLEAR) / S, (y - CLEAR) / S, (x + way.w + CLEAR) / S, (y + way.h + CLEAR) / S])) return false;
+    return near.push(place(way, side, point, x, y));
+  };
+  // The first three clear places on a way out from the shape.
+  const walk = (values, at) => values.reduce((found, v) => (found < 3 && at(v) ? found + 1 : found), 0);
+  // The points a label may stand off, but for those that are all but the same.
+  const points = (side) => rim[side].filter((p, i) => !rim[side].slice(0, i).some((q) => distance(p, q) < 24));
+  // x moved so that the label is in the column, whose spare room may be at one side (most: slack) or at both.
+  const kept = (x, w, most) => (w > across + 2 * most ? (across - w) / 2 : within(x, -most, across + most - w));
+  for (const side of ['above', 'below']) {
+    const y = (way, edge, step) => (side === 'above' ? edge - EDGE - step - way.h : edge + EDGE + step);
+    for (const way of over) for (const point of points(side)) for (const share of ENDS) {
+      const x = point[0] - NEAR - (way.w - 2 * NEAR) * share;
+      const ys = STEPS.map((step) => y(way, point[1], step));
+      walk(ys, (at) => add(way, side, point, kept(x, way.w, slack - EDGE), at));
     }
-    const xs = o.pts.map((p) => p[0]);
-    const ys = o.pts.map((p) => p[1]);
-    const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-    const own = area(o.pts);
-    const covered = [...forms].some(([other, f]) => other !== id && f.closed && area(f.pts) < own && inside(mid, f.pts));
-    if (inside(mid, o.pts) && !covered) aims.set(id, mid);
+    const [[way], [point]] = [over, rim[side]];
+    for (let i = 0; i < rows.many; i++) past.push(place(way, side, point, kept(point[0] - way.w / 2, way.w, slack - EDGE), y(way, side === 'above' ? 0 : down, i * rows.high)));
   }
-  return (id, from) => aims.get(id) ?? nearest(ideal.get(id), from);
+  for (const side of ['left', 'right']) {
+    const x = (way, edge, step) => (side === 'left' ? edge - GAP - step - way.w : edge + GAP + step);
+    for (const way of aside) for (const point of points(side)) {
+      // Among the shapes, or in the margin past them all: level with its point, or a little up or down.
+      const xs = STEPS.map((step) => x(way, point[0], step)).filter((v) => v >= -EDGE && v + way.w <= across + EDGE);
+      for (const share of ENDS) walk(xs, (at) => add(way, side, point, at, point[1] - way.h * share));
+      for (const step of STEPS.flatMap((v) => [v, -v])) add(way, side, point, x(way, side === 'left' ? 0 : across, 0), point[1] - way.h / 2 + step);
+    }
+  }
+  return { near: near.sort((a, b) => a.cost - b.cost), past };
 }
 
-// Where a diagram's labels go: its scale S (px per unit), the labels with their sides (and, above or below, their
-// place), every shape's outline in px (forms, and ideal: closed ones back to their start), the boxes of the labels
-// above or below, aim(id, from) for leader lines, and the margins round the art that hold the labels, with the whole
-// drawing's size W by H. narrow: every label above or below its shape, drawn zoom times its full size. No DOM needed
-// (the text is measured with the real font when there is a canvas), so it can be tested on its own.
-export function layoutLabels(block, { zoom = 1, narrow = false } = {}) {
-  const [w, h] = block.view;
-  const S = Math.min(480 / w, 340 / h, 8);
-  const labels = (block.labels ?? []).map((l) => {
-    const shape = block.shapes.find((s) => s.id === l.on);
-    const [x0, y0, x1, y1] = shapeBox(shape);
-    const side = l.side ?? ((x0 + x1) / 2 <= w / 2 ? 'left' : 'right');
-    return { ...l, side, box: [x0 * S, y0 * S, x1 * S, y1 * S] };
+// All those places, the cheapest first, once it counts too which shapes the label is in or by, and which its line runs
+// through. Words don't show on a solid shape, so none of them is there.
+function priced({ part, near, past }, { parts }, S, line) {
+  const others = parts.filter((p) => p !== part && p.closed && !part.outer.has(p));
+  const places = [];
+  for (const place of [...near, ...past]) {
+    const box = place.box.map((v) => v / S);
+    const [from, to] = place.leader.map((p) => p.map((v) => v / S));
+    const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const isIn = (p) => mid.every((v, d) => v > p.box[d] && v < p.box[d + 2]) && inside(mid, p.rough);
+    if (parts.some((p) => p.solid && isIn(p))) continue;
+    for (const p of others) {
+      if (isIn(p)) place.cost += ASTRAY;
+      if (!p.named || part.over.has(p)) continue;
+      if (segmentHitsBox(from, to, p.box) && through(from, to, p)) place.cost += THROUGH;
+      if (apart(box, p.box) < Math.min(line / S, apart(box, part.box))) place.cost += NEARER;
+    }
+    places.push(place);
+  }
+  return places.sort((a, b) => a.cost - b.cost);
+}
+
+// Gives each label one of its places so that they cost the least together. The first gets its best, the next its best
+// with that one there, and so on; then each is placed again as the others now stand, until none finds a better place.
+// What comes out depends on who goes first, so it is tried in a few orders.
+function settle(names, { across, down, slack, tall }) {
+  // How far past the shapes each place reaches: on the left, over them, on the right and under them.
+  const reach = ([x0, y0, x1, y1]) => [-x0, -y0, x1 - across, y1 - down].map((v) => Math.max(EDGE, v));
+  for (const n of names) for (const p of n.places) Object.assign(p, { of: n, reach: reach(p.box), words: grow(p.box, NEAR), around: grow(p.box, GAP, NEAR) });
+  const margins = (places) => places.reduce((m, p) => m.map((v, i) => Math.max(v, p.reach[i])), [EDGE, EDGE, EDGE, EDGE]);
+  // The price of what two sets of margins take together that isn't there.
+  const lack = (a, b) => STRUCK * Math.max(0, Math.max(a[0], b[0]) + Math.max(a[2], b[2]) - slack - 0.01) + HIGHER * Math.max(0, Math.max(a[1], b[1]) + down + Math.max(a[3], b[3]) - tall);
+  const struck = (a, b) => (a.leader && segmentHitsBox(a.leader[0], a.leader[1], b.words) ? STRUCK : 0);
+  const clash = (a, b) => {
+    if (boxesMeet(a.box, b.around)) return LAID;
+    if (a.leader && b.leader) return struck(a, b) + struck(b, a) + (cross(a.leader, b.leader) ? CROSSED : 0);
+    return struck(a, b) + struck(b, a) + (a.leader !== b.leader && a.of.like.includes(b.of) ? UNLIKE : 0);
+  };
+  let best = { cost: Infinity };
+  // Those with no place in their own shape first, the smallest first; then from the top, the bottom, the left, the right.
+  for (const by of [(n) => (n.own ? Infinity : n.part.w), (n) => n.part.mid[1], (n) => -n.part.mid[1], (n) => n.part.mid[0], (n) => -n.part.mid[0]]) {
+    const at = names.map(() => null);
+    const order = names.map((n, i) => i).sort((a, b) => by(names[a]) - by(names[b]) || a - b);
+    for (let round = 0, moved = true; moved && round < 6; round++) {
+      moved = false;
+      for (const i of order) {
+        const rest = at.filter((p, k) => p && k !== i);
+        const taken = margins(rest);
+        const before = lack(taken, taken);
+        let [pick, low] = [null, Infinity];
+        for (const p of names[i].places) {
+          if (p.cost >= low) break;
+          let cost = p.cost + lack(taken, p.reach) - before;
+          for (let k = 0; cost < low && k < rest.length; k++) cost += clash(p, rest[k]);
+          if (cost < low) [pick, low] = [p, cost];
+        }
+        moved ||= at[i] !== pick;
+        at[i] = pick;
+      }
+    }
+    const taken = margins(at);
+    const cost = at.reduce((sum, p, i) => at.slice(0, i).reduce((more, q) => more + clash(p, q), sum + p.cost), lack(taken, taken));
+    if (cost < best.cost) best = { cost, at, taken };
+  }
+  return best;
+}
+
+// Where a diagram's labels go in a column width px wide, by a picture's height px: the scale S of its shapes, in px a
+// unit, every shape's outline in px (forms, and ideal: closed ones back to their start), and the labels, each with its
+// words in lines, their box, their side of the shape (or 'in' it) and their leader line, all from the shapes' corner,
+// which is ML, MT into the drawing; and the drawing's size W by H. type: the text they are in (without a page, PLAIN).
+// numbered: the shapes whose labels are numbers, each in a disc.
+export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] }) {
+  const block = trimmed(diagram);
+  const { shapes, labels = [], view: [w, h] } = block;
+  const plan = survey(block);
+  const names = labels.map((l) => {
+    const number = numbered.indexOf(l.on) + 1;
+    const ways = number ? [{ lines: [String(number)], w: type.line + NEAR, h: type.line + NEAR }] : settings(l.text, type);
+    return { ...l, number, ways, part: plan.parts.find((p) => p.id === l.on) };
   });
-  // Every shape's ideal outline, so labels can be kept off them and leader lines aimed into them.
-  const forms = new Map(block.shapes.map((s) => [s.id, outline(s, S)]));
+  // A word that is wider than the column makes it wider, and the drawing is shown smaller.
+  const room = Math.max(width, ...names.map((n) => n.ways.at(-1).w + 2 * EDGE));
+  for (const n of names) {
+    const fit = (most) => {
+      const some = n.ways.filter((way) => way.w <= most);
+      return (some.length ? some : n.ways.slice(-1)).slice(0, 3).map((way, more) => ({ ...way, more }));
+    };
+    n.over = fit(Math.min(OVER * type.line, room - 2 * EDGE));
+    n.aside = fit(Math.min(ASIDE * type.line, room / 2));
+    const near = (a, b) => Math.abs(a - b) <= a / 10;
+    n.like = names.filter((m) => m !== n && !m.number === !n.number && m.part.closed === n.part.closed && near(n.part.w, m.part.w) && near(n.part.h, m.part.h));
+  }
+  const rows = { many: names.length, high: Math.max(0, ...names.map((n) => n.over[0].h)) + NEAR + 1 };
+  const most = Math.min((width - 2 * EDGE) / w, (height - 2 * EDGE) / h); // the scale with no labels
+  let best = { cost: Infinity };
+  for (let share = 1; share > 0.1; share -= 0.05) {
+    const small = SMALL * (1 / share - 1);
+    if (small >= best.cost) break;
+    const S = most * share;
+    const size = { across: w * S, down: h * S, slack: room - w * S, tall: height, line: type.line, rows };
+    for (const n of names) Object.assign(n, { own: placeIn(n, plan, S) }, placesBy(n, plan.inked, S, size));
+    // Each in its best place, whatever the others do, would cost this much. Where that is too much, on to the next size.
+    const least = names.reduce((sum, n) => sum + (n.own ? 0 : (n.near[0] ?? n.past[0]).cost), small);
+    if (least >= best.cost) continue;
+    for (const n of names) n.places = [...(n.own ? [n.own] : []), ...priced(n, plan, S, type.line)];
+    const L = settle(names, size);
+    if (L.cost + small < best.cost) best = { ...L, cost: L.cost + small, S, share, size };
+  }
+  const { S, share, cost, at, taken: [ML, MT, MR, MB], size: { across, down } } = best;
+  const forms = new Map(shapes.map((s) => [s.id, outline(s, S)]));
   const ideal = new Map([...forms].map(([id, o]) => [id, o.closed ? [...o.pts, o.pts[0]] : o.pts]));
-  const aim = aimer(forms, ideal);
-  const tops = narrow ? placeNarrow(labels, ideal, aim, h * S, zoom) : placeLabels(labels, ideal, w, S);
-  const has = (side) => labels.some((l) => l.side === side);
-  const ML = Math.max(has('left') ? MARGIN : 14, 8 - Math.min(0, ...tops.map((b) => b[0])));
-  const MR = Math.max(has('right') ? MARGIN : 14, 8 + Math.max(w * S, ...tops.map((b) => b[2])) - w * S);
-  const MT = Math.max(14, 8 - Math.min(0, ...tops.map((b) => b[1])));
-  const MB = Math.max(14, 8 + Math.max(h * S, ...tops.map((b) => b[3])) - h * S);
-  return { S, zoom, narrow, labels, forms, ideal, tops, aim, ML, MR, MT, MB, W: ML + w * S + MR, H: MT + h * S + MB };
-}
-
-// The size a layout's labels show at, in px, drawn in a column width px wide: a diagram is never drawn bigger than
-// full size, nor (with its labels in the margins) taller than 420px (lesson.html: .doodle).
-export const shownAt = (L, width) => DRAWN * L.zoom * Math.min(1, width / L.W, L.narrow ? 1 : 420 / L.H);
-
-// The layout to draw in a column width px wide (0: not known yet). The full one when its labels can be read there;
-// else a narrow one, its labels zoomed (in steps of 0.05) until they show at READABLE px or more. layoutFor(options)
-// gives a layout, so a caller can keep the ones made.
-export function fitLabels(block, width, layoutFor = (options) => layoutLabels(block, options)) {
-  const full = layoutFor({});
-  if (!(width > 0) || shownAt(full, width) >= READABLE) return full;
-  let zoom = 1;
-  let L = layoutFor({ zoom, narrow: true });
-  for (let k = 0; k < 8 && zoom < 3 && shownAt(L, width) < READABLE; k++) {
-    zoom = Math.ceil(zoom * (READABLE / shownAt(L, width)) * 20) / 20;
-    L = layoutFor({ zoom, narrow: true });
-  }
-  return L;
-}
-
-// Diagrams fit the width of their column: once first laid out (before they are painted), and again whenever the frame
-// changes width.
-const fitted = new Set();
-let resizing = false;
-function columnWidth(svg) {
-  const box = svg.parentElement;
-  if (!box) return 0;
-  const cs = getComputedStyle(box);
-  return Math.max(0, box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-}
-function follow(d) {
-  if (typeof ResizeObserver !== 'function') return;
-  const ro = new ResizeObserver(() => {
-    const width = columnWidth(d.svg);
-    if (!width) return;
-    ro.disconnect(); // before the redraw, which would otherwise resize what it observes, in a loop
-    fitted.add(d);
-    d.fit(width, true);
+  const set = names.map(({ on, text, number }, i) => {
+    const { lines, side, box, leader } = at[i];
+    return { on, text, number, lines, side, box, leader };
   });
-  ro.observe(d.svg);
-  if (resizing) return;
-  resizing = true;
-  window.addEventListener('resize', () => {
-    for (const each of fitted) {
-      if (!each.svg.isConnected) fitted.delete(each);
-      else {
-        const width = columnWidth(each.svg);
-        if (width) each.fit(width, false);
-      }
-    }
-  });
+  return { S, share, type, labels: set, forms, ideal, ML, MT, W: Math.min(ML + across + MR, room), H: MT + down + MB };
+}
+
+// The small text where a drawing stands, as fitLabels takes it.
+let ctx2d;
+function typeAt(node) {
+  const style = getComputedStyle(node);
+  const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  ctx2d ??= document.createElement('canvas').getContext('2d');
+  const measured = (words) => {
+    ctx2d.font = font;
+    return ctx2d.measureText(words);
+  };
+  const line = parseFloat(style.lineHeight);
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = measured('x');
+  const widths = new Map();
+  const width = (words) => widths.get(words) ?? widths.set(words, measured(words).width).get(words);
+  return { line, base: (line - up - down) / 2 + up, width };
+}
+
+// The drawings made since the page was last measured. Each is drawn once it is laid out, which is late for a part that
+// is brought into view as soon as it is in the page: those that are in it by now are drawn here.
+const made = new Set();
+export function fitDrawings() {
+  for (const fit of made) fit();
+  made.clear();
 }
 
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
-// that order (a label quiz). Returns the svg and highlight(ids), which lights other shapes without redrawing.
+// that order (a label quiz). Returns the drawing (svg), in the box it measures its column by, and highlight(ids), which
+// lights other shapes without redrawing.
 export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) {
-  const [w, h] = block.view;
   const svg = svgEl('svg', { class: 'doodle', role: 'img' });
-  const named = (block.labels ?? []).map((l) => l.text).join(', ');
-  svg.setAttribute('aria-label', `${block.title ?? 'Diagram'}${named ? `. Labelled parts: ${named}` : ''}`);
+  const named = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? String(numbered.indexOf(l.on) + 1) : l.text));
+  svg.setAttribute('aria-label', `${block.title ?? 'Diagram'}${named.length ? `. Labelled parts: ${named.join(', ')}` : ''}`);
   const hatch = `hatch-${++uid}`;
   const groups = new Map(); // shape id -> its <g>
   const marks = new Map(); // shape id -> its label's <g>
-  const number = (id) => numbered.indexOf(id) + 1;
   let on = lit;
-  let shown = null;
 
   function render(L) {
-    shown = L;
-    const { S, labels, forms, aim, ML, MT, W, H, zoom: z } = L;
-    svg.setAttribute('viewBox', `0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
-    svg.style.maxWidth = `${Math.ceil(W)}px`;
-    svg.style.maxHeight = L.narrow ? 'none' : ''; // a narrow layout is as tall as its labels need
-    svg.style.setProperty('--dz', String(z)); // label text, zoom times its full size
+    const { type, labels, forms, ML, MT, W, H } = L;
+    svg.setAttribute('viewBox', `0 0 ${Math.ceil(W)} ${Math.ceil(H)}`);
+    svg.style.maxWidth = `${Math.ceil(W)}px`; // no bigger than drawn, a pixel for a pixel
     groups.clear();
     marks.clear();
     const defs = svgEl('defs');
@@ -459,14 +573,18 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
       const g = svgEl('g', { class: `shape ${s.style ?? 'plain'} ${s.kind}`, 'data-shape': s.id });
       const fillable = o.closed && (s.style === 'filled' || s.style === 'shaded' || s.kind === 'region');
       if (fillable) {
-        const fill = svgEl('path', { d: closedD(o.pts), class: s.style === 'filled' ? 'fill solid' : 'fill' });
-        if (s.style !== 'filled') fill.setAttribute('fill', `url(#${hatch})`);
+        // The hatching stops round the words that stand on it.
+        const solid = s.style === 'filled';
+        const words = solid ? [] : labels.filter((l) => !l.number && inside([(l.box[0] + l.box[2]) / 2, (l.box[1] + l.box[3]) / 2], o.pts)).map((l) => grow(l.box, NEAR, 0));
+        const holes = words.map(([x0, y0, x1, y1]) => closedD([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]));
+        const fill = svgEl('path', { d: [closedD(o.pts), ...holes].join(''), 'fill-rule': 'evenodd', class: solid ? 'fill solid' : 'fill' });
+        if (!solid) fill.setAttribute('fill', `url(#${hatch})`);
         g.append(fill);
       }
       // Gone over twice: a firm line, then a lighter one a little off it.
       for (const [pass, cls] of [[0, 'line'], [1, 'line again']]) {
         for (const pts of strokes(o, rand)) {
-          const p = svgEl('path', { d: d(pass ? pts.map(([x, y]) => [x + (rand() - 0.5) * 1.2, y + (rand() - 0.5) * 1.2]) : pts), class: cls, pathLength: 1 });
+          const p = svgEl('path', { d: d(pass ? pts.map(([x, y]) => [x + (rand() - 0.5) * 1.2, y + (rand() - 0.5) * 1.2]) : pts), class: cls });
           g.append(p);
         }
       }
@@ -478,64 +596,33 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
         const a = Math.atan2(tip[1] - pts[k][1], tip[0] - pts[k][0]);
         for (const turn of [-0.45, 0.45]) {
           const back = [tip[0] - Math.cos(a + turn) * 11, tip[1] - Math.sin(a + turn) * 11];
-          g.append(svgEl('path', { d: d(stroke([back, tip], false, rand, 0.4)), class: 'line', pathLength: 1 }));
+          g.append(svgEl('path', { d: d(stroke([back, tip], false, rand, 0.4)), class: 'line' }));
         }
       }
       art.append(g);
       groups.set(s.id, g);
     });
 
-    // Labels: side ones in the margins, spread so they do not overlap; above and below ones centred on their shape.
-    // Each has a leader line into its shape. A numbered label shows its number in place of its text.
-    const textNode = (lines, x, y, anchor) => {
-      const t = svgEl('text', { x, y, 'text-anchor': anchor });
-      lines.forEach((line, i) => {
-        const span = svgEl('tspan', { x, dy: i ? LINE * z : 0 });
-        span.textContent = line;
-        t.append(span);
-      });
-      return t;
-    };
-    for (const side of ['left', 'right']) {
-      const items = labels
-        .filter((l) => l.side === side)
-        .map((l) => {
-          const lines = number(l.on) ? [String(number(l.on))] : wrap(l.text, WRAP_SIDE);
-          return { l, lines, want: MT + (l.box[1] + l.box[3]) / 2, h: lines.length * LINE };
-        });
-      spread(items, 6, H - 6);
-      for (const it of items) {
-        const g = svgEl('g', { class: `label${number(it.l.on) ? ' numbered' : ''}`, 'data-label': it.l.on });
-        const x = side === 'left' ? ML - 14 : ML + w * S + 14;
-        const midY = it.y + it.h / 2;
-        const target = aim(it.l.on, [x - ML, midY - MT]).map((v, i) => v + (i ? MT : ML));
-        const from = [side === 'left' ? x + 5 : x - 5, midY];
-        const rand = rng(hashSeed(`${seed}:label:${it.l.on}`));
-        g.append(svgEl('path', { d: d(stroke([from, target], false, rand, 0.5)), class: 'leader' }));
-        g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 1.8, class: 'dot' }));
-        if (number(it.l.on)) g.append(svgEl('circle', { cx: side === 'left' ? x - 6 : x + 6, cy: midY, r: 11, class: 'badge' }));
-        g.append(textNode(it.lines, number(it.l.on) ? (side === 'left' ? x - 6 : x + 6) : x, it.y + FONT - 2, number(it.l.on) ? 'middle' : side === 'left' ? 'end' : 'start'));
-        svg.append(g);
-        marks.set(it.l.on, g);
-      }
-    }
-    for (const l of labels.filter((x) => x.side === 'above' || x.side === 'below')) {
-      const lines = number(l.on) ? [String(number(l.on))] : wrap(l.text, WRAP_TOP);
-      const { box } = l.place;
-      const cx = ML + (box[0] + box[2]) / 2;
-      const top = MT + box[1] + (number(l.on) ? (box[3] - box[1] - LINE * z) / 2 : 0);
-      const g = svgEl('g', { class: `label${number(l.on) ? ' numbered' : ''}`, 'data-label': l.on });
-      {
-        // A leader line from the label's near edge into its shape (also when it sits right by the shape: on a grid of
-        // parts, "just above" can mean either of two).
-        const from = [cx, l.side === 'above' ? MT + box[3] : MT + box[1]];
-        const target = aim(l.on, [from[0] - ML, from[1] - MT]).map((v, i) => v + (i ? MT : ML));
+    // The labels, each in its place, with a line into its shape unless it stands in it.
+    for (const l of labels) {
+      const [x0, y0, x1, y1] = l.box;
+      const g = svgEl('g', { class: `label${l.number ? ' numbered' : ''}`, 'data-label': l.on });
+      if (l.leader) {
+        const [from, target] = l.leader.map(([x, y]) => [ML + x, MT + y]);
         const rand = rng(hashSeed(`${seed}:label:${l.on}`));
         g.append(svgEl('path', { d: d(stroke([from, target], false, rand, 0.5)), class: 'leader' }));
-        g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 1.8 * z, class: 'dot' }));
+        g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 2, class: 'dot' }));
       }
-      if (number(l.on)) g.append(svgEl('circle', { cx, cy: top + (FONT - 6) * z, r: 11 * z, class: 'badge' }));
-      g.append(textNode(lines, cx, top + (FONT + 1) * z, 'middle'));
+      const anchor = l.number || l.side === 'in' || l.side === 'above' || l.side === 'below' ? 'middle' : l.side === 'left' ? 'end' : 'start';
+      const x = ML + (anchor === 'middle' ? (x0 + x1) / 2 : anchor === 'end' ? x1 : x0);
+      if (l.number) g.append(svgEl('circle', { cx: x, cy: MT + (y0 + y1) / 2, r: (x1 - x0) / 2, class: 'badge' }));
+      const text = svgEl('text', { x, y: MT + y0 + (y1 - y0 - l.lines.length * type.line) / 2 + type.base, 'text-anchor': anchor });
+      l.lines.forEach((line, i) => {
+        const span = svgEl('tspan', { x, dy: i ? type.line : 0 });
+        span.textContent = line;
+        text.append(span);
+      });
+      g.append(text);
       svg.append(g);
       marks.set(l.on, g);
     }
@@ -548,21 +635,28 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
     for (const [id, g] of marks) g.classList.toggle('lit', ids.includes(id));
   }
 
-  const made = new Map(); // the layouts made, by zoom ('full' for the full one)
-  const layoutFor = (options) => {
-    const key = options.narrow ? options.zoom : 'full';
-    if (!made.has(key)) made.set(key, layoutLabels(block, options));
-    return made.get(key);
+  // It fits its column: drawn once it is laid out, before it is painted, and again whenever the column's width, the
+  // height a picture may have or its small text changes (full screen and back, the Text and Font settings, a font that
+  // comes late). Two boxes out of sight tell: one as wide as the column, and in it the labels' words, as tall as a
+  // picture may be. The drawing changes the size of neither, so it never sets itself off.
+  const words = document.createElement('span');
+  words.textContent = named.join(' ');
+  const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
+  ruler.append(words);
+  const box = Object.assign(document.createElement('div'), { className: 'drawing' });
+  box.append(svg, ruler);
+  let drawn = '';
+  const fit = () => {
+    const width = Math.floor(ruler.getBoundingClientRect().width);
+    const height = words.offsetHeight;
+    const now = `${width} ${words.offsetWidth} ${height}`;
+    if (width <= 2 * EDGE || now === drawn) return;
+    drawn = now;
+    render(fitLabels(block, { width, height, type: typeAt(ruler), numbered }));
   };
-  render(layoutFor({}));
-  follow({
-    svg,
-    fit(width, first) {
-      const L = fitLabels(block, width, layoutFor);
-      if (L === shown) return;
-      if (!first) svg.classList.remove('fresh'); // a diagram already seen is not inked in again
-      render(L);
-    },
-  });
-  return { svg, highlight };
+  made.add(fit);
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(ruler);
+  sizes.observe(words);
+  return { svg: box, highlight };
 }

@@ -32,11 +32,11 @@
     "node": ">=20.6.0"
   },
   "devDependencies": {
+    "@fontsource/patrick-hand": "^5.3.1",
     "@modelcontextprotocol/client": "^2.5.0",
     "wrangler": "4.176.0"
   },
   "dependencies": {
-    "@fontsource/patrick-hand": "^5.3.1",
     "@modelcontextprotocol/core": "^2.5.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/server": "^2.5.0",

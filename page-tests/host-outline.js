@@ -10,7 +10,7 @@
 // in full in the row's tooltip. page-tests/host-d-frame.js measures the places and sizes of all this.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, steady, innerScrolls, SHOTS, checkAs } from './harness.js';
+import { useHost, results, client, load, browser, openHost as open, until, now, label, press, onward, opened, shoot, at, setWidth, steady, innerScrolls, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -168,7 +168,7 @@ test('at 1200px the outline is open beside the card from the opening card on, wi
 
       // Some results: step 2 walked past, step 3 answered wrong.
       await press(frame);
-      await press(frame);
+      await onward(frame);
       assert.equal(await at(frame), 'step-check');
       // A letter pressed on the outline is not an answer to the card's question.
       await chip(frame, 3).press('b');
@@ -244,7 +244,7 @@ test('at 760px in the chat the rail shows, and Contents opens in the card’s pl
       await opened(frame);
       await press(frame);
       await press(frame);
-      await press(frame);
+      await onward(frame);
       await now(frame).locator('.opt').nth(1).click();
       await checkAs(frame, 'Think so');
       await chip(frame, 4).click();
@@ -417,7 +417,7 @@ test('in the chat the frame is as tall as Contents needs, and fits the card agai
     await teach(bridge, 'quicksort');
     await opened(frame);
     // The rows with the most to say: the question missed, one of the two problems right, and back on the comparison.
-    for (const _ of [1, 2, 3]) await press(frame);
+    for (const next of [press, press, onward]) await next(frame);
     await now(frame).locator('.opt').nth(1).click();
     await checkAs(frame, 'Think so');
     await chip(frame, 5).click();
@@ -514,7 +514,7 @@ test('back on the opening card, its list has each step’s name whole with its m
     // Step 1 read, the run walked past, the question missed, the comparison read, and one of the two problems right.
     await press(frame);
     await press(frame);
-    await press(frame);
+    await onward(frame);
     await now(frame).locator('.opt').nth(1).click();
       await checkAs(frame, 'Think so');
       await chip(frame, 4).click();
@@ -750,7 +750,7 @@ test('a step’s row says how it went: a check answered, the review, a step to l
     const quick = results.quicksort.result.structuredContent.lesson;
     await teach(bridge, 'quicksort');
     await opened(frame);
-    for (const _ of [1, 2, 3]) await press(frame);
+    for (const next of [press, press, onward]) await next(frame);
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').nth(quick.blocks[2].questions[0].answer).click();
     await checkAs(frame, 'Sure');

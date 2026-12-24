@@ -164,5 +164,3 @@ quiz and practice answers reach the model's context, the tutor box and "More pro
 go through the host, failed or cancelled calls show a plain message, and a lesson written for a newer page still
 opens, with what the page cannot show left out. It needs Playwright with its Chromium (it looks locally, then in the
 global npm folder); it is not a dependency.
-
-The lettering is Patrick Hand by Patrick Wagesreiter (Copyright (c) 2010-2012, SIL Open Font License 1.1), inlined from `@fontsource/patrick-hand`.

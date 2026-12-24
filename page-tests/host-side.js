@@ -510,7 +510,7 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
     await walkTo(frame, 'run');
     const run = await parts(frame, { bars: '.bars', code: '.pseudo' });
     assert.equal(run.card[0], 696);
-    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 368, 220]);
+    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 383, 220]);
     assert.ok(run.code[0] >= run.bars[0] + run.bars[2] && run.code[1] < run.bars[1] + run.bars[3], `the pseudocode beside the bars: ${JSON.stringify(run)}`);
     assert.ok(await frame.locator('#room').isHidden());
     assert.deepEqual(errors(quick.seen), []);
@@ -524,12 +524,12 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
     await walkTo(frame, 'move');
     const move = await parts(frame, { stage: '.rig-stage' });
     assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [25, 646, 360]);
-    // The how-to steps: the model, 300px tall, with the list beside it.
+    // The how-to steps: the model, square, with the list beside it, 24px from it.
     await walkTo(frame, 'how');
     const how = await parts(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
-    assert.deepEqual([how.figure[0], how.figure[2]], [25, 337]);
-    assert.equal(how.stage[3], 300);
-    assert.deepEqual([how.list[0], how.list[2]], [378, 293]);
+    assert.deepEqual([how.figure[0], how.figure[2]], [25, 333]);
+    assert.deepEqual([how.stage[2], how.stage[3]], [333, 333]);
+    assert.deepEqual([how.list[0], how.list[2]], [382, 289]);
     assert.equal(how.list[1], how.figure[1], 'side by side');
     assert.deepEqual(errors(bali.seen), []);
   } finally {
@@ -678,16 +678,18 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
   }
 });
 
-// The 3D model's picture, as shown: how many of its pixels are not its background, along its edges (the corners are
-// rounded off, so left out) and in all. A move that swings out of the picture shows on its edges.
+// The 3D model's picture, as shown but for the words in its corners: how many of its pixels are not its background,
+// along its edges (the corners are rounded off, so left out) and in all. A move that swings out of the picture shows on
+// its edges.
 async function drawnIn(tab, canvas) {
-  const png = await canvas.screenshot();
-  return tab.evaluate(async (b64) => {
+  const png = await canvas.screenshot({ style: '.rig-stage > .caption { visibility: hidden; }' });
+  const ground = await canvas.evaluate((c) => getComputedStyle(c.parentElement).backgroundColor.match(/[\d.]+/g).map(Number));
+  return tab.evaluate(async ([b64, ground]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    const drawn = (x, y) => [247, 244, 236].some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
+    const drawn = (x, y) => ground.some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
     let [edges, all] = [0, 0];
     for (let y = 14; y < img.height - 14; y++) {
       for (let x = 14; x < img.width - 14; x++) all += drawn(x, y) ? 1 : 0;
@@ -695,7 +697,7 @@ async function drawnIn(tab, canvas) {
     }
     for (let x = 14; x < img.width - 14; x++) for (const y of [1, 2, img.height - 3, img.height - 2]) edges += drawn(x, y) ? 1 : 0;
     return { edges, all };
-  }, png.toString('base64'));
+  }, [png.toString('base64'), ground]);
 }
 // The picture's size on the page, and the size it was drawn at.
 const picture = (frame) =>
@@ -719,14 +721,15 @@ test('the 3D move stays in its picture in a narrow panel, and the picture is dra
       assert.equal(edges, 0, `pose ${pose + 1} is clear of the picture's edges`);
       if (pose < rig.keyframes.length - 1) await now(narrow.frame).getByRole('button', { name: 'Next pose' }).click();
     }
-    // The how-to steps follow the width too, as on a phone: the model above the list, staying in view while it scrolls.
+    // The how-to steps follow the width too, as on a phone: the model above the list, as wide as its rows, staying in
+    // view while it scrolls.
     await walkTo(narrow.frame, results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps').id);
     const how = await now(narrow.frame).evaluate((card) => {
       const model = card.querySelector('.steps-rig').getBoundingClientRect();
-      const list = card.querySelector('.steps-walk').getBoundingClientRect();
-      return { sticks: getComputedStyle(card.querySelector('.steps-rig')).position, above: model.bottom <= list.top + 1, sameColumn: Math.abs(model.left - list.left) <= 1 };
+      const row = card.querySelector('.step-list .btn-row').getBoundingClientRect();
+      return { sticks: getComputedStyle(card.querySelector('.steps-rig')).position, above: model.bottom <= row.top + 1, asWide: [model.left - row.left, model.right - row.right].every((px) => Math.abs(px) <= 1) };
     });
-    assert.deepEqual(how, { sticks: 'sticky', above: true, sameColumn: true });
+    assert.deepEqual(how, { sticks: 'sticky', above: true, asWide: true });
   } finally {
     await narrow.tab.close();
   }

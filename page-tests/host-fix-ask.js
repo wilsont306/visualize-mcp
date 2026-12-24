@@ -68,8 +68,10 @@ const quick = () => structuredClone(results.quicksort.result.structuredContent.l
 const withLesson = (lesson, name = 'quicksort') => ({ ...results[name].result, structuredContent: { ...results[name].result.structuredContent, lesson } });
 
 // Gives the frame Python from a local copy in place of the CDN: Pyodide's files, as page-tests/python.js gets them (from
-// npm the first time).
+// npm the first time). No module worker starts in this frame, so Python starts on the page itself, and a press waits for
+// it: on a busy machine, longer than this file waits for anything else.
 async function servePython(tab) {
+  tab.setDefaultTimeout(60000);
   const dir = join(fileURLToPath(new URL('../', import.meta.url)), 'node_modules', '.cache', `pyodide-${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`);
   const pkg = join(dir, 'package');
   if (!existsSync(join(pkg, 'pyodide.mjs'))) {

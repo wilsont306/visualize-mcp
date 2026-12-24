@@ -138,7 +138,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     await shoot(tab, frame, 'progress-bar');
 
     // A code exercise's own reset button says what it does.
-    await chip(frame, n('squares')).click();
+    while ((await at(frame)) !== 'step-squares') await on();
     await now(frame).locator('.code-edit').fill('for n in range(1, 6):\n    print(n)');
     const reset = now(frame).getByRole('button', { name: 'Reset code' });
     assert.ok(await reset.isVisible(), 'Reset code shows once the code is changed');

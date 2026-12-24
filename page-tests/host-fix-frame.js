@@ -15,7 +15,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, opened, at, back, quicksortOf, SHOTS, checkAs } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, onward, back, quicksortOf, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -293,6 +293,8 @@ const mark = (frame, kinds) =>
     const find = {
       skip: () => [...card.querySelectorAll('.acts .sec button')].find((b) => b.textContent.trim() === 'Skip' && shown(b)),
       main: () => [card.querySelector('.acts [data-primary]')].find(shown),
+      // Where the main button is something to do on the step itself, a move to watch or a clip to load: its Next line.
+      next: () => (/^(Play|Load my clip|Film my try)$/.test(card.querySelector('.acts [data-primary]').textContent.trim()) ? [document.getElementById('next')].find(shown) : null),
       // Under "Where did it go wrong?": the third step.
       'wrong:3': () => [card.querySelectorAll('.went-wrong button')[2]].find(shown),
       // In the recap: another go at the first step under "Go over these".
@@ -321,14 +323,19 @@ async function goOn(h) {
   const here = await h.frame.evaluate(() => [...document.querySelectorAll('#map-list > li')].findIndex((li) => li.querySelector('[aria-current="step"]')));
   await thumb(h, `#map-list > li:nth-child(${here + 2}) .map-row`, 0.6);
 }
-// Walks the lesson to its recap, pressing where a thumb reaches: Skip where the card has it, else its main button,
-// else the rail's next number. Each press: the card it left and the one open after it, what was pressed, and where the
-// open card's header, its main button and the head are on the screen.
+// To a step, pressing where a thumb reaches: each card's main button, or the Next line of one with a move to watch.
+async function walkTo(h, id) {
+  while ((await at(h.frame)) !== id) await tap(h, ['next', 'main']);
+}
+// Walks the lesson to its recap, pressing where a thumb reaches: Skip where the card has it, else its main button (the
+// Next line on a card with a move to watch or a clip to load), else the rail's next number. Each press: the card it left
+// and the one open after it, what was pressed, and where the open card's header, its main button and the head are on the
+// screen.
 async function walk(h, { shot = null, record = null } = {}) {
   const presses = [];
   for (let n = 0; n < 90 && (await at(h.frame)) !== 'step-recap'; n++) {
     const from = await at(h.frame);
-    const press = await tap(h, ['skip', 'main', 'onward']);
+    const press = await tap(h, ['skip', 'next', 'main', 'onward']);
     const to = await at(h.frame);
     const head = await onScreen(h, `#${to} .cell-h`);
     presses.push({ from, to, after: press.text, head, main: await onScreen(h, `#${to} .acts [data-primary]`), bar: await onScreen(h, '#head'), room: await onScreen(h, '#room'), ...(record ? await record(to) : {}) });
@@ -423,7 +430,7 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
       await teach(h, 'quicksort');
       // Slowed down, so that the page looks for the heading while the card still fades in.
       await h.frame.evaluate(() => document.documentElement.style.setProperty('--ds-dur-2', '1s'));
-      while ((await at(h.frame)) !== 'step-check') await tap(h, ['main']);
+      while ((await at(h.frame)) !== 'step-check') await tap(h, [(await at(h.frame)) === 'step-run' ? 'onward' : 'main']);
       await still();
       // Scrolled so that this card's heading is just past the top of the screen: the next one's comes to the same place.
       const { top } = await onScreen(h, '.step[data-state="now"] .cell-h');
@@ -609,7 +616,7 @@ for (const [chat, options] of [
     try {
       await teach(h, 'balisong-y2k');
       const how = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps');
-      while ((await at(h.frame)) !== `step-${how.id}`) await tap(h, ['main']);
+      await walkTo(h, `step-${how.id}`);
       const seen = async (what) => {
         const s = await inSight(h, { model: '.rig-stage', step: '.step-list button[aria-current="step"]' });
         assert.deepEqual(s.out, [], `${what}: ${JSON.stringify(s)}`);
@@ -657,7 +664,7 @@ test('inline on a phone, a step taller than the view, with a photo of its own, s
     try {
       await h.tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture(600, 800) }));
       await teach(h, 'balisong-y2k', { media });
-      while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+      await walkTo(h, 'step-how');
       for (let i = 0; i < 2; i++) await tap(h, ['main']);
       const px = await h.frame.evaluate(() => document.querySelector('#step-how .step-list > li:has(> [aria-current="step"])').offsetHeight);
       assert.ok(px > 600, `the step, with its model, is ${px}px tall`);
@@ -676,7 +683,7 @@ for (const late of [false, true]) {
       const h = await inChat({ below: 900, scroll: 'box', slides: !late });
       try {
         await teach(h, 'balisong-y2k');
-        while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+        await walkTo(h, 'step-how');
         for (let i = 0; i < { 'step 3': 2, 'step 4': 3, 'the count': 4 }[on]; i++) await tap(h, ['main']);
         if (on === 'the count') {
           await h.frame.locator('#step-how .try-it input').fill('5');
@@ -725,7 +732,7 @@ test('to full screen on a phone and straight back by the host, the 3D steps leav
     const h = await inChat({ below: 900, scroll: 'box', cap: 2000 });
     try {
       await teach(h, 'balisong-y2k');
-      while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+      await walkTo(h, 'step-how');
       for (let i = 0; i < 3; i++) await tap(h, ['main']);
       // The student has scrolled the chat on, past the lesson.
       await h.tab.evaluate(() => (window.__chat().scrollTop = 900));
@@ -750,7 +757,7 @@ test('a phone turned on its side on the 3D steps puts the model beside them, and
     const h = await start();
     try {
       await teach(h, 'balisong-y2k');
-      while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+      await walkTo(h, 'step-how');
       await tap(h, ['main']);
       if (moved) {
         // To full screen, and turned right away.
@@ -838,7 +845,7 @@ test('under a cap at 717px, Try it brings its count box and Check into view toge
     try {
       await teach(h, 'balisong-y2k');
       const how = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps');
-      while ((await at(h.frame)) !== `step-${how.id}`) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+      await walkTo(h, `step-${how.id}`);
       for (let i = 1; i < how.items.length; i++) await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
       await h.frame.locator('.step[data-state="now"] .acts [data-primary]', { hasText: 'Try it' }).click();
       await settled(h);
@@ -868,7 +875,7 @@ for (const [chat, options] of [['with no cap', {}], ['with a cap taller than the
       try {
         await teach(h, 'balisong-y2k');
         const how = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps');
-        while ((await at(h.frame)) !== `step-${how.id}`) await tap(h, ['main']);
+        await walkTo(h, `step-${how.id}`);
         for (let i = 1; i < how.items.length; i++) await tap(h, ['main']);
         await tap(h, ['main'], down);
         const s = await inSight(h, { field: '.try-it input', check: '.acts [data-primary]' });
@@ -895,7 +902,7 @@ test('on a phone, under a cap the page passes, Try it in steps with no 3D model 
     const h = await inChat({ cap, below: 900, scroll: 'box' });
     try {
       await teach(h, 'balisong-y2k', { lesson });
-      while ((await at(h.frame)) !== `step-${how.id}`) await tap(h, ['main']);
+      await walkTo(h, `step-${how.id}`);
       assert.equal(await h.frame.locator('.steps-rig').count(), 0);
       while (!(await h.frame.locator('.try-it').isVisible())) await tap(h, ['main']);
       const s = await inSight(h, { heading: '.try-it h3', field: '.try-it input' });
@@ -920,7 +927,7 @@ const fieldNow = (frame, field) =>
 
 // Two fields to be typing in. text: plain words in the card, which a tap leaves the field for.
 const TYPING = [
-  { name: 'quicksort', to: 'step-run', field: '.algo-practice input', text: '.algo-practice .q', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .acts button', { hasText: 'Try one yourself' }).click() },
+  { name: 'quicksort', to: 'step-run', field: '.algo-practice input', text: '.algo-practice .q', typed: '1, 2, 3', open: (frame) => frame.locator('.step[data-state="now"] .algo-folds button', { hasText: 'Try one yourself' }).click() },
   { name: 'balisong-y2k', to: 'step-how', field: '.try-it input', text: '.try-it p', typed: '7', open: async (frame) => {
     for (let i = 0; i < 3; i++) await frame.locator('.step[data-state="now"] .acts [data-primary]').click();
     await frame.locator('.step[data-state="now"] .acts [data-primary]', { hasText: 'Try it' }).click();
@@ -930,7 +937,7 @@ const TYPING = [
 async function midAnswer(c, options) {
   const h = await inChat({ screen: { width: 760, height: 800 }, width: 717, touch: false, ...options });
   await teach(h, c.name);
-  while ((await at(h.frame)) !== c.to) await tap(h, ['main']);
+  await walkTo(h, c.to);
   await c.open(h.frame);
   await h.frame.locator(`.step[data-state="now"] ${c.field}`).fill(c.typed);
   await settled(h);
@@ -1190,7 +1197,7 @@ test("a field left without a press, as when a phone's keyboard is put away, does
   const h = await inChat({ below: 900, scroll: 'box' });
   try {
     await teach(h, 'balisong-y2k');
-    while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+    await walkTo(h, 'step-how');
     for (let i = 0; i < 4; i++) await tap(h, ['main']);
     await h.frame.locator('.try-it input').fill('7');
     await moves(h)('fullscreen');
@@ -1223,7 +1230,7 @@ for (const [how, { width, by, ...options }] of [
       const h = await inChat({ screen: width < 600 ? PHONE : { width: 760, height: 800 }, width, touch: width < 600, below: 900, scroll: 'box', ...options });
       try {
         await teach(h, c.name);
-        while ((await at(h.frame)) !== c.to) await tap(h, ['main']);
+        await walkTo(h, c.to);
         const chat = await h.tab.evaluate(() => window.__chat().scrollTop);
         const move = moves(h, { late: by === 'host' });
         await move('fullscreen');
@@ -1286,7 +1293,7 @@ for (const [how, goBack] of [
         const h = await inChat({ screen, width, touch: width < 600, cap, above: 700, below: 2400, scroll: 'box' });
         try {
           await teach(h, 'quicksort');
-          while ((await at(h.frame)) !== card) await tap(h, ['skip', 'main', 'onward']);
+          while ((await at(h.frame)) !== card) await tap(h, ['skip', 'next', 'main', 'onward']);
           await open?.(h.frame);
           await settled(h);
           await moves(h)('fullscreen');
@@ -1324,7 +1331,7 @@ test("going back to the chat on a phone, under a cap the page passes, by the pag
     const h = await inChat({ cap, below: 900, scroll: 'box' });
     try {
       await teach(h, 'quicksort');
-      while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'main', 'onward']);
+      while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'next', 'main', 'onward']);
       await moves(h)('fullscreen');
       await shownAs(h, 'fullscreen');
       await h.frame.locator('#explain-text').fill('The pivot goes to its place');
@@ -1678,7 +1685,7 @@ test('in full screen on a phone, a request turned down on the 3D steps leaves th
   const h = await fullScreen({ insets: CLAUDE_BARS });
   try {
     await teach(h, 'balisong-y2k');
-    while ((await at(h.frame)) !== 'step-how') await tap(h, ['main']);
+    await walkTo(h, 'step-how');
     await tap(h, ['main']); // step 2, right under the stuck model
     const under = async (when) => {
       const [model, step] = [await onScreen(h, '#step-how .steps-rig'), await onScreen(h, '#step-how .step-list button[aria-current="step"]')];
@@ -1709,7 +1716,7 @@ test('a request the host turns down after the student has gone on to the next st
     await until(() => h.frame.locator('#room').isVisible(), Boolean, 'the line on the run');
     await h.frame.locator('#room-btn').click();
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
-    await h.frame.locator('.step[data-state="now"] .acts [data-primary]').click();
+    await onward(h.frame);
     assert.equal(await at(h.frame), 'step-check');
     await settled(h);
     const top = await h.frame.evaluate(() => scrollY);
@@ -1765,7 +1772,7 @@ test('a request turned down on a review card leaves the lesson working: its row 
     await pressHere(h, '#tutor-back');
     await until(() => h.seen.modes, (m) => m.length === 1, 'the request');
     await saidUnder(h, '#tutor-back', 'on the review card');
-    while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'main', 'onward']);
+    while ((await at(h.frame)) !== 'step-recap') await tap(h, ['skip', 'next', 'main', 'onward']);
     // Its row puts a fresh card in the old one's place.
     await tap(h, ['again']);
     assert.equal(await at(h.frame), review);

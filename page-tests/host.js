@@ -44,7 +44,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await at(frame), `step-${blocks[0].id}`);
     assert.equal(await said(frame), `Step 1 of ${n}, ${blocks[0].title}`, 'where you are, said aloud');
 
-    // Continue opens the next step, and the list of steps says how the last one went; Enter does the same.
+    // Continue opens the next step, and the list of steps says how the last one went.
     await press(frame);
     assert.equal(await at(frame), `step-${blocks[1].id}`);
     assert.equal(await frame.locator(`#step-${blocks[0].id}`).getAttribute('data-state'), 'done');
@@ -52,9 +52,12 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await said(frame), `Step 2 of ${n}, ${blocks[1].title}`);
     await until(() => seen.context, (c) => c.some((t) => /"step":"2 of/.test(t)), 'the step in the context');
     assert.ok((await now(frame).locator('.bars > *').count()) >= 3, 'the algorithm draws its bars');
+    // Enter presses the card's main button: here the run's own next move. The step can be left at any move.
     await frame.locator('body').click({ position: { x: 5, y: 5 } });
     await frame.locator('body').press('Enter');
-    assert.equal(await at(frame), `step-${blocks[2].id}`, 'Enter pressed Continue');
+    assert.match(await now(frame).locator('.algo-controls .count').textContent(), /^Move 1 of /, 'Enter pressed Next move');
+    await onward(frame);
+    assert.equal(await at(frame), `step-${blocks[2].id}`);
 
     // One step shows at a time (Claude clips a view that keeps growing): the steps done are out of sight, and the
     // steps down the side say how each went.
@@ -87,8 +90,9 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     // The table that answers it, then practice: 15 comparisons for the sorted input, then the second problem in words.
     await press(frame);
     assert.equal(await at(frame), `step-${blocks[3].id}`);
-    await press(frame);
-    assert.equal(await at(frame), 'step-practice');
+    await frame.locator('body').click({ position: { x: 5, y: 5 } });
+    await frame.locator('body').press('Enter');
+    assert.equal(await at(frame), 'step-practice', 'Enter pressed Continue');
     const practice = blocks.find((b) => b.type === 'practice');
     await now(frame).locator('.answer').fill('15');
     await press(frame);
@@ -164,10 +168,10 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     // The rig's cell is made when its step opens; shown, its canvas takes the cell's width.
     while ((await at(frame)) !== 'step-move') await press(frame);
     await until(() => frame.evaluate(() => document.querySelector('#step-move canvas')?.getBoundingClientRect().width ?? 0), (w) => w > 200, 'the rig canvas to size itself');
-    const readout = () => frame.locator('#step-move').textContent();
-    assert.match(await readout(), /0\.00 s of/);
-    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there.
-    await press(frame);
+    assert.match(await frame.locator('#step-move').textContent(), /Pose 1 of 5/);
+    // The steps block's last step names a later rig time: clicking it moves the steps card's own 3D model there. (The
+    // 3D card's main button plays the move; the next step's number leaves it.)
+    await onward(frame);
     assert.equal(await at(frame), 'step-how');
     await now(frame).locator('.step-list button').last().click();
     await until(() => now(frame).locator('.rig-stage').getAttribute('data-t'), (t) => t === '3.20', 'the rig to jump to the step');
@@ -216,7 +220,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     // under both. Each comment stays as the next one comes, and "Not quite" shows once.
     const comments = now(frame).locator('.band > .comment');
     const heads = () => comments.locator('.band-h').allTextContents();
-    while ((await at(frame)) !== 'step-check') await press(frame);
+    while ((await at(frame)) !== 'step-check') await ((await at(frame)) === 'step-run' ? onward : press)(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
@@ -505,7 +509,7 @@ test('a block or a question the page cannot show is left out with a short note w
       assert.equal(await at(frame), `step-${b.id}`);
       assert.equal(await now(frame).locator('.left-out').count(), 0);
     }
-    await press(frame);
+    await onward(frame); // from the run
     assert.equal(await at(frame), `step-${shown[2].id}`);
     assert.match(await now(frame).locator('.left-out').textContent(), /“Watch a pro partition” couldn’t be shown on this page/);
     await shoot(tab, frame, 'lesson-left-out');
