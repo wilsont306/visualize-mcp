@@ -1,4 +1,4 @@
-The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP.
+The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP, each under the licence it has there.
 
 photo-hela-i.webp
   National Institutes of Health (NIH), Public domain
@@ -10,6 +10,7 @@ photo-pancreatic-acinar-cells-tem.webp
 
 photo-ibm-077-collator-chm-agr.webp
   ArnoldReinhold, CC BY-SA 4.0
+  https://creativecommons.org/licenses/by-sa/4.0/
   https://commons.wikimedia.org/wiki/File:IBM_077_Collator_CHM.agr.jpg
 
 photo-single-grain-of-table-salt-electron-micrograph.webp
@@ -22,4 +23,5 @@ photo-principia1686-004.webp
 
 photo-pyramid-of-khufu-entrance.webp
   Olaf Tausch, CC BY 3.0
+  https://creativecommons.org/licenses/by/3.0/
   https://commons.wikimedia.org/wiki/File:Pyramid_of_Khufu_-_Entrance.jpg

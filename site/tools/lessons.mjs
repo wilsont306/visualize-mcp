@@ -57,7 +57,8 @@ for (const { data } of found) {
   }
 }
 for (const file of have) if (file.startsWith('photo-') && !photos.has(file)) await rm(join(to, file));
-await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP.\n\n${[...photos].map(([file, { page, author, license }]) => `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n  ${page}\n`).join('\n')}`);
+const terms = (license) => license.replace(/^CC (BY\S*) (\d\.\d)$/, (_, kind, version) => `https://creativecommons.org/licenses/${kind.toLowerCase()}/${version}/`); // where a Creative Commons licence can be read
+await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP, each under the licence it has there.\n\n${[...photos].map(([file, { page, author, license }]) => `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n${terms(license) === license ? '' : `  ${terms(license)}\n`}  ${page}\n`).join('\n')}`);
 
 /* ---- A page for each ---- */
 const home = await readFile(join(SITE, 'index.html'), 'utf8'), book = between(home, '<symbol id="i-book-open" viewBox="0 0 24 24">', '</symbol>');
