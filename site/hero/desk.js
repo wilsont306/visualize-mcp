@@ -100,7 +100,7 @@ export function desk(stage, { still }) {
 
   const size = () => {
     const words = d.words.getBoundingClientRect(), box = stage.getBoundingClientRect(), bar = d.bar.offsetHeight; d.W = stage.clientWidth; d.H = stage.clientHeight; d.F = Math.round(words.bottom - box.top + 10); d.phone = d.W < 700;
-    const room = d.H - bar - d.F, across = (d.phone && shown?.phone) || shown?.width || 11.2; d.k = clamp(Math.min(d.W / (d.phone ? across * 1.2 : 14.4), room / (shown?.deep ?? 3.4)), 20, 150);
+    const room = d.H - bar - d.F, across = (d.phone && shown?.phone) || shown?.width || 11.2; d.k = clamp(Math.min(d.W / (d.phone ? across * 1.2 : d.W < 1000 ? 12.2 : 14.4), room / (shown?.deep ?? 3.4)), 20, 150);
     renderer.setPixelRatio(sharp); renderer.setSize(d.W, d.H, false); paper.square.value = SQUARE / d.k;
     const n = 1 / FAR / d.k, eye = d.F - EYE * d.k; camera.projectionMatrix.makePerspective(-d.W / 2 * n, d.W / 2 * n, eye * n, (eye - d.H) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); d.shade();
   };
@@ -126,6 +126,6 @@ export function desk(stage, { still }) {
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; now.drop?.(); d.wake(); } });
   stage.addEventListener('pointerleave', () => { now?.leave?.(); d.wake(); });
   stage.addEventListener('click', (e) => { if (!names.contains(e.target)) { now?.tap?.(...at(e)); d.wake(); } });
-  d.resize = () => { size(); now?.size?.(d); stale = true; draw(0); };
+  d.resize = () => { const was = d.phone; size(); if (was !== d.phone) return d.show(shown); now?.size?.(d); stale = true; draw(0); };
   return d;
 }
