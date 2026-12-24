@@ -14,16 +14,21 @@
 .hero-bar .wrap { display: flex; align-items: center; gap: 20px; height: 60px; }
 .hero-bar .ask { font: 500 22px/1.15 var(--serif); white-space: nowrap; }
 .hero-bar button { border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; }
-.hero-bar .act { height: 44px; padding: 0 16px; border-radius: 6px; background: var(--ink); color: #fff; } .hero-bar .act:hover { background: #2c3548; }
+/* The caption changes while a scene plays, so the button stands before it and stays where it is. */
+.hero-bar .act { order: -1; min-width: 124px; height: 44px; padding: 0 16px; border-radius: 6px; background: var(--ink); color: #fff; } .hero-bar .act:hover { background: #2c3548; }
 .subjects { display: flex; height: 60px; margin-left: auto; } .subjects button { position: relative; padding: 0 12px; } .subjects button:last-child { margin-right: -12px; } .subjects button:hover, .subjects [aria-pressed=true] { color: var(--ink); }
 .subjects [aria-pressed=true]::before { content: ''; position: absolute; inset: -1px 12px auto; height: 5px; border-top: 1px solid var(--ink); background: #ffe27a; }
 .hero-bar:not(.live) button { display: none; }
 
-@media (max-width: 1000px) { .hero-bar .wrap { flex-wrap: wrap; gap: 0 14px; height: auto; } .hero-bar .ask { flex: 1; min-width: 0; padding: 8px 0; font-size: 19px; white-space: normal; } .subjects { width: 100%; height: 48px; margin: 0 -12px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); } }
+@media (max-width: 1000px) { .hero-bar .wrap { flex-wrap: wrap; gap: 0 14px; height: auto; } .hero-bar .ask { flex: 1; min-width: 0; padding: 8px 0; font-size: 19px; white-space: normal; } .hero-bar .act { order: 0; } .subjects { width: 100%; height: 48px; margin: 0 -12px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); } }
 @media (max-width: 700px) { .hero-words h1 { font-size: clamp(38px, 11.4vw, 54px); } .hero-words .fine { margin-top: 10px; } .name { font-size: 12.5px; } }
+/* A tall narrow window: no more empty desk than the picture needs. */
+@media (min-width: 701px) { .hero-first { max-height: calc(560px + 36vw); } }
 @media (max-height: 760px) and (min-width: 701px) { .hero-words h1 { font-size: 60px; } .hero-words .lede { margin-top: 10px; font-size: 18px; } .hero-words .ways-in { margin-top: 16px; } }
 
 /* Sorting */
+.hint { text-align: center; }
+.pick { border: 0; border-radius: 4px; background: none; cursor: pointer; } .pick:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 .num { color: #243f7a; font: 600 17px/1 var(--mono); transform-origin: 0 0; }
 .code-sheet { box-sizing: border-box; width: 312px; margin: 0; padding: 16px 0 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: pre; transform-origin: 0 0; }
 .code-sheet span { display: block; padding: 0 18px; } .code-sheet .now { background: #ffe98a; } .code-sheet b { font-weight: 700; } .code-sheet i { color: #3c66bd; font-style: normal; } .code-sheet u { color: #b8402d; text-decoration: none; }
