@@ -7,7 +7,7 @@ const HOLD = 600, CROSS = 1600, WAVE = .42;
 export function slider(stage, d, calm) {
   const add = (tag, name) => { const el = document.createElement(tag); el.className = name; stage.append(el); return el; };
   const page = add('div', 'book'), seam = add('div', 'seam'), range = add('input', 'seam-range'); page.setAttribute('aria-hidden', 'true');
-  seam.innerHTML = '<i><svg viewBox="0 0 22 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M16 2l4.5 5-4.5 5"/></svg></i>'; Object.assign(range, { type: 'range', min: 0, max: 100, step: 1 }); range.setAttribute('aria-label', 'From the page to 3D');
+  seam.innerHTML = '<b class="seam-from"></b><b class="seam-to">In 3D</b><i><svg viewBox="0 0 22 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M16 2l4.5 5-4.5 5"/></svg></i>'; Object.assign(range, { type: 'range', min: 0, max: 100, step: 1 }); range.setAttribute('aria-label', 'From the page to 3D');
   let at = 1, wave = 0, book, way = null, held = null, asked = 0, last = 0, moved = 0;
 
   // While the book covers part of the desk, nothing under it can be reached; a touch on the desk slides the book away first.
@@ -15,8 +15,8 @@ export function slider(stage, d, calm) {
   // The handle stays in reach at either edge; on a phone it is a tab half out of the way.
   const tuck = (x) => { const room = d.phone ? 2 : 26; return Math.max(0, room - x) - Math.max(0, room - (d.W - x)); };
   const set = (to) => {
-    at = clamp(to); const x = at * d.W; page.style.clipPath = `inset(0 ${(d.W - x).toFixed(1)}px 0 0)`; for (const layer of d.layers) layer.style.clipPath = `inset(0 0 0 ${x.toFixed(1)}px)`; seam.style.transform = `translateX(${x.toFixed(1)}px)`; seam.style.setProperty('--tuck', `${tuck(x).toFixed(1)}px`);
-    d.names.inert = split(); stage.classList.toggle('split', split()); seam.classList.toggle('parked', !split()); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
+    at = clamp(to); const x = at * d.W; page.style.clipPath = `inset(0 ${(d.W - x).toFixed(1)}px 0 0)`; seam.style.transform = `translateX(${x.toFixed(1)}px)`; seam.style.setProperty('--tuck', `${tuck(x).toFixed(1)}px`);
+    d.names.inert = split(); stage.classList.toggle('split', split()); seam.classList.toggle('parked', !split()); seam.classList.toggle('at-start', at < .16); seam.classList.toggle('at-end', at > .84); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
   };
   // One loop for the crossing and for the wave that dies down behind the line.
   const turn = (t) => {
@@ -43,7 +43,7 @@ export function slider(stage, d, calm) {
   const draw = () => { if (!book) return; page.innerHTML = book.draw(d); set(at); };
   return {
     draw,
-    open(next) { book = next; at = 1; wave = 0; draw(); go(next.rest, CROSS, HOLD); },
+    open(next) { book = next; seam.firstChild.textContent = next.kind; at = 1; wave = 0; draw(); go(next.rest, CROSS, HOLD); },
     // out of the way, when the scene is played
     clear,
   };

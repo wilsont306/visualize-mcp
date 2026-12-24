@@ -22,9 +22,9 @@ const STAGES = [
   { from: 4.75, pose: 5.6, parts: ['rough'], label: 'rough', line: 'The protein folds inside the rough ER' },
   { from: 5.95, pose: 6.75, parts: ['thread'], label: 'vesicle', line: 'A small bag, a vesicle, carries it on' },
   { from: 7.4, pose: 8.45, parts: ['golgi'], label: 'golgi', line: 'The Golgi finishes it and sorts it' },
-  { from: 8.95, pose: 9.75, parts: ['thread'], label: 'vesicle', line: 'Another vesicle takes it to the membrane' },
+  { from: 8.95, pose: 9.75, parts: ['thread'], label: 'vesicle', line: 'A new vesicle takes it to the membrane' },
   { from: 10.3, pose: 10.95, parts: ['membrane'], label: 'membrane', line: 'The two join, and the protein is out' },
-], END = 11.7, LAST = ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'So do the enzymes that digest your food', 'A real cell takes half an hour or more'], ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
+], END = 11.7, LAST = ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'So do the enzymes that digest food', 'A real cell takes half an hour or more'], ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
 const STRAW = { golgi: .4, pore: .4, tails: .6 };   // straw is close to yellow, so these stay a little back while the way is told
 
 /* ---- Bags ---- */
@@ -321,4 +321,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.7, head: .29, phone: 6.1, ground: FLOOR };
+export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.6, head: .4, phone: 6.41, ground: FLOOR };

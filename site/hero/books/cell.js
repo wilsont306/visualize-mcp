@@ -19,13 +19,15 @@ function draw(d) {
   for (const [x, z, r] of L.lysosomes) grey(1, (m) => ring(x, z, r, m, 28)); for (const [x, z, r] of L.peroxisomes) ring(x, z, r, {}, 24);
   // two centrioles, one seen from its end and one from its side
   if (L.hub) { const [x, z] = L.hub; ring(x, z, .22, { fill: GREY[3] }, 24); shape([[-.22, -.2], [.22, -.2], [.22, .2], [-.22, .2]], { fill: GREY[3] }, x + .06, z - .42); }
-  // letters where the names of the scene stand, from left to right
+  // letters where the names of the scene stand, from left to right, or at a place of their own
   const parts = Object.values(L.labels).sort(([, a], [, b]) => a[0] - b[0]);
-  parts.forEach(([[x, , z], [a, b]], i) => { const left = d.W / 2 + a * p.u, top = d.F + b * p.u, end = at(x, 0, z); p.line([[left + Math.sign(end[0] - left) * 9, top], end], { wide: 1 }); p.text(left, top + 5, 'ABCDEF'[i], { size: 15, from: 'middle', name: 'bold' }); });
-  const figure = '<tspan class="bold">Figure 4.2</tspan>', name = `A to ${'ABCDEF'[parts.length - 1]}.`;
-  if (d.phone) p.text(Math.max(12, at(-L.cell[0], 0, 0)[0]), d.H - 26, [`${figure}  Not to scale.`, `Name ${name}`], { size: 13 });
-  else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell, not to scale.`, `Name the parts ${name}`], { size: 13 });
-  else p.text(24, 34, [figure, 'An animal cell,', 'not to scale.', `Name parts ${name}`], { size: 15 });
+  parts.forEach(([[x, , z], name, [a, b] = name], i) => { const left = d.W / 2 + a * p.u, top = d.F + b * p.u, end = at(x, 0, z); p.line([[left + Math.sign(end[0] - left) * 9, top], end], { wide: 1 }); p.text(left, top + 5, 'ABCDEF'[i], { size: 15, from: 'middle', name: 'bold' }); });
+  const figure = '<tspan class="bold">Figure 4.2</tspan>';
+  if (d.phone) {   // in the two free corners of the page, clear of the line's own words
+    const foot = Math.max(...edge(.056).map(([x, z]) => at(x, 0, z)).filter(([x]) => x < 82).map(([, y]) => y)) + 14;
+    p.text(8, 20, figure, { size: 13 }); p.text(8, foot, ['Name A–C.', 'Not to scale.'], { size: 13 });
+  } else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell, not to scale.`, 'Name the parts A to F.'], { size: 13 });
+  else { p.text(24, 34, [figure, 'An animal cell,', 'not to scale.', 'Name parts A to F.'], { size: 15 }); p.text(24, d.H - 18, '61', { size: 13 }); }
   return p.page;
 }
 
