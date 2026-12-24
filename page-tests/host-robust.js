@@ -50,7 +50,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     const step = now(frame);
     const down = step.locator('.py-down');
     await down.waitFor({ timeout: 30000 });
-    assert.equal(await down.locator('.py-down-h').textContent(), "Python didn't load, so this can't run here.");
+    assert.equal(await down.locator('.band-h').textContent(), "Python didn't load, so this can't run here.");
     assert.equal(await step.locator('.status').textContent(), '', 'no other line about it');
     // What the browser said is folded away.
     const more = down.locator('details');
@@ -101,7 +101,7 @@ const phone = (tab, width = 390) => tab.evaluate((w) => (document.getElementById
 // Python is left loading: these tests are about the code, not running it.
 const pythonLoading = (tab) => tab.route(/cdn\.jsdelivr\.net/, () => {});
 
-test('code wider than its box shows a fade at the right edge and a note to swipe, at any width; on a phone code is 13px, its line numbers level', { timeout: 60000 }, async () => {
+test('code wider than its box shows a fade at the right edge and a note to swipe, at any width; on a phone code is 15px, as everywhere, its line numbers level', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     await pythonLoading(tab);
@@ -127,7 +127,7 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     await panel.locator('.code-alt').evaluate((pre) => pre.scrollTo({ left: pre.scrollWidth }));
     await until(cue, (c) => !c.fade && c.note, 'the fade to go at the end');
 
-    // On a phone: code at 13px, each line number level with its line.
+    // On a phone: code at 15px, each line number level with its line.
     await phone(tab);
     await step.getByRole('tab', { name: 'Python', exact: true }).click();
     const rows = await panel.evaluate((p) => {
@@ -137,12 +137,14 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
       const lh = parseFloat(cs.lineHeight);
       return { size: cs.fontSize, lh, off: [...p.querySelectorAll('.ln')].map((b, k) => [b.getBoundingClientRect().top - (top + k * lh), b.getBoundingClientRect().height - lh]) };
     });
-    assert.equal(rows.size, '13px');
+    assert.equal(rows.size, '15px');
     for (const [dy, dh] of rows.off) assert.ok(Math.abs(dy) < 0.5 && Math.abs(dh) < 0.5, `line numbers level with the lines: ${JSON.stringify(rows)}`);
-    // These three lines fit at 13px; a longer one typed in an editor brings the cue.
-    assert.deepEqual(await cue(), { fade: false, note: false });
+    // The last of these three lines is wider than the box there. The next step's lines fit; a longer one typed in the
+    // editor brings the cue.
+    await until(cue, (c) => c.fade && c.note, 'the fade and the note, on the phone');
     await jump(frame, 'squares');
     const code = now(frame).locator('.code-edit');
+    assert.deepEqual(await cue(), { fade: false, note: false });
     await code.fill('for n in range(1, 6):\n    print(n, n * n, "is the square of", n)');
     // Typing keeps the caret in view, at the end of the long line: the note shows, and the fade once back at the start.
     assert.deepEqual(await cue(), { fade: false, note: true });
@@ -160,21 +162,21 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
   }
 });
 
-// What the student reads closely, and its size in px at the Normal text size: the sizes the page had before Larger
-// reached them. Larger is 1.25 times each.
+// What the student reads closely, and its size in px at the Normal text size: the system's four (docs/design/system.md).
+// Larger is 1.25 times each.
 const READ = {
-  option: ['#step-check .opt', 16],
-  'how sure': ['#step-check .btn-sure', 16],
+  option: ['#step-check .opt', 17],
+  'how sure': ['#step-check .btn-sure', 17],
   code: ['#step-predict-list .code-edit', 15],
   'code in another language': ['#step-predict-list .code-alt', 15],
-  'line number': ['#step-predict-list .ln', 12.5],
-  guess: ['#step-predict-list .code-guess', 16],
-  answer: ['#step-practice .answer', 16],
-  'table cell': ['#step-strlist .compare td', 15],
-  'table heading': ['#step-strlist .compare thead th', 19],
-  'card front': ['#step-cards .card-face .front', 20],
-  'card back': ['#step-cards .card-face .back', 18],
-  'cycle card': ['#step-loop .stage-card .name', 19],
+  'line number': ['#step-predict-list .ln', 15],
+  guess: ['#step-predict-list .code-guess', 15],
+  answer: ['#step-practice .answer', 17],
+  'table cell': ['#step-strlist .compare td', 17],
+  'table heading': ['#step-strlist .compare thead th', 14],
+  'card front': ['#step-cards .card-face .front', 22],
+  'card back': ['#step-cards .card-face .back', 17],
+  'cycle card': ['#step-loop .stage-card .name', 17],
   chip: ['.chip', 14],
   'language tab': ['#step-predict-list [role="tab"]', 14],
 };
@@ -188,7 +190,7 @@ const sizes = (frame) =>
     return out;
   }, READ);
 
-test('the Larger text setting scales the options, how sure, code with its line numbers, fields, tables and cards; Normal sizes stay', { timeout: 60000 }, async () => {
+test('the Larger text setting scales the options, how sure, code with its line numbers, fields, tables and cards, which are the system’s sizes at Normal', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     await pythonLoading(tab);
@@ -200,11 +202,11 @@ test('the Larger text setting scales the options, how sure, code with its line n
     await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
     const normal = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.equal(normal[name], px, `${name} at Normal`);
-    assert.deepEqual(normal.rows, [25.5, 25.5], 'a line number row is a code line high');
+    assert.deepEqual(normal.rows, [24, 24], 'a line number row is a code line high');
     await frame.locator('label.seg', { hasText: 'Larger' }).click();
     const larger = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.ok(Math.abs(larger[name] - px * 1.25) < 0.05, `${name} at Larger: ${larger[name]}px, not ${px * 1.25}px`);
-    assert.ok(Math.abs(larger.rows[0] - 25.5 * 1.25) < 0.05 && Math.abs(larger.rows[1] - 25.5 * 1.25) < 0.05, `rows ${larger.rows}`);
+    assert.ok(Math.abs(larger.rows[0] - 24 * 1.25) < 0.05 && Math.abs(larger.rows[1] - 24 * 1.25) < 0.05, `rows ${larger.rows}`);
     console.log(`Text sizes, Normal → Larger (px): ${Object.keys(normal).map((k) => `${k} ${normal[k]} → ${larger[k]}`).join('; ')}`);
     // On a phone the three how-sure buttons still hold their words.
     await phone(tab);

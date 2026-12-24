@@ -17,7 +17,6 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-const btn = (text, cls = 'outline') => el('button', { type: 'button', className: `btn ${cls}` }, text);
 
 // An editor: a textarea that keeps indentation (Tab indents, Shift+Tab outdents, Enter keeps the line's indent) and
 // runs on Ctrl+Enter or Cmd+Enter, once however long it is held. Esc, then Tab or Shift+Tab, moves focus on as usual,
@@ -210,15 +209,15 @@ export function diffRows(typed, printed) {
   return diffWords(typed, printed).map((parts) => el('span', {}, ...parts.map((p) => (p.mark ? el('mark', {}, p.text) : p.text))));
 }
 
-// ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, icon, ready (a
-// promise while Python loads, or null), reload(failed) (Python didn't load: a promise for loading it again, given the
-// one that failed), next (the primary that moves on), run (code -> { out, error }; it rejects when Python can't load,
-// or with crashed when Python breaks under the code), record(right, detail) for the first try, skip() when the student
-// skips it, post(content, note), say, tell,
+// ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, icon, btn and tool (a
+// button, and an icon as one), ready (a promise while Python loads, or null), reload(failed) (Python didn't load: a
+// promise for loading it again, given the one that failed), next (the primary that moves on), run (code -> { out,
+// error }; it rejects when Python can't load, or with crashed when Python breaks under the code), record(right, detail)
+// for the first try, skip() when the student skips it, post(content, note), say, tell,
 // askTutor(request, button) (sends the student's request to the chat in one press, so it is a whole question, not an
 // opening for them to finish; what happened to it shows by the button).
 export function codeBlock(b, ctx) {
-  const { c, rich } = ctx;
+  const { c, rich, btn, tool } = ctx;
   const predicting = b.task === 'predict';
   const kept = predicting ? 'Run to check' : b.task === 'run' ? 'Run' : 'Check';
   c.body.append(el('p', { className: 'q' }, rich(b.prompt)));
@@ -248,10 +247,10 @@ export function codeBlock(b, ctx) {
   // quiet: an update of the open card, not one the student asked for, so nothing is read out. again: shows it afresh.
   function showLine(k, { lang = 'Python', text, note = null, extra = [], g, quiet = false, again }) {
     const code = String(text ?? '').trim();
-    const ask = btn('Ask about this line', 'quiet');
+    const ask = btn('Ask about this line', 'compact');
     const unguessed = guessing() ? ' I haven’t made my guess yet, so please don’t tell me what it prints. A hint first, please.' : '';
     ask.addEventListener('click', () => ctx.askTutor?.(`Can you explain line ${k} of the ${lang} code${code ? `, ${coded(clip(code, 200))}` : ''}?${unguessed}`, ask));
-    const close = el('button', { type: 'button', className: 'lc-x', ariaLabel: 'Close' }, '×');
+    const close = tool('Close', 'x');
     close.addEventListener('click', () => {
       closeCard();
       g.focus(k); // back to the line's number, which opened the card
@@ -296,8 +295,13 @@ export function codeBlock(b, ctx) {
   // differently marked. Only the Python runs.
   const more = moreNote();
   moreCue(ed, wrap, more);
-  const panels = [el('div', { className: 'lang-panel' }, wrap, more, keys)];
-  wrap.after(holds(ed, HOLDS.code));
+  // Under the code: what there is to do with it by itself, beside how to leave it. The step's own actions are at the
+  // card's foot.
+  const attempt = b.task === 'modify' || b.task === 'make'; // the student's own code, to check
+  const runBtn = btn(predicting ? 'Edit and run' : 'Run', attempt ? 'compact' : '');
+  const reset = btn('Reset code', 'compact');
+  const under = el('div', { className: 'code-acts' }, attempt ? runBtn : null, reset, keys);
+  const panels = [el('div', { className: 'lang-panel' }, wrap, holds(ed, HOLDS.code), more, under)];
   for (const a of b.also ?? []) {
     const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
     const lines = a.code.split('\n');
@@ -321,11 +325,11 @@ export function codeBlock(b, ctx) {
   }
   if (panels.length > 1) {
     const names = ['Python', ...b.also.map((a) => a.language)];
-    const tabs = el('div', { className: 'lang-tabs' });
+    const tabs = el('div', { className: 'seg-group' });
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', 'Languages');
     const tabBtns = names.map((name, i) => {
-      const t = el('button', { type: 'button', id: `${b.id}-tab-${i}` }, name);
+      const t = el('button', { type: 'button', className: 'seg', id: `${b.id}-tab-${i}` }, name);
       t.setAttribute('role', 'tab');
       t.setAttribute('aria-selected', String(i === 0));
       panels[i].setAttribute('role', 'tabpanel');
@@ -342,7 +346,7 @@ export function codeBlock(b, ctx) {
     c.body.append(tabs);
   }
   c.body.append(...panels, lineCard);
-  const errCard = el('div', { className: 'err-card', hidden: true });
+  const errCard = el('div', { className: 'err-card wrong', hidden: true });
   let lastPlain = null;
   const out = el('pre', { className: 'code-out', hidden: true });
   const status = el('p', { className: 'status', role: 'status' });
@@ -360,14 +364,14 @@ export function codeBlock(b, ctx) {
   if (predicting && typeof ResizeObserver === 'function') new ResizeObserver(growGuess).observe(guessLabel);
   // When Python doesn't load (a blocked CDN, a network blip): one plain line, a way to try again, and meanwhile Claude
   // can check the guess or the code. What the browser said is folded away.
-  const tryAgain = btn('Try again', 'quiet');
-  const askClaude = b.task === 'run' ? null : btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet');
+  const tryAgain = btn('Try again', 'compact');
+  const askClaude = b.task === 'run' ? null : btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'compact');
   const sent = el('p', { className: 'small-note', role: 'status' });
   const why = el('p', { className: 'msg-detail' });
   const down = el(
     'div',
     { className: 'py-down', hidden: true },
-    el('p', { className: 'py-down-h' }, "Python didn't load, so this can't run here."),
+    el('p', { className: 'band-h' }, "Python didn't load, so this can't run here."),
     el('div', { className: 'py-down-acts' }, tryAgain, askClaude),
     sent,
     el('details', {}, el('summary', {}, 'Details'), why),
@@ -376,11 +380,9 @@ export function codeBlock(b, ctx) {
   // often not read.
   c.body.append(status, down, el('div', { ariaLive: 'polite' }, out), errCard);
   let ran = null; // the code the output box shows the run of, and what it shows: { code, text }
-  const runBtn = btn(predicting ? 'Edit and run' : 'Run');
-  const reset = btn('Reset code', 'quiet');
-  const hintBtn = b.hint ? btn('Need a hint?', 'quiet') : null;
-  const solBtn = b.solution ? btn('Show solution', 'quiet') : null;
-  const skip = btn('Skip', 'quiet'); // moves on; a skipped exercise is marked skipped, and comes back in the review
+  const hintBtn = b.hint ? btn('Need a hint?') : null;
+  const solBtn = b.solution ? btn('Show solution') : null;
+  const skip = btn('Skip'); // moves on; a skipped exercise is marked skipped, and comes back in the review
   let revealed = !predicting;
   let misses = 0;
   let hinted = false;
@@ -404,7 +406,7 @@ export function codeBlock(b, ctx) {
   function watch(load) {
     ready = load;
     loading = true;
-    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), predicting && !revealed ? 'Loading Python… type your guess meanwhile.' : 'Loading Python…');
+    status.replaceChildren(ctx.icon('busy', 'busy'), predicting && !revealed ? 'Loading Python… type your guess meanwhile.' : 'Loading Python…');
     load.then(
       () => {
         if (ready !== load) return;
@@ -446,9 +448,9 @@ export function codeBlock(b, ctx) {
     pyGutter.render(lineCount(), pyMarks());
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
-      const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet');
+      const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'compact');
       ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(code.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
-      errCard.replaceChildren(el('p', { className: 'err-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
+      errCard.replaceChildren(el('p', { className: 'band-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
     }
   };
   // Runs code. keep: a run of the page's own (the lesson's solution, to compare with), after the student's: what theirs
@@ -464,7 +466,7 @@ export function codeBlock(b, ctx) {
     c.busy(true);
     if (!keep) {
       out.hidden = true;
-      status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), loading ? 'Loading Python, then running…' : 'Running…');
+      status.replaceChildren(ctx.icon('busy', 'busy'), loading ? 'Loading Python, then running…' : 'Running…');
     }
     try {
       const res = await ctx.run(code);
@@ -496,16 +498,16 @@ export function codeBlock(b, ctx) {
 
   function gate() {
     if (over) return;
-    if (failed) c.gate(OFF);
+    if (failed) c.gate(OFF, tryAgain);
     else if (predicting && !revealed) c.gate(guess.value.trim() ? '' : 'Type a guess first');
     else c.gate('');
   }
+  // Beside the main button, one more at a time: Skip before a check, then a hint, then the worked solution; and to run
+  // code that was there to read, once it has been run.
   const secondaries = () => {
-    if (predicting) return c.secondary(revealed ? runBtn : skip, revealed ? reset : null);
-    if (b.task === 'run') return c.secondary(over ? runBtn : null, reset);
-    // Run, and one kind of help at a time: Skip before a check, then a hint, then the worked solution.
-    const help = over ? null : solBtn && (hinted || misses >= 2) ? solBtn : misses && hintBtn && !hinted ? hintBtn : skip;
-    c.secondary(runBtn, help, reset);
+    if (predicting) return c.secondary(revealed ? runBtn : skip);
+    if (b.task === 'run') return c.secondary(over ? runBtn : null);
+    c.secondary(over ? null : solBtn && (hinted || misses >= 2) ? solBtn : misses && hintBtn && !hinted ? hintBtn : skip);
   };
   const finish = (label = 'Continue') => {
     over = true;
@@ -574,7 +576,7 @@ export function codeBlock(b, ctx) {
     if (!target) return;
     if (target.error) {
       broken = true;
-      c.tell('notyet', 'This exercise has a mistake', 'Its own solution does not run. Ask the tutor to fix it.');
+      c.tell('note', 'This exercise has a mistake', 'Its own solution does not run. Ask the tutor to fix it.');
       return finish();
     }
     const right = !mine.error && sameOutput(mine.out, target.out);

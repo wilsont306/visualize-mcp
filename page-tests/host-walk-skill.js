@@ -144,7 +144,7 @@ test('in full screen on a phone the model stays in view under the step bar while
     await press(frame);
     await until(() => band(frame).textContent(), (t) => /^5 of 10 worked/.test(t), 'the count marked');
     const picks = band(frame).locator('.went-wrong button');
-    const words = how.items.map((s, i) => `${i + 1}. ${s.text}`);
+    const words = how.items.map((s, i) => `${i + 1} ${s.text}`);
     assert.deepEqual((await picks.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), words);
     assert.equal(await picks.nth(2).getAttribute('aria-label'), null, 'the name is what it says');
     // Picking step 3 goes over it again: the model plays its moment in view, with the step and its common mistake.
@@ -255,40 +255,30 @@ test('in full screen on a phone the stuck model hides the steps that scroll unde
     await walkTo(frame, how.id);
     await settled(tab, frame);
     const through = [];
-    // On a phone-sized screen, in each style the student can pick, light and dark (most styles bring their own mode,
-    // whatever the setting).
+    // On a phone-sized screen, in each style the student can pick, light and dark. Claude's look draws no fill in its
+    // card, so there the model's own ground is all that hides the steps.
     await tab.setViewportSize({ width: 800, height: 700 });
     await frame.locator('#full-btn').click();
     await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === 700, 'the frame in full screen');
-    const styles = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
-    assert.equal(styles.length, 16);
+    const styles = await frame.locator('#style-pick input').evaluateAll((all) => all.map((o) => o.value));
+    assert.deepEqual(styles, ['claude', 'paper', 'bold']);
     const looks = new Set();
+    const noFill = [];
     for (const style of styles) {
       for (const look of ['paper', 'dark']) {
-        const theme = await frame.evaluate(([s, l]) => {
-          const pick = document.getElementById('style-pick');
-          pick.value = s;
-          pick.dispatchEvent(new Event('change'));
-          const radio = document.querySelector(`input[name="look"][value="${l}"]`);
-          radio.checked = true;
-          radio.dispatchEvent(new Event('change'));
-          return document.documentElement.dataset.theme;
+        const { wears, fill } = await frame.evaluate(([s, l]) => {
+          for (const [name, value] of [['style', s], ['look', l]]) document.querySelector(`input[name="${name}"][value="${value}"]`).click();
+          const { style, theme } = document.documentElement.dataset;
+          return { wears: `${style}, ${theme}`, fill: getComputedStyle(document.querySelector('.step[data-state="now"] .cell')).backgroundColor };
         }, [style, look]);
-        if (looks.has(`${style} ${theme}`)) continue;
-        looks.add(`${style} ${theme}`);
-        through.push(await showsThrough(tab, frame, `${style}, ${theme}`));
+        looks.add(wears);
+        if (fill === 'rgba(0, 0, 0, 0)') noFill.push(wears);
+        through.push(await showsThrough(tab, frame, wears));
       }
     }
-    assert.equal(looks.size, 20, [...looks].join(', '));
+    assert.equal(looks.size, 6, [...looks].join(', '));
+    assert.deepEqual(noFill, ['claude, light', 'claude, dark'], 'the see-through cards');
     assert.deepEqual(through.filter(Boolean), []);
-    // Glass's cards are see-through: the model stays solid on them, with a line of the list under its key.
-    await frame.evaluate(() => {
-      const pick = document.getElementById('style-pick');
-      pick.value = 'glass';
-      pick.dispatchEvent(new Event('change'));
-    });
-    assert.equal(await showsThrough(tab, frame, 'glass'), null);
-    await snap(tab, 'walk-skill-glass');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

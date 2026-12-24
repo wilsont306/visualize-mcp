@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, rowOf, went, PIXEL } from './harness.js';
 
 useHost();
 
@@ -92,7 +92,7 @@ test('the steps card walks the steps with its one button, and each step shows it
     for (let i = 0; i < n - 1; i++) await press(frame);
     await press(frame);
     assert.equal(await at(frame), 'step-you-vs-pro', 'Continue on the last step moves on');
-    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /all 4 seen/);
+    assert.equal(await went(frame, `step-${how.id}`), 'all 4 seen');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -154,8 +154,13 @@ test('Try it: the student counts how many tries worked, against the target, goes
     assert.match(await band(frame).textContent(), /Not yet at your target of 8\. Where did it go wrong\?/);
     assert.equal(await band(frame).locator('.went-wrong button').count(), how.items.length);
     await until(() => seen.context, (c) => c.some((t) => /"type":"tries","worked":6,"of":10,"target":8/.test(t)), 'the count, for the tutor');
-    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /6 of 10 worked · target 8/);
     await shoot(tab, frame, 'skill');
+    // Its row in the outline says so from another step, and coming back finds the question still open.
+    const chip = frame.locator(`.chip[title="${how.title}"]`);
+    await frame.locator('.chip').first().click();
+    assert.equal(await went(frame, `step-${how.id}`), '6 of 10 worked · target 8');
+    await chip.click();
+    assert.match(await band(frame).textContent(), /Where did it go wrong\?/);
     // Going over step 3: it opens again with its common mistake, the keyboard goes on from it in the list, and the tutor
     // hears which.
     await band(frame).locator('.went-wrong button').nth(2).click();
@@ -173,10 +178,10 @@ test('Try it: the student counts how many tries worked, against the target, goes
     await press(frame);
     await until(() => band(frame).textContent(), (t) => /^8 of 10 worked/.test(t), 'the second count marked');
     assert.match(await band(frame).textContent(), /That meets your target of 8\./);
-    assert.match(await frame.locator(`#step-${how.id} .trail-line`).textContent(), /6 → 8 of 10 worked · target 8/);
     assert.equal(await label(frame), 'Continue');
     await press(frame);
     assert.equal(await at(frame), 'step-you-vs-pro');
+    assert.equal(await went(frame, `step-${how.id}`), '6 → 8 of 10 worked · target 8');
     // The recap shows the last count against the target, and the tutor has every count.
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
@@ -204,10 +209,10 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-you-vs-pro', 'Skip moves on');
     assert.equal(await frame.evaluate(() => document.activeElement.closest('.step')?.id), 'step-you-vs-pro', 'and the keyboard with it');
-    // The step's line and its chip in the step bar say what was done: 2 of the 4 steps seen, and Try it skipped.
-    const line = frame.locator(`#step-${how.id} .trail-line`);
-    assert.equal(await line.locator('.o').textContent(), `2 of ${how.items.length} seen · Try it skipped`);
-    assert.equal(await line.locator('.mk').getAttribute('class'), 'mk unsure');
+    // The step's row in the outline and its chip in the step bar say what was done: 2 of the 4 steps seen, and Try it
+    // skipped.
+    assert.equal(await went(frame, `step-${how.id}`), `2 of ${how.items.length} seen · Try it skipped`);
+    assert.equal(await (await rowOf(frame, `step-${how.id}`)).locator('.mk').getAttribute('class'), 'mk unsure');
     const said = await frame.locator(`.chip[title="${how.title}"]`).getAttribute('aria-label');
     assert.ok(said.endsWith(`: ${how.title}, not sure`), said);
     // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.

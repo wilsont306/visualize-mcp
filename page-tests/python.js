@@ -108,6 +108,11 @@ const jump = async (id, p = page) => {
   await p.locator('.chip').nth(ids.indexOf(`step-${id}`)).click();
   assert.equal(await now(p).getAttribute('id'), `step-${id}`);
 };
+// How a step went, as its row in the outline says it once another step is open.
+const went = async (id, p = page) => {
+  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
+  return p.locator(`#map-list [data-step="${ids.indexOf(`step-${id}`)}"] .o`).textContent();
+};
 const band = () => now().locator('.band');
 const out = (p = page) => now(p).locator('.code-out');
 // Waits for a run to finish: the primary is no longer busy and the status line is clear.
@@ -168,7 +173,8 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   assert.match(text, /^Not quite/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
-  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said/);
+  await primary().click(); // Continue
+  assert.match(await went('predict-copy'), /Python said/);
 });
 
 test("a change-it exercise is marked against its solution's output, with a hint, then the solution, as misses add up", { timeout: 60000 }, async () => {
@@ -346,15 +352,15 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
 
   // The quiz question, then the recap: two put right in the review, and the prediction explained ("I had it" is the
-  // student's own word, so it is not counted as put right); each step's line says so.
+  // student's own word, so it is not counted as put right); each step's row in the outline says so.
   assert.equal(await now().getAttribute('id'), 'step-check-0-review');
   await now().getByText('5', { exact: true }).click();
   await now().getByRole('button', { name: 'Think so' }).click();
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
   assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
-  assert.match(await page.locator('#step-predict-copy .trail-line').textContent(), /Python said .* · 1 explained in review/);
-  assert.match(await page.locator('#step-squares .trail-line').textContent(), /1 put right in review/);
+  assert.match(await went('predict-copy'), /Python said .* · 1 explained in review/);
+  assert.match(await went('squares'), /1 put right in review/);
 });
 
 test('in the review and at the recap, Ask says which step a card came from, what was predicted and printed, and how the lesson went', { timeout: 60000 }, async () => {
@@ -717,6 +723,8 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
     await down.waitFor({ timeout: 60000 });
     await now(tab).locator('.code-guess').fill('4 pear');
     assert.equal(await primary(tab).getAttribute('aria-disabled'), 'true', 'no Run to check while Python is not loaded');
+    await primary(tab).click({ force: true });
+    assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Try again', 'a press on it goes to what puts it right');
     flaky.down = false;
     await down.getByRole('button', { name: 'Try again' }).click();
     assert.ok(await down.isHidden(), 'the notice goes while Python loads again');
@@ -741,7 +749,6 @@ test('when Python breaks under the code, Check marks nothing, says so, and the n
     await jump('squares', tab);
     const edit = now(tab).locator('.code-edit');
     const status = now(tab).locator('.status');
-    const line = () => tab.locator('#step-squares .trail-line').textContent();
     // Run (not marked) breaks Pyodide itself, as a fatal error inside it would: every later call into it throws.
     await edit.fill('import pyodide_js\npyodide_js.setStdout = None');
     await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
@@ -752,7 +759,9 @@ test('when Python breaks under the code, Check marks nothing, says so, and the n
     await tab.waitForFunction(() => /^Python stopped/.test(document.querySelector('.step[data-state="now"] .status').textContent), null, { timeout: 30000 });
     assert.doesNotMatch(await status.textContent(), /\.\./, 'one full stop');
     assert.ok(await now(tab).locator('.band').isHidden(), 'no verdict');
-    assert.match(await line(), /not tried/, 'nothing recorded');
+    await jump('alias', tab);
+    assert.equal(await went('squares', tab), 'not tried', 'nothing recorded');
+    await jump('squares', tab);
     // The next Check starts Python afresh and marks the code.
     await primary(tab).click();
     await now(tab).locator('.band').waitFor({ timeout: 90000 });

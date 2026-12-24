@@ -8,7 +8,7 @@
 // lies over the step.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, hostColours } from './harness.js';
 
 useHost();
 
@@ -570,7 +570,7 @@ async function settled(tab, frame, seen, cap = Infinity) {
 }
 
 // Where the open list sits in the frame, with the step bar, the Ask button and what the student is on (the question,
-// or on a reading step its heading).
+// or on a reading step its text).
 const placed = (frame) =>
   frame.evaluate(() => {
     const box = (e) => {
@@ -587,10 +587,17 @@ const placed = (frame) =>
       ask: box(open.querySelector('.ask')),
       list: box(open.querySelector('.ask-list')),
       buttons: [...open.querySelectorAll('.ask-list button')].map(box),
-      q: box(open.querySelector('.q') ?? open.querySelector('.body > h2')),
+      q: box(open.querySelector('.q') ?? open.querySelector('.body > p')),
       room: !document.getElementById('room').hidden,
     };
   });
+// Each question has a row of its own, one under another, which reaches 12px into the card's margins on both sides.
+function assertRows(p, what) {
+  for (const [k, b] of p.buttons.entries()) {
+    assert.deepEqual([b.left, b.right], [p.list.left - 12, p.list.right + 12], `${what}, one question to a row: ${JSON.stringify(p)}`);
+    if (k) assert.equal(b.top, p.buttons[k - 1].bottom, `${what}, one row under another: ${JSON.stringify(p.buttons)}`);
+  }
+}
 // The list is whole inside the frame, under the step bar and Ask, and the question comes after it: nothing lies over
 // the question.
 function assertFits(p, what) {
@@ -612,14 +619,14 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       const q = blocks[quiz].questions[0];
       await teach(bridge);
       await opened(frame);
-      await until(() => frame.evaluate(() => document.documentElement.dataset.hostColors), (v) => v === 'on', 'Claude’s colours');
+      await until(() => hostColours(frame), Boolean, 'Claude’s colours');
       await press(frame);
 
       // A reading step that fits under the cap with little to spare: the list opens in the frame, and the step is not
       // said to need more room because of it.
       const room = frame.locator('#room');
       const height = async () => (await tab.locator('#f').boundingBox()).height;
-      const spare = 30;
+      const spare = 10; // less than the page's padding under the card, so the frame is at its cap
       const foot = await frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY));
       setContext({ containerDimensions: { maxHeight: foot + spare } });
       await until(height, (h) => h === foot + spare, 'the cap just under the step');
@@ -641,8 +648,8 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       }
 
       // The quiz after a miss is taller than the cap, and the page has scrolled to what the check said. Ask brings the
-      // list into view under the card's header: two questions to a row, and the whole question the student is on still
-      // in view under it.
+      // list into view under the card's header, a question to a row, and the whole question the student is on is still in
+      // view under it.
       await frame.locator('.chip').nth(quiz + 1).click();
       await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
       await press(frame);
@@ -652,7 +659,7 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       const p = await placed(frame);
       assert.deepEqual(p.view, { width: 760, height: 600 });
       assertFits(p, `760px under a 600px cap, ${theme}`);
-      assert.equal(p.buttons[0].top, p.buttons[1].top, 'two questions to a row');
+      assertRows(p, `760px, ${theme}`);
       assert.ok(p.q.bottom <= p.view.height, `the whole question is still in view: ${JSON.stringify(p)}`);
       assert.equal(await height(), 600, 'the frame stays at the cap');
       if (theme === 'dark') await shoot(tab, frame, 'ask-cap');
@@ -687,10 +694,8 @@ test('on a phone the list is one question to a row, each tall enough to tap, ins
     const p = await placed(frame);
     assert.equal(p.view.width, 390);
     assertFits(p, '390px');
-    for (const b of p.buttons) {
-      assert.ok(b.bottom - b.top >= 44, `a question is at least 44px tall to tap: ${JSON.stringify(p.buttons)}`);
-      assert.deepEqual([b.left, b.right], [p.list.left, p.list.right], `one question to a row: ${JSON.stringify(p.buttons)}`);
-    }
+    for (const b of p.buttons) assert.ok(b.bottom - b.top >= 44, `a question is at least 44px tall to tap: ${JSON.stringify(p.buttons)}`);
+    assertRows(p, '390px');
     assert.equal(await list(frame).locator('.kbd').evaluateAll((all) => all.filter((k) => k.getClientRects().length).length), 0, 'no ↵ on a touch screen');
     await shoot(tab, frame, 'ask-phone');
 
@@ -723,20 +728,20 @@ test('on a phone the list is one question to a row, each tall enough to tap, ins
     assert.equal((await ask(long.frame)).length, 4);
     const wide = await long.frame.evaluate(() => ({
       page: document.documentElement.scrollWidth - innerWidth,
-      buttons: [...document.querySelectorAll('.step[data-state="now"] .ask-list button')].map((b) => [b.scrollWidth - b.clientWidth, Math.round(b.getBoundingClientRect().right - b.parentElement.getBoundingClientRect().right)]),
+      buttons: [...document.querySelectorAll('.step[data-state="now"] .ask-list button')].map((b) => [b.scrollWidth - b.clientWidth, Math.round(b.getBoundingClientRect().right - b.closest('.ask-list').getBoundingClientRect().right)]),
     }));
     assert.ok(wide.page <= 0, `nothing wider than the frame: ${JSON.stringify(wide)}`);
-    assert.deepEqual(wide.buttons, [[0, 0], [0, 0], [0, 0], [0, 0]], 'each question wraps inside its button, inside the list');
+    assert.deepEqual(wide.buttons, [[0, 12], [0, 12], [0, 12], [0, 12]], 'each question wraps inside its row, which ends 12px into the card’s margin');
 
-    // As narrow as a frame gets (320px, a side panel pulled in): the questions keep to the card's column of text.
+    // As narrow as a frame gets (320px, a side panel pulled in): the questions' words keep to the card's column of text.
     await long.tab.evaluate(() => (document.getElementById('f').style.width = '320px'));
     await until(() => long.frame.evaluate(() => innerWidth), (w) => w === 320, 'the narrow frame');
     const narrow = await long.frame.evaluate(() => {
       const open = document.querySelector('.step[data-state="now"]');
       const column = open.querySelector('.body').getBoundingClientRect();
-      return { page: document.documentElement.scrollWidth - innerWidth, out: [...open.querySelectorAll('.ask-list, .ask-list button, .ask-list p')].map((e) => Math.round(e.getBoundingClientRect().right - column.right)).filter((d) => d > 0) };
+      return { page: document.documentElement.scrollWidth - innerWidth, out: [...open.querySelectorAll('.ask-list, .ask-list button > *, .ask-list p')].map((e) => Math.round(e.getBoundingClientRect().right - column.right)).filter((d) => d > 0) };
     });
-    assert.deepEqual(narrow, { page: 0, out: [] }, 'at 320px the list is no wider than the card’s text');
+    assert.deepEqual(narrow, { page: 0, out: [] }, 'at 320px the list’s words are no wider than the card’s text');
     assert.deepEqual(long.seen.errors, []);
   } finally {
     await long.tab.close();
@@ -790,7 +795,7 @@ test('a block with an "ask" the page cannot read is shown without it; a good one
     await opened(frame);
     assert.equal(await now(frame).locator('.plan li').count(), lesson.blocks.length, 'every step is there');
     await press(frame);
-    assert.equal(await now(frame).locator('h2').textContent(), idea.title);
+    assert.equal(await now(frame).locator('h2 .words').textContent(), idea.title);
     assert.equal(await frame.locator('.left-out').count(), 0, 'nothing is left out of the lesson');
     assert.deepEqual(await ask(frame), ['Can you explain this another way?', 'Can you give me an example?', 'Why does this matter?']);
     await frame.locator('body').press('Escape');

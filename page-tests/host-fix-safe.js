@@ -93,7 +93,7 @@ test('hidden text in the topic, the goal and a block’s own question reaches no
     await inChat(tab, 'dark');
     await show(bridge, taught);
     await opened(frame);
-    assert.equal(await frame.locator('#head-title').textContent(), 'Quicksort', 'the heading is what it shows');
+    assert.equal(await frame.locator('#title').textContent(), 'Quicksort', 'the heading is what it shows');
     assert.equal(await frame.evaluate(() => document.title), 'Quicksort');
 
     // The opening card's Ask, then step 1's own question and one of the page's.
@@ -155,7 +155,7 @@ test('Arabic letters shown alone in their joined forms keep their joiners, on th
     await opened(frame);
     await press(frame);
     assert.equal(await now(frame).locator('.body p').first().textContent(), FORMS);
-    assert.equal(await frame.locator(`#${lesson.blocks[0].id}-title`).textContent(), TITLE);
+    assert.equal(await frame.locator(`#${lesson.blocks[0].id}-title .words`).textContent(), TITLE);
     await shoot(tab, frame, 'fix-safe-arabic');
     await ask(frame);
     const sent = await tap(frame, seen, 0);
@@ -444,7 +444,7 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     await opened(frame);
     // The opening card shows the lesson's photo, and the header the topic.
     assert.equal(await now(frame).locator('.photo img').getAttribute('alt'), 'The lesson’s photo');
-    assert.equal(await frame.locator('#head-title').textContent(), lesson.topic);
+    assert.equal(await frame.locator('#title').textContent(), lesson.topic);
 
     // Every step opened once, the quiz missed so its review card comes, then the recap.
     await press(frame);
@@ -458,17 +458,19 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
     await frame.locator('.chip').last().click();
     await press(frame); // Review the one I missed
-    await until(() => now(frame).locator('.kind').textContent(), (t) => /Review/.test(t ?? ''), 'the review card');
+    await until(() => now(frame).locator('.cell-h .eyebrow').textContent(), (t) => /Review/.test(t ?? ''), 'the review card');
 
     // No two elements share an id, and each step is named by, and its Ask controls, something in its own row.
     const found = await frame.evaluate(() => {
       const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
       const twice = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
       const rows = [...document.querySelectorAll('#steps > .step')].map((row) => {
-        const by = document.getElementById(row.getAttribute('aria-labelledby'));
+        // Its name: the line over its heading, where it has one, and the heading's words.
+        const by = (row.getAttribute('aria-labelledby') ?? '').split(' ').map((id) => document.getElementById(id));
+        const said = by.map((e) => (e?.querySelector('.words') ?? e)?.textContent.trim()).filter(Boolean).join(' ');
         const ask = row.querySelector('.ask');
         const list = ask && document.getElementById(ask.getAttribute('aria-controls'));
-        return { row: row.id, named: by ? (row.contains(by) ? by.textContent.trim() : `outside: ${by.textContent.trim()}`) : null, asks: Boolean(list && row.contains(list)) };
+        return { row: row.id, named: by.every((e) => row.contains(e)) ? said : `outside: ${said}`, asks: Boolean(list && row.contains(list)) };
       });
       return { twice, rows };
     });

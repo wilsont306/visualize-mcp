@@ -1,9 +1,9 @@
 // Builds the one-file lesson page. three.js and the MCP Apps browser bundle are inlined from node_modules. The page's
-// own code (the lesson app, the engines it runs, the checks and the sketch kit) is inlined into one module script,
+// own code (the lesson app, the engines it runs, the checks and the drawing) is inlined into one module script,
 // each file as a function returning its exports, in dependency order. The handwriting font is inlined as base64. The
 // page needs no network access, except the hand and body tracker for comparing footage, fetched when first used.
 import { readFile } from 'node:fs/promises';
-import { cssTokens, ideaRules } from './page/palette.js';
+import { cssTokens } from './page/palette.js';
 
 const SRC = new URL('./', import.meta.url);
 const FONT = '@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2';
@@ -126,7 +126,7 @@ async function loadParts() {
     parts = {
       three: inlineThree(threeMod, threeCore),
       ext: inlineExtApps(ext),
-      page: page.replace('<!--TOKENS-->', () => cssTokens()).replace('<!--IDEAS-->', () => ideaRules()),
+      page: page.replace('<!--TOKENS-->', () => cssTokens()),
       script,
     };
   }

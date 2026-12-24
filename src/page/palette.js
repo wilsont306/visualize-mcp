@@ -1,85 +1,29 @@
-// The page's colours, defined once, in OKLCH. Most of the page is ink and graphite on paper; the few chromatic
-// colours each stand for one idea (a highlight, a warning, a tip) and mean the same thing everywhere on the page.
-// CSS gets them as custom properties (page.js writes them into the page); WebGL and canvas get sRGB.
+// The figures' colours: they are only ever a drawing's, never the page's own text, nor a result. The rest of the page
+// takes its colours from Claude (docs/design/system.md, section 2).
 
-// [lightness 0..1, chroma, hue in degrees]
-export const PALETTE = {
-  paper: [0.965, 0.014, 85],
-  paperLight: [0.985, 0.008, 85], // the lit side of a paper-white solid
-  ink: [0.26, 0.035, 262],
+// In a diagram and in the run, in a light look: the grey of a pencil line, and the few that each stand for one idea, the
+// same one in every figure. In OKLCH: [lightness 0..1, chroma, hue in degrees]. page.js writes them into the page as
+// custom properties; the dark look has its own (lesson.html, the tokens).
+const PALETTE = {
   graphite: [0.54, 0.012, 75], // pencil lines
-  graphiteText: [0.46, 0.012, 75], // pencil-coloured text, 4.5:1 on paper
-  rule: [0.86, 0.03, 235], // ruled lines and the page grid
-  grid: [0.8, 0.04, 232],
-  gridMajor: [0.72, 0.05, 232],
   kinetic: [0.64, 0.175, 42],
-  kineticText: [0.52, 0.16, 38],
+  kineticText: [0.52, 0.16, 38], // a lit label, 4.5:1 on a card
   potential: [0.56, 0.13, 248],
-  potentialText: [0.47, 0.13, 252],
   velocity: [0.62, 0.12, 168],
-  velocityText: [0.47, 0.1, 170],
   force: [0.55, 0.16, 345],
-  forceText: [0.47, 0.15, 345],
-  heat: [0.76, 0.15, 74],
-  heatText: [0.53, 0.12, 66],
-};
-
-// Each idea the page can name, the colour it is drawn in and the
-// darker colour its text is written in.
-export const IDEAS = {
-  position: { colour: 'ink', text: 'ink' },
-  momentum: { colour: 'ink', text: 'ink' },
-  total: { colour: 'ink', text: 'ink' },
-  velocity: { colour: 'velocity', text: 'velocityText' },
-  force: { colour: 'force', text: 'forceText' },
-  kinetic: { colour: 'kinetic', text: 'kineticText' },
-  potential: { colour: 'potential', text: 'potentialText' },
-  heat: { colour: 'heat', text: 'heatText' },
 };
 
 const percent = (v) => `${Math.round(v * 1000) / 10}%`;
 
-// The CSS spelling, for custom properties.
-export function css(name) {
-  const [l, c, h] = PALETTE[name];
-  return `oklch(${percent(l)} ${c} ${h})`;
-}
-
-// Gamma-encoded sRGB, each channel 0..1 and clipped to the gamut: what the shaders and the canvas draw with.
-export function srgb(name) {
-  const [L, C, h] = PALETTE[name];
-  const a = C * Math.cos((h * Math.PI) / 180);
-  const b = C * Math.sin((h * Math.PI) / 180);
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const linear = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
-  return linear.map((v) => {
-    const x = Math.min(1, Math.max(0, v));
-    return x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055;
-  });
-}
-
-export function hex(name) {
-  return `#${srgb(name).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
-}
-
-const prop = (name) => `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-
-// Every colour as a custom property: --paper, --ink, --kinetic-text and so on.
+// Every colour as a custom property: --graphite, --kinetic-text and so on.
 export function cssTokens() {
-  return Object.keys(PALETTE)
-    .map((name) => `${prop(name)}: ${css(name)};`)
+  return Object.entries(PALETTE)
+    .map(([name, [l, c, h]]) => `--${name.replace(/[A-Z]/g, (up) => `-${up.toLowerCase()}`)}: oklch(${percent(l)} ${c} ${h});`)
     .join('\n  ');
 }
 
-// The rule for each idea, from IDEAS: [data-idea="kinetic"] { --idea: var(--kinetic); --idea-text: var(--kinetic-text); }
-export function ideaRules() {
-  return Object.entries(IDEAS)
-    .map(([idea, { colour, text }]) => `[data-idea="${idea}"] { --idea: var(${prop(colour)}); --idea-text: var(${prop(text)}); }`)
-    .join('\n');
-}
+// The parts of a 3D model, by the tone the lesson gives each, with their edges in ink, and the skeleton drawn over a
+// clip, which wears the accent; and the light on the model, from above and off the floor. One set for both looks: the
+// stage behind them keeps one ground.
+export const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2' };
+export const LIGHTS = { sky: '#ffffff', floor: '#b8b0a0' };

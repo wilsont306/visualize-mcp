@@ -9,7 +9,7 @@
 // phone keyboard is marked right, and the boxes it is typed in are big enough that an iPhone doesn't zoom in on them.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, steady, back, PIXEL, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, steady, back, PIXEL, SHOTS, loadClip, trackHands } from './harness.js';
 
 useHost();
 
@@ -228,49 +228,6 @@ async function wholeLesson(name, options = {}) {
   await frame.locator('#settings-btn').click();
   return host;
 }
-
-// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
-const recordClip = async (tab) =>
-  Buffer.from(
-    await tab.evaluate(async () => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
-      const g = canvas.getContext('2d');
-      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
-      const chunks = [];
-      recorder.ondataavailable = (e) => chunks.push(e.data);
-      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-      recorder.start();
-      const t0 = performance.now();
-      await new Promise((resolve) => {
-        const frame = () => {
-          const k = (performance.now() - t0) / 1000;
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, 160, 120);
-          g.fillStyle = '#d9733c';
-          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
-          if (k < 1) requestAnimationFrame(frame);
-          else resolve();
-        };
-        frame();
-      });
-      recorder.stop();
-      await stopped;
-      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
-      let text = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return btoa(text);
-    }),
-    'base64',
-  );
-// Gives the open footage step a clip: the student's, through Load my clip, or the pro's, through its button in the fold.
-const CLIPS = { 'Load my clip': [0, 'my-try'], 'Load the pro clip': [1, 'pro'] };
-const loadClip = async ({ tab, frame }, name = 'Load my clip') => {
-  const [slot, file] = CLIPS[name];
-  const buffer = await recordClip(tab);
-  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), now(frame).getByRole('button', { name }).click()]);
-  await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
-  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm: \\d+\\.\\d s\\.$`).test(t), `the clip from ${name}, with its length`);
-};
 
 test('keys-1: Enter or Ctrl+Enter on a settings choice, or in About’s copy box, acts there only: no check, no step change', { timeout: 90000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717));
@@ -649,11 +606,12 @@ test('keys-3, keys-7: Esc in full screen on a phone leaves the keyboard on the p
     return { mode };
   };
   try {
-    const under = () => frame.evaluate(() => document.querySelector('#cell-goal .photo').previousElementSibling.className);
-    assert.equal(await under(), 'goal-text');
+    // The card's parts in order: the goal, its photo, how long the lesson takes and the buttons.
+    const order = () => frame.locator('#cell-goal :is(#goal-title, .photo, .plan-h, .acts)').evaluateAll((parts) => parts.map((e) => e.id || e.classList[0]));
+    assert.deepEqual(await order(), ['goal-title', 'photo', 'eyebrow', 'acts']);
     await frame.locator('#cell-goal .photo a').focus();
     await key(host, 'Escape', { display: 'inline', modes: 'inline' }, 'Esc on the photo’s credit, in full screen');
-    assert.match(await under(), /^acts/);
+    assert.deepEqual(await order(), ['goal-title', 'eyebrow', 'acts', 'photo']);
   } finally {
     await host.tab.close();
   }
@@ -872,7 +830,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await start(host);
     await listen(frame);
     // A step is named as it opens, and the goal in one word.
-    await key(host, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: span/ }, 'Alt+← to the goal');
+    await key(host, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: h2/ }, 'Alt+← to the goal');
     await key(host, 'Alt+ArrowRight', { step: `step-${blocks[0].id}`, focus: /: h2/ }, 'Alt+→ from the goal');
     assert.deepEqual((await said(frame)).map((x) => x.text), ['Goal', `Step 1 of ${blocks.length}, ${plainText(blocks[0].title)}`]);
     // Copy in About this view: its note says so, once.
@@ -966,23 +924,6 @@ test('keys-13: each thing is said once; a row and a number are described by what
   }
 });
 
-// A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
-// different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says. It counts its starts
-// (__starts), and waits to start for __hold, a promise the test keeps.
-const TRACKER = `
-let n = 0;
-const hand = (k) => Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(k / 3 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(k / 4 + i * 1.3), z: 0 }));
-export const FilesetResolver = { forVisionTasks: async () => ({}) };
-export const HandLandmarker = {
-  createFromOptions: async () => {
-    globalThis.__starts = (globalThis.__starts ?? 0) + 1;
-    await globalThis.__hold;
-    if (globalThis.__tracker === 'down') throw new Error('The model did not load');
-    return { detectForVideo: () => ({ landmarks: globalThis.__tracker === 'none' ? [] : [hand(n++)] }), close() {} };
-  },
-};
-export const PoseLandmarker = HandLandmarker;`;
-
 test('keys-13: a pose of the 3D model, a refused camera and a comparison of two clips are each said once', { timeout: 120000 }, async () => {
   const host = await lessonIn('balisong-y2k', inChat(760));
   const { tab, frame, seen } = host;
@@ -998,7 +939,7 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
     const { blocks } = lessonOf('balisong-y2k');
     const place = (type) => blocks.findIndex((b) => b.type === type) + 1;
     const rig = blocks.find((b) => b.type === 'rig');
-    await tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+    await trackHands(tab);
     // A host that lets the page ask for the camera, and a student who refuses it.
     await frame.evaluate(() => {
       for (const policy of ['permissionsPolicy', 'featurePolicy']) Object.defineProperty(document, policy, { value: { allowsFeature: (f) => f === 'camera' } });
@@ -1145,9 +1086,9 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
   try {
     const { tab, frame } = skill;
     const { blocks } = lessonOf('balisong-y2k');
-    await tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+    await trackHands(tab);
     await start(skill);
-    await key(skill, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: span/ }, 'Alt+← to the goal');
+    await key(skill, 'Alt+ArrowLeft', { step: 'step-goal', focus: /^step-goal: h2/ }, 'Alt+← to the goal');
     await key(skill, 'Alt+ArrowRight', { step: `step-${blocks[0].id}`, focus: new RegExp(`^step-${blocks[0].id}: h2`) }, 'Alt+→ from the goal');
     await toStep(frame, blocks.findIndex((b) => b.type === 'footage') + 1);
     const card = now(frame);
@@ -1751,7 +1692,7 @@ test('wide-6, wide-11: a review card names its question in brackets, and its lin
         const cell = step.querySelector('.cell').getBoundingClientRect();
         const ask = step.querySelector('.ask').getBoundingClientRect();
         const words = document.createRange();
-        words.selectNodeContents(step.querySelector('.kind .sub:not(.narrow-only):not(:empty)'));
+        words.selectNodeContents(step.querySelector('h2'));
         const lines = [...words.getClientRects()];
         return { right: Math.max(...lines.map((l) => l.right)), cell: cell.right, underAsk: lines.some((l) => l.right > ask.left + 0.5 && l.bottom > ask.top + 0.5 && l.top < ask.bottom - 0.5) };
       });
@@ -1792,7 +1733,7 @@ test('wide-10: in the whole lesson, a card with nothing to press keeps room unde
 });
 
 test('tests-11: at Larger text in a 320px panel, the guess box shows its whole hint', { timeout: 90000 }, async () => {
-  for (const style of ['playful', 'comic', 'terminal']) {
+  for (const style of ['Claude', 'Paper', 'Bold']) {
     const host = await lessonIn('python-basics', filled(320, 800, LIGHT), { width: 320, height: 800 });
     const { frame } = host;
     try {
@@ -1800,7 +1741,7 @@ test('tests-11: at Larger text in a 320px panel, the guess box shows its whole h
       await press(frame);
       await frame.locator('#settings-btn').click();
       await frame.locator('label.seg', { hasText: 'Larger' }).click();
-      await frame.locator('#style-pick').selectOption(style);
+      await frame.locator('#style-pick label.seg', { hasText: style }).click();
       await frame.locator('#settings-btn').click();
       for (const id of ['predict-list', 'predict-copy']) {
         await toStepByChips(frame, blocks.findIndex((b) => b.id === id) + 1);
@@ -1815,7 +1756,7 @@ test('tests-11: at Larger text in a 320px panel, the guess box shows its whole h
         const empty = await box.evaluate((t) => ({ client: t.clientHeight, scroll: t.scrollHeight }));
         assert.ok(empty.scroll <= empty.client && empty.client <= fit.client + 1, `${style}, ${id}: back to the hint: ${JSON.stringify(empty)}`);
       }
-      if (style === 'playful') await shoot(host.tab, frame, 'fix-input-guess');
+      if (style === 'Claude') await shoot(host.tab, frame, 'fix-input-guess');
     } finally {
       await host.tab.close();
     }
@@ -1828,7 +1769,7 @@ async function walkLesson(host) {
   const { tab, frame } = host;
   const blocks = lessonOf('quicksort').blocks;
   const id = (k) => (k < blocks.length ? `step-${blocks[k].id}` : 'step-recap');
-  const heading = (k) => new RegExp(`^${id(k)}: (h2|span)`);
+  const heading = (k) => new RegExp(`^${id(k)}: h2`);
   const reached = [];
   await pageHasKeys(frame);
   reached.push((await key(host, 'Enter', { step: id(0), focus: heading(0), rows: () => true }, 'Enter on the opening card: Show me step 1')).step);

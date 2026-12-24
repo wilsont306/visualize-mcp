@@ -49,10 +49,10 @@ window.__send = (m) => f.contentWindow.postMessage(m, '*');
 let client, tmp, browser, resource, csp;
 export const results = {};
 
-// Starts the server and the browser for one test file, and teaches the example lessons once. When no test in the file
-// matches --test-name-pattern, node:test runs the after hook without waiting for the before hook: so after waits for
-// what before started, then closes it.
-export function useHost() {
+// Starts the server and the browser for one test file, and teaches the example lessons it names (docs/examples) once.
+// When no test in the file matches --test-name-pattern, node:test runs the after hook without waiting for the before
+// hook: so after waits for what before started, then closes it.
+export function useHost(examples = ['quicksort', 'balisong-y2k']) {
   let started;
   before(() => (started = (async () => {
     tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
@@ -63,7 +63,7 @@ export function useHost() {
     const r = await client.readResource({ uri: tools.find((t) => t.name === 'teach')._meta.ui.resourceUri });
     resource = r.contents[0].text;
     csp = r.contents[0]._meta.ui.csp;
-    for (const name of ['quicksort', 'balisong-y2k']) {
+    for (const name of examples) {
       const ex = await load(name);
       const saved = await client.callTool({ name: 'save_research', arguments: ex.research });
       assert.notEqual(saved.isError, true, saved.content?.[0]?.text);
@@ -196,7 +196,41 @@ export async function shoot(tab, frame, name) {
   const bottom = await frame.evaluate(() => Math.max(...[...document.querySelectorAll('#nb > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom)));
   await tab.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true, clip: { ...box, height: Math.min(box.height, Math.ceil(bottom) + 24) } });
 }
+// The frame as the student sees it, from its top to the end of the page, with the pointer off the card.
+export async function snap(tab, frame) {
+  await tab.evaluate(() => scrollTo(0, 0));
+  await frame.evaluate(() => scrollTo(0, 0));
+  await tab.mouse.move(0, 0);
+  return tab.screenshot({ fullPage: true, clip: await tab.locator('#f').boundingBox() });
+}
+// A sheet of them in one picture, saved where SHOTS says: columns this wide, each a list of { name, png }, under their
+// names.
+export async function saveSheet(name, columns, width) {
+  const page = await browser.newPage({ viewport: { width: columns.length * (width + 24) + 24, height: 600 } });
+  try {
+    const cell = (shot) => `<figure><figcaption>${shot.name}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`;
+    await page.setContent(`<!doctype html><style>
+body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: 1; min-width: 0; }
+figure { margin: 0 0 24px; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
+</style>${columns.map((shots) => `<div>${shots.map(cell).join('')}</div>`).join('')}`);
+    await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+  } finally {
+    await page.close();
+  }
+}
 export const at = (frame) => now(frame).getAttribute('id');
+// A step's row in the list of steps (step-<id> for a block's), which is drawn whether or not the list shows, and how that
+// step went, as its row says it: nothing for the step you are on, whose row says "you are here".
+export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${await frame.locator('#steps > .step').evaluateAll((all, id) => all.findIndex((s) => s.id === id), step)}"]`);
+export const went = async (frame, step) => (await (await rowOf(frame, step)).locator('.o').textContent()).replace(/^next(, after the review)?( · )?/, '');
+// What the page says aloud next, once the browser has drawn: the step you are on, how a check went.
+export const said = (frame) => until(() => frame.locator('#announce').textContent(), Boolean, 'the page to say something');
+// The Next line as it reads: "Next", the step's number and its name. Null where it does not show.
+export const nextLine = (frame) =>
+  frame.evaluate(() => {
+    const line = document.getElementById('next');
+    return line.getClientRects().length ? line.innerText.replace(/\s+/g, ' ').trim() : null;
+  });
 // In the page: waits until it has stopped moving. What the page does in answer to a change (a resize, a new style, a
 // part that grows) is done by the end of the next frame it draws, where its resize handlers and observers run. So this
 // waits for a frame to be drawn, and goes on while each one moves something: the frame's size, the scroll, the page's
@@ -253,4 +287,424 @@ export const back = (frame) => beside(frame, -1);
 export async function toQuestions(frame) {
   await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
   while ((await now(frame).locator('.algo').count()) > 0) await onward(frame);
+}
+
+// ---- Claude's look, and a walk through every kind of step ------------------------------------------------------------
+// Claude's colour tokens, light then dark (claude.com/docs/connectors/building/mcp-apps/design-guidelines, "Color
+// tokens"). Claude sends each as light-dark(); a host may send the plain value for its mode instead.
+const alpha = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${a})`;
+export const TOKENS = {
+  '--color-background-primary': ['#FFFFFF', '#30302E'],
+  '--color-background-secondary': ['#F5F4ED', '#262624'],
+  '--color-background-tertiary': ['#FAF9F5', '#141413'],
+  '--color-background-inverse': ['#141413', '#FAF9F5'],
+  '--color-background-ghost': [alpha('#FFFFFF', 0), alpha('#30302E', 0)],
+  '--color-background-info': ['#D6E4F6', '#253E5F'],
+  '--color-background-danger': ['#F7ECEC', '#602A28'],
+  '--color-background-success': ['#E9F1DC', '#1B4614'],
+  '--color-background-warning': ['#F6EEDF', '#483A0F'],
+  '--color-background-disabled': [alpha('#FFFFFF', 0.5), alpha('#30302E', 0.5)],
+  '--color-text-primary': ['#141413', '#FAF9F5'],
+  '--color-text-secondary': ['#3D3D3A', '#C2C0B6'],
+  '--color-text-tertiary': ['#73726C', '#9C9A92'],
+  '--color-text-inverse': ['#FFFFFF', '#141413'],
+  '--color-text-ghost': [alpha('#73726C', 0.5), alpha('#9C9A92', 0.5)],
+  '--color-text-info': ['#3266AD', '#80AADD'],
+  '--color-text-danger': ['#7F2C28', '#EE8884'],
+  '--color-text-success': ['#265B19', '#7AB948'],
+  '--color-text-warning': ['#5A4815', '#D1A041'],
+  '--color-text-disabled': [alpha('#141413', 0.5), alpha('#FAF9F5', 0.5)],
+  '--color-border-primary': [alpha('#1F1E1D', 0.4), alpha('#DEDCD1', 0.4)],
+  '--color-border-secondary': [alpha('#1F1E1D', 0.3), alpha('#DEDCD1', 0.3)],
+  '--color-border-tertiary': [alpha('#1F1E1D', 0.15), alpha('#DEDCD1', 0.15)],
+  '--color-border-inverse': [alpha('#FFFFFF', 0.3), alpha('#141413', 0.15)],
+  '--color-border-ghost': [alpha('#1F1E1D', 0), alpha('#DEDCD1', 0)],
+  '--color-border-info': ['#4682D5', '#4682D5'],
+  '--color-border-danger': ['#A73D39', '#CD5C58'],
+  '--color-border-success': ['#437426', '#599130'],
+  '--color-border-warning': ['#805C1F', '#A87829'],
+  '--color-border-disabled': [alpha('#1F1E1D', 0.1), alpha('#DEDCD1', 0.1)],
+  '--color-ring-primary': [alpha('#141413', 0.7), alpha('#FAF9F5', 0.7)],
+  '--color-ring-secondary': [alpha('#3D3D3A', 0.7), alpha('#C2C0B6', 0.7)],
+  '--color-ring-inverse': [alpha('#FFFFFF', 0.7), alpha('#141413', 0.7)],
+  '--color-ring-info': [alpha('#3266AD', 0.5), alpha('#80AADD', 0.5)],
+  '--color-ring-danger': [alpha('#A73D39', 0.5), alpha('#CD5C58', 0.5)],
+  '--color-ring-success': [alpha('#437426', 0.5), alpha('#599130', 0.5)],
+  '--color-ring-warning': [alpha('#805C1F', 0.5), alpha('#A87829', 0.5)],
+};
+// The host context Claude gives a view in this mode. Anthropic Sans is Claude's font; Inter stands in where it is
+// installed, so lines break about where they do in Claude.
+export const claude = (theme, { plain = false } = {}) => ({
+  theme,
+  styles: {
+    variables: {
+      ...Object.fromEntries(Object.entries(TOKENS).map(([name, [light, dark]]) => [name, plain ? (theme === 'dark' ? dark : light) : `light-dark(${light}, ${dark})`])),
+      '--font-sans': '"Anthropic Sans", Inter, sans-serif',
+    },
+  },
+});
+// Whether the page is drawn in the colours the host gave: they are on the page's root, and only there.
+export const hostColours = (frame) => frame.evaluate(() => [...document.documentElement.style].some((name) => name.startsWith('--color-')));
+// The chat behind the frame: the dark one as measured in the owner's screenshot of Claude, the light one Claude's
+// tertiary background. The page is not told the chat's colour, so what it puts straight on the chat has to read on any
+// of Claude's backgrounds for that mode (CHATS).
+export const CHAT = { dark: '#181818', light: '#FAF9F5' };
+export const CHATS = { dark: ['#141413', CHAT.dark, '#262624', '#30302E'], light: ['#FFFFFF', CHAT.light, '#F5F4ED'] };
+export const paintChat = (tab, theme) =>
+  tab.evaluate(([scheme, colour]) => {
+    document.documentElement.style.colorScheme = scheme;
+    document.body.style.background = colour;
+  }, [theme, CHAT[theme]]);
+
+// A stand-in for a Commons photo: a drawing of a photo's size, so the page lays it out as it would the real one.
+export const picture = (w, h) =>
+  Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<defs><linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FA9C9"/><stop offset="1" stop-color="#3F6F93"/></linearGradient></defs>
+<rect width="${w}" height="${h}" fill="url(#water)"/>
+${Array.from({ length: 9 }, (_, k) => `<path d="M0 ${(h * (k + 0.5)) / 9} q ${w / 8} ${-h / 40} ${w / 4} 0 t ${w / 4} 0 t ${w / 4} 0 t ${w / 4} 0" fill="none" stroke="#DCEBF5" stroke-opacity=".35" stroke-width="${h / 90}"/>`).join('')}
+<g transform="translate(${w * 0.62} ${h * 0.42}) scale(${Math.min(w, h) / 540})"><ellipse rx="150" ry="70" fill="#8A6A45"/><circle cx="130" cy="-80" r="46" fill="#6E5536"/><path d="M168 -86 l70 12 -70 16z" fill="#D9A441"/><path d="M-60 -10 q60 -50 150 -10" fill="none" stroke="#3D6FB3" stroke-width="16"/></g>
+${[[0.2, 0.62], [0.36, 0.72], [0.5, 0.82]].map(([x, y]) => `<g transform="translate(${w * x} ${h * y}) scale(${Math.min(w, h) / 1300})"><ellipse rx="150" ry="80" fill="#C9A64B"/><circle cx="120" cy="-80" r="56" fill="#B38F3A"/><path d="M168 -86 l60 12 -60 16z" fill="#7A5A22"/></g>`).join('')}
+</svg>`);
+export const PHOTOS = { landscape: [960, 533], portrait: [600, 800] };
+export const mediaFor = (shape) => {
+  const [width, height] = PHOTOS[shape];
+  return { lesson: { file: 'Mallard with ducklings.jpg', src: `https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Mallard_with_ducklings.jpg/${width}px-Mallard_with_ducklings.jpg`, page: 'https://commons.wikimedia.org/wiki/File:Mallard_with_ducklings.jpg', width, height, author: 'Mat Fascione', license: 'CC BY-SA 2.0', alt: 'A mallard on the water with her ducklings', caption: 'A brood following its mother' } };
+};
+// Shows an example in the frame, with these changes to its lesson, and a photo of this shape on its opening card (none:
+// no photo).
+export async function show({ tab, frame, bridge }, { example = 'quicksort', photo = null, lesson: changes = {} } = {}) {
+  const { args, result } = results[example];
+  const lesson = { ...result.structuredContent.lesson, ...changes };
+  if (photo) await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture(...PHOTOS[photo]) }));
+  await bridge.sendToolInput({ arguments: { ...args, lesson } });
+  await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson, ...(photo ? { media: mediaFor(photo) } : {}) } });
+  await opened(frame);
+  if (photo) await until(() => frame.evaluate(() => { const img = document.querySelector('#cell-goal .photo img'); return img.complete && img.naturalWidth > 0; }), Boolean, 'the photo to load');
+  return lesson;
+}
+
+// The page as shown: the bottom of its last visible part, plus the column's padding below it.
+export const content = (frame) =>
+  frame.evaluate(() => {
+    const nb = document.getElementById('nb');
+    const bottom = Math.max(...[...nb.children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom));
+    return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
+  });
+export const frameHeight = async (tab) => (await tab.locator('#f').boundingBox()).height;
+// Waits until the page has asked the host for the height it shows, and the chat has made the frame that tall (or as
+// tall as its cap allows).
+export const fitted = async (tab, frame, seen, cap = Infinity) => {
+  const sized = await until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 1, 'the page to ask for its height');
+  await until(() => frameHeight(tab), (h) => Math.abs(h - Math.min(sized.asked, cap)) <= 1, 'the frame to take the height asked for');
+  return sized;
+};
+
+// How every piece of text in these parts of the page stands out from what is behind it, as WCAG counts contrast. What
+// is behind it: the chat's colour, then each background from the page down to the text, with every opacity on the way.
+// chats: the colours the chat may have behind a page that paints none; the lowest contrast over them is the one given.
+// Left out: text that is not shown, controls that are switched off, and what the page has made wait (inert: the card
+// under a list of steps opened over it, dimmed until the list closes). Returns the texts under 4.5:1 (3:1 for large
+// text: 24px, or 18.66px bold), and how many texts it measured.
+export const lowContrast = (frame, parts, chats) =>
+  frame.evaluate(
+    ([parts, chats]) => {
+      const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const read = (css) => {
+        for (const mark of ['#010203', '#040506']) {
+          pen.fillStyle = mark;
+          pen.fillStyle = css;
+          if (pen.fillStyle !== mark) break;
+          if (mark === '#040506') throw new Error(`a colour this test cannot read: ${css}`);
+        }
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+        return [r / 255, g / 255, b / 255, a / 255];
+      };
+      // One colour laid over another, each with its own alpha.
+      const over = ([r, g, b, a], [R, G, B, A]) => {
+        const out = a + A * (1 - a);
+        return out === 0 ? [0, 0, 0, 0] : [...[[r, R], [g, G], [b, B]].map(([top, under]) => (top * a + under * A * (1 - a)) / out), out];
+      };
+      const faded = ([r, g, b, a], by) => [r, g, b, a * by];
+      const lum = (c) => c.slice(0, 3).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (x, y) => {
+        const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p);
+        return (hi + 0.05) / (lo + 0.05);
+      };
+      // The text's colour and its background as drawn: each element is painted over its parent's background, and an
+      // element with an opacity fades with all it holds.
+      const drawn = (e, ink) => {
+        let bg = read(getComputedStyle(e).backgroundColor);
+        let text = over(ink, bg);
+        for (let n = e; n.parentElement; n = n.parentElement) {
+          const fade = Number(getComputedStyle(n).opacity);
+          const behind = read(getComputedStyle(n.parentElement).backgroundColor);
+          bg = over(faded(bg, fade), behind);
+          text = over(faded(text, fade), behind);
+        }
+        const fade = Number(getComputedStyle(document.documentElement).opacity);
+        return chats.map((chat) => [over(faded(text, fade), read(chat)), over(faded(bg, fade), read(chat))]);
+      };
+      const shown = (e) => e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && [...e.getClientRects()].some((r) => r.width > 1 && r.height > 1);
+      const off = (e) => e.closest(':disabled, [aria-disabled="true"], [inert]') !== null;
+      const name = (e) => {
+        const path = [];
+        for (let n = e; n && n.id !== 'nb' && path.length < 4; n = n.parentElement) path.unshift(n.id ? `#${n.id}` : `${n.localName}${[...n.classList].map((c) => `.${c}`).join('')}`);
+        return path.join(' > ');
+      };
+      const low = [];
+      let texts = 0;
+      const measure = (e, words, style, ink) => {
+        const size = parseFloat(style.fontSize);
+        const least = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+        const worst = Math.min(...drawn(e, read(ink)).map(([text, bg]) => ratio(text, bg)));
+        texts += 1;
+        if (worst < least) low.push(`${name(e)} "${words.trim().replace(/\s+/g, ' ').slice(0, 40)}" ${worst.toFixed(2)}:1`);
+      };
+      for (const part of document.querySelectorAll(parts)) {
+        if (!shown(part)) continue;
+        for (const e of [part, ...part.querySelectorAll('*')]) {
+          if (!shown(e) || off(e) || e.closest('option')) continue;
+          const style = getComputedStyle(e);
+          const svg = e instanceof SVGElement;
+          // What it shows as text: its own words, what a field holds or asks for, and words its ::before or ::after adds.
+          const own = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data).join('');
+          if (own.trim()) measure(e, own, style, svg ? style.fill : style.color);
+          if (e.matches('input:not([type="radio"], [type="checkbox"], [type="range"]), textarea, select')) {
+            const held = e.matches('select') ? e.selectedOptions[0]?.textContent ?? '' : e.value;
+            if (held.trim()) measure(e, held, style, style.color);
+            else if (e.placeholder) measure(e, e.placeholder, style, getComputedStyle(e, '::placeholder').color);
+          }
+          for (const pseudo of ['::before', '::after']) {
+            const made = getComputedStyle(e, pseudo);
+            if (/[^\s"']/.test(made.content.replace(/^(none|normal)$/, '').replace(/counter\([^)]*\)/g, '1'))) measure(e, `${pseudo} ${made.content}`, made, made.color);
+          }
+        }
+      }
+      return { low, texts };
+    },
+    [parts, chats],
+  );
+
+// On to a step by the keys, once a press in the lesson has given it the keyboard: Alt+→ goes to the step after this
+// one, whatever it asks (from outside a field, where the keys move the caret).
+export async function goTo(frame, id) {
+  for (let k = 0; k < 30 && (await at(frame)) !== `step-${id}`; k++) {
+    await frame.evaluate(() => document.activeElement?.blur());
+    await frame.locator('body').press('Alt+ArrowRight');
+  }
+  assert.equal(await at(frame), `step-${id}`);
+}
+export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
+
+// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
+const recordClip = async (tab) =>
+  Buffer.from(
+    await tab.evaluate(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const g = canvas.getContext('2d');
+      const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = () => {
+          const k = (performance.now() - t0) / 1000;
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, 160, 120);
+          g.fillStyle = '#d9733c';
+          g.fillRect(20 + 100 * Math.min(1, k), 40, 20, 40);
+          if (k < 1) requestAnimationFrame(frame);
+          else resolve();
+        };
+        frame();
+      });
+      recorder.stop();
+      await stopped;
+      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    }),
+    'base64',
+  );
+// Gives the open footage step a clip: the student's, through Load my clip, or the pro's, through its button in the fold.
+const CLIPS = { 'Load my clip': [0, 'my-try'], 'Load the pro clip': [1, 'pro'] };
+export const loadClip = async ({ tab, frame }, name = 'Load my clip') => {
+  const [slot, file] = CLIPS[name];
+  const buffer = await recordClip(tab);
+  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), now(frame).getByRole('button', { name }).click()]);
+  await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
+  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm: \\d+\\.\\d s\\.$`).test(t), `the clip from ${name}, with its length`);
+};
+// A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
+// different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says. It counts its starts
+// (__starts), and waits to start for __hold, a promise the test keeps.
+const TRACKER = `
+let n = 0;
+const hand = (k) => Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + 0.02 * i + 0.03 * Math.sin(k / 3 + i), y: 0.3 + 0.015 * i + 0.03 * Math.cos(k / 4 + i * 1.3), z: 0 }));
+export const FilesetResolver = { forVisionTasks: async () => ({}) };
+export const HandLandmarker = {
+  createFromOptions: async () => {
+    globalThis.__starts = (globalThis.__starts ?? 0) + 1;
+    await globalThis.__hold;
+    if (globalThis.__tracker === 'down') throw new Error('The model did not load');
+    return { detectForVideo: () => ({ landmarks: globalThis.__tracker === 'none' ? [] : [hand(n++)] }), close() {} };
+  },
+};
+export const PoseLandmarker = HandLandmarker;`;
+export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: TRACKER }));
+
+// Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
+// with the Next line under it, a run under way, the question it asks before a round (one with a bar set aside), its end
+// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, the Steps list, a
+// review card, a diagram, code with a line's note, the same code in another language, a cycle, flashcards front and
+// back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage step, the 3D model's own
+// card, a lucky guess with its reason, a put-in-order and a label question.
+const WALKS = {
+  quicksort: async ({ frame, card, look }) => {
+    await look('the opening card');
+    await press(frame);
+    await look('a note, with the Next line');
+    await goTo(frame, 'run');
+    const move = card.getByRole('button', { name: 'Next move' });
+    for (let k = 0; k < 6; k++) await move.click();
+    await look('the algorithm run');
+    await card.getByText('More controls', { exact: true }).click();
+    await card.getByLabel('Predict where each pivot lands').check();
+    while (await card.locator('.algo:has(.bar.out) .algo-ask').isHidden()) await move.click();
+    await look('a question in the run');
+    while (await card.locator('.algo-practice').isHidden()) await move.click();
+    await look('the end of the run');
+    await goTo(frame, 'check');
+    const q = blockOf('quicksort', 'quiz').questions[0];
+    const wrong = q.answer === 0 ? 1 : 0;
+    await look('a question');
+    await card.locator('.opt').nth(wrong).click();
+    await look('answer options and How sure');
+    await card.getByRole('button', { name: 'Sure', exact: true }).click();
+    await look('a wrong answer');
+    await card.getByRole('button', { name: 'Need a hint?' }).click();
+    await look('a hint');
+    await press(frame); // Try again
+    await card.locator('.opt').nth(q.answer).click();
+    await press(frame); // Check
+    await look('a right answer');
+    await goTo(frame, 'vs');
+    await look('a comparison table');
+    await goTo(frame, 'practice');
+    await card.locator('.answer').fill('1');
+    await press(frame);
+    await look('practice, after a miss');
+    await goTo(frame, 'recap');
+    await look('the recap');
+    await frame.locator('[aria-controls="step-map"]:visible').click();
+    await look('the Steps list');
+    await frame.locator('[aria-controls="step-map"]:visible').click();
+    await press(frame); // Review the 2 I missed
+    await look('a review card');
+  },
+  'python-basics': async ({ frame, card, look }) => {
+    await press(frame);
+    await goTo(frame, 'indexes');
+    await look('a diagram');
+    await goTo(frame, 'predict-list');
+    await card.locator('.code-gutter .ln.noted').first().click();
+    await look('code, with a line opened');
+    await card.getByRole('tab', { name: 'Java', exact: true }).click();
+    await look('code in another language');
+    await goTo(frame, 'loop');
+    await card.locator('.stage-card').first().click();
+    await look('a cycle');
+    await goTo(frame, 'cards');
+    await look('a flashcard');
+    await press(frame); // Show the back
+    await look('a flashcard, turned');
+  },
+  'balisong-y2k': async ({ frame, card, look }) => {
+    await press(frame);
+    await goTo(frame, 'how');
+    await look('how-to steps with the 3D model');
+    // A tap on a step goes straight to it: the one with a common mistake, the one with a why, then the last, for Try it.
+    const items = blockOf('balisong-y2k', 'steps').items;
+    const tap = (k) => card.locator('.step-list > li > button').nth(k).click();
+    for (const [aside, has, starts] of [['a common mistake', 'mistake', /^Common mistake: /], ['a why', 'why', /^Why: /]]) {
+      await tap(items.findIndex((item) => item[has]));
+      assert.match(await card.locator('.step-extra:visible').textContent(), starts);
+      await look(`how-to steps, ${aside}`);
+    }
+    await tap(items.length - 1);
+    await press(frame); // Try it
+    await look('how-to steps, Try it');
+    await goTo(frame, 'you-vs-pro');
+    await look('footage');
+    await frame.locator('body').press('Alt+ArrowLeft');
+    await frame.locator('body').press('Alt+ArrowLeft');
+    assert.equal(await at(frame), 'step-move');
+    await look('the 3D model');
+    await goTo(frame, 'check');
+    await card.locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
+    await card.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await look('a lucky guess, to explain');
+    await card.locator('.explain').fill('The fingertips sit where the handles close.');
+    await press(frame); // Explain
+    await look('a reason given');
+    await press(frame); // Next question
+    await look('a put-in-order question');
+    await press(frame); // Think so: the order it came in is not the right one
+    await look('a put-in-order question, checked');
+    await card.getByRole('button', { name: 'Show answer' }).click();
+    await press(frame); // Next question
+    await look('a label question');
+    for (const pick of await card.locator('.label-picks select').all()) await pick.selectOption({ index: 1 });
+    await press(frame); // Think so
+    await look('a label question, checked');
+  },
+};
+// Walks the examples in a chat of this theme, whose host gives this context, in a frame this wide (717px, the owner's);
+// under 600px it is a phone's, touched. full: in full screen, 900px tall. choose: what the student picks in the settings
+// before the walk, by its words there ('Light', 'Bold'). see(name, host) is called at each scene, once the page has the
+// height it asked for.
+export async function everyStep({ theme, context = claude(theme), choose = [], examples = Object.keys(WALKS), width = 717, full = false }, see) {
+  const phone = width < 600;
+  for (const example of examples) {
+    const host = await openHost(
+      { updateModelContext: { text: {} }, message: { text: {} } },
+      { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...context, ...(phone ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) },
+      { width, touch: phone },
+    );
+    const { tab, frame, seen } = host;
+    tab.setDefaultTimeout(10000);
+    try {
+      await paintChat(tab, theme);
+      // Python is left loading: the code is looked at, not run.
+      await tab.route(/cdn\.jsdelivr\.net/, () => {});
+      await show(host, { example, photo: example === 'quicksort' ? 'landscape' : null });
+      if (full) {
+        await tab.setViewportSize({ width, height: 900 });
+        await frame.locator('#full-top').click();
+        await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+      }
+      if (choose.length) {
+        await press(frame);
+        await frame.locator('#settings-btn').click();
+        for (const words of choose) await frame.locator('#settings').getByRole('radio', { name: words, exact: true }).check();
+        await frame.locator('#settings-btn').click();
+        // Back to the goal from the card: Alt+arrows are the page's keys, not the Settings button's.
+        await now(frame).locator('h2').press('Alt+ArrowLeft');
+        assert.equal(await at(frame), 'step-goal');
+      }
+      const look = async (name) => {
+        const sized = full ? await steady(frame) : await fitted(tab, frame, seen);
+        await see(name, { ...host, sized });
+      };
+      await WALKS[example]({ ...host, card: now(frame), look });
+      assert.deepEqual(seen.errors, [], `${example}, ${theme}`);
+    } finally {
+      await tab.close();
+    }
+  }
 }

@@ -1,11 +1,11 @@
 // node --test page-tests/host-map.js
 //
-// The lesson shows its structure: a "Next" line under the open card, a heading that names each step, the steps as a
+// The lesson shows its structure: a "Next" line on the open card, a heading that names each step, the steps as a
 // list to jump from (on the opening card, in the outline beside the cards, and behind the bar's segments on a phone),
 // and a test path that goes from check to check. page-tests/host-outline.js has the outline at each width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at, toQuestions, back, setWidth } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at, toQuestions, back, setWidth, nextLine } from './harness.js';
 
 useHost();
 
@@ -19,9 +19,6 @@ async function openHost(...args) {
 // The frame's width, as a chat column or a phone would give it.
 const width = (tab, px) => tab.evaluate((w) => (document.getElementById('f').style.width = `${w}px`), px);
 const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson } });
-// The Next line under the open card, as shown (null when it is not).
-const nextLine = (frame) =>
-  frame.evaluate(() => (document.getElementById('next').offsetParent === null ? null : document.getElementById('next-text').textContent));
 // A list's rows as the student reads them: the mark, the number and how its ring is coloured, the name, the line that
 // says what the step is for, and how it went. A part the row does not show is null. called: the row's name for a screen
 // reader.
@@ -42,7 +39,18 @@ const rows = (frame, list) =>
   });
 // Each chip's state, as its class says ('' for the step you are on).
 const chips = (frame) => frame.locator('.chip').evaluateAll((all) => all.map((c) => c.className.replace(/^chip\s*/, '')));
-const kind = (frame) => now(frame).locator('.kind').evaluate((k) => k.textContent.replace(/\s+/g, ' ').trim());
+// The open card's heading: the line over it (null where there is none), the step's number and its name.
+const heading = (frame) =>
+  now(frame).locator('.card-title').evaluate((title) => {
+    const over = title.querySelector('.eyebrow');
+    return { over: over.getClientRects().length ? over.textContent.replace(/\s+/g, ' ').trim() : null, n: title.querySelector('h2 .n')?.textContent ?? null, name: title.querySelector('h2 .words').textContent };
+  });
+// Answers the open problem right.
+async function solve(frame, problem) {
+  await now(frame).locator('.answer').fill(problem.kind === 'number' ? String(problem.answer) : problem.accept[0]);
+  await press(frame);
+  await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the problem marked right');
+}
 // Answers the open question wrong twice: not quite, then the answer shown.
 async function missTwice(frame, q) {
   const wrong = q.answer === 0 ? 1 : 0;
@@ -55,7 +63,7 @@ async function missTwice(frame, q) {
   assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
 }
 
-test('the open card says what comes next, at every width: the next step and how many more, then the review or the recap', { timeout: 60000 }, async () => {
+test('the open card says what comes next, at every width with no outline beside it: the next step, then the review or the recap; not while a question is open or missed', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -66,24 +74,47 @@ test('the open card says what comes next, at every width: the next step and how 
     // The opening card lists the steps itself.
     assert.equal(await nextLine(frame), null, 'no Next line on the opening card');
     await press(frame);
-    assert.equal(await nextLine(frame), `Next: ${blocks[1].title ?? 'Watch it run'} · then 4 more`);
+    assert.equal(await nextLine(frame), `Next 2 ${blocks[1].title}`);
     await shoot(tab, frame, 'map-next');
     await press(frame);
     assert.equal(await at(frame), `step-${blocks[1].id}`);
     for (const px of [390, 560, 720, 1000]) {
-      await width(tab, px);
-      assert.equal(await nextLine(frame), `Next: ${blocks[2].title ?? 'Side by side'} · then 3 more`, `the Next line at ${px}px`);
+      await setWidth(tab, frame, px);
+      assert.equal(await nextLine(frame), `Next 3 ${blocks[2].title}`, `the Next line at ${px}px`);
     }
-    await width(tab, 760);
+    await setWidth(tab, frame, 1050);
+    assert.equal(await nextLine(frame), null, 'none from 1050px, where the outline is open beside the card');
+    await frame.locator('#map-btn').click();
+    assert.equal(await nextLine(frame), `Next 3 ${blocks[2].title}`, 'back with the outline folded');
+    await frame.locator('#map-btn').click();
+    await setWidth(tab, frame, 760);
 
-    // The last block names the recap, and the review once something there is missed.
+    // The last block names the recap, once its problems are answered: a later step's name can give an answer away.
+    const { problems } = blocks.at(-1);
     await frame.locator('.chip').nth(blocks.length).click();
     assert.equal(await at(frame), `step-${blocks.at(-1).id}`);
-    assert.equal(await nextLine(frame), 'Next: Recap');
-    await now(frame).locator('.answer').fill('3');
-    await press(frame);
+    for (const p of problems) {
+      assert.equal(await nextLine(frame), null, 'a problem is open');
+      await solve(frame, p);
+      if (p !== problems.at(-1)) await press(frame);
+    }
+    assert.equal(await nextLine(frame), 'Next Recap');
+
+    // A question that is missed keeps it back too, until it is right or its answer shows. Then the last block names the
+    // review instead.
+    await frame.locator('.chip').nth(3).click();
+    const [q] = blocks[2].questions;
+    await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
+    assert.equal(await nextLine(frame), null, 'an answer picked');
+    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'a miss');
-    assert.equal(await nextLine(frame), 'Next: Review what you missed');
+    assert.equal(await nextLine(frame), null, 'the question missed');
+    await press(frame);
+    await now(frame).locator('.opt').nth(q.answer).click();
+    await press(frame);
+    assert.equal(await nextLine(frame), `Next 4 ${blocks[3].title}`);
+    await frame.locator('.chip').nth(blocks.length).click();
+    assert.equal(await nextLine(frame), 'Next Review what you missed');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -103,10 +134,14 @@ test('a skip on the last block puts the review next, as a miss does', { timeout:
     // Straight to the last block: nothing missed or skipped on the way.
     await frame.locator('.chip').nth(blocks.length).click();
     assert.equal(await at(frame), `step-${blocks.at(-1).id}`);
-    assert.equal(await nextLine(frame), 'Next: Recap');
+    const { problems } = blocks.at(-1);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
-    assert.match(await kind(frame), /problem 2 of/, 'on to the next problem, in the same card');
-    assert.equal(await nextLine(frame), 'Next: Review what you missed');
+    assert.match(await now(frame).locator('.body .eyebrow').first().textContent(), /^Problem 2 of/, 'on to the next problem, in the same card');
+    for (const p of problems.slice(1)) {
+      await solve(frame, p);
+      if (p !== problems.at(-1)) await press(frame);
+    }
+    assert.equal(await nextLine(frame), 'Next Review what you missed');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -156,20 +191,18 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     assert.ok(await now(frame).isVisible(), 'beside the card, which stays');
     assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', 'focus on the step you are on');
     const list = await rows(frame, '#step-map');
-    const names = await frame.evaluate((ids) => ids.map((id) => document.querySelector(`#step-${id} .trail-line .t`).textContent), blocks.map((b) => b.id));
+    const names = await frame.evaluate((ids) => ids.map((id) => document.querySelector(`#step-${id} h2 .words`).textContent), blocks.map((b) => b.id));
     assert.deepEqual(list.map((r) => r.name), ['Goal', ...names, 'Recap'], 'the goal, each step and the recap');
     assert.deepEqual(list.map((r) => r.ring), numbers, 'each number coloured as the strip had it');
     assert.deepEqual(list.map((r) => r.mark), numbers.map((state) => (state === 'ok' || state === 'miss' || state === 'unsure' ? state : null)), 'and a mark on each step that has one');
     assert.deepEqual(list.map((r) => r.here), list.map((_, j) => j === blocks.length), 'the step you are on');
-    // Under its name, a row says how its step went where there is a result to tell: here, the quiz that was missed, as
-    // the line the step folds to says it.
-    const line = (id) => frame.locator(`#step-${id} .trail-line .o`).textContent();
+    // Under its name, a row says how its step went where there is a result to tell: here, the quiz that was missed.
+    const missed = '0 of 1 right first time · 1 back in Review';
     assert.equal(list[quiz + 1].mark, 'miss');
-    assert.match(list[quiz + 1].said, /^0 of 1 right first time/);
-    assert.equal(list[quiz + 1].said, await line(blocks[quiz].id), 'how the quiz went, as its line says');
+    assert.equal(list[quiz + 1].said, missed);
     // A step with nothing marked in it leaves it to its mark: the words are in the row's name, for a screen reader.
     assert.equal(list[quiz].said, null, 'the run, walked past');
-    assert.equal(list[quiz].called, `${quiz}. ${names[quiz - 1]}, ${await line(blocks[quiz - 1].id)}`);
+    assert.equal(list[quiz].called, `${quiz}. ${names[quiz - 1]}, not run yet`);
     assert.equal(list[1].said, null, 'a step not opened yet');
     assert.equal(list[1].called, `1. ${names[0]}, not started`);
     assert.equal(list.at(-2).said, 'you are here');
@@ -190,8 +223,7 @@ test('the steps as a list: buttons on the opening card, and an outline that show
     await frame.locator('.chip').first().click();
     const again = await rows(frame, '.step[data-state="now"] .plan');
     assert.deepEqual(again.map((r) => r.mark), (await chips(frame)).slice(1, -1));
-    assert.deepEqual(again.map((r) => r.said), ['next', ...(await Promise.all(blocks.slice(1).map((b) => line(b.id))))], 'how each step went, as its line says');
-    assert.match(again[quiz].said, /^0 of 1 right first time/);
+    assert.deepEqual(again.map((r) => r.said), ['next', 'not run yet', missed, 'read', '1 of 2 tried · 1 right first time'], 'how each step went');
     assert.deepEqual(again.map((r) => r.summary), blocks.map((b) => b.summary), 'and what each is for');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -199,7 +231,7 @@ test('the steps as a list: buttons on the opening card, and an outline that show
   }
 });
 
-test('every step has a heading that names it, unless the label above it says the same', { timeout: 60000 }, async () => {
+test('every step has one heading, its number and a name for what it is about, with no line over it to say so again', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const lesson = structuredClone(results.quicksort.result.structuredContent.lesson);
@@ -230,18 +262,11 @@ test('every step has a heading that names it, unless the label above it says the
     const shown = [];
     for (const k of lesson.blocks.keys()) {
       if (k) await frame.locator('.chip').nth(k + 1).click();
-      shown.push(
-        await now(frame).evaluate((open) => ({ label: open.querySelector('.kind').firstChild.textContent, h2: open.querySelector('h2')?.textContent ?? null })),
-      );
+      assert.equal(await now(frame).locator('h2').count(), 1);
+      shown.push(await heading(frame));
     }
-    assert.deepEqual(shown, [
-      { label: 'Read', h2: 'Pick a pivot' },
-      { label: 'Watch it run', h2: null },
-      { label: 'Check yourself', h2: 'Quiz' },
-      { label: 'Compare', h2: null },
-      { label: 'Work it out', h2: 'Practice' },
-      ...named.map(([, h2]) => ({ label: 'Read', h2 })),
-    ]);
+    const names = ['Pick a pivot', 'Watch it run', 'Quiz', 'Compare', 'Practice', ...named.map(([, name]) => name)];
+    assert.deepEqual(shown, names.map((name, k) => ({ over: null, n: String(k + 1), name })));
     // The Steps list names them the same way.
     await frame.locator('#map-btn').click();
     const listed = (await rows(frame, '#step-map')).map((r) => r.name);
@@ -252,7 +277,7 @@ test('every step has a heading that names it, unless the label above it says the
   }
 });
 
-test('a review card says which step its question came from', { timeout: 60000 }, async () => {
+test('a review card says which of them it is, over the number and name of the step its question came from', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -266,10 +291,10 @@ test('a review card says which step its question came from', { timeout: 60000 },
     const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
     assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
-    assert.equal(await kind(frame), `Review · 1 of 3 · from step ${quiz + 1} · ${blocks[quiz].title ?? 'Quiz'}`);
+    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: blocks[quiz].title });
     await skip();
     assert.equal(await at(frame), `step-${blocks[practice].id}-0-review`);
-    assert.equal(await kind(frame), `Review · 2 of 3 · from step ${practice + 1} · ${blocks[practice].title ?? 'Practice'}`);
+    assert.deepEqual(await heading(frame), { over: 'Review 2 of 3', n: String(practice + 1), name: blocks[practice].title });
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -433,8 +458,8 @@ test('the Next line, the outline and a phone’s list of steps read clearly in e
     // Text needs 4.5:1, a mark 3:1. At 760px the Next line shows with the strip of numbers; at 620px the outline opens
     // over the card, with the summaries; at 390px the bar's segments open the list.
     const strip = [
-      ['the Next line', '#next-text', 4.5],
-      ['the next step’s name in it', '#next-text b', 4.5],
+      ['the Next line', '#next', 4.5],
+      ['the next step’s number and name in it', '#next b', 4.5],
       ['the button that opens the outline', '#map-btn', 3],
       ['the number of the step you are on', '#chips [aria-current="step"]', 4.5],
       ['the number of a step done', '#chips .chip.ok', 4.5],
@@ -467,17 +492,16 @@ test('the Next line, the outline and a phone’s list of steps read clearly in e
       ['its summary', '#step-map li:nth-child(2) .s', 4.5],
       ['how that step went', '#step-map li:nth-child(2) .o', 4.5],
     ];
-    const styles = await frame.locator('#style-pick option').evaluateAll((all) => all.map((o) => o.value));
+    const styles = await frame.locator('input[name="style"]').evaluateAll((all) => all.map((o) => o.value));
     const low = [];
     for (const style of styles) {
       for (const look of ['paper', 'dark']) {
         await frame.evaluate(([s, l]) => {
-          const pick = document.getElementById('style-pick');
-          pick.value = s;
-          pick.dispatchEvent(new Event('change'));
-          const radio = document.querySelector(`input[name="look"][value="${l}"]`);
-          radio.checked = true;
-          radio.dispatchEvent(new Event('change'));
+          for (const pick of [`input[name="style"][value="${s}"]`, `input[name="look"][value="${l}"]`]) {
+            const radio = document.querySelector(pick);
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change'));
+          }
         }, [style, look]);
         const measure = async (parts) => {
           for (const [what, selector, min] of parts) {
@@ -488,7 +512,7 @@ test('the Next line, the outline and a phone’s list of steps read clearly in e
         };
         for (const [px, toggle, shut, parts] of [[760, '#map-btn', strip, null], [620, '#map-btn', null, open], [390, '#segs', null, phone]]) {
           await setWidth(tab, frame, px);
-          assert.match(await nextLine(frame), /^Next: /, `the Next line shows at ${px}px`);
+          assert.match(await nextLine(frame), /^Next 5 /, `the Next line shows at ${px}px`);
           if (shut) await measure(shut);
           if (!parts) continue;
           await frame.locator(toggle).click();
@@ -497,7 +521,7 @@ test('the Next line, the outline and a phone’s list of steps read clearly in e
         }
       }
     }
-    assert.equal(styles.length, 16);
+    assert.deepEqual(styles, ['claude', 'paper', 'bold']);
     assert.deepEqual(low, []);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -518,9 +542,9 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     await opened(frame);
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     assert.equal(await at(frame), `step-${check.id}`);
-    assert.equal(await nextLine(frame), `Next: ${run.title} · then 2 more`, 'the Next line follows the test path');
     await now(frame).locator('.opt').nth(check.questions[0].answer).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    assert.equal(await nextLine(frame), `Next 3 ${run.title}`);
     await press(frame);
     // The run opens on its practice, with the run above it: the question in view, the answer box ready.
     assert.equal(await at(frame), `step-${run.id}`, 'on to the run, a check');
@@ -534,9 +558,23 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     assert.equal(await at(frame), `step-${compare.id}`);
     await back(frame);
     assert.equal(await at(frame), `step-${run.id}`);
-    assert.equal(await nextLine(frame), `Next: ${practice.title} · then 1 more`);
-    // Its practice is still open, Check waiting for an answer; Skip goes on to the next check.
-    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    // Its practice is still open, Check waiting for an answer. Missed twice, its answer shows, and Continue and the Next
+    // line go on to the next check.
+    assert.equal(await nextLine(frame), null);
+    // An array of the size it asks for, with one number all through: not the answer.
+    const array = (await now(frame).locator('.algo-practice .q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ');
+    const miss = async (number) => {
+      await now(frame).locator('.algo-practice .answer').fill(array.fill(number).join(', '));
+      await press(frame);
+    };
+    await miss(0);
+    assert.equal(await label(frame), 'Try again');
+    assert.equal(await nextLine(frame), null);
+    await press(frame);
+    await miss(1);
+    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    assert.equal(await nextLine(frame), `Next 5 ${practice.title}`, 'the Next line follows the test path');
+    await press(frame);
     assert.equal(await at(frame), `step-${practice.id}`);
 
     // After the last check, the misses come back (the run's practice first, as in the lesson), then the recap.
@@ -618,7 +656,7 @@ test('the numbers for the goal and the recap are named for what they open', { ti
     assert.equal(await frame.getByRole('button', { name: /^Recap/ }).count(), 1, 'found by its name');
     assert.equal(await frame.locator('.chip').first().getAttribute('aria-label'), 'Goal, done');
     await recap.click();
-    assert.equal(await now(frame).locator('h2').textContent(), 'Recap');
+    assert.deepEqual(await heading(frame), { over: null, n: null, name: 'Recap' });
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

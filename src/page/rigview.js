@@ -4,19 +4,14 @@
 // can't draw 3D (no WebGL), the poses' captions show as a numbered list instead. THREE is the inlined three.js (a
 // classic script before this one).
 import { poseAt, duration, filled, partOrder } from '../engines/rig.js';
+import { TONES, LIGHTS } from './palette.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-const button = (text, props = {}) => {
-  const b = el('button', { type: 'button', ...props }, el('span', { className: 'label-text' }, text));
-  b.dataset.sketch = 'box';
-  return b;
-};
 
-const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2' };
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -51,7 +46,7 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // animate), and light the parts each is about with highlight(ids). names: what each part is called, by id, for the
 // key. drawn is false where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat
 // diagram.
-export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
+export function rigBlock(b, { tell, btn }, { compact = false, names = {} } = {}) {
   const T = duration(b);
   const frames = filled(b);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${b.title ?? b.id}. Drag or use the arrow keys to turn it.` });
@@ -63,9 +58,9 @@ export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
   // drawing stays put as the captions change.
   const caption = el('span', { className: 'now', ariaLive: 'polite' });
   const captions = el('p', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, f.caption)));
-  const play = button('Play');
-  const prev = button('Previous pose');
-  const next = button('Next pose');
+  const play = btn('Play', 'compact');
+  const prev = btn('Previous pose', 'compact');
+  const next = btn('Next pose', 'compact');
   const speed = el('select', { ariaLabel: 'Speed' }, ...[['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']].map(([v, t]) => el('option', { value: v, selected: v === '0.5' }, t)));
   const scrub = el('input', { type: 'range', min: 0, max: 1000, step: 1, value: 0, ariaLabel: 'Time in the move' });
   const clock = el('span', { className: 'count' });
@@ -73,13 +68,13 @@ export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
   // The scene: one group per part, nested parent to child; a part's mesh sits at its offset from its hinge.
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a0, 2.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  scene.add(new THREE.HemisphereLight(LIGHTS.sky, LIGHTS.floor, 2.2));
+  const sun = new THREE.DirectionalLight(LIGHTS.sky, 1.6);
   sun.position.set(3, 5, 4);
   scene.add(sun);
   const turntable = new THREE.Group();
   scene.add(turntable);
-  const ink = new THREE.LineBasicMaterial({ color: 0x2b3448 });
+  const ink = new THREE.LineBasicMaterial({ color: TONES.ink });
   const joints = new Map(); // part id -> its hinge group
   const looks = new Map(); // part id -> its mesh and outline, to light some parts and dim the rest
   let root = null;
@@ -180,14 +175,14 @@ export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
     end = to;
     playing = true;
     stage.dataset.playing = 'true';
-    play.querySelector('.label-text').textContent = playText();
+    play.textContent = playText();
     last = performance.now();
     requestAnimationFrame(tick);
   }
   function stop() {
     playing = false;
     stage.dataset.playing = 'false';
-    play.querySelector('.label-text').textContent = playText();
+    play.textContent = playText();
   }
   play.addEventListener('click', () => {
     if (playing) return stop();
@@ -245,7 +240,7 @@ export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
   }));
   // Picks out the parts named, in the drawing and in the key: the rest fade, so a part behind them shows through. With
   // none of this rig's parts named, every part shows as it is.
-  const faint = new THREE.LineBasicMaterial({ color: 0x2b3448, transparent: true, opacity: 0.25, depthWrite: false });
+  const faint = new THREE.LineBasicMaterial({ color: TONES.ink, transparent: true, opacity: 0.25, depthWrite: false });
   function highlight(ids = []) {
     const lit = new Set(ids.filter((id) => looks.has(id)));
     for (const [id, { mesh, edges }] of looks) {
@@ -267,7 +262,7 @@ export function rigBlock(b, { tell }, { compact = false, names = {} } = {}) {
       moment = from < to ? [from, to] : null;
       if (animate && moment) playFrom(from, to);
       else show(to);
-      play.querySelector('.label-text').textContent = playText();
+      play.textContent = playText();
     };
     highlight();
     return { view: [stage, key], controls: el('div', { className: 'actions rig-acts' }, play, el('label', { className: 'inline' }, 'Speed ', speed)), drawn: true, go, highlight, duration: T };

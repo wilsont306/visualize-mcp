@@ -573,20 +573,20 @@ test('whether the outline opens beside the card, and where the column is, do not
       assert.deepEqual(steps.map((s) => s.left), steps.map(() => steps[0].left), `the card starts at the same place on every step: ${what}`);
       if (width >= 1200) assert.deepEqual(steps.map((s) => s.card), steps.map(() => steps[0].card), `and is as wide: ${what}`);
     };
-    // From 928px the card has its 520px beside the outline without a scrollbar, and on the run the scrollbar takes up
+    // From 920px the card has its 520px beside the outline without a scrollbar, and on the run the scrollbar takes up
     // to 15px of it: the outline stays beside the card on every step there.
-    for (const [width, mode] of [[755, 'strip'], [930, 'side'], [936, 'side'], [942, 'side'], [1200, 'side'], [1280, 'side']]) await steady(width, mode);
+    for (const [width, mode] of [[755, 'strip'], [922, 'side'], [928, 'side'], [934, 'side'], [1200, 'side'], [1280, 'side']]) await steady(width, mode);
     // Folded, the column is narrower than the frame from about 900px.
     await toggle(frame).click();
-    for (const width of [920, 942, 1280]) await steady(width, 'strip');
+    for (const width of [920, 934, 1280]) await steady(width, 'strip');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
   }
 });
 
-test('in full screen a step shorter than the frame has the page’s own colour out to its right edge, in a style with a page of its own', { timeout: 120000 }, async () => {
-  for (const [look, style] of [['light', 'terminal'], ['dark', 'editorial']]) {
+test('in full screen a step shorter than the frame has the page’s own colour out to its right edge, in the style with a page of its own and in a mode the chat is not in', { timeout: 120000 }, async () => {
+  for (const [look, pick] of [['light', 'Paper'], ['dark', 'Paper'], ['light', 'Dark'], ['dark', 'Light']]) {
     const host = await openHost(CAPS, { ...FILLED, ...CLAUDE[look].context }, { width: 1280 });
     const { tab, frame, bridge, seen } = host;
     try {
@@ -596,19 +596,22 @@ test('in full screen a step shorter than the frame has the page’s own colour o
       await opened(frame);
       await press(frame);
       await frame.locator('#settings-btn').click();
-      await frame.locator('#style-pick').selectOption(style);
+      await frame.locator('label.seg', { hasText: pick }).click();
       await frame.locator('#settings-btn').click();
       await frame.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
-      const page = await frame.evaluate(() => ({ paint: document.documentElement.dataset.paint, past: document.documentElement.scrollHeight - innerHeight }));
-      assert.deepEqual(page, { paint: 'solid', past: 0 }, `${style} in a ${look} chat: a page of its own, and step 1 fits the frame`);
+      const past = await frame.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      assert.equal(past, 0, `${pick} in a ${look} chat: step 1 fits the frame`);
+      if (look === 'light' && pick === 'Paper') await snap(tab, 'fix-outline-edge');
       // Right of the column, the last 80px of the frame: the page's colour 20 to 50px from the edge, and in the last
-      // 15px, where a scrollbar's kept room would show the chat behind the frame.
+      // 15px, where a scrollbar's kept room would show what is behind the frame: here a colour no page has, as Paper's
+      // own is close to the chat's.
+      const behind = '#FF00FF';
+      await tab.evaluate((bg) => (document.body.style.background = bg), behind);
       const shot = pixels(await tab.screenshot({ clip: { x: 1200, y: 300, width: 80, height: 40 }, scale: 'css' }));
       const inner = colourOf(shot, [30, 60], [0, 40]);
       const edge = colourOf(shot, [65, 80], [0, 40]);
-      assert.ok(near(edge, inner, 6), `${style} in a ${look} chat: the right edge is the page’s colour ${inner}, not ${edge}`);
-      assert.ok(!near(edge, rgb(CLAUDE[look].chat), 40), `${style} in a ${look} chat: not the chat’s ${CLAUDE[look].chat}`);
-      if (look === 'light') await snap(tab, 'fix-outline-edge');
+      assert.ok(near(edge, inner, 6), `${pick} in a ${look} chat: the right edge is the page’s colour ${inner}, not ${edge}`);
+      assert.ok(!near(edge, rgb(behind), 40), `${pick} in a ${look} chat: not what is behind the frame`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -680,7 +683,7 @@ test('one break point at 600px: the bar or the outline shows at any width, and t
   }
 });
 
-test('the outline opens beside the card only with its full 320px and a 520px card, with a summary on every row, on every step; narrower it opens over the card', { timeout: 120000 }, async () => {
+test('the outline opens beside the card only with its full 352px and a 520px card, with a summary on every row, on every step; narrower it opens over the card', { timeout: 120000 }, async () => {
   {
     const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 760 });
     try {
@@ -690,7 +693,7 @@ test('the outline opens beside the card only with its full 320px and a 520px car
       await toggle(frame).click();
       const o = await outline(frame);
       assert.equal(o.mode, 'over', 'at 760px in the chat there is no room beside the card');
-      assert.ok(Math.abs(o.box.width - 320) < 1 && o.rows.every((r) => r.summary), 'over it, the outline is 320px wide, with every summary');
+      assert.ok(Math.abs(o.box.width - 352) < 1 && o.rows.every((r) => r.summary), 'over it, the outline is 352px wide, with every summary');
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -709,7 +712,7 @@ test('the outline opens beside the card only with its full 320px and a 520px car
         if (mode === 'side') await goTo(frame, k);
         const o = await outline(frame);
         assert.equal(o.mode, mode, `${width}px, step ${k}`);
-        assert.ok(Math.abs(o.box.width - 320) < 1, `${width}px: the outline is 320px wide: ${o.box.width}`);
+        assert.ok(Math.abs(o.box.width - 352) < 1, `${width}px: the outline is 352px wide: ${o.box.width}`);
         assert.equal(o.rows.filter((r) => r.summary).length, o.rows.length, `${width}px, step ${k}: a summary on every row`);
         if (mode === 'side') {
           assert.ok(o.card.width >= 520, `${width}px: the card is ${o.card.width}px wide`);
@@ -957,16 +960,18 @@ test('in the chat a number or an end of the strip that is held down stays under 
 
 test('in a chat that slides the frame to its height, a number pressed while it still slides opens its step', { timeout: 120000 }, async () => {
   const long = await longLesson();
+  // Each step has a height of its own, so the page asks for a new one at every press, whichever steps the strip shows.
+  long.taught.structuredContent.lesson.blocks.filter((b) => b.type === 'note').forEach((b, k) => (b.text += '\n\nOne more line.'.repeat(k)));
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
   try {
     await bridge.sendToolInput({ arguments: long.args });
     await bridge.sendToolResult(long.taught);
     await opened(frame);
     await press(frame);
+    await fitted(frame, seen);
     // The chat slides the frame to each height the page asks for: here as far along its way as the test says, so that it
     // makes no difference how busy the machine is.
     await tab.evaluate(() => (document.getElementById('f').style.transition = 'height 60s linear'));
-    const asked = () => tab.evaluate(() => document.getElementById('f').style.height);
     const slid = async (part) => {
       await tab.evaluate((p) => {
         const [slide] = document.getElementById('f').getAnimations();
@@ -975,8 +980,8 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       }, part);
       await drawnTwice(frame);
     };
-    // The first number that shows (the goal's), then the last one, and again: each but the first is pressed while the
-    // frame slides for the one before.
+    // The first number that shows, then the last one, and again: each but the first is pressed while the frame slides for
+    // the one before.
     let slides = false;
     for (const end of [0, -1, 0, -1]) {
       const k = (await outline(frame)).chips.flatMap((c, j) => (c.shown ? [j] : [])).at(end);
@@ -984,10 +989,9 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       await tab.mouse.move(p.x, p.y);
       await tab.mouse.down();
       if (slides) for (const part of [0.4, 0.6, 0.8]) await slid(part);
-      const was = await asked();
       await tab.mouse.up();
       assert.equal(await stepOn(frame), k, `number ${k} opens its step`);
-      await until(asked, (height) => height !== was, `the page to ask for step ${k}'s height`);
+      await fitted(frame, seen); // the page has asked for the new step's height
       await slid(0.2);
       slides = true;
     }
@@ -1291,7 +1295,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
       assert.equal(await at(frame), `step-${opens}`, `${what}: back on ${opens}`);
       if (back !== 'settings') await until(() => frame.evaluate(() => [innerWidth, innerHeight]), ([w, h]) => w === 760 && h <= 500, `${what}: back in the chat`);
       const heading = await frame.evaluate(() => {
-        const r = document.querySelector('.step[data-state="now"] :is(h2, .goal-text)').getBoundingClientRect();
+        const r = document.querySelector('.step[data-state="now"] h2').getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, view: innerHeight };
       });
       assert.ok(heading.top >= 0 && heading.bottom <= heading.view, `${what}: its heading is in view: ${JSON.stringify(heading)}`);
@@ -1337,14 +1341,23 @@ test('opened by the host in full screen, in a frame it sized first, the whole le
     await tab.setViewportSize({ width: 1280, height: 800 });
     await teachWhole(bridge);
     await opened(frame);
+    // The student has a style of their own there, picked in full screen before.
+    const styled = (style) => until(() => frame.evaluate(() => document.documentElement.dataset.style), (s) => s === style, `the ${style} style`);
+    setContext({ displayMode: 'fullscreen' });
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#style-pick label.seg', { hasText: 'Bold' }).click();
+    await styled('bold');
+    await frame.locator('#settings-btn').click();
+    setContext({ displayMode: 'inline' });
+    await styled('claude');
     await press(frame);
     await goTo(frame, 5);
     await tab.evaluate(() => (document.getElementById('f').style.height = '800px'));
     await until(() => frame.evaluate(() => innerHeight), (h) => h === 800, 'the frame as tall as the window');
     await drawnTwice(frame);
-    // The cards are taller in the page's own style than in the chat's look, and the frame does not change size after.
+    // The cards are taller in that style than in the chat's look, and the frame does not change size after.
     setContext({ displayMode: 'fullscreen' });
-    await until(() => frame.evaluate(() => document.documentElement.dataset.style), (style) => style === 'playful', 'the style of full screen');
+    await styled('bold');
     await drawnTwice(frame);
     const [card, box] = [await topOf(frame, 'practice'), (await outline(frame)).box.top];
     assert.ok(Math.abs(card - box) < 1, `the card ${card}px down, the outline ${box}px`);
@@ -1505,7 +1518,7 @@ test('in the whole lesson the first press on a row of the recap works, though th
       await until(() => hereIn(frame), (k) => k === 2, `${what}: step 2, on the first press`, 2000);
       // The rows are drawn again only when what they show changes: a press on the goal changes nothing there.
       const row = await recap.getByRole('button', { name: 'Go to step 2' }).elementHandle();
-      await frame.locator('#step-goal .goal-text').click();
+      await frame.locator('#goal-title').click();
       await until(() => hereIn(frame), (k) => k === 0, `${what}: the goal`);
       assert.ok(await row.evaluate((button) => button.isConnected), `${what}: the recap keeps its rows`);
       // Step 3 answered wrong: the recap has a row to try it again, which opens the review of it.
@@ -1905,7 +1918,7 @@ test('on a phone in full screen the settings open just under the step bar, in vi
     await beginBalisong(host);
     await open(tab, frame, 'a low view');
     await frame.evaluate(() => addEventListener('error', (e) => console.error(e.message)));
-    await frame.locator('#style-pick').selectOption('soft');
+    await frame.locator('#style-pick label.seg', { hasText: 'Bold' }).click();
     await settingsShow(frame, 'a low view, in another style');
     const about = frame.locator('#about > summary');
     const y = await frame.evaluate(() => scrollY);
