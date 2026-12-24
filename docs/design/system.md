@@ -469,7 +469,7 @@ Five kinds. One state set for all of them.
   this line". It comes into view as it opens, under a long program too.
 - Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went
   wrong goes on from it under the same rule: Python's word, what it means, and "Ask about this line". It comes into view
-  when the code is run, with the main button.
+  when the code is run, with the main button. So does "Python didn't load." after a run or a check that waited for it.
 - The guess field: 44 tall, `--ds-code`.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
@@ -522,6 +522,9 @@ Five kinds. One state set for all of them.
   cursor and the view stay as they are.
 - Before the first move the caption says how to see it, and names only buttons that are on the card: Next move and Play, or
   "Back to the run" while the practice has the foot.
+- A press that puts the run at its start (In order, Reversed, New array, Start again, "Back to the run") brings it into view
+  from the bars down to Next move, with the keyboard on Next move. With "More controls" open a phone may not have room for
+  all of that: then Next move is at the end of the view, with what fits over it.
 - A round's question, once Predict is ticked, is a comment under the caption with a compact button for each answer. What
   the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why,
   with Next move in view.
@@ -551,6 +554,9 @@ Five kinds. One state set for all of them.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.
+- The ways to set the labels out are tried up to a set number of comparisons, so that no drawing keeps the page from
+  answering. A dozen labels need less than a third of them. With about 20 or more on a phone the best way may not be found,
+  and a line may run through a word: so many parts are better as two drawings.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
 - Must not: shrink the words with the drawing, or say in its name what the question asks.
@@ -596,8 +602,8 @@ Five kinds. One state set for all of them.
   length, and From and To to use a part of it. Filming, and a clip that has loaded, come into view with the main button.
 - A file that cannot be played leaves one caption line in the box's place: "This clip can't be played here. Try another
   file."
-- Why the camera cannot be used is one caption line, under the buttons, that says what to do in its place. It goes once a
-  clip comes after it.
+- Why the camera cannot be used is one caption line, under the buttons, that says what to do in its place. It comes into
+  view with the button it names, and goes once a clip comes after it.
 - What a comparison is at, or why there is none, is one line under its button in `--ds-text`. Red is for an answer.
 - Must not: show an empty player, or a main button that is off.
 
