@@ -25,7 +25,8 @@ async function show(subject) {
 }
 const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
 for (const tab of tabs) tab.addEventListener('click', () => { if (tab.dataset.subject === chosen) return; show(tab.dataset.subject); ask(words()); });
-const fit = () => live?.resize(); new ResizeObserver(fit).observe(box); addEventListener('resize', fit);   // the window also when one makes the page larger, and the box stays as it is
+const fit = () => live?.resize(), sharpen = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); sharpen(); }, { once: true });   // `sharpen`: the browser's zoom, or another screen, gives a pixel more dots or fewer
+new ResizeObserver(fit).observe(box); sharpen();
 new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
 quiet.addEventListener('change', () => { calm.matches = quiet.matches; live?.calm(); run(); }); small.addEventListener('change', () => show(chosen));   // on a small screen it is another picture
 row.classList.add('live'); show(chosen); setTimeout(() => ask(words()), ANYTHING);
