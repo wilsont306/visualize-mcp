@@ -34,11 +34,13 @@ export function slider(stage, d, calm) {
   seam.addEventListener('pointermove', (e) => { if (held?.id === e.pointerId) take(where(e) + held.off); });
   for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id === e.pointerId) { held = null; seam.classList.remove('held'); } });
   stage.addEventListener('pointerdown', (e) => { if (split() && !e.button && e.target.closest('canvas, .names')) { e.stopImmediatePropagation(); clear(); } }, true);
+  // a click on the page brings the line there
+  page.addEventListener('click', (e) => go(where(e), 500));
   range.addEventListener('keydown', () => seam.classList.remove('by-hand'));
   range.addEventListener('input', () => take(1 - range.value / 100));
 
   const clear = () => { if (split()) go(0, 700); };
-  const draw = () => { if (!book) return; stage.style.setProperty('--fold', `${d.F - 9}px`); stage.style.setProperty('--foot', `${d.bar.offsetHeight}px`); page.innerHTML = book.draw(d); set(at); };
+  const draw = () => { if (!book) return; page.innerHTML = book.draw(d); set(at); };
   return {
     draw,
     open(next) { book = next; seam.firstChild.textContent = next.kind; at = 1; wave = 0; draw(); go(next.rest, CROSS, HOLD); },

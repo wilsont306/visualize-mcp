@@ -166,9 +166,9 @@ const ribosome = () => glue([[grain(.042, { sides: 8, rings: 2, line: .009, tone
 const on = new T.Matrix4().compose(WIDE.at, new T.Quaternion(), V(WIDE.size, WIDE.size, WIDE.size)), label = (text, p, pos, phone) => ({ text, at: () => p.clone().applyMatrix4(on), pos, phone });
 export default {
   ground: WIDE.at.y - .02 * WIDE.size,
-  question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 11.2,
+  question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13.2, deep: 4.2, phone: 9.4, head: .3,
   labels: [
     label('Nucleus', V(-2, .6, -.75), [-372, 24]), label('Rough ER', V(-3.42, .3, -1), [-462, 52]), label('Cell membrane', V(-5.3, .05, -1.45), [-540, 82]),
-    label('Golgi apparatus', V(1.96, .36, .02), [318, 24]), label('Mitochondrion', V(3.8, .4, -1.3), [440, 52]), label('Lysosome', V(4.95, .4, -.4), [536, 82]),
+    label('Golgi apparatus', V(1.96, .36, .02), [318, 24], { pos: [226, 36] }), label('Mitochondrion', V(3.8, .4, -1.3), [440, 52], false), label('Lysosome', V(4.95, .4, -.4), [536, 82], false),
   ],
 };

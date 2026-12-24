@@ -16,4 +16,4 @@ function draw(d) {
   return p.page;
 }
 
-export default { kind: 'Exam paper', draw, rest: .36 };
+export default { kind: 'Exam paper', draw, rest: .5 };

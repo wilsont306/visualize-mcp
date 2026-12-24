@@ -1,5 +1,5 @@
-// The desk under the words: the page's grid paper folds into a table top, and things made of the same paper stand on it.
-// One unit is d.k pixels at the fold (z = 0). x runs from the middle of the page, y up from the table, z towards the reader.
+// The desk in the card: a table top of the page's grid paper, and things made of the same paper stand on it.
+// One unit is d.k pixels at the far edge (z = 0). x runs from the middle of the page, y up from the table, z towards the reader.
 // The camera looks straight ahead, so whatever faces the reader keeps its true shape.
 import * as T from '../vendor/three.js';
 import { RoomEnvironment } from '../vendor/three.js';
@@ -78,7 +78,7 @@ export function desk(stage, { still }) {
 
   const paper = { square: { value: .28 }, tone: { value: new T.Color().setRGB(.988, .992, 1) }, rule: { value: new T.Color().setRGB(.875, .902, .953) } };
   // The table top is drawn first and hides nothing, so an outline along the foot of a thing shows whole.
-  const flat = (material, order) => { material.depthWrite = false; const m = new T.Mesh(new T.PlaneGeometry(80, 12), material); m.rotation.x = -Math.PI / 2; m.position.z = 6; m.renderOrder = order; scene.add(m); return m; };
+  const flat = (material, order) => { material.depthWrite = false; const m = new T.Mesh(new T.PlaneGeometry(80, 24), material); m.rotation.x = -Math.PI / 2; m.position.z = 4; m.renderOrder = order; scene.add(m); return m; };
   flat(new T.ShaderMaterial({ uniforms: paper, vertexShader: 'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
     fragmentShader: `uniform float square; uniform vec3 tone, rule; varying vec3 p;
       void main() { vec2 q = vec2(p.x / square + .5, p.z / square), w = fwidth(q), d = abs(fract(q + .5) - .5) / w; float on = max(1. - smoothstep(.35, 1.05, d.x), 1. - smoothstep(.35, 1.05, d.y)); gl_FragColor = vec4(mix(tone, rule, on), 1.); }` }), -2);
@@ -128,8 +128,9 @@ export function desk(stage, { still }) {
   let now, shown, tags = [], on = false, asked = 0, stale = true, clock = 0, last = 0, slow = 0, sharp = Math.min(2, devicePixelRatio);
 
   const size = () => {
-    const words = d.words.getBoundingClientRect(), box = stage.getBoundingClientRect(), bar = d.bar.offsetHeight; d.W = stage.clientWidth; d.H = stage.clientHeight; d.F = Math.round(words.bottom - box.top + 10); d.phone = d.W < 700;
-    const room = d.H - bar - d.F, across = (d.phone && shown?.phone) || shown?.width || 11.2; d.k = clamp(Math.min(d.W / (d.phone ? across * 1.2 : d.W < 1000 ? 12.2 : 14.4), room / (shown?.deep ?? 3.4)), 20, 150);
+    d.W = stage.clientWidth; d.H = stage.clientHeight; d.phone = d.W < 700;
+    // The scene as large as the card allows. `head` is the room it needs above the far edge, for what stands tall there.
+    const across = (d.phone && shown?.phone) || shown?.width || 11.2, head = shown?.head ?? .2; d.k = clamp(Math.min(d.W / (across * (d.phone ? 1.16 : 1.05)), d.H / (head + (shown?.deep ?? 3.4))), 20, 150); d.F = Math.round(head * d.k);
     renderer.setPixelRatio(sharp); renderer.setSize(d.W, d.H, false); paper.square.value = SQUARE / d.k;
     const n = 1 / FAR / d.k, eye = d.F - EYE * d.k; camera.projectionMatrix.makePerspective(-d.W / 2 * n, d.W / 2 * n, eye * n, (eye - d.H) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); d.shade();
   };
@@ -138,6 +139,7 @@ export function desk(stage, { still }) {
     for (const { label, tag } of tags) {
       const p = d.phone && label.phone === false ? null : label.at(d); tag.hidden = !p; if (!p) continue;
       const [x, y, s] = d.spot(p), place = (d.phone && label.phone) || label, [lx, ly] = place.pos ? [d.W / 2 + place.pos[0] * d.k / 100, d.F + place.pos[1] * d.k / 100] : [x + place.to[0] * d.k / 100, y + place.to[1] * d.k / 100], dx = lx - x, aside = Math.abs(dx) > 8;
+      const wide = tag.wide ??= tag.offsetWidth, from = Math.min(x, aside ? (dx < 0 ? lx - wide : lx) : lx - wide / 2); tag.classList.toggle('waits', from < (rise.line.value + 1) / 2 * d.W); if (tag.classList.contains('waits')) continue;
       tag.style.transform = `translate(${lx}px, ${ly}px) translate(${!aside ? '-50%' : dx < 0 ? '-100%' : '0'}, ${aside ? '-50%' : ly < y ? '-100%' : '0'})`; lines.push(`<g class="${label.look ?? ''}"><path d="M${x} ${y}L${lx - (aside ? Math.sign(dx) * 2 : 0)} ${ly}"/><circle cx="${x}" cy="${y}" r="2.6"/></g>`);
     }
     const drawn = lines.join(''); if (drawn !== d.drawn) marks.innerHTML = d.drawn = drawn;

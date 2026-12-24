@@ -14,7 +14,7 @@ export function printer(d, on) {
     // a round thing lying in the scene's plane
     ring(x, y, z, a, b, more = {}, turn = 0, n = 64) { const c = Math.cos(turn), s = Math.sin(turn); p.line(Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, q = Math.cos(t) * a, r = Math.sin(t) * b; return at(x + q * c + r * s, y, z - q * s + r * c); }), { closed: true, fill: GREY[0], ...more }); },
     text(x, y, words, { size = 15, name = '', from = 'start' } = {}) { [words].flat().forEach((line, i) => out.push(`<text x="${round(x)}" y="${round(y + i * size * 1.34)}" font-size="${size}" text-anchor="${from}"${name ? ` class="${name}"` : ''}>${line}</text>`)); },
-    get page() { return `<svg width="${d.W}" height="${d.H}" viewBox="0 0 ${d.W} ${d.H}"><defs><pattern id="dots" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="1.6" cy="1.6" r=".62" fill="#2b2a28" fill-opacity=".34"/></pattern></defs><rect class="leaf" x="-4" y="${d.F - 9}" width="${d.W + 8}" height="${d.H}"/>${out.join('')}</svg>`; },
+    get page() { return `<svg width="${d.W}" height="${d.H}" viewBox="0 0 ${d.W} ${d.H}"><defs><pattern id="dots" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="1.6" cy="1.6" r=".62" fill="#2b2a28" fill-opacity=".34"/></pattern></defs><rect class="leaf" x="-4" y="-4" width="${d.W + 8}" height="${d.H + 8}"/>${out.join('')}</svg>`; },
   };
   return p;
 }
