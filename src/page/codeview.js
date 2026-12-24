@@ -225,8 +225,8 @@ export function diffWords(typed, printed) {
       else j++;
     }
   }
-  // Lines that start alike match one line too soon: of "row 0" over "row 1" what is left over is the 0 and the next "row".
-  // Words left over that are the same words from the start of their line on are marked there: "row 0".
+  // Where lines start alike, what is left over can begin inside a line: of "row 0" over "row 1", the 0 and the next
+  // "row". Where the same words are there from the start of that line, they are marked there: "row 0".
   const toLines = (tokens, at, kept) => {
     const opens = (n) => n === 0 || tokens[at[n] - 1].includes('\n');
     for (let from = 0, to; from < at.length; from = to) {

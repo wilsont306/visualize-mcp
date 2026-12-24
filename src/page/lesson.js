@@ -891,14 +891,13 @@ export function start() {
         if (worked >= target) c.tell('right', `${worked} of ${times} worked`, `That meets your target of ${target}.`);
         else {
           // Where it went wrong: a button per step, in the step's words, which opens that step again. The buttons go
-          // with the band, so the keyboard goes on from the step picked, in the list (on a phone, show brings it into
-          // view under the model).
+          // with the band, so the keyboard goes on from the step picked, in the list, which show brings into view.
           const where = el('div', { className: 'went-wrong' }, ...b.items.map((s, i) => {
             const pick = el('button', { type: 'button', className: 'btn-row' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, rich(s.text)));
             pick.addEventListener('click', () => {
               tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
               show(i);
-              items[i].open.focus({ preventScroll: stuck() || travels() });
+              items[i].open.focus({ preventScroll: true });
             });
             return pick;
           }));
