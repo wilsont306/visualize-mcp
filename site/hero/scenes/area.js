@@ -5,10 +5,10 @@ import { C, T, V, clamp, ease, mat, mix } from '../desk.js';
 import { cut, many, print } from '../parts.js';
 
 const END = 3, FIRST = 6, MOST = 96, FINE = 384, SMOOTH = 128, RED = 0xc4513c, BLUE = 0x4a6fbe;
-const CUT = 2.3, FIND = 3, MEET = 5.4, DONE = 5.8, JOIN = 1.1;            // seconds: the lines have run across; the new slices start to move; they stand; and are blue like the rest. JOIN puts six together again
+const CUT = 2.3, FIND = 3.1, MEET = 5.7, DONE = 6.1, JOIN = 1.1;            // seconds: the lines have run across; the new slices start to move; they stand; and are blue like the rest. JOIN puts six together again
 // U is 1 up, and ½ across, in units of the desk. The two sums stand beside the hill; on a narrow page they lie behind it.
-const WIDE = { U: .85, FOOT: .2, FRONT: 4.6, DEEP: .85, LEFT: -4.19, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.34, .2, 4.6], glow: [.92, .56, .37] };
-const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.9], glow: [.25, 1.62, .87] };
+const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.92, .56, .37] };
+const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.62, .87] };
 const spots = {};                                                        // what the labels point at just now
 
 // Board or paper with something printed on it: `on` is how much ink there is `at` a place on the desk, or at `own` place on a thing one unit large, on a side that faces `way`.
@@ -122,14 +122,14 @@ function mount(d) {
 
   const blue = new T.Color(C.blue), yellow = new T.Color(C.yellow);
   function paint() {
-    const list = slices(), size = list.length, seen = size < MOST || time >= 0, total = list.reduce((s, one) => s + one.w * one.h, 0), rest = exact() - total, own = [], lines = [], stack = [], touch = []; let up = 0, red = 0, over = 0, brow = top.x;
+    const list = slices(), size = list.length, seen = size < MOST || time >= 0, total = list.reduce((s, one) => s + one.w * one.h, 0), rest = exact() - total, own = [], lines = [], stack = [], touch = []; let up = 0, brow = top.x;
     list.forEach(({ x, w, h, cut, mark, now }, i) => {
       const tall = Math.max(.004, h * U), t = w * h * TALL, c = now ? blue.clone().lerp(yellow, now).getHex() : C.blue, line = cut || mark, r = Math.min(.026, w * X * .3), bead = Math.min(.036, w * X * .16);
       own.push({ p: V(wide(x + w / 2), FOOT + tall / 2, MIDDLE), s: V(w * X, tall, DEEP), c }); if (t) stack.push({ p: V(-W / 2, up + t / 2, .002), s: V(W, t, 1), c }); up += t;
       if (line) { const l = (cut || 1) * (tall + .01); lines.push({ p: V(wide(x + (cut ? w / 2 : w)), FOOT + tall + .01 - l / 2, MIDDLE), s: V(cut ? r : r * mark, l, DEEP + .012) }); }
       if (i && size <= 24 && (size <= 12 || now)) touch.push({ p: V(wide(x), high(f(x)) + .014, FRONT + .014), s: bead, c: C.ink }, { p: V(wide(x), high(f(x)) + .014, FRONT + .016), s: bead * .6, c: now ? C.yellow : 0xffffff });
-      if (i < FIRST) for (const [el, p, shown] of [[shares[i], V(wide(i ? x + w / 2 : .16), FOOT + .13, FRONT), h > .2 || !i], [shares[i + FIRST], pair.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !shown || size > FIRST || time >= 0; if (!el.hidden) { el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p); } }
-      const rise = f(x + w) - h; if (rise > red) { red = rise; spots.missed = V(wide(x + w * .7), high(mix(h, f(x + w * .7), .5)), FRONT); } if (-rise > over) { over = -rise; spots.extra = V(wide(x + w * .72), high(mix(h, f(x + w * .72), .5)), FRONT); }
+      if (i < FIRST) for (const [el, p, shown] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], pair.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !shown || size > FIRST || time >= 0; if (!el.hidden) { el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p); } }
+      const middle = V(wide(x + w * .72), high((h + f(x + w * .72)) / 2), FRONT); if (Math.abs(x + w - 1) < 1e-6) spots.missed = middle; if (i === size - 1) spots.extra = middle;
     });
     if (!seen) spots.missed = spots.extra = null;
     fill(boards, own); fill(blades, lines); fill(layers, stack); fill(dots, touch);
@@ -146,11 +146,11 @@ function mount(d) {
     for (const one of [missed.position, extra.position, sheet.position, sheet.normal, near, far]) one.needsUpdate = true;
     const stand = (m, from, to) => { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }; stand(pile, 0, total); stand(whole, 0, exact()); stand(short, total, exact());
 
-    sum.textContent = total.toFixed(3); all.textContent = exact().toFixed(3); count.textContent = `${size} slices`; off.textContent = `off by ${rest.toFixed(places(rest))}`; formula.textContent = written();
+    const k = places(rest); sum.textContent = total.toFixed(k); all.textContent = exact().toFixed(k); count.textContent = `${size} slices`; off.textContent = `off by ${rest.toFixed(k)}`; formula.textContent = written();
     const long = exact() * TALL, put = (el, x, y, z, ax, ay) => pin(el, pair.localToWorld(V(x, y, z)), ax, ay);
     if (d.phone) { put(count, -W / 2, .1, 0, 0); put(sum, -W / 2, 1, 0, 0); put(same, W / 2, .1, 0, 0); put(all, W / 2, 1, 0, 0); put(off, -W / 2, long + .12, 0, 0); }
     else { put(sum, -W / 2, long + .07, -THICK, -50, -100); put(all, W / 2, long + .07, -THICK, -50, -100); put(count, -W, -.1, .083, 0); put(off, 0, -.1, .083); put(same, W, -.1, .083, -100); }
-    pin(formula, V(LEFT + (POST ? .2 : 0), high(2.12), FRONT), 0); spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); spots.hint = used ? null : spots.top; const [gx, gy] = d.spot(spots.top); grip.style.transform = `translate(${gx}px, ${gy}px) translate(-50%, -50%)`;
+    formula.hidden = d.phone && used; pin(formula, V(LEFT + (POST ? .2 : 0), high(d.phone ? 2.45 : 2.62), FRONT), 0); spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); spots.hint = used ? null : spots.top; const [gx, gy] = d.spot(spots.top); grip.style.transform = `translate(${gx}px, ${gy}px) translate(-50%, -50%)`;
     across.value = top.x; upward.value = top.y; const now = `Exact area ${exact().toFixed(3)}, ${size} slices make ${total.toFixed(3)}`; across.setAttribute('aria-valuetext', `at ${top.x.toFixed(2)}. ${now}`); upward.setAttribute('aria-valuetext', `${top.y.toFixed(2)} high. ${now}`);
     const form = own.map((one) => one.s.y.toFixed(4)).join(); if (form !== cast) { cast = form; d.shade(); }
   }
@@ -166,7 +166,7 @@ function mount(d) {
   return {
     size() { stale = true; },
     act() {
-      if (time >= 0) settle(); if (merge >= 0) begin();                  // a press while something is under way finishes that first
+      if (time >= 0) { settle(); if (n === MOST) return; } if (merge >= 0) begin();   // a press while something is under way finishes that first
       if (n === MOST) { after = -1; glow.visible = false; stale = true; if (d.still) return begin(); merge = 0; return say('Six thick slices again'); }
       last = gap(); if (!d.still) { time = 0; pace = n === FIRST ? 1 : 1.35; return; } settle(); if (n === MOST) finest();
     },
@@ -186,6 +186,6 @@ function mount(d) {
 export default {
   question: 'How do you find the area under a curve?', action: 'Cut it thinner', mount, width: 11.2, phone: 4.6,
   labels: [
-    { text: 'Missed', at: () => spots.missed, pos: [-404, 104], phone: { pos: [-158, 216] } }, { text: 'Too much', at: () => spots.extra, pos: [160, 92], phone: { pos: [168, 128] } }, { text: 'Drag the curve', at: () => spots.hint, pos: [34, 25], phone: { pos: [79, 118] } },
+    { text: 'Missed', at: () => spots.missed, pos: [-404, 70], phone: { pos: [-178, 180] } }, { text: 'Too much', at: () => spots.extra, pos: [160, 92], phone: { pos: [225, 141] } }, { text: 'Drag the curve', at: () => spots.hint, pos: [34, 25], phone: { pos: [79, 133] } },
   ],
 };

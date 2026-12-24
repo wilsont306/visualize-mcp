@@ -45,4 +45,4 @@
 .grip i { position: absolute; inset: 16px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; } .grip:hover i { inset: 14px; }
 .grip input:focus-visible ~ i { outline: 3px solid var(--blue); outline-offset: 3px; }
 .holding, .holding .grip { cursor: grabbing; } .holding .grip i { background: #ffe27a; }
-@media (max-width: 700px) { .sum { font-size: 15px; } .tag { font-size: 13px; } .on-blue { padding: 3px 4px; background: #c8d5f1; } .share { font-size: 12px; } .formula { font-size: 16px; } }
+@media (max-width: 700px) { .sum { font-size: 15px; } .tag { font-size: 13px; } .on-blue { margin-left: -4px; padding: 3px 4px; background: #c8d7f2; } .share { font-size: 12px; letter-spacing: -.04em; } .formula { font-size: 16px; } }
