@@ -443,7 +443,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * the top of the view: the host's top inset, and the head where it sticks (--bar-h, 0 where it doesn't). */
 .step, .panel, .cell * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
 /* And clear of what covers its end: the foot where that sticks, or the host's bottom inset (--foot-h). */
-.cell * { scroll-margin-bottom: calc(var(--foot-h, 0px) + var(--ds-s2)); }
+.cell *, .next { scroll-margin-bottom: calc(var(--foot-h, 0px) + var(--ds-s2)); }
 /* The line being typed has no margin of its own: while a text box has the keyboard, the view leaves out what covers it, and
  * a line more, which Enter starts. */
 :root:has(textarea:focus) { scroll-padding-block: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s6)) calc(var(--foot-h, 0px) + var(--ds-s6)); }

@@ -3266,7 +3266,7 @@ export function start({ font }) {
     const shown = [last, first].filter((part) => part !== foot && isShown(part));
     if (!shown.includes(first) || foot?.contains(first)) return;
     const under = topClear() + 8;
-    const view = viewHeight();
+    const view = viewHeight() - 8; // room for a focus ring there, as at the top
     const top = first.getBoundingClientRect().top;
     const bottom = shown.map((part) => part.getBoundingClientRect().bottom).find((b) => b - top <= view - under);
     const by = bottom === undefined || top < under ? top - under : Math.max(0, bottom - view);
@@ -3332,7 +3332,7 @@ export function start({ font }) {
   function keepInView(box, show = showPart) {
     boxInView = box;
     if (inlineInChat() || document.activeElement !== box) return;
-    if (box.offsetHeight <= viewHeight() - topClear() - 8) show(box);
+    if (box.offsetHeight <= viewHeight() - topClear() - 16) show(box); // with the room showPart leaves at each end
   }
   // The view has moved, to full screen or back to the chat, and the student stays where they were. The steps are laid
   // out for where the view is now, which the page's height goes by; the parts of a card that belong elsewhere now go there

@@ -353,13 +353,13 @@ test('the head that stays is one plain ground in every style: the title and the 
 });
 
 // ---- By the keyboard, clear of what sticks ------------------------------------------------------------------------------
-// In the page: what the keyboard is on in a card or a panel, and how much of it the head and the foot hide where they stick,
-// or the view's ends, the last under Claude's message box (a choice's own button is hidden in its label). typed: of the line
-// being typed in a text box. Null once it has left the cards.
+// In the page: what the keyboard is on in a card or a panel, or the Next line under it, and how much of it and its ring the
+// head and the foot hide where they stick, or the view's ends, the last under Claude's message box (a choice's own button is
+// hidden in its label). typed: of the line being typed in a text box. Null once it has left the cards.
 const keysOn = (frame, { typed = false } = {}) =>
   frame.evaluate((typed) => {
     const on = document.activeElement;
-    const card = on.closest('.cell');
+    const card = on.closest('.cell, .next');
     if (!card) return null;
     const part = on.closest('label') ?? on;
     const [head, foot] = [document.getElementById('head'), card.querySelector(':scope > .acts')];
@@ -367,15 +367,17 @@ const keysOn = (frame, { typed = false } = {}) =>
     const box = (e) => e.getBoundingClientRect();
     const view = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom')) || 0);
     const [top, end] = [sticks(head) ? box(head).bottom : 0, sticks(foot) && !foot.contains(on) ? box(foot).top : view];
-    let [from, to] = [box(part).top, box(part).bottom];
+    const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(part);
+    const ring = outlineStyle === 'none' ? 0 : Math.max(0, parseFloat(outlineWidth) + parseFloat(outlineOffset));
+    let [from, to] = [box(part).top - ring, box(part).bottom + ring];
     if (typed) {
       const css = getComputedStyle(on);
       const line = parseFloat(css.lineHeight);
-      from += parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop) + (on.value.slice(0, on.selectionEnd).split('\n').length - 1) * line - on.scrollTop;
+      from = box(on).top + parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop) + (on.value.slice(0, on.selectionEnd).split('\n').length - 1) * line - on.scrollTop;
       to = from + line;
     }
     const hidden = Math.round(Math.max(0, top - from) + Math.max(0, to - end));
-    return { card: card.closest('.step, .panel').id, name: (on.getAttribute('aria-label') ?? part.textContent.trim()) || on.id, hidden };
+    return { card: card.closest('.step, .panel, .next').id, name: (on.getAttribute('aria-label') ?? part.textContent.trim()) || on.id, hidden };
   }, typed);
 // By this key from where the keyboard is, as far as it goes in the cards, or this many times: what it stopped at.
 async function byKeys({ tab, frame }, key, most = 200) {
@@ -439,6 +441,23 @@ test('on a phone in full screen, over Claude’s message box, the run and the se
       assert.deepEqual(rows.filter(isHidden), [], what);
     });
   }
+});
+
+test('on a phone in full screen the Next line under the card, gone on to by Tab, shows over Claude’s message box', { timeout: 60000 }, async () => {
+  const box = 110;
+  await lessonIn({ width: 420, height: 900, box, full: true, touch: false }, async (host) => {
+    const { tab, frame, setContext } = host;
+    for (const id of ['idea', 'vs']) {
+      await goTo(frame, id);
+      // The view ends a little under the line, which is in it, but for the message box.
+      const height = await frame.locator('#next').evaluate((line) => Math.round(line.getBoundingClientRect().bottom + scrollY) + 20);
+      await tab.setViewportSize({ width: 420, height });
+      setContext({});
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === height, 'the view to end there');
+      await now(frame).locator('[data-primary]').focus();
+      assert.deepEqual((await byKeys(host, 'Tab', 1)).map(({ card, hidden }) => ({ card, hidden })), [{ card: 'next', hidden: 0 }], id);
+    }
+  });
 });
 
 // The browser brings only the line to type on into view, and doesn't know what sticks over it.
