@@ -868,13 +868,13 @@ test('without Python an answer is called sent once the chat took it and not chec
   }
 });
 
-test('on a phone a line of 33 characters shows whole and on one row, in code to read, to change and in another language, in the worked solution and in the review; a longer one scrolls and says so', { timeout: 120000 }, async () => {
+test('on a phone a line of 33 characters shows whole and on one row, in code to read, to change and in another language, in the worked solution and in the review; a longer one scrolls, says so, and leaves the end of that line to read', { timeout: 120000 }, async () => {
   const line = 'def most_common(words, limit=10):';
   assert.equal(line.length, 33);
   const [short, long] = [line, `${line.slice(0, -2)}, rest=0):`].map((first) => `${first}\n    return words[:limit]\nprint(most_common(['a', 'b']))`);
   const bare = { also: undefined, notes: undefined, ask: undefined, hint: undefined };
   // Whether a box has room for a line of 33, its rows are the lines of its code, they show whole, and the box says there is
-  // more of them: by its fade, and by the note under it.
+  // more of them: by its fade, which leaves the 32 characters before the last of that line clear, and by the note under it.
   const fits = (box) =>
     box.evaluate((e) => {
       const style = getComputedStyle(e);
@@ -885,9 +885,10 @@ test('on a phone a line of 33 characters shows whole and on one row, in code to 
       one.remove();
       const [top, right, bottom, left] = ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(style[`padding${side}`]));
       const rows = Math.round((e.scrollHeight - top - bottom) / parseFloat(style.lineHeight));
-      return { room: Math.floor((e.clientWidth - left - right) / char + 0.01) >= 33, rows: rows === (e.value ?? e.textContent).split('\n').length, whole: e.scrollWidth <= e.clientWidth, fade: e.closest('.code-wrap').classList.contains('more'), note: e.closest('.code-wrap').parentElement.querySelector('.code-more').checkVisibility() };
+      const fade = parseFloat(getComputedStyle(e.closest('.code-wrap'), '::after').width) || 0;
+      return { room: Math.floor((e.clientWidth - left - right) / char + 0.01) >= 33, rows: rows === (e.value ?? e.textContent).split('\n').length, whole: e.scrollWidth <= e.clientWidth, fade: fade > 0, clear: e.clientWidth - left - fade >= 32 * char, note: e.closest('.code-wrap').parentElement.querySelector('.code-more').checkVisibility() };
     });
-  const whole = { room: true, rows: true, whole: true, fade: false, note: false };
+  const whole = { room: true, rows: true, whole: true, fade: false, clear: true, note: false };
   const more = { ...whole, whole: false, fade: true, note: true };
   const says = (box, how, what) => until(() => fits(box), (now) => isDeepStrictEqual(now, how), what);
   const change = {
