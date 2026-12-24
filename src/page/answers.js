@@ -29,8 +29,8 @@ function tidyOut(s) {
 // The same answer is right however it was typed. But in code, a sum or a time, one sign or one space can be all that a
 // wrong answer has wrong, so each rule names what it must not let through.
 
-// The text as a plain keyboard types it, whichever apostrophe or dash is in it: "it’s", "1914–1918", "−5".
-const plain = (s) => straighten(s, '').replace(/[‐‑–−]/g, '-').toLowerCase().replace(/\s+/g, ' ');
+// The text as a plain keyboard types it, whichever apostrophe or dash is in it: "it’s", "1914–1918", "−5", "5′10″".
+const plain = (s) => straighten(s, '').replace(/′/g, "'").replace(/″/g, '"').replace(/[‐‑–−]/g, '-').toLowerCase().replace(/\s+/g, ' ');
 // The text without the quotes or backticks it stands in. Quotes that close before its end are its own, as in
 // ' '.join(words), and so are a space just inside them and the backticks of a JavaScript template, `Hi ${name}`.
 // Each quote has a half of the pattern to itself, so that a character fits in one way only. (In one for both, an apostrophe
@@ -45,6 +45,19 @@ const END_OF_SUM = /( ?(?:!!?|\?)|\\.)?[\s.,;:!?]*$/;
 function bare(s) {
   const t = unwrapped(s).replace(/\p{L}{2}/u.test(s) ? END : END_OF_SUM, '$1').replace(START, '');
   return t === s ? s : bare(t);
+}
+// The f or r of a string in Python, which is part of it. But in "f'(x) + r'(x)" they are functions.
+const PREFIX = /(?<![\p{L}\p{N}_])(?:f(?=.[^'"]*\{)|r(?!'[^']*'\())/.source;
+// Where no quote in the answer opens a string, each is a sign after a number or a letter: 5'10", 40° 26' 46", y''. There a " is
+// two of ', and a space beside a unit, or before the last one, changes nothing. The last unit may be left out where another
+// before it tells what it is, 5'10 or 9" by 13, but not in 1' = 12".
+const PRIMES = new RegExp(`^(?!.*${PREFIX}'[^']*')${/(?:[^'"]*(?:\p{N}['"]+|[\p{L})]'+))+[^'"]*$/u.source}`, 'u');
+const UNIT = /(?<=\p{N}) ?('+)(?: (?=[\p{L}\p{N}]))?| ('+)$/gu;
+const TOLD = /\p{N}[°'][^=]*(?<![\p{L}_](?<!'x)\p{N}*)\p{N}('+)$/u;
+function primed(t, a) {
+  [t, a] = [t, a].map((s) => s.replace(/"/g, "''").replace(UNIT, '$1$2'));
+  const last = a.match(TOLD)?.[1];
+  return [last ? t.replace(/(?<=\p{N})[\s.,;:!?]*$/u, last) : t, a];
 }
 // What a typed answer still has round it goes too, where it is not the lesson's own: quotes, "?" or "..." in front, and marks
 // after it, even after a mark of the lesson's own: "n!?" is "n!". But the same mark again is another answer: "n!!", or "x''"
@@ -90,8 +103,8 @@ const asClock = (s) => s.replace(/(\d\d)(\d\d)$|(\d\d?)\.(\d\d)$|(\d\d?) ?(\d\d)
 // These stay as the lesson wrote them, and are one \0 in the rules below.
 const WHOLE = new RegExp(
   anyOf(
-    // What is in quotes, as split(' ') is not split(''). An f or r before them is part of it, but not in "f'(x) + r'(x)".
-    /(?<![\p{L}\p{N}])(?:f(?=.[^'"]*\{)|r(?!'[^']*'\())?(?:'[^']*'|"[^"]*"|`[^`]*`)/,
+    // What is in quotes, as split(' ') is not split('').
+    `(?:${PREFIX}|(?<![\\p{L}\\p{N}]))${/(?:'[^']*'|"[^"]*"|`[^`]*`)/.source}`,
     // A sum in CSS, which one space less breaks, "calc(100%-20px)", and a colour, "#00ff00".
     /calc\([^)]*\)|#[\da-f]{3,8}/,
     // The start of "name='Ana'", "name=$1", "dir=/tmp" and "--color=auto": a shell takes no space there.
@@ -122,13 +135,13 @@ const FREE = new RegExp(
   anyOf(
     // Round a sign with a space on both sides: "x = 5", "a -> b". (Not the last star of "0 9 * * 1".)
     /(?<! \*) [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=[-+±!*&$@~√|.#\\]?[\p{L}\p{N}_([{\0])/,
-    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0])/.source}${OPERATOR}${/(?=[-+±!*&$@~√|\\]?[\p{L}\p{N}_([{\0])/.source}`,
+    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0′])/.source}${OPERATOR}${/(?=[-+±!*&$@~√|\\]?[\p{L}\p{N}_([{\0])/.source}`,
     // Beside a comma, and round the colon of "a: b" and the bar of "P(A|B)".
     / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?![\p{L}+*?{]))/,
     // Inside brackets, and before them: "print (x)". But "[link] (address)" is no link, nor "a [href]" the CSS "a[href]", nor
     // ":nth-child (2)" its ":nth-child(2)", nor "{ { name } }" the "{{ name }}" of a template.
     /(?<=[({])(?<!(?<!= ?)\{(?=\{[^{}]*\}\})) ?|(?<!(?<!= ?)\{\{[^{}]*\}) ?(?=[)}])|(?<=\[)|(?=\])|(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\[(?!\p{L}{2}))|(?<=[\p{L}\p{M}\p{N}_)}\]]) ?(?=\{)/,
-    `${NOT_IN_CSS}${/(?<=[\p{L}\p{M}\p{N}_)}])(?<!\p{L}{2}-\p{L}+) ?(?=\()/.source}`,
+    `${NOT_IN_CSS}${/(?<=[\p{L}\p{M}\p{N}_)}′])(?<!\p{L}{2}-\p{L}+) ?(?=\()/.source}`,
     // CSS wants its numbers as they are, too: "12px", "0 auto".
     `${NOT_IN_CSS}${NUMBER_AND_UNIT}`,
     // After the sign of a number, "$ 5" or "- 3" (but "(+ 1 2)" is Lisp), after one at the start, "=SUM(A1:A5)", "!x" or "+ C",
@@ -171,7 +184,7 @@ const REGEX = new RegExp(
 // "km / h" is "km/h" and "x - y" is "x-y", but "docs/ plan.md" is not "docs/plan.md".
 const JOINT = /(?<=\p{L})\/(?=\p{L})|(?<=(?<!\p{L})\p{L})-(?=\p{L}(?!\p{L}))/gu;
 // In an answer of plain words, a hyphen between two is a space: "left-join".
-const PLAIN = /^[\p{L}\p{M}\p{N} ',-]+$/u;
+const PLAIN = /^[\p{L}\p{M}\p{N} '′,-]+$/u;
 const HYPHEN = /(?<=\p{L}{2})[ -](?=\p{L})|(?<=\p{L})[ -](?=\p{L}{2})/gu;
 // Is the typed text the accepted answer, but for such spaces? The answer is made a pattern, where \n is a space or none.
 const escaped = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
@@ -189,8 +202,9 @@ function same(t, a, words) {
   pattern = pattern.replace(/\n+/g, ' ?').replace(/\0/g, () => escaped(whole.shift() ?? '\0'));
   return new RegExp(`^${pattern}$`, 'u').test(t);
 }
-// A name in small letters has its number with it, as in code: "python 3" is not "python3", while "CO 2" is "CO2".
-const NAMES = /(?<![\p{L}\p{N}])\p{L}*\p{Ll}\p{N}/gu;
+// A name in small letters has its number with it, as in code: "python 3" is not "python3", while "CO 2" is "CO2" and the x in
+// 8.5"x11" is no name.
+const NAMES = /(?<![\p{L}\p{N}]|\p{N}['"])\p{L}*\p{Ll}\p{N}/gu;
 function hasNames(t, want) {
   let from = 0;
   return (want.match(NAMES) ?? []).every((name) => (from = t.indexOf(name.toLowerCase(), from) + 1));
@@ -210,9 +224,16 @@ function sameSigns(typed, accepted) {
 export function sameText(typed, accepted) {
   const want = String(accepted);
   if (!/[\p{L}\p{N}]/u.test(want)) return sameSigns(straighten(typed, want), want);
+  // An ending keeps its apostrophe: 's is not "s", nor "s'".
+  const ending = plain(want).trim();
+  if (/^'\p{L}{1,2}$/u.test(ending)) return plain(typed).replace(/^[\s"`]+|[\s"`.,;:!?]+$/g, '') === ending;
   let [t, a] = [typed, want].map((s) => bare(plain(s)));
   if (t === `'${a}'` || t === `"${a}"`) return true;
+  const primes = PRIMES.test(a);
+  if (primes) [t, a] = primed(t, a);
   t = stripped(t, a);
+  // The rules below are to see no string in 9'' by 13'', from one ' to the next.
+  if (primes) [t, a] = [t, a].map((s) => s.replace(/'/g, '′'));
   const [at, due] = [clock(asClock(t)), clock(a)];
   if (at !== null && due !== null) return at === due;
   if (!hasNames(t, want)) return false;

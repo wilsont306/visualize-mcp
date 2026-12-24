@@ -175,9 +175,9 @@ test('the marks round an answer do not count, but its own do', () => {
     ['"gold"', ['gold', "'gold'", '“gold”'], ['"gold "', '" gold"']],
     ['Hello, world!', ['hello, world', 'Hello,world!'], ['Hello world!']],
     ['Oui !', ['oui'], ['non !', '!']],
+    ['no', ["'No'", "'no", 'no?'], ['on']],
     ["don't", ['don’t', "'don't'"], ['dont', 'do not']],
     ["'don't'", ["don't"], ['dont']],
-    ["dogs'", ['dogs’', "dogs'!", "'dogs''"], ['dogs', "dog's", 'dogs"', "dogs''"]],
     ['.5', ['.5.', '.5!', '.5?', '".5"!'], ['5', '.55']],
     ['.py', ['py'], ['.txt']],
     ['...list', ['... list', '`...list`', '...list !'], ['list', '..list', '.list']],
@@ -215,6 +215,48 @@ test('the marks round an answer do not count, but its own do', () => {
     ['gold', ['`gold` .', '`gold`!'], []],
     ["' '.join(words)", [], ["''.join(words)", 'join(words)']],
     ['`Hello ${name}`', [], ['Hello ${name}', '"Hello ${name}"']],
+  ]);
+});
+
+test('a unit of a height or an angle may have a space beside it, and the last may be left out', () => {
+  assertMarks([
+    [`5'10"`, [`5'10`, `5’10”`, `5′10″`, `5′ 10″`, `5' 10"`, `5' 10`, `5 ' 10 "`, `5'10''`, `5'10.`, `5'10!`, `5'10"!`, `"5'10""`, `"5'10"`], [`5'11`, '510', '5 10', `5'`, `10"`, `5"10'`, `5'10'`, `5 10"`, `5"10"`]],
+    [`5' 10"`, [`5'10"`, `5'10`], ['5 10']],
+    ['5′10″', [`5'10"`, `5' 10`, '5′ 10″'], [`5'11"`]],
+    [`5'10''`, [`5'10"`, `5' 10`], [`5'10'`]],
+    ["6'", ["6 '", '6’', "6'.", "'6''"], ['6', '6"', "6''", "9'"]],
+    ['12"', ['12 "', '12”', "12''"], ['12', "12'", '21"']],
+    [`40° 26' 46"`, [`40° 26' 46`, `40°26'46"`, `40 ° 26 ' 46 "`], [`40° 46' 26"`, '40 26 46', `40° 26 46"`, `40° 26' 46'`]],
+    ["51°30'", ['51°30', "51° 30'", '51° 30'], ['51 30', '5130', '51°30"', "51'30"]],
+    [`40°26'46"N`, [`40° 26' 46" N`], [`40°26'46N`]],
+    ['9" by 13"', ['9" by 13', "9'' by 13''", '9"by13"'], ['9 by 13', "9' by 13'", '13" by 9"']],
+    ['8.5"x11"', ['8.5" x 11"', '8.5"x11', '8.5" x 11'], ['8.5x11"', '8.5"x12"', '11"x8.5"', "8.5'x11'"]],
+    ["5'-ATG-3'", ["5' - ATG - 3'", "5'-ATG-3"], ["3'-ATG-5'", '5-ATG-3']], // DNA
+    [`1' = 12"`, [`1'=12"`], [`1' = 12`, `1 = 12"`]],
+    // After a letter it is a derivative, or an apostrophe.
+    ["y''", ['y"', 'y″', "y''.", "y ''"], ["y'", 'y', "y'''"]],
+    ["f''(x)", ['f"(x)', "f'' (x)"], ["f'(x)", "f' '(x)"]],
+    ["(uv)''", ['(uv)"'], ["(uv)'"]],
+    ["(uv)' = u'v + uv'", ["(uv)'=u'v+uv'"], ["(uv)' = u'v + uv", "(uv)' = u'v - uv'", "uv' = u'v + uv'"]],
+    ["y'+y''", ["y' + y''", 'y\'+y"'], ["y'+y'", "y' y''", "y'+y"]],
+    ["x1' + x2'", ["x1'+x2'"], ["x1' + x2", "x1' + x2''"]],
+    ["a_1' + a_12'", [], ["a_1' + a_12"]],
+    ["x_r' + yr' + r'", ["x_r'+yr'+r'"], ["x_r' + yr + r'"]],
+    ["dogs'", ['dogs’', "dogs'!", "'dogs''"], ['dogs', "dog's", 'dogs"', "dogs''"]],
+    ["'s", ['’s', "'s.", `"'s"`, "`'s`"], ['s', "s'", "'", "''s", "'S's"]],
+    ["'re", ["'re!", " ’RE "], ['re', "r'e", "re'"]],
+    ["'90s", ['’90s', '90s'], ["'80s"]],
+    ["the dogs' sleeping bag", ["dogs' sleeping bag", "the dogs' sleeping-bag", "the dogs' sleeping bag'"], ["the dogs'sleeping bag", 'the dogs sleeping bag']],
+    // And in code it opens or closes a string.
+    ["'12' + '34'", ["'12'+'34'"], ["'12' + '34", '12 + 34', "'12 ' + '34'"]],
+    ['{print $1" "$2}', [], ['{print $1""$2}', '{print $1 $2}']],
+    ['{print $1"and "$2}', [], ['{print $1" and "$2}']],
+    ["don't write 'a,b'", [], ["don't write 'a, b'"]],
+    ['r"a,b"', [], ['r"a, b"', "r''a,b''"]],
+    ["r'(a), (b)'", [], ["r'(a),(b)'"]],
+    ["f'{a}, {b} cats'", [], ["f'{a},{b} cats'"]],
+    ["re.compile(r'(a)-(b)')", ["re.compile( r'(a)-(b)' )"], ["re.compile(r'(a) - (b)')"]],
+    ["r'(t) = 2t", ["r'(t)=2t", "r' (t) = 2 t"], ['r(t) = 2t']], // no raw string, a derivative
   ]);
 });
 
@@ -450,12 +492,15 @@ test('in a regular expression every space counts, and so in a web address that a
   ]);
 });
 
+// The processor's own time, so that a busy machine does not count.
+const spent = () => process.cpuUsage().user / 1000;
+
 test('a long paste is compared at once', () => {
   const parts = ['the moon pulls the sea, and 12 h 25 min later it is 6:35 pm. ', 'a', ' ', '.', "a'", '1 ', 'x.', 'a-'];
   const pastes = ['', 'x', '"', "'"].flatMap((start) => parts.map((s) => start + s.repeat(100000 / s.length)));
-  const began = performance.now();
+  const began = spent();
   for (const paste of pastes) for (const accepted of ['left join', '[]', `5'10"`]) assert.ok(!sameText(paste, accepted));
-  assert.ok(performance.now() - began < 2000, `${Math.round(performance.now() - began)} ms`);
+  assert.ok(spent() - began < 2000, `${Math.round(spent() - began)} ms`);
 });
 
 // The box takes 200 characters, and an accepted answer has 80 at most, which the server compares too. A rule that can read
@@ -492,8 +537,6 @@ test('no text is slow to compare, typed or accepted', () => {
     ["5'", '1 ', '"'],
     ['5"', '"\'', 'x'],
   ];
-  // The processor's own time, so that a busy machine does not count.
-  const spent = () => process.cpuUsage().user / 1000;
   for (const [start, part, end] of texts) {
     for (let length = 20; length <= 200; length += 10) {
       const text = start + part.repeat(length).slice(0, length - start.length - end.length) + end;
