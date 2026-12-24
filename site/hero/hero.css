@@ -46,5 +46,5 @@
 
 /* The pyramid */
 .name.now, .level { background: #ffe98a; text-shadow: none; }
-.level { z-index: 1; } .split :is(.tie, .level) { visibility: hidden; } .tie { height: 0; border-top: 1px dashed #5b7dbd; } .tie .name { position: absolute; background: #fcfdff; transform: translate(-50%, -50%); }
+.level { z-index: 1; } .split :is(.tie, .level) { visibility: hidden; } .tie { height: 0; border-top: 1px dashed #5b7dbd; } .tie .name { position: absolute; background: #fcfdff; text-align: center; transform: translate(-50%, -50%); } .in-two { line-height: 16px; white-space: pre; }
 .walk { box-sizing: border-box; width: 44px; height: 44px; margin: 0; appearance: none; background: none; pointer-events: none; } .walk::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; } .walk::-moz-range-thumb { visibility: hidden; } .walk::-moz-range-track { background: none; } .walk:focus-visible { outline: 2px solid var(--blue); outline-offset: -8px; border-radius: 50%; }

@@ -28,8 +28,8 @@ export const LEVELS = Array.from({ length: 48 }, (_, k) => 136 * k / 47 * (1.36 
 
 /* ---- Where the two models stand: x, z and how many units a metre is long. The cut of the pyramid and the front of the larger piece are there. ---- */
 export function layout(d) {
-  // In pixels: room for names at the left, between the two and at the right; over the tip; and under the foot, where the picture fades out.
-  const LEFT = 206, BETWEEN = 132, RIGHT = 80, OVER = 4, UNDER = 20, { W, H, k } = d, court = d.phone ? 11 : 27, side = HALF + court, piece = (PIECE[1] - PIECE[0]) * TIMES, tall = TOP + ROCK + 4;   // the tip is further back than the cut, so on the page it is 4 m higher
+  // In pixels: room for names at the left, between the two and at the right; over the tip; and under the foot.
+  const LEFT = 165, BETWEEN = 96, RIGHT = 80, OVER = 10, UNDER = 15, { W, H, k } = d, court = d.phone ? 11 : 27, side = HALF + court, piece = (PIECE[1] - PIECE[0]) * TIMES, tall = TOP + ROCK + 4;   // the tip is further back than the cut, so on the page it is 4 m higher
   const spare = W - LEFT - BETWEEN - RIGHT, high = (H - OVER - UNDER) / tall, beside = Math.min(high, spare / (2 * side + piece));
   const both = beside > 1.15, q = both ? beside : Math.min(high, W * .85 / HALF / 2);   // pixels for a metre. Where both would be too small to read, the pyramid stands alone.
   const over = OVER + (high - q) * tall / 2, foot = over + tall * q, edge = Math.max(0, spare - (2 * side + piece) * q - 48) / 2;

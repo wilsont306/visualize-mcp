@@ -20,24 +20,24 @@ const spot = (way, s) => { const m = MILES[way], i = Math.max(1, m.findIndex((x)
 // For the arrow keys all three in one row, each from where it leaves the ones before: `at` to `end` of the row.
 const TOUR = [['king', 0, KING], ['queen', FOOTED, QUEEN], ['pit', FORKED, PIT]].reduce((row, [way, from, to]) => { const at = row.at(-1)?.end ?? 0; return [...row, { way, from, at, end: at + to - from }]; }, []);
 const branch = (way, s) => TOUR.find((t) => t.way === way && s > t.from + .01) ?? TOUR[0];
-const SHAFT = 'Shafts 20 cm wide: nobody knows what for';
+const SHAFT = 'Shafts 20 cm wide: nobody knows why';
 const PLACES = {   // for each way: how far along it a place ends, its name, what to say there
   king: [
     [2, 'Entrance', `The way in: ${metres(ROOMS.down[1][1])} up, on the north side`],
-    [FORKED, '', 'Descending passage: 1.2 m high, so stoop'],
-    [FOOTED, '', `Ascending passage: ${metres(FOOTED - FORKED)} long, 1.2 m high`],
+    [FORKED, '', 'A passage down: 1.2 m high, so stoop'],
+    [FOOTED, '', `A passage up: ${metres(FOOTED - FORKED)} long, 1.2 m high`],
     [SILL, 'Grand Gallery', 'Grand Gallery: 8.6 m high, 47 m long'],
-    [SEAT - 1.4, '', 'Antechamber: slots, likely for stone doors'],
+    [SEAT - 1.4, '', 'Antechamber: slots, likely for doors'],
     [SEAT + .5, 'King’s Chamber', 'King’s Chamber: an empty stone coffin'],
-    [SEAT + 1.9, 'Relieving chambers', 'Five gaps above, perhaps to spread weight'],
+    [SEAT + 1.9, 'Relieving chambers', 'Five gaps, perhaps to spread the weight'],
     [Infinity, 'Shafts', SHAFT],
   ],
   queen: [
-    [MILES.queen[3] - 1, '', `A level passage, ${metres(MILES.queen[3] - FOOTED)} long and 1.2 m high`],
-    [QUEEN - 1.5, 'Queen’s Chamber', 'Queen’s Chamber: no queen was buried here'],
+    [MILES.queen[3] - 1, '', `A level passage: ${metres(MILES.queen[3] - FOOTED)} long, 1.2 m high`],
+    [QUEEN - 1.5, 'Queen’s Chamber', 'Queen’s Chamber: no queen lay here'],
     [Infinity, 'Shafts', SHAFT],
   ],
-  pit: [[MILES.pit[3], '', `Descending passage: ${metres(MILES.pit[2])}, into the rock`], [Infinity, 'Unfinished chamber', `Unfinished chamber: ${metres(ROOMS.low[0][1])} below ground`]],
+  pit: [[MILES.pit[3], '', `A passage down: ${metres(MILES.pit[2])}, into the rock`], [Infinity, 'Unfinished chamber', 'Unfinished chamber: begun, then left']],
 };
 const place = (way, s) => PLACES[branch(way, s).way].find(([end]) => s <= end);
 // What can be pointed at: a line from a to b, the way and how far along it that is, and how many pixels nearer than the ways themselves it has to be.
@@ -51,23 +51,24 @@ const edges = (p) => p.map(([x, y], i) => [x, y, ...p[(i + 1) % p.length]]), are
 const ACROSS = { king: 10.47, queen: 5.75, gallery: 1.6, ante: 1.65, unfinished: 14 };   // how far a room goes from east to west; the passages 1.05, the gaps 10.6
 const hollow = [...Object.entries(ROOMS).map(([name, p]) => area(p) * (ACROSS[name] ?? 1.05)), ...GAPS.map((p) => area(p) * 10.6)].reduce((a, b) => a + b), share = Math.ceil(1000 * hollow / (4 * HALF ** 2 * TOP / 3)) / 10;   // of the whole, in per cent
 const STORY = [
-  { next: 'Open it up', say: 'When new it was smooth, white and shut', move: 1.3, rest: .6, shut: 1, way: 'king', s: 0, light: 0 },
+  { next: 'Open it up', say: 'When new it was smooth and white', move: 1.3, rest: .6, shut: 1, way: 'king', s: 0, light: 0 },
   { next: 'Cut it in half', say: `Cut in half: rooms fill less than ${share}%`, move: 1.5, rest: .7, shut: 0 },
   { next: 'Walk in', move: .3, rest: .9, s: 1 },
   { next: 'Go down', move: 1.1, rest: .4, s: FORKED },
   { next: 'Go up', move: 1.3, rest: .4, s: FOOTED },
   { next: 'Go on up', move: 1.7, rest: .4, s: HEAD },
   { next: 'Go on in', move: 1.3, s: SEAT, pause: true },
-  { next: 'See the rooms below', move: 2, rest: 1.2, way: 'queen', s: MILES.queen[4], light: 0 },
-  { next: 'Go below ground', move: 2.8, way: 'pit', s: PIT, pause: true },
-  { next: 'Find what is hidden', say: 'Cosmic rays rain down; stone stops most', move: 2.6, rest: .6, way: 'queen', s: MILES.queen[4], light: 1 },
-  { next: 'See what they show', say: 'More get through: a space, found in 2017', move: 1, light: 2, pause: true },
+  { next: 'See the rest', move: 2, rest: 1.2, way: 'queen', s: MILES.queen[4], light: 0 },
+  { next: 'Go deeper', move: 2.8, way: 'pit', s: PIT, pause: true },
+  { next: 'Scan it', say: 'Cosmic rays rain in; stone stops most', move: 2.6, rest: .6, way: 'queen', s: MILES.queen[4], light: 1 },
+  { next: 'See the result', say: 'More pass here: a space found in 2017', move: 1, light: 2, pause: true },
 ];
-// The names: the part each belongs to, and where its words stand; where when the pyramid stands alone, and where on a phone (null: not there). `larger` in the larger piece, `found` only once the space is found, or only until then.
+// The names: the part each belongs to, and where its words stand; where when the pyramid stands alone, and where on a phone (null: not there). `larger` in the larger piece, `instead` while the book covers the first one, `inTwo` lines on a phone, `found` only once the space is found, or only until then.
 const NAMES = [
-  { text: 'King’s Chamber', part: [-13.63, 45.4], words: [-21.4, 45.4], alone: [-56, 112], larger: true }, { text: 'Relieving chambers', part: [-13.63, 56.3], words: [-21.4, 56.3], alone: null, larger: true },
-  { text: 'Grand Gallery', part: [40.4, 26.5], words: [100, 124], small: [72, 92], found: false }, { text: 'Shape unknown', part: [24, 70.7], words: [100, 124], small: [58, 112], found: true }, { text: 'Entrance', part: [101.9, 17.6], words: [147, 31], small: null },
-  { text: 'Queen’s Chamber', part: [-2.6, 22.6], words: [-31, -6.6], small: null }, { text: 'Unfinished chamber', part: [-9.4, -28.6], words: [-31, -19.4], small: [-28, -19.4] },
+  { text: 'King’s Chamber', part: [-13.63, 45.4], words: [-21.4, 45.4], alone: [-60, 118], small: [-42, 128], larger: true }, { text: 'Relieving chambers', part: [-13.63, 61.9], words: [-21.4, 61.9], alone: null, larger: true },
+  { text: 'King’s Chamber', part: [-13.63, 45.4], words: [-60, 118], alone: null, instead: true },
+  { text: 'Grand Gallery', part: [40.4, 26.5], words: [100, 124], small: [84, 104], inTwo: true, found: false }, { text: 'Shape unknown', part: [24, 70.7], words: [100, 124], small: [80, 112], inTwo: true, found: true }, { text: 'Entrance', part: [101.9, 17.6], words: [141, 31], small: null },
+  { text: 'Queen’s Chamber', part: [-2.6, 22.6], words: [-16, 9], small: null }, { text: 'Unfinished chamber', part: [-9.4, -28.6], words: [-22, -12], small: [-22, -18] },
 ];
 
 /* ---- Drawing on board. The line between book and desk makes things rise point by point: what is long is made of short pieces, so that it bends with what is drawn on it. ---- */
@@ -141,10 +142,10 @@ function mount(d) {
   const knife = new T.Plane(V(0, 0, -1)), lid = new T.Plane(V(0, -1, 0)); for (const [group, plane] of [[shell, knife], [face, lid]]) group.traverse(({ material }) => { if (material) Object.assign(material, { clippingPlanes: [plane], clipShadows: true }); });
 
   /* What it shows in the middle: rooms, the shafts behind them, the part shown larger, a scale, north, and somebody 1.7 m tall */
-  const S = 18, foot = -32.6, words = [], note = (text, n, h, end) => { const m = add(print(text, 1), open); if (end) m.geometry.translate(-m.geometry.parameters.width, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = SHAFTS.map((l) => l.flat());
+  const S = 55, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = SHAFTS.map((l) => l.flat());
   add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); add(pen(shafts, .4, INK, .07), open); const lit = add(pen(shafts, 1.8, C.yellow, .065), open);
-  add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 52, foot + 2.4);
-  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4, true); note('a person ↑', side - 8, -6.6, true); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
+  add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 25, foot + 8, .5);
+  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -6.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
 
   /* The heart of it, larger: a piece of masonry broken out, each room cut where it shows most */
   const low = [H0]; while (low.at(-1) < H1 - .5) low.push(low.at(-1) + .6 + rnd() * .2);
@@ -179,13 +180,13 @@ function mount(d) {
   const ring = add(pen(Array.from({ length: 26 }, (_, i) => dash(i)), .8, INK, 1), open);
 
   /* On the page: the link between the two models, how high somebody stands, and the slider that walks them by keyboard */
-  const put = (tag, className) => { const el = d.names.appendChild(document.createElement(tag)); el.className = className; return el; }, tie = put('div', 'tie'), level = put('b', 'name level'), slider = put('input', 'walk'); tie.innerHTML = '<b class="name">five times larger</b>';
+  const put = (tag, className) => { const el = d.names.appendChild(document.createElement(tag)); el.className = className; return el; }, tie = put('div', 'tie'), level = put('b', 'name level'), slider = put('input', 'walk'); tie.innerHTML = '<b class="name in-two">five times\nlarger</b>';
   Object.assign(slider, { type: 'range', min: 0, step: 1, dir: 'rtl', max: Math.floor(TOUR.at(-1).end) }); slider.setAttribute('aria-label', 'Where you are inside the pyramid');
 
   // Where somebody is, how far it is shut and how far the rays have come; where all that is going; the step of the story; what was said last; what a mouse that only looks will leave behind; where a finger came down.
-  let way = 'king', s = 0, shut = 0, light = 0, aim = { way, s, shut, light }, from = aim, beat = -1, spent = 0, playing = false, told = '', kept = null, finger = null, drawn = '', sliced = -1;
+  let way = 'king', s = 0, shut = 0, light = 0, aim = { way, s, shut, light }, from = aim, beat = -1, spent = 0, playing = false, told = null, kept = null, finger = null, drawn = '', sliced = -1;
   const closed = () => shut > .01, where = (n, h, larger) => (larger && at.both ? heart : big).localToWorld(V(n, h, 0)), next = () => STORY[(beat + 1) % STORY.length];
-  const labels = NAMES.map((one) => { const l = { ...one, tag: put('b', 'name'), at: () => (closed() || !l.to || (l.found ?? light > 1) !== light > 1 ? null : where(...l.part, l.larger)) }; l.tag.textContent = l.text; return l; });
+  const labels = NAMES.map((one) => { const two = d.phone && one.inTwo, l = { ...one, tag: put('b', two ? 'name in-two' : 'name'), at: () => (closed() || !l.to || (l.found ?? light > 1) !== light > 1 || (l.instead && !labels[0].tag.classList.contains('waits')) ? null : where(...l.part, l.larger)) }; l.tag.textContent = two ? l.text.replace(' ', '\n') : l.text; return l; });
 
   // The cut stays at one place while the knife goes through, and so do the foot and the tip of what is left on the page: the model is always as large as the picture allows.
   function slice() {
@@ -195,7 +196,7 @@ function mount(d) {
   }
   // Where the height of somebody at n, h stands, clear of the rooms: right of the passage up, along over the gallery's roof, left of the King's Chamber, under the way to the Queen's, over the way down.
   const beside = ([n, h]) => {
-    const on = branch(way, s).way; if (on === 'pit') return [n + 7, h + 9, '-50%, -100%']; if (on === 'queen') return [Math.max(n, 21), h - 5, '-50%, 0']; if (s > SILL) return [n - 7, h - 3, '-100%, 0'];
+    const on = branch(way, s).way; if (on === 'pit') return [Math.max(n, 6) + 8, h + 9, '-50%, -100%']; if (on === 'queen') return [Math.max(n, 21), h - 5, '-50%, 0']; if (s > SILL) return [n - 7, h - 3, '-100%, 0'];
     if (s < FOOTED) return [Math.max(n, 79), h + 9, '-50%, -100%']; const c = mix(21, 79, clamp((n - 20) / 21)); return [c, Math.max(h + 9, 32 + (68 - c) * SLOPE), '-50%, -100%'];
   };
   // Draw the way as far as somebody has walked it, the pyramid as far as it is cut, and what there is to read about it.
@@ -216,7 +217,7 @@ function mount(d) {
     slider.setAttribute('aria-valuetext', `${line}. ${gaps ? 'They' : 'You'} are ${high} ${up < 0 ? 'below' : 'above'} the ground`);
   }
 
-  const say = (text) => { told = text; d.say(text.replace(/ m\b/g, '\u00a0m')); }, finish = () => { ({ way, s, shut, light } = aim); }, rest = () => { playing = false; d.button(next().next); };
+  const say = (text) => { told = text; d.say(text?.replace(/ m\b/g, '\u00a0m')); }, finish = () => { ({ way, s, shut, light } = aim); }, rest = () => { playing = false; d.button(next().next); };
   const start = (i) => { const { next, say: words, move, rest, pause, ...to } = STORY[i]; beat = i; spent = 0; if (to.shut) s = 0; from = { way, s, shut, light }; aim = { ...from, ...to }; say(words ?? place(aim.way, aim.s)[2]); };
   // Along the passages from one place to another, never through the stone.
   const go = (a, b, u) => {
@@ -249,8 +250,9 @@ function mount(d) {
       at = layout(d); const { both, q, piece } = at; heart.visible = frame.visible = both; heart.scale.setScalar(piece.size); heart.position.set(piece.x, -H0 * piece.size, piece.z);
       for (const m of words) m.scale.setScalar(12.5 / q); d.root.updateMatrixWorld(true); sliced = -1; drawn = ''; settle();
       for (const l of labels) { const { part, words, alone = words, small = alone } = l, on = both ? words : d.phone ? small : alone, m = (l.larger && both ? TIMES : 1) * q * 100 / d.k; l.to = on && [(on[0] - part[0]) * m, (part[1] - on[1]) * m]; }
-      if (!both) return; const [[a], [b, y], [desk]] = [where(P1, 44, true), where(P0, 44.6), where(-side, 0)].map((p) => d.spot(p, 1));   // its words stand in the middle of the open desk between the two
-      tie.style.width = `${b - a}px`; tie.style.transform = `translate(${a}px, ${y}px)`; tie.firstChild.style.left = `${(desk - a) / 2}px`;
+      if (!both) return;   // the link: from the step of the larger piece at the frame's height to the frame, its words on the open desk between the two
+      const page = (...of) => d.spot(where(...of), 1), [to, y] = page(P0, 44.6), [end, base] = page(P1, H0, true), [desk] = page(-side, 0), h = H0 + (base - y) / TIMES / q, [from] = page(right(low.findIndex((bed) => bed > h) - 1), h, true);
+      tie.style.width = `${to - from}px`; tie.style.transform = `translate(${from}px, ${y}px)`; tie.firstChild.style.left = `${(end + desk) / 2 - from}px`;
     },
     tick(t, dt) {
       if (playing) {
