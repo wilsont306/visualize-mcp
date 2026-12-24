@@ -2,13 +2,13 @@
 // A slice is as tall as the curve at its left edge: too short while the curve climbs, too tall where it falls. Every number is worked out here.
 // The curve is y = x(3 - x)(a + bx), so its exact area is 9a/2 + 27b/4. It opens with a = 0 and b = 1/2: y = x²(3 - x)/2, and 27/8.
 import { C, T, V, clamp, ease, mat, mix } from '../desk.js';
-import { cut, many, print } from '../parts.js';
+import { cut, many, plate, print } from '../parts.js';
 
 const END = 3, FIRST = 6, MOST = 96, FINE = 384, SMOOTH = 128, RED = 0xc4513c, BLUE = 0x4a6fbe;
-const CUT = 2.3, FIND = 3.1, MEET = 5.7, DONE = 6.1, JOIN = 1.1;            // seconds: the lines have run across; the new slices start to move; they stand; and are blue like the rest. JOIN puts six together again
+const GO = .6, CUT = 2.8, FIND = 3.6, MEET = 6.1, DONE = 6.5, JOIN = 1.1;  // seconds: the knife is at the first slice; the lines have run across; the new slices start to move; they stand; and are blue like the rest. JOIN puts six together again
 // U is 1 up, and ½ across, in units of the desk. The two sums stand beside the hill; on a narrow page they lie behind it.
-const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.92, .56, .37] };
-const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.62, .87] };
+const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.92, .56, .37], rest: [1.36, .062, 3.3] };
+const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.62, .87], rest: [3.6, 1.2, 4.2] };
 const spots = {};                                                        // what the labels point at just now
 
 // Board or paper with something printed on it: `on` is how much ink there is `at` a place on the desk, or at `own` place on a thing one unit large, on a side that faces `way`.
@@ -86,6 +86,11 @@ function mount(d) {
   const short = add(new T.PlaneGeometry(W, 1), printed(C.rose, RED, 'hatch((at.x - at.y) / .06)'), V(-W / 2, 0, .004), { flat: true }, pair), layers = crowd(new T.PlaneGeometry(1, 1), printed(0xffffff, BLUE, 'rim(own.y)'), MOST, { flat: true }, pair);
   const glow = add(new T.PlaneGeometry(L.glow[0], L.glow[1]), mat(C.yellow, { roughness: 1 }), V(W / 2, L.glow[2], .003), { flat: true }, pair); glow.visible = false; if (!d.phone) { const name = sign(.5); name.position.set(W / 2, .36, .006); pair.add(name); }
 
+  // The knife: it lies beside the hill, and goes along the tops of the slices to cut them. Its place is that of its tip, its handle points along its own y, the flat of its blade faces its own z.
+  const knife = new T.Group(), round = (r, from, to, color, more) => add(new T.CylinderGeometry(r, r, to - from, 28), mat(color), V(0, (from + to) / 2, 0), more, knife), pose = (along, face) => { const y = V(...along).normalize(), x = y.clone().cross(V(...face)).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
+  add(plate([[.04, 0], [.04, .4], [-.03, .4], [-.03, .33], [-.054, .3], [-.054, .21]], .02, .004), mat(C.white), V(), {}, knife); round(.05, .37, .43, C.white); round(.06, .43, .73, C.navy); for (let i = 0; i < 4; i++) round(.0615, .475 + i * .062, .5 + i * .062, C.white, { flat: true }); round(.051, .73, 1.32, C.sky); d.root.add(knife);
+  const lying = pose([.36, 0, .93], [0, 1, 0]), held = pose([.62, .62, .4], [.3, -.3, -1]), lies = V(...L.rest);
+
   const text = (kind) => { const el = d.names.appendChild(document.createElement('span')); el.className = kind; el.setAttribute('aria-hidden', 'true'); return el; };
   const pin = (el, p, ax = -50, ay = -50) => { const [x, y, s] = d.spot(p); el.style.transform = `translate(${x}px, ${y}px) scale(${d.phone ? 1 : Math.max(.82, s * d.k / 125)}) translate(${ax}%, ${ay}%)`; };
   const sum = text('sum on-blue'), all = text('sum'), count = text('tag on-blue'), off = text('tag off'), same = text('tag'), shares = Array.from({ length: FIRST * 2 }, () => text('share')), formula = text('formula'); same.textContent = 'exact';
@@ -99,7 +104,7 @@ function mount(d) {
   const across = slider('x', 1, 2, 'Where the curve is highest', 'Arrow keys move the top left or right'), upward = slider('y', .7, 2, 'How high the curve goes', 'Arrow keys make the curve higher or lower'); grip.insertAdjacentHTML('beforeend', '<i></i>');
 
   // `n` slices stand; `time` runs while they are cut, `merge` while six are put together again, `after` when the finest stand.
-  let n = FIRST, time = -1, merge = -1, after = -1, pace = 1, last = 0, stale = true, held = null, used = false, told = null, cast = '';
+  let n = FIRST, time = -1, merge = -1, after = -1, pace = 1, last = 0, stale = true, hold = null, used = false, told = null, cast = '';
   const say = (words = null) => { if (words !== told) d.say(told = words); };
 
   // The curve with its top at (x, y); a and b are kept to two places, so that the formula shown is the curve drawn.
@@ -114,7 +119,7 @@ function mount(d) {
     const list = [], push = (x, w, h, more) => list.push({ x, w, h, cut: 0, mark: 0, now: 0, ...more }), w = END / n;
     if (merge >= 0) for (let i = 0; i < MOST; i++) push(i * END / MOST, END / MOST, mix(f(i * END / MOST), f(Math.floor(i * FIRST / MOST) * END / FIRST), ease(merge / JOIN)));
     else for (let i = 0; i < n; i++) {
-      const x = i * w, h = f(x), cut = time < 0 ? 0 : ease((time - i / n * (CUT - .6)) / .6); if (cut < 1) { push(x, w, h, { cut }); continue; }
+      const x = i * w, h = f(x), cut = ease((time - GO - (x + w / 2) / END * (CUT - GO - .5)) / .5); if (cut < 1) { push(x, w, h, { cut }); continue; }
       const now = ease((time - CUT) / .2) * (1 - ease((time - DONE + .2) / .2)); push(x, w / 2, h, { mark: 1 - ease((time - CUT) / .4) }); push(x + w / 2, w / 2, mix(h, f(x + w / 2), ease((time - FIND) / (MEET - FIND))), { now });
     }
     return list;
@@ -152,7 +157,10 @@ function mount(d) {
     else { put(sum, -W / 2, long + .07, -THICK, -50, -100); put(all, W / 2, long + .07, -THICK, -50, -100); put(count, -W, -.1, .083, 0); put(off, 0, -.1, .083); put(same, W, -.1, .083, -100); }
     formula.hidden = d.phone && used; pin(formula, V(LEFT + (POST ? .2 : 0), high(d.phone ? 2.45 : 2.62), FRONT), 0); spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); spots.hint = used ? null : spots.top; const [gx, gy] = d.spot(spots.top); grip.style.transform = `translate(${gx}px, ${gy}px) translate(-50%, -50%)`;
     across.value = top.x; upward.value = top.y; const now = `Exact area ${exact().toFixed(3)}, ${size} slices make ${total.toFixed(3)}`; across.setAttribute('aria-valuetext', `at ${top.x.toFixed(2)}. ${now}`); upward.setAttribute('aria-valuetext', `${top.y.toFixed(2)} high. ${now}`);
-    const form = own.map((one) => one.s.y.toFixed(4)).join(); if (form !== cast) { cast = form; d.shade(); }
+    // The knife is over each slice's middle when that is cut, so the height it wants there is the curve's half a slice back.
+    const lift = time < 0 ? 0 : ease(time / GO) * (1 - ease((time - CUT + .4) / .9)), over = clamp((time - GO) / (CUT - GO - .5)) * END;
+    knife.position.lerpVectors(lies, V(wide(over), high(f(over - END / n / 2)) + .02, FRONT + .04), lift); knife.position.y += Math.sin(lift * Math.PI) * .4; knife.quaternion.slerpQuaternions(lying, held, lift);
+    const form = [lift, over, ...own.map((one) => one.s.y)].map(num).join(); if (form !== cast) { cast = form; d.shade(); }
   }
 
   // One press cuts every slice in two; after the finest it starts again.
@@ -176,10 +184,12 @@ function mount(d) {
       if (after >= 0 && dt) { after += dt; if (after > 6) finest(); else if (after > 3) say('Thinner slices, smaller mistakes'); }
       if (stale) { stale = false; paint(); }
     },
-    press(x, y) { const [gx, gy] = d.spot(spots.top); if (Math.hypot(x - gx, y - gy) > 26) return false; held = [gx - x, gy - y]; d.stage.classList.add('holding'); return true; },
-    drag(x, y) { const [ox, oy, s] = d.spot(V(LEFT, FOOT, FRONT)); bend((x + held[0] - ox) / X / d.k / s, (oy - y - held[1]) / U / d.k / s); },
-    drop() { held = null; d.stage.classList.remove('holding'); if (time < 0 && merge < 0) say(); },
-    off() { d.stage.classList.remove('holding'); },
+    move(x, y) { d.stage.classList.toggle('on-knife', !!d.hit(x, y, [knife])); },
+    leave() { d.stage.classList.remove('on-knife'); },
+    press(x, y) { const [gx, gy] = d.spot(spots.top); if (Math.hypot(x - gx, y - gy) > 26) { if (d.hit(x, y, [knife])) d.act(); return false; } hold = [gx - x, gy - y]; d.stage.classList.add('holding'); return true; },
+    drag(x, y) { const [ox, oy, s] = d.spot(V(LEFT, FOOT, FRONT)); bend((x + hold[0] - ox) / X / d.k / s, (oy - y - hold[1]) / U / d.k / s); },
+    drop() { hold = null; d.stage.classList.remove('holding'); if (time < 0 && merge < 0) say(); },
+    off() { d.stage.classList.remove('holding', 'on-knife'); },
   };
 }
 
