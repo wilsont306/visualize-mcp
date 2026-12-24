@@ -1582,6 +1582,7 @@ export function start({ font }) {
   document.fonts.addEventListener('loadingdone', () => steps.forEach((s) => s.c.repaint?.())); // the host's font can come late
 
   let nearTold = false; // the lesson has said that a part can be pressed
+  let nearLast = null; // the step with the picture in which the student went near a part last
 
   function sceneView(c, q, name, order, again) {
     const { guess, caption, simplified, parts, stages = [] } = q.picture;
@@ -1613,6 +1614,7 @@ export function start({ font }) {
     // The student has gone near a part, from its name under the picture perhaps: it is read out, and the picture in view.
     function toldNear(part) {
       if (!part) return;
+      nearLast = c.step;
       say([part.name ?? part.small, part.about].filter(Boolean).map(ended).join(' '));
       inView(() => (inlineInChat() ? toScreen(picture.node) : showPart(picture.node)));
     }
@@ -3775,7 +3777,7 @@ export function start({ font }) {
       if (back) $('settings-btn').focus();
       return;
     }
-    if ([steps.find((s) => s.cell.contains(t)), steps[at], ...steps].some((s) => s?.c.back?.())) {
+    if ([steps.find((s) => s.cell.contains(t)), nearLast, ...steps].some((s) => s?.c.back?.())) {
       e.preventDefault();
       return;
     }
@@ -3808,6 +3810,7 @@ export function start({ font }) {
     skippedKeys.clear();
     lost.clear();
     nearTold = false;
+    nearLast = null;
     cardsMade.clear();
     diagrams.clear();
     steps = [];

@@ -19,6 +19,8 @@ const SLOW = 50; // where a frame of that takes longer than this, the next stage
 const GO = 700; // to a part, on to another, and back
 const QUICK = 260; // back, when a step waits for it
 const FADE = 200; // of a drawing from near, in or out
+const TWICE = 300; // two presses within so many milliseconds, and no further apart than this many pixels, are one: a double tap
+const BESIDE = 24;
 const HELD = 5; // a hand that moved less, in pixels, has pressed; one that moved more has moved the line, or the page
 const REACH = { mouse: 2, touch: 5 }; // how many cells beside a part a press on it can be
 const EDGE = 0.07; // how much of the height stays free round a part from near
@@ -163,13 +165,13 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   back.hidden = slip.hidden = true;
   names.inert = list.inert = true; // no part can be pressed yet
 
-  let l = null; // the size, the eye and the places of the names
+  let l = null; // the size and the eye; once they are placed the names too, and stage: the one that the names there are for
   let now = {}; // the page's look, when it was last given its size
   let look = null; // the colours of the sheet
   let n = 0; // the stage it shows
   let goal = 0; // the one it is asked for: it may first have to go back from a part
   let open = false; // the line has been let in: names instead of letters, and what is new is lit
-  let awake = false; // a press on a part goes near it
+  let woken = false; // a press on a part goes near it
   let x = 0; // where the line is, in pixels
   let share = 1; // and as a share of the width where it belongs: null for just left of the thing
   let taken = false; // the student has moved it: from then on it moves only by hand
@@ -179,6 +181,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   let inView = false; // or nearly
   let due = false; // it has changed since it was last drawn
   let round = 0; // goes up when what is being drawn of the whole picture is no longer wanted
+  let drew = 0; // what it was when draw() last began: while the two are the same, the whole picture is there or on its way
   let visits = 0; // when what is being drawn from near is not
   let trip = 0; // and when the line is no longer to move by itself
   let failed = false;
@@ -336,7 +339,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     lay(ground, l.v, SQUARE);
     for (const old of [prints.solid, prints.page, arrows]) old.replaceChildren(); // they stood at the old size
     node.dataset.moving = true; // and so did the names: they show again once they have their places
-    if (!near) put(home());
+    if (near) visits++; // what is being drawn from there has the old size
+    else put(home());
     due = true;
     if (inView) draw();
   }
@@ -345,7 +349,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   const drawingPage = (pieces, k) => printing(pieces, scaled(l.v, k), { look, lit: lit() });
   /** Draws what there is to see now. Over when a rough drawing is there; a sharp one follows by itself. */
   const draw = guarded(async () => {
-    const mine = ++round;
+    const mine = (drew = ++round);
     const to = l;
     const wanted = () => mine === round && inView;
     due = false;
@@ -360,6 +364,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       if (!to.names) Object.assign(to, yield* placing(m, to));
     });
     if (!wanted()) return;
+    l.stage = n;
     if (near) {
       if (near.size !== l) await visit(near, 0);
     } else {
@@ -456,7 +461,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   /** What is where in the whole picture. */
   const far = () => (l.far[n] ??= survey(m, n, l.seen[n]));
 
-  /** Goes near a part. A place on it that was pressed stays in view. ms: 0 where it is only drawn anew. */
+  /** Goes near a part. A place on it that was pressed stays in view. ms: 0 to stand there again, once the picture has another size. */
   const visit = guarded(async ({ p, g, spot }, ms = GO) => {
     const mine = ++visits;
     const wanted = () => mine === visits;
@@ -467,7 +472,10 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     slip.replaceChildren(el('b', '', p.name ?? p.small), p.about ? ` ${p.about}` : '');
     back.hidden = slip.hidden = false;
     node.dataset.near = node.dataset.moving = true;
-    if (byName && ms) back.focus({ preventScroll: true });
+    if (ms) {
+      if (node.dataset.sharp !== String(n)) round++; // the whole picture can wait: it is finished once this one is there
+      if (byName) back.focus({ preventScroll: true });
+    }
     for (const it of list.children) it.setAttribute('aria-current', it.dataset.id === p.id);
     // The part gets the room beside the slip or above it, where it is larger. On a small picture the slip takes the whole foot.
     const [foot, exit] = [boxOf(slip), boxOf(back)];
@@ -477,6 +485,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const to = stand(m, n, { p, g }, far(), l.v, l.small ? [above] : [beside, above], spot && l.v.px(...spot));
     near = { p, g, spot, to, size: l };
     drawn.near = null;
+    if (!ms) for (const it of layers.slice(3)) it.base = to; // what is there still fills the box, until the new drawing is
     const arrived = go(to, ms, 0);
     if (ms) {
       drop();
@@ -502,23 +511,30 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     fill(names, inSight.sort((a, b) => a.end[1] - b.end[1]).map((q) => label(q, 'scene-name scrap')));
     delete node.dataset.moving;
     await sharp;
-    if (wanted()) node.dataset.near = 'sharp';
+    if (!wanted()) return;
+    node.dataset.near = 'sharp';
+    if (drew !== round) draw();
   });
-  /** Back to the whole picture; over when it is there. The keyboard goes back to the name it left. */
+  /** Back to the whole picture; over when it is there. The keyboard goes back to the name it left. Who is on the way back
+   *  already is there sooner where a step waits for it. */
   const leave = guarded(async (ms = GO) => {
-    if (!near) return;
+    if (!near && passed() === 1) return;
     const mine = ++visits;
+    const was = near;
     const byName = [names, back].some((it) => it.contains(document.activeElement));
     near = drawn.near = null;
-    point(null);
-    node.dataset.moving = true;
-    delete node.dataset.near;
-    back.hidden = slip.hidden = true;
     const arrived = go(WHOLE, ms, home());
-    drop();
-    if (l.names) name(); // else draw() does, once they have their places at this size
-    if (byName) [...names.children, ...list.children].find((it) => it.dataset.id === left)?.focus({ preventScroll: true });
-    onNear(null);
+    if (was) {
+      point(null);
+      node.dataset.moving = true;
+      delete node.dataset.near;
+      back.hidden = slip.hidden = true;
+      drop();
+      if (l.names) name(); // else draw() does, once they have their places at this size
+      if (byName) [...names.children, ...list.children].find((it) => it.dataset.id === left)?.focus({ preventScroll: true });
+      onNear(null);
+      if (drew !== round && goal === n) draw();
+    }
     await arrived;
     if (mine === visits && l.names) delete node.dataset.moving;
   });
@@ -551,7 +567,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       for (let i = Math.max(0, c - reach); i <= Math.min(s.W - 1, c + reach); i++) {
         const it = whose[cells[j * s.W + i] - 1];
         const d = (i - c) ** 2 + (j - r) ** 2;
-        if (it && d < least && (it.p.name || !it.g.empty)) [least, best] = [d, it];
+        if (it && d < least) [least, best] = [d, it];
       }
     // An arrow or a line is thin, and lies on top.
     m.at(n).forEach((g, i) => {
@@ -582,7 +598,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     paint(veil, { W, H, rgba: pale });
   });
 
-  const ready = () => awake && l.names && node.dataset.moving === undefined;
+  const awake = () => woken && l.stage === goal; // while a step waits or moves nothing takes a press, the names under the picture neither
+  const ready = () => awake() && node.dataset.moving === undefined;
   const NO_PART = '.scene-slip, .scene-grip, .scene-tag';
   const place = (e) => {
     const { left: x0, top: y0 } = node.getBoundingClientRect();
@@ -595,7 +612,14 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   };
   let down = null; // where a finger or the mouse came down on the picture, and whether it has moved since
   node.addEventListener('pointerdown', (e) => (down = { from: place(e), on: e.target, reach: REACH[e.pointerType] ?? REACH.mouse, moved: false }), true);
-  back.addEventListener('click', () => leave());
+  let last = null; // the last press
+  /** Whether a press counts. The second of two in one place doesn't: what it meets there has only just come up under it. */
+  function counts(e) {
+    const twice = e.detail > 1 || (last && e.timeStamp - last.timeStamp < TWICE && Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) < BESIDE);
+    last = e;
+    return !twice;
+  }
+  back.addEventListener('click', (e) => counts(e) && leave());
   for (const area of [node, list]) {
     area.addEventListener('pointermove', (e) => {
       const to = place(e);
@@ -610,9 +634,10 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     area.addEventListener('focusout', () => point(null));
     area.addEventListener('click', (e) => {
       const { id } = e.target.closest('button')?.dataset ?? {};
-      if (!awake || !l.names || id === '' || e.detail > 1) return; // the way back is no part; and the second press of two goes nowhere
+      // The way back is no part. The names under the picture can be pressed on the way too, those on it are not there then.
+      if (id === '' || !(area === list ? awake() : ready()) || !counts(e)) return;
       if (id) return near?.p.id === id ? leave() : visit(named(id));
-      if (area === list || !ready() || !down || down.moved || down.on.closest(NO_PART)) return;
+      if (area === list || !down || down.moved || down.on.closest(NO_PART)) return;
       const it = found(place(e), down.reach);
       if (!it) leave();
       else if (it.g !== near?.g || !near.to.whole) visit(it);
@@ -677,7 +702,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     }),
     /** From here on a press on a part goes near it. */
     wake() {
-      awake = true;
+      woken = true;
       names.inert = list.inert = false;
       node.dataset.awake = true;
     },

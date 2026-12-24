@@ -542,9 +542,11 @@ same thing stands in 3D. `src/scene/` works the picture out and knows no page; `
   A slip of paper at the foot says its name and what it is or does; what else is in view keeps its name, on a scrap of
   paper, and small names show that are not there from far. A press on any of them goes on to it. "Whole picture"
   (secondary, compact) at the top left, Esc, or a press beside the thing leads back; the next step and Back go back first,
-  and then begin. The line is out of the way meanwhile, and comes back to where it was.
+  and then begin. The line is out of the way meanwhile, and comes back to where it was. In the whole lesson Esc leads back
+  in the picture the keyboard is in, else in the one where the student went near a part last.
 - **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
-  that moved 5px is none: it was for the line, or for the page.
+  that moved 5px is none: it was for the line, or for the page. Nor is the second of two within 300ms in one place: what it
+  meets has only just come up under the hand. Nothing is pressed on the picture while a step waits or moves.
 - **Movement:** the line waits 600ms and crosses in 1600ms; a step takes 700ms, and so do the ways to a part and back (260ms
   before a step). On a device too slow to draw it, a step is there at once. With reduced motion everything is. The words
   change first, before anything is drawn.

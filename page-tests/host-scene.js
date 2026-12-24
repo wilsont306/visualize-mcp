@@ -35,6 +35,10 @@ async function lessonIn({ theme = 'light', width = 717, blocks, moves = false, e
     await press(host.frame);
     await use({ ...host, phone: touch });
     assert.deepEqual(host.seen.errors, errors);
+  } catch (err) {
+    // A fault on the page explains more than what the test then waited for in vain.
+    if (host.seen.errors.length > errors.length) err.message += `\nOn the page: ${host.seen.errors.join('\n')}`;
+    throw err;
   } finally {
     await host.tab.close();
   }
@@ -713,6 +717,10 @@ test('a mouse that points at a part or a name marks both; a press that moved, on
     assert.deepEqual(await rests(frame, false), whole, 'nor has one that took the line');
     await tab.mouse.dblclick(x, y);
     assert.equal((await rests(frame, true)).near, slipOf('lock', 'plug'), 'pressed twice, it goes near once');
+    await now(frame).getByRole('button', { name: 'Whole picture' }).click();
+    assert.deepEqual(await rests(frame, false), whole);
+    await nameOf(frame, 'plug').evaluate((name) => [name, name.closest('.scene').querySelector('.scene-back')].forEach((it) => it.click()));
+    assert.equal((await rests(frame, true)).near, slipOf('lock', 'plug'), 'also where the way back comes up under the second press');
   });
 });
 
@@ -760,7 +768,7 @@ for (const width of [717, 390]) {
   });
 }
 
-test('Escape closes what lies over the card, then goes back from a part, then to the chat; in the whole lesson it is the picture the student is in', { timeout: 90000 }, async () => {
+test('Escape closes what lies over the card, then goes back from a part, then to the chat; in the whole lesson first in the picture the student is in', { timeout: 90000 }, async () => {
   await lessonIn({ blocks: [block('lock'), block('roman-bath')] }, async ({ tab, frame }) => {
     await tab.setViewportSize({ width: 860, height: 700 });
     await frame.locator('#full-btn:visible, #full-top:visible').click();
@@ -789,14 +797,22 @@ test('Escape closes what lies over the card, then goes back from a part, then to
     await bath.locator('.opt').first().click();
     await bath.locator('[data-primary]').click();
     await until(() => bath.locator('.band').isVisible(), Boolean, 'the proof of the bath');
-    for (const [name, id] of [['roman-bath', 'floor'], ['lock', 'plug']]) await scene(name).locator(`.scene-name[data-id="${id}"]`).click();
-    await until(state, (all) => all.lock === 'sharp' && all['roman-bath'] === 'sharp', 'both from near');
-    await scene('roman-bath').locator('.scene-back').focus();
-    await tab.keyboard.press('Escape');
-    await until(state, (all) => all['roman-bath'] === 'whole', 'the bath, whole');
-    assert.equal((await state()).lock, 'sharp', 'the lock is left as it was');
-    await tab.keyboard.press('Escape');
-    await until(state, (all) => all.lock === 'whole', 'then the lock');
+    const bothNear = async () => {
+      for (const [name, id] of [['lock', 'plug'], ['roman-bath', 'floor']]) await scene(name).locator(`.scene-name[data-id="${id}"]`).click();
+      await until(state, (all) => all.lock === 'sharp' && all['roman-bath'] === 'sharp', 'both from near');
+    };
+    const escapes = async (first, then) => {
+      await tab.keyboard.press('Escape');
+      await until(state, (all) => all[first] === 'whole', `${first}, whole`);
+      assert.equal((await state())[then], 'sharp', `${then} is left as it was`);
+      await tab.keyboard.press('Escape');
+      await until(state, (all) => all[then] === 'whole', `then ${then}`);
+    };
+    await bothNear();
+    await escapes('roman-bath', 'lock'); // the one gone near last
+    await bothNear();
+    await scene('lock').locator('.scene-back').focus();
+    await escapes('lock', 'roman-bath'); // the one that the keyboard is in
     assert.equal(await display(), 'fullscreen');
   });
 });
@@ -885,6 +901,17 @@ test('the next step and Back go from a part to the whole picture first, and Cont
     await at(frame, 2);
     assert.deepEqual(await rests(frame, false), last, 'the picture is whole when the student is back');
   });
+
+  // On a phone the names can be pressed at any moment. One that is pressed while a step waits for the way back goes nowhere.
+  await lessonIn({ width: 390, moves: true, blocks: [block('lock')] }, async ({ frame }) => {
+    await toProof(frame);
+    await nameOf(frame, 'upper').click();
+    await rests(frame, true);
+    await now(frame).evaluate((card) => ['[data-primary]', '.scene-list .part[data-id="plug"]'].forEach((it) => card.querySelector(it).click()));
+    const last = await at(frame, 2);
+    const { then, say } = PICTURES.lock.stages[1];
+    assert.deepEqual([last.near, last.told], ['', `${then} ${say}`]);
+  });
 });
 
 test('a student who asked for less motion is there at once', { timeout: 60000 }, async () => {
@@ -893,7 +920,9 @@ test('a student who asked for less motion is there at once', { timeout: 60000 },
     const switched = (selector) =>
       frame.evaluate((to) => {
         const scene = document.querySelector('.step[data-state="now"] .scene');
-        scene.querySelector(to).click();
+        const pressed = scene.querySelector(to);
+        const { x: clientX, y: clientY } = pressed.getBoundingClientRect();
+        pressed.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }));
         return new Promise((shown) => requestAnimationFrame(() => shown([document.getAnimations().length, new DOMMatrix(getComputedStyle(scene.querySelector('.scene-world')).transform).a])));
       }, selector);
     const [glides, times] = await switched('.scene-name[data-id="upper"]');
@@ -910,11 +939,14 @@ test('from near a part the picture follows a change of theme, width and text siz
     const first = await drawing(frame);
     await nameOf(frame, 'upper').click();
     const { near } = await rests(frame, true);
+    const shots = new Map();
+    const picture = async (what) => SHOTS && shots.set(what, { name: `lock, near a part, ${what}`, png: await snap(tab, frame) });
+    await picture('light');
     for (const [change, ok, what] of [
       [() => setContext(claude('dark')), (d) => d.paper === LOOKS.dark.paper, 'dark'],
       [() => setWidth(tab, frame, 640), (d) => d.wide < first.wide, 'narrower'],
+      [() => setWidth(tab, frame, 390), (d) => d.wide < 400, 'as narrow as a phone'],
       [() => choose(frame, 'Larger'), (d) => d.size > first.size * 1.2, 'larger text'],
-      [() => setWidth(tab, frame, 380), (d) => d.wide < 400, 'as narrow as a phone'],
       [() => setWidth(tab, frame, 717), (d) => d.wide === first.wide, 'wide again'],
     ]) {
       await change();
@@ -922,7 +954,9 @@ test('from near a part the picture follows a change of theme, width and text siz
       const card = await rests(frame, true);
       const { times, inside, apart } = await fromNear(frame);
       assert.ok(card.near === near && times >= 2 && inside && apart, `${what}: still near the same part: ${JSON.stringify({ near: card.near, times, inside, apart })}`);
+      await picture(what);
     }
+    if (SHOTS) await saveSheet('scene-near', [['light', 'dark'], ['as narrow as a phone']].map((column) => column.map((what) => shots.get(what))), 560);
     await choose(frame, 'Normal');
     await setContext(claude('light'));
     await until(() => drawing(frame), (d) => d.paper === LOOKS.light.paper && d.size === first.size, 'as at first');
@@ -941,6 +975,89 @@ test('from near a part the picture follows a change of theme, width and text siz
     assert.deepEqual(await left(), before);
     const again = await drawing(frame);
     assert.deepEqual([again.dots, again.high, again.line], [first.dots, first.high, first.line], 'the same picture as before all that');
+  });
+});
+
+test('a change that comes while a part is still being drawn from near is followed, at whatever moment it comes', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ frame }) => {
+    await toProof(frame);
+    // Goes near a part, and so many milliseconds later gives the text this size. Gives how long it took until the part was there, sharp.
+    const near = (size, after) =>
+      frame.evaluate(
+        async ([size, after]) => {
+          const scene = document.querySelector('.step[data-state="now"] .scene');
+          const from = performance.now();
+          scene.querySelector('.scene-name[data-id="upper"]').click();
+          if (size) setTimeout(() => document.querySelector(`#settings [name="text"][value="${size}"]`).click(), after);
+          while (scene.isConnected && scene.dataset.near !== 'sharp') await new Promise(requestAnimationFrame);
+          return performance.now() - from;
+        },
+        [size, after],
+      );
+    const back = () => now(frame).getByRole('button', { name: 'Whole picture' }).click();
+    const took = await near();
+    for (let share = 0.2; share <= 1; share += 0.08) {
+      await rests(frame, true);
+      await back();
+      await rests(frame, false);
+      const size = (await drawing(frame)).size;
+      await near(size > 14 ? 'normal' : 'larger', took * share);
+      await until(() => drawing(frame), (d) => d.size !== size, 'the text to change');
+      assert.equal((await rests(frame, true)).near, slipOf('lock', 'upper'));
+    }
+  });
+});
+
+// Changes and presses in no order, many of them while the page is still busy with the last: the same ones each time, by a
+// row of numbers that only looks like chance.
+test('whatever comes on top of what, the picture stays, comes to rest, and is at last the same as before', { timeout: 90000 }, async () => {
+  await lessonIn({ blocks: [block('lock')], moves: true }, async ({ tab, frame, setContext }) => {
+    await toProof(frame);
+    const before = await drawing(frame);
+    let number = 11;
+    const pick = (...of) => of[(number = (number * 48271) % 2147483647) % of.length];
+    const theme = (name) => setContext(claude(name));
+    const text = (size) => frame.evaluate((size) => document.querySelector(`#settings [name="text"][value="${size}"]`).click(), size);
+    const wide = (px) => tab.evaluate((px) => (document.getElementById('f').style.width = `${px}px`), px);
+    // Presses the last of these that can be seen, if there is one: of the buttons at the foot one of these words.
+    const pressed = (what, ...words) =>
+      frame.evaluate(
+        ([what, words]) =>
+          [...document.querySelectorAll(`.step[data-state="now"] ${what}`)]
+            .filter((it) => it.checkVisibility({ visibilityProperty: true }) && (!words.length || words.includes(it.textContent)))
+            .at(-1)
+            ?.click(),
+        [what, words],
+      );
+    const back = () => pressed('.acts button', 'Back');
+    const things = [
+      () => theme(pick('light', 'dark')),
+      () => text(pick('normal', 'large', 'larger')),
+      () => wide(pick(390, 640, 717)),
+      () => pressed(pick('.scene-name', '.scene-list .part')),
+      () => pressed('.scene-back'),
+      () => pressed('.acts button', ...PICTURES.lock.stages.map((stage) => stage.do)),
+      back,
+    ];
+    const rest = () =>
+      until(
+        () => now(frame).locator('.scene').evaluate(({ dataset }) => ({ ...dataset })),
+        ({ sharp, near, moving }) => sharp && near !== 'true' && !moving,
+        'the picture to come to rest',
+      );
+    for (let turn = 0; turn < 15; turn++) {
+      for (let more = pick(1, 2, 3, 4); more > 0; more--) {
+        await pick(...things)();
+        await new Promise((go) => setTimeout(go, pick(0, 5, 20, 60, 150, 400)));
+      }
+      await rest();
+    }
+    await theme('light');
+    await text('normal');
+    await wide(717);
+    await pressed('.scene-back');
+    while ((await rest()).sharp !== '1') await back();
+    assert.deepEqual(await until(() => drawing(frame), ({ dots }) => dots === before.dots, 'the picture to be as at first'), before);
   });
 });
 
