@@ -2,6 +2,7 @@
 // x to the right, z towards the reader, y up; the page is y = 0. Nothing here draws: it only makes the arrays that studio.js draws from.
 import * as T from '../vendor/three.js';
 export { T };
+export const FAR = 14.6;                // how far off the reader stands from the whole picture
 export const TAU = Math.PI * 2, hyp = Math.hypot, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const random = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5 | 0) ^ (s >>> 14)) / 4294967296 + .5;
@@ -97,9 +98,7 @@ export class Pile {
     return { sheets, pens: a.length ? { a: Float32Array.from(a), b: Float32Array.from(b), ink: Uint8Array.from(ink), weight: Float32Array.from(weight) } : null };
   }
 }
-// Many of one small thing: [{ p, turn or q, size, c: its tone }].
-export function crowd(pile, list) {
-  const place = new Float32Array(list.length * 16), tone = new Uint8Array(list.length * 4), M = new T.Matrix4(), Q = new T.Quaternion(), S = V(), up = V(0, 1);
-  list.forEach(({ p, turn = 0, q, size = 1, c = 0xffffff }, i) => { M.compose(p, q ?? Q.setFromAxisAngle(up, -turn), S.setScalar(size)).toArray(place, i * 16); tone.set(rgb(c), i * 4); });
-  return { ...pile.arrays, place, tone, count: list.length };
-}
+// Where many of one small thing stand: [{ p, turn or q, size, c: its tone }], written into the arrays the graphics card reads.
+const M = new T.Matrix4(), Q = new T.Quaternion(), S = V(), up = V(0, 1);
+export const stand = (list, place, tone) => list.forEach(({ p, turn = 0, q, size = 1, c = 0xffffff }, i) => { M.compose(p, q ?? Q.setFromAxisAngle(up, -turn), S.setScalar(size)).toArray(place, i * 16); tone?.set(rgb(c), i * 4); });
+export function crowd(pile, list) { const place = new Float32Array(list.length * 16), tone = new Uint8Array(list.length * 4); stand(list, place, tone); return { ...pile.arrays, place, tone, count: list.length }; }

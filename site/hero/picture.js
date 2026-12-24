@@ -1,33 +1,38 @@
 // A drawing in the box, and a line through it: at the left of the line it is printed as in a textbook, at the right it stands there in 3D. One can move the line, and go up to each part.
-import { V, clamp, mix, smooth } from './sheets.js';
+import { FAR, V, clamp, mix, smooth } from './sheets.js';
 import { slider } from './slider.js';
 import { slip } from './slip.js';
 import { studio } from './studio.js';
 
-const FAR = 14.6;                       // how far off the reader stands from the whole picture
 const THERE = 820, ON = 640;            // how long the way up to a part takes, and from one to the next
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
+const CLEAR = [26, 52];                 // how many pixels the handle of the line, and what stands at its foot, need beside the button: on a phone, and else
 const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
-// `scene`: scenes/cell.js says what it has to hold. `calm`: whether the reader wants less movement. `phone`: a small screen.
+// `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement. `phone`: a small screen.
+//   name, and with it scenes/<name>-parts.js, which cuts the parts · ground(phone): the page under them, as studio.js asks for it
+//   parts: { part: [what it is called, what it does] } · own: { a small part: the larger one that it counts as from far }
+//   layout(phone): where the reader stands (eye, fit), where the line comes to rest (rest, and grip: how many pixels its handle stands above the lower edge), the names from far (names, over), and
+//     near(part, place): what one sees when one goes up to a part. What the layout says of the things above goes before what the scene says.
+//   story(phone), action: what happens in it, and what its button says; without them there is no button
 export function picture(frame, scene, { calm, phone }) {
-  const { parts, own, names, near, eye, fit, rest } = scene.layout(phone), gone = new AbortController(), { signal } = gone;
+  const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone;
   const stage = frame.appendChild(html('div', 'hero-stage drawn')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer.domElement, marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
-  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${phone ? 44 : 63}px)`, moved(at) { light.line = at; cut = true; wake(); }, through: (e) => press(e) });
-  const layer = stage.appendChild(html('div', 'names')), about = slip(stage, () => leave());
+  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', at * W > tell.offsetLeft - CLEAR[+!phone]); cut = true; wake(); }, through: (e) => press(e) });
+  const layer = stage.appendChild(html('div', 'names')), about = slip(stage, () => leave()), tell = scene.story && stage.appendChild(html('div', 'tell')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
   let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0; const full = Math.min(2, devicePixelRatio); let dots = full;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved
 
   /* ---- Where the reader stands: what he looks at, how far off, how steeply, from which side, and how far aside of the middle that is shown ---- */
-  const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, home = null;   // `close`: the part one has gone up to; `home`: the name that gets the focus back
+  const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, home = null;   // `close`: what one has gone up to; `home`: the name that gets the focus back
   const look = () => {
     const a = view.rise * Math.PI / 180, { at: [x, y, z], far, turn } = view; camera.position.set(x + Math.sin(turn) * Math.cos(a) * far, y + Math.sin(a) * far, z + Math.cos(turn) * Math.cos(a) * far); camera.lookAt(x, y, z);
     camera.near = Math.max(.2, far - 9); camera.far = far + 14; camera.setViewOffset(W, H, -view.aside[0] * W, -view.aside[1] * H, W, H); camera.updateMatrixWorld(); stale = true;
   };
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
-  // so that `r` units around a part fill the room beside the slip that tells about it
-  const beside = (part) => { const { at, r, rise = 52, turn = 0 } = near[part], room = phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27); return { at, far: FAR * k * r / room, rise, turn, aside: phone ? [0, -.07] : [.11, 0] }; };
+  // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
+  const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, 0] : [.11, 0] });
   const size = () => {
-    W = stage.clientWidth; H = stage.clientHeight; k = Math.min(H / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = close ? beside(close) : whole; look(); line.resize();
+    W = stage.clientWidth; H = stage.clientHeight; k = Math.min(H / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = tale ? beside(told.view(tale.t)) : close ? beside(close) : whole; look(); line.resize();
   };
   const fly = (ms) => {
     const { from, to, long } = glide, u = ease(glide.t = Math.min(1, glide.t + ms / long)), far = Math.exp(mix(Math.log(from.far), Math.log(to.far), u)), v = Math.abs(from.far - to.far) < .05 * to.far ? u : (far - from.far) / (to.far - from.far), all = (a, b) => a.map((c, i) => mix(c, b[i], v));
@@ -35,60 +40,79 @@ export function picture(frame, scene, { calm, phone }) {
   };
   const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; hide(); } wake(); };
   // Near by all is in 3D: the line goes out of the way, and comes back when one goes back.
-  function visit(part) { if (!near[part] || part === close) return leave(); begin(true); const long = close ? ON : THERE; close = part; point(null); about.tell(...parts[part], layer); line.aside(); go(beside(part), long); }
-  function leave() { if (!close) return; close = null; home = about.close(); point(null); line.back(); go(whole, THERE); }
+  function visit(part, place) {
+    const to = near(part, place); if (!to || (part === close?.part && V(...to.at).distanceTo(V(...close.at)) < to.r / 2)) return leave();
+    begin(true); stop(); const long = close ? ON : THERE; about.tell(...parts[part], layer); for (const { b, g } of named.splice(names.length)) { b.remove(); g.remove(); } close = { ...to, part }; for (const n of to.inner) named.push(name(...n, true)); point(null); line.aside(); go(beside(to), long);
+  }
+  function leave() { if (!close && !tale) return; stop(); close = null; home = about.close(); point(null); line.back(); go(whole, THERE); }
 
   /* ---- Names: real buttons, each with a line to a dot on its part ---- */
-  // `at`: the place its line goes to; `to`: where it stands, counted from the middle of what one looks at, in the measure of the picture; `inside`: only shown when one has gone up to that part
-  const name = (part, at, to, inside) => {
-    const b = layer.appendChild(html('button', inside ? 'name inner' : 'name')), g = marks.appendChild(svg('g', {})), under = g.appendChild(svg('path', { class: 'under' })), over = g.appendChild(svg('path', {})), dot = g.appendChild(svg('circle', { r: 3.4 }));
-    b.type = 'button'; b.textContent = parts[part][0]; b.addEventListener('click', () => visit(part)); for (const o of ['pointerenter', 'focus']) b.addEventListener(o, () => point(part)); for (const o of ['pointerleave', 'blur']) b.addEventListener(o, () => point(null));
-    return { part, at: V(...at), to, inside, b, g, under, over, dot };
+  // `at`: the place its line goes to; `to`: where it stands, counted from the middle of what one looks at: in units from far, and up close, for `inner` names, in parts of what one sees
+  const name = (part, at, to, inner = false) => {
+    const b = layer.appendChild(html('button', inner ? 'name inner' : 'name')), g = marks.appendChild(svg('g', {})), under = g.appendChild(svg('path', { class: 'under' })), over = g.appendChild(svg('path', {})), dot = g.appendChild(svg('circle', { r: 3.4 }));
+    b.type = 'button'; b.textContent = parts[part][0]; b.addEventListener('click', () => visit(part, at)); for (const o of ['pointerenter', 'focus']) b.addEventListener(o, () => point(part)); for (const o of ['pointerleave', 'blur']) b.addEventListener(o, () => point(null));
+    return { part, at: V(...at), to, inner, b, g, under, over, dot };
   };
-  const named = [...names.map((n) => name(...n, null)), ...Object.entries(near).flatMap(([part, { inner = [] }]) => inner.map((n) => name(...n, part)))];
+  const named = names.map((n) => name(...n));   // those from far, and after them those of what one has gone up to
   const seen = (n, here) => { n.b.hidden = !here; n.g.classList.toggle('off', !here); }, hide = () => { for (const n of named) seen(n, false); };
-  function show() { for (const n of named) seen(n, n.inside === close); lay(); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; } }
+  function show() { for (const n of named) seen(n, !tale && n.inner === !!close); lay(); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; } }
   function lay() {
-    const s = scale(), cx = W * (.5 + view.aside[0]), cy = H * (.5 + view.aside[1]);
+    const cx = W * (.5 + view.aside[0]), cy = H * (.5 + view.aside[1]);
     for (const n of named) {
-      if (n.b.hidden) continue; const v = n.at.clone().project(camera), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, w = n.wide ||= n.b.offsetWidth, tx = cx + n.to[0] * s, ty = clamp(cy + n.to[1] * s, 16, H - 16), right = tx > x;   // on which side of its part it stands
-      const at = clamp(right ? tx : tx - w, n.inside && !phone ? about.wide + 34 : 8, W - 8 - w), from = right ? at - 5 : at + w + 5, d = `M${from.toFixed(1)} ${ty.toFixed(1)}H${(from + (right ? -14 : 14)).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`;
+      if (n.b.hidden) continue; const v = n.at.clone().project(camera), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, w = n.wide ||= n.b.offsetWidth, s = n.inner ? room() : scale(), tx = cx + n.to[0] * s, ty = clamp(cy + n.to[1] * s, 16, H - 16), above = over && !n.inner, right = tx > x;   // on which side of its part it stands
+      const at = clamp(above ? tx - w / 2 : right ? tx : tx - w, n.inner && !phone ? about.wide + 34 : 8, W - 8 - w), from = right ? at - 5 : at + w + 5, d = `${above ? `M${(at + w / 2).toFixed(1)} ${(ty + 12).toFixed(1)}V${(ty + 20).toFixed(1)}` : `M${from.toFixed(1)} ${ty.toFixed(1)}H${(from + (right ? -14 : 14)).toFixed(1)}`}L${x.toFixed(1)} ${y.toFixed(1)}`;
       n.b.style.transform = `translate(${at.toFixed(1)}px, ${ty.toFixed(1)}px) translateY(-50%)`; n.under.setAttribute('d', d); n.over.setAttribute('d', d); n.dot.setAttribute('cx', x.toFixed(1)); n.dot.setAttribute('cy', y.toFixed(1));
     }
   }
 
+  /* ---- What happens in it, told in steps (`story` of the scene): one button low at the right, there as long as the page does not lie over its place, and beside it what is said. Where one looks from goes along ---- */
+  let tale = null, times = 0;   // `tale`: { t: the moment, step, goes: whether it plays }; `times`: how often it was told
+  const says = html('p', ''), act = html('button', ''), word = (text, label = 'Pause') => { if (text !== null) says.textContent = Array.isArray(text) ? text[times % text.length] : text; act.lastChild.textContent = label; act.classList.toggle('goes', label === 'Pause'); };
+  function start() { begin(true); close = null; point(null); about.back(); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); hide(); if (calm.matches) return next(); word(null); go(beside(told.view(0)), THERE); }
+  function stop() { if (!tale) return; tale = null; stage.classList.remove('telling'); told.put(light); word('', scene.action); }
+  // Without movement: one step after the other, each at the moment that shows it best.
+  function next() { const step = told.steps[++tale.step]; if (!step) return end(); tale.t = step.still; told.put(light, tale.t); view = beside(told.view(tale.t)); look(); word(step.says, told.steps[tale.step + 1] ? 'Next' : 'Back'); wake(); }
+  function end() { times++; leave(); }
+  function play(ms) {
+    tale.t += ms / 1000; if (tale.t >= told.end) return end(); told.put(light, tale.t); const step = told.steps.findLastIndex(({ from }) => tale.t >= from), to = beside(told.view(tale.t)); if (step !== tale.step) word(told.steps[tale.step = step].says);
+    if (glide) glide.to = to; else { view = to; look(); }
+  }
+  tell?.append(says, act); act.type = 'button'; says.setAttribute('role', 'status'); act.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/><path d="M5 3.5v9M11 3.5v9"/></svg><span></span>'; word('', scene.action);
+  act.addEventListener('click', () => { if (!tale) start(); else if (calm.matches) next(); else { tale.goes = !tale.goes; word(null, tale.goes ? 'Pause' : 'Go on'); wake(); } });
+
   /* ---- Pointing: a part and its name light up, the others go a little paler ---- */
   let lit = null, aim = null, down = null; const pale = {};
   function point(part) { if (part === lit) return; lit = part; stage.classList.toggle('aim', !!part); for (const n of named) { const it = n.part === part; n.b.classList.toggle('on', it); for (const e of [n.b, n.g]) e.classList.toggle('dim', !!part && !it); } wake(); }
-  // from far a small part counts as the one it belongs to
-  const found = ([x, y]) => { const id = light.pick(x / W * 2 - 1, 1 - y / H * 2); return !id ? null : close && near[close].inner?.some(([part]) => part === id) ? id : own[id] ?? (parts[id] ? id : null); };
+  // The part at a place in the box, and where on it that is. A small part counts as the one it belongs to, until one is near enough to see it.
+  const found = ([x, y]) => { const { part: id, at } = light.pick(x / W * 2 - 1, 1 - y / H * 2) ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] ? { part, at } : null; };
   const fade = (ms) => {
     let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
   };
-  const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; }, press = (e) => { aim = null; const part = found(place(e)); if (part) visit(part); else leave(); };
+  const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; }, press = (e) => { aim = null; const it = found(place(e)); if (it) visit(it.part, it.at); else leave(); };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); });
-  canvas.addEventListener('pointerdown', (e) => { down = place(e); }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM) press(e); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
+  canvas.addEventListener('pointerdown', (e) => { down = place(e); }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (e.detail < 2 && (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM)) press(e); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
 
   /* ---- Drawing: only while something moves. A computer that cannot keep up gets a softer picture until everything stands still again. ---- */
   const draw = () => { stale = cut = false; if (glide) lay(); light.draw(scale()); };
   function wake() { if (!asked && built) asked = requestAnimationFrame(turn); }
   function turn(t) {
-    asked = 0; const gap = last ? t - last : 16, ms = Math.min(50, gap); last = t; if (aim && !glide) { point(found(aim)); aim = null; }
-    const crossing = line.turn(ms), coming = light.settle(calm.matches ? Infinity : ms); if (glide) fly(ms); const moving = fade(ms) || !!glide; if (moving) slow = mix(slow, gap, .1);
+    asked = 0; const gap = last ? t - last : 16, ms = Math.min(250, gap); last = t; if (aim && !glide && !tale) { const it = found(aim); point(it && it.part !== close?.part ? it.part : null); aim = null; }
+    const crossing = line.turn(ms), coming = light.settle(calm.matches ? Infinity : ms), plays = !!tale?.goes && on; if (plays) play(ms); if (glide) fly(ms); const moving = fade(ms) || !!glide || plays; if (moving) slow = mix(slow, gap, .1);
     const sharp = !moving ? full : slow > 26 && dots > 1 ? Math.max(1, dots - .5) : dots; if (sharp !== dots) { dots = sharp; slow = 0; light.resize(W, H, dots); stale = true; }
     if (stale) draw(); else if (cut || coming) { cut = false; light.join(); } if (crossing || coming || moving) wake(); else last = 0;
   }
   // The line sets out when the picture is there and someone looks at it.
   const begin = (now) => { if (built && !begun && (on || now || calm.matches)) { begun = true; line.open(); } };
-  size(); show(); layer.inert = true;
+  const still = (yes) => { layer.inert = yes; if (tell) tell.inert = yes; }; size(); show(); still(true);
   // The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn.
   const worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }), ready = new Promise((done, fail) => {
-    worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); await light.bake(); if (signal.aborted) return; built = true; layer.inert = false; draw(); stage.prepend(canvas); begin(); done(); };
+    worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); still(false); stage.prepend(canvas); begin(); done(); };
     worker.postMessage({ scene: scene.name, phone });
   });
-  canvas.addEventListener('webglcontextrestored', async () => { await light.bake(); draw(); });
+  async function prepare() { built = false; await light.prepare(); if (signal.aborted) return; told?.put(light, tale?.t); built = true; draw(); }
+  canvas.addEventListener('webglcontextrestored', prepare);
   return {
-    ready, play() { on = true; begin(); }, pause() { on = false; }, resize() { if (stage.clientWidth) { size(); show(); if (built) draw(); } },
-    calm() { if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker.terminate(); cancelAnimationFrame(asked); light.off(); stage.remove(); },
+    ready, play() { on = true; begin(); if (tale) wake(); }, pause() { on = false; }, resize() { if (stage.clientWidth) { size(); show(); if (built) draw(); } },
+    calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker.terminate(); cancelAnimationFrame(asked); light.off(); stage.remove(); },
   };
 }

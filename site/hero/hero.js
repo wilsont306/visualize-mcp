@@ -40,5 +40,5 @@ async function show(subject) {
 const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
 for (const tab of tabs) tab.addEventListener('click', () => { show(tab.dataset.subject); ask(words()); });
 new ResizeObserver(() => made[chosen]?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
-calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { made.biology?.off(); delete made.biology; if (chosen === 'biology') show(chosen); });
+calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { for (const [subject, [kit]] of Object.entries(SCENES)) if (kit === 'drawn') { made[subject]?.off(); delete made[subject]; } show(chosen); });
 row.classList.add('live'); show(chosen); setTimeout(() => ask(words()), ANYTHING);

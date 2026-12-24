@@ -9,8 +9,10 @@ export function slip(stage, back) {
     // `names`: the layer the names stand in
     tell(what, says, names) {
       if (about.inert) { const at = document.activeElement; came = names.contains(at) ? at : null; }
-      about.inert = false; stage.classList.add('near'); name.textContent = what; line.textContent = says; about.classList.remove('told'); void about.offsetWidth; about.classList.add('told'); button.focus({ preventScroll: true });
+      this.back(); name.textContent = what; line.textContent = says; void about.offsetWidth; about.classList.add('told'); button.focus({ preventScroll: true });
     },
+    // Only the way back, with nothing said.
+    back() { about.inert = false; stage.classList.add('near'); about.classList.remove('told'); },
     // Gives the name to go back to, if one came by the keyboard.
     close() { const keys = button.matches(':focus-visible'), home = keys ? came : null; if (document.activeElement === button) button.blur(); about.inert = true; came = null; stage.classList.remove('near'); return home; },
   };
