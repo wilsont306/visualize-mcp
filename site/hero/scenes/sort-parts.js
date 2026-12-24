@@ -17,6 +17,8 @@ const printed = (text, x, z, size) => shapes(letters(text, x, z, size, .5)), typ
 export function* parts(phone) {
   const L = plan(phone), { rows } = L, { small, to } = lift(L.eye), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), NEAR = 115;   // from how many pixels to a unit one sees the small things
   const PRINTS = 1, flat = (p, line, weight, closed) => p.pen(line.map(([x, z]) => to(x, z, PRINTS)), [INK, 0, weight], closed);   // a line that is only on the page: it is printed over everything that stands there
+  // The frame of a thing once more, a little nearer to the reader and only on the page: of the first one single dots get lost next to walls that one sees edge-on. `x`, `z`, `size`: where the thing is on the page and how large there, `high`: how high up it is, `y`: how high on it the first frame runs.
+  const firm = (p, [x, z], high, size, { outer }, y) => p.at(...to(x, z, high + .1), 0, size * small(high + .1)).pen(outer.map(([u, v]) => [u, y, v]), [INK, 0, .9], true);
 
   /* The rows. What belongs together lies in one tray, as in the frame of a list, and a number is a pile with as many sheets as it says: from far one sees its tens, from near every sheet. */
   for (const [r, [z, w, , , , foot]] of rows.entries()) {
@@ -33,6 +35,7 @@ export function* parts(phone) {
       for (let q = 0; q < n; q += 10) { const up = Math.min(n, q + 10), top = up === n; tens.sheet(box(q, 4), { y: up * t, t: (up - q) * t, top: top ? c : side, side, lip: top ? tint(c, 0xffffff, .5) : tint(side, INK, .25), bevel: .012, print, ink: 0, pen: [ink, top ? 1.05 : .4, top ? 1.2 : 0] }); }
       if (!phone) for (let q = 0; q < n; q++) { const top = q === n - 1; ones.sheet(box(q, top ? 5 : 2), { y: (q + 1) * t, t, top: top ? c : side, side: q % 2 ? tint(side, 0xffffff, .45) : side, lip: tint(side, INK, .42), bevel: top ? .009 : .006, print, ink: 0, pen: top ? [ink, 1.05, 1.2] : q % 10 === 9 ? [ink, .8, 0] : undefined }); }
       for (const p of levels) { if (r) p.sheet(FACE, { y: n * t + .002, t: .002, bevel: 0, top: c, print, ink: GREY }); p.sheet(digits, { y: n * t + .005, t: .003, bevel: 0, top: 0x14203f, ink: 1 }); }   // only the face of a number is grey on the page
+      firm(tens, [across(L, r, i), z], foot + n * SHEET, w, box(n - 1, 4), -.012);
     });
     // the places of the sorted list are written in front of it
     if (last) numbers.forEach((_, i) => { const [x, y, z1] = to(across(L, r, i), frames(L, r)[0][3] - .09, foot); trays.at(x, y, z1).sheet(typed(String(i), 0, 0, phone ? .2 : .15), { y: .003, t: .002, bevel: 0, top: 0x44547f, ink: .9 }); });
@@ -54,7 +57,7 @@ export function* parts(phone) {
 
   /* Where two parts are merged a round plate says what is asked there, again and again. */
   {
-    const p = pile(), SIGN = tint(P.sign.top, 0xffffff, .12); for (const [i, [, x, z, R, h]] of merges(L).entries()) { const [X, Y, Z] = to(x, z, h); p.at(X, Y, Z, 0, R * small(h)).one(i); for (const y of [-.26, -.13, 0]) p.sheet(disc(0, 0, 1, 40), { y, t: .13, top: P.sign.top, side: P.sign.side, print: SIGN, ink: 0, bevel: .03, pen: [P.sign.pen, y ? .5 : 1, y ? 0 : 1.2] }); p.sheet(disc(0, 0, .97, 40), { y: .005, t: .005, bevel: 0, top: P.sign.top, print: SIGN, ink: .16 }).sheet(typed('<=', 0, .38, 1.06), { y: .01, t: .006, bevel: 0, top: P.sign.ink, ink: 1 }); }
+    const p = pile(), SIGN = tint(P.sign.top, 0xffffff, .12); for (const [i, [, x, z, R, h]] of merges(L).entries()) { const [X, Y, Z] = to(x, z, h); p.at(X, Y, Z, 0, R * small(h)).one(i); for (const y of [-.26, -.13, 0]) p.sheet(disc(0, 0, 1, 40), { y, t: .13, top: P.sign.top, side: P.sign.side, print: SIGN, ink: 0, bevel: .03, pen: [P.sign.pen, y ? .5 : 1, y ? 0 : 1.2] }); p.sheet(disc(0, 0, .97, 40), { y: .005, t: .005, bevel: 0, top: P.sign.top, print: SIGN, ink: .16 }).sheet(typed('<=', 0, .38, 1.06), { y: .01, t: .006, bevel: 0, top: P.sign.ink, ink: 1 }); firm(p, [x, z], h, R, disc(0, 0, 1, 40), -.03); }
     yield thing('merge', p, { player: 'plates' });
   }
 
@@ -66,7 +69,7 @@ export function* parts(phone) {
 
   /* The card with the code: from far the lines that decide, from near all that merges two parts. */
   if (L.card) {
-    const p = pile(), { wide, tall, high: h, inset } = CARD, [x, , z] = to(...L.card, h); for (const [y, top] of [[-.08, 0xdfe7f6], [-.04, 0xeaf0fa], [0, P.card]]) p.at(x, h, z).sheet(card(0, 0, wide, tall, .05, 5), { y, t: .04, top, side: tint(P.tray[0], 0xffffff, .3), print: 0xffffff, ink: 0, pen: y ? [P.edge, .5, 0] : [INK, 1, 1.2] }); yield thing('code', p, { player: 'card' });
+    const p = pile(), { wide, tall, high: h, inset } = CARD, [x, , z] = to(...L.card, h); for (const [y, top] of [[-.08, 0xdfe7f6], [-.04, 0xeaf0fa], [0, P.card]]) p.at(x, h, z).sheet(card(0, 0, wide, tall, .05, 5), { y, t: .04, top, side: tint(P.tray[0], 0xffffff, .3), print: 0xffffff, ink: 0, pen: y ? [P.edge, .5, 0] : [INK, 1, 1.2] }); firm(p, L.card, h, 1 / small(h), card(0, 0, wide, tall, .05, 5), -.009); yield thing('code', p, { player: 'card' });
     const write = (lines, { size, first, row }) => { const p = pile().at(x, h, z); lines.forEach((line, i) => { let at = inset; for (const text of line.split(/\b(left|right)\b/)) { p.sheet(shapes(letters(text, at, first + i * row, size, 0, true)), { y: .0025, t: .002, bevel: 0, top: P[text] ?? 0x1d2747, ink: .95 }); at += text.length * .6 * size; } }); return p; };
     yield thing('code', write(LINES, CARD), { upto: NEAR, player: 'card', bare: true }); yield thing('code', write(CODE, CARD.all), { from: NEAR, player: 'card', bare: true });
   }
