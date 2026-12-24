@@ -11,10 +11,12 @@ export function slider(stage, d, calm) {
   let at = 1, wave = 0, book, way = null, held = null, asked = 0, last = 0, moved = 0;
 
   // While the book covers part of the desk, nothing under it can be reached; a touch on the desk slides the book away first.
-  const least = () => (d.phone ? 14 : 30) / d.W, split = () => at > least() + .001;
+  const split = () => at > .001;
+  // The handle stays in reach at either edge; on a phone it is a tab half out of the way.
+  const tuck = (x) => { const room = d.phone ? 2 : 26; return Math.max(0, room - x) - Math.max(0, room - (d.W - x)); };
   const set = (to) => {
-    at = clamp(to, least(), 1); const x = at * d.W; page.style.clipPath = `inset(0 ${(d.W - x).toFixed(1)}px 0 0)`; seam.style.transform = `translateX(${x.toFixed(1)}px)`;
-    d.names.inert = split(); stage.classList.toggle('split', split()); seam.classList.toggle('at-start', at < .16); seam.classList.toggle('at-end', at > .84); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
+    at = clamp(to); const x = at * d.W; page.style.clipPath = `inset(0 ${(d.W - x).toFixed(1)}px 0 0)`; seam.style.transform = `translateX(${x.toFixed(1)}px)`; seam.style.setProperty('--tuck', `${tuck(x).toFixed(1)}px`);
+    d.names.inert = split(); stage.classList.toggle('split', split()); seam.classList.toggle('parked', !split()); seam.classList.toggle('at-start', at < .16); seam.classList.toggle('at-end', at > .84); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
   };
   // One loop for the crossing and for the wave that dies down behind the line.
   const turn = (t) => {
