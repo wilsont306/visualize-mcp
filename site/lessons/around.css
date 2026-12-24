@@ -10,7 +10,10 @@
 .around-home svg { width: 23px; height: 23px; fill: none; stroke: #2b4a8b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .around .around-get { padding: 0 16px; border-radius: 6px; background: #1d2433; color: #fff; font-weight: 560; }
 .around .around-get:hover { background: #2c3548; }
+/* What the page says where no script runs, or one did not come; otherwise the lesson (around.js). */
 .around-off { margin: 40px 20px; font: 420 17px/1.5 var(--font-sans); }
+.around-off a { margin-left: 10px; white-space: nowrap; }
+:root:not(.scripted) .nb, .scripted .around-off { display: none; }
 @media (max-width: 640px) {
   .around { padding: 8px 14px 10px; }
   .around p { order: 1; flex: none; width: 100%; }

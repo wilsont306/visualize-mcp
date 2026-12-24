@@ -32,6 +32,8 @@ for (const one of LESSONS) {
   found.push({ ...one, html: between(page, '<html', '>'), style: between(page, '<style>', '</style>'), body: between(page, '<body>', '<script>'), data: JSON.parse(between(page, 'window.__PARAMS__ =', '</script>').replace(/;\s*$/, '')), script: between(page, '<script type="module">', '</script>') });
 }
 for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of learn.`);
+const WRITING = 'Claude is writing your lesson…'; // what the page says in a chat until its lesson comes. Here the lesson is written, and only has to load.
+if (!found[0].body.includes(WRITING)) throw new Error(`The lesson page no longer says “${WRITING}”: see what it says while it loads.`);
 
 /* ---- What they share ---- */
 await mkdir(to, { recursive: true });
@@ -79,9 +81,9 @@ for (const { name, data } of found) {
 <meta name="description" content="${escaped(data.lesson.goal)}">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script src="around.js"></script>
 <link rel="stylesheet" href="lesson.css">
 <link rel="stylesheet" href="around.css">
-<script src="around.js"></script>
 <script src="${name}-words.js"></script>
 <script src="lesson.js" type="module"></script>
 </head>
@@ -91,8 +93,8 @@ for (const { name, data } of found) {
   <p>A real lesson, made by learn. “Ask” and “More practice” are for your own chat.</p>
   <a class="around-get" href="../#install">Get learn</a>
 </header>
-<noscript><p class="around-off">This lesson needs scripts. <a href="../">Back to the page</a></p></noscript>
-${body.trim()}
+<p class="around-off">This lesson did not load. It needs scripts, and a connection. <a href="${name}.html">Try again</a> <a href="../">Back to the page</a></p>
+${body.trim().replace(WRITING, 'Loading the lesson…')}
 </body>
 </html>
 `);

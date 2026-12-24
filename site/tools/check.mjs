@@ -68,7 +68,8 @@ after(async () => {
   site.close();
 });
 
-function check(name, { path = '', before, three = false, skip, ...options }, run) {
+// `loses`: files are held back on purpose, and the browser says so.
+function check(name, { path = '', before, three = false, skip, loses = false, ...options }, run) {
   it(name, { skip }, async (t) => {
     const context = await (three ? solid : flat).newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     context.setDefaultTimeout(three ? 40000 : 5000);
@@ -87,7 +88,7 @@ function check(name, { path = '', before, three = false, skip, ...options }, run
       failed = error;
     }
     await context.close();
-    assert.deepEqual(trouble.filter((text) => !/WebGL|GL Driver/.test(text)), []); // first, since it is often why the rest failed
+    assert.deepEqual(trouble.filter((text) => !/WebGL|GL Driver/.test(text) && !(loses && /ERR_FAILED|dynamically imported/.test(text))), []); // first, since it is often why the rest failed
     if (failed) throw failed;
   });
 }
@@ -258,6 +259,47 @@ const firstScreen = () => {
 
 // ---------- The lessons ----------
 
+const afresh = async (page, path = '') => { await page.goto('about:blank'); await page.goto(`${site.address}${path}`); }; // a reload would go back to where the page stood
+const running = (page) => page.locator('.lesson iframe:visible').contentFrame();
+const START = 'Start the lesson', LOADS = 'Loading the lesson…', LOST = 'It did not load. Try again';
+
+// Presses the first of these in the open step that can be used, where the mouse finds it, with the page scrolled so that it stands at a height of the window. What is there before is marked, so that one can tell what comes up.
+async function pressFirst(page, these, high) {
+  const at = await page.evaluate(([these, high]) => {
+    const lesson = document.querySelector('.lesson iframe:not([hidden])'), step = lesson.contentDocument.querySelector('.step[data-state=now]');
+    const one = [...step.querySelectorAll(these)].find((each) => each.checkVisibility() && !each.matches(':disabled, [aria-disabled=true]'));
+    if (!one) return null;
+    for (const part of step.querySelectorAll('h2, .q')) part.dataset.old = '';
+    const middle = () => { const { left, top } = lesson.getBoundingClientRect(), its = one.getBoundingClientRect(); return [left + its.left + its.width / 2, top + its.top + its.height / 2]; };
+    scrollBy({ top: middle()[1] - high, behavior: 'instant' });
+    return middle();
+  }, [these, high]);
+  if (at) await page.mouse.click(...at);
+  return Boolean(at);
+}
+
+// In the page: where it stands, once it hasn't moved for so many frames.
+const stands = (frames) => new Promise((done) => {
+  let was, still = 0;
+  requestAnimationFrame(function look() {
+    [still, was] = [scrollY === was ? still + 1 : 0, scrollY];
+    if (still < frames) requestAnimationFrame(look);
+    else done(was);
+  });
+});
+
+// What has come up since; whether all of it is in sight, or its top right under the bar where the window is too low for it; and how much more than the lesson needs its frame has under it.
+async function cameUp(page, what) {
+  await page.evaluate(stands, 3);
+  return page.evaluate((what) => {
+    const lesson = document.querySelector('.lesson iframe:not([hidden])'), main = lesson.contentDocument.querySelector('main'), step = main.querySelector('.step[data-state=now]');
+    const part = [...step.querySelectorAll(what)].find((each) => !('old' in each.dataset));
+    if (!part) return null;
+    const { top } = lesson.getBoundingClientRect(), its = part.getBoundingClientRect(), from = Math.round(top + its.top), to = Math.round(top + its.bottom), under = document.querySelector('.top').offsetHeight;
+    return { step: step.id, words: part.innerText.replace(/\s+/g, ' ').slice(0, 50), from, to, whole: from >= under && (to <= innerHeight || from <= under + 14), spare: lesson.clientHeight > 785 ? lesson.clientHeight - main.offsetHeight : 0 };
+  }, what);
+}
+
 const lessons = () => {
   for (const [subject, one] of Object.entries(LESSONS)) {
     const name = one.page.match(/^lessons\/(\w+)\.html$/)[1];
@@ -294,6 +336,116 @@ const lessons = () => {
     assert.deepEqual([...asked].filter((path) => path.startsWith('/lessons/')).sort(), ['/lessons/cell.webp', '/lessons/lessons.js', '/lessons/show.js']);
   });
 
+  check('where “What it does” leads, a way to start is in sight', { path: '#what' }, async (page) => {
+    for (const [width, height] of [[1440, 900], [1280, 720], [1180, 820], [1024, 768]]) {
+      await page.setViewportSize({ width, height });
+      await afresh(page, '#what');
+      await page.waitForFunction((words) => [...document.querySelectorAll('.cue, .go .btn')].some((one) => { const { top, bottom } = one.getBoundingClientRect(); return one.innerText === words && top > 61 && bottom < innerHeight; }), START);
+    }
+  });
+
+  check('the row under the first picture brings its lesson along', { loses: true }, async (page) => {
+    await page.route('**/hero/{scenes,books}/**', (route) => route.abort()); // the drawings, which this does without
+    for (const { subject } of SUBJECTS.toReversed()) {
+      await page.locator(`.subjects [data-subject=${subject}]`).dispatchEvent('click'); // the row itself shows once a drawing is there
+      assert.deepEqual([await page.locator('[data-fact=ask]').textContent(), await page.locator('.which [aria-pressed=true]').getAttribute('data-lesson'), await page.locator('.go .btn').getAttribute('href'), await page.locator('.lesson img').getAttribute('src')], [LESSONS[subject].ask, subject, `${LESSONS[subject].page}#go`, LESSONS[subject].picture]);
+    }
+  });
+
+  check('while a lesson loads its picture stays, the page says so, and who has gone on is left alone', {}, async (page) => {
+    let held, come;
+    await page.route('**/lessons/lesson.js', async (route) => { await held; await route.continue(); });
+    const field = page.getByLabel('Teach me'), words = 'why the sky is blue at noon', hold = () => { held = new Promise((done) => { come = done; }); };
+    const keyboard = () => page.evaluate(() => [document.activeElement.id || document.activeElement.localName, document.querySelector('.lesson iframe').contentDocument.activeElement.localName]);
+    for (const [goesOn, width, height] of [[false, 1280, 800], [true, 1280, 800], [true, 768, 1024]]) {
+      hold();
+      await page.setViewportSize({ width, height });
+      await afresh(page);
+      await page.locator('.go .btn').click();
+      await page.locator('.go .btn').click();
+      await page.waitForFunction(() => document.querySelector('.lesson iframe').contentDocument.querySelector('#msg')?.checkVisibility());
+      assert.deepEqual([await page.locator('.cue').innerText(), await page.locator('.go .btn').innerText(), await page.locator('#heard').textContent(), await page.locator('.lesson iframe').count()], [LOADS, LOADS, LOADS, 1]);
+      assert.ok(await page.evaluate(() => { const { left, top, width } = document.querySelector('.lesson').getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + 200).closest('.first img'); }), 'its picture is still there');
+      if (goesOn) {
+        await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; }); // not every browser keeps the place by itself
+        await field.fill('');
+        await page.keyboard.type(words.slice(0, 9));
+      }
+      const watched = goesOn ? field : page.locator('.lesson');
+      await page.evaluate(stands, 6);
+      const { y } = await watched.boundingBox();
+      come();
+      await page.locator('.own').waitFor();
+      assert.deepEqual(await keyboard(), goesOn ? ['topic', 'body'] : ['iframe', 'h2']);
+      if (goesOn) {
+        await page.keyboard.type(words.slice(9));
+        assert.equal(await field.inputValue(), words);
+      }
+      await page.evaluate(stands, 6);
+      assert.equal((await watched.boundingBox()).y, y, 'what one looks at stays where it is');
+      assert.equal(await page.locator('.first').isVisible(), false);
+    }
+    hold();
+    await afresh(page);
+    await page.locator('.go .btn').click();
+    await page.locator('.which button').last().click();
+    assert.deepEqual([await page.locator('.lesson iframe').count(), await page.locator('.cue').innerText()], [0, START], 'another picked meanwhile');
+  });
+
+  check('a lesson that does not come says so, and can be tried again', { loses: true }, async (page) => {
+    for (const file of ['cell.html', 'cell-words.js', 'lesson.js']) {
+      await page.route(`**/lessons/${file}`, (route) => route.abort());
+      await afresh(page);
+      await page.locator('.go .btn').click();
+      const says = page.locator('.cue', { hasText: LOST });
+      await says.waitFor();
+      assert.deepEqual([await page.locator('.lesson iframe').count(), await page.locator('.go').isVisible(), await page.locator('#heard').textContent()], [0, true, LOST], file);
+      await page.unroute(`**/lessons/${file}`);
+      await says.click();
+      await running(page).locator('.step[data-state=now] h2').waitFor();
+    }
+  });
+
+  check('a page of its own says the same of its lesson', { path: LESSONS.biology.page, loses: true }, async (page) => {
+    let fail;
+    const held = new Promise((done) => { fail = done; });
+    await page.route('**/lessons/lesson.js', async (route) => { await held; await route.abort(); });
+    await page.reload({ waitUntil: 'commit' });
+    await page.locator('#msg').waitFor();
+    assert.match(await page.locator('body').innerText(), new RegExp(`for your own chat\\.\\s+Get learn\\s+${LOADS}$`));
+    fail();
+    await page.getByText('This lesson did not load.').waitFor();
+    assert.equal(await page.getByText(LOADS).isVisible(), false);
+    await page.unroute('**/lessons/lesson.js');
+    await page.getByRole('link', { name: 'Try again' }).click();
+    await page.locator('.plan-h').waitFor();
+    assert.equal(await page.getByText('did not load').isVisible(), false);
+  });
+
+  check('without scripts a lesson’s own page says what it needs', { path: LESSONS.biology.page, javaScriptEnabled: false }, async (page) => {
+    assert.match(await page.locator('body').innerText(), /^learn\s+A real lesson[^]*This lesson did not load\. It needs scripts, and a connection\. Try again Back to the page$/);
+  });
+
+  for (const [subject, { title }] of Object.entries(LESSONS)) {
+    check(`in “${title}” each step, question and answer comes up whole, wherever its button was`, { viewport: { width: 1280, height: 720 } }, async (page) => {
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      await page.locator('.go .btn').click();
+      await running(page).locator('.step[data-state=now] h2').waitFor();
+      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 56) wrong.add(came); };
+      let came = await cameUp(page, 'h2');
+      for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
+        assert.ok(n < 99, `it does not get on from “${came.words}”`);
+        look(came);
+        const high = highs[n % highs.length];
+        if (n % 2 && await pressFirst(page, '.opt:has(:enabled)', high) && await pressFirst(page, main, high)) look(await cameUp(page, '.band')); // every other one is answered, the rest are skipped
+        assert.ok(await pressFirst(page, main, high) || await pressFirst(page, '.acts button', high), `nothing leads on from “${came.words}”`);
+        came = await cameUp(page, 'h2, .q') ?? came;
+      }
+      look(came);
+      assert.deepEqual([...wrong], []);
+    });
+  }
+
   check('each one starts in its frame at its first step, goes on to the next, and is still there after another', { reducedMotion: 'reduce' }, async (page) => {
     const which = page.locator('.which'), box = page.locator('.lesson');
     assert.equal(await which.getByRole('button').count(), Object.keys(LESSONS).length);
@@ -329,6 +481,16 @@ const lessons = () => {
       await step.getByText('20', { exact: true }).last().waitFor();
     });
   }
+
+  check('the whole lesson at once has no scroll bar of its own, and its own page opens beside it', {}, async (page, t, context) => {
+    await page.locator('.go .btn').click();
+    await running(page).getByRole('button', { name: 'Settings' }).click();
+    await running(page).getByText('The whole lesson').click();
+    await page.waitForFunction(() => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'); return clientHeight > 3000 && contentDocument.documentElement.scrollHeight <= clientHeight; });
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.locator('.other').click()]);
+    await tab.waitForURL(`**/${LESSONS.biology.page}`);
+    assert.ok(await running(page).locator('.nb.whole').isVisible(), 'what one did so far is still there');
+  });
 
   check('on a phone, or in a new tab, it opens on its own page', PHONE, async (page, t, context) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -514,6 +676,7 @@ const wholePage = () => {
           assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], `with “${long}” at ${width}`);
         }
         await page.locator('#topic').fill('');
+        assert.ok(width <= 700 || await page.evaluate(() => document.querySelector('.lesson img').getBoundingClientRect().bottom >= document.querySelector('.lesson').getBoundingClientRect().bottom - 2), `there is a gap under the picture of the lesson at ${width}`);
       }
     });
   }

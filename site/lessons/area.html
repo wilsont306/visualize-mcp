@@ -8,9 +8,9 @@
 <meta name="description" content="Trap the area under a curve between two sums, as tightly as you like.">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script src="around.js"></script>
 <link rel="stylesheet" href="lesson.css">
 <link rel="stylesheet" href="around.css">
-<script src="around.js"></script>
 <script src="area-words.js"></script>
 <script src="lesson.js" type="module"></script>
 </head>
@@ -20,7 +20,7 @@
   <p>A real lesson, made by learn. “Ask” and “More practice” are for your own chat.</p>
   <a class="around-get" href="../#install">Get learn</a>
 </header>
-<noscript><p class="around-off">This lesson needs scripts. <a href="../">Back to the page</a></p></noscript>
+<p class="around-off">This lesson did not load. It needs scripts, and a connection. <a href="area.html">Try again</a> <a href="../">Back to the page</a></p>
 <main class="nb" id="nb">
   <header class="row head" id="head"><div class="mg"></div><div class="main"><span class="lesson" id="head-title">Lesson</span><span class="count" id="count"></span></div></header>
   <!-- The title, with the bar beside it at 600px and wider. On a phone the bar is a row of its own under the title. -->
@@ -30,7 +30,7 @@
       <div class="main">
         <div class="title-row"><h1 class="title" id="title-h" hidden><span id="title">Lesson</span></h1><button class="nav-btn" id="full-top" type="button" aria-label="Expand" hidden></button></div>
         <p class="goal" id="wait-goal" hidden></p>
-        <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
+        <p class="msg" id="msg" role="status">Loading the lesson…</p>
         <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
         <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
       </div>
