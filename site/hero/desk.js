@@ -1,0 +1,129 @@
+// The desk under the words: the page's grid paper folds into a table top, and things made of the same paper stand on it.
+// One unit is d.k pixels at the fold (z = 0). x runs from the middle of the page, y up from the table, z towards the reader.
+// The camera looks straight ahead, so whatever faces the reader keeps its true shape.
+import * as T from '../vendor/three.js';
+import { RoomEnvironment } from '../vendor/three.js';
+export { T };
+
+// Pale tints of the pens on the desk. Ink draws the outlines; yellow is only for what is happening now.
+export const C = {
+  ink: 0x1d2433, line: 0x243f7a, soft: 0x5b7dbd, white: 0xffffff, card: 0xf9fafd,
+  navy: 0xa9bfe8, blue: 0xc9d8f4, sky: 0xdfe8f9, pale: 0xf0f4fc,
+  red: 0xf2b9a9, deep: 0xe38b76, rose: 0xf9dfd7,
+  yellow: 0xffe27a, straw: 0xf8e6a8, cream: 0xfaf0cd,
+  green: 0xb7d8c6, mint: 0xe0efe6, grey: 0xc9d1e0,
+};
+export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+export const mat = (color, more = {}) => new T.MeshStandardMaterial({ color, roughness: .78, envMapIntensity: .55, ...more });
+export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const mix = (a, b, u) => a + (b - a) * u;
+export const ease = (u) => (u = clamp(u), u * u * (3 - 2 * u));
+export const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+const EYE = 12.5, FAR = 23, SQUARE = 28;
+
+/* ---- The pen: the same shape a hair larger, seen from the inside ---- */
+const pen = (width, color) => new T.ShaderMaterial({
+  side: T.BackSide, uniforms: { width: { value: width }, color: { value: new T.Color(color) } },
+  vertexShader: `uniform float width;
+    void main() {
+      vec4 p = vec4(position, 1.); vec3 n = normal;
+      #ifdef USE_INSTANCING
+        p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+      #endif
+      vec4 q = modelViewMatrix * p; q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
+    }`,
+  fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.); }',
+});
+
+/* ---- The desk ---- */
+export function desk(stage, { still }) {
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.NeutralToneMapping;
+  stage.append(renderer.domElement);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(20, 1, 1, 100); camera.position.set(0, EYE, FAR);
+  const room = new T.PMREMGenerator(renderer); scene.environment = room.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .62; room.dispose();
+
+  const small = matchMedia('(max-width: 700px)').matches, places = small ? [[0, 0], [1.2, .6]] : [[0, 0], [1.2, .2], [-1, 1], [.1, -1.3]];
+  for (const [a, b] of places) {
+    const sun = new T.DirectionalLight(0xffffff, 1.8 / places.length), edge = sun.shadow.camera;
+    sun.position.set(-5.2 + a * 1.5, 14, 7 + b * 1.5); sun.target.position.set(0, 0, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
+    [edge.left, edge.right, edge.top, edge.bottom, edge.near, edge.far] = [-8.5, 8.5, 6, -6, 1, 34]; sun.shadow.radius = 5; sun.shadow.bias = -.0004; sun.shadow.normalBias = .018; scene.add(sun, sun.target);
+  }
+
+  const paper = { square: { value: .28 }, tone: { value: new T.Color().setRGB(.988, .992, 1) }, rule: { value: new T.Color().setRGB(.875, .902, .953) } };
+  // The table top is drawn first and hides nothing, so an outline along the foot of a thing shows whole.
+  const flat = (material, order) => { material.depthWrite = false; const m = new T.Mesh(new T.PlaneGeometry(80, 12), material); m.rotation.x = -Math.PI / 2; m.position.z = 6; m.renderOrder = order; scene.add(m); return m; };
+  flat(new T.ShaderMaterial({ uniforms: paper, vertexShader: 'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: `uniform float square; uniform vec3 tone, rule; varying vec3 p;
+      void main() { vec2 q = vec2(p.x / square + .5, p.z / square), w = fwidth(q), d = abs(fract(q + .5) - .5) / w; float on = max(1. - smoothstep(.35, 1.05, d.x), 1. - smoothstep(.35, 1.05, d.y)); gl_FragColor = vec4(mix(tone, rule, on), 1.); }` }), -2);
+  flat(new T.ShadowMaterial({ color: 0x1c2f5c, opacity: .13 }), -1).receiveShadow = true;
+
+  const names = stage.appendChild(document.createElement('div')); names.className = 'names';
+  const marks = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')); marks.setAttribute('class', 'marks'); marks.setAttribute('aria-hidden', 'true');
+  const thin = pen(.00024, C.soft), bold = pen(.00041, C.line), point = V(), ray = new T.Raycaster(), over = new T.Vector2();
+
+  const d = {
+    still, stage, names, scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
+    // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there
+    spot(p) { const s = FAR / (FAR - p.z); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - p.y) * d.k * s - EYE * d.k, s]; },
+    // the place at height y that lies under a pixel of the stage
+    under(x, y, height = 0) { const s = (y - d.F + EYE * d.k) / ((EYE - height) * d.k); return V((x - d.W / 2) / d.k / s, height, FAR - FAR / s); },
+    // the first of these things under a pixel of the stage
+    hit(x, y, things) { over.set(x / d.W * 2 - 1, 1 - y / d.H * 2); ray.setFromCamera(over, camera); return ray.intersectObjects(things, true)[0]; },
+    // outlines and shadows for something new; `fine` takes the thin pen, `bare` none, `flat` lies on something and throws no shadow, `clean` takes none, `quiet` is left alone
+    dress(thing) {
+      const all = []; thing.traverse((m) => { if (m.isMesh && !m.userData.quiet && !m.userData.dressed) all.push(m); });
+      for (const m of all) {
+        const { fine, bare, flat: lies, clean } = m.userData; m.userData.dressed = true; m.castShadow = !lies; m.receiveShadow = !clean; if (bare || lies) continue;
+        const o = m.isInstancedMesh ? new T.InstancedMesh(m.geometry, thin, m.count) : new T.Mesh(m.geometry, fine ? thin : bold); if (m.isInstancedMesh) { o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; }
+        o.userData.quiet = true; o.raycast = () => {}; m.add(o);
+      }
+    },
+    // something that throws a shadow has moved
+    shade() { renderer.shadowMap.needsUpdate = true; },
+    // draw once more, for a scene that stands still
+    wake() { stale = true; if (!asked) asked = requestAnimationFrame(turn); },
+    // what is happening now, in the question's place (nothing: the question again), and what the button does next
+    say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
+    show(next) {
+      now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== thin && one !== bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
+      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
+      tags = (next.labels ?? []).map((label) => { const tag = names.appendChild(document.createElement('b')); tag.className = 'name'; tag.textContent = label.text; return { label, tag }; }); now.size?.(d); draw(0);
+    },
+    act() { now?.act?.(); d.wake(); },
+    play() { if (!on) { on = true; last = 0; d.wake(); } }, pause() { on = false; },
+    get info() { return renderer.info.render; },
+  };
+  let now, shown, tags = [], on = false, asked = 0, stale = true, clock = 0, last = 0, slow = 0, sharp = Math.min(2, devicePixelRatio);
+
+  const size = () => {
+    const words = d.words.getBoundingClientRect(), box = stage.getBoundingClientRect(), bar = d.bar.offsetHeight; d.W = stage.clientWidth; d.H = stage.clientHeight; d.F = Math.round(words.bottom - box.top + 10); d.phone = d.W < 700;
+    const room = d.H - bar - d.F, across = (d.phone && shown?.phone) || shown?.width || 11.2; d.k = clamp(Math.min(d.W / (d.phone ? across * 1.2 : 14.4), room / (shown?.deep ?? 3.4)), 20, 150);
+    renderer.setPixelRatio(sharp); renderer.setSize(d.W, d.H, false); paper.square.value = SQUARE / d.k;
+    const n = 1 / FAR / d.k, eye = d.F - EYE * d.k; camera.projectionMatrix.makePerspective(-d.W / 2 * n, d.W / 2 * n, eye * n, (eye - d.H) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); d.shade();
+  };
+  const draw = (dt) => {
+    now?.tick?.(clock, dt); renderer.render(scene, camera); const lines = [];
+    for (const { label, tag } of tags) {
+      const p = d.phone && label.phone === false ? null : label.at(d); tag.hidden = !p; if (!p) continue;
+      const [x, y, s] = d.spot(p), place = (d.phone && label.phone) || label, [lx, ly] = place.pos ? [d.W / 2 + place.pos[0] * d.k / 100, d.F + place.pos[1] * d.k / 100] : [x + place.to[0] * d.k / 100, y + place.to[1] * d.k / 100], dx = lx - x, aside = Math.abs(dx) > 8;
+      tag.style.transform = `translate(${lx}px, ${ly}px) translate(${!aside ? '-50%' : dx < 0 ? '-100%' : '0'}, ${aside ? '-50%' : ly < y ? '-100%' : '0'})`; lines.push(`<path d="M${x} ${y}L${lx - (aside ? Math.sign(dx) * 2 : 0)} ${ly}"/><circle cx="${x}" cy="${y}" r="2.6"/>`);
+    }
+    const drawn = lines.join(''); if (drawn !== d.drawn) marks.innerHTML = d.drawn = drawn;
+  };
+  // A computer that cannot keep up gets a softer picture rather than a slow one.
+  const turn = (t) => {
+    asked = 0; const dt = last ? Math.min(.05, (t - last) / 1000) : 0; slow = last ? mix(slow, t - last, .1) : slow; last = t; if (on) clock += dt;
+    if (on && slow > 26 && sharp > 1) { sharp = Math.max(1, sharp - .5); slow = 0; size(); }
+    if (on || stale) { stale = false; draw(on ? dt : 0); } if (on) asked = requestAnimationFrame(turn); else last = 0;
+  };
+  // The pointer, for a scene that wants it: move(x, y) while it is over the stage, press(x, y) returns true to take hold, then drag(x, y) and drop().
+  let held = null; const at = (e) => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
+  stage.addEventListener('pointerdown', (e) => { if (held === null && now?.press?.(...at(e))) { held = e.pointerId; stage.setPointerCapture(held); e.preventDefault(); d.wake(); } });
+  stage.addEventListener('pointermove', (e) => { if (held === e.pointerId) now.drag?.(...at(e)); else if (held === null && e.pointerType !== 'touch') now?.move?.(...at(e)); else return; d.wake(); });
+  for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; now.drop?.(); d.wake(); } });
+  stage.addEventListener('pointerleave', () => { now?.leave?.(); d.wake(); });
+  d.resize = () => { size(); now?.size?.(d); stale = true; draw(0); };
+  return d;
+}
