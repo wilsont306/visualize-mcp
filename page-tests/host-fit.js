@@ -36,7 +36,7 @@ const content = (frame) =>
   });
 // Waits until the height the page last asked the host for matches what it shows.
 const fitted = (frame, seen) =>
-  until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 4, 'the page to ask for its height');
+  until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 1, 'the page to ask for its height');
 const frameHeight = async (tab) => (await tab.locator('#f').boundingBox()).height;
 const teach = async (bridge, name) => {
   await bridge.sendToolInput({ arguments: results[name].args });
