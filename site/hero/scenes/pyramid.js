@@ -43,7 +43,7 @@ const place = (way, s) => PLACES[branch(way, s).way].find(([end]) => s <= end);
 // What can be pointed at: a line from a to b, the way and how far along it that is, and how many pixels nearer than the ways themselves it has to be.
 const above = SEAT + 1.8, TARGETS = [
   ...Object.entries(WAYS).flatMap(([way, p]) => p.slice(1, way === 'pit' ? 5 : -1).map((b, i) => [p[i], b, way, MILES[way][i], MILES[way][i + 1], 0])), [[-11, 51], [-11, 64], 'king', above, above, 0],
-  ...SHAFTS.map(([a, b], i) => (i < 2 ? [a, b, 'king', KING, KING, 6] : [a, b, 'queen', QUEEN, QUEEN, 6])),
+  ...Object.entries(SHAFTS).flatMap(([way, two]) => two.map(([a, b]) => [a, b, way, MILES[way].at(-1), MILES[way].at(-1), 6])),
 ];
 
 /* ---- The story: the button's words, what is said (else what there is to say at the end), seconds to move and to rest, and where everything stands then ---- */
@@ -142,8 +142,8 @@ function mount(d) {
   const knife = new T.Plane(V(0, 0, -1)), lid = new T.Plane(V(0, -1, 0)); for (const [group, plane] of [[shell, knife], [face, lid]]) group.traverse(({ material }) => { if (material) Object.assign(material, { clippingPlanes: [plane], clipShadows: true }); });
 
   /* What it shows in the middle: rooms, the shafts behind them, the part shown larger, a scale, north, and somebody 1.7 m tall */
-  const S = 48, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = SHAFTS.map((l) => l.flat());
-  add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); add(pen(shafts, .4, INK, .07), open); const lit = add(pen(shafts, 1.8, C.yellow, .065), open);
+  const S = 48, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = (two, width, color, z) => add(pen(two.map((l) => l.flat()), width, color, z), open);
+  add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); shafts(Object.values(SHAFTS).flat(), .4, INK, .07); const lit = Object.entries(SHAFTS).map(([room, two]) => [room, shafts(two, 1.8, C.yellow, .065)]);
   add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 25, foot + 8, .5);
   const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -6.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
 
@@ -209,7 +209,7 @@ function mount(d) {
     rays.set(fall.map((f) => { const u = ease((light - f.late) / .5), c = f.through ? C.yellow : C.soft; return u ? { ...between(f.from, f.from.clone().lerp(f.to, u), f.through ? .9 : .6), c } : { ...none, c }; })); ring.visible = light > 1;
 
     const [, name, line] = place(way, s), gaps = name === 'Relieving chambers', up = Math.round(here[1] - .65), title = light > 1 ? 'Shape unknown' : s > 0 && name;
-    for (const { tag, text } of labels) tag.classList.toggle('now', !!told && text === title); lit.visible = name === 'Shafts'; lit.geometry.setDrawRange(way === 'king' ? 0 : 12, 12);
+    for (const { tag, text } of labels) tag.classList.toggle('now', !!told && text === title); for (const [room, two] of lit) two.visible = name === 'Shafts' && room === way;
     // How high that is; the gaps are higher up than whoever looks at them.
     const [lowest, highest] = [GAPS[0][0][1], GAPS[4][3][1]], high = gaps ? `${Math.round(lowest)} to ${metres(highest)}` : metres(up), [n, h, hang] = gaps ? [-24, 69, '0, -100%'] : beside(here), [lx, ly] = d.spot(where(n, h));
     level.hidden = closed() || s < 1 || light > 0; level.textContent = `${high} ${up < 0 ? 'down' : 'up'}`; level.style.transform = `translate(${lx}px, ${ly}px) translate(${hang})`;
@@ -234,6 +234,8 @@ function mount(d) {
       const [best] = TARGETS.filter((t) => !(larger && t[5])).map(([a, b, name, s0, s1, less]) => {
         const u = clamp(((n - a[0]) * (b[0] - a[0]) + (h - a[1]) * (b[1] - a[1])) / apart(a, b) ** 2), off = apart(hand, along(a, b, u)) * q; return { off, so: off + less + (name === way ? 0 : .5), way: name, s: mix(s0, s1, u) };
       }).sort((a, b) => a.so - b.so);
+      // The space found in 2017 is no place to walk to: who points at it, sees it as the story has left it.
+      if (!larger && (kept?.aim ?? aim).light > 1 && Math.max(0, apart(hand, [clamp(n, vn - va + vb, vn + va - vb), vh]) - vb) * q < best.so) return;
       if (best.off < reach) return best;
     }
   };

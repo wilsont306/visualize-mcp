@@ -20,7 +20,7 @@ const STACK = [48.84, 50.6, 51.6, 53.2, 54.1, 55.7, 56.9, 58.5, 59.6, 61.3];
 export const GAPS = [...[1, 3, 5, 7].map((i) => box(-13.63, -8.4, STACK[i], STACK[i + 1])), [[-13.63, 61.3], [-8.4, 61.3], [-8.4, 62.4], [-11, 64.05], [-13.63, 62.4]]];
 export const GRANITE = [box(-16, -5.9, 41.8, 43), box(-16, -13.63, 43, 48.84), box(-8.4, -5.84, 44.1, 48.84), ...[0, 2, 4, 6, 8].map((i) => box(-16.1 + i % 4 * .25, -5.7 - i % 3 * .3, STACK[i], STACK[i + 1]))];
 export const ROOF = [[[-11, 64.05], [-11, 66.7], [-17, 62.9], [-16.2, 60.76]], [[-11, 66.7], [-11, 64.05], [-5.8, 60.76], [-5, 62.9]]];
-export const SHAFTS = [[[-6.7, 43.9], [51.4, 81.2]], [[-15.3, 43.9], [-51.9, 80.6]], [[4.5, 22.7], [53.8, 62.8]], [[-4.6, 22.7], [-50.4, 60.6]]];   // two from the King's Chamber, two from the Queen's
+export const SHAFTS = { king: [[[-6.7, 43.9], [51.4, 81.2]], [[-15.3, 43.9], [-51.9, 80.6]]], queen: [[[4.5, 22.7], [53.8, 62.8]], [[-4.6, 22.7], [-50.4, 60.6]]] };   // two from each of the two chambers
 export const SPACE = [18, 66, 17, 5];   // the space found in 2017, about here: its middle, half its length, half its height
 export const PIECE = [-20.2, 13, 40.4, 67.8], TIMES = 5;   // the part shown a second time, larger
 // The courses of the core, thick at the foot and thinner upwards. One here stands for about four real ones.
