@@ -365,7 +365,7 @@ test('a unit of a height or an angle may have a space beside it, and the last ma
 });
 
 test('an operator may have a space on both sides or none, but no space inside it', () => {
-  for (const sign of ['==', '===', '!=', '!==', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', ':=', '->', '=>', '**', '//', '&&', '||', '??', '<<', '>>', '<>', ...'=+*%&^<>×÷·⋅±≈≡≤≥≠→⇒⇔↔∈∉∪∩⊂⊆∧∨']) {
+  for (const sign of ['==', '===', '!=', '!==', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', ':=', '->', '=>', '**', '//', '&&', '||', '??', '<<', '>>', '<>', ...'=+*%&^<>×÷·⋅±≈≡≤≥≠→⇒⇔↔∈∉∪∩⊂⊆∧∨⊕⇌']) {
     const [tight, spaced] = [`x${sign}2`, `x ${sign} 2`];
     assertMarks([
       [tight, [spaced, `x ${sign}2`], [`x${sign}${sign}2`, 'x2', 'x 2']],
@@ -402,6 +402,80 @@ test('an operator may have a space on both sides or none, but no space inside it
     ['localhost:3000', [], ['localhost: 3000', 'localhost 3000']],
     ['cat|dog', [], ['cat | dog', 'cat dog']], // a regular expression
     ['\\d+', [], ['\\d +', '\\d']],
+  ]);
+});
+
+test('a minus may have a space before the number or the letter it belongs to, but not the dash of an option', () => {
+  for (const sign of '=<≤>≥≠≈→∈×·÷') {
+    assertMarks([
+      [`x ${sign} -5`, [`x ${sign} - 5`, `x${sign}-5`], [`x ${sign} 5`]],
+      [`x ${sign} -a`, [`x ${sign} - a`, `x${sign}-a`], [`x ${sign} a`]],
+      [`x ${sign} - a`, [`x ${sign} -a`, `x${sign}-a`], [`x ${sign} a`]],
+      [`x ${sign} ±a`, [`x ${sign} ± a`, `x${sign}±a`], [`x ${sign} a`]],
+    ]);
+  }
+  for (const name of ['x', 'b', 'sin x', 'cos x', 'tan x', 'ln x', 'log x', 'kx + 3', 'GMm/r', 'dy / dx', 'ab^2', 'uv · w', 'ab × c']) assertMarks([[`-${name}`, name === 'b' ? [] : [`- ${name}`], [name, `--${name}`]]]);
+  for (const word of ['and', 'or', 'to', 'from', 'than', 'is']) assertMarks([[`${word} -3`, [`${word} - 3`], [`${word} 3`]]]);
+  for (const before of '([{,;=<≤>≥≠≈→∈*×·/÷^+') assertMarks([[`x${before}-5`, [`x${before}- 5`], [`x${before}5`]]]);
+  for (const value of ['5', '.5', '(a + b)', '√5', '|b|']) assertMarks([[`x = -${value}`, [`x = - ${value}`, `x=-${value}`], [`x = ${value}`]]]);
+  assertMarks([
+    ['-b / (2a)', ['-b/(2a)', '- b / (2a)'], ['b / (2a)', '-b / 2a']],
+    ['x = -b / (2a)', ['x = - b / (2a)', 'x=-b/(2a)'], ['x = b / (2a)', 'x - b / (2a)']],
+    ['(-b ± √(b² - 4ac)) / (2a)', ['(- b ± √ (b² - 4ac)) / (2a)', '(-b±√(b²-4ac))/(2a)'], ['(b ± √(b² - 4ac)) / (2a)', '-b ± √(b² - 4ac) / (2a)']],
+    ['f(-x) = -f(x)', ['f(- x) = - f(x)', 'f(-x)=-f(x)'], ['f(-x) = f(x)']],
+    ['(3, -y)', ['(3, - y)', '(3,-y)'], ['(3, y)', '(-3, y)']],
+    ['{-1, 1}', ['{- 1, 1}', '{-1,1}'], ['{1, 1}']],
+    ['3 × -2', ['3 × - 2', '3×-2'], ['3 - 2']],
+    ['2^-1', ['2^ -1', '2^- 1'], ['2^1', '2-1']],
+    ['y = -|x|', ['y = - |x|', 'y=-|x|'], ['y = |x|']],
+    ['x = ±√2', ['x=±√2', 'x = ± √2', 'x = ±√ 2'], ['x = √2', 'x = -√2', 'x = ±2']],
+    ['x=-√2', ['x = -√2'], ['x=√2']],
+    ['x=-|y|', ['x = -|y|'], ['x=|y|']],
+    ['x > -.5', ['x>-.5'], ['x > .5', 'x > -5']],
+    ['√(x)', ['√ (x)', '√( x )'], ['(x)']],
+    ['±a', ['± a'], ['a', '-a']],
+    ['-cos 2x', ['-cos2x'], ['cos 2x']],
+    ['-ln 2', ['-ln2'], ['ln 2']],
+    ['-i, i', ['-i,i'], ['i, i', '-i i']],
+    ['-a, -b', ['-a,-b'], ['a, b']],
+    ['p ∧ ¬q', ['p∧¬q', 'p ∧ ¬ q'], ['p ∧ q']],
+    ['p∧¬q', ['p ∧ ¬q'], ['p∧q']],
+    ['x²', ['x ²'], ['x2', 'x 2']],
+    ['kq₁q₂', ['kq₁ q₂'], ['kq1q2']],
+    // In a sum mv and cp are no commands.
+    ...['-', '+', '/', '^', '·', '×', '÷', '±', '≤', '≥', '≠', '≈', '→', '∈', '<=', '>=', '!='].map((sign) => [`mv ${sign} mu`, [`mv${sign}mu`], ['mv mu', 'mvmu']]),
+    ['Cp - Cv = R', ['Cp-Cv=R'], ['Cp Cv = R']],
+    ['mv != 0', ['mv!=0'], ['mv ! = 0', 'mv = 0']],
+    ['mv * ../', [], ['mv *../']],
+    ['cp - √(x)', ['cp-√(x)'], []],
+    ['mv - (m + 1)', ['mv-(m+1)'], []],
+    ['cd / && ls', [], ['cd/ && ls', 'cd/&&ls']],
+    ['cd - && ls', [], ['cd- && ls']],
+    // A line of a list, an option, a name, an arrow and a text are none either.
+    ['- milk', [], ['-milk']],
+    ['- a', [], ['-a']],
+    ['-j4', [], ['- j4']],
+    ['-i.bak', [], ['- i.bak']],
+    ['-std=c99', [], ['- std=c99']],
+    ['-login=x', [], ['- login=x']],
+    ['y = --x', [], ['y = - -x', 'y = -- x']],
+    ['-webkit-box', [], ['- webkit-box']],
+    ['-a | b', [], ['- a | b'].slice(1)],
+    ['x <- 5', ['x<-5'], ['x < -5', 'x < - 5']],
+    ['x <- y', ['x<-y'], ['x < -y', 'x < - y']],
+    ['CFLAGS=-O2', [], ['CFLAGS=- O2']],
+    ['x=-$a', [], ['x =-$a', 'x = -$a']],
+    ['if (-d $dir) {', [], ['if (- d $dir) {']],
+    ["if (-e 'a') {", [], ["if (- e 'a') {"]],
+    ['(-f a.txt)', [], ['(- f a.txt)']],
+    ['(-f .a)', [], ['(- f .a)']],
+    ['(-f /a)', [], ['(- f /a)']],
+    ['(-f ~/a)', [], ['(- f ~/a)']],
+    ['npm ls [-g]', [], ['npm ls [- g]']],
+    ['[-g]', [], ['[- g]']],
+    ['m/^-a$/', [], ['m/^- a$/']],
+    ['cat <<-EOF', [], ['cat <<- EOF']],
+    ['<code>-c</code>', [], ['<code>- c</code>']],
   ]);
 });
 
@@ -447,6 +521,9 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['do { x++; } while (x < 5);', ['do{x++;}while(x<5);'], ['do { x++; } while (x > 5);']],
     ['{x} elsewhere', [], ['{x}elsewhere']],
     ['(int) x', ['(int)x', '( int ) x'], ['int x', '(int x)']],
+    ['[Ne] 3s2 3p4', ['[Ne]3s2 3p4', '[ Ne ] 3s2 3p4'], ['[Ar] 3s2 3p4', '[Ne] 3s23p4', 'Ne 3s2 3p4']], // chemistry
+    ...['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'].map((gas) => [`[${gas}]4s2`, [`[${gas}] 4s2`], [`${gas} 4s2`]]),
+    ['[x] 5 eggs', [], ['[x]5 eggs']],
     ['(int)_x', ['(int) _x'], []],
     ['Fe(OH)3', ['Fe(OH) 3'], ['Fe(OH)2', 'FeOH3']],
     ['a-f(x)', ['a-f (x)'], ['a-fx']],
@@ -469,6 +546,12 @@ test('in code a space counts, but for the places where one changes nothing', () 
     // Lisp.
     ['(+ 1 2)', [], ['(+1 2)', '(+ 12)']],
     ['(- 5 3)', [], ['(-5 3)', '(5 - 3)']],
+    ...[...'+-*/<>'].map((sign) => [`(${sign} 2 x)`, [], [`(${sign} 2x)`, `(${sign}2 x)`]]),
+    ['(- x)', [], ['(-x)']],
+    ['(- 5)', [], ['(-5)']],
+    ['(define (f x) (/ x 2))', [], ['(define (f x) (/ x2))']],
+    ...[...'-+±*×·/÷^=<>'].map((sign) => [`(- 2 ${sign} c) + 3`, [`(-2${sign}c)+3`], [`(2 ${sign} c) + 3`]]), // a sum
+    ['(- 3, 4)', ['(-3, 4)'], ['(3, 4)']],
     // HTML.
     ['<p>', ['<p >'], ['< p>', 'p', '</p>']],
     ['</p>', ['</p >'], ['< /p>', '< / p >']],
@@ -503,6 +586,7 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['li:not(:nth-child(2)) a', [], ['li:not(:nth-child(2))a']],
     ['@media screen and (min-width: 600px)', ['@media screen and (min-width:600px)'], ['@media screen and(min-width: 600px)']],
     ['@media (min-width: 600px)', ['@media(min-width: 600px)'], ['@media min-width: 600px']],
+    ['* { margin: 0; }', ['*{margin:0;}'], ['{ margin: 0; }', '* { margin: 0 auto; }']],
     ['[data-on="a"] { color: red; }', ['[data-on="a"]{color:red;}'], ['data-on="a" { color: red; }']],
     ['#00FF00', ['#00ff00'], ['#00 FF 00', '# 00FF00']],
     ['width: calc(100% - 20px)', ['width:calc(100% - 20px)'], ['width: calc(100%-20px)', 'width: calc(100% -20px)']],
@@ -529,6 +613,9 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
       [`${command} 5`, [], [`${command}5`]],
     ]);
   }
+  // Two words are a name, where the first is one of English.
+  for (const name of ['alias name', 'exit strategy', 'kill switch', 'ping pong', 'sleep mode']) assertMarks([[name, [name.replace(' ', '-')], [name.replace(' ', '')]]]);
+  for (const command of ['cd docs', 'git status', 'npm start', 'docker ps']) assertMarks([[command, [], [command.replace(' ', '-')]]]);
   // An option alone. But -x is a sum.
   for (const letter of 'abcdefghijklmnopqrstuvwyz') assertMarks([[`-${letter}`, [`-${letter.toUpperCase()}`], [`- ${letter}`, letter, `--${letter}`]]]);
   assertMarks([
@@ -604,7 +691,7 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
   ]);
 });
 
-test('in a regular expression every space counts, and so in a web address that asks for something', () => {
+test('in a regular expression every space counts, and so in a web address', () => {
   assertMarks([
     ['[a-z]+', ['"[a-z]+"'], ['[a-z ]+', '[a - z]+', '[a-z] +']],
     ['[a-z]', [], ['[a-z ]', '[a - z]']],
@@ -618,6 +705,8 @@ test('in a regular expression every space counts, and so in a web address that a
     ['\\.(jpg)$', [], ['\\.( jpg )$']],
     ['^(ab)', [], ['^( ab )']],
     ['(?:ab)', [], ['(?:ab )']],
+    ['(?i)cat', [], ['(?i) cat', '(? i)cat', '(i)cat']],
+    ['(?P<y>a)', [], ['(?P<y> a)', '(?P <y>a)']],
     ['(cat|dog)', [], ['( cat|dog )', '(cat | dog)']],
     ['gr[ae]y', [], ['gr[ae ]y']],
     ['(ab)+', [], ['(ab )+']],
@@ -647,9 +736,18 @@ test('in a regular expression every space counts, and so in a web address that a
     ['\\dot{x} = [2]y', ['\\dot{x}=[2]y'], []],
     ['P(A|B)', ['P(A | B)', 'P( A|B )'], ['P(AB)', 'P(A||B)', 'P(B|A)']],
     ['Pr(A|B)', ['Pr(A | B)'], ['Pr(AB)']],
+    ['P(A|B) = P(B|A)P(A)/P(B)', ['P(A | B) = P(B | A)P(A) / P(B)', 'P(A|B)=P(B|A) P(A)/P(B)'], ['P(A|B) = P(A|B)P(A)/P(B)', 'P(A|B) = P(BA)P(A)/P(B)']],
+    ['Pr(B|A)*Pr(A)', ['Pr(B | A) * Pr(A)'], ['Pr(B|A)Pr(A)']],
     ['p(a|e)t', [], ['p(a | e)t']],
     ['(cat|dog) food', [], ['(cat | dog) food']],
     ['/search?q=cats&page=2', [], ['/search?q = cats&page=2', '/search?q=cats & page=2']],
+    ['http://a.io:3000/users/5', ['HTTP://a.io:3000/users/5.'], ['http://a.io:3000/ users/5', 'http://a.io:3000 / users / 5', 'http://a.io: 3000/users/5']],
+    ['https://a.io/b-1', [], ['https://a.io / b-1', 'https://a.io/b - 1', 'https:// a.io/b-1']],
+    ['www.a.io/b', ['www.a.io/b.'], ['www.a.io / b', 'www. a.io/b']],
+    ['https://a.io, https://b.io', ['https://a.io,https://b.io'], ['https://a.io https://b.io']],
+    ['https://a.io; x', ['https://a.io;x'], ['https://a.io x']],
+    ['(https://a.io)', ['( https://a.io )'], ['https://a.io']],
+    ['<b>https://a.io</b>', ['<b> https://a.io </b>'], ['<b>https://a.io']],
     ['hello%20world', ['Hello%20World'], ['hello %20world', 'hello% 20world', 'hello%20 world', 'hello world']],
     ['a%2Fb', [], ['a %2Fb', 'a/b']],
     ['caf%C3%A9', [], ['caf%C 3%A9', 'caf%C3 %A9']],

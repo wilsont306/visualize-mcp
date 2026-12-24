@@ -135,16 +135,16 @@ const WHOLE = new RegExp(
     /&(?:#\w+|lt|gt|amp|quot|apos|nbsp|copy)(?:;|$)/,
     // The start of "name='Ana'", "name=$1", "dir=/tmp" and "--color=auto": a shell takes no space there.
     /^(?:local )?[\p{L}_][\p{L}\p{N}_]*=(?:\$[\p{L}\p{N}_]*|(?=['"`/]))|^--[\p{L}\p{N}-]+=/,
-    // A regular expression between slashes, "split(/, /)", and a web address that asks for something, "a.io/?q=cats&page=2", or
-    // has a sign written as a number in it, "hello%20world".
-    /(?<=^|[([{=,:;!?&|] ?|return )\/[^/*][^/]*\/|[^\s'"`()]*\?[\p{L}_]+=(?!=)[^\s'"`(),;]*|[^\s'"`(),%]*%(?:\d[\da-f]|[a-f]\d)(?=[\p{L}%])[^\s'"`(),]*/,
+    // A regular expression between slashes, "split(/, /)", and a web address, or the part of one that asks for something, "?q=cats",
+    // or has a sign written as a number in it, "hello%20world".
+    /(?<=^|[([{=,:;!?&|] ?|return )\/[^/*][^/]*\/|(?:https?:\/\/|www\.)[^\s'"`(),;<>]+|[^\s'"`()]*\?[\p{L}_]+=(?!=)[^\s'"`(),;]*|[^\s'"`(),%]*%(?:\d[\da-f]|[a-f]\d)(?=[\p{L}%])[^\s'"`(),]*/,
   ),
   'gu',
 );
 // An operator with no space round it: "x=5", "n-1", "3:1", "x[i:j]". But between letters a - or / may be in a name or a path,
 // "<b>" is a tag, "a:hover" and "h1:hover" have a colon of their own, and "cat|dog" is a regular expression.
 const OPERATOR = anyOf(
-  /[=!]==|[=!<>+\-*/%&|:]=|[-=]>|\*\*|\/\/|&&|\|\||\?\?|<<|>>|<>|[=+*%&^×÷·⋅±≈≡≤≥≠→⇒⇔↔∈∉∪∩⊂⊆∧∨]/,
+  /[=!]==|[=!<>+\-*/%&|:]=|[-=]>|\*\*|\/\/|&&|\|\||\?\?|<<|>>|<>|[=+*%&^×÷·⋅±≈≡≤≥≠→⇒⇔↔⇌∈∉∪∩⊂⊆∧∨⊕]/,
   /(?<=\P{L})[-/]|[-/](?=\P{L})/,
   /<(?!\/?\p{L}[^<>&|]*>)|(?<!<\/?\p{L}[^<>&|]*)>/,
   /(?<=\p{N}):(?!:?\p{L}{2})|(?<=[[{(][^\]})]*):/,
@@ -164,23 +164,26 @@ const PSEUDO = /(?:(?<!:):\p{L}[\p{L}-]*|^(?:not|is|where|has)(?=\([.#[:]))/.sou
 const FREE = new RegExp(
   anyOf(
     // Round a sign with a space on both sides: "x = 5", "a -> b". (Not the last star of "0 9 * * 1".)
-    /(?<! \*) [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=[-+±!*&$@~√|.#\\]?[\p{L}\p{N}_([{\0])/,
-    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0′])/.source}${OPERATOR}${/(?=[-+±!*&$@~√|\\]?[\p{L}\p{N}_([{\0])/.source}`,
+    /(?<! \*) [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=(?:[-+±] ?[√|.]?|[!*&$@~¬√|.#\\])?[\p{L}\p{N}_([{\0])/,
+    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0′])/.source}${OPERATOR}${/(?=(?:[-+±][√|]?|[!*&$@~¬√|\\])?[\p{L}\p{N}_([{\0])/.source}`,
     // Beside a comma, and round the colon of "a: b" and the bar of "P(A|B)".
-    / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?![\p{L}+*?{]))/,
+    / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?:\*?pr?\(|(?![\p{L}+*?{])))/,
     // Inside brackets, and before them: "print (x)". But "[link] (address)" is no link, nor "a [href]" the CSS "a[href]", nor
     // ":not (.a)" its ":not(.a)", nor "{ { name } }" the "{{ name }}" of a template.
-    /(?<=[({])(?<!(?<!= ?)\{(?=\{[^{}]*\}\})) ?|(?<!(?<!= ?)\{\{[^{}]*\}) ?(?=[)}])|(?<=\[)|(?=\])|(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\[(?!\p{L}{2}))|(?<=[\p{L}\p{M}\p{N}_)}\]]) ?(?=\{)/,
+    /(?<=[({])(?<!(?<!= ?)\{(?=\{[^{}]*\}\})) ?|(?<!(?<!= ?)\{\{[^{}]*\}) ?(?=[)}])|(?<=\[)|(?=\])|(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\[(?!\p{L}{2}))|(?<=[\p{L}\p{M}\p{N}_)}\]*]) ?(?=\{)/,
     `${NOT_IN_CSS}(?<=[\\p{L}\\p{M}\\p{N}_)}′])(?<!${PSEUDO}|\\p{L}{2}-\\p{L}+) ?(?=\\()`,
-    // After them: "(int) x", "} else". But ":not(.a) p" and "$(ls) a" are not ":not(.a)p" and "$(ls)a".
+    // After them: "(int) x", "} else", "[Ne] 3s2". But ":not(.a) p" and "$(ls) a" are not ":not(.a)p" and "$(ls)a".
     `(?<=\\))(?<!(?:\\$|${PSEUDO})\\(.*) ?(?=[\\p{L}\\p{N}_])`,
-    /(?<=\}) ?(?=(?:else|catch|finally|while)\b)/,
+    /(?<=\}) ?(?=(?:else|catch|finally|while)\b)|(?<=^\[(?:he|ne|ar|kr|xe|rn)\]) ?/,
     // CSS wants its numbers as they are, too: "12px", "0 auto".
     `${NOT_IN_CSS}${NUMBER_AND_UNIT}`,
-    // After the sign of a number, "$ 5" or "- 3" (but "(+ 1 2)" is Lisp), after one at the start, "=SUM(A1:A5)", "!x", "-x" or "+ C",
-    // and before one at the end, "n!" or "i++", or "i++)" in a loop.
-    /(?<=[\p{Sc}√]) ?(?=\p{N})|(?<=(?:^|[([,;=<>*/+] ?)[-+±]) ?(?=[\p{N}.(])(?<!\([-+] )/,
-    /(?<=^(?:[=!>]|\.{3})) ?(?=[\p{L}\p{N}(])|(?<=^-) ?(?=\p{L}(?!\p{L}))|(?<=^\+) ?(?=c(?!\p{L}))|(?<=[\p{L}\p{N})]) ?(?=[!?]$)|(?<=[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$|(?:\+\+|--)[;,)\]])/,
+    // After the sign of a number, "$ 5" or "√ x", and after the minus of one, "- 3", "3 and - 3", "x = - b" or "f(- x)" (but "(- x)" may
+    // be Lisp, "(-d $dir)" asks for a folder in Perl, and "[-g]" is an option).
+    /(?<=\p{Sc}) ?(?=\p{N})|(?<=[√¬]) ?|(?<=(?:^|[([{,;=<≤>≥≠≈→∈*×·/÷^+] ?|(?:and|or|to|from|than|is) )[-+±]) ?(?=[\p{N}.(√|])/,
+    /(?<=[,=<≤>≥≠≈→∈×·÷] [-±]) ?(?=\p{L})|(?<=\([-±])(?=\p{L}(?! [./~$\0\p{L}]))/,
+    /(?<=^[-±])(?=\p{L}(?![\p{L}.])|\p{L}+ ?[/+·×^]|(?:sin|cos|tan|ln|log)(?!\p{L}))/,
+    // After a sign at the start, "=SUM(A1:A5)", "!x" or "+ C", and before one at the end, "n!" or "i++", or "i++)" in a loop.
+    /(?<=^(?:[=!>]|\.{3})) ?(?=[\p{L}\p{N}(])|(?<=^\+) ?(?=c(?!\p{L}))|(?<=[\p{L}\p{N})]) ?(?=[!?]$)|(?<=[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$|(?:\+\+|--)[;,)\]])/,
     // In a tag before its end, and just inside or between tags: "<br />", "<h1> Title </h1>". And before what only looks like one:
     // "List <String>" (but not "H <sub>2</sub>O").
     /(?<=<\/?\p{L}[^<>&|]*) ?(?=\/?>)|(?<=<\p{L}[^<>&|]*>)|(?=<\/\p{L})|(?<=>)(?=<)|(?=<\p{L}[^<>&|]*>(?!.*<\/))/,
@@ -194,12 +197,13 @@ const FREE = new RegExp(
 );
 // But in a shell's command a space ends a word, so it counts everywhere except round "|", "&&" or ">" and beside ";":
 // "export X = 5", "chmod u + x a.sh", "head -n 5a.txt" and "cd my app" are all wrong. A command is known by its first word
-// (but "ls = [1, 2]" is Python), by an option ("ls -l", "ls --color=auto", or "-a" alone, but "-x" is a sum), by a test
+// (but "ls = [1, 2]" is Python, "mv - mu" a sum and "ping pong" a game), by an option ("ls -l", "ls --color=auto", or "-a" alone, but
+// "-x" and "-b / 2a" are sums), by a test
 // ([ "$a" = "$b" ]), by "2>" or ">&2", or by a list in braces that belongs to a word: "{a,b}.txt", "src/{a,b}", "{1..5}".
 const SHELL = new RegExp(
   anyOf(
-    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt(?:-get)?|sudo|docker|chmod|chown|umask|alias|kill|sleep|ping|exit) (?!=)|^export \S+=/,
-    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|^-(?!x(?!\p{L}))\p{L}+(?:$|,| ["'./~$\p{L}\p{N}])/,
+    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt(?:-get)?|sudo|docker|chmod|chown|umask|(?:alias|kill|sleep|ping|exit)(?=.*[^\p{L} ])) (?!=|(?:[-+/^·×÷±≤≥≠≈→∈]|[<>!]=) [\p{L}\p{N}(√])|^export \S+=/,
+    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|^-(?!(?:x|sin|cos|tan|ln|log)(?!\p{L}))[a-z]+(?:\d*$|, ?--| (?:["'./~$](?! )|[\p{L}\p{N}]))/,
     /\[ "?\w*\$| [12]>|>&\d/,
     /[./]\{[^\s(}]*,|\{(?:[\p{L}\p{N}]+\.\.|[^\s(}]*,[^\s(}]*\}[./\p{L}][^\s(]*(?!\S))/,
   ),
@@ -208,11 +212,13 @@ const SHELL = new RegExp(
 const FREE_IN_SHELL = / [|&<>]{1,2} | ?; ?|(?<= [12]>>?) ?(?!&)/gu;
 // And in a regular expression every space counts: "[a-z ]+", "\d{2, 4}" and "(ab )+" find something else than "[a-z]+",
 // "\d{2,4}" and "(ab)+". It is known by "\d" or "\.", by "(?:", by a "^" at its start, by "[^a]" or a range, unless that is an
-// index ("x[n-k]"), and with no space in it by "cat|dog", "gr[ae]y", "(ab)+", "(ab){2}" or "a{2,}".
+// index ("x[n-k]"), and with no space in it by "cat|dog", "gr[ae]y", "(ab)+", "(ab){2}" or "a{2,}". So it does in Lisp, where the
+// sign comes first: "(* 2 x)" is not "(* 2x)", nor "(- 5)" "(-5)".
 const REGEX = new RegExp(
   anyOf(
-    /\\(?:[dwsb](?!\p{L})|[.+*?^])|\(\?[:=!<]|^\^/,
+    /\\(?:[dwsb](?!\p{L})|[.+*?^])|\(\?[:=!<a-z]|^\^/,
     /(?<![\p{L}\p{N}_)\]])\[(?:\^|[^\]\s=]*(?:(?<!\p{L})\p{L}-\p{L}(?!\p{L}(?!-))|\p{N}-\p{N})[^\]\s]*\])/,
+    /\([-+*/<>] [\p{L}\p{N}][^\s(),]*(?:\)| (?![-+±*×·/÷^=<>] ))/,
     /^(?!pr?\()\S*(?:\p{L}\|\p{L}|[^[]\]\p{L}|[)\]](?:[+*](?:[)$]|$)|\{\d+[,}])|[\p{L}\p{N}.]\{\d+,\d*\}|\{\d+,\})\S*$/,
   ),
   'u',
@@ -242,7 +248,7 @@ function same(t, a, words) {
 // "CO 2" is "CO2", "Ca 2+" is "Ca2+", "cos 2x" is "cos2x" and the x in 8.5"x11" is no name. And "0xFF" and "1e-5" are numbers in
 // one piece.
 const NAMES =
-  /(?<![\p{L}\p{N}]|\p{N}['"])(?:(?!(?:sin|cos|tan|ln)\p{N})\p{L}*\p{Ll}(?<!\p{Lu}\p{Ll})\p{N}[\p{L}\p{N}]*|0[xX](?:[\da-fA-F]{2,}|[a-fA-F])|0[bo]\d+|\p{N}+(?:\.\p{N}+)?[eE][-+]?\p{N}+)/gu;
+  /(?<![\p{L}\p{N}]|\p{N}['"])(?:(?!(?:sin|cos|tan|ln)\p{N})\p{L}*\p{Ll}(?<!\p{Lu}\p{Ll})\d[\p{L}\d]*|0[xX](?:[\da-fA-F]{2,}|[a-fA-F])|0[bo]\d+|\d+(?:\.\d+)?[eE][-+]?\d+)/gu;
 function hasNames(t, want) {
   let from = 0;
   return (want.match(NAMES) ?? []).every((name) => {
