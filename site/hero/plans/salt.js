@@ -11,20 +11,18 @@ const WIDE = {
   glass: { half: 4.3, top: -2.52, foot: 2.5, round: .8, thick: .2 }, water: -2.1,   // half as wide as this, from here down to there, and how round its corners are; where the water ends at the top
   corner: [-3.62, 1.90], layers: [[6, 8, 9, 10, 11], [5, 6, 8, 9, 10], [3, 5, 7, 7, 8]],   // the lowest ion at the left; layer upon layer, how many ions each row has, the one furthest up the page first
   leaving: [2, 2, 6], seen: { Na: [2, 2, 3], Cl: [2, 3, 3] },              // layer, row and place of the ion on its way out, and of the two one can go up to
-  free: [['Cl', 1.38, -1.02, .52], ['Na', 3.22, -1.02, .52], ['Na', 3.18, .98, .52]],   // ions that float, each with water around: where, and how that is turned
+  free: [['Cl', 1.38, -1.02, .52], ['Na', 3.14, -1.02, .52], ['Na', 3.10, .98, .52]],   // ions that float, each with water around: where, and how that is turned
   alone: [2.05, .42, 2.2],                                                 // a water that holds nobody: where, and which way it points
 };
 // On a phone a narrower glass with a smaller crystal in it, so that each ion is large.
 const PHONE = {
   step: .60, bounds: [-3.7, -3.9, 3.7, 3.9],
   glass: { half: 2.72, top: -3.05, foot: 3.0, round: .8, thick: .2 }, water: -2.6,
-  corner: [-2.02, 2.34], layers: [[4, 5, 7], [3, 5, 6], [3, 4, 5]], leaving: [2, 1, 3], seen: { Na: [2, 2, 1], Cl: [2, 1, 1] },
+  corner: [-2.02, 2.34], layers: [[4, 5, 7], [3, 5, 6], [3, 4, 5]], leaving: [2, 1, 3], seen: { Na: [2, 1, 2], Cl: [2, 2, 2] },
   free: [['Cl', -1.25, -1.35, .52], ['Na', 1.3, -1.42, .52]], alone: [1.9, .45, 2.2],
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
 export const unit = (L) => L.step / STEP;                                  // how large a picometre is
-// Things rise from the crystal outwards: the middle of that wave, how far it goes, and how much slower it is up and down the page.
-export const heart = (L) => [L.corner[0] + 2, L.corner[1] - 1.2, L.glass.half * 1.7, 1.3];
 
 /* ---- The glass and the water in it ---- */
 export const FLOOR = -.90, LEDGES = [[.10, -.12], [.24, -.32], [.40, -.56]];   // how far in from the glass each step begins, and how high it lies
@@ -49,5 +47,5 @@ export const holding = (L, { what, x, y, z }, way, k, up) => { const d = NEAR[wh
 // the corner ion, already a little out of its place, and the three waters that pull at it
 export const corner = (L) => { const home = ion(L, L.leaving), out = { ...home, x: home.x + L.step * .42, y: home.y - .02, z: home.z - L.step * .5 }; return { ...out, home, waters: [-1.95, -.9, .15].map((way, k) => holding(L, out, way, k, k === 1 ? .02 : -.08)) }; };
 // the ions that float: around each six waters, by turns a little higher and lower
-export const shells = (L) => L.free.map(([what, x, z, spin]) => { const o = { what, x, y: what === 'Na' ? .12 : .08, z }; return { ...o, waters: Array.from({ length: 6 }, (_, k) => holding(L, o, spin + k / 6 * TAU, k, (what === 'Na' ? -.18 : -.10) + (k % 2 ? 1 : -1) * (what === 'Na' ? .09 : .07))) }; });
+export const shells = (L) => L.free.map(([what, x, z, spin]) => { const o = { what, x, y: what === 'Na' ? .16 : .08, z }; return { ...o, waters: Array.from({ length: 6 }, (_, k) => holding(L, o, spin + k / 6 * TAU, k, (what === 'Na' ? -.16 : -.10) + (k % 2 ? 1 : -1) * (what === 'Na' ? .09 : .07))) }; });
 export const alone = ({ alone: [x, z, way] }) => ({ x, y: -.1, z, way });
