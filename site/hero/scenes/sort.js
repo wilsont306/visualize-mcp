@@ -28,4 +28,4 @@ const phone = {
   },
 };
 
-export default { name: 'sort', action: 'Run it', layout: (small) => (small ? phone : wide), ground: (small) => ({ bounds: plan(small).bounds, hole: [] }) };
+export default { name: 'sort', parts: PARTS, own: OWN, action: 'Run it', layout: (small) => { const { near, ...all } = small ? phone : wide; return { ...all, near: (part) => near[part] && { inner: [], turn: 0, ...near[part] } }; }, ground: (small) => ({ bounds: plan(small).bounds, heights: [0, .8], hole: [] }) };
