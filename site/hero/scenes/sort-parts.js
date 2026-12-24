@@ -5,7 +5,7 @@ import { TAU, Pile, disc, hyp, lift, mix, steps, tint } from '../sheets.js';
 import { CARD, CODE, DEEP, LAST, LINES, MANY, MARKS, NAMES, ORDER, ROWS, SECTIONS, SHEET, RIM, across, frames, merges, plan, stack, strip, way, ways } from '../plans/sort.js';
 
 // One box of pigments: the ink, the trays [low, high], the numbers from the smallest to the largest, the round plates where two parts are merged, and the two words of the code that have a colour.
-const INK = 0x1f2f57, P = { tray: [0x9db6e6, 0xdfe9fb], floor: 0xe9f0fc, edge: 0x5d77a8, sign: { top: 0xf08a74, side: 0xd1604c, pen: 0x8e2f2f, ink: 0x4a1416 }, card: 0xfbfcff, side: 0xdbe4f4, left: 0x2f5ec4, right: 0xb8402d, number: [0xd6eed8, 0x9ad6c3, 0x5fbcc0, 0x4a98c9, 0x6c78d6] };
+const INK = 0x1f2f57, P = { tray: [0x9db6e6, 0xdfe9fb], floor: 0xe9f0fc, edge: 0x5d77a8, sign: { top: 0xf08a74, side: 0xd1604c, pen: 0x8e2f2f, ink: 0x4a1416 }, card: 0xfbfcff, left: 0x2f5ec4, right: 0xb8402d, number: [0xd6eed8, 0x9ad6c3, 0x5fbcc0, 0x4a98c9, 0x6c78d6] };
 const shade = (n) => { const c = P.number, q = ORDER.indexOf(n) / (ORDER.length - 1) * (c.length - 1), i = Math.min(c.length - 2, q | 0); return tint(c[i], c[i + 1], q - i); };   // in even steps from the smallest number to the largest
 const GREY = .07;                      // how grey a number is printed whose part is in order: all but those of the list one starts with
 
@@ -60,7 +60,7 @@ export function* parts(phone) {
 
   /* What marks in yellow what is going on in the story: a stroke over the face of each number and over each line of the code, cuts through the list, and a rim under each round plate. All are one unit large here. */
   {
-    const p = pile(), YELLOW = { top: 0xffdc5f, print: 0xffe27a, ink: 0, bevel: 0 }; for (const [first, many, shape, y, t] of [[MARKS.stroke, MANY, FACE, 0, .001], [MARKS.cut, MANY - 1, card(-.5, -.5, .5, .5, .1), 0, .02], [MARKS.rim, MANY - 1, disc(0, 0, 1, 48), 0, .02], [MARKS.line, LINES.length, card(-.5, -.5, .5, .5, .05), 0, .001]]) for (let i = 0; i < many; i++) p.one(first + i).sheet(shape, { y, t, ...YELLOW });
+    const p = pile(), YELLOW = { top: 0xffdc5f, print: 0xffe27a, ink: 0, bevel: 0 }; for (const [first, many, shape, t] of [[MARKS.stroke, MANY, FACE, .001], [MARKS.cut, MANY - 1, card(-.5, -.5, .5, .5, .1), .02], [MARKS.rim, MANY - 1, disc(0, 0, 1, 48), .02], [MARKS.line, LINES.length, card(-.5, -.5, .5, .5, .05), .001]]) for (let i = 0; i < many; i++) p.one(first + i).sheet(shape, { y: 0, t, ...YELLOW });
     yield thing('story', p, { bare: true, player: 'marks' });
   }
 
