@@ -8,6 +8,7 @@ import { ALGORITHMS, PRACTICE, trace, freshArray, practiceProblem, checkAnswer, 
 import { rng } from './sketch/random.js';
 import { MOVE_ASKS, HOLDS, checkAsks } from './asks.js';
 import { holds } from './holds.js';
+import { typedRow } from './typed.js';
 import { asTyped } from './answers.js';
 
 function el(tag, props = {}, ...children) {
@@ -57,17 +58,19 @@ function nudge(problem, typed) {
 
 // One practice problem as a view, in the shape lesson.js asks its questions with (see typedView there): the question,
 // an answer box, and grade() against the engine's answer. A missed problem can come back in the review as a fresh one
-// of the same kind: practiceView(practiceProblem(name, rand, { kind })), asked with its hint and solution.
-export function practiceView(problem) {
+// of the same kind: practiceView(practiceProblem(name, rand, { kind }), disc), asked with its hint and solution. disc
+// draws the mark by the answer (lesson.js).
+export function practiceView(problem, disc) {
   const id = `algo-answer-${Math.random().toString(36).slice(2, 8)}`;
   const list = Array.isArray(problem.answer);
   // A position or a count is never negative: the digits keyboard has all it needs.
   const field = asTyped(el('input', { type: 'text', className: 'answer', id, autocomplete: 'off', inputMode: list ? 'text' : 'numeric' }));
   const truth = list ? problem.answer.join(', ') : String(problem.answer);
+  const typed = typedRow(field, disc);
   const v = {
     q: problem.q,
     kind: '',
-    node: el('div', {}, el('p', { className: 'q' }, problem.q), el('label', { className: 'field-label', htmlFor: id }, 'Your answer'), field, el('p', { className: 'small-note' }, `Answer with ${problem.format}.`)),
+    node: el('div', {}, el('p', { className: 'q' }, problem.q), el('label', { className: 'field-label', htmlFor: id }, 'Your answer'), typed.row, el('p', { className: 'small-note' }, `Answer with ${problem.format}.`)),
     box: field,
     // What to type before it can be checked: the right count of numbers.
     get needs() {
@@ -79,16 +82,15 @@ export function practiceView(problem) {
       const right = checkAnswer(problem, said);
       return { right, said, truth, why: right ? '' : nudge(problem, said), because: problem.why };
     },
-    mark: () => {},
+    mark: typed.mark,
     reveal: () => {},
-    reset: () => field.select(),
+    reset: typed.reset,
     lock: () => (field.readOnly = true),
     unlock: () => (field.readOnly = false),
     focus: () => field.focus(),
-    extras: () => [],
     onChange: null,
   };
-  field.after(holds(field, HOLDS.answer));
+  typed.row.after(holds(field, HOLDS.answer));
   field.addEventListener('input', () => v.onChange?.());
   return v;
 }
@@ -342,7 +344,7 @@ export function algorithmBlock(b, ctx) {
   function pose() {
     const kinds = PRACTICE[b.algorithm];
     problem = practiceProblem(b.algorithm, rand, { kind: kinds[made++ % kinds.length] });
-    view = practiceView(problem);
+    view = practiceView(problem, ctx.disc);
     view.onChange = gate;
     tries = 0;
     hinted = false;
@@ -366,6 +368,7 @@ export function algorithmBlock(b, ctx) {
     }
     tell({ block: b.id, type: 'algorithm practice', q: problem.q, answered: r.said, right: r.right, try: tries });
     view.lock();
+    view.mark(r);
     if (r.right) {
       c.tell('right', 'Correct', problem.why);
       return finish(tries === 1 ? 'right first time' : 'right on the second try');
@@ -394,8 +397,7 @@ export function algorithmBlock(b, ctx) {
   // One more try: the answer box opens again, with the hint still in view if it was asked for.
   function again() {
     view.unlock();
-    if (hinted) c.tell('hint', 'Hint', problem.hint);
-    else c.clear();
+    c.clear({ keepHint: true });
     c.primary('Check', check);
     gate();
     c.secondary(hinted ? null : hint);

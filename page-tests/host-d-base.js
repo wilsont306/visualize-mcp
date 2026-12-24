@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { buildLesson } from '../src/page.js';
-import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, loadClip, trackHands, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, browser, resource, openHost, until, now, primary, press, at, goTo, blockOf, setWidth, steady, claude, TOKENS, CHATS, paintChat, show, everyStep, lowContrast, nextLine, loadClip, trackHands, SHOTS, snap, saveSheet, checkAs } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -246,7 +246,7 @@ function cutOff() {
 // In the page: the signs, letters and numbers that are not in the middle of their disc or ring, or do not fit in it.
 function offCentre() {
   const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
-  return [...document.querySelectorAll('.disc, .opt .key, .label-picks .n')].flatMap((e) => {
+  return [...document.querySelectorAll('.disc, .answers .key')].flatMap((e) => {
     if (!e.checkVisibility({ visibilityProperty: true })) return [];
     const inside = document.createRange();
     inside.selectNodeContents(e);
@@ -337,8 +337,7 @@ for (const { name: place, width, full = false, columns } of PLACES) {
       assert.deepEqual([...off.values()], []);
       assert.ok(scenes.length >= 30, 'every scene was looked at');
       assert.deepEqual([...types].sort(), phone ? ['14', '15', '16', '17', '22'] : ['14', '15', '17', '22'], 'every size is in use');
-      // How sure stands in the main button's place until d-answers puts it beside the button.
-      assert.deepEqual(noMain, ['answer options and How sure', 'a put-in-order question'], 'the main button is there on every other kind of step');
+      assert.deepEqual(noMain, [], 'the main button is there on every kind of step');
       if (SHOTS) {
         const shot = (name) => shots.find((s) => s.name === name);
         await saveSheet(`d-base-${place}-${theme}`, full ? STYLES.map((style) => columns.flat().map((scene) => shot(`${scene}, ${style}`))) : columns.map((column) => column.map(shot)), width);
@@ -644,11 +643,14 @@ test('a main button that waits for the student says for what beside it, and a pr
     await press(frame);
     await goTo(frame, 'check');
     await card.locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
-    await card.getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     await waits(host, 'Write why first', card.locator('.explain'));
     await card.getByRole('button', { name: 'Skip' }).click();
     await press(frame); // Next question: the order
-    await press(frame); // Think so
+    const move = card.locator('.order-list .moves > :enabled').first();
+    await waits(host, 'Change the order first', move);
+    await move.click();
+    await checkAs(frame, 'Think so');
     await card.getByRole('button', { name: 'Show answer' }).click();
     await press(frame); // Next question: the labels
     await card.locator('.label-picks select').first().selectOption({ index: 1 });
@@ -706,7 +708,7 @@ test('a mark is a disc with a sign of its own for each result, in three sizes, a
     await press(frame);
     await goTo(frame, 'check');
     await card.locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
-    await card.getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     seen.push(await marked(frame));
     await press(frame); // Try again
     await card.locator('.opt').nth(q.answer).click();
@@ -722,7 +724,7 @@ test('a mark is a disc with a sign of its own for each result, in three sizes, a
     await press(frame);
     await goTo(frame, 'check');
     await now(frame).locator('.opt').nth(blockOf('balisong-y2k', 'quiz').questions[0].answer).click();
-    await now(frame).getByRole('button', { name: 'Not sure', exact: true }).click();
+    await checkAs(frame, 'Not sure');
     seen.push(await marked(frame));
   });
   assert.deepEqual(seen.map(({ sign, ...mark }) => mark), [['wrong', 'Not quite'], ['right', 'Correct'], ['unsure', 'Correct, but you weren’t sure']].map(([ground, said]) => ({ ground, words: 'on-mark', read: false, said })));
@@ -811,7 +813,7 @@ test('a number of two digits fits its ring, or its column, at every size of text
         await press(frame);
         await holds('where it went wrong', card.locator('.went-wrong .btn-row'), 12);
         await goTo(frame, quiz.id);
-        await holds('a label question', card.locator('.label-picks .n'), 10);
+        await holds('a label question', card.locator('.label-picks .key'), 10);
         await goTo(frame, last);
         const tens = frame.locator('.chip').filter({ has: frame.locator('.n', { hasText: /^1[012]$/ }) });
         if (!phone) await holds(full ? 'the end of the outline' : 'the end of the rail', tens, 3);
@@ -852,7 +854,7 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
     const q = blockOf('quicksort', 'quiz').questions[0];
     const card = now(frame);
     await card.locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
-    await card.getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     assert.equal(await nextLine(frame), null, 'a missed one');
     await press(frame); // Try again
     await card.locator('.opt').nth(q.answer).click();
@@ -916,8 +918,9 @@ test('a clip’s parts stand 8px apart, and those of a comparison of two 12px, i
 // ---- The reader's own colours --------------------------------------------------------------------------------------------
 // In the page: what is lost where the reader's own colours (a Windows contrast theme) take the page's. Their highlight
 // fills the main button and what is chosen, and no other; a button that is off is in their grey, edge and words, and any
-// other has an edge; of the rows of a list the one in play has the rule; and a figure keeps its colours: each one in its
-// key is there once, and a bar has the one the key gives it. seen: which of these were there to see.
+// other has an edge; of the rows of a list the one in play has the rule; a mark is in their colours wherever it stands;
+// and a figure keeps its colours: each one in its key is there once, and a bar has the one the key gives it. seen: which
+// of these were there to see.
 function lost() {
   const probe = document.body.appendChild(document.createElement('i'));
   probe.style.forcedColorAdjust = 'none';
@@ -926,6 +929,7 @@ function lost() {
     return getComputedStyle(probe).color;
   };
   const [ground, grey, highlight, onHighlight] = ['Canvas', 'GrayText', 'Highlight', 'HighlightText'].map(theirs);
+  const ours = ['right', 'wrong', 'unsure'].map((result) => theirs(`var(--ds-${result})`));
   probe.remove();
   const off = [];
   const seen = new Set();
@@ -946,6 +950,7 @@ function lost() {
     const ruled = rule.content !== 'none' && parseFloat(rule.borderLeftWidth) > 0 && rule.borderLeftColor !== ground;
     check('the rule of the row in play', ruled === e.matches('.on, [aria-current="step"]'), e);
   }
+  for (const [e, style] of all('.disc:not(.now)')) check('a mark', !ours.includes(style.backgroundColor), e.parentElement.parentElement);
   const key = all('.sw');
   for (const [e, style] of key) check('a colour in a key', key.filter(([, other]) => other.backgroundColor === style.backgroundColor).length === 1, e.parentElement);
   for (const [e, style] of all('.bars .bar')) {
@@ -954,7 +959,7 @@ function lost() {
   }
   return { off, seen: [...seen] };
 }
-test('in the reader’s own colours the main button and what is chosen are filled, a button that is off is grey, one row of a list has the rule, and a figure keeps its colours and reads, on every kind of step', { timeout: 300000 }, async () => {
+test('in the reader’s own colours the main button and what is chosen are filled, a button that is off is grey, one row of a list has the rule, a mark is in theirs, and a figure keeps its colours and reads, on every kind of step', { timeout: 300000 }, async () => {
   const GROUND = { dark: '#000000', light: '#FFFFFF' };
   // The harder way round: Claude in one mode, the reader's colours in the other.
   for (const [theme, reader, width] of [['light', 'dark', 717], ['dark', 'light', 390]]) {
@@ -984,7 +989,7 @@ test('in the reader’s own colours the main button and what is chosen are fille
       assert.deepEqual(ring, ['solid', '3px', true], 'the ring is in their highlight too');
     });
     assert.deepEqual([...off.values()], [], `Claude ${theme}, the reader's ground ${reader}, ${width}px`);
-    assert.deepEqual([...seen].sort(), ['a bar of a colour in the key', 'a button that is off', 'a colour in a key', 'any other button', 'the main button', 'the rule of the row in play', 'what is chosen']);
+    assert.deepEqual([...seen].sort(), ['a bar of a colour in the key', 'a button that is off', 'a colour in a key', 'a mark', 'any other button', 'the main button', 'the rule of the row in play', 'what is chosen']);
   }
 });
 

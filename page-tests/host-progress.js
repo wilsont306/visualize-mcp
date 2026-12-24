@@ -6,7 +6,7 @@
 // anything. Misses come back in the review, as a new case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went, steady } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went, steady, checkAs } from './harness.js';
 
 useHost();
 
@@ -106,7 +106,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     // Every question right, and sure of it.
     for (const q of lesson.blocks[n('check') - 1].questions) {
       await now(frame).locator('.opt').nth(q.answer).click();
-      await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+      await checkAs(frame, 'Sure');
       assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
       await press(frame); // Next question, then Continue
     }
@@ -179,7 +179,7 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     // Straight to the questions: the quiz wrong twice, the first problem right, the second passed by.
     await toQuestions(frame);
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so');
     await press(frame); // Try again
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame); // Check: the answer is shown
@@ -293,7 +293,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
   try {
     await toQuestions(frame);
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so');
     await press(frame); // Try again
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame); // the answer is shown
@@ -309,10 +309,10 @@ test('a missed question with a new case (again) gets that case in the review; wi
 
     // The quiz question's new case, with its own options.
     assert.equal(await at(frame), 'step-check-0-review');
-    assert.match(await now(frame).locator('.was').textContent(), /^You answered .* before\. Try the same idea on a new case:$/);
+    assert.equal(await now(frame).locator('.was').textContent(), `You said “${q.options[wrong]}”. Try it on a new case.`);
     assert.match(await now(frame).locator('.q').textContent(), /\[9, 7, 5, 3, 1\]/);
     await now(frame).locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
-    await now(frame).getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so');
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
     // The problem's new case, marked against its own answer.
@@ -359,7 +359,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
 
     // A wrong answer: the student is on that step now, and the recap counts it and lists it, at once.
     await quiz.locator('.opt').nth(wrong).click();
-    await quiz.getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so', quiz);
     assert.match(await quiz.locator('.band').textContent(), /^Not quite/);
     assert.equal(await chip(frame, 3).getAttribute('aria-current'), 'step');
     assert.match(await recap.locator('.tally').textContent(), /0 of 4\s*right first time\s*1\s*still to put right/);
@@ -377,7 +377,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), 'Review, 1 to go over', 'they are on the review, one row for all of it');
     // The review asks the question's new case.
     await review.locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
-    await review.getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so', review);
     assert.match(await review.locator('.band').textContent(), /^Correct/);
     // Put right in the review (on its new case): the recap and the quiz's mark follow.
     assert.match(await recap.locator('.tally').textContent(), /\D1\s*put right in the review/);

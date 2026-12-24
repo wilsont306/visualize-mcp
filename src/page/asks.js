@@ -10,6 +10,7 @@ const HINT_FIRST = 'A hint first, please.';
 const HINT = 'Can you give me a hint?';
 const IDEA = 'Can you explain the idea behind this?';
 const NEEDED = 'Which idea do I need here?';
+const SIMILAR = 'Can you show me a similar example?';
 const ANOTHER = 'Can you ask me another one like this?';
 const WALK = 'Can you walk me through it?';
 
@@ -69,8 +70,9 @@ export const WHY_ASKS = {
 // student's latest answer ({ right, said, truth, sure }), or null. shown: the answer is on the card (it was right, or
 // given). Until it is, a hint comes first and the lesson's own questions wait (sealed), since they may lean on the
 // answer. A right guess is on the card only once the student has said why it is right (or skipped that): until then
-// the hint is toward the reason, which is theirs to write. noun names the check in the hints ("the practice problem"),
-// for one that sits far from Ask, so they read as being about it.
+// the hint is toward the reason, which is theirs to write. After a miss the card has a hint of its own to press, so the
+// list asks for a similar example instead. noun names the check in the hints ("the practice problem"), for one that
+// sits far from Ask, so they read as being about it.
 export function checkAsks(what, r, shown, noun = null) {
   const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} ${quoted(clip(r.said, 200))}`;
   const hint = noun ? `Can you give me a hint for ${noun}?` : HINT;
@@ -81,7 +83,7 @@ export function checkAsks(what, r, shown, noun = null) {
   }
   if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
-  if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], hint, needed], sealed: true };
+  if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], noun ? `Can you show me an example like ${noun}?` : SIMILAR, needed], sealed: true };
   return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${quoted(clip(r.truth, 200))}.`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 

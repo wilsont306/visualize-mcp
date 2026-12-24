@@ -309,11 +309,11 @@ test('a quiz hint rules out one more wrong option, with why, before the answer i
   await reach('check');
   const q = now();
   await q.locator('.opt').nth(0).click(); // 4: not quite
-  await q.getByRole('button', { name: 'Think so' }).click();
+  await primary().click(); // Check
   assert.match(await band().textContent(), /^Not quite/);
   await q.getByRole('button', { name: 'Need a hint?' }).click();
   assert.equal(await q.locator('.opt.out').count(), 1, 'one more wrong option ruled out');
-  assert.match(await band().textContent(), /^Hint\s*It isn't [A-D] either:/);
+  assert.match(await band().textContent(), /^Not quite.*Hint\s*It isn't [A-D] either:/s, 'the hint comes under what was said');
   assert.equal(await q.locator('.opt.out input').isDisabled(), true);
   assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
 });
@@ -326,7 +326,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
   // Python's output was shown, so the same guess again would test memory: the review asks why instead.
-  assert.match(await now().locator('.was').textContent(), /You predicted\s*\[70, 85, 90\] \[70, 85, 90\]\. Python printed\s*\[70, 85\] \[70, 85, 90\]\./);
+  assert.equal(await now().locator('.was').textContent(), 'You predicted “[70, 85, 90] [70, 85, 90]”. Python printed “[70, 85] [70, 85, 90]”.');
   assert.equal(await now().locator('.q').textContent(), 'Why did it print that?');
   assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'a reason first');
   await now().locator('textarea.reason').fill('backup was copied before the append, so it keeps two items');
@@ -350,7 +350,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   // student's own word, so it is not counted as put right); each step's row in the outline says so.
   assert.equal(await now().getAttribute('id'), 'step-check-0-review');
   await now().getByText('5', { exact: true }).click();
-  await now().getByRole('button', { name: 'Think so' }).click();
+  await primary().click(); // Check
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
   assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
@@ -521,7 +521,7 @@ test('the worked solution seen, then the code written again as the card says to:
     await miss('print(1)');
     await miss('print(2)');
     await showSolution();
-    assert.match(await now(tab).locator('.band').textContent(), /^Worked solution.*Read it, then write it yourself without looking\.$/s);
+    assert.match(await now(tab).locator('.band').textContent(), /^Not quite.*Worked solution.*Read it, then write it yourself without looking\.$/s, 'the solution comes under what was said');
     const what = exercise(lesson, total);
     const own = total.ask[0];
     // As it was when the solution was shown.

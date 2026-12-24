@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, quicksortOf, setWidth, steady, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, quicksortOf, setWidth, steady, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet, checkAs } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -52,7 +52,7 @@ async function answered({ frame }) {
   const quiz = blockOf('quicksort', 'quiz').questions[0];
   await goTo(frame, 'check');
   await now(frame).locator('.opt').nth(quiz.answer).click();
-  await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+  await checkAs(frame, 'Sure');
   await goTo(frame, 'practice');
   await now(frame).locator('.answer').fill('1');
   await press(frame);
@@ -129,7 +129,7 @@ for (const { name, corner, steps, ...where } of FRAMES) {
         if (block.type === 'quiz') {
           await now(frame).locator('.opt').nth(block.questions[0].answer === 0 ? 1 : 0).click();
           await stays('an answer picked');
-          await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+          await checkAs(frame, 'Sure');
           await stays('a miss');
           await panels('the miss');
         }
@@ -715,7 +715,7 @@ test('Settings is a card with a row a setting, the choices on one edge; Enter is
     await lessonIn({ width, full }, async ({ tab, frame }) => {
       await goTo(frame, 'check');
       await now(frame).locator('.opt').first().click();
-      await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+      await checkAs(frame, 'Sure');
       await frame.locator('#settings-btn').click();
       const rows = await frame.evaluate(() =>
         [...document.querySelectorAll('#settings fieldset')].filter((f) => f.checkVisibility()).map((f) => {

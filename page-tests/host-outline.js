@@ -10,7 +10,7 @@
 // in full in the row's tooltip. page-tests/host-d-frame.js measures the places and sizes of all this.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, steady, innerScrolls, SHOTS } from './harness.js';
+import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, steady, innerScrolls, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -176,7 +176,7 @@ test('at 1200px the outline is open beside the card from the opening card on, wi
       await chip(frame, 3).press('b');
       assert.equal(await now(frame).locator('.opt input:checked').count(), 0, 'a letter on a row picks no answer');
       await now(frame).locator('.opt').nth(1).click();
-      await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+      await checkAs(frame, 'Think so');
       // A row opens its step, and the outline stays.
       await chip(frame, 4).click();
       assert.equal(await at(frame), 'step-vs');
@@ -248,7 +248,7 @@ test('at 760px in the chat the rail shows, and Contents opens in the card’s pl
       await press(frame);
       await press(frame);
       await now(frame).locator('.opt').nth(1).click();
-      await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+      await checkAs(frame, 'Think so');
       await chip(frame, 4).click();
       assert.equal(await at(frame), 'step-vs');
 
@@ -421,7 +421,7 @@ test('in the chat the frame is as tall as Contents needs, and fits the card agai
     // The rows with the most to say: the question missed, one of the two problems right, and back on the comparison.
     for (const _ of [1, 2, 3]) await press(frame);
     await now(frame).locator('.opt').nth(1).click();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     await chip(frame, 5).click();
     await now(frame).locator('.answer').fill('15');
     await press(frame);
@@ -518,8 +518,8 @@ test('back on the opening card, its list says how each step went beside its name
     await press(frame);
     await press(frame);
     await now(frame).locator('.opt').nth(1).click();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
-    await chip(frame, 4).click();
+      await checkAs(frame, 'Think so');
+      await chip(frame, 4).click();
     await press(frame);
     assert.equal(await at(frame), 'step-practice');
     await now(frame).locator('.answer').fill('15');
@@ -677,7 +677,7 @@ test('marks, "You are here", Esc and focus: Contents and the outline show each s
     await steady(frame);
     const wrong = blocks[quiz].questions[0].answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
@@ -745,7 +745,7 @@ test('a step’s row says how it went: a check answered, the review, a step to l
     for (const _ of [1, 2, 3]) await press(frame);
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').nth(quick.blocks[2].questions[0].answer).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await press(frame);
     await press(frame);
     assert.equal(await at(frame), 'step-practice');

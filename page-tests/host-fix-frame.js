@@ -15,7 +15,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, opened, at, back, quicksortOf, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, back, quicksortOf, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -1366,12 +1366,12 @@ test('the practice page in the chat says a step taller than the cap goes on belo
     await main().click();
     assert.equal(await at(frame), 'step-practice');
     // Missed twice: the hint, then the worked solution, make the step taller than the cap.
-    for (let k = 0; k < 2; k++) {
-      await frame.locator('.step[data-state="now"] input.answer').fill('3');
+    for (const [said, help] of [['3', 'Need a hint?'], ['4', 'Show solution']]) {
+      await frame.locator('.step[data-state="now"] input.answer').fill(said);
       await main().click();
-      await until(() => frame.locator('.step[data-state="now"] .band').textContent(), (t) => /Not/.test(t), 'the miss marked');
-      if (k === 0) await main().click(); // Try again
+      await frame.locator('.step[data-state="now"] .acts .sec').getByRole('button', { name: help, exact: true }).click();
     }
+    assert.deepEqual(await frame.locator('.step[data-state="now"] .band-h').allTextContents(), ['Not quite', 'Hint', 'Worked solution']);
     const room = frame.locator('#room');
     await until(() => room.isVisible(), Boolean, 'the line, once the step is taller than the cap');
     assert.match(await room.textContent(), /^This step goes on below/);
@@ -1730,7 +1730,7 @@ test("in full screen on a phone, Back to the chat under a sent message, turned d
     // A right answer the student wasn't sure of, explained: the tutor can check the reason, from the foot of the card.
     const card = h.frame.locator('.step[data-state="now"]');
     await card.locator('.opt').nth(results.quicksort.args.lesson.blocks.find((b) => b.id === 'check').questions[0].answer).click();
-    await card.locator('[data-sure="guess"]').click();
+    await checkAs(h.frame, 'Not sure');
     await card.locator('.explain').fill('Each pass sets aside only the biggest, so it is 7 + 6 + 5 + 4 + 3 + 2 + 1.');
     await tap(h, ['main']);
     await tap(h, ['text:Ask the tutor to check it']);

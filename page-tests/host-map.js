@@ -5,7 +5,7 @@
 // and a test path that goes from check to check. page-tests/host-outline.js has the steps down the side at each width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at, toQuestions, onward, back, setWidth, nextLine } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, label, press, opened, shoot, at, toQuestions, onward, back, setWidth, nextLine, checkAs } from './harness.js';
 
 useHost();
 
@@ -53,12 +53,12 @@ async function solve(frame, problem) {
 async function missTwice(frame, q) {
   const wrong = q.answer === 0 ? 1 : 0;
   await now(frame).locator('.opt').nth(wrong).click();
-  await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+  await checkAs(frame, 'Sure');
   assert.equal(await label(frame), 'Try again');
   await press(frame);
   await now(frame).locator('.opt').nth(wrong).click();
   await press(frame);
-  assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+  assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
 }
 
 test('the open card says what comes next, at every width with no outline beside it: the next step, then the review or the recap; not while a question is open or missed', { timeout: 60000 }, async () => {
@@ -104,7 +104,7 @@ test('the open card says what comes next, at every width with no outline beside 
     const [q] = blocks[2].questions;
     await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
     assert.equal(await nextLine(frame), null, 'an answer picked');
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'a miss');
     assert.equal(await nextLine(frame), null, 'the question missed');
     await press(frame);
@@ -477,7 +477,7 @@ test('the Next line, the rail, the outline and Contents read clearly in every st
     // Step 1 read, the run walked past, a miss on step 3, and on to step 4: every mark but the amber one.
     for (const _ of [1, 2, 3]) await press(frame);
     await now(frame).locator('.opt').nth(1).click();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     await frame.locator('.chip').nth(4).click();
     // Text needs 4.5:1, a mark 3:1. At 760px the Next line shows with the rail of numbers, whose tool opens Contents;
     // at 1100px the outline has the names and the summaries; at 390px the marks in the head open Contents.
@@ -564,7 +564,7 @@ test('test me: it opens on the first check, Continue goes on to the next check (
     await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
     assert.equal(await at(frame), `step-${check.id}`);
     await now(frame).locator('.opt').nth(check.questions[0].answer).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     assert.equal(await nextLine(frame), `Next 3 ${run.title}`);
     await press(frame);
     // The run opens on its practice, with the run above it: the question in view, the answer box ready.

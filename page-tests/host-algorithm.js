@@ -178,13 +178,16 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.match(await band.textContent(), /^Not quite/);
     assert.ok(!(await band.textContent()).includes(answer.join(', ')), 'the answer is not shown after one miss');
     assert.equal(await label(frame), 'Try again');
+    assert.equal(await practice.locator('.typed.wrong .disc.wrong').count(), 1, 'its mark is at the end of the answer box');
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
     await card(frame).getByRole('button', { name: 'Need a hint?' }).click();
-    assert.match(await band.textContent(), /^Hint.*smaller than \d+ swaps to position i/s);
+    assert.match(await band.textContent(), /^Not quite.*Hint.*smaller than \d+ swaps to position i/s, 'the hint comes under what was said');
     await press(frame); // Try again
     assert.equal(await label(frame), 'Check');
     assert.equal(await field.evaluate((f) => f.readOnly), false, 'the answer can be changed');
-
+    assert.deepEqual(await band.locator('.band-h').allTextContents(), ['Hint'], 'the hint stays for this try, and what was said of the last one goes');
+    assert.equal(await practice.locator('.typed.wrong, .typed .disc').count(), 0, 'with its mark');
+    assert.equal(await field.evaluate((f) => f.value.slice(f.selectionStart, f.selectionEnd)), wrong.join(', '), 'the answer is selected, to type over');
     assert.equal(await card(frame).locator('.why-off').textContent(), 'Change your answer first', 'the same answer again does not spend the try');
     // A second miss shows the answer, with why and a way to watch it on this array.
     await field.fill([...answer.slice(1), answer[0]].join(', '));
@@ -216,7 +219,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.equal(await label(frame), 'Review the 1 I missed');
     await press(frame);
     assert.equal(await at(frame), 'step-run-0-review');
-    assert.match(await card(frame).locator('.was').textContent(), /^You answered .* before\. Try the same idea on a new case:$/);
+    assert.equal(await card(frame).locator('.was').textContent(), `You said “${wrong.join(', ')}”. Try it on a new case.`);
     const again = (await card(frame).locator('.q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number);
     assert.notDeepEqual(again, problem, 'a new list');
     await card(frame).getByLabel('Your answer').fill(trace('quick', again).rounds[0].join(', '));

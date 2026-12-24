@@ -155,8 +155,11 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 .caption, .small-note, .meta, .count, .status, .cites, .srcs, .credit, .tutor-note, .mode-note, .why-off, .off-why, .alt-note, .code-keys, .unit, .was,
 .photo figcaption, .algo-key, .algo-runs, .rig-key, .range-row, .about-list { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .count, .algo-runs, .about-list dd { font-variant-numeric: tabular-nums; }
-/* The eyebrow: one line over what it names, in sentence case. */
-.eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); margin-bottom: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+/* The eyebrow: one line over what it names, in sentence case. Words that need a second line wrap beside their icon,
+ * which stays level with the first. */
+.eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); margin-bottom: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); text-wrap: balance; }
+.eyebrow:has(> .ic) { flex-wrap: nowrap; }
+.eyebrow > .ic { align-self: start; margin-block: calc((var(--ds-cap-row) - var(--ds-icon)) / 2); }
 .eyebrow:empty { display: none; }
 :is(h1, h2, .eyebrow, .caption, .small-note, .cites, .srcs, .credit, .mode-note, .chip, .map-row) code { font-size: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -322,8 +325,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .seg-track .more { margin-block: calc((var(--ds-mark-track) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
 }
 @media not all and (min-width: 360px) {
-  #bar .ask { width: var(--ds-tap); padding-inline: 0; }
+  #bar .ask { display: inline-flex; width: var(--ds-tap); padding-inline: 0; }
   #bar .ask .word { display: none; }
+  #bar .ask::after { content: none; }
 }
 /* Where the host gives the page its height (the side panel and full screen), a phone's bar stays at the top of the view,
  * and so does the head over the whole lesson, which goes on for many screens: Ask is in reach on every card. Once the page
@@ -462,7 +466,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .cell { position: relative; display: flow-root; min-width: 0; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-card); overflow-wrap: break-word; }
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
  * longest word. In a narrow panel a name as short as print(len(fruits)) is that long. */
-.opts, .order-list, .steps-body, .step-list, .went-wrong, .card-face, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .band .reasons { grid-template-columns: minmax(0, 1fr); }
+.answers, .steps-body, .step-list, .went-wrong, .card-face, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .comment .reasons { grid-template-columns: minmax(0, 1fr); }
 /* The step's heading: its number, then its words, which hang; over them an eyebrow where there is one. */
 .cell-h { display: flex; align-items: flex-start; gap: var(--ds-s3); margin-bottom: var(--ds-s3); }
 .card-title { flex: 1; min-width: 0; }
@@ -471,7 +475,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .card-title h2 .words { min-width: 0; }
 /* What stands in a card's body, one thing under another. A question's own parts stand a little further apart. */
 .body > * + *, .lang-panel > * + * { margin-top: var(--ds-s3); }
-.q + *, .q ~ .opts, .foot > .cites { margin-top: var(--ds-s4); }
+.q + *, .q ~ .answers, .foot > .cites { margin-top: var(--ds-s4); }
 .cites a { text-decoration: underline; }
 
 /* The foot: a rule, then at most two actions, a secondary button on the left and the main one on the right. On a phone
@@ -494,13 +498,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .acts .btn-go { flex: auto; }
   .why-off { flex: 1 0 100%; order: -1; text-align: start; }
 }
-/* How sure: once there is an answer, the first check of a question is one of three buttons, in the main one's place.
- * Enter presses Think so. On a phone the question goes on a line of its own, over the three buttons: of the same width,
- * unless a word needs more. */
-.sure { flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(3, minmax(min-content, 1fr)); align-items: center; gap: var(--ds-s2); }
-.sure-q { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.btn-sure { padding-inline: var(--ds-s1); gap: var(--ds-s1); }
-@media not all and (min-width: 600px) { .sure { grid-template-columns: repeat(3, minmax(min-content, 1fr)); } .sure-q { grid-column: 1 / -1; } }
+/* How sure: a choice in the foot's left slot, once there is an answer to check. On a phone it takes a row of its own over
+ * the main button, its segments as wide as the row lets them be. */
+.sure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s3); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+@media not all and (min-width: 600px) { .acts .sec:has(> .sure), .sure { flex: 1 0 100%; } .sure .seg-group { flex: 1 0 auto; } }
 
 /* What comes next: one quiet line, a link to that step. In the foot's left slot while the foot has no other action, else
  * under the card, its words on the card's text edge. An outline open beside the card shows what is next itself. */
@@ -516,22 +517,24 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* ---- Notes with a rule ------------------------------------------------------------------------------------------ */
 /* The rule in the margin says "this one", 12px left of the text, which keeps the card's text edge: the result of a
  * check and a hint in their own colour, and a note from the lesson or the page in the captions' colour. */
-.band, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out { border-left: var(--ds-rule) solid var(--of, var(--ds-text-2)); padding-left: calc(var(--ds-s3) - var(--ds-rule)); }
-.cell :is(.band, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out) { margin-left: calc(-1 * var(--ds-s3)); }
-/* What a check says: its mark and its word, then the reason, straight under the answer. */
-.band { margin-top: var(--ds-s4); animation: fade-in var(--ds-dur-2) var(--ds-ease); }
-.band > * + * { margin-top: var(--ds-s1); }
-.band > .btn { margin-top: var(--ds-s2); }
+.comment, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out { border-left: var(--ds-rule) solid var(--of, var(--ds-text-2)); padding-left: calc(var(--ds-s3) - var(--ds-rule)); }
+.cell :is(.comment, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out) { margin-left: calc(-1 * var(--ds-s3)); }
+/* The comments, straight under the answer (lesson.js, tell): what a check says, then what was asked for under it (a hint,
+ * the answer), each a comment of its own. In one: its mark and its word, the reason, and once there is nothing more to
+ * answer, a line with what folds away and the sources. */
+.band { margin-top: var(--ds-s4); }
+.comment { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
+.comment + .comment { margin-top: var(--ds-s3); }
+.comment > * + * { margin-top: var(--ds-s1); }
+.comment > .btn { margin-top: var(--ds-s2); }
+.comment-more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s4); }
+.comment-more > details { min-width: 0; }
+.comment-more > [open] { flex-basis: 100%; }
 .band-h { display: flex; align-items: flex-start; gap: var(--ds-s2); font-weight: var(--ds-strong); color: var(--of, inherit); }
 .band-h > :is(.disc, .ic) { margin-block: calc((var(--ds-body-row) - var(--ds-mark)) / 2); }
 .band-h > .ic { width: var(--ds-mark); height: var(--ds-mark); padding: calc((var(--ds-mark) - var(--ds-icon-tool)) / 2); }
-.band .explain { margin-top: var(--ds-s2); }
-.said::before { content: open-quote; }
-.said::after { content: close-quote; }
-.band .reasons { display: grid; gap: var(--ds-s1); }
-.later { display: flex; align-items: flex-start; gap: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.later .ic { margin-top: calc((var(--ds-cap-row) - var(--ds-icon)) / 2); }
-.band .later { margin-top: var(--ds-s2); }
+.comment .reasons { display: grid; gap: var(--ds-s1); }
+.later { color: var(--ds-text-2); }
 /* The guess beside what Python printed, with what differs underlined. */
 .diff { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--ds-s4); align-items: baseline; font: var(--ds-code) var(--font-mono); }
 .diff > span:nth-child(even) { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -544,20 +547,25 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .left-out { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .left-out p + p { margin-top: var(--ds-s1); }
 
-/* What Ask offers: a few questions to tap, a row each, under the card's heading and in the card's own flow: the chat
- * sizes the frame to the page, so a list hung over the card could be cut off at the frame's edge. While it is open,
- * Enter sends the question the keyboard is on: only that one shows ↵, and the card's main button hides its own. */
-.ask-list { margin-bottom: var(--ds-s4); }
+/* What Ask offers: a few questions to tap, a row each, over the card's buttons and in the card's own flow: the chat sizes
+ * the frame to the page, so a list hung over the card could be cut off at the frame's edge. While it is open, Enter sends
+ * the question the keyboard is on, and the main button does not show ↵. Ask says Close then, and is as wide as it was:
+ * the longer word takes its room from the button's sides, so the title beside it does not move. */
+.ask[aria-expanded="true"] { display: inline-grid; grid-template-columns: auto auto; align-content: center; gap: 0 var(--ds-s2); padding-inline: var(--ds-s1); }
+.ask[aria-expanded="true"] > .ic { justify-self: end; }
+.ask[aria-expanded="true"]::after { content: 'Ask'; grid-column: 1 / -1; height: 0; padding-inline: calc(var(--ds-icon) + 2 * var(--ds-s2)) var(--ds-s2); visibility: hidden; }
+.ask-list { padding-top: var(--ds-s4); }
 .ask-list .btn-row { min-height: var(--ds-tap-main); justify-content: space-between; border-radius: 0; border-bottom: var(--ds-line) solid var(--ds-hair); }
-.ask-list .btn-row:first-child { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .btn-row > .ic { color: var(--ds-text-2); }
+@media (forced-colors: active) { .ask-list .btn-row > .ic { color: inherit; } } /* a drawing keeps a colour of its own there */
 .ask-list .small-note { margin-top: var(--ds-s2); }
-.ask-list .btn-row:not(:focus) > .kbd, .cell:has(> .ask-list:not([hidden])) > .acts .kbd { visibility: hidden; }
+.cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
 
-/* What happened to a message for the tutor: a line by the button that sent it (under the card's heading for Ask, just
- * below the foot or line card for a button there), and the text to copy when the page can't be sure it reached the chat.
- * It closes with the line or error card it is under. */
+/* What happened to a message for the tutor: a line by the button that sent it (where Ask's list was for one of its
+ * questions, just below the foot or line card for a button there), and the text to copy when the page can't be sure it
+ * reached the chat. It closes with the line or error card it is under. */
 .tutor { margin-block: var(--ds-s3); }
-.cell-h + .tutor { margin-top: 0; }
 .tutor:last-child { margin-bottom: 0; }
 .tutor-note, .inline-acts + .small-note:not(:empty) { margin-top: var(--ds-s2); }
 .tutor > .tutor-note { margin: 0; }
@@ -567,34 +575,59 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 :is(.line-card, .err-card)[hidden] + .tutor { display: none; }
 
 /* ---- Questions -------------------------------------------------------------------------------------------------- */
-/* The options as whole-row targets, with a letter for the keyboard; once checked, the letter's ring is the mark. */
-.opts { display: grid; gap: var(--ds-s2); }
-.opt { position: relative; display: grid; grid-template-columns: var(--ds-mark) minmax(0, 1fr) auto; gap: var(--ds-s3); align-items: center; min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3);
-  border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-md); cursor: pointer; }
-.opt.mono { font: var(--ds-code) var(--font-mono); }
+/* The answers to a question, a ruled list that reaches into the card's margins: options to pick, items to put in order,
+ * numbers to name. A row starts with a ring that holds its letter or its number (--ring), level with the first line of
+ * its words (--row), and is at least as tall as a main button. */
+.answers { display: grid; list-style: none; margin-inline: calc(-1 * var(--ds-s3)); padding: 0; border-top: var(--ds-line) solid var(--ds-hair); }
+.answers > * { --ring: var(--ds-mark); --row: var(--ds-body-row); position: relative; display: grid; grid-template-columns: var(--ring) minmax(0, 1fr) auto; column-gap: var(--ds-s3); align-items: start; align-content: center; min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3); border-bottom: var(--ds-line) solid var(--ds-hair); }
+:is(.order-list, .label-picks) > * { --ring: var(--ds-num); }
+.answers .key { display: grid; place-content: center; width: var(--ring); height: var(--ring); margin-block: calc((var(--row) - var(--ring)) / 2); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+/* Picked, a row's ring is filled and the row has the rule at its side; once checked, the ring is the mark and the rule
+ * takes the result's colour. A typed answer has them too, its mark at the end of its box. */
+.opt:has(input:checked)::before, :is(.answers > *, .typed):is(.right, .wrong, .unsure)::before { content: ''; position: absolute; inset-block: 0; left: 0; border-left: var(--ds-rule) solid var(--of, var(--ds-text)); }
+.opt:has(input:checked) .key:not(:has(.disc)) { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
+.answers .key:has(.disc) { border: 0; background: none; }
+/* What a row says of itself once the answer is shown. */
+.answers .tag { margin-block: calc((var(--row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
+
+/* An option: the whole row is what to press. One a hint ruled out is struck through, and once checked none can be
+ * pressed, until there is another try. */
+.opt { cursor: pointer; }
+.opt.mono { --row: var(--ds-code-row); font: var(--ds-code) var(--font-mono); }
 .opt input { position: absolute; top: 0; left: 0; width: var(--ds-tap-main); height: 100%; opacity: 0; margin: 0; cursor: inherit; }
-.opt .key { display: grid; place-content: center; width: var(--ds-mark); height: var(--ds-mark); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.opt:has(input:checked) { border-color: var(--of, var(--ds-text)); }
-.opt:has(input:checked) .key { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
-.opt .key:has(.disc) { border: 0; background: none; }
 .opt:has(input:focus-visible) { outline: var(--ds-rule) solid var(--ds-ring); }
-.opt .tag { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--of, var(--ds-text-2)); white-space: nowrap; }
-.opt.locked { cursor: default; }
+.opt:has(input:disabled) { cursor: default; }
 .opt.out { color: var(--ds-text-2); }
 .opt.out > .key + span { text-decoration: line-through; }
-@media (hover: hover) { .opt:not(.locked):hover { background-color: var(--ds-fill); } }
-.order-list { list-style: none; padding: 0; display: grid; gap: var(--ds-s2); }
-.order-list li { display: flex; align-items: center; gap: var(--ds-s1); min-height: var(--ds-tap-main); padding: 0 var(--ds-s1) 0 var(--ds-s3); border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-md); }
-.order-list .item { flex: 1; min-width: 0; }
-/* A row is no wider than the card, and a long name's list fits beside its number. */
-.label-picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s2); }
-.label-picks label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
-.label-picks select { max-width: calc(100% - var(--ds-num) - var(--ds-s2)); }
-.label-picks .verdict { display: inline-flex; align-items: center; gap: var(--ds-s2); }
-.label-picks .n { display: inline-grid; place-content: center; width: var(--ds-num); height: var(--ds-num); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
+@media (hover: hover) { .opt:not(:has(input:disabled)):hover { background-color: var(--ds-fill); } }
+/* An item to put in order, with a tool to move it each way at the row's end, their icons on the text's edge. One that
+ * would move it nowhere does not show, and once checked none does. */
+.order-list .moves { display: flex; margin-block: calc((var(--row) - var(--ds-tap)) / 2); margin-right: calc((var(--ds-icon-tool) - var(--ds-tap)) / 2); }
+.order-list .moves > :disabled { visibility: hidden; }
+/* A number in the drawing and the list to name it from. Once checked, the name stands in the list's place as text, all of
+ * it. The number stays in its ring, for the drawing: the mark comes after the name, which makes room for it, then the
+ * answer, or under it where the row has no more room. */
+.label-picks > * { --row: var(--ds-tap-main); grid-template-columns: var(--ring) minmax(0, 1fr); padding-block: var(--ds-s1); }
+.pick { display: flex; flex-wrap: wrap; column-gap: var(--ds-s2); }
+.pick > select { text-overflow: ellipsis; }
+.pick > .name { max-width: calc(100% - var(--ds-mark) - var(--ds-s2)); margin-block: calc((var(--row) - var(--ds-body-row)) / 2); }
+.pick > .none { color: var(--ds-text-2); }
+.pick > .verdict { display: contents; }
+.pick .disc { margin-block: calc((var(--row) - var(--ds-mark)) / 2); }
+.pick .tag { align-self: center; margin-block: var(--ds-s1); }
+
+/* An answer to type. Checked, its mark stands in the end of its box. A number's unit comes after the box while that leaves
+ * it room for eight digits (--ds-num holds two) and the mark, else on a line under it. Under them, a note once the box is
+ * full. */
 .answer-row { display: flex; align-items: center; gap: var(--ds-s2); }
 .answer { width: 100%; }
-@media (min-width: 600px) { .answer { max-width: calc(var(--ds-measure) / 2); } }
+@media (min-width: 600px) { .answer, .answer-box { max-width: calc(var(--ds-measure) / 2); } }
+.typed { position: relative; flex-wrap: wrap; margin-inline: calc(-1 * var(--ds-s3)); padding-inline: var(--ds-s3); }
+.typed > .unit { min-width: 0; }
+.typed + .small-note { margin-top: var(--ds-s2); }
+.answer-box { position: relative; flex: 1 1 calc(4 * var(--ds-num) + var(--ds-mark) + 4 * var(--ds-s2)); }
+.answer-box .verdict { position: absolute; inset-block: 0; right: var(--ds-s2); display: grid; place-content: center; }
+.typed:is(.right, .wrong) .answer { padding-right: calc(var(--ds-mark) + 2 * var(--ds-s2)); }
 .status { display: flex; align-items: center; gap: var(--ds-s2); }
 .status:empty { display: none; }
 
@@ -894,7 +927,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 @media (forced-colors: active) {
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
-  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .disc.now, .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
+  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .disc.now, .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
   .disc:not(.done, .now) { forced-color-adjust: none; background: CanvasText; color: Canvas; }
   .nb[data-outline] .ol-box .chip[aria-current="step"] { forced-color-adjust: none; outline-color: HighlightText; background: Highlight; color: HighlightText; }
   .nb[data-outline] .ol-box .chip[aria-current="step"] :is(span, code) { border-color: HighlightText; background: none; color: inherit; }
@@ -930,7 +963,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
       <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
     <div id="bar" role="group" aria-label="Lesson controls" hidden>
-      <button class="btn compact ask" id="ask-btn" type="button" aria-expanded="false"><span class="word">Ask</span></button>
+      <button class="btn compact ask" id="ask-btn" type="button"></button>
       <button class="btn-tool" id="full-btn" type="button" aria-label="Expand" hidden></button>
       <button class="btn-tool" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
     </div>

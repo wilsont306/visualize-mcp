@@ -7,7 +7,7 @@
 // host-ask.js covers the list Ask opens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at, toQuestions } from './harness.js';
+import { useHost, results, load, openHost, msg, until, now, press, opened, shoot, at, toQuestions, checkAs } from './harness.js';
 
 useHost();
 
@@ -48,7 +48,7 @@ async function ask(frame, seen) {
   await askFirst(frame);
   await until(() => note(frame), (t) => t === CHECK, 'the note after Ask');
   assert.equal(seen.messages.length, before + 1, 'one question, one message');
-  assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'the note sits under the card’s header, by the Ask button');
+  assert.equal(await now(frame).locator('.foot + #tutor').count(), 1, 'the note sits where the list was, over the card’s buttons');
   assert.equal(await copyShown(frame), false, 'no text box when the message went');
   return seen.messages.at(-1);
 }
@@ -182,7 +182,7 @@ test('after a send the page says to check the chat; a message turned down or not
     await until(() => note(frame), (t) => t === CHECK, 'the check-the-chat note');
     assert.equal(await copyShown(frame), false);
 
-    // Turned down after the student moved on (Claude waited for them to allow it): offered under the card they are on,
+    // Turned down after the student moved on (Claude waited for them to allow it): offered on the card they are on,
     // and Ask there does nothing until the first message is settled.
     let decline;
     answer(bridge, seen, () => new Promise((_, reject) => (decline = reject)));
@@ -193,10 +193,10 @@ test('after a send the page says to check the chat; a message turned down or not
     assert.equal(await at(frame), `step-${result.structuredContent.lesson.blocks[0].id}`);
     await frame.locator('#ask-btn').click();
     assert.ok(await now(frame).locator('.ask-list').isHidden(), 'Ask waits while a message is on its way: no list');
-    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'and nothing under the header');
+    assert.equal(await now(frame).locator('#tutor').count(), 0, 'and no note yet');
     decline(new Error('declined'));
     await until(() => copyShown(frame), Boolean, 'the copy box');
-    assert.equal(await now(frame).locator('.cell-h + #tutor #copy-text').inputValue(), waited, 'under the open card, with the message that waited');
+    assert.equal(await now(frame).locator('.foot + #tutor #copy-text').inputValue(), waited, 'on the open card, over its buttons, with the message that waited');
     assert.equal(await note(frame), COPY);
     assert.equal(seen.messages.length, 5, 'one message at a time');
     answer(bridge, seen, () => ({}));
@@ -261,7 +261,7 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
 
     // Right but not sure: the student says why, then asks the tutor to check it.
     await now(frame).locator('.opt').nth(q.answer).click();
-    await now(frame).locator('.btn-sure[data-sure="guess"]').click();
+    await checkAs(frame, 'Not sure');
     const reason = 'The pivot ends up where it belongs.';
     await now(frame).locator('textarea.explain').fill(reason);
     await press(frame);
@@ -271,7 +271,7 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
     assertRequest(seen.messages[0], 'the reason to check');
     assert.ok(seen.messages[0].startsWith(`I’m on step ${k + 1} of ${blocks.length}, “${blocks[k].title}”, in the lesson “${result.structuredContent.lesson.topic}”. Is my reason right?`) && seen.messages[0].includes(reason), seen.messages[0]);
     await assertByButton(frame, 'Ask the tutor to check it');
-    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'not at the top of the card');
+    assert.equal(await now(frame).locator('.foot + #tutor').count(), 0, 'not over the card’s buttons, where Ask’s is');
     await shoot(tab, frame, 'tutor-check');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -319,7 +319,7 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
     await now(frame2).getByRole('button', { name: new RegExp(`^Line ${n}\\b`) }).click();
     assert.ok(await frame2.locator('#tutor-note').isVisible(), 'back with the card');
 
-    // Closed while the message was on its way, then turned down: the words to copy still show, under the card's header.
+    // Closed while the message was on its way, then turned down: the words to copy still show, over the card's buttons.
     let decline;
     answer(bridge2, seen2, () => new Promise((_, reject) => (decline = reject)));
     const sent = seen2.messages.length;
@@ -328,7 +328,7 @@ test('a button lower in a card says what happened right below it: Ask the tutor 
     await now(frame2).getByRole('button', { name: 'Close' }).click();
     decline(new Error('declined'));
     await until(() => note(frame2), (t) => t === COPY, 'the copy note');
-    assert.equal(await now(frame2).locator('.cell-h + #tutor').count(), 1, 'under the card’s header');
+    assert.equal(await now(frame2).locator('.foot + #tutor').count(), 1, 'over the card’s buttons');
     assert.equal(await frame2.locator('#copy-text').inputValue(), seen2.messages.at(-1));
     assert.ok(await frame2.locator('#copy-text').isVisible(), 'where it can be seen');
     assert.deepEqual(seen2.errors.filter((e) => !/^Failed to load resource/.test(e)), []);

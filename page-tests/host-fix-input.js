@@ -9,7 +9,7 @@
 // phone keyboard is marked right, and the boxes it is typed in are big enough that an iPhone doesn't zoom in on them.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, steady, back, PIXEL, SHOTS, loadClip, trackHands } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, press, opened, shoot, setWidth, steady, back, PIXEL, SHOTS, checkAs, loadClip, trackHands } from './harness.js';
 
 useHost();
 
@@ -101,8 +101,9 @@ const focusOf = (frame) =>
     return `${where}: ${f.tagName.toLowerCase()}${f.id ? `#${f.id}` : ''} ${radio ? `(${radio})` : JSON.stringify(name)}`;
   });
 // Where the lesson is, as the student sees it: the open step, the part of it in play (a how-to card's "2 of 4"), the
-// answer picked there and what its band says, what is open in its place (Contents: rows) or beside it (the outline, or
-// the rail), the view and its display mode, and the choices in the settings.
+// answer picked there and what its comments say (their heads: "Not quite", or "Not quite, Hint"), what is open in its
+// place (Contents: rows) or beside it (the outline, or the rail), the view and its display mode, and the choices in the
+// settings.
 const state = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -112,7 +113,7 @@ const state = (frame) =>
       step: card?.id ?? null,
       part: card?.querySelector('.acts .count')?.textContent ?? '',
       picked: 'ABCDEFGH'[opts.findIndex((o) => o.querySelector('input').checked)] ?? '',
-      band: card?.querySelector('.band:not([hidden]) .band-h')?.textContent.trim() ?? '',
+      band: [...(card?.querySelectorAll('.band:not([hidden]) .band-h') ?? [])].map((h) => h.textContent.trim()).join(', '),
       settings: !$('settings').hidden,
       rows: !$('step-map').hidden,
       outline: $('nb').dataset.outline ?? '',
@@ -399,11 +400,11 @@ const keysTaken = (frame) =>
       pressed = false;
       send(s, { key: 'Enter' });
       if (s.value !== was) s.value = was; // the code editor's new line
-      if (pressed !== s.matches('.opt input, .answer, .code-guess')) wrong.push(`Enter on ${named(s)} ${pressed ? 'presses' : 'does not press'} the main button`);
+      if (pressed !== s.matches('.opt input, .sure input, .answer, .code-guess')) wrong.push(`Enter on ${named(s)} ${pressed ? 'presses' : 'does not press'} the main button`);
     }
     removeEventListener('click', caught, true);
     const picked = () => [...card.querySelectorAll('.opt input')].findIndex((r) => r.checked);
-    for (const s of stops.filter((x) => !x.matches('.opt input'))) {
+    for (const s of stops.filter((x) => !x.matches('.opt input, .sure input'))) {
       for (const init of [{ key: 'b' }, { key: 'ArrowRight', altKey: true }, { key: 'ArrowLeft', altKey: true }]) {
         const was = picked();
         send(s, init);
@@ -416,7 +417,7 @@ const keysTaken = (frame) =>
     return { stops: stops.length, wrong };
   });
 
-test('keys-1: on every card of each lesson, Enter presses the main button from an answer to pick or type in and from no other Tab stop, and letters and Alt+arrows act from none', { timeout: 240000 }, async () => {
+test('keys-1: on every card of each lesson, Enter presses the main button from an answer to pick or type in, or from how sure it is, and from no other Tab stop, and letters and Alt+arrows act from none', { timeout: 240000 }, async () => {
   const wrong = [];
   for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) {
     const host = await lessonIn(name, inChat(760));
@@ -511,7 +512,7 @@ test('keys-3, keys-7: Esc in the whole lesson goes back to the chat on the card 
     const wrong = q.answer === 0 ? 1 : 0;
     const card = frame.locator(`#step-${quiz.id}`);
     await card.locator('.opt input').nth(wrong).check();
-    await card.getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so', card);
     await until(() => focusOf(frame), (f) => f.startsWith(`step-${quiz.id}: button "Try again`), 'the keyboard on Try again');
     await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: 'inline', step: `step-${quiz.id}`, picked: 'ABCDEFGH'[wrong], band: 'Not quite' }, 'Esc after a wrong answer, in the whole lesson');
     // The next Enter is for that question, not the first step.
@@ -540,7 +541,7 @@ test('keys-3, keys-7: Esc in the whole lesson, back to a chat that caps the view
     const wrong = quiz.questions[0].answer === 0 ? 1 : 0;
     const card = frame.locator(`#step-${quiz.id}`);
     await card.locator('.opt input').nth(wrong).check();
-    await card.getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so', card);
     await until(() => focusOf(frame), (f) => f.startsWith(`step-${quiz.id}: button "Try again`), 'the keyboard on Try again');
     await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: 'inline', step: `step-${quiz.id}`, picked: 'ABCDEFGH'[wrong], band: 'Not quite' }, 'Esc in the whole lesson');
     const tryAgain = () =>
@@ -726,7 +727,7 @@ test('keys-8: in the whole lesson, a step picked in the outline takes the keyboa
   }
 });
 
-test('keys-9: a held Enter acts once: on Continue it goes one step, and on Think so it checks without moving on', { timeout: 90000 }, async () => {
+test('keys-9: a held Enter acts once: on Continue it goes one step, and on Check it checks without moving on', { timeout: 90000 }, async () => {
   const host = await lessonIn('quicksort', inChat(717));
   const { tab, frame, seen } = host;
   const hold = async (times = 9) => {
@@ -852,14 +853,14 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await now(frame).locator('.opt').nth(wrong).click();
     await settle(frame);
     await said(frame);
-    await now(frame).getByRole('button', { name: 'Think so' }).click();
+    await checkAs(frame, 'Think so');
     await until(() => state(frame), (s) => s.band !== '', 'the result');
     await settle(frame, 200);
     const result = (await said(frame)).filter((x) => /Not quite/.test(x.text));
     const { why, because } = blocks[quiz].questions[0];
     // Its lines are said as they show: each on its own, not run into the next.
-    assert.deepEqual(result.map((x) => x.text), [`Not quite. ${plainText(why[wrong])} You'll get this one again at the end.`], 'said once');
-    // Right the second time: the reason, and not what is folded under it (why each wrong answer is wrong).
+    assert.deepEqual(result.map((x) => x.text), [`Not quite. ${plainText(why[wrong])} It comes back at the end.`], 'said once');
+    // Right the second time: the reason, and not the line under it (why each wrong answer is wrong, folded).
     await press(frame);
     await now(frame).locator('.opt').nth(blocks[quiz].questions[0].answer).click();
     await settle(frame);
@@ -867,11 +868,11 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await press(frame);
     await until(() => state(frame), (s) => s.band === 'Correct', 'the second try');
     await settle(frame, 200);
-    assert.deepEqual((await said(frame)).map((x) => x.text), [`Correct. Why: ${plainText(because)} Why each wrong answer is wrong.`]);
+    assert.deepEqual((await said(frame)).map((x) => x.text), [`Correct. Why: ${plainText(because)}`]);
 
     // A number in the rail: named for its step and how it went, described by what the step is for.
     const chip = await ax(host, '#chips .chip[aria-current="step"]');
-    assert.equal(chip.name, `Step ${quiz + 1}: ${blocks[quiz].title}, not quite`);
+    assert.equal(chip.name, `Step ${quiz + 1}: ${blocks[quiz].title}, not quite`, 'the first answer’s result, on the open step’s number too');
     assert.equal(chip.description, blocks[quiz].summary, 'described by its summary, not its name again');
     const done = await ax(host, '#chips li:nth-child(2) .chip');
     assert.equal(done.description, blocks[0].summary);
@@ -1021,7 +1022,7 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     if (need) await box.fill(Array(Number(need)).fill(99).join(', '));
     await press(frame);
     await until(() => state(frame), (s) => s.band === 'Not quite', 'a wrong answer');
-    await pressed(quick, 'Need a hint?', /: button "Try again/, { band: 'Hint' });
+    await pressed(quick, 'Need a hint?', /: button "Try again/, { band: 'Not quite, Hint' });
   } finally {
     await quick.tab.close();
   }
@@ -1056,8 +1057,8 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     // A miss, then its hint; a second, then the solution.
     await press(frame);
     await until(() => state(frame), (s) => s.band === 'Not quite', 'a miss');
-    await pressed(py, 'Need a hint?', /: button "Check/, { band: 'Hint' });
-    await pressed(py, 'Show solution', /: button "Continue/, { band: 'Worked solution' });
+    await pressed(py, 'Need a hint?', /: button "Check/, { band: 'Not quite, Hint' });
+    await pressed(py, 'Show solution', /: button "Continue/, { band: 'Not quite, Hint, Worked solution' });
     // The card on a line of code, for each language: closed with its ×, back on the line's number.
     const other = blocks.find((b) => b.also);
     await toStep(frame, blocks.indexOf(other) + 1);
@@ -1254,7 +1255,7 @@ test('keys-8: in the whole lesson, where Continue does not show, the last answer
     const quiz = blocks.find((b) => b.type === 'quiz');
     const practice = blocks.find((b) => b.type === 'practice');
     await quick.frame.locator(`#step-${quiz.id} .opt input`).nth(quiz.questions.at(-1).answer).check();
-    await last(quick, quiz, 'Think so', 'Correct');
+    await last(quick, quiz, 'Check', 'Correct');
     for (let k = 1; k < practice.problems.length; k++) await quick.frame.locator(`#step-${practice.id}`).getByRole('button', { name: 'Skip', exact: true }).click();
     await last(quick, practice, 'Skip');
   } finally {
@@ -1283,6 +1284,10 @@ test('keys-1: back on a step whose last question was skipped, Enter goes on, and
     const k = blocks.findIndex((b) => b.type === 'quiz');
     assert.equal(blocks[k].questions.length, 1, 'its only question is its last');
     await start(host);
+    // With Just check, Skip is there once an answer is picked too (else How sure takes its place).
+    await frame.locator('#settings-btn').click();
+    await frame.locator('label.seg', { hasText: 'Just check' }).click();
+    await frame.locator('#settings-btn').click();
     await toStep(frame, k + 1);
     await now(frame).locator('.opt').first().click();
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
@@ -1803,7 +1808,7 @@ async function walkLesson(host) {
         assert.ok(q.kind === 'choice' || q.kind === 'predict', `the walk answers choice and predict questions: ${q.kind}`);
         const letter = 'ABCDEFGH'[q.answer];
         await key(host, letter.toLowerCase(), { picked: letter, focus: new RegExp(`^${id(k)}: input \\(${b.id}-${i}=${q.answer} checked\\)`) }, `${letter} on question ${i + 1} of ${b.id}`);
-        await key(host, 'Enter', { band: 'Correct', focus: new RegExp(`^${id(k)}: button`) }, `Enter: Think so on question ${i + 1}`);
+        await key(host, 'Enter', { band: 'Correct', focus: new RegExp(`^${id(k)}: button`) }, `Enter: Check on question ${i + 1}`);
         const last = i === b.questions.length - 1;
         reached.push((await key(host, 'Enter', last ? next : { band: '', picked: '', focus: new RegExp(`^${id(k)}: input`) }, last ? 'Enter: Continue' : 'Enter: Next question')).step);
       }

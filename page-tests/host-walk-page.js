@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, SHOTS, steady, toQuestions, went } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, SHOTS, steady, toQuestions, went, checkAs } from './harness.js';
 import { trace, freshArray } from '../src/engines/algorithms.js';
 import { rng, hashSeed } from '../src/page/sketch/random.js';
 import { PYTHON } from '../src/page/python.js';
@@ -138,11 +138,11 @@ async function shootView(tab, name) {
   await tab.screenshot({ path: join(SHOTS, `${name}.png`), clip: await tab.locator('#f').boundingBox() });
 }
 
-// A quiz question answered: the option with exactly these words picked, then Think so where How sure is asked.
+// A quiz question answered: the option with exactly these words picked, then Check, as "Think so" where How sure is
+// asked.
 async function answer(frame, text) {
   await now(frame).locator('.opts').getByText(text, { exact: true }).click();
-  if (await now(frame).getByRole('button', { name: 'Think so' }).isVisible()) await now(frame).getByRole('button', { name: 'Think so' }).click();
-  else await press(frame);
+  await press(frame);
 }
 // A quiz question missed twice, so the answer shows: wrong, Try again, wrong again.
 async function missTwice(frame, q) {
@@ -151,7 +151,7 @@ async function missTwice(frame, q) {
   assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
   await press(frame); // Try again
   await answer(frame, wrong);
-  assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+  assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
 }
 const tally = async (frame) => words(await now(frame).locator('.tally').textContent());
 const lists = (frame) => now(frame).locator('.look-again ul');
@@ -228,7 +228,8 @@ test('under the cap, How sure and the answer after a check come into view, and t
       assert.equal(await at(frame), 'step-check');
       await settled(host);
       // At 760px the question fits under the chat's cap with room to spare (the steps are down the side, not in a row
-      // above the card). So there the cap is put just under the card's foot: How sure then takes the step past it.
+      // above the card). So there the cap is put just under the card's foot: How sure takes no more room, in Skip's place,
+      // and what a check says then takes the step past it.
       let cap = CAP;
       if (width === 760) {
         cap = (await frame.evaluate(() => Math.ceil(document.querySelector('.step[data-state="now"]').getBoundingClientRect().bottom + scrollY))) + 10;
@@ -240,16 +241,20 @@ test('under the cap, How sure and the answer after a check come into view, and t
       const before = await where(frame, { option });
       await now(frame).locator(option).click();
       await settled(host, cap);
-      // How sure comes into view, whole; what was just picked is not pushed down (at 760 the line comes now).
-      const sure = await where(frame, { option, sure: '.sure' });
-      inSight(sure, 'sure');
-      assert.ok(sure.option.top <= before.option.top + 1, `${width}px: the option picked stays put or moves up, not down: ${before.option.top} then ${sure.option.top}`);
-      if (width === 760) assert.ok(await frame.locator('#room').isVisible(), 'the step now needs more room, and says so');
-      // Think so: the answer and the button after it come into view.
-      await now(frame).getByRole('button', { name: 'Think so' }).click();
+      // How sure comes into view, whole, with Check; what was just picked is not pushed down.
+      const sure = await where(frame, { option, sure: '.sure', go: '[data-primary]' });
+      inSight(sure, 'sure', 'go');
+      const stays = (now, when) => assert.ok(now.option.top <= before.option.top + 1, `${width}px, ${when}: the option picked stays put or moves up, not down: ${before.option.top} then ${now.option.top}`);
+      stays(sure, 'picked');
+      if (width === 760) assert.ok(await frame.locator('#room').isHidden(), 'and the question still fits');
+      // Checked as Think so: what it says and the button after it come into view (at 760 the line comes now).
+      await checkAs(frame, 'Think so');
       assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
       await settled(host, cap);
-      inSight(await where(frame, { band: '.band', go: '[data-primary]' }), 'band', 'go');
+      const said = await where(frame, { option, band: '.band', go: '[data-primary]' });
+      inSight(said, 'band', 'go');
+      stays(said, 'checked');
+      if (width === 760) assert.ok(await frame.locator('#room').isVisible(), 'the step now needs more room, and says so');
       assert.equal(await label(frame), 'Try again');
       assert.deepEqual(errors(seen), []);
     } finally {
@@ -301,11 +306,11 @@ test('under the cap, an answer taller than the view shows from its top', { timeo
       await now(frame).locator('.answer').press('Enter');
     }
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
-    assert.match(await now(frame).locator('.band').textContent(), /^Worked solution/);
+    assert.match(await now(frame).locator('.comment').last().textContent(), /^Worked solution/);
     await settled(host);
-    const w = await where(frame, { band: '.band' });
-    assert.ok(w.band.bottom - w.band.top > w.seen.foot - w.seen.top, `the band is taller than the view: ${JSON.stringify(w)}`);
-    assert.ok(w.band.top >= w.seen.top && w.band.top <= w.seen.top + 16, `its top is at the top of the view: ${JSON.stringify(w)}`);
+    const w = await where(frame, { solution: '.comment:last-child' });
+    assert.ok(w.solution.bottom - w.solution.top > w.seen.foot - w.seen.top, `it is taller than the view: ${JSON.stringify(w)}`);
+    assert.ok(w.solution.top >= w.seen.top && w.solution.top <= w.seen.top + 16, `its top is at the top of the view: ${JSON.stringify(w)}`);
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -429,7 +434,7 @@ test('a practice problem offers its worked solution after two misses, hint or no
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show solution']);
     assert.ok((await now(frame).locator('.band').textContent()).includes(solution));
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
-    assert.match(await now(frame).locator('.band').textContent(), /^Worked solution/);
+    assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'Worked solution'], 'under what was said of the answer');
     assert.deepEqual(errors(seen), []);
   } finally {
     await quick.tab.close();
@@ -495,7 +500,7 @@ test('the recap counts in plain words, without "right when sure", and its rows w
     // cards skipped.
     const wrong = q.options[q.answer === 0 ? 1 : 0];
     await now(frame).locator('.opts').getByText(wrong, { exact: true }).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await press(frame); // Try again
     await now(frame).locator('.opts').getByText(wrong, { exact: true }).click();
     await press(frame);

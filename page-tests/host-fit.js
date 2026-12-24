@@ -319,7 +319,7 @@ test('on a phone the step gets the room: the title is in the 44px of the bar, no
     await toQuestions(frame);
     assert.equal(await at(frame), 'step-check');
     await now(frame).locator('.opt').first().click();
-    const sureTop = () => frame.evaluate(() => Math.round(document.querySelector('.step[data-state="now"] .btn-sure').getBoundingClientRect().top + scrollY));
+    const sureTop = () => frame.evaluate(() => Math.round(document.querySelector('.step[data-state="now"] .sure').getBoundingClientRect().top + scrollY));
     const titled = await sureTop();
     // Without the title, the step would start no higher.
     const without = await frame.evaluateHandle(() => {
@@ -334,9 +334,9 @@ test('on a phone the step gets the room: the title is in the 44px of the bar, no
     assert.deepEqual(await head(), goalHead, 'and on a step');
     assert.equal(goalHints, 0, 'no ↵ on a touch screen');
     assert.equal(titled, untitled, 'the title takes no room from the step');
-    assert.equal(await hints(), 0, 'no ↵ on How sure');
-    const spill = await frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .btn-sure')].map((b) => b.scrollWidth - b.clientWidth));
-    assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
+    assert.equal(await hints(), 0, 'no ↵ with How sure');
+    const spill = await frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .sure .seg')].map((s) => s.scrollWidth - s.clientWidth));
+    assert.deepEqual(spill, [0, 0, 0], 'each label fits its segment');
     await shoot(tab, frame, 'fit-phone');
 
     // On a phone the bar opens Contents, wherever on it the tap lands: on the title too, once the chat has made the frame as

@@ -11,7 +11,7 @@
 // told the page, to copy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, steady, stopped, hostColours, lowContrast, CHATS, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, steady, stopped, hostColours, lowContrast, CHATS, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -260,15 +260,16 @@ async function settled({ tab, frame, seen }, context) {
 
 // Answers the open card's questions or problems one after another, and calls look(where) on each as it opens and
 // after each thing done to it. A choice whose answer the lesson gives is first answered wrong and sure, then right;
-// every second one right but not sure, which asks for a reason and then offers the tutor. An order, or a diagram's
-// labels, is checked as dealt, twice, so the answer shows. A typed problem is missed, then its hint and its worked
-// solution are opened.
+// every second one right but not sure, which asks for a reason and then offers the tutor. An order with one item moved,
+// or a diagram's labels all the same, is checked twice, so the answer shows. A typed problem is missed, then its hint and
+// its worked solution are opened.
 async function answerAll(frame, look, id, questions = []) {
   const card = now(frame);
   const primary = card.locator('[data-primary]');
   const check = async (level) => {
-    const sure = card.locator(`.btn-sure[data-sure="${level}"]`);
-    await ((await sure.isVisible()) ? sure : primary).click();
+    const sure = card.locator('.sure').getByRole('radio', { name: level, exact: true });
+    if (await sure.count()) await sure.check();
+    await primary.click();
   };
   for (let k = 0; k < 12; k++) {
     const what = `${id}, number ${k + 1}`;
@@ -279,7 +280,7 @@ async function answerAll(frame, look, id, questions = []) {
       const notSure = right !== null && k % 2 === 1;
       await card.locator('.opt').nth(right === null ? 0 : notSure ? right : (right + 1) % options).click();
       await look(`${what}, an answer picked`);
-      await check(notSure ? 'guess' : 'sure');
+      await check(notSure ? 'Not sure' : 'Sure');
       await look(`${what}, checked`);
       const why = card.locator('textarea.explain');
       if (await why.isVisible()) {
@@ -294,7 +295,8 @@ async function answerAll(frame, look, id, questions = []) {
       }
     } else if ((await card.locator('.order-list, .label-picks').count()) > 0) {
       for (const go of ['checked', 'checked again']) {
-        for (const pick of await card.locator('.label-picks select').all()) await pick.selectOption({ index: 1 });
+        for (const pick of await card.locator('.label-picks select:enabled').all()) await pick.selectOption({ index: 1 });
+        if (await card.locator('.order-list').count()) await card.locator('.order-list .moves > :enabled').first().click();
         await primary.click();
         await look(`${what}, ${go}`);
         if ((await label(frame)) !== 'Try again') break;
@@ -580,7 +582,7 @@ test("a lesson that opens in the chat and is then shown beside it keeps its plac
     // An answer, to be kept.
     await walkTo(frame, quiz.id);
     await now(frame).locator('.opt').nth(quiz.questions[0].answer).click();
-    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await checkAs(frame, 'Sure');
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the answer marked');
 
     // Claude moves the view into its side panel: the mode reads fullscreen, at the panel's width and height.
@@ -867,7 +869,7 @@ test("beside a light chat the lesson takes Claude's light colours, and the setti
     const quiz = results.quicksort.args.lesson.blocks.find((b) => b.type === 'quiz');
     await walkTo(frame, quiz.id);
     await now(frame).locator('.opt').nth(quiz.questions[0].answer).click();
-    await now(frame).locator('.btn-sure[data-sure="sure"]').click();
+    await checkAs(frame, 'Sure');
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the answer marked');
     assert.deepEqual(await frame.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.style]), ['light', 'claude']);
     assert.ok(await hostColours(frame), "on Claude's own colours");

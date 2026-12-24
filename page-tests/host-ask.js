@@ -1,14 +1,14 @@
 // node --test page-tests/host-ask.js
 //
-// Ask opens a short list of questions to tap, in the card under its header: first the one for where the student is
-// (a hint on a check, why after a miss), which the keyboard starts on, so Enter sends it; then the lesson's own for
-// the step (a block's "ask"); then the page's for the kind of step and what the student has done there. A second
-// press on Ask closes the list. One tap sends one message, which says the lesson, the step and what the student did,
-// so it stands on its own in the chat. The list fits the frame under the chat's height cap and on a phone, and never
-// lies over the step.
+// Ask opens a short list of questions to tap, at the end of the card's section, over its buttons: first the one for
+// where the student is (a hint on a check, why after a miss), which the keyboard starts on, so Enter sends it; then the
+// lesson's own for the step (a block's "ask"); then the page's for the kind of step and what the student has done there.
+// A second press on Ask, which reads Close while the list is open, closes it. One tap sends one message, which says the
+// lesson, the step and what the student did, so it stands on its own in the chat. The list fits the frame under the
+// chat's height cap and on a phone, and never lies over the step or moves the question.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, hostColours } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, hostColours, checkAs } from './harness.js';
 
 useHost();
 
@@ -22,11 +22,12 @@ async function openHost(...args) {
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
 const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
 const CHECK = 'Check the chat: send it there if Claude asks.';
-const FOOT = 'The answer comes in the chat. Ask anything else in the chat’s message box.';
+const FOOT = 'The answer comes in the chat. Ask anything else there.';
 const NAME = 'Ask about this step';
 const HINT = 'Can you give me a hint?';
 const SAY = 'Can you say the question another way?';
 const NEEDED = 'Which idea do I need here?';
+const SIMILAR = 'Can you show me a similar example?';
 const IDEA = 'Can you explain the idea behind this?';
 
 // Claude's look: the style variables its design guidelines list, each as [light, dark], passed as Claude passes them.
@@ -86,7 +87,7 @@ async function tap(frame, seen, words) {
   await until(() => note(frame), (t) => t === CHECK, `the note after “${words}”`);
   assert.equal(seen.messages.length, before + 1, 'one tap, one message');
   assert.ok(await list(frame).isHidden(), 'the list closes');
-  assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'what happened to it shows under the card’s header, by Ask');
+  assert.equal(await now(frame).locator('.foot + #tutor').count(), 1, 'what happened to it shows where the list was, over the card’s buttons');
   return seen.messages.at(-1);
 }
 // How a message from a step starts.
@@ -114,22 +115,24 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await teach(bridge);
     await opened(frame);
 
-    // The opening card: about the goal. The list names itself, Ask says it is open, and a line says where anything
-    // else goes.
+    // The opening card: about the goal. The list names itself, Ask says it is open and that a press closes it, and a line
+    // says where anything else goes.
     const button = frame.locator('#ask-btn');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     assert.equal(await button.getAttribute('aria-label'), NAME);
+    assert.equal((await button.innerText()).trim(), 'Ask');
     assert.deepEqual(await ask(frame), ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?']);
     assert.equal(await button.getAttribute('aria-expanded'), 'true');
     assert.equal(await button.getAttribute('aria-controls'), await list(frame).getAttribute('id'));
-    assert.equal(await button.getAttribute('aria-label'), NAME, 'open, Ask keeps its name: a press of it closes the list');
+    assert.deepEqual([(await button.innerText()).trim(), await button.getAttribute('aria-label')], ['Close', 'Close the questions'], 'open, Ask says what a press of it does');
     assert.equal(await now(frame).getByRole('group', { name: 'Questions to ask' }).count(), 1, 'the list has a name');
-    assert.equal(await list(frame).locator('p').textContent(), FOOT);
+    assert.equal(await list(frame).locator('.small-note').textContent(), FOOT);
+    assert.equal(await list(frame).locator('.eyebrow').textContent(), 'Ask');
     assert.equal(await list(frame).locator('input, textarea').count(), 0, 'no box to type in: Claude’s own takes anything else');
     assert.deepEqual(seen.messages, [], 'opening the list sends nothing');
     assert.equal(await tap(frame, seen, 'What should I know before I start?'), `I’m starting the lesson “${topic}”. Its goal: “${goal}” What should I know before I start?`);
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
-    assert.equal(await button.getAttribute('aria-label'), NAME);
+    assert.deepEqual([(await button.innerText()).trim(), await button.getAttribute('aria-label')], ['Ask', NAME]);
 
     // A reading step: the lesson's own two come after the first.
     await press(frame);
@@ -167,11 +170,11 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
     const asked = `${from(3, n, check, topic)} The question: “${q.q}”`;
     assert.equal(await tap(frame, seen, HINT), `${asked} I haven’t answered it yet. ${HINT}`);
-    // After a miss, with a try left: why, with a hint first.
+    // After a miss, with a try left: why, with a hint first. The card has a hint of its own to press, so the list has none.
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
-    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', SIMILAR, NEEDED]);
     await settled(tab, frame, seen);
     await shoot(tab, frame, 'ask');
     const missed = await tap(frame, seen, 'Why is my answer wrong?');
@@ -181,7 +184,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.match(await now(frame).locator('.band').textContent(), /The answer is/);
+    assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...check.ask, IDEA]);
     assert.equal(await tap(frame, seen, check.ask[0]), `${asked} I answered “${q.options[wrong]}”, but it wasn’t right. The answer was “${q.options[q.answer]}”. ${check.ask[0]}`);
 
@@ -319,7 +322,7 @@ test('the list follows what the student has done: the how-to step in play and th
     await press(review.frame);
     await now(review.frame).locator('.opt').nth(wrong).click();
     await press(review.frame);
-    assert.match(await now(review.frame).locator('.band').textContent(), /The answer is/);
+    assert.deepEqual(await now(review.frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
     await review.frame.locator('.chip').last().click();
     await review.frame.locator('.chip').nth(blocks.length + 1).click();
     assert.equal(await at(review.frame), `step-${check.id}-0-review`);
@@ -405,7 +408,7 @@ test('on a step with several problems, the lesson’s own questions wait until e
     await now(frame).locator('.answer').fill('no idea');
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the second problem missed');
-    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED], 'a try is left: a hint first');
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', SIMILAR, NEEDED], 'a try is left: nothing that leans on the answer');
     await frame.locator('#ask-btn').click(); // a second press closes the list
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
@@ -456,15 +459,15 @@ test('Enter sends the first question; a second press on Ask closes the list; Esc
     const button = frame.locator('#ask-btn');
     const focused = () => frame.evaluate(() => {
       const e = document.activeElement;
-      return e.classList.contains('ask') ? 'Ask' : e.closest('.ask-list') ? `question ${[...e.parentElement.children].indexOf(e) + 1}` : e.tagName;
+      return e.classList.contains('ask') ? 'Ask' : e.closest('.ask-list') ? `question ${[...e.closest('.ask-list').querySelectorAll('button')].indexOf(e) + 1}` : e.tagName;
     });
 
-    // By keyboard: Enter on Ask opens the list on its first question, marked ↵; Enter again sends it.
+    // By keyboard: Enter on Ask opens the list on its first question; Enter again sends it.
     await button.focus();
     await tab.keyboard.press('Enter');
     await list(frame).waitFor();
     assert.equal(await focused(), 'question 1', 'the keyboard is on the first question');
-    assert.deepEqual(await list(frame).locator('button').evaluateAll((all) => all.map((b) => getComputedStyle(b.querySelector('.kbd')).visibility === 'visible')), [true, false, false, false], 'the first is the one Enter sends');
+    assert.equal(await now(frame).locator('.kbd:visible').count(), 0, 'no ↵ on a question, nor on the main button while the list is open');
     assert.deepEqual(seen.messages, []);
     await tab.keyboard.press('Enter');
     await until(() => seen.messages, (m) => m.length === 1, 'the first question');
@@ -573,8 +576,8 @@ async function settled(tab, frame, seen, cap = Infinity) {
   await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === Math.min(cap, seen.sizes.at(-1)), 'the frame to follow');
 }
 
-// Where the open list sits in the frame, with the head, Ask in it, and what the student is on (the question, or on a
-// reading step its text).
+// Where the open list sits in the frame, with the head, the card's buttons and what the student is on: the question (or on
+// a reading step its text) and what a check said of the answer. scrolled: how far the page has scrolled.
 const placed = (frame) =>
   frame.evaluate(() => {
     const box = (e) => {
@@ -588,10 +591,12 @@ const placed = (frame) =>
       page: document.documentElement.scrollWidth,
       // The head is in the way only where it sticks to the top of the view; in the chat it scrolls away.
       under: getComputedStyle(head).position === 'sticky' ? box(head).bottom : 0,
-      ask: box(document.getElementById('ask-btn')),
       list: box(open.querySelector('.ask-list')),
+      acts: box(open.querySelector('.acts')),
       buttons: [...open.querySelectorAll('.ask-list button')].map(box),
       q: box(open.querySelector('.q') ?? open.querySelector('.body > p')),
+      said: box(open.querySelector('.band:not([hidden])') ?? open.querySelector('.body')),
+      scrolled: scrollY,
       room: !document.getElementById('room').hidden,
     };
   });
@@ -602,18 +607,19 @@ function assertRows(p, what) {
     if (k) assert.equal(b.top, p.buttons[k - 1].bottom, `${what}, one row under another: ${JSON.stringify(p.buttons)}`);
   }
 }
-// The list is whole inside the frame, under the head and Ask, and the question comes after it: nothing lies over the
-// question.
-function assertFits(p, what) {
+// The list is whole inside the frame, under the head, with the card's buttons after it. It stands at the end of the
+// section, under what the check said, so nothing the student was on lies under it or has moved (before: where that was).
+function assertFits(p, before, what) {
   const at = `${what}: ${JSON.stringify(p)}`;
   assert.ok(p.page <= p.view.width, `nothing wider than the frame, ${at}`);
   assert.ok(p.list.left >= 0 && p.list.right <= p.view.width, `inside the frame’s width, ${at}`);
   assert.ok(p.list.top >= p.under && p.list.bottom <= p.view.height, `inside the frame’s height, under the head, ${at}`);
-  assert.ok(p.ask.top >= 0 && p.ask.bottom <= p.list.top, `under Ask, which stays in view, ${at}`);
-  assert.ok(p.q.top >= p.list.bottom, `the question comes after the list, not under it, ${at}`);
+  assert.ok(p.list.top >= p.said.bottom, `under what the card says, ${at}`);
+  assert.ok(p.acts.top >= p.list.bottom && p.acts.bottom <= p.view.height, `over the card’s buttons, which are in view with it, ${at}`);
+  for (const part of ['q', 'said']) assert.equal(p[part].top + p.scrolled, before[part].top + before.scrolled, `what the student was on stays where it was in the step (${part}), ${at}`);
 }
 
-test('the list fits inside the frame at 760px under a 600px cap, with the question still in view, and a step is not said to need more room for it', { timeout: 60000 }, async () => {
+test('the list fits inside the frame at 760px under a 600px cap, with the card’s buttons, the question where it was, and a step is not said to need more room for it', { timeout: 60000 }, async () => {
   for (const theme of ['dark', 'light']) {
     const { tab, frame, bridge, seen, setContext } = await openHost(BOTH, { ...FULL, ...claude(theme), containerDimensions: { maxHeight: 600 } });
     try {
@@ -635,10 +641,11 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       setContext({ containerDimensions: { maxHeight: foot + spare } });
       await until(height, (h) => h === foot + spare, 'the cap just under the step');
       assert.ok(await room.isHidden(), 'the step fits');
+      const text = await placed(frame);
       assert.equal((await ask(frame)).length, 4);
       const reading = await placed(frame);
       assert.ok(reading.list.bottom - reading.list.top > spare, `the list is taller than the room that was left: ${JSON.stringify(reading)}`);
-      assert.ok(reading.list.top >= reading.under && reading.list.bottom <= reading.view.height && reading.ask.bottom <= reading.list.top, `the list is in view under Ask: ${JSON.stringify(reading)}`);
+      assertFits(reading, text, `a reading step under a cap ${spare}px taller, ${theme}`);
       assert.ok(await room.isHidden(), 'no “needs more room” for the list');
       assert.equal(await height(), foot + spare, 'the frame stays at its cap');
       await frame.locator('body').press('Escape');
@@ -652,19 +659,18 @@ test('the list fits inside the frame at 760px under a 600px cap, with the questi
       }
 
       // The quiz after a miss is taller than the cap, and the page has scrolled to what the check said. Ask brings the
-      // list into view under the card's header, a question to a row, and the whole question the student is on is still in
-      // view under it.
+      // list into view under that, a question to a row, with the card's buttons.
       await frame.locator('.chip').nth(quiz + 1).click();
       await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
       await press(frame);
       assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
       await until(height, (h) => h === 600, 'the frame at the cap');
-      assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+      const missed = await placed(frame);
+      assert.deepEqual(await ask(frame), ['Why is my answer wrong?', SIMILAR, NEEDED]);
       const p = await placed(frame);
       assert.deepEqual(p.view, { width: 760, height: 600 });
-      assertFits(p, `760px under a 600px cap, ${theme}`);
+      assertFits(p, missed, `760px under a 600px cap, ${theme}`);
       assertRows(p, `760px, ${theme}`);
-      assert.ok(p.q.bottom <= p.view.height, `the whole question is still in view: ${JSON.stringify(p)}`);
       assert.equal(await height(), 600, 'the frame stays at the cap');
       if (theme === 'dark') await shoot(tab, frame, 'ask-cap');
       assert.deepEqual(seen.errors, []);
@@ -690,27 +696,27 @@ test('on a phone the list is one question to a row, each tall enough to tap, ins
     await frame.locator('#segs').click();
     await frame.locator('#step-map button').nth(quiz + 1).click();
     await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
-    await now(frame).locator('.btn-sure[data-sure="think"]').click();
+    await checkAs(frame, 'Think so');
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
 
-    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', HINT, NEEDED]);
+    const missed = await placed(frame);
+    assert.deepEqual(await ask(frame), ['Why is my answer wrong?', SIMILAR, NEEDED]);
     await settled(tab, frame, seen);
     const p = await placed(frame);
     assert.equal(p.view.width, 390);
-    assertFits(p, '390px');
+    assertFits(p, missed, '390px');
     for (const b of p.buttons) assert.ok(b.bottom - b.top >= 44, `a question is at least 44px tall to tap: ${JSON.stringify(p.buttons)}`);
     assertRows(p, '390px');
-    assert.equal(await list(frame).locator('.kbd').evaluateAll((all) => all.filter((k) => k.getClientRects().length).length), 0, 'no ↵ on a touch screen');
     await shoot(tab, frame, 'ask-phone');
 
-    // Under a cap, as a phone's chat sets one: the list is whole in the frame, and the question starts in view.
+    // Under a cap, as a phone's chat sets one: the list is whole in the frame.
     await frame.locator('body').press('Escape');
     setContext({ containerDimensions: { maxHeight: 600 } });
     await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === 600, 'the frame at the cap');
+    await until(() => frame.locator('#room').isVisible(), Boolean, 'the line that says the step needs more room');
+    const cut = await placed(frame);
     await ask(frame);
-    const capped = await placed(frame);
-    assertFits(capped, '390px under a 600px cap');
-    assert.ok(capped.q.top < capped.view.height, `the question starts in view: ${JSON.stringify(capped)}`);
+    assertFits(await placed(frame), cut, '390px under a 600px cap');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -767,7 +773,7 @@ test('in a host that takes no messages, a tap shows the question to copy', { tim
     assert.equal(await note(frame), 'Copy this into the chat to send it.');
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
     assert.ok(await list(frame).isHidden());
-    assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 1, 'under the card’s header, by Ask');
+    assert.equal(await now(frame).locator('.foot + #tutor').count(), 1, 'where the list was, over the card’s buttons');
 
     // Ask again: the list takes the box's place, and the next question picked is the one to copy.
     await ask(frame);
