@@ -1025,16 +1025,15 @@ test("in the footage step a file that can't be played leaves a line that says so
     await card.locator('.pro-compare > summary').click();
     for (const [slot, name, missing] of [[0, 'Load my clip', 'your clip and the pro clip'], [1, 'Load the pro clip', 'the pro clip']]) {
       const box = card.locator('.clip-slot').nth(slot);
-      // First of all, and in the place of a clip that plays.
-      for (const {} of [1, 2]) {
+      for (const when of ['before any clip', 'in the place of a clip that plays']) {
         await loadBroken(host, name);
-        assert.equal(await box.locator('.clip, video').count(), 0, `${name}: no player`);
+        assert.equal(await box.locator('.clip, video').count(), 0, `${name}, ${when}: no player`);
         await until(() => frame.locator('#announce').textContent(), (aloud) => aloud === NOT_PLAYED, 'it to be said aloud too');
         assert.equal(await label(frame), slot ? 'Continue' : 'Load my clip');
         assert.equal(await card.locator('.off-why').innerText(), `Load ${missing} first.`);
         assert.ok(await button(card, 'Track and compare').isDisabled());
         await loadClip(host, name);
-        assert.ok(await box.locator('video').isVisible(), `${name}: a clip after it`);
+        assert.ok(await box.locator('video').isVisible(), `${name}, ${when}: a clip after it`);
       }
     }
     assert.ok(await button(card, 'Track and compare').isEnabled(), 'both clips are in');
@@ -1065,17 +1064,24 @@ test('the boxes for the part of a clip to use stand 8px apart where they take a 
   }
 });
 
-test('results in these steps are told without their colour: what differs is underlined, the line with the error is strong, and a verdict starts with its word', { timeout: 120000 }, async () => {
+test("results in these steps are told without their colour: what differs is underlined, the line with the error is strong, and a verdict starts with its word, which has the result's colour as the rule beside it has, with the reason in the text's", { timeout: 120000 }, async () => {
   await lessonIn('quicksort', {}, async ({ frame, card }) => {
     await goTo(frame, 'run');
     await card.locator('.algo-more summary').click();
     await card.locator('.algo-more .tick').click();
     // The first round guessed right, the second not.
     const [first, second] = run().asks;
+    const plain = await card.locator('.algo-note').evaluate((e) => getComputedStyle(e).color);
+    const seen = new Set([plain]);
     for (const [round, guess, starts] of [[first, (o) => o.value === first.answer, /^Right: /], [second, (o) => o.value !== second.answer, /^Not quite: /]]) {
       while (await card.locator('.algo-ask .actions').isHidden()) await press(frame);
+      const rule = () => card.locator('.algo-ask').evaluate((e) => getComputedStyle(e).borderLeftColor);
+      assert.equal(seen.has(await rule()), false, 'a question has no result');
       await card.locator('.algo-ask button').nth(round.options.findIndex(guess)).click();
       assert.match(await card.locator('.algo-ask').textContent(), starts);
+      const [word, why] = await card.locator('.algo-ask').evaluate((e) => [e.querySelector('b'), e.querySelector('p')].map((part) => getComputedStyle(part).color));
+      assert.deepEqual([await rule(), why, seen.has(word)], [word, plain, false], String(starts));
+      seen.add(word);
     }
   });
   await lessonIn('python-basics', { python: 'runs' }, async ({ frame, card }) => {

@@ -308,13 +308,15 @@ export function algorithmBlock(b, ctx) {
   function question(x) {
     posed = x;
     ask.hidden = false;
+    ask.classList.remove('right', 'wrong');
     const options = x.options.map((o) => {
       const pick = btn(o.text, 'compact');
       pick.addEventListener('click', () => {
         const right = o.value === x.answer;
         answered.add(x.at);
         predictions = { right: predictions.right + (right ? 1 : 0), asked: predictions.asked + 1 };
-        ask.replaceChildren(el('p', { className: right ? 'right' : 'wrong' }, `${right ? 'Right' : 'Not quite'}: ${x.why}`));
+        ask.classList.add(right ? 'right' : 'wrong');
+        ask.replaceChildren(el('p', {}, el('b', {}, right ? 'Right:' : 'Not quite:'), ` ${x.why}`));
         tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, q: x.q, predicted: o.text, right, predictions: `${predictions.right} of ${predictions.asked}` });
         hold();
         draw();
