@@ -13,7 +13,7 @@ const WAIT = 600; // before the line starts to cross, and how long it takes: as 
 const CROSS = 1600;
 const STEP = 700; // from one stage to the next
 const HELD = 4; // a hand that moved less, in pixels, has not moved the line
-const SLOW = 50; // where two frames in a row take longer than this, the next stage is there at once
+const SLOW = 50; // where a frame of that takes longer than this, the next stage is there at once
 const AHEAD = '400px'; // how far from the view a picture is drawn already
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -279,17 +279,16 @@ export function scenePicture(given, { style, onNames = () => {}, onFault = () =>
     paint(solid, value);
     node.dataset.sharp = stage;
   });
-  /** The movement from one stage to the one beside it, each frame drawn at once. */
-  function move(from, to, wanted) {
-    let late = 0;
-    return run(STEP, (t) => {
+  /** The movement from one stage to the one beside it, each frame drawn at once. The first is drawn in pieces, to see how long one takes. */
+  async function move(from, to, wanted) {
+    const at = (t) => m.at(Math.max(from, to), to < from ? 1 - t : t);
+    const { value, took } = await inTurn(() => drawn(at(0), 1, true), wanted);
+    if (!value || took > SLOW) return;
+    await run(STEP, (t) => {
       if (!wanted()) return false;
-      const began = performance.now();
-      const pieces = m.at(Math.max(from, to), to < from ? 1 - t : t);
+      const pieces = at(t);
       paint(solid, whole(drawn(pieces, 1, true)));
       if (x > rest() + 1) paint(page, whole(printed(pieces, 1)));
-      late = performance.now() - began > SLOW ? late + 1 : 0;
-      return late < 2;
     });
   }
 
