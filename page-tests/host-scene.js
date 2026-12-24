@@ -714,13 +714,22 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
 }
 
 test('a mouse that points at a part or a name marks both; a press that moved, one on the grip of the line, and the second of two go nowhere', { timeout: 60000 }, async () => {
-  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame, setContext }) => {
     const whole = await toProof(frame);
     const marked = () => now(frame).locator('.scene').evaluate((scene) => [scene.dataset.aim === 'true', [...scene.querySelectorAll('.scene-name.on')].map((name) => name.textContent).join()]);
     const [x, y] = await dotOf(frame, 'plug');
     await tab.mouse.move(x, y);
     await tab.mouse.move(x + 1, y);
     assert.deepEqual(await marked(), [true, 'Plug'], 'the part');
+    for (const look of ['dark', 'light']) {
+      await setContext(claude(look));
+      await until(() => drawing(frame), ({ paper }) => paper === LOOKS[look].paper, `the picture to be ${look}`);
+      await at(frame, 1);
+      assert.deepEqual(await marked(), [false, ''], `drawn again, ${look}, it has no marks of before under a hand that rests`);
+      await tab.mouse.move(x, y);
+      await tab.mouse.move(x + 1, y);
+      assert.deepEqual(await marked(), [true, 'Plug'], 'and has them once the hand moves');
+    }
     await nameOf(frame, 'spring').hover();
     assert.deepEqual(await marked(), [true, 'Spring'], 'the name');
     await now(frame).locator('.caption').hover();
@@ -1014,7 +1023,8 @@ test('a change that comes while a part is still being drawn from near is followe
       );
     const back = () => now(frame).getByRole('button', { name: 'Whole picture' }).click();
     const took = await near();
-    for (let share = 0.2; share <= 1; share += 0.08) {
+    const shares = [0, ...Array.from({ length: 11 }, (_, i) => 0.2 + 0.08 * i)]; // 0: before any of that drawing has begun
+    for (const share of shares) {
       await rests(frame, true);
       await back();
       await rests(frame, false);

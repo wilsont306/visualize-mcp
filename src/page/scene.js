@@ -76,6 +76,7 @@ const painted = () => new Promise((go) => requestAnimationFrame(() => pause().th
 
 /** Runs long work in pieces. Gives { value, took }: what came of it and its milliseconds; or nothing in it, once it is no longer wanted. */
 async function inPieces(make, wanted) {
+  if (!wanted()) return {}; // then what it would be made from can be gone too: the picture has another size
   const work = make();
   let took = 0;
   while (wanted()) {
@@ -326,6 +327,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   const box = () => ({ viewBox: `0 0 ${l.W} ${l.H}` });
   /** The size is known at once from the width, so nothing jumps when the drawing comes. */
   function size(W) {
+    point(null); // what a hand rests on may lie elsewhere now,
+    drawn = {}; // and nothing can be pointed at before it is drawn again
     now = style();
     look = LOOKS[now.dark ? 'dark' : 'light'];
     l = { ...frame(m, W, measure, now.text), tags: tags.map((tag) => measure(tag.textContent).wide + 8), far: [] };
@@ -383,6 +386,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const { value } = await make(() => drawing3D(pieces, dots(), false));
     if (!value) return;
     show3D(value);
+    far(); // looked up now, so that no press has to wait for it
     node.dataset.sharp = stage;
   });
   const show2D = (value) => {
