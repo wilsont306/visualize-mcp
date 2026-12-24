@@ -99,7 +99,7 @@ export function picture(frame, scene, { calm, phone }) {
     }
   }
   const says = html('p', ''), act = html('button', ''), word = (text, label = 'Pause') => { if (text !== null) says.textContent = Array.isArray(text) ? text[times % text.length] : text; act.lastChild.textContent = label; act.classList.toggle('goes', label === 'Pause'); if (tale) block(); };
-  function start() { begin(true); close = null; point(null); about.back(); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); hide(); if (calm.matches) return next(); word(null); go(watch(0), THERE); }
+  function start() { begin(true); close = null; point(null); about.back(act); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); hide(); if (calm.matches) return next(); word(null); go(watch(0), THERE); }
   function stop() {
     if (!tale) return; tale = null; stage.classList.remove('telling'); for (const part in light.parts) light.mark(part); told.put(light); word('', scene.action);
     named = named.filter((n) => { if (n.told) { n.b.remove(); n.g.remove(); } return !n.told; });

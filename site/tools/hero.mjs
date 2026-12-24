@@ -122,7 +122,11 @@ check('only one picture lives at a time, and nothing of it stays behind', { size
 });
 
 // The headline and the row of the subjects: how high they are, and what of them leaves the window.
-const around = (page) => page.evaluate(() => { const at = (e) => e.getBoundingClientRect(), all = (what) => [...document.querySelectorAll(what)]; return { high: [innerWidth, ...all('h1, .hero-card').map((e) => Math.round(at(e).height)), Math.round(at(document.querySelector('.hero-card')).top + scrollY)].join(' '), out: all('h1 .line, .subjects button').filter((e) => at(e).left < 0 || at(e).right > innerWidth).map((e) => e.textContent) }; });
+const around = (page) => page.evaluate(() => {
+  for (const one of document.querySelector('h1').getAnimations({ subtree: true })) one.finish();   // its new words have come
+  const at = (e) => e.getBoundingClientRect(), all = (what) => [...document.querySelectorAll(what)], words = (e) => { const range = document.createRange(); range.selectNodeContents(e); return range; };
+  return { high: [innerWidth, ...all('h1, .hero-card').map((e) => Math.round(at(e).height)), Math.round(at(document.querySelector('.hero-card')).top + scrollY)].join(' '), out: all('h1 .line, .subjects button').filter((e) => [e, words(e)].some((one) => at(one).left < 0 || at(one).right > innerWidth)).map((e) => e.textContent) };
+});
 for (const [where, use, end] of [['a computer', { sizes: ['1280x800', '1000x700'] }, ''], ['a phone', { ...PHONE, sizes: ['390x844', '360x740'] }, '-phone']]) check(`before a picture is there, and without 3D, one sees its still one with its names; on ${where}`, { three: false, ...use }, async (page) => {
   const fetched = [], highs = new Set(); page.on('request', (request) => { const [, file] = request.url().match(/\/hero\/([\w-]+\.webp)$/) ?? []; if (file && !fetched.includes(file)) fetched.push(file); }); await page.reload();
   const fits = async () => { for (const size of use.sizes) { await page.setViewportSize(box(size)); await frames(page, 3); const { high, out } = await around(page); highs.add(high); assert.deepEqual(out, [], size); } }; await fits();

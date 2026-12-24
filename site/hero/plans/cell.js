@@ -17,7 +17,7 @@ const WIDE = {
 // On a phone a rounder cell with fewer of everything, so that each is large.
 const PHONE = {
   cell: [2.95, 3.05, 2.25], bounds: [-3.7, -3.8, 3.7, 3.8],
-  nucleus: [-.62, -.66, 1.18], core: [-.3, -.8], gaps: 13, rough: [[1.75, 4.35], [1.95, 4.25], [2.25, 4.05]], smooth: [[.5, -2.02, .74, .34, .16], [1.2, -1.74, .54, .3, .6]],
+  nucleus: [-.62, -.66, 1.18], core: [-.38, -.765], gaps: 13, rough: [[1.75, 4.35], [1.95, 4.25], [2.25, 4.05]], smooth: [[.5, -2.02, .74, .34, .16], [1.2, -1.74, .54, .3, .6]],
   golgi: [1.28, .56, 5], hub: [.42, .66], mitos: [[-1.05, 1.6, .42, -.36, 1], [.55, 2.12, -.2, -.40, 1.02], [1.98, -.95, 1.05, -.42, .95]], lysos: [[-2.1, .92, .2, -.38], [1.72, 1.9, .2, -.44]],
   vesicles: [[.75, .02, .1, -.47], [2.28, .35, .11, -.40], [-.2, 1.45, .09, -.5]], tracks: [[.7, 1.1, .3], [1.5, 1, -.2], [2.62, 1.2, .1], [-.5, 1.6, -.3], [-1.3, 1.5, .2], [.17, 1.72, .12]], rider: [1, .3, .1], ways: [[2, .8, .3], [5, .66, .95]], door: [2.72, 1.36], gates: [.03, .12, .215, .33, .43, .505, .59, .69, .81, .9],
 };
@@ -25,6 +25,8 @@ export const plan = (phone) => (phone ? PHONE : WIDE);
 
 /* ---- The bowl of the cell ---- */
 export const FLOOR = -.70, LEDGES = [[.37, .11], [.47, -.01], [.60, -.13], [.77, -.27], [.97, -.41], [1.20, -.55]];   // how far in from the edge each step begins, and how high it lies
+// how far in a step reaches at a place: its edge is not quite even
+export const ledge = (d, x, z) => d + .15 * (d - .33) * (Math.sin(x * 1.9 + d * 6) + Math.cos(z * 2.6 - x * .8 - d * 5));
 // how high something has to lie to rest on these steps: `points` are its foot, `low` where it would like to lie
 export const rest = (L) => { const edge = edgeOf(L); return (points, low) => { let y = FLOOR; for (const [x, z] of points) { const d = -edge(x, z); for (const [q, h] of LEDGES) if (d < q + .05) { y = Math.max(y, h); break; } } return Math.max(low, y); }; };
 // the edge of the cell: rounder than an ellipse, and not quite even
@@ -47,10 +49,10 @@ export const outward = (a) => { const c = Math.cos(LEAN), s = Math.sin(LEAN), x 
 // Its pores, in rows around the shoulder: the angle, how far out, how high, and how steeply each looks up. One more hangs in every gap of the cut.
 export const pores = [[21, -.145, .01, .85, 0], [23, -.018, -.17, .62, .5], [23, .055, -.38, .25, 0]].map(([n, out, y, up, o]) => Array.from({ length: n }, (_, i) => ({ a: (i + o + .2 * Math.sin(i * 5)) / n * TAU, out, y, up })));
 
-/* ---- DNA: the threads run back and forth between two angles, at these distances from the middle (1 is its edge), always clear of the nucleolus. One gene lies open ---- */
-export const runs = ({ nucleus: [nx, nz, nr], core }) => (a0, a1, radii, k) => radii.map((r, i) => {
-  const size = (nr - .48) / .84, n = Math.max(4, Math.round((a1 - a0) * r / .13)); return Array.from({ length: n + 1 }, (_, j) => {
-    const u = i % 2 ? 1 - j / n : j / n, a = mix(a0 + .06 / r, a1 - .06 / r, u), q = (r + .035 * Math.sin(a * 6 + k * 2) * smooth(.98, .6, r)) * size, dx = nx + Math.cos(a) * q * 1.03 - core[0], dz = nz + Math.sin(a) * q * .95 - core[1], m = Math.max(1, .385 / hyp(dx, dz)); return V(core[0] + dx * m, -.262, core[1] + dz * m); });
+/* ---- DNA: the threads run back and forth between two angles, at these distances from the middle. The rows lie inside the wall, which reaches .53 in from the edge (a bead is .03 wide to each side), and each ends where the nucleolus begins, .29 from its middle. One gene lies open ---- */
+export const runs = ({ nucleus: [nx, nz, nr], core: [cx, cz] }) => (a0, a1, radii, k) => radii.map((r, i) => {
+  const size = (nr - .56) / .77, n = Math.max(4, Math.round((a1 - a0) * r / .13)); return Array.from({ length: n + 1 }, (_, j) => {
+    const u = i % 2 ? 1 - j / n : j / n, a = mix(a0 + .06 / r, a1 - .06 / r, u), q = (r + .035 * Math.sin(a * 6 + k * 2) * smooth(.98, .6, r)) * size; return V(nx + Math.cos(a) * q * 1.03, -.262, nz + Math.sin(a) * q * .95); }).filter(({ x, z }) => hyp(x - cx, z - cz) > .32);
 });
 export const curve = (points) => new T.CatmullRomCurve3(points, false, 'centripetal');
 export const gene = (L) => { const [first, open, ...more] = runs(L)(2.14, 3.38, [.73, .59, .43, .33, .23], 4); return { first, open, more, way: curve(open) }; };
@@ -59,11 +61,13 @@ export const gene = (L) => { const [first, open, ...more] = runs(L)(2.14, 3.38, 
 export const reach = (L, k, a) => L.nucleus[2] + .15 + k * .195 + .035 * Math.sin(a * 5 + k * 1.3) + .02 * Math.sin(a * 11 + k * 2.1);
 export const onRough = (L, k, a, back = 0) => [L.nucleus[0] + Math.cos(a) * (reach(L, k, a) - back) * 1.04, L.nucleus[1] + Math.sin(a) * (reach(L, k, a) - back)];
 export const roughHigh = (k) => -.03 - k * .11;
-// Its ribosomes sit in rows; each list here is up to eight next to each other, which read the same message.
+// Its ribosomes sit in rows, where neither the nucleus nor the next sheet nor a step of the bowl lies over them, nor that sheet in front of them for a reader who looks down on it; each list here is up to eight next to each other, which read the same message.
 export const ribosomes = (L) => {
-  const rnd = random(7), nuc = nucleus(L), on = rest(L), end = .13 / L.nucleus[2], lists = []; let row = []; const done = () => { if (row.length) lists.push(row); row = []; };
+  const rnd = random(7), nuc = nucleus(L), edge = edgeOf(L), [nx, nz, nr] = L.nucleus, end = .13 / nr, lists = []; let row = []; const done = () => { if (row.length) lists.push(row); row = []; };
+  const beyond = (k, x, z) => hyp((x - nx) / 1.04, z - nz) - reach(L, k, Math.atan2(z - nz, x - nx));   // how far a place is outside the edge of a sheet
+  const under = (x, z, y, k) => nuc(x, z) < .035 || (k > 0 && (beyond(k - 1, x, z) < .03 || beyond(k - 1, x, z + .09) < .02)) || LEDGES.some(([d, h]) => h > y && edge(x, z) + ledge(d, x, z) > -.03);
   L.rough.forEach(([from, to], k) => { const y = roughHigh(k); for (const [q, back] of [[0, .046], [1, .112], [2, .24], [3, .32]].slice(0, k ? 2 : 4)) {
-    for (let a = from + end + q * .02; a < to - end; a += .074 / reach(L, k, a)) { const [x, z] = onRough(L, k, a, back); if (rnd() < .06 || nuc(x, z) < .035 || on([[x, z]], y) > y) done(); else if (row.push({ at: [x, y, z], k, a, size: .66 + rnd() * .1 }) === 8) done(); } done();
+    for (let a = from + end + q * .02; a < to - end; a += .074 / reach(L, k, a)) { const [x, z] = onRough(L, k, a, back); if (rnd() < .06 || under(x, z, y, k)) done(); else if (row.push({ at: [x, y, z], k, a, size: .66 + rnd() * .1 }) === 8) done(); } done();
   } }); return lists;
 };
 
