@@ -107,7 +107,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   const join = material(FULL, JOIN, { page: { value: both.textures[0] }, light: { value: both.textures[1] }, passed: { value: passed }, line: { value: 1 } }, { depthTest: false });
 
   /* ---- What is in the picture ---- */
-  const parts = {}, players = {}, names = ['page'], lines = [], solids = [], quad = [0, -.5, 0, 1, -.5, 0, 0, .5, 0, 1, .5, 0];
+  const parts = {}, players = {}, names = ['page'], lines = [], solids = [], scattered = [], quad = [0, -.5, 0, 1, -.5, 0, 0, .5, 0, 1, .5, 0];
   const part = (name) => (parts[name] ??= (() => { const own = { faint: { value: 0 }, told: { value: 0 } }; names.push(name); return { id: names.length - 1, ...own, paint: material(SHEET, PAINT, own, two), ink: material(LINE, INK, own, { ...two, transparent: true, depthWrite: false }) }; })());
   const geometry = (g, all, Kind) => { for (const [name, array, n, whole] of all) g.setAttribute(name, new Kind(array, n, whole)); return g; };
   const set = (m, use, id = 0, to = solids) => {
@@ -131,7 +131,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     const { id, paint, ink } = part(name), one = player && cast(player), many = place && player;
     if (sheets) {
       const g = geometry(many ? new T.InstancedBufferGeometry() : new T.BufferGeometry(), [['position', sheets.position, 3], ['normal', sheets.normal, 4, true], ['paper', sheets.paper, 4, true], ['print', sheets.print, 4, true]], T.BufferAttribute); g.setIndex(new T.BufferAttribute(sheets.index, 1)); let m;
-      if (place && !player) { geometry(g, [['tone', tone, 4, true]], T.InstancedBufferAttribute); m = new T.InstancedMesh(g, paint, count); m.instanceMatrix = new T.InstancedBufferAttribute(place, 16); } else m = new T.Mesh(g, paint);
+      if (place && !player) { geometry(g, [['tone', tone.slice(), 4, true]], T.InstancedBufferAttribute); m = new T.InstancedMesh(g, paint, count); m.instanceMatrix = new T.InstancedBufferAttribute(place.slice(), 16); if (use.from && use.bare) { g.computeBoundingSphere(); m.frustumCulled = false; scattered.push({ m, place, tone }); } } else m = new T.Mesh(g, paint);
       if (many) one.crowds.push([g, 1]); if (one && !use.bare && !use.stays) for (let i = 0; i < sheets.position.length; i += 3) (one.size[many ? 0 : sheets.paper[i / 3 * 4 + 3]] ??= new T.Box3()).expandByPoint(ray.fromArray(sheets.position, i));
       set(m, { ...use, player, by: many ? 2 : +!!player }, id);
     }
@@ -182,6 +182,15 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   /* ---- Asked by the picture ---- */
   const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let seen = null, across = 1, tall = 1;   // `seen`: of every place on the screen, how high that is and which part, as numbers, as one saw it `then`
   let size = 1; const shown = ({ from = 0, upto = 1e9 }) => size >= from && size < upto;   // `size`: how many pixels a unit was large when it was last drawn
+  // Of a crowd that is only there up close (`scattered`) few things are in sight then, and only those are drawn.
+  const sight = new T.Frustum(), round = new T.Sphere();
+  function gather() {
+    sight.setFromProjectionMatrix(it.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const { m, place, tone } of scattered) if (shown(m.userData)) {
+      const { instanceMatrix: at, geometry: { boundingSphere, attributes: { tone: tones } } } = m; m.count = 0; at.needsUpdate = tones.needsUpdate = true;
+      for (let i = 0; i < tone.length / 4; i++) if (sight.intersectsSphere(round.copy(boundingSphere).applyMatrix4(it.fromArray(place, i * 16)))) { at.array.set(place.subarray(i * 16, i * 16 + 16), m.count * 16); tones.array.set(tone.subarray(i * 4, i * 4 + 4), m.count++ * 4); }
+    }
+  }
   return {
     renderer, camera, parts, add,
     // What has to be done once before the first drawing, and again when the graphics card has lost everything: in pieces, so that the page never stands still for long.
@@ -189,7 +198,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     // The part one sees at a place on the screen (from -1 to 1), and where on it that is. All of it is drawn once more for that, as numbers, when one first asks after the reader or a player has moved.
     pick(x, y) {
       if (!asked || !then.equals(now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))) {
-        then.copy(now); asked = true; const n = across * tall * 4; if (seen?.length !== n) { seen = new Uint8Array(n); ids.setSize(across, tall); } take(which, camera, ids, (use) => here(use) && shown(use)); renderer.readRenderTargetPixels(ids, 0, 0, across, tall, seen);
+        then.copy(now); asked = true; const n = across * tall * 4; if (seen?.length !== n) { seen = new Uint8Array(n); ids.setSize(across, tall); } gather(); take(which, camera, ids, (use) => here(use) && shown(use)); renderer.readRenderTargetPixels(ids, 0, 0, across, tall, seen);
       }
       const q = (Math.min(tall - 1, Math.floor((y + 1) / 2 * tall)) * across + Math.min(across - 1, Math.floor((x + 1) / 2 * across))) * 4; if (!seen[q + 1]) return null;
       const h = seen[q] / 255 * (high - low) + low, { x: ex, y: ey, z: ez } = camera.position; ray.set(x, y, .5).unproject(camera).sub(camera.position); const far = (h - ey) / ray.y; return { part: names[seen[q + 1]], at: [ex + ray.x * far, h, ez + ray.z * far] };
@@ -205,7 +214,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     // Round shadows of players that throw none by themselves: [x, y, z, r]
     set balls(list) { U.balls.value.forEach((v, i) => v.set(...(list[i] ?? [0, 0, 0, 0]))); },
     // `scale`: how many pixels a unit is large; what would only be specks is left out
-    draw(scale) { renderer.info.reset(); if (moved) follow(moved); size = scale; for (const m of [...solids, ...lines]) m.visible = here(m.userData) && shown(m.userData); renderer.setClearColor(0xfbfcfe, 1); renderer.setRenderTarget(both); renderer.render(scene, camera); this.join(); },
+    draw(scale) { renderer.info.reset(); if (moved) follow(moved); size = scale; gather(); for (const m of [...solids, ...lines]) m.visible = here(m.userData) && shown(m.userData); renderer.setClearColor(0xfbfcfe, 1); renderer.setRenderTarget(both); renderer.render(scene, camera); this.join(); },
     /* The line: where it is, from 0 at the left edge to 1 at the right one … */
     set line(at) { join.uniforms.line.value = at; },
     // … what it has passed comes up, and what it has gone back over lies down again: true until all of it has …
