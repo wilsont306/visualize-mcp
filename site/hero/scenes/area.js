@@ -9,7 +9,7 @@ const END = 3, FIRST = 6, MOST = 96, FINE = 384, SMOOTH = 128, RED = 0xc4513c, B
 const GO = .6, CUT = 2.8, FIND = 3.6, MEET = 6.1, DONE = 6.5, JOIN = 1.1;
 // U is 1 up, and ½ across, in units of the desk. The two sums stand beside the hill; on a narrow page they lie behind it, and the knife comes from outside.
 const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.92, .56, .37], rest: [1.36, .062, 3.3] };
-const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.62, .87], rest: [3.6, 1.2, 4.2] };
+const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.87, .995], rest: [3.6, 1.2, 4.2] };
 const spots = {};                                                        // what the labels point at just now
 
 // Board or paper with something printed on it: `on` is how much ink there is `at` a place on the desk, or at `own` place on a thing one unit large, on a side that faces `way`.
@@ -135,9 +135,10 @@ function mount(d) {
   const blue = new T.Color(C.blue), yellow = new T.Color(C.yellow);
   function paint() {
     const list = slices(), size = list.length, seen = size < MOST || time >= 0, total = list.reduce((s, one) => s + one.w * one.h, 0), gone = exact() - total, own = [], lines = [], stack = [], touch = []; let up = 0, brow = top.x, over = 0;
+    // Each slice reaches a hair into the next, so that no crack is left between them.
     list.forEach(({ x, w, h, cut, mark, now }, i) => {
       const tall = Math.max(.004, h * U), t = w * h * TALL, c = now ? blue.clone().lerp(yellow, now).getHex() : C.blue;
-      own.push({ p: V(wide(x + w / 2), FOOT + tall / 2, MIDDLE), s: V(w * X, tall, DEEP), c }); if (t) stack.push({ p: V(-W / 2, up + t / 2, .002), s: V(W, t, 1), c }); up += t;
+      own.push({ p: V(wide(x + w / 2), FOOT + tall / 2, MIDDLE), s: V(w * X + .002, tall, DEEP), c }); if (t) stack.push({ p: V(-W / 2, up + t / 2, .002), s: V(W, t, 1), c }); up += t;
       if (cut || mark) { const l = (cut || 1) * (tall + .01); lines.push({ p: V(wide(x + (cut ? w / 2 : w)), FOOT + tall + .01 - l / 2, MIDDLE), s: V(Math.min(.026, w * X * .3) * (cut ? 1 : mark), l, DEEP + .012) }); }
       if (i && size <= 24 && (size <= 12 || now)) for (const [r, z, c] of [[1, .014, C.ink], [.6, .016, now ? C.yellow : 0xffffff]]) touch.push({ p: V(wide(x), high(f(x)) + .014, FRONT + z), s: Math.min(.036, w * X * .16) * r, c });
       const middle = V(wide(x + w * .72), high((h + f(x + w * .72)) / 2), FRONT); if (Math.abs(x + w - 1) < 1e-6) spots.missed = seen ? middle : null; if (i === size - 1) spots.extra = seen ? middle : null;
@@ -162,8 +163,8 @@ function mount(d) {
 
     const stand = (m, from, to) => { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }; stand(pile, 0, total); stand(whole, 0, exact()); stand(short, total, exact());
     const k = places(gone), long = exact() * TALL, put = (el, words, x, y, z, ax, ay) => { el.textContent = words; pin(el, sums.localToWorld(V(x, y, z)), ax, ay); }, slim = [total, exact()].map((v) => v.toFixed(k));
-    if (d.phone) { put(count, `${size} slices`, -W / 2, .1, 0, 0); put(sum, slim[0], -W / 2, 1, 0, 0); put(same, 'exact', W / 2, .1, 0, 0); put(all, slim[1], W / 2, 1, 0, 0); put(off, `off by ${gone.toFixed(k)}`, -W / 2, long + .12, 0, 0); }
-    else { put(sum, slim[0], -W / 2, long + .07, -THICK, -50, -100); put(all, slim[1], W / 2, long + .07, -THICK, -50, -100); put(count, `${size} slices`, -W, -.1, .083, 0); put(off, `off by ${gone.toFixed(k)}`, 0, -.1, .083); put(same, 'exact', W, -.1, .083, -100); }
+    if (d.phone) { put(count, `${size} slices`, -W / 2, .1, 0, 0); put(sum, slim[0], -W / 2, 1.14, 0, 0); put(same, 'exact', W / 2, .1, 0, 0); put(all, slim[1], W / 2, 1.14, 0, 0); put(off, `off by ${gone.toFixed(k)}`, -W / 2, long + .12, 0, 0); }
+    else { put(sum, slim[0], -W / 2, long + .07, -THICK, -50, -100); put(all, slim[1], W / 2, long + .07, -THICK, -50, -100); put(count, `${size} slices`, -W - .05, -.1, .083, 0); put(off, `off by ${gone.toFixed(k)}`, .08, -.1, .083); put(same, 'exact', W + .05, -.1, .083, -100); }
     // Under the two labels, how much: the one less the other is what the sum is off by.
     for (const [el, v, [x, y], way] of [[less, over + gone, MISSED, -1], [more, over, EXTRA, 1]]) { el.hidden = !seen || d.phone; el.textContent = v.toFixed(k); el.style.transform = `translate(${d.W / 2 + x * d.k / 100 + way * 8}px, ${d.F + y * d.k / 100 + 11}px) translate(${way < 0 ? -100 : 0}%, 0)`; }
     formula.hidden = d.phone && used; formula.textContent = written(); pin(formula, V(LEFT + (POST ? .2 : 0), high(d.phone ? 2.45 : 2.62), FRONT), 0);
@@ -210,6 +211,6 @@ function mount(d) {
 export default {
   question: 'How do you find the area under a curve?', action: 'Cut it thinner', mount, width: 11.2, phone: 4.6,
   labels: [
-    { text: 'Missed', at: () => spots.missed, pos: MISSED, phone: { pos: [-178, 180] } }, { text: 'Too much', at: () => spots.extra, pos: EXTRA, phone: { pos: [225, 141] } }, { text: 'Drag the curve', at: () => spots.hint, pos: [34, 25], phone: { pos: [79, 133] } },
+    { text: 'Missed', at: () => spots.missed, pos: MISSED, phone: { pos: [-178, 180] } }, { text: 'Too much', at: () => spots.extra, pos: EXTRA, phone: { pos: [225, 157] } }, { text: 'Drag the curve', at: () => spots.hint, pos: [34, 25], phone: { pos: [79, 133] } },
   ],
 };
