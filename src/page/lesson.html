@@ -869,10 +869,10 @@ tbody th { font-weight: var(--ds-strong); }
 /* The pseudocode: a number a line, and the words hung from the line's own indent (--in). The line in play has the rule
  * in the margin and strong type, so it shows without its colour. The fold for all of it stands beside its heading, and
  * its tap reaches past the heading's row. */
-.algo-code-h { display: flex; align-items: center; gap: var(--ds-s4); margin-bottom: var(--ds-s1); }
+.algo-code-h { display: flex; align-items: center; gap: var(--ds-s4); }
 .algo-code h3 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .algo-lines { margin-block: calc((var(--ds-cap-row) - var(--ds-tap)) / 2); }
-.pseudo { list-style: none; margin-left: calc(-1 * var(--ds-s3)); padding: 0; counter-reset: line; font: var(--ds-code) var(--font-mono); color: var(--ds-text-2); }
+.pseudo { list-style: none; margin: var(--ds-s1) 0 0 calc(-1 * var(--ds-s3)); padding: 0; counter-reset: line; font: var(--ds-code) var(--font-mono); color: var(--ds-text-2); }
 .pseudo li { counter-increment: line; display: flex; padding-left: calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent; }
 .pseudo li::before { content: counter(line); flex: none; min-width: var(--ds-num); color: var(--ds-text-2); }
 .pseudo li.on { border-left-color: var(--ds-text); color: var(--ds-text); }
@@ -888,10 +888,19 @@ tbody th { font-weight: var(--ds-strong); }
 /* What the run needs less often, folded, and the way to the practice and back. */
 .algo-folds { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s5); }
 .algo-folds details { min-width: 0; }
-.algo-folds details[open] { flex-basis: 100%; }
+.algo-folds details[open] { flex-basis: 100%; padding-bottom: var(--ds-s2); }
 .algo-folds > .btn { margin-left: auto; }
 .algo-folds .actions { gap: var(--ds-s2) var(--ds-s4); margin-top: var(--ds-s1); }
 .algo-folds ul { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+/* On a phone the bars, what the move does and Next move are in one view: the key is over the bars, the pseudocode is its
+ * heading until it is opened, and how fast the algorithm is comes after More controls, once that is open. */
+@media not all and (min-width: 600px) {
+  .algo-main { display: flex; flex-direction: column; }
+  .algo-key { order: -1; margin-top: 0; }
+  .algo-code:has(.algo-lines:not([open])) .pseudo { display: none; }
+  .algo-folds { column-gap: var(--ds-s4); }
+  .algo-folds:has(> .algo-more:not([open])) > .algo-facts { display: none; }
+}
 .algo-practice { padding-top: var(--ds-s4); border-top: var(--ds-line) solid var(--ds-hair); }
 .algo-practice > * + * { margin-top: var(--ds-s3); }
 /* While the run has the foot the practice waits, and what its last check said waits with it. */

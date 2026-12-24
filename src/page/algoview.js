@@ -375,10 +375,12 @@ export function algorithmBlock(b, ctx) {
     forward();
     if (ask.hidden) say(note.textContent);
   }
+  // As it starts to play the run comes into view: where it does not all fit, the bars before the button that stops them.
   play.addEventListener('click', () => {
     if (timer) return stop();
     play.playing(true);
     timer = setTimeout(forward, 0);
+    inView(() => showInTurn(c.acts, bars));
   });
   turn.addEventListener('click', () => {
     if (practising) return backToRun();

@@ -204,7 +204,7 @@ The layout follows the width the page gets, not the display mode. Three widths, 
 | Next line | under the card | in the foot's left slot; under the card when the foot has a second action | none beside the open outline, which shows what is next; with the outline folded, as at 600 to 1049 |
 | Opening page | goal, photo across, caption, the steps, foot | goal across; the steps beside the photo (photo column 248) | as at 600 to 1049 |
 | Code | the code block runs to the card's edges | in the card | in the card |
-| Pseudocode in the run | folded to the line in play | folded to the line in play | open beside the bars |
+| Pseudocode in the run | folded to its heading | folded to the line in play | open beside the bars |
 
 - The card's left edge is the same in every state at a given width (80px at 717 and 620, 484 at 1280, 16 on a phone),
   the opening page included: the rail is there from the first view.
@@ -497,6 +497,9 @@ Five kinds. One state set for all of them.
   (36 in a run with no pointers).
   Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`), its first line level with a compact
   "Back".
+- On a phone the bars, the caption and Next move are in one view of 620px, about what Claude's header and message box leave
+  of one 844px tall (a guess, not measured): the key is over the bars, and less is between them and the foot. Play brings
+  the bars into view.
 - The word for the number a move is about ("pivot", "smallest") is a tag on its bar: `--ds-cap`/600 on `--ds-surface`, with a
   1px `--ds-text` edge. It stays inside the run. Where it would hide the number of the bar beside it, it goes above that
   bar too, on a 1px line down to its own.
@@ -509,11 +512,11 @@ Five kinds. One state set for all of them.
   then Continue. The practice comes into view with its question, its field and Check.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
-  that line shows, with a fold "All 6 lines" on the heading's row. A line too long for its column breaks between clauses and
-  hangs from its own indent.
+  that line shows, and on a phone none, with a fold "All 6 lines" on the heading's row. A line too long for its column
+  breaks between clauses and hangs from its own indent.
 - What a run needs less often is folded under it: "More controls" (the speed, the same numbers in order and reversed, a new
-  array) and how fast it is. "Try one yourself", a compact button at that row's end, puts the practice in the run's place at
-  the foot, and "Back to the run" puts it back.
+  array) and how fast it is, which a phone shows once "More controls" is open. "Try one yourself", a compact button at that
+  row's end, puts the practice in the run's place at the foot, and "Back to the run" puts it back.
 - What a fold holds comes into view as the student opens it, clear of a foot that sticks.
 - A choice inside a step (a speed) is a segment group, never a menu. Its segments are at least as wide as they are tall.
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.

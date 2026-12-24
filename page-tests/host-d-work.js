@@ -8,7 +8,7 @@
 // there is nothing too small to press. The first test does all of it from start to end, as a student would.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { trace } from '../src/engines/algorithms.js';
+import { ALGORITHMS, trace } from '../src/engines/algorithms.js';
 import { useHost, results, openHost, until, now, primary, label, press, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, loadClip, trackHands, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
@@ -499,6 +499,38 @@ async function outOfSight({ tab, card }, parts, under = 0) {
 }
 const MAIN = '.acts [data-primary]';
 
+// In the chat the student sees the card through what Claude's header and message box leave: about 620px of a phone 844px
+// tall. (A guess: it was not measured in Claude.)
+test('in the chat on a phone the bars, what the move does and Next move are in one view of 620px all through every algorithm, with Larger text too, and Play brings the bars into view', { timeout: 240000 }, async () => {
+  const input = [38, 81, 22, 48, 13, 69, 93, 14];
+  for (const algorithm of Object.keys(ALGORITHMS)) {
+    for (const choose of [[], ['Larger']]) {
+      await lessonIn('quicksort', { place: 'phone', choose, change: { run: { algorithm, input } } }, async ({ tab, frame, card, settled }) => {
+        const inSight = async (when, ...parts) => assert.deepEqual(await outOfSight({ tab, card }, parts), [], `${[algorithm, ...choose].join(', ')}, ${when}: out of sight`);
+        const main = card.locator(MAIN);
+        await goTo(frame, 'run');
+        await settled();
+        await tab.setViewportSize({ width: 390, height: 620 });
+        // The button at the view's end, as a student who presses it again and again has it.
+        await main.evaluate((button) => button.scrollIntoView({ block: 'end' }));
+        const moves = trace(algorithm, input).steps.length;
+        for (let k = 1; k < moves; k += 6) {
+          await press(frame);
+          await inSight(`after move ${k}`, '.bars', '.algo-note', MAIN);
+          await main.evaluate((button, n) => { for (let i = 0; i < n; i++) button.click(); }, Math.min(5, moves - 1 - k));
+        }
+        // In a lower view, scrolled down to Play, the bars are above it.
+        for (let k = 0; k < 5; k++) await button(card, 'Back').click();
+        await tab.setViewportSize({ width: 390, height: 500 });
+        await tab.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        assert.ok((await card.locator('.bars').boundingBox()).y < 0, 'the bars are above the view');
+        await button(card, 'Play').click();
+        await inSight('while it plays', '.bars', '.algo-note');
+      });
+    }
+  }
+});
+
 test('nothing under the caption and the count moves from move to move, however long they get, at every width and with Larger text', { timeout: 240000 }, async () => {
   const eight = [38, 81, 22, 48, 13, 69, 93, 14];
   const runs = [['quick', eight], ['bubble', eight], ['quick', [...eight, 57, 5, 76, 31]]];
@@ -582,12 +614,12 @@ test("what a fold holds is in sight as it opens, clear of what lies over the vie
         setContext({ safeAreaInsets: { top: 0, right: 0, bottom: under, left: 0 } });
         await goTo(frame, id);
         await before(host);
+        // Each is opened with those before it open: on a phone More controls has Time and memory after it.
+        if (place === 'phone' && folds['.algo-facts']) assert.ok(!(await card.locator('.algo-facts').isVisible()), 'one fold less over the button');
         for (const [fold, held] of Object.entries(folds)) {
-          const line = card.locator(`${fold} > summary`);
-          await line.click();
+          await card.locator(`${fold} > summary`).click();
           await settled();
           assert.deepEqual(await outOfSight({ tab, card }, [held], under), [], `${place}, ${fold} open: out of sight`);
-          await line.click();
         }
       });
     }
