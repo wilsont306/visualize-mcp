@@ -262,6 +262,8 @@ const firstScreen = () => {
 const afresh = async (page, path = '') => { await page.goto('about:blank'); await page.goto(`${site.address}${path}`); }; // a reload would go back to where the page stood
 const running = (page) => page.locator('.lesson iframe:visible').contentFrame();
 const START = 'Start the lesson', LOADS = 'Loading the lesson…', LOST = 'It did not load. Try again';
+const goTo = (page, step) => running(page).locator(`nav button[aria-label^="${step}"]`).first().click(); // by its number
+const LISTS = ['Key points', 'Sources'], list = (page, name) => running(page).locator('summary', { hasText: name }); // the long ones, on the last card
 
 // Presses the first of these in the open step that can be used, where the mouse finds it, with the page scrolled so that it stands at a height of the window. What is there before is marked, so that one can tell what comes up.
 async function pressFirst(page, these, high) {
@@ -357,7 +359,7 @@ const lessons = () => {
     await page.route('**/lessons/lesson.js', async (route) => { await held; await route.continue(); });
     const field = page.getByLabel('Teach me'), words = 'why the sky is blue at noon', hold = () => { held = new Promise((done) => { come = done; }); };
     const keyboard = () => page.evaluate(() => [document.activeElement.id || document.activeElement.localName, document.querySelector('.lesson iframe').contentDocument.activeElement.localName]);
-    for (const [goesOn, width, height] of [[false, 1280, 800], [true, 1280, 800], [true, 768, 1024]]) {
+    for (const [goesOn, width, height] of [[false, 1280, 800], [true, 1280, 800], [false, 768, 1024], [true, 768, 1024]]) {
       hold();
       await page.setViewportSize({ width, height });
       await afresh(page);
@@ -366,8 +368,8 @@ const lessons = () => {
       await page.waitForFunction(() => document.querySelector('.lesson iframe').contentDocument.querySelector('#msg')?.checkVisibility());
       assert.deepEqual([await page.locator('.cue').innerText(), await page.locator('.go .btn').innerText(), await page.locator('#heard').textContent(), await page.locator('.lesson iframe').count()], [LOADS, LOADS, LOADS, 1]);
       assert.ok(await page.evaluate(() => { const { left, top, width } = document.querySelector('.lesson').getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + 200).closest('.first img'); }), 'its picture is still there');
+      await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; }); // not every browser keeps the place by itself
       if (goesOn) {
-        await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; }); // not every browser keeps the place by itself
         await field.fill('');
         await page.keyboard.type(words.slice(0, 9));
       }
@@ -431,7 +433,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 56) wrong.add(came); };
+      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 28) wrong.add(came); };
       let came = await cameUp(page, 'h2');
       for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
         assert.ok(n < 99, `it does not get on from “${came.words}”`);
@@ -469,6 +471,83 @@ const lessons = () => {
     assert.equal(await box.locator('iframe').count(), Object.keys(LESSONS).length, 'the others are kept');
   });
 
+  check('who picks another lesson finds the row where it was, however high the one before', { reducedMotion: 'reduce' }, async (page) => {
+    for (const [width, height, plays] of [[1366, 650, true], [820, 1180, true], [390, 844, false]]) {
+      await page.setViewportSize({ width, height });
+      await afresh(page);
+      await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; }); // not every browser keeps the place by itself
+      if (plays) {
+        await page.locator('.go .btn').click();
+        await goTo(page, 'Recap');
+        for (const name of LISTS) await list(page, name).click();
+      }
+      const highs = [];
+      for (const subject of ['history', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
+        const one = page.locator(`.which [data-lesson=${subject}]`);
+        await one.scrollIntoViewIfNeeded();
+        await page.evaluate(stands, 3);
+        const { y } = await one.boundingBox();
+        await one.click();
+        await page.evaluate(stands, 3);
+        assert.equal((await one.boundingBox()).y, y, `${subject} at ${width}x${height}`);
+        highs.push((await page.locator('.lesson').boundingBox()).height);
+      }
+      assert.equal(Math.max(...highs) - Math.min(...highs) > 2000, plays, `the lessons were ${highs} high`);
+    }
+  });
+
+  check('what is opened and closed again leaves no blank under the lesson, and does not lose who closes it', { reducedMotion: 'reduce' }, async (page) => {
+    const high = async () => {
+      await page.evaluate(frame);
+      return page.evaluate(() => { const lesson = document.querySelector('.lesson iframe:not([hidden])'); return [lesson.clientHeight, lesson.contentDocument.querySelector('main').offsetHeight]; });
+    };
+    const opensAndCloses = async (one, what) => {
+      const was = await high();
+      await one.click();
+      const [tall, lesson] = await high();
+      assert.ok(tall > was[0] + 100 && tall >= lesson, `${what} did not open: ${was} → ${tall}, ${lesson}`);
+      await one.click();
+      assert.deepEqual(await high(), was, what);
+    };
+    for (const [subject, { title }] of Object.entries(LESSONS)) {
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      await page.locator('.go .btn').click();
+      await goTo(page, 'Recap');
+      for (const name of LISTS) await opensAndCloses(list(page, name), `${name} of “${title}”`);
+      // from far down in it, with the keyboard
+      const sources = list(page, 'Sources');
+      await sources.press('Enter');
+      await page.evaluate(frame);
+      await sources.evaluate((one) => { const { top } = frameElement.getBoundingClientRect(); parent.scrollBy({ top: top + one.getBoundingClientRect().top + 600, behavior: 'instant' }); });
+      await page.keyboard.press('Enter');
+      await page.evaluate(stands, 3);
+      const { y } = await sources.boundingBox();
+      assert.ok(y > 61 && y < 800 - 30, `the sources of “${title}” are closed, at ${y}`);
+    }
+    await page.locator('.which [data-lesson=biology]').click();
+    await goTo(page, 'Step 4'); // one that is higher than the picture of the lesson
+    for (const name of ['Settings', 'Ask']) await opensAndCloses(running(page).getByRole('button', { name }).first(), name);
+  });
+
+  check('the space bar turns the page from inside a lesson too, and still presses what it is on', { reducedMotion: 'reduce' }, async (page) => {
+    await page.locator('.go .btn').click();
+    await running(page).locator('.step[data-state=now] h2').waitFor();
+    const from = await page.evaluate(stands, 3);
+    for (const [key, least, most] of [['Space', 500, 800], ['Space', 1000, 1600], ['Shift+Space', 500, 800], ['Shift+Space', 0, 0]]) {
+      await page.keyboard.press(key);
+      const by = await page.evaluate(stands, 3) - from;
+      assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
+    }
+    const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), ask = step.getByRole('button', { name: 'Ask' });
+    for (const [one, says] of [[choice, () => choice.isChecked()], [ask, async () => await ask.getAttribute('aria-expanded') === 'true']]) {
+      await one.focus();
+      const at = await page.evaluate(stands, 3);
+      assert.equal(await says(), false);
+      await page.keyboard.press('Space');
+      assert.deepEqual([await says(), await page.evaluate(stands, 3)], [true, at]);
+    }
+  });
+
   for (const { page: path, size, title } of Object.values(LESSONS)) {
     if (size.includes('Python')) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
       const step = page.locator('.step[data-state=now]'), program = step.locator('.code-edit'), guess = step.locator('.code-guess');
@@ -482,11 +561,18 @@ const lessons = () => {
     });
   }
 
-  check('the whole lesson at once has no scroll bar of its own, and its own page opens beside it', {}, async (page, t, context) => {
+  check('the whole lesson at once has no scroll bar of its own, its numbers go to their steps, and its own page opens beside it', {}, async (page, t, context) => {
     await page.locator('.go .btn').click();
     await running(page).getByRole('button', { name: 'Settings' }).click();
     await running(page).getByText('The whole lesson').click();
     await page.waitForFunction(() => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'); return clientHeight > 3000 && contentDocument.documentElement.scrollHeight <= clientHeight; });
+    for (const number of [5, 2]) {
+      await goTo(page, `Step ${number}`);
+      const title = running(page).locator('h2:focus');
+      await page.evaluate(stands, 20); // it goes there smoothly
+      const { y } = await title.boundingBox();
+      assert.ok(y > 61 && y < 200, `the title of step ${number}, “${await title.innerText()}”, is at ${y}`);
+    }
     const [tab] = await Promise.all([context.waitForEvent('page'), page.locator('.other').click()]);
     await tab.waitForURL(`**/${LESSONS.biology.page}`);
     assert.ok(await running(page).locator('.nb.whole').isVisible(), 'what one did so far is still there');
@@ -696,6 +782,16 @@ const wholePage = () => {
       assert.equal(at.ring, 'solid 2px', at.what);
     }
     assert.ok(seen.size > 45, `the keyboard only got to ${seen.size} of them`);
+  });
+
+  check('where Windows puts in a few colours of its own, what is chosen is underlined and the drawings keep their paper', { forcedColors: 'active', colorScheme: 'dark' }, async (page) => {
+    await page.locator('.plate button').nth(3).click();
+    await page.locator('#tab-code').click();
+    for (const row of ['.which', '.plate', '[role=tablist]', '.system']) {
+      const all = await page.locator(`${row} :is([aria-pressed], [aria-selected]):visible`).evaluateAll((buttons) => buttons.map((one) => ({ words: one.innerText, chosen: one.matches('[aria-pressed=true], [aria-selected=true]'), underlined: getComputedStyle(one).textDecorationLine === 'underline' })));
+      assert.deepEqual([all.filter(({ chosen }) => chosen).length, all.filter(({ chosen, underlined }) => chosen !== underlined)], [1, []], row);
+    }
+    assert.deepEqual(await page.locator('.back, .fig').evaluateAll((drawings) => [...new Set(drawings.map((one) => getComputedStyle(one).backgroundColor))]), ['rgb(255, 255, 255)']);
   });
 
   check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {
