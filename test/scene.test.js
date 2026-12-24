@@ -358,6 +358,19 @@ test('what is to grow out of nothing has no name before it is there, however wid
   }
 });
 
+test('the name of a space points at the air in it, not at the liquid, wherever there is room for a dot', () => {
+  const tube = path('tube', [[-1.4, 1.5], [1.4, 1.5], [1.4, 4.5], [0.6, 5.2], [0.6, 18.5], [-0.6, 18.5], [-0.6, 5.2], [-1.4, 4.5]], { name: 'Tube', in: 'glass', empty: true });
+  const at = (level, W) => {
+    const l = layout(model({ id: 'x', caption: '', guess: {}, parts: [box('glass', [0, 10], [12, 20], { name: 'Glass' }), tube, water('red', 'tube', level)] }), W, measure);
+    const [, top] = l.v.px(0, l.seen[0].pieces.find((piece) => piece.id === 'red').b[3]);
+    return Object.values(l.names.find((name) => name.id === 'tube').tips[0]).map(([, y]) => y < top);
+  };
+  for (let W = 230; W <= 900; W += 10) {
+    assert.deepEqual(at(0.3, W), [true, true], `${W}px: in the air above the liquid`);
+    assert.deepEqual(at(1, W), [false, false], `${W}px: full to the brim, so on the liquid`);
+  }
+});
+
 test('each fault of a picture is named, with the place where it is and the way to put it right', () => {
   const good = () => ({
     id: 'tank',

@@ -102,12 +102,14 @@ const whose = (pieces, ok) => {
   pieces.forEach((g, i) => (mine[i + 1] = present(g) && ok(g) ? 1 : 0));
   return mine;
 };
-/** Where a part's name can point: at the part, and in a space at the liquid in it. A liquid with a name of its own only counts when nothing else of the space shows. */
+/** Where a part's name can point: at the part. In a space best at the air in it; where that is thinner than a dot, at the liquid too, and
+ *  at a liquid with a name of its own only when nothing else of the space shows. */
 export function own(pieces, id, who, W, H) {
-  for (const ok of [(g) => !g.name, () => true]) {
+  const wet = pieces.some((g) => g.shape === 'fill' && g.home?.id === id);
+  for (const [least, ok] of wet ? [[2, () => false], [1, (g) => !g.name], [0, () => true]] : [[0, () => false]]) {
     const mine = whose(pieces, (g) => g.id === id || (g.shape === 'fill' && g.home?.id === id && ok(g)));
     const got = { ...spots(mine, who, W, H), mine };
-    if (got.most || ok({ name: true })) return got;
+    if (got.most >= least) return got;
   }
 }
 /** The point a share t of the way along a line. */
