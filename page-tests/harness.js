@@ -508,6 +508,15 @@ export async function goTo(frame, id) {
   assert.equal(await at(frame), `step-${id}`);
 }
 export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
+// quicksort's five steps, over and over, each time with names of their own: a lesson of n steps, for show. (teach takes 12
+// at most; the page takes what it gets.)
+export const quicksortOf = (n) => ({
+  blocks: Array.from({ length: n }, (_, k) => {
+    const block = results.quicksort.result.structuredContent.lesson.blocks[k % 5];
+    const round = Math.floor(k / 5) + 1;
+    return round === 1 ? block : { ...block, id: `${block.id}-${round}`, title: `${block.title}, part ${round}` };
+  }),
+});
 
 // A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
 const recordClip = async (tab) =>

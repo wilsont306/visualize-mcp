@@ -4,18 +4,18 @@
 // the screen can say where a card opened: here the frame sits in a chat with messages above and below it, scrolled as
 // the window (a phone's browser) or as a box (Claude's chat column), and the student presses each button where a thumb
 // reaches it. A chat may cap the view (Claude does, at a height the page may not reach) and may slide the frame to its
-// new height. Every new card opens with its heading on the screen, on a phone and in a 717px chat; in full screen it
-// opens under the head, as a step picked in the whole lesson does, and the steps card's last controls stay above
-// the host's bottom inset; inline on a phone the 3D model goes with the step in play; under a cap the main button is in
-// reach, and Try it shows its Check; going to full screen and back keeps the student's place, and the field being typed
-// in; once the frame has its size, the chat stays where the student scrolls it; the practice page says a long step goes
-// on and keeps to one step at a time; the buttons that change the view are named for what they do in any host, and a
-// request the host turns down says so by its button, wherever the card is scrolled to; and in full screen on a phone a
-// question sent to the chat offers the way back to it.
+// new height. Every new card opens with its heading on the screen, on a phone and in a 717px chat, and has it there again
+// from the end of Contents or the settings; in full screen it opens under the head, as a step picked in the whole lesson
+// does, and the steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with
+// the step in play; under a cap the main button is in reach, and Try it shows its Check; going to full screen and back
+// keeps the student's place, and the field being typed in; once the frame has its size, the chat stays where the student
+// scrolls it; the practice page says a long step goes on and keeps to one step at a time; the buttons that change the
+// view are named for what they do in any host, and a request the host turns down says so by its button, wherever the card
+// is scrolled to; and in full screen on a phone a question sent to the chat offers the way back to it.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, opened, at, back, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, back, quicksortOf, SHOTS } from './harness.js';
 
 useHost();
 
@@ -431,6 +431,85 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
       await still();
       const head = await onScreen(h, '.step[data-state="now"] .cell-h');
       assert.ok(wholly(h, head), `from ${above}px above the screen: ${JSON.stringify(head)}`);
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
+// ---- back from Contents and the settings, in the chat -----------------------------------------------------------
+
+// Where the chat gives the frame all of the page's height, the end of a long Contents is further down the chat than the
+// step in whose place it is, and so can the end of the settings be; under a cap the page scrolls in its frame, and the
+// chat past the frame's top. The step comes back onto the screen from there.
+for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+  for (const [chat, options] of [['with no cap', { scroll: 'box' }], ['with a cap taller than the page that slides the frame to its height', { cap: 6000, slides: true }], ['that caps the frame at 600px', { cap: 600 }]]) {
+    test(`inline at ${width}px, in a chat ${chat}, the step is back on the screen from the end of Contents, by its button, by its own row there and by Esc, and from the end of the settings`, { timeout: 120000 }, async () => {
+      const h = await inChat({ screen, width, touch: width < 600, below: 900, ...options });
+      const contents = width < 600 ? '#segs' : '#map-btn';
+      const heading = () => onScreen(h, '#step-vs-2 .cell-h');
+      try {
+        await teach(h, 'quicksort', { lesson: { ...results.quicksort.result.structuredContent.lesson, ...quicksortOf(12) } });
+        await thumb(h, contents, 0.4);
+        await thumb(h, '#map-list [data-step="vs-2"]', 0.4);
+        for (const [way, opener, down, key] of [
+          ['Back to step 9', contents, '#map-back'],
+          ['the row of step 9', contents, '#map-list [aria-current="step"]'],
+          ['Esc', contents, '#map-back', 'Escape'],
+          ['Done', '#settings-btn', '#settings-done'],
+        ]) {
+          await h.frame.evaluate(() => scrollTo(0, 24)); // a little down its frame, where it scrolls there
+          await thumb(h, opener, 0.4);
+          await reach(h, down, 0.4);
+          assert.ok((await onScreen(h, '#head')).bottom < 0, `${way}: the head is off the screen from there`);
+          if (key) await h.tab.keyboard.press(key);
+          else await pressOnly(h, down);
+          await until(heading, (box) => wholly(h, box), `${way} to bring the heading of step 9 back onto the screen`, 3000);
+          await settled(h);
+          assert.ok(wholly(h, await heading()), `${way}: ${JSON.stringify(await heading())}`);
+        }
+        assert.equal(await at(h.frame), 'step-vs-2');
+        assert.deepEqual(errors(h), []);
+      } finally {
+        await h.tab.close();
+      }
+    });
+  }
+}
+
+test('in the chat, Contents and the settings, opened by a button at the foot of the screen, come onto the screen: the row of the step they are on, and the heading', { timeout: 60000 }, async () => {
+  for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+    const h = await inChat({ screen, width, touch: width < 600, above: screen.height - 40, below: 900 });
+    try {
+      await teach(h, 'quicksort');
+      await tap(h, ['main']);
+      for (const [opener, part] of [['#settings-btn', '#settings-h'], [width < 600 ? '#segs' : '#map-btn', '#map-list [aria-current="step"]']]) {
+        await reach(h, opener, 0.98);
+        await pressOnly(h, opener);
+        await until(() => onScreen(h, part), (box) => wholly(h, box), `${part} on the screen at ${width}px`, 3000);
+        await h.tab.keyboard.press('Escape');
+        await settled(h);
+      }
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
+test('in the chat, a lesson started over from the end of the settings opens with its heading on the screen', { timeout: 60000 }, async () => {
+  for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+    const h = await inChat({ screen, width, touch: width < 600, below: 900 });
+    try {
+      await teach(h, 'quicksort');
+      await tap(h, ['main']);
+      await thumb(h, '#settings-btn', 0.4);
+      await thumb(h, '#restart > button', 0.3);
+      await thumb(h, '#restart .confirm button', 0.3);
+      assert.equal(await at(h.frame), 'step-goal');
+      const head = await onScreen(h, '#step-goal .cell-h');
+      assert.ok(wholly(h, head), `at ${width}px: ${JSON.stringify(head)}`);
       assert.deepEqual(errors(h), []);
     } finally {
       await h.tab.close();

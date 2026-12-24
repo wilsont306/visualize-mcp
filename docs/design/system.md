@@ -339,7 +339,8 @@ Five kinds. One state set for all of them.
 - On a phone the name has the row to itself beside the disc and wraps whole; the word goes before the summary, on the line
   under it.
 - States: current: the margin rule and the name at 600. Hover: `--ds-fill`. Picking a row opens that step in the card.
-  Esc, the Contents tool or the main button return, with the card where it was in the view.
+  Esc, the Contents tool or the main button return, with the card where it was in the view. In the chat, which may have
+  scrolled to the end of a long list, the step's heading comes back onto the screen.
 - Must not: open over the card, scroll inside a box, or show more than one line of summary.
 
 ### The outline (1050px and up)

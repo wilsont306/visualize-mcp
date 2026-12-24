@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, setWidth, steady, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, quicksortOf, setWidth, steady, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -39,15 +39,6 @@ async function lessonIn({ width, height = 900, full = false, box = 0, cap = null
     await tab.close();
   }
 }
-// quicksort's five steps, over and over, each time with names of their own: a lesson of n steps. (teach takes 12 at most;
-// the page takes what it gets.)
-const lessonOf = (n) => ({
-  blocks: Array.from({ length: n }, (_, k) => {
-    const block = results.quicksort.result.structuredContent.lesson.blocks[k % 5];
-    const round = Math.floor(k / 5) + 1;
-    return round === 1 ? block : { ...block, id: `${block.id}-${round}`, title: `${block.title}, part ${round}` };
-  }),
-});
 // What opens Contents at this width: the rail's tool, or on a phone the bar. From 1050px the outline is there instead.
 const opener = (width) => (width < 600 ? '#segs' : '#map-btn');
 const pick = async (frame, name, value) => {
@@ -199,7 +190,7 @@ const laid = (frame) =>
 for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 'narrow panel')) {
   test(`with 5, 12 and 20 steps at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, nothing lies over the card and nothing scrolls in a box: the steps with no room are counted`, { timeout: 180000 }, async () => {
     for (const n of [5, 12, 20]) {
-      await lessonIn({ ...where, cap: where.full ? null : 600, lesson: lessonOf(n) }, async ({ frame }) => {
+      await lessonIn({ ...where, cap: where.full ? null : 600, lesson: quicksortOf(n) }, async ({ frame }) => {
         const check = async (scene) => {
           await steady(frame);
           const what = `${n} steps, ${scene}`;
@@ -212,7 +203,7 @@ for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 
           assert.ok(shown >= Math.min(all, 5), `${what}: ${shown} show`);
           return shown < all;
         };
-        const { blocks } = lessonOf(n);
+        const { blocks } = quicksortOf(n);
         const cut = [await check('the opening card')];
         await frame.locator(opener(where.width)).click();
         cut.push(await check(where.width < 1050 ? 'Contents' : 'folded'));
@@ -511,7 +502,7 @@ test('keys-12: in greys and in forced colours the rail, the outline, Contents an
     [717, '#map-list .map-row', 24, { x: 80, y: 68, width: 621, height: 832 }],
   ]) {
     for (const theme of ['dark', 'light']) {
-      await lessonIn({ width, full: true, theme, touch: false, lesson: lessonOf(10) }, async (host) => {
+      await lessonIn({ width, full: true, theme, touch: false, lesson: quicksortOf(10) }, async (host) => {
         const { tab, frame } = host;
         await answered(host);
         if (list.startsWith('#map-list')) await frame.locator('#map-btn').click();
@@ -736,7 +727,7 @@ test('phone-7: on a phone everything to press in the head, Contents, Settings an
 });
 
 test('phone-9: a lesson of 26 steps keeps the track’s marks at their size on a phone, and counts the ones with no room', { timeout: 60000 }, async () => {
-  await lessonIn({ width: 320, lesson: lessonOf(24) }, async ({ tab, frame }) => {
+  await lessonIn({ width: 320, lesson: quicksortOf(24) }, async ({ tab, frame }) => {
     for (const id of ['idea', 'vs-3', 'practice-4']) {
       if (id !== 'idea') {
         await frame.locator('#segs').click();

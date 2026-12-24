@@ -184,7 +184,7 @@ export function start({ font }) {
   let at = -1;
   let started = false; // the student has left the opening card
   let testPath = false; // "I can already: test me": Continue goes from check to check, until the recap
-  let panel = null; // what is open in the card's place: 'contents' or 'settings' (see showPanel)
+  let panel = null; // what is open in the card's place: 'contents' or 'settings' (see openPanel)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo as the frame takes its new size (see inView)
   let landing = null; // the step whose heading is being looked for on the screen (see land)
@@ -2659,21 +2659,19 @@ export function start({ font }) {
     }
     panel = name;
     placePanels();
-    if (name === 'settings') {
-      $('settings-h').focus({ preventScroll: true });
-      return inView(() => scrollTo(0, 0));
-    }
-    // Contents opens at its top, with the step you are on in view, or the one it was opened for.
-    const row = rove($('map-list'), step);
-    row.focus({ preventScroll: true });
+    // It opens at its top, with its heading in view: Contents with the step you are on, or the one it was opened for.
+    const first = name === 'settings' ? $('settings-h') : rove($('map-list'), step);
+    first.focus({ preventScroll: true });
     inView(() => {
       scrollTo(0, 0);
-      if (inlineInChat()) toScreen(row);
-      else showPart(row);
+      if (inlineInChat()) toScreen(first);
+      else showPart(first);
     }, { due });
   }
   // back: the page goes back to where it was, by the card, which may be laid out for another width or view by now; else what
-  // closes it takes the page somewhere itself. Where that is not known (y), the whole lesson has the card they are on up.
+  // closes it takes the page somewhere itself. Where that is not known (y), the step is at the page's top, and the whole
+  // lesson has the card they are on up. The chat may have scrolled past the step meanwhile, to the end of the panel: it comes
+  // back onto the screen as a step that opens does (land).
   // The keyboard leaves it first: what closes it says where that goes on, and not to the same step in the rail (keepOn).
   function closePanel({ back = true } = {}) {
     if (!panel) return;
@@ -2683,8 +2681,10 @@ export function start({ font }) {
     placePanels();
     fit(); // the card may have changed behind it
     if (!back) return;
-    if (!paced && y === null) bringUp();
-    else inView(() => scrollTo(0, y ? scrollY + cardTop() - top : 0));
+    const place = () => (y ? scrollY + cardTop() - top : 0);
+    if (paced) inView(() => land(steps[at], place()));
+    else if (y === null) bringUp();
+    else inView(() => scrollTo(0, place()));
     read = null; // the page moved, and not the student (follow)
   }
   function placePanels() {
@@ -2960,7 +2960,7 @@ export function start({ font }) {
   });
   clearAll.addEventListener('click', () => {
     open(input);
-    scrollTo(0, 0);
+    inView(() => land(steps[0]));
     focusStep(steps[0]);
   });
 
@@ -3178,9 +3178,10 @@ export function start({ font }) {
   // goes to another step. In the chat it stops once the frame has its size there, which may be from the start: the page
   // can't see the student scroll the chat, and would pull it back when the chat gets narrower. But a frame the chat was yet
   // to fit to what the page showed before (due) gets that size first, and may lose the scroll to it, whatever it has now. A
-  // part brought into view while another is still to be shown again takes its place.
+  // part brought into view while another is still to be shown again, or a step still to land, takes its place.
   function inView(show, { moved = showAgain?.moved, due = false } = {}) {
     markStuck(); // how tall what sticks is goes by the style, which changes as the view moves
+    landing = null;
     show();
     showAgain = due || onItsWay(moved) ? { show, moved } : null;
   }
@@ -3274,18 +3275,18 @@ export function start({ font }) {
   }
 
   // A step that opens comes into view from the page's top: the head, the steps down the side and the card's corner stay
-  // where they always are, with the step's heading just under them. Inline the chat scrolls the frame, which the frame's own
-  // view can't see, so the page asks what of it is on the screen, and where the card's top or its heading is not,
-  // scrollIntoView reaches the chat. A press, a scroll or another step since calls it off.
-  function land(step) {
-    landing = null;
-    scrollTo(0, 0);
+  // where they always are, with the step's heading just under them. One that a panel gives its place back to is as far down
+  // as it was (y). Inline the chat scrolls the frame, which the frame's own view can't see, so the page asks what of it is on
+  // the screen, and where the card's top or its heading is not, scrollIntoView reaches the chat (unless the student had
+  // scrolled the page past the card's top). A press, a scroll or another part brought into view since calls it off.
+  function land(step, y = 0) {
+    scrollTo(0, y);
     if (!inlineInChat()) return;
     const mine = (landing = {});
     onScreen().then(({ top, bottom }) => {
       if (landing !== mine || steps[at] !== step) return;
-      const heading = step.cell.querySelector('.cell-h').getBoundingClientRect();
-      if (step.row.getBoundingClientRect().top < top - 1 || heading.bottom > bottom + 1) $('head').scrollIntoView({ block: 'start' });
+      const [card, heading] = [step.row, step.cell.querySelector('.cell-h')].map((part) => part.getBoundingClientRect());
+      if (card.top >= 0 && (card.top < top - 1 || heading.bottom > bottom + 1)) $('nb').scrollIntoView({ block: 'start' });
     });
   }
   // What of the frame's own view is on the screen, by its top and its bottom there: an IntersectionObserver with no root
