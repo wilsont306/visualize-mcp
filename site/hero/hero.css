@@ -38,7 +38,7 @@
 .sum { color: var(--ink); font: 560 25px/1 var(--mono); letter-spacing: -.03em; transform-origin: 0 0; }
 .tag { color: var(--ink); font: 560 14.5px/1 var(--sans); white-space: nowrap; transform-origin: 0 0; }
 .share { color: #243f7a; font: 600 13.5px/1 var(--mono); transform-origin: 0 0; }
-.off { color: #b8402d; }
+.names .off { color: #b8402d; }
 .formula { color: var(--ink); font: italic 500 19px/1 var(--serif); white-space: nowrap; transform-origin: 0 0; }
 .grip { width: 52px; height: 52px; cursor: grab; touch-action: none; }
 .grip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
