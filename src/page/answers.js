@@ -294,8 +294,8 @@ export function sameText(typed, accepted) {
 }
 
 // ---- The look of a question's options ----
-// Set in code type, all of them, where one is code, or a number with no sentence beside it. An apostrophe is not a quote,
-// and a number of things ("3 rows") is not code.
+// Set in code type, all of them, where one is code. A number is not, alone or of things ("3 rows"), as one the student
+// types is not, and an apostrophe is not a quote.
 const CODE_SIGNS = /^(?:`[^`]+`|[\w[\]{}().,:'" +\-*/=<>!%]+)$/;
 const CODE = [
   /^`/,
@@ -305,12 +305,9 @@ const CODE = [
   /^(['"]).*\1(?!,? ?\w)|[+*%<>] ?['"]/, // 'gold', name + '!'
   /^(?=.*\d)[\w.()]+(?: [-+*/%<>!]+ [\w.()]+|[+*/%<>!]+[\w.()]+|(?<=\b\w)-\w\b)+$/, // n - 1
 ];
-const NUMBER = /^[^a-z]*\d(?:e[-+]?\d+)?[^a-z]*$/i;
-const isSentence = (t) => (t.match(/[a-z][\w'-]*/gi) ?? []).length > 3;
 export function looksLikeCode(options) {
   const texts = options.map((t) => t.trim());
-  if (!texts.every((t) => CODE_SIGNS.test(t))) return false;
-  return texts.some((t) => CODE.some((code) => code.test(t))) || (texts.some((t) => NUMBER.test(t)) && !texts.some(isSentence));
+  return texts.every((t) => CODE_SIGNS.test(t)) && texts.some((t) => CODE.some((code) => code.test(t)));
 }
 
 // A number as it is typed: "2.5", "-3", "1,000", "15 comparisons". One comma and no point is a decimal point ("2,5"),

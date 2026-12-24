@@ -2123,11 +2123,11 @@ test('on a phone in a chat where the page scrolls in its frame, under a cap or a
     assert.equal(await frame.evaluate(() => scrollY), 8);
   };
   // The whole lesson, in a chat with no full screen: under a cap it is not offered, and a chat that keeps the frame at
-  // one height without saying so shows it scrolling there. One as tall as Contents, with step 1's card in view under the
-  // goal's, and a lower one, with the goal's alone.
+  // one height without saying so shows it scrolling there. A tall one, with step 1's card in view under the goal's, and a
+  // lower one, with the goal's alone.
   const whole = { displayMode: 'inline', availableDisplayModes: ['inline'] };
-  for (const [height, on, id] of [[800, 1, 'intro'], [600, 0, 'goal']]) {
-    await onPhone([390, 844], async ({ tab, frame, bridge }) => {
+  for (const [height, on, id] of [[1000, 1, 'intro'], [600, 0, 'goal']]) {
+    await onPhone([390, height + 44], async ({ tab, frame, bridge }) => {
       await teachWhole(bridge, 'balisong-y2k');
       await until(() => marksOf(frame), (m) => m.length === 8, 'the whole lesson');
       // They pressed in its card, which goes from its place as the settings come up: they are still there.

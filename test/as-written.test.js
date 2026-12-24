@@ -840,10 +840,10 @@ const LESSONS = {
   'tides high-to-low 1': ['reading', 'Earth turned and carried your beach out of the bulge', 'The Moon went halfway round Earth and took the bulge along', 'The bulge drained away into the deep sea for a while'],
   'tides high-to-low 1 again': ['reading', 'The Moon comes back over the beach', 'Earth turns the beach into the far bulge', 'A new bulge grows at the beach'],
   'tides next-high-tide 1': ['reading', 'The Moon passes over every beach twice in one day', 'The Sun pulls up the second high tide on its own side', 'There is a far bulge too, and beaches turn through both'],
-  'joins count-join 1': ['code', '3', '4', '7', '12'],
-  'joins count-join 1 again': ['code', '2', '3', '5', '15'],
-  'joins left-join 1': ['code', '3', '4', '5', '7'],
-  'joins left-join 1 again': ['code', '4', '5', '7', '9'],
+  'joins count-join 1': ['reading', '3', '4', '7', '12'],
+  'joins count-join 1 again': ['reading', '2', '3', '5', '15'],
+  'joins left-join 1': ['reading', '3', '4', '5', '7'],
+  'joins left-join 1 again': ['reading', '4', '5', '7', '9'],
   'joins where-trap 1': ['reading', 'Only Ana', 'Ana and Ben', 'Ana and Cho', 'Ana, Ben and Cho'],
   'joins where-trap 1 again': ['reading', 'Kites, Lanterns and Moss', 'Kites and Moss', 'Only Kites', 'Kites and Lanterns'],
   'bowline fix 1': ['reading', 'The big loop was wider than your hand', 'The long end was on top in the small loop', "The tail was longer than a hand's width"],
@@ -854,12 +854,12 @@ const LESSONS = {
 // And of the three that are, by block and number.
 const EXAMPLES = {
   'balisong-y2k': { 'check 1': 'reading', 'check 1 again': 'reading' },
-  'python-basics': { 'check 1': 'code', 'check 2': 'code', 'check 2 again': 'code', 'check 3': 'code', 'check 4': 'code', 'practice 3': 'code' },
-  quicksort: { 'check 1': 'code', 'check 1 again': 'code' },
+  'python-basics': { 'check 1': 'reading', 'check 2': 'code', 'check 2 again': 'code', 'check 3': 'code', 'check 4': 'reading', 'practice 3': 'code', 'practice 3 again': 'reading' },
+  quicksort: { 'check 1': 'reading', 'check 1 again': 'reading' },
 };
 const setIn = (options) => (looksLikeCode(options) ? 'code' : 'reading');
 
-test('the options of six lessons: words in reading type, numbers and Python values in code type', async () => {
+test('the options of six lessons: words and numbers in reading type, Python values in code type', async () => {
   for (const [name, [type, ...options]] of Object.entries(LESSONS)) assert.equal(setIn(options), type, name);
   for (const [name, types] of Object.entries(EXAMPLES)) {
     const { lesson } = JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
@@ -872,7 +872,7 @@ test('the options of six lessons: words in reading type, numbers and Python valu
   }
 });
 
-test('an apostrophe or a number in words is not code; a value, a string or a sum is', () => {
+test('an apostrophe is not code, nor is a number, alone or in words; a value, a string or a sum is', () => {
   const reading = [
     ["It's red", "It's blue"],
     ["The dogs' bowls", "The dog's bowl"],
@@ -885,6 +885,10 @@ test('an apostrophe or a number in words is not code; a value, a string or a sum
     ['Earth (the third planet)', 'Mars'],
     ['24-hour clock', '12-hour clock'],
     ['3', '5', 'It depends on how many numbers there are'],
+    ['-1', '0', '1'],
+    ['1', '1.0'],
+    ['3', '4', 'None of these'],
+    ['1 2 3 5, 6 7 8 9', '1 2 3 5 6 7 8 9'],
     ['True', 'False'],
     ['x = 5', 'Is it a question?'], // one is a sentence
   ];
@@ -896,8 +900,7 @@ test('an apostrophe or a number in words is not code; a value, a string or a sum
     ["name + '!'", 'name'],
     ["('a', 'b')", 'None'],
     ['n - 1', 'n', 'n + 1'],
-    ['-1', '0', '1'],
-    ['3', '4', 'None of these'],
+    ['4', 'len(x)'],
   ];
   for (const options of reading) assert.ok(!looksLikeCode(options), options.join(' / '));
   for (const options of code) assert.ok(looksLikeCode(options), options.join(' / '));

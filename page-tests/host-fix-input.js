@@ -1830,8 +1830,8 @@ async function walkLesson(host) {
       if (await frame.locator('.next').isVisible()) await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button#next "Next ?${k + 2} `));
       else {
         await tabTo(host, /^outline: button#map-btn/, true);
-        await tabTo(host, new RegExp(`^outline: button "${k + 1}\\. `));
-        await key(host, 'ArrowDown', { focus: new RegExp(`^outline: button "${k + 2}\\. `) }, 'ArrowDown: the next step');
+        await tabTo(host, new RegExp(`^outline: button "Step ${k + 1}: `));
+        await key(host, 'ArrowDown', { focus: new RegExp(`^outline: button "Step ${k + 2}: `) }, 'ArrowDown: the next step');
       }
       reached.push((await key(host, 'Enter', next, `Enter: on from ${b.id}`)).step);
     } else reached.push((await key(host, 'Enter', next, `Enter: Continue from ${b.id}`)).step);

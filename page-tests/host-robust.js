@@ -93,9 +93,9 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await until(() => cdn.length, (n) => n > asked, 'Python asked for again');
     await down.waitFor({ state: 'visible' });
     assert.equal(await label(frame), 'Continue', 'Claude still has the guess');
-    // The next code step has code to write: Claude checks that, too. The one sent is marked neither right nor wrong.
+    // The next code step has code to write: Claude checks that, too. The one sent is called neither right nor wrong.
     await jump(frame, 'squares');
-    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, not sure');
+    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, sent');
     await now(frame).locator('.py-down').waitFor({ timeout: 30000 });
     assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your answer in the chat.');
     assert.equal(await label(frame), 'Check without running');
@@ -210,13 +210,18 @@ test('the Larger text setting scales the options, how sure, code with its line n
     await bridge.sendToolResult(python.result);
     await opened(frame);
     await primary(frame).click();
-    await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
+    // Settings stands in the lesson's place, so it is shut again after each choice.
+    const choose = async (words) => {
+      await frame.locator('#settings-btn').click();
+      await frame.locator('label.seg', { hasText: words }).click();
+      await frame.locator('#settings-btn').click();
+    };
+    await choose('Whole lesson');
     await frame.locator('#step-check .opt').first().click(); // How sure shows with an answer
     const normal = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.equal(normal[name], px, `${name} at Normal`);
     assert.deepEqual(normal.rows, [24, 24], 'a line number row is a code line high');
-    await frame.locator('label.seg', { hasText: 'Larger' }).click();
+    await choose('Larger');
     const larger = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.ok(Math.abs(larger[name] - px * 1.25) < 0.05, `${name} at Larger: ${larger[name]}px, not ${px * 1.25}px`);
     assert.ok(Math.abs(larger.rows[0] - 24 * 1.25) < 0.05 && Math.abs(larger.rows[1] - 24 * 1.25) < 0.05, `rows ${larger.rows}`);
