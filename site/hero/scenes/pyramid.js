@@ -1,104 +1,115 @@
-// Khufu's pyramid as an architect's paper model, cut from south to north and seen from the east, so north is on the right.
-// Metres: n north of the middle, h above the pavement, z towards the reader from the cut, which follows the passages 7.3 m east of the middle.
-import { C, T, V, clamp, ease, mat, mix, random } from '../desk.js';
+// Khufu's pyramid as an architect's paper model. A knife goes through it and lays bare what is inside, and beside it stands the heart of it, five times larger. Metres, as in the plan; z towards the reader from the cut.
+import { C, T, V, clamp, ease, mat, mix, random, rising } from '../desk.js';
 import { between, cut, many, plate, print } from '../parts.js';
+import { CUT, GAPS, GRANITE, HALF, LEVELS, PIECE, ROCK, ROOF, ROOMS, SHAFTS, SPACE, TIMES, TOP, box, layout, wide } from '../plans/pyramid.js';
 
-const HALF = 115.17, TOP = 146.6, CUT = 7.3, ROCK = 38, TIMES = 5;
 const STONE = [0xf6f1e4, 0xfdfbf5, 0xe9e2d2], INK = 0x050d32, THIN = 0x1b3482, PALE = 0x7f97c9;   // limestone, a lighter and a darker one; the kit's pens on a flat sheet
-const wide = (h) => HALF * (1 - h / TOP);
+const [P0, P1, H0, H1] = PIECE, SLOPE = .494;   // how much the gallery falls in a metre
 
-/* ---- The section, after Petrie's survey ---- */
-const box = (n0, n1, h0, h1) => [[n0, h0], [n1, h0], [n1, h1], [n0, h1]];
-const lane = (n0, h0, n1, h1, tall = 1.34) => [[n1, h1], [n0, h0], [n0, h0 + tall], [n1, h1 + tall]];   // a sloping passage, from north to south
-const ROOMS = {
-  down: lane(101.86, 16.97, 7.71, -30), low: box(-1.1, 7.71, -30, -28.9), blind: box(-25.8, -9.4, -30.6, -29.8),
-  unfinished: [[-9.4, -30.6], [-6.6, -30.6], [-6.6, -32.6], [-4, -32.6], [-4, -30.4], [-1.1, -30.4], [-1.1, -26.8], [-9.4, -26.8]],
-  up: lane(76.62, 4.4, 41.31, 21.67), level: box(2.61, 41.31, 21.67, 22.86), queen: [[-2.61, 21.19], [2.61, 21.19], [2.61, 25.88], [0, 27.42], [-2.61, 25.88]],
-  gallery: [[-1.56, 43], [0, 43], [0, 42.08], [41.31, 21.67], [41.31, 30.2], [-1.56, 51.3]],
-  door: box(-2.88, -1.56, 43, 44.1), ante: box(-5.84, -2.88, 43, 46.8), sill: box(-8.4, -5.84, 43, 44.1), king: box(-13.63, -8.4, 43, 48.84),
-  relief1: box(-13.63, -8.4, 50.6, 51.6), relief2: box(-13.63, -8.4, 53.2, 54.1), relief3: box(-13.63, -8.4, 55.7, 56.9), relief4: box(-13.63, -8.4, 58.5, 59.6),
-  relief5: [[-13.63, 61.3], [-8.4, 61.3], [-8.4, 62.4], [-11, 64.05], [-13.63, 62.4]],
-};
-const ACROSS = { king: 10.47, relief: 10.6, queen: 5.75, gallery: 1.6, ante: 1.65, unfinished: 14 };   // how far a room goes from east to west; the passages 1.05
-const SHAFTS = [[-6.7, 43.9, 51.4, 81.2], [-15.3, 43.9, -51.9, 80.6], [4.5, 22.7, 53.8, 62.8], [-4.6, 22.7, -50.4, 60.6]];
-// Granite from Aswan: the walls of the King's Chamber and the beams over it. The roof over them all is limestone.
-const BEAMS = [[48.84, 50.6], [51.6, 53.2], [54.1, 55.7], [56.9, 58.5], [59.6, 61.3]].map(([a, b], i) => box(-16.1 + i % 2 * .5, -5.7 - i % 3 * .3, a, b));
-const GRANITE = [box(-16, -5.9, 41.8, 43), box(-16, -13.63, 43, 48.84), box(-8.4, -5.84, 44.1, 48.84), ...BEAMS];
-const ROOF = [[[-11, 64.05], [-11, 66.7], [-17, 62.9], [-16.2, 60.76]], [[-11, 66.7], [-11, 64.05], [-5.8, 60.76], [-5, 62.9]]];
-const PIECE = [-20.2, 13, 40.4, 67.8];   // the part shown five times larger
-const SPACE = [18, 66, 17, 5];   // the space found in 2017, about here: its middle, half its length, half its height
-
-/* ---- The ways in, as somebody walks them. In the King's Chamber two steps more, to look up. ---- */
+/* ---- The ways in, as somebody walks them. In the King's Chamber two steps more to look up and two to look at the walls, in the Queen's two for its walls. ---- */
 const DOOR = [101.86, 17.65], FORK = [76.62, 5.05], FOOT = [41.31, 22.35];
 const WAYS = {
-  king: [DOOR, FORK, FOOT, [.5, 42.7], [-.4, 43.7], [-9.2, 43.7], [-11, 43.7]],
-  queen: [DOOR, FORK, FOOT, [2.4, 22.35], [.4, 22]],
+  king: [DOOR, FORK, FOOT, [.5, 42.7], [-.4, 43.7], [-9.2, 43.7], [-12.4, 43.7]],
+  queen: [DOOR, FORK, FOOT, [2.4, 22.35], [.4, 22], [-1.4, 22]],
   pit: [DOOR, FORK, [7.71, -29.35], [-1.1, -29.35], [-3.4, -29.6]],
 };
-const apart = ([a, b], [c, d]) => Math.hypot(c - a, d - b), along = ([a, b], [c, d], u) => [mix(a, c, u), mix(b, d, u)], metres = (x) => `${Math.round(Math.abs(x))} m`;
+const apart = (a, b) => Math.hypot(...a.map((v, i) => b[i] - v)), along = (a, b, u) => a.map((v, i) => mix(v, b[i], u)), metres = (x) => `${Math.round(Math.abs(x))} m`;
 const MILES = Object.fromEntries(Object.entries(WAYS).map(([way, p]) => [way, p.reduce((sum, q, i) => [...sum, i ? sum[i - 1] + apart(p[i - 1], q) : 0], [])]));   // metres from the entrance to each bend
-const END = Object.fromEntries(Object.entries(MILES).map(([way, m]) => [way, m.at(-1)])), [, FORKED, FOOTED, HEAD, SILL, SEAT] = MILES.king;
-const TOUR = [['king', 0], ['queen', FOOTED], ['pit', FORKED]];   // each way from where it leaves the ones before, for the arrow keys
+const [, FORKED, FOOTED, HEAD, SILL, SEAT, KING] = MILES.king, QUEEN = MILES.queen.at(-1), PIT = MILES.pit.at(-1);
 const spot = (way, s) => { const m = MILES[way], i = Math.max(1, m.findIndex((x) => x >= s - 1e-9)); return along(WAYS[way][i - 1], WAYS[way][i], clamp((s - m[i - 1]) / (m[i] - m[i - 1]))); };
-const PLACES = [   // the way, how far along it a place ends, its label, what to say there
-  ['king', 2, 'Entrance', `The way in: ${metres(ROOMS.down[1][1])} up, on the north side`],
-  ['king', FORKED, '', 'Descending passage: 1.2 m high, so stoop'],
-  ['king', FOOTED, '', `Ascending passage: ${metres(FOOTED - FORKED)}, bent double`],
-  ['king', SILL, 'Grand Gallery', 'Grand Gallery: 8.6 m high, 47 m long'],
-  ['king', SEAT - 1.4, '', 'Antechamber: slots, likely for stone doors'],
-  ['king', SEAT + .5, 'King’s Chamber', 'King’s Chamber: an empty stone coffin'],
-  ['king', Infinity, 'Relieving chambers', 'Five gaps above, perhaps to spread weight'],
-  ['queen', MILES.queen[3] - 1, '', `A level passage, ${metres(MILES.queen[3] - FOOTED)} long and 1.2 m high`],
-  ['queen', Infinity, 'Queen’s Chamber', 'Queen’s Chamber: no queen was buried here'],
-  ['pit', MILES.pit[3], '', `Descending passage: ${metres(MILES.pit[2])}, into the rock`],
-  ['pit', Infinity, 'Unfinished chamber', `Unfinished chamber: ${metres(ROOMS.low[0][1])} below ground`],
+// For the arrow keys all three in one row, each from where it leaves the ones before: `at` to `end` of the row.
+const TOUR = [['king', 0, KING], ['queen', FOOTED, QUEEN], ['pit', FORKED, PIT]].reduce((row, [way, from, to]) => { const at = row.at(-1)?.end ?? 0; return [...row, { way, from, at, end: at + to - from }]; }, []);
+const branch = (way, s) => TOUR.find((t) => t.way === way && s > t.from + .01) ?? TOUR[0];
+const SHAFT = 'Shafts 20 cm wide: nobody knows what for';
+const PLACES = {   // for each way: how far along it a place ends, its name, what to say there
+  king: [
+    [2, 'Entrance', `The way in: ${metres(ROOMS.down[1][1])} up, on the north side`],
+    [FORKED, '', 'Descending passage: 1.2 m high, so stoop'],
+    [FOOTED, '', `Ascending passage: ${metres(FOOTED - FORKED)} long, 1.2 m high`],
+    [SILL, 'Grand Gallery', 'Grand Gallery: 8.6 m high, 47 m long'],
+    [SEAT - 1.4, '', 'Antechamber: slots, likely for stone doors'],
+    [SEAT + .5, 'King’s Chamber', 'King’s Chamber: an empty stone coffin'],
+    [SEAT + 1.9, 'Relieving chambers', 'Five gaps above, perhaps to spread weight'],
+    [Infinity, 'Shafts', SHAFT],
+  ],
+  queen: [
+    [MILES.queen[3] - 1, '', `A level passage, ${metres(MILES.queen[3] - FOOTED)} long and 1.2 m high`],
+    [QUEEN - 1.5, 'Queen’s Chamber', 'Queen’s Chamber: no queen was buried here'],
+    [Infinity, 'Shafts', SHAFT],
+  ],
+  pit: [[MILES.pit[3], '', `Descending passage: ${metres(MILES.pit[2])}, into the rock`], [Infinity, 'Unfinished chamber', `Unfinished chamber: ${metres(ROOMS.low[0][1])} below ground`]],
+};
+const place = (way, s) => PLACES[branch(way, s).way].find(([end]) => s <= end);
+// What can be pointed at: a line from a to b, the way and how far along it that is, and how many pixels nearer than the ways themselves it has to be.
+const above = SEAT + 1.8, TARGETS = [
+  ...Object.entries(WAYS).flatMap(([way, p]) => p.slice(1, way === 'pit' ? 5 : -1).map((b, i) => [p[i], b, way, MILES[way][i], MILES[way][i + 1], 0])), [[-11, 51], [-11, 64], 'king', above, above, 0],
+  ...SHAFTS.map(([a, b], i) => (i < 2 ? [a, b, 'king', KING, KING, 6] : [a, b, 'queen', QUEEN, QUEEN, 6])),
 ];
-const place = (way, s) => { const on = s <= FORKED + .01 || (way === 'queen' && s <= FOOTED + .01) ? 'king' : way; return PLACES.find(([w, end]) => w === on && s <= end); };
 
 /* ---- The story: the button's words, what is said (else what there is to say at the end), seconds to move and to rest, and where everything stands then ---- */
 const edges = (p) => p.map(([x, y], i) => [x, y, ...p[(i + 1) % p.length]]), area = (p) => Math.abs(edges(p).reduce((sum, [x0, y0, x1, y1]) => sum + x0 * y1 - x1 * y0, 0)) / 2;
-const hollow = Object.entries(ROOMS).reduce((sum, [name, p]) => sum + area(p) * (ACROSS[name.replace(/\d/, '')] ?? 1.05), 0), share = Math.ceil(1000 * hollow / (4 * HALF ** 2 * TOP / 3)) / 10;   // of the whole, in per cent
+const ACROSS = { king: 10.47, queen: 5.75, gallery: 1.6, ante: 1.65, unfinished: 14 };   // how far a room goes from east to west; the passages 1.05, the gaps 10.6
+const hollow = [...Object.entries(ROOMS).map(([name, p]) => area(p) * (ACROSS[name] ?? 1.05)), ...GAPS.map((p) => area(p) * 10.6)].reduce((a, b) => a + b), share = Math.ceil(1000 * hollow / (4 * HALF ** 2 * TOP / 3)) / 10;   // of the whole, in per cent
 const STORY = [
-  { next: 'Open it up', say: 'When new it was smooth, white and shut', move: 1.3, rest: .9, shut: 1, way: 'king', s: 0, rays: 0 },
+  { next: 'Open it up', say: 'When new it was smooth, white and shut', move: 1.3, rest: .6, shut: 1, way: 'king', s: 0, light: 0 },
   { next: 'Cut it in half', say: `Cut in half: rooms fill less than ${share}%`, move: 1.5, rest: .7, shut: 0 },
-  { next: 'Walk in', say: PLACES[0][3], move: 1.3, rest: .4, s: FORKED },
+  { next: 'Walk in', move: .3, rest: .9, s: 1 },
+  { next: 'Go down', move: 1.1, rest: .4, s: FORKED },
   { next: 'Go up', move: 1.3, rest: .4, s: FOOTED },
   { next: 'Go on up', move: 1.7, rest: .4, s: HEAD },
   { next: 'Go on in', move: 1.3, s: SEAT, pause: true },
-  { next: 'See the rooms below', move: 2, rest: 1.2, way: 'queen', s: END.queen, rays: 0 },
-  { next: 'Go below ground', move: 2.8, way: 'pit', s: END.pit, pause: true },
-  { next: 'Find what is hidden', say: 'Cosmic rays rain down; stone stops most', move: 2.6, rest: .6, way: 'queen', s: END.queen, rays: 1 },
-  { next: 'See what they show', say: 'More get through: a space, found in 2017', move: 1, rays: 2, pause: true },
+  { next: 'See the rooms below', move: 2, rest: 1.2, way: 'queen', s: MILES.queen[4], light: 0 },
+  { next: 'Go below ground', move: 2.8, way: 'pit', s: PIT, pause: true },
+  { next: 'Find what is hidden', say: 'Cosmic rays rain down; stone stops most', move: 2.6, rest: .6, way: 'queen', s: MILES.queen[4], light: 1 },
+  { next: 'See what they show', say: 'More get through: a space, found in 2017', move: 1, light: 2, pause: true },
+];
+// The names: the part each belongs to, and where its words stand; where when the pyramid stands alone, and where on a phone (null: not there). `larger` in the larger piece, `found` only once the space is found, or only until then.
+const NAMES = [
+  { text: 'King’s Chamber', part: [-13.63, 45.4], words: [-21.4, 45.4], alone: [-56, 112], larger: true }, { text: 'Relieving chambers', part: [-13.63, 56.3], words: [-21.4, 56.3], alone: null, larger: true },
+  { text: 'Grand Gallery', part: [40.4, 26.5], words: [100, 124], small: [72, 92], found: false }, { text: 'Shape unknown', part: [24, 70.7], words: [100, 124], small: [58, 112], found: true }, { text: 'Entrance', part: [101.9, 17.6], words: [147, 31], small: null },
+  { text: 'Queen’s Chamber', part: [-2.6, 22.6], words: [-31, -6.6], small: null }, { text: 'Unfinished chamber', part: [-9.4, -28.6], words: [-31, -19.4], small: [-28, -19.4] },
 ];
 
-/* ---- Drawing on board ---- */
-const flat = (m) => { m.userData.flat = true; return m; }, path = (points, Kind) => new Kind(points.map(([x, y]) => new T.Vector2(x, y)));
-function quads(list, material) {
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(list.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]).flat(), 3));
-  g.computeVertexNormals(); return new T.Mesh(g, material);
+/* ---- Drawing on board. The line between book and desk makes things rise point by point: what is long is made of short pieces, so that it bends with what is drawn on it. ---- */
+const flat = (m) => { m.userData.flat = true; return m; }, bare = (m) => { m.userData.bare = true; return m; };
+// Pieces with four corners, cut where they are long from the first corner to the second. The two sides of a `thin` one rise together.
+function quads(list, material, long = 3, thin = false) {
+  const points = [], pivots = [], g = new T.BufferGeometry();
+  for (const [a, b, c, d] of list) for (let i = 0, n = Math.max(1, Math.ceil(Math.max(apart(a, b), apart(d, c)) / long)); i < n; i++) {
+    const [p, q, r, s] = [along(a, b, i / n), along(a, b, (i + 1) / n), along(d, c, (i + 1) / n), along(d, c, i / n)], u = [...along(p, s, .5), 2], v = [...along(q, r, .5), 2]; points.push(p, q, r, p, r, s); pivots.push(u, v, v, u, v, u);
+  }
+  g.setAttribute('position', new T.Float32BufferAttribute(points.flat(), 3)); if (thin) g.setAttribute('pivot', new T.Float32BufferAttribute(pivots.flat(), 4)); g.computeVertexNormals(); return new T.Mesh(g, material);
 }
-// Pen lines on a flat sheet a little in front of the cut, or wherever `lay` puts them; a line may carry its own height.
+// Pen lines on a flat sheet a little in front of the cut, or wherever `lay` puts them; a line may carry something for it.
 function pen(lines, width, color, lay = .1) {
-  const on = typeof lay === 'number' ? (x, y) => [x, y, lay] : lay, strokes = lines.map(([x0, y0, x1, y1, h]) => {
+  const on = typeof lay === 'number' ? (x, y) => [x, y, lay] : lay, strokes = lines.map(([x0, y0, x1, y1, more]) => {
     const l = Math.hypot(x1 - x0, y1 - y0) || 1, a = (y0 - y1) / l * width / 2, b = (x1 - x0) / l * width / 2;
-    return [on(x0 - a, y0 - b, h), on(x1 - a, y1 - b, h), on(x1 + a, y1 + b, h), on(x0 + a, y0 + b, h)];
+    return [on(x0 - a, y0 - b, more), on(x1 - a, y1 - b, more), on(x1 + a, y1 + b, more), on(x0 + a, y0 + b, more)];
   });
-  const m = quads(strokes, new T.MeshBasicMaterial({ color, toneMapped: false, side: T.DoubleSide })); m.userData.quiet = true; return m;
+  const m = quads(strokes, rising(new T.MeshBasicMaterial({ color, toneMapped: false, side: T.DoubleSide })), width * 20, true); m.userData.quiet = true; return m;
 }
+// Sheets cut to outlines, perhaps with holes in them: upright strips from corner to corner, each from one side to the next above it.
 function sheet(outlines, material, z = 0, holes = []) {
-  const shapes = outlines.map((p) => path(p, T.Shape)); shapes[0].holes = holes.map((p) => path(p, T.Path));
-  const m = flat(new T.Mesh(new T.ShapeGeometry(shapes), material)); m.position.z = z; return m;
+  const m = flat(quads(outlines.flatMap((outline) => {
+    const all = [outline, ...holes], corners = [...new Set(all.flat().map(([x]) => x))].sort((a, b) => a - b), high = ([x0, y0, x1, y1], x) => mix(y0, y1, (x - x0) / (x1 - x0));
+    const sides = all.flatMap(edges).map((l) => (l[0] < l[2] ? l : [l[2], l[3], l[0], l[1]]));
+    return corners.slice(1).flatMap((b, i) => {
+      const a = corners[i], over = sides.filter(([x0, , x1]) => x0 <= a && x1 >= b).sort((p, q) => high(p, (a + b) / 2) - high(q, (a + b) / 2));
+      return over.flatMap((low, j) => (j % 2 ? [] : [[[a, high(low, a), 0], [b, high(low, b), 0], [b, high(over[j + 1], b), 0], [a, high(over[j + 1], a), 0]]]));
+    });
+  }), material)); m.position.z = z; return m;
 }
 // Walls going back from outlines, seen from inside them; from outside if they are turned round.
 const walls = (outlines, deep, material) => quads(outlines.flatMap(edges).map(([x0, y0, x1, y1]) => [[x0, y0, 0], [x1, y1, 0], [x1, y1, -deep], [x0, y0, -deep]]), material);
-// The courses, thick at the foot and thinner upwards. One drawn here stands for about four real ones.
-const LEVELS = Array.from({ length: 48 }, (_, k) => 136 * k / 47 * (1.36 - .36 * k / 47) + (k * 7 % 5) * .12), reach = (k) => wide(LEVELS[k + 1]) - .8;
+// What an outline keeps on one side of a line: where side(point) is not below 0.
+const trim = (p, side) => p.flatMap((a, i) => { const b = p[(i + 1) % p.length], u = side(a), v = side(b); return [...(u < 0 ? [] : [a]), ...(u * v < 0 ? [along(a, b, u / (u - v))] : [])]; });
 const RIGHT = [[0, .72], [.05, 0], [.2, 0], [.19, .9], [.27, .8], [.3, .9], [.24, 1.34], [.08, 1.42], [.13, 1.52], [.12, 1.63], [0, 1.72]], PERSON = [...RIGHT, ...RIGHT.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
 
 function mount(d) {
-  const rnd = random(11), [big, heart, front, open] = Array.from({ length: 4 }, () => new T.Group()), add = (o, to = big) => { to.add(o); return o; }; d.root.add(big, heart); big.add(front, open);
-  const white = mat(C.white), shade = mat(C.pale), red = mat(C.red), deep = mat(C.deep), granite = mat(C.rose), yellow = mat(C.yellow), ink = new T.MeshBasicMaterial({ color: INK, toneMapped: false });
-  const all = Object.values(ROOMS), court = d.phone ? 11 : 27, side = HALF + court;
+  // big: the pyramid. The knife keeps only what of its `shell` is behind it, `face` is what it has laid bare, and `open` shows once it stands in the middle. heart: the larger piece.
+  const rnd = random(11), [big, heart, shell, face, open] = Array.from({ length: 5 }, () => new T.Group()), add = (o, to) => { to.add(o); return o; }; d.root.add(big, heart); big.add(shell, face, open);
+  const red = mat(C.red), deep = mat(C.deep), granite = mat(C.rose), yellow = mat(C.yellow), ink = rising(new T.MeshBasicMaterial({ color: INK, toneMapped: false }));
+  let at = layout(d); const { court, side } = at;
 
   // A cut face of stones, one step for each course, and its outline: beds, joints, here and there a lighter or a darker stone. They hide nothing, so the rooms, drawn later, cover them.
   const masonry = (to, levels, left, right, [short, long], width, holes) => {
@@ -115,40 +126,30 @@ function mount(d) {
     return outline;
   };
 
-  /* The pyramid: a stepped core under a smooth white casing. The half towards the reader comes off. */
-  const tip = TOP * (1 - CUT / HALF), smooth = [[-HALF, 0], [HALF, 0], [CUT, tip], [-CUT, tip]], core = masonry(big, LEVELS, (k) => -reach(k), reach, [3, 6.4], .3), [w, e] = [-HALF - CUT, HALF - CUT];
-  add(sheet([smooth], white, 0, [core])); add(sheet(GRANITE, granite, .06)); add(sheet(all, deep, .08));
-  const apex = [0, TOP, -CUT], tn = [CUT, tip, 0], ts = [-CUT, tip, 0], n0 = [HALF, 0, 0], s0 = [-HALF, 0, 0], nw = [HALF, 0, w], sw = [-HALF, 0, w], ne = [HALF, 0, e], se = [-HALF, 0, e];
-  add(quads([[nw, sw, apex, apex], [sw, s0, ts, apex], [ts, tn, apex, apex]], white)); add(quads([[n0, nw, apex, tn]], shade));
-  add(quads([[se, ne, tn, ts], [s0, se, ts, ts]], white), front); add(quads([[ne, n0, tn, tn]], shade), front);
-  const rows = LEVELS.filter((_, k) => k && k % 2 === 0), onEast = (n, h) => [n, h, wide(h) - CUT + .1], onCourt = (x, z) => [x, .08, z]; add(pen(rows.map((h) => [-wide(h), h, wide(h), h]), .3, PALE, onEast), front);
-  for (const x of [1, -1]) {
-    const lay = (z, h) => [x * (wide(h) + .1), h, z - CUT]; add(pen(rows.map((h) => [-wide(h), h, CUT, h]), .5, PALE, lay)); add(pen(rows.map((h) => [CUT, h, wide(h), h]), .5, PALE, lay), front);
-    add(pen([[0, TOP, x * CUT, tip]], .5, INK, onEast)); add(pen([[x * CUT, tip, x * HALF, 0]], .5, INK, onEast), front);
-  }
+  /* The pyramid when it was new: smooth and white, on the rock it stands on. Lines are drawn on its three faces, a along the foot and h up, and on the court round it. */
+  const [sw, se, ne, nw] = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, z]) => [x * HALF, 0, z * HALF - CUT]), tip = [0, TOP, -CUT], [z0, z1] = [-side - CUT, side - CUT];
+  add(bare(quads([[se, tip, tip, sw], [ne, tip, tip, se]], mat(C.white))), shell); add(bare(quads([[nw, tip, tip, ne]], mat(C.pale))), shell);
+  add(bare(quads([[[-side, 0, z1], [side, 0, z1], [side, 0, z0], [-side, 0, z0]], [[side, 0, z1], [side, -ROCK, z1], [side, -ROCK, z0], [side, 0, z0]], [[-side, 0, z0], [-side, -ROCK, z0], [-side, -ROCK, z1], [-side, 0, z1]]], mat(C.card))), shell);
+  const faces = [(a, h) => [a, h, wide(h) - CUT + .1], (a, h) => [wide(h) + .1, h, a - CUT], (a, h) => [-wide(h) - .1, h, a - CUT]], onFace = (a, h, one) => one(a, h), onCourt = (n, z) => [n, .08, z - CUT], rings = (list) => list.flatMap((r) => edges(box(-r, r, -r, r)));
+  add(pen(faces.flatMap((one) => LEVELS.filter((_, k) => k && k % 2 === 0).map((h) => [-wide(h), h, wide(h), h, one])), .4, PALE, onFace), shell); add(pen(faces.flatMap((one) => [[-HALF, 0, 0, TOP, one], [HALF, 0, 0, TOP, one]]), .5, INK, onFace), shell);
+  add(pen(rings([HALF, side]), .45, INK, onCourt), shell); add(pen(rings(d.phone ? [HALF + 6] : [HALF + 10.2, HALF + 13.4]), .3, PALE, onCourt), shell);
 
-  /* The rock it stands on, in three boards, with the plan of the court drawn on top. The desk hides what is under it. */
-  const ground = box(-side, side, -ROCK, 0), slab = (z0, z1) => quads([
-    [[-side, 0, z1], [side, 0, z1], [side, 0, z0], [-side, 0, z0]], [[-side, -ROCK, z1], [side, -ROCK, z1], [side, 0, z1], [-side, 0, z1]],
-    [[side, 0, z1], [side, -ROCK, z1], [side, -ROCK, z0], [side, 0, z0]], [[-side, 0, z0], [-side, -ROCK, z0], [-side, -ROCK, z1], [-side, 0, z1]],
-  ], mat(C.card));
-  add(slab(w - court, -.1)); add(slab(0, e + court), front); add(sheet([ground], mat(C.sky)));
-  for (const [off, width, color] of [[0, .45, INK], [d.phone ? 6 : 10.2, .3, PALE], ...(d.phone ? [] : [[13.4, .3, PALE]]), [court, .45, INK]]) {
-    const a = HALF + off; for (const [to, z] of [[big, w - off], [front, e + off]]) add(pen([[-a, 0, -a, z], [a, 0, a, z], [-a, z, a, z]], width, color, onCourt), to);
-  }
-  const desk = add(new T.Mesh(new T.PlaneGeometry(60, 12), new T.MeshBasicMaterial({ colorWrite: false })), d.root); desk.rotation.x = -Math.PI / 2; desk.position.set(0, -.012, 6); desk.renderOrder = -1; desk.userData.quiet = true;
+  /* What the knife lays bare: a stepped core of limestone under the casing, and the rock */
+  const reach = (k) => wide(LEVELS[k + 1]) - .8, core = masonry(face, LEVELS, (k) => -reach(k), reach, [3, 6.4], .3), smooth = [[-HALF, 0], [HALF, 0], [0, TOP]], ground = box(-side, side, -ROCK, 0);
+  add(sheet([smooth], mat(C.white), 0, [core]), face); add(sheet([ground], mat(C.sky)), face); add(pen([[-side, -ROCK / 3, side, -ROCK / 3], [-side, -ROCK / 1.5, side, -ROCK / 1.5]], .3, THIN, .03), face);
+  add(pen(edges(core), .3, THIN, .07), face); add(pen([smooth, ground].flatMap(edges), .45, INK), face); const brow = add(pen([[-1, 0, 1, 0]], .45, INK, .12), big);   // brow: the upper edge of the cut
+  const knife = new T.Plane(V(0, 0, -1)), lid = new T.Plane(V(0, -1, 0)); for (const [group, plane] of [[shell, knife], [face, lid]]) group.traverse(({ material }) => { if (material) Object.assign(material, { clippingPlanes: [plane], clipShadows: true }); });
 
-  /* What is drawn on the cut: outlines, shafts, the part shown larger, a scale, north, and somebody 1.7 m tall */
-  const S = 18, foot = -32.6, words = [], note = (text, n, h, end) => { const m = add(print(text, 1), open); if (end) m.geometry.translate(-m.geometry.parameters.width, 0, 0); m.position.set(n, h, .1); words.push(m); };
-  add(pen([-ROCK / 3, -ROCK / 1.5].map((h) => [-side, h, side, h]), .3, THIN, .03), open); add(pen(edges(core), .3, THIN, .07), open); add(pen([smooth, ground, ...all].flatMap(edges), .45, INK), open);
+  /* What it shows in the middle: rooms, the shafts behind them, the part shown larger, a scale, north, and somebody 1.7 m tall */
+  const S = 18, foot = -32.6, words = [], note = (text, n, h, end) => { const m = add(print(text, 1), open); if (end) m.geometry.translate(-m.geometry.parameters.width, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = SHAFTS.map((l) => l.flat());
+  add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); add(pen(shafts, .4, INK, .07), open); const lit = add(pen(shafts, 1.8, C.yellow, .065), open);
   add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 52, foot + 2.4);
-  const seam = add(pen(edges(smooth), .4, INK), front), frame = add(pen(edges(box(...PIECE)), .45, INK), open);
-  if (!d.phone) { add(pen(SHAFTS, .3, INK), open); note('north →', side - 2, foot + 2.4, true); note('a person ↑', side - 8, -6.6, true); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
+  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4, true); note('a person ↑', side - 8, -6.6, true); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
 
-  /* The heart of it, five times larger: a piece of masonry broken out, each room cut where it shows most */
-  const [p0, p1, h0, h1] = PIECE, low = [h0]; while (low.at(-1) < h1 - .5) low.push(low.at(-1) + .6 + rnd() * .2);
-  const rag = low.map(() => rnd()), left = (k) => p0 + .3 + rag[k >> 1] * 1.5, right = (k) => Math.min(p1, -2.6 + (h1 - low[(k >> 1 << 1) + 1]) * 1.06 + rag[(k >> 1) + 9] * .9), last = low.length - 2;
-  const { king, ante, door, sill } = ROOMS, hall = [[-1.56, 43], [0, 43], [0, 42.08], [3.4, h0], [p1, h0], [p1, 44.14], [-1.56, 51.3]], high = [king, ...[1, 2, 3, 4, 5].map((i) => ROOMS[`relief${i}`])], rooms = [...high, ante, door, sill, hall];
+  /* The heart of it, larger: a piece of masonry broken out, each room cut where it shows most */
+  const low = [H0]; while (low.at(-1) < H1 - .5) low.push(low.at(-1) + .6 + rnd() * .2);
+  const rag = low.map(() => rnd()), left = (k) => P0 + .3 + rag[k >> 1] * 1.5, right = (k) => Math.min(P1, -2.6 + (H1 - low[(k >> 1 << 1) + 1]) * 1.06 + rag[(k >> 1) + 9] * .9), last = low.length - 2;
+  const { king, ante, door, sill, gallery } = ROOMS, hall = trim(trim(gallery, ([n]) => P1 - n), ([, h]) => h - H0), high = [king, ...GAPS], rooms = [...high, ante, door, sill, hall];
   const chunk = masonry(heart, low, left, right, [.9, 1.9], .06, rooms); add(walls([[...chunk].reverse()], 6, mat(STONE[0])), heart);
   for (const [list, back] of [[high, 3.2], [[ante, door, sill], .85], [[hall], 1.05]]) { flat(add(walls(list, back, red), heart)); add(sheet(list, deep, -back), heart); }
   add(sheet(GRANITE, granite, .012), heart); add(sheet(ROOF, mat(STONE[1]), .012), heart); add(pen([...GRANITE, ...ROOF].flatMap(edges), .06, THIN, .02), heart); add(pen([chunk, ...rooms].flatMap(edges), .1, INK, .03), heart);
@@ -157,105 +158,99 @@ function mount(d) {
   add(pen([...steps, ...top], .06, PALE, (x, z, h) => [x, h + .02, z]), heart);
   // Inside: five courses of granite; the gallery's walls, each course a hand further in; the grooves for the stone doors; the coffin
   const inside = (back, lines) => add(pen(lines, .05, 0x9c4a37, .02 - back), heart);
-  inside(3.2, [1, 2, 3, 4].map((i) => [-13.63, 43 + i * 1.168, -8.4, 43 + i * 1.168])); inside(1.05, [.55, 2.3, 3.15, 4, 4.85, 5.7, 6.55, 7.4].map((up) => [-1.56, 42.85 + up, p1, 42.85 + up - (p1 + 1.56) * .494]));
-  inside(.85, [-5.5, -5, -4.8, -4.3, -4.1, -3.6].map((n) => [n, 43, n, 45.2]));
+  inside(3.2, [1, 2, 3, 4].map((i) => [-13.63, 43 + i * 1.168, -8.4, 43 + i * 1.168])); inside(.85, [-5.5, -5, -4.8, -4.3, -4.1, -3.6].map((n) => [n, 43, n, 45.2]));
+  inside(1.05, [.55, 2.3, 3.15, 4, 4.85, 5.7, 6.55, 7.4].map((up) => { const h = 42.85 + up, long = Math.min(P1 + 1.56, (h - H0) / SLOPE); return [-1.56, h, long - 1.56, h - long * SLOPE]; }));
   const coffin = add(new T.Mesh(cut(2.28, 1.05, .98, .05), granite), heart), bowl = flat(add(new T.Mesh(new T.PlaneGeometry(1.94, .66), deep), heart)); coffin.position.set(-11.3, 43.525, -2.3); bowl.rotation.x = -Math.PI / 2; bowl.position.set(-11.3, 44.06, -2.3);
 
-  /* The way in and whoever walks it, in both */
-  const none = { p: V(), s: 0 }, seven = (one) => Array.from({ length: 7 }, (_, i) => one(i) ?? none), strip = (geometry, to) => add(many(geometry, yellow, seven(() => none)), to);
-  const trail = (to, thick, z) => {
-    const rods = strip(new T.BoxGeometry(1, 1, .5), to), bends = strip(new T.CylinderGeometry(.5, .5, .5, 20).rotateX(Math.PI / 2), to), at = ([n, h]) => V(n, h, z);
-    return (p) => { rods.set(seven((i) => p[i + 1] && between(at(p[i]), at(p[i + 1]), thick))); bends.set(seven((i) => p[i] && { p: at(p[i]), s: thick })); };
+  /* The way in and whoever walks it, in both. They throw no shadow, so that a walk costs little to draw. */
+  const none = { p: V(), s: 0 }, seven = (one) => Array.from({ length: 7 }, (_, i) => one(i) ?? none), light1 = (m, to) => { add(m, to); d.dress(m); m.castShadow = false; return m; };
+  const trail = (to, thick, z, sunk = 0) => {
+    const [rods, bends] = [new T.BoxGeometry(1, 1, .5, 1, 12), new T.CylinderGeometry(.5, .5, .5, 20).rotateX(Math.PI / 2)].map((g) => light1(many(g, yellow, seven(() => none)), to)), on = ([n, h]) => V(n, h - sunk, z);
+    return (p) => { rods.set(seven((i) => p[i + 1] && between(on(p[i]), on(p[i + 1]), thick))); bends.set(seven((i) => p[i] && { p: on(p[i]), s: thick })); };
   };
-  const far = trail(big, 2.1, .9), close = trail(heart, .5, .3), dot = add(new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 1, 28).rotateX(Math.PI / 2), yellow)), figure = mat(C.white), walker = add(new T.Mesh(plate(PERSON, .18, .02), figure), heart);
+  const far = trail(open, 2.1, .9), close = trail(heart, .4, -.5, .45), dot = light1(new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 1, 28).rotateX(Math.PI / 2), yellow), open), figure = mat(C.white), walker = light1(new T.Mesh(plate(PERSON, .18, .02), figure), heart);
 
   /* Rays that fall towards the Queen's Chamber: most stop in the stone, one gets through, and more than anyone expected come through one place */
   const [vn, vh, va, vb] = SPACE, eye = V(0, 23, .7), fall = Array.from({ length: 19 }, (_, i) => {
     const lean = -.81 + i * .09, through = i === 3 || Math.abs(lean - Math.atan2(vn, vh - eye.y)) < .33, long = wide(eye.y) / (Math.abs(Math.sin(lean)) + HALF / TOP * Math.cos(lean)) + 4;
     const from = V(Math.sin(lean), Math.cos(lean)).multiplyScalar(long).add(eye); return { from, to: from.clone().lerp(eye, through ? 1 : .25 + rnd() * .45), late: rnd() * .5, through };
   });
-  const rays = flat(add(many(new T.BoxGeometry(1, 1, .5), mat(C.white), fall.map(() => none)))), dash = (i) => [i, i + .55].flatMap((k) => [vn + va * Math.cos(k / 13 * Math.PI), vh + vb * Math.sin(k / 13 * Math.PI)]);
+  const rays = flat(add(many(new T.BoxGeometry(1, 1, .5), mat(C.white), fall.map(() => none)), open)), dash = (i) => [i, i + .55].flatMap((k) => [vn + va * Math.cos(k / 13 * Math.PI), vh + vb * Math.sin(k / 13 * Math.PI)]);
   const ring = add(pen(Array.from({ length: 26 }, (_, i) => dash(i)), .8, INK, 1), open);
 
   /* On the page: the link between the two models, how high somebody stands, and the slider that walks them by keyboard */
   const put = (tag, className) => { const el = d.names.appendChild(document.createElement(tag)); el.className = className; return el; }, tie = put('div', 'tie'), level = put('b', 'name level'), slider = put('input', 'walk'); tie.innerHTML = '<b class="name">five times larger</b>';
-  Object.assign(slider, { type: 'range', min: 0, step: 1, dir: 'rtl', max: Math.floor(TOUR.reduce((sum, [name, from]) => sum + END[name] - from, 0)) }); slider.setAttribute('aria-label', 'Where you are inside the pyramid');
+  Object.assign(slider, { type: 'range', min: 0, step: 1, dir: 'rtl', max: Math.floor(TOUR.at(-1).end) }); slider.setAttribute('aria-label', 'Where you are inside the pyramid');
 
-  // Where somebody is, how far it is shut and how far the rays have come; where all that is going; the step of the story; what was said last.
-  let way = 'king', s = 0, shut = 0, light = 0, aim = { way, s, shut, light }, from = aim, beat = -1, spent = 0, playing = false, told = '', drawn = '', poses;
-  const where = (n, h, larger) => (larger && heart.visible ? heart : big).localToWorld(V(n, h, 0)), next = () => STORY[(beat + 1) % STORY.length];
-  d.root.userData.where = (l) => (shut > .02 || !l.shown || (l.found ?? light > 1) !== light > 1 ? null : where(...l.part, l.larger));
+  // Where somebody is, how far it is shut and how far the rays have come; where all that is going; the step of the story; what was said last; what a mouse that only looks will leave behind; where a finger came down.
+  let way = 'king', s = 0, shut = 0, light = 0, aim = { way, s, shut, light }, from = aim, beat = -1, spent = 0, playing = false, told = '', kept = null, finger = null, drawn = '', sliced = -1;
+  const closed = () => shut > .01, where = (n, h, larger) => (larger && at.both ? heart : big).localToWorld(V(n, h, 0)), next = () => STORY[(beat + 1) % STORY.length];
+  const labels = NAMES.map((one) => { const l = { ...one, tag: put('b', 'name'), at: () => (closed() || !l.to || (l.found ?? light > 1) !== light > 1 ? null : where(...l.part, l.larger)) }; l.tag.textContent = l.text; return l; });
 
-  // Draw the way as far as somebody has walked it, the pyramid as far as it is shut, and what there is to read about it.
+  // The cut stays at one place while the knife goes through, and so do the foot and the tip of what is left on the page: the model is always as large as the picture allows.
+  function slice() {
+    if (shut === sliced) return; sliced = shut; const { whole, over } = at, c = shut * (side - CUT), h = TOP * (1 - (CUT + c) / HALF), back = d.under(0, over).z, m = Math.min(whole.size, (whole.z - back) / ((TOP + ROCK) * (d.under(0, over, 1).z - back) + CUT + c));
+    big.scale.setScalar(m); big.position.set(whole.x, ROCK * m, whole.z - c * m); face.position.z = open.position.z = c; open.visible = !closed();
+    brow.visible = h > 0; brow.position.set(0, h, c); brow.scale.x = CUT + c; knife.constant = whole.z + .001; lid.constant = (ROCK + Math.max(0, h)) * m + .001; big.updateWorldMatrix(true, true); d.shade();
+  }
+  // Where the height of somebody at n, h stands, clear of the rooms: right of the passage up, along over the gallery's roof, left of the King's Chamber, under the way to the Queen's, over the way down.
+  const beside = ([n, h]) => {
+    const on = branch(way, s).way; if (on === 'pit') return [n + 7, h + 9, '-50%, -100%']; if (on === 'queen') return [Math.max(n, 21), h - 5, '-50%, 0']; if (s > SILL) return [n - 7, h - 3, '-100%, 0'];
+    if (s < FOOTED) return [Math.max(n, 79), h + 9, '-50%, -100%']; const c = mix(21, 79, clamp((n - 20) / 21)); return [c, Math.max(h + 9, 32 + (68 - c) * SLOPE), '-50%, -100%'];
+  };
+  // Draw the way as far as somebody has walked it, the pyramid as far as it is cut, and what there is to read about it.
   function settle() {
-    const now = [way, s, shut, light, told].join(); if (now === drawn) return; drawn = now;
-    const p = [...WAYS[way].slice(0, MILES[way].findLastIndex((m) => m < s - 1e-6) + 1), spot(way, s)], here = p.at(-1), closed = shut > .02, i = p.findIndex(([, h]) => h > h0 + .7), near = way === 'king' && i > 0 && here[0] < p1;
-    far(closed || s < .1 ? [] : p); close(near ? [along(p[i - 1], p[i], (h0 + .7 - p[i - 1][1]) / (p[i][1] - p[i - 1][1])), ...p.slice(i)] : []);
-    dot.position.set(...here, 1.2); dot.scale.setScalar(1); dot.visible = !closed;
-    walker.position.set(near ? here[0] : -9.2, near ? here[1] - .7 : 43, near ? .45 - 1.5 * clamp((-8.4 - here[0]) / .8) : -1.05); figure.color.set(near ? C.yellow : C.white);
-    rays.set(fall.map((f) => { const u = ease((light - f.late) / .5), c = f.through ? C.yellow : C.soft; return u ? { ...between(f.from, f.from.clone().lerp(f.to, u), f.through ? .7 : .45), c } : { ...none, c }; })); ring.visible = light > 1;
+    const now = [way, s, shut, light, told].join(); if (now === drawn) return; drawn = now; slice();
+    const p = [...WAYS[way].slice(0, MILES[way].findLastIndex((m) => m < s - 1e-6) + 1), spot(way, s)], here = p.at(-1), i = p.findIndex(([, h]) => h > H0 + .7), near = i > 0 && here[0] < P1 && !closed();
+    far(s < .1 ? [] : p); close(near ? [along(p[i - 1], p[i], (H0 + .7 - p[i - 1][1]) / (p[i][1] - p[i - 1][1])), ...p.slice(i)] : []); dot.position.set(...here, 1.2); dot.scale.setScalar(1);
+    const stoop = Math.max(...[door, sill].map(([[a], [b]]) => ease(1.5 + Math.min(here[0] - a, b - here[0]) * 2)));   // in the low passages before and after the antechamber
+    walker.position.set(near ? here[0] : -9.2, near ? here[1] - .7 : 43, near ? -.5 - .55 * clamp((-8.4 - here[0]) / .8) : -1.05); walker.scale.y = near ? 1 - .4 * stoop : 1; figure.color.set(near ? C.yellow : C.white);
+    rays.set(fall.map((f) => { const u = ease((light - f.late) / .5), c = f.through ? C.yellow : C.soft; return u ? { ...between(f.from, f.from.clone().lerp(f.to, u), f.through ? .9 : .6), c } : { ...none, c }; })); ring.visible = light > 1;
 
-    const [out, whole] = poses, size = mix(out.size, whole.size, shut); big.scale.setScalar(size); big.position.set(mix(out.x, whole.x, shut), size * mix(ROCK, 2, shut), mix(out.z, whole.z, shut));
-    front.position.z = (1 - shut) * 265; front.visible = shut > 0; open.visible = seam.visible = shut < .98; big.updateWorldMatrix(true, true); d.shade();
-
-    const room = place(way, s), up = Math.round(here[1] - .65), title = light > 1 ? 'Shape unknown' : s > 0 && room[2]; tie.style.visibility = closed ? 'hidden' : '';
-    for (const tag of d.names.querySelectorAll(':scope > .name:not(.level)')) tag.classList.toggle('now', !!told && tag.textContent === title);
-    const [dn, dh, hang] = way === 'king' && s > SEAT - 1.4 ? [-9, 0, '-100%, -50%'] : way === 'queen' && s > FOOTED ? [0, -5, '-50%, 0'] : [0, 9, '-50%, -100%'], [lx, ly] = d.spot(where(here[0] + dn, here[1] + dh));
-    level.hidden = closed || s < 1 || light > 0; level.textContent = `${metres(up)} ${up < 0 ? 'down' : 'up'}`; level.style.transform = `translate(${lx}px, ${ly}px) translate(${hang})`;
-    let v = aim.s; for (const [name, start] of TOUR) { if (name === aim.way) { v -= start; break; } v += END[name] - start; }
-    const [x, y] = d.spot(where(...here)); slider.value = v; slider.setAttribute('aria-valuetext', `${room[3]}. ${metres(up)} ${up < 0 ? 'below' : 'above'} the ground`); slider.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    const [, name, line] = place(way, s), gaps = name === 'Relieving chambers', up = Math.round(here[1] - .65), title = light > 1 ? 'Shape unknown' : s > 0 && name;
+    for (const { tag, text } of labels) tag.classList.toggle('now', !!told && text === title); lit.visible = name === 'Shafts'; lit.geometry.setDrawRange(way === 'king' ? 0 : 12, 12);
+    // How high that is; the gaps are higher up than whoever looks at them.
+    const [lowest, highest] = [GAPS[0][0][1], GAPS[4][3][1]], high = gaps ? `${Math.round(lowest)} to ${metres(highest)}` : metres(up), [n, h, hang] = gaps ? [-24, 69, '0, -100%'] : beside(here), [lx, ly] = d.spot(where(n, h));
+    level.hidden = closed() || s < 1 || light > 0; level.textContent = `${high} ${up < 0 ? 'down' : 'up'}`; level.style.transform = `translate(${lx}px, ${ly}px) translate(${hang})`;
+    const { from, at: start } = branch(aim.way, aim.s), [x, y] = d.spot(where(...here)); slider.value = start + aim.s - from; slider.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    slider.setAttribute('aria-valuetext', `${line}. ${gaps ? 'They' : 'You'} are ${high} ${up < 0 ? 'below' : 'above'} the ground`);
   }
 
   const say = (text) => { told = text; d.say(text.replace(/ m\b/g, '\u00a0m')); }, finish = () => { ({ way, s, shut, light } = aim); }, rest = () => { playing = false; d.button(next().next); };
-  const start = (i) => {
-    beat = i; spent = 0; const b = STORY[i]; if (b.shut) s = 0;
-    from = { way, s, shut, light }; aim = { way: b.way ?? way, s: b.s ?? s, shut: b.shut ?? shut, light: b.rays ?? light }; say(b.say ?? place(aim.way, aim.s)[3]);
-  };
+  const start = (i) => { const { next, say: words, move, rest, pause, ...to } = STORY[i]; beat = i; spent = 0; if (to.shut) s = 0; from = { way, s, shut, light }; aim = { ...from, ...to }; say(words ?? place(aim.way, aim.s)[2]); };
   // Along the passages from one place to another, never through the stone.
   const go = (a, b, u) => {
     const meet = Math.min(a.s, b.s, a.way === b.way ? Infinity : a.way === 'pit' || b.way === 'pit' ? FORKED : FOOTED), back = a.s - meet, done = (back + b.s - meet) * u;
     [way, s] = done < back ? [a.way, a.s - done] : [b.way, meet + done - back];
   };
 
-  /* The hand: whoever walks follows it to the nearest place on any of the ways, first in the larger piece, then in the pyramid */
+  const hand = (cursor) => { d.stage.style.cursor = cursor; };
+  /* The hand: whoever walks follows it to the nearest place on any of the ways, first in the larger piece, then in the pyramid. Nobody can point at a room that is shut. */
   const nearest = (x, y) => {
-    for (const [group, names, near] of [[heart, ['king'], 60], [big, ['king', 'queen', 'pit'], 30]]) {
-      const [ox, oy, k] = d.spot(group.position), q = k * d.k * group.scale.x, at = [(x - ox) / q, (oy - y) / q], [n, h] = at; let best = null;
-      if (!group.visible || (group === heart && (n > p1 || n < p0))) continue;
-      if (group === heart && n < -5 && n > -17 && h > 49.5 && h < 67) return { way: 'king', s: END.king };   // the five gaps: from the room below, looking up
-      for (const name of names) WAYS[name].slice(1, 6).forEach((b, i) => {
-        const a = WAYS[name][i], u = clamp(((n - a[0]) * (b[0] - a[0]) + (h - a[1]) * (b[1] - a[1])) / apart(a, b) ** 2), off = apart(at, along(a, b, u)) * q + (name === way ? 0 : .5);
-        if (off < near * Math.max(1, d.k / 100) && off < (best?.off ?? Infinity)) best = { off, way: name, s: mix(MILES[name][i], MILES[name][i + 1], u) };
-      });
-      if (best) return best;
+    if (aim.shut || shut) return;
+    for (const [group, reach] of [[heart, 60], [big, 30]]) {
+      const larger = group === heart, [ox, oy, k] = d.spot(group.position, 1), q = k * d.k * group.scale.x, hand = [(x - ox) / q, (oy - y) / q], [n, h] = hand; if (larger && !(at.both && n > P0 && n < P1)) continue;
+      const [best] = TARGETS.filter((t) => !(larger && t[5])).map(([a, b, name, s0, s1, less]) => {
+        const u = clamp(((n - a[0]) * (b[0] - a[0]) + (h - a[1]) * (b[1] - a[1])) / apart(a, b) ** 2), off = apart(hand, along(a, b, u)) * q; return { off, so: off + less + (name === way ? 0 : .5), way: name, s: mix(s0, s1, u) };
+      }).sort((a, b) => a.so - b.so);
+      if (best.off < reach) return best;
     }
   };
-  const lead = (to) => { if (playing) rest(); aim = { way: to.way, s: to.s, shut: 0, light: 0 }; if (d.still) finish(); say(place(to.way, to.s)[3]); };
-  const follow = (x, y) => { const to = nearest(x, y); if (to) lead(to); return !!to; }, hand = (cursor) => { d.stage.style.cursor = cursor; };
-  slider.addEventListener('input', () => { let v = +slider.value; for (const [name, start] of TOUR) { const long = END[name] - start; if (v <= long || name === 'pit') { lead({ way: name, s: start + v }); break; } v -= long; } d.wake(); });
+  const send = (to, text) => { aim = to; if (d.still) finish(); say(text); }, lead = ({ way, s }) => { if (aim.shut) beat = 1; if (playing || aim.shut) rest(); send({ way, s, shut: 0, light: 0 }, place(way, s)[2]); };
+  // A mouse that passes over only looks: when it points at nothing any more, all is again as the story or the hand had left it.
+  const back = () => { if (kept) { send(kept.aim, kept.told); kept = null; } hand(''); };
+  const follow = (x, y) => { const to = nearest(x, y); kept = null; hand('grabbing'); if (to) lead(to); };
+  slider.addEventListener('input', () => { const v = +slider.value, { way, from, at } = TOUR.find(({ end }) => v <= end); kept = null; lead({ way, s: from + v - at }); d.wake(); });
 
   return {
-    act() { if (playing) { finish(); if (STORY[beat].pause) return rest(); } start((beat + 1) % STORY.length); if (d.still) { finish(); rest(); } else { playing = true; d.button('Skip ahead'); } },
-    // The larger piece stands beside the pyramid on a wide page and behind it on a tall one. On a phone, or where both would be too small to read, the pyramid stands alone.
+    labels,
+    act() { kept = null; if (playing) { finish(); if (STORY[beat].pause) return rest(); } start((beat + 1) % STORY.length); if (d.still) { finish(); rest(); } else { playing = true; d.button('Skip ahead'); } },
     size() {
-      // In pixels: q for a metre, and room for the words at both sides
-      const { W, k } = d, high = d.H - d.F - 12, tall = TOP + ROCK, [pw, ph] = [(p1 - p0) * TIMES, (h1 - h0) * TIMES];
-      const beside = Math.min((high - 4) / tall, (W - 383) / (2 * side + pw)), behind = Math.min((high - 60) / (tall + ph), (W - 112) / 2 / side), both = !d.phone && Math.max(beside, behind) > 1.15, stacked = both && behind > beside;
-      const q = both ? Math.max(beside, behind) : Math.min((high - 4) / tall, W * .85 / HALF / 2), free = W - 218 - (2 * side + pw) * q, edge = stacked ? 20 : (free - Math.min(160, free * .76)) / 2, x = both ? W / 2 - edge - 72 - side * q : 0;
-      const lean = (y) => 1 + y / k / 12.5, z = (y) => 23 - 23 / lean(y);   // y pixels below the fold: how much larger things look there, and where on the desk that is
-      // Open, it fills the height; shut, it moves back until the whole of it is in sight.
-      const top = (stacked ? high - tall * q : 0) / k + .1, near = z(high - 7), deep = HALF + court, size = q / k / lean(high), m = Math.min(size, (12.5 * near - top * (23 - near)) / (23 * TOP + (12.5 + top) * deep)), back = near - (deep - CUT) * m;
-      poses = [{ size, x: x / k / lean(high), z: z(high) }, { size: m, x: x / k * (23 - back) / 23, z: back }];
-      const y = stacked ? 35 + ph * q : high - 10, v = TIMES * q / k / lean(y); heart.visible = frame.visible = both; tie.hidden = !both;
-      heart.scale.setScalar(v); heart.position.set((edge + 146 - W / 2) / k / lean(y) - p0 * v, -h0 * v, z(y)); for (const m of words) m.scale.setScalar(clamp(7.6 * q, 12.5, 16) / q); d.root.updateMatrixWorld(true); drawn = ''; settle();
-      for (const l of labels) {
-        const [n, h] = (!both && l.small) || l.words, m = (l.larger && both ? TIMES : 1) * q * 100 / k; l.shown = (both || !!l.small) && !(l.under && q < .95);
-        l.to = [(n - l.part[0]) * m, (l.part[1] - (l.under ? Math.min(h, -l.under / q) : h)) * m];
-      }
-      if (!both) return; const b = d.spot(where(p0, 44.6)), a = stacked ? d.spot(where(-6, h0, true)) : [d.spot(where(p1, 44, true))[0], b[1]], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), long = apart(a, b);
-      tie.style.width = `${long}px`; tie.style.transform = `translate(${a[0]}px, ${a[1]}px) rotate(${turn}rad)`;
-      const gap = stacked ? (d.spot(big.localToWorld(V(0, 0, w - court)))[1] - a[1]) / Math.sin(turn) : d.spot(where(-side, 0))[0] - a[0];   // its words stand in the middle of the open desk between the two
-      Object.assign(tie.firstChild.style, { left: `${gap / 2}px`, transform: `translate(-50%, -50%) rotate(${-turn}rad)` });
+      at = layout(d); const { both, q, piece } = at; heart.visible = frame.visible = both; heart.scale.setScalar(piece.size); heart.position.set(piece.x, -H0 * piece.size, piece.z);
+      for (const m of words) m.scale.setScalar(12.5 / q); d.root.updateMatrixWorld(true); sliced = -1; drawn = ''; settle();
+      for (const l of labels) { const { part, words, alone = words, small = alone } = l, on = both ? words : d.phone ? small : alone, m = (l.larger && both ? TIMES : 1) * q * 100 / d.k; l.to = on && [(on[0] - part[0]) * m, (part[1] - on[1]) * m]; }
+      if (!both) return; const [[a], [b, y], [desk]] = [where(P1, 44, true), where(P0, 44.6), where(-side, 0)].map((p) => d.spot(p, 1));   // its words stand in the middle of the open desk between the two
+      tie.style.width = `${b - a}px`; tie.style.transform = `translate(${a}px, ${y}px)`; tie.firstChild.style.left = `${(desk - a) / 2}px`;
     },
     tick(t, dt) {
       if (playing) {
@@ -266,16 +261,14 @@ function mount(d) {
         shut = Math.abs(shut - aim.shut) < .004 ? aim.shut : mix(shut, aim.shut, u / 3); light = aim.light;
       }
       settle(); if (!told && dt) dot.scale.setScalar(1 + .2 * Math.max(0, Math.sin(t * 2)));   // until somebody touches it, a slow beat at the entrance: begin here
+      tie.hidden = !at.both || closed();
     },
-    move(x, y) { hand(!playing && follow(x, y) ? 'grab' : ''); }, press(x, y) { const on = follow(x, y); if (on) hand('grabbing'); return on; }, drag: follow, drop() { hand('grab'); }, leave() { hand(''); }, off() { hand(''); },
+    move(x, y) { const to = !playing && nearest(x, y); if (!to) return back(); kept ??= { aim, told }; lead(to); hand('grab'); }, leave: back,
+    // A finger may only want to scroll the page: it counts once it has gone sideways, or when it is let go where it came down.
+    press(x, y, e) { const on = !!nearest(x, y); finger = on && e.pointerType === 'touch' ? [x, y] : null; if (on && !finger) follow(x, y); return on; },
+    drag(x, y) { if (finger && Math.abs(x - finger[0]) < 8) return; finger = null; follow(x, y); },
+    drop(e) { if (finger && e.type === 'pointerup') follow(...finger); finger = null; hand('grab'); }, off() { hand(''); },
   };
 }
 
-// The part a label belongs to and where its words stand, in metres of the cut: `small` where the pyramid stands alone, `under` pixels below the ground at least, `larger` in the larger piece, `found` only once the space is found, or only until then.
-const label = (text, part, words, more) => { const l = { text, part, words, ...more, at: (d) => d.root.userData.where(l) }; return l; };
-const labels = [
-  label('King’s Chamber', [-13.63, 45.4], [-21.4, 45.4], { small: [-62, 108], larger: true }), label('Relieving chambers', [-13.63, 56.3], [-21.4, 56.3], { larger: true }),
-  label('Grand Gallery', [36, 27.6], [92, 128], { small: [58, 112], found: false }), label('Shape unknown', [35, 66], [92, 128], { small: [58, 112], found: true }), label('Entrance', [101.9, 17.6], [147, 31]),
-  label('Queen’s Chamber', [-2.6, 22.6], [-31, -6.4], { under: 12 }), label('Unfinished chamber', [-9.4, -28.6], [-31, -19], { small: [-31, -19], under: 36 }),
-];
-export default { question: 'What is inside the Great Pyramid?', action: STORY[0].next, mount, labels, width: 11.2, phone: 4, deep: 2.95, head: .2 };
+export default { question: 'What is inside the Great Pyramid?', action: STORY[0].next, mount, width: 11.2, phone: 4, deep: 2.95, head: .2 };
