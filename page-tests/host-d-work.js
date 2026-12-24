@@ -868,7 +868,7 @@ test('without Python an answer is called sent once the chat took it and not chec
   }
 });
 
-test('on a phone a line of 33 characters shows whole and on one row, in code to read, to change and in another language, in the worked solution and in the review; a longer one scrolls, says so, and leaves the end of that line to read', { timeout: 120000 }, async () => {
+test("on a phone a line of 33 characters shows whole and on one row, in the iPhone's wider code font too: in code to read, to change and in another language, in the worked solution and in the review; a longer one scrolls, says so, and leaves the end of that line to read", { timeout: 120000 }, async () => {
   const line = 'def most_common(words, limit=10):';
   assert.equal(line.length, 33);
   const [short, long] = [line, `${line.slice(0, -2)}, rest=0):`].map((first) => `${first}\n    return words[:limit]\nprint(most_common(['a', 'b']))`);
@@ -879,7 +879,7 @@ test('on a phone a line of 33 characters shows whole and on one row, in code to 
     box.evaluate((e) => {
       const style = getComputedStyle(e);
       const one = Object.assign(document.createElement('span'), { textContent: '0'.repeat(100) });
-      one.style.font = style.font;
+      one.style.cssText = `font: ${style.fontSize} ${style.fontFamily}; font-size-adjust: ${style.fontSizeAdjust}`;
       document.body.append(one);
       const char = one.getBoundingClientRect().width / 100;
       one.remove();
@@ -890,47 +890,54 @@ test('on a phone a line of 33 characters shows whole and on one row, in code to 
     });
   const whole = { room: true, rows: true, whole: true, fade: false, clear: true, note: false };
   const more = { ...whole, whole: false, fade: true, note: true };
-  const says = (box, how, what) => until(() => fits(box), (now) => isDeepStrictEqual(now, how), what);
   const change = {
     'predict-list': { ...bare, code: short, also: [{ language: 'Ruby', code: `${'x'.repeat(33)}\nend`, match: [{ python: 1, line: 1 }] }] },
     'predict-copy': { ...bare, code: long },
     squares: { ...bare, code: `${line}\n    pass`, solution: short },
     total: { ...bare, solution: long },
   };
-  await lessonIn('python-basics', { place: 'phone', python: 'runs', only: ['predict-list', 'predict-copy', 'squares', 'total'], change }, async ({ frame, card }) => {
-    const guessed = async () => {
-      await card.locator('.code-guess').fill('a');
+  // The iPhone's own code font takes 0.618 of its size a character, where others take 0.6.
+  for (const font of ["this machine's code font", "a code font as wide as the iPhone's"]) {
+    await lessonIn('python-basics', { place: 'phone', python: 'runs', only: ['predict-list', 'predict-copy', 'squares', 'total'], change }, async ({ frame, card }) => {
+      if (font.includes('iPhone')) {
+        await frame.addStyleTag({ content: "@font-face { font-family: wide; src: local('DejaVu Sans Mono'); size-adjust: 102.7%; } :root { --font-mono: wide; }" });
+        assert.deepEqual(await frame.evaluate(async () => (await document.fonts.load('16px wide')).map((face) => face.status)), ['loaded']);
+      }
+      const says = (box, how, what) => until(() => fits(box), (now) => isDeepStrictEqual(now, how), `${what}, in ${font}`);
+      const guessed = async () => {
+        await card.locator('.code-guess').fill('a');
+        await press(frame);
+        await until(() => label(frame), (words) => words === 'Continue', 'the guess checked', 40000);
+      };
+      await goTo(frame, 'predict-list');
+      await says(card.locator('.code-edit'), whole, 'code to read');
+      await card.getByRole('tab', { name: 'Ruby', exact: true }).click();
+      await says(card.locator('.code-alt'), whole, 'code in another language');
+      await guessed();
+      await goTo(frame, 'predict-copy');
+      await says(card.locator('.code-edit'), more, 'a line of 41 characters to read');
+      await guessed();
+      // The worked solution, after two misses and beside one's own that matched.
+      await goTo(frame, 'squares');
+      await says(card.locator('.code-edit'), whole, 'code to change');
+      for (const last of ['Try once more.', 'The worked solution is there when you want it.']) {
+        await press(frame);
+        await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
+      }
+      await button(card, 'Show solution').click();
+      await says(card.locator('.code-show'), whole, 'the worked solution');
+      await goTo(frame, 'total');
+      await card.locator('.code-edit').fill(long);
       await press(frame);
-      await until(() => label(frame), (words) => words === 'Continue', 'the guess checked', 40000);
-    };
-    await goTo(frame, 'predict-list');
-    await says(card.locator('.code-edit'), whole, 'code to read');
-    await card.getByRole('tab', { name: 'Ruby', exact: true }).click();
-    await says(card.locator('.code-alt'), whole, 'code in another language');
-    await guessed();
-    await goTo(frame, 'predict-copy');
-    await says(card.locator('.code-edit'), more, 'a line of 41 characters to read');
-    await guessed();
-    // The worked solution, after two misses and beside one's own that matched.
-    await goTo(frame, 'squares');
-    await says(card.locator('.code-edit'), whole, 'code to change');
-    for (const last of ['Try once more.', 'The worked solution is there when you want it.']) {
-      await press(frame);
-      await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
-    }
-    await button(card, 'Show solution').click();
-    await says(card.locator('.code-show'), whole, 'the worked solution');
-    await goTo(frame, 'total');
-    await card.locator('.code-edit').fill(long);
-    await press(frame);
-    await card.locator('.band summary').click();
-    await says(card.locator('.code-show'), more, 'a line of 41 characters in the solution to compare with');
-    // The review asks why the program printed that.
-    for (const [id, how] of [['predict-list', whole], ['predict-copy', more]]) {
-      await goTo(frame, `${id}-0-review`);
-      await says(card.locator('.code-show'), how, `the program of ${id} in the review`);
-    }
-  });
+      await card.locator('.band summary').click();
+      await says(card.locator('.code-show'), more, 'a line of 41 characters in the solution to compare with');
+      // The review asks why the program printed that.
+      for (const [id, how] of [['predict-list', whole], ['predict-copy', more]]) {
+        await goTo(frame, `${id}-0-review`);
+        await says(card.locator('.code-show'), how, `the program of ${id} in the review`);
+      }
+    });
+  }
 });
 
 // Scrollbars take room in this browser, as they do on Windows.

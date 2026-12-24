@@ -458,7 +458,8 @@ Five kinds. One state set for all of them.
 - On touch all of the block has the size of a box to type in (`--ds-typed`), code to read too, so it does not change from
   tab to tab, or when a guess opens the code to change.
 - On a phone the block runs to the card's edges, and its numbers sit on the text edge, with no rule between them and the
-  code, so 33 characters fit at 390px. A number of two digits hangs into the margin.
+  code, so 33 characters fit at 390px. A character is 0.6 of the size wide in every phone's font (`font-size-adjust`): the
+  iPhone's own is a little wider. A number of two digits hangs into the margin.
 - A program to read by itself (the worked solution, the one a review asks about) is the same block with no numbers, in
   `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
   program should print stands in such a block, and wraps.
