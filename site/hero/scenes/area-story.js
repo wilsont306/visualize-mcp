@@ -76,8 +76,8 @@ export function story(phone) {
       if (begun) stand(light, now, 1 - gone); else for (const name of ['leaves', 'fronts', 'ends', 'sides', 'slots']) light.put(name, null); fill(light, now, (j) => begun || landed.includes(Math.floor(j / LEAVES)));
       const i = CUT.findIndex(([a, b]) => t >= a && t < b + .3), [a, b] = CUT[i] ?? []; if (i < 0) light.put('knives', null); else slit(light, i, soft(t, a, b), BLADE[i] * (1 - soft(t, b, b + .3)));
     },
-    // One stands a little farther off, so that the way back lies over nothing.
-    view: () => (phone ? null : { farther: 1.18, aside: [.055, 0] }),
+    // One stands a little farther off, so that the way back and what is said lie over nothing.
+    view: () => (phone ? { farther: 1.04 } : { farther: 1.18, aside: [.055, 0] }),
     // The two names beside the tray stay, and one of them counts along.
     names(t) {
       const { n, y } = cut(t), full = all.reduce((s, j) => s + one * y(j), 0), lies = t < CUT[0][0] ? copies(t).reduce((s, { w, h, u }) => s + w * h * soft(u, .9, 1), full * (1 - soft(t, .05, EMPTY))) : full;   // what lies in the tray
