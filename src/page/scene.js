@@ -251,6 +251,7 @@ export function scenePicture(given, { style, onNames = () => {}, onFault = () =>
     const to = l;
     const wanted = () => mine === round && near;
     due = false;
+    delete node.dataset.sharp;
     const inPieces = async (make) => {
       const done = await inTurn(make, wanted);
       if (mine === round && !near) due = true; // the student has gone on: it is drawn when they are back
