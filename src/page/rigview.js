@@ -57,7 +57,7 @@ export function rigBlock(b, { tell, btn }, { compact = false, names = {} } = {})
   // sits above the drawing and keeps the height of the longest one (each is under the shown one, out of sight), so the
   // drawing stays put as the captions change.
   const caption = el('span', { className: 'now', ariaLive: 'polite' });
-  const captions = el('p', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, f.caption)));
+  const captions = el('p', { className: 'rig-caption roomy' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, f.caption)));
   const play = btn('Play', 'compact');
   const prev = btn('Previous pose', 'compact');
   const next = btn('Next pose', 'compact');

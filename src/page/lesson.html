@@ -501,7 +501,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .cell { position: relative; display: flow-root; min-width: 0; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-card); overflow-wrap: break-word; }
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
  * longest word. In a narrow panel a name as short as print(len(fruits)) is that long. */
-.answers, .steps-body, .step-list, .went-wrong, .card-face, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .comment .reasons { grid-template-columns: minmax(0, 1fr); }
+.answers, .steps-body, .step-list, .went-wrong, .card-face, .roomy, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .comment .reasons { grid-template-columns: minmax(0, 1fr); }
 /* The step's heading: its number, then its words, which hang; over them an eyebrow where there is one. Ask stands at the
  * end of the first line, and adds nothing to its height. */
 .cell-h { display: flex; align-items: flex-start; gap: var(--ds-s3); margin-bottom: var(--ds-s3); }
@@ -513,6 +513,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* What stands in a card's body, one thing under another. A question's own parts stand a little further apart. */
 .body > * + *, .lang-panel > * + * { margin-top: var(--ds-s3); }
 .q + *, .q ~ .answers, .foot > .cites { margin-top: var(--ds-s4); }
+/* A text that changes has room for all it can say, so that nothing under it moves. */
+.roomy { display: grid; }
+.roomy > * { grid-area: 1 / 1; margin: 0; }
+.roomy > .sizer { visibility: hidden; }
 .cites a { text-decoration: underline; }
 
 /* The foot: a rule, then at most two actions, a secondary button on the left and the main one on the right. On a phone
@@ -867,9 +871,6 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 :root[data-display="inline"] .body > .rig-stage { height: 220px; aspect-ratio: auto; }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.rig-caption { display: grid; }
-.rig-caption > * { grid-area: 1 / 1; margin: 0; }
-.rig-caption .sizer { visibility: hidden; }
 .steps-rig .rig-key { margin-top: var(--ds-s2); }
 .rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-key .dim .sw { opacity: .45; }
@@ -877,13 +878,23 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
 /* ---- Pictures in 3D -------------------------------------------------------------------------------------------------- */
-/* The flat page lies as a sheet over the finished drawing, and the line, --scene-x from the left, is its edge. A picture has
- * one look in every style: its colours, its line widths and the size of its grip come with it (src/scene/look.js), set on it
- * as properties by scene.js, and so does the size of its names. */
+/* The page of a textbook and the thing in 3D lie on each other. --scene-grown, from 0 to 1, is how far the one has turned into
+ * the other. A picture has one look in every style: its colours, its line widths and how high its switch is come with it
+ * (src/scene/look.js), set on it as properties by scene.js, and so does the size of its names. */
 .scene { position: relative; box-sizing: content-box; overflow: hidden; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); color: var(--scene-ink); background: var(--scene-paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.scene > :is(canvas, svg), .scene-sheet, .scene-flat, .scene-world, .scene-world > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-.scene-sheet { overflow: hidden; background: var(--scene-paper); transform: translateX(calc(var(--scene-x) - 100%)); }
-.scene-flat { transform: translateX(calc(100% - var(--scene-x))); }
+.scene > :is(canvas, svg), .scene-world, .scene-world > *, .scene-drawn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The drawings of both sides, and of the way between them, add up to one: each counts as much as it is opaque. */
+.scene-drawn { isolation: isolate; }
+.scene-drawn > canvas { mix-blend-mode: plus-lighter; }
+/* What only one side has comes and goes with it: the squared paper of 3D, a word that is printed elsewhere there, and as long as
+ * the thing grows out of the page for the first time the letters and the names. */
+.scene :is(.scene-ground, [data-on="solid"]) { opacity: var(--scene-grown); }
+.scene [data-on="page"] { opacity: calc(1 - var(--scene-grown)); }
+/* Where a letter turns into a name the one is gone before the other comes: two words on each other can't be read. */
+.scene :is(.scene-name, .ringed)[data-on="solid"] { opacity: calc(2 * var(--scene-grown) - 1); }
+.scene :is(.scene-name, .ringed)[data-on="page"] { opacity: calc(1 - 2 * var(--scene-grown)); }
+.scene :is([data-side="page"] [data-on="solid"], [data-side="solid"] [data-on="page"]) { visibility: hidden; }
+.scene:not([data-turning]) :is(.scene-ground, .scene-prints, .scene-drawn > canvas) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
 /* What is drawn, moved and enlarged as a whole on the way to a part; the drawing from there lies over it. */
 .scene-world { transform-origin: 0 0; }
 .scene:is([data-near], [data-moving]) .scene-world { will-change: transform; }
@@ -906,28 +917,21 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene-name { --rim: calc(var(--ds-s1) - var(--ds-line)); position: absolute; translate: var(--ds-line) -50%; padding: var(--rim) var(--ds-s1); border-radius: var(--ds-r-sm); white-space: pre; }
 .scene-name.left { translate: calc(-1 * var(--ds-line)) -50%; text-align: right; }
 .scene-name.scrap { translate: 0 -50%; padding: var(--rim) var(--ds-s2); border: var(--ds-line) solid var(--scene-ink); background: var(--scene-paper); }
-/* A name's dot can lie elsewhere in 3D: only the one on this side of the line shows, and no name of what this side doesn't
- * show. While a step moves, none does. */
-.scene :is([data-side="page"] [data-on="solid"], [data-side="solid"] [data-on="page"], [data-side="page"][data-only="solid"], [data-side="solid"][data-only="page"]) { visibility: hidden; }
+/* While a step moves none shows. */
 .scene :is(.mark, .scene-name, .scene-veil) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
-.scene[data-moving] :is(.mark, .scene-name) { opacity: 0; transition: none; }
+.scene:is([data-moving], [data-turning]) :is(.mark, .scene-name) { transition: none; }
+.scene[data-moving] :is(.mark, .scene-name) { opacity: 0; }
 .scene:not([data-moving]) .scene-name { pointer-events: auto; }
 .scene-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
-/* The line, as wide to a finger as anything to press, with its grip and what is on either side of it. */
-.scene-line { position: absolute; inset-block: 0; left: 0; width: var(--scene-line); margin-left: calc(var(--scene-line) / -2); transform: translateX(var(--scene-x)); background: var(--scene-ink); cursor: ew-resize; touch-action: pan-y; }
-.scene-line::before { content: ''; position: absolute; inset: 0 calc((var(--scene-line) - var(--ds-tap-main)) / 2); }
-.scene-grip { position: absolute; bottom: var(--ds-s2); left: calc((var(--scene-line) - var(--scene-grip-wide)) / 2); display: grid; place-content: center; width: var(--scene-grip-wide); height: var(--scene-grip-high); border: var(--scene-grip-edge) solid var(--scene-edge); border-radius: var(--ds-r-md); background: var(--scene-now); }
-.scene-grip svg { fill: none; stroke: var(--scene-edge); stroke-width: var(--scene-sign); stroke-linecap: round; stroke-linejoin: round; }
-.scene-tag { --beside: calc(var(--scene-grip-wide) / 2 + var(--ds-s2)); position: absolute; bottom: calc(var(--ds-s2) + var(--scene-grip-high) / 2); translate: 0 50%; padding: calc(var(--ds-s1) / 2) var(--ds-s2); border: var(--ds-line) solid var(--scene-ink); border-radius: var(--ds-r-sm); background: var(--scene-paper); white-space: nowrap; }
-.scene-tag:first-child { right: var(--beside); }
-.scene-tag:last-child { left: var(--beside); }
-.scene-range { position: absolute; inset: auto 0 0; margin: 0; opacity: 0; pointer-events: none; }
-.scene:has(.scene-range:focus-visible) .scene-grip { outline: var(--ds-rule) solid var(--scene-ink); outline-offset: var(--ds-ring-gap); }
-/* Until the answer there is only the page. */
-.scene[data-open="false"] .scene-line { background: none; pointer-events: none; }
-.scene[data-open="false"] :is(.scene-grip, .scene-range) { display: none; }
-/* Near a part the line has gone out to the left. The slip says what the part is, and there is a way back. */
-.scene[data-near] :is(.scene-line, .scene-range) { opacity: 0; visibility: hidden; transition: opacity var(--ds-dur-2) calc(2 * var(--ds-dur-2)), visibility var(--ds-dur-2) calc(2 * var(--ds-dur-2)); }
+/* The switch: a choice as any other, in the picture's own colours. To a finger it is as tall as a main button, from the foot
+ * of the picture up. */
+.scene-sides { --foot: calc(1.5 * var(--ds-s1)); --below: calc(var(--foot) + var(--ds-line)); position: absolute; bottom: var(--foot); left: 50%; translate: -50%; }
+.scene-sides .seg { min-height: var(--scene-switch); padding-block: 0; border-color: var(--scene-ink); color: var(--scene-ink); background: var(--scene-paper); }
+.scene-sides .seg::before { content: ''; position: absolute; inset: calc(var(--scene-switch) - var(--ds-line) + var(--foot) - var(--ds-tap-main)) 0 calc(-1 * var(--below)); }
+.scene-sides .seg:has(:checked) { color: var(--scene-paper); background: var(--scene-ink); }
+.scene-sides .seg:not(:has(:checked)):hover { color: var(--scene-edge); background: var(--scene-now); }
+/* Near a part all is in 3D, and the switch is away. The slip says what the part is, and there is a way back. */
+.scene[data-near] .scene-sides { display: none; }
 .scene-slip, .scene-back.btn { position: absolute; left: var(--ds-s3); border-color: var(--scene-ink); color: var(--scene-ink); background: var(--scene-paper); }
 .scene-back.btn { top: var(--ds-s3); gap: var(--ds-s1); padding-left: var(--ds-s2); }
 .scene-slip { bottom: var(--ds-s3); max-width: 34%; padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid; border-radius: var(--ds-r-md); font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
@@ -940,7 +944,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene:not([data-aim="true"]) .scene-veil { opacity: 0; }
 .scene[data-aim="true"] :is(.mark, .scene-name):not(.on) { opacity: .5; }
 .scene .scene-name:is(.on, [data-lit="true"]), .scene-back.btn:hover { color: var(--scene-edge); background: var(--scene-now); }
-.scene button:focus-visible { outline-color: var(--scene-ink); }
+.scene :is(button, .seg):is(:focus-visible, :has(:focus-visible)) { outline-color: var(--scene-ink); }
 /* Under it: what it shows, the names it has no room for, and what each of its steps did. */
 .scene ~ :is(.caption, .scene-list) { margin-top: var(--ds-s2); }
 .scene-list { display: flex; flex-wrap: wrap; column-gap: var(--ds-s4); font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
@@ -1049,7 +1053,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 @layer over {
 [hidden] { display: none; }
 @media print {
-  .ask, .ask-list, .acts, .tutor, .ol-cell, #bar { display: none; }
+  .ask, .ask-list, .acts, .tutor, .ol-cell, .scene-sides, #bar { display: none; }
   .cols, .step[data-state] { display: block; }
 }
 }

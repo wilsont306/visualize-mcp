@@ -1425,7 +1425,7 @@ export function start({ font }) {
       secondaries();
     };
     function pose() {
-      c.primary('Check', check, needs());
+      c.primary(v.prove ? 'Check in 3D' : 'Check', check, needs());
       secondaries();
     }
     function again() {
@@ -1556,9 +1556,9 @@ export function start({ font }) {
 
   // ---- A picture in 3D ---------------------------------------------------------------------------------------------
   // A question beside a picture (scene.js): the flat page of a textbook, a ringed letter on each part, and the answers by
-  // number. Once it is answered the picture shows the answer: the line goes over the page, the thing stands there in 3D,
-  // and the steps of the picture go on, a press each, up to the one that proves it (guess.after). Then comes the verdict
-  // (ask), and the steps after it, there and back. In the review it ends with the proof.
+  // number. The press that takes the answer shows it too: the thing grows out of the page and stands there in 3D, and the
+  // steps of the picture go on, a press each, up to the one that proves it (guess.after). Then comes the verdict (ask), and
+  // the steps after it, there and back. In the review it ends with the proof.
 
   // A picture block as the lesson gives it is a quiz of one question. Its texts name a part by its id, {plug}: here they
   // have its name, for the lists of steps, the review and the chat. The card sets them itself, with letters (sceneView).
@@ -1592,14 +1592,14 @@ export function start({ font }) {
     const names = new Map(parts.map((p) => [p.id, p.name]));
     let answered = false; // from here on the parts have their names
     let proved = null; // what to call once the proof is there
-    const part = (letter, text) => {
-      const node = el('span', { className: 'part' }, answered ? text : el('span', { className: 'sr-only' }, text));
+    const part = (letter, text, named) => {
+      const node = el('span', { className: 'part' }, named ? text : el('span', { className: 'sr-only' }, text));
       node.dataset.letter = letter;
       return node;
     };
-    const write = (text) => {
+    const write = (text, named = answered) => {
       const frag = document.createDocumentFragment();
-      text.split(/\{([^}]*)\}/).forEach((words, i) => frag.append(i % 2 ? part(letters.get(words), names.get(words)) : rich(words)));
+      text.split(/\{([^}]*)\}/).forEach((words, i) => frag.append(i % 2 ? part(letters.get(words), names.get(words), named) : rich(words)));
       return frag;
     };
     const about = el('p', { className: 'caption', id: `${name}-caption` }, rich(caption));
@@ -1607,6 +1607,10 @@ export function start({ font }) {
     const back = btn('Back');
     const v = optionView(q, name, order, { keys: '1234', write, texts: guess });
     const { reveal } = v;
+    // The question has room for the names from the start: the picture under it stays where it is when they come.
+    const asked = v.node.querySelector('.q');
+    asked.classList.add('roomy');
+    asked.replaceChildren(el('span', {}, ...asked.childNodes), el('span', { className: 'sizer', ariaHidden: 'true' }, write(guess.q, true)));
     v.group.setAttribute('aria-describedby', about.id);
     v.group.before(picture.node, about, picture.list);
     v.node.append(told);
@@ -1634,8 +1638,8 @@ export function start({ font }) {
     }
     // What the main button says at step k: what the next one does.
     const nextAfter = (k) => (k < (again ? proof : stages.length) ? stages[k].do : 'Continue');
-    // On to the proof, a step at a time. What the main button does next stands on it from the start. It waits while the line
-    // crosses, and for the verdict.
+    // On to the proof, a step at a time. What the main button does next stands on it from the start. It waits while the page
+    // turns into 3D, and for the verdict.
     async function toProof(k) {
       const over = k ? turnTo(k) : picture.enter();
       c.primary(nextAfter(k), () => k < proof && toProof(k + 1));

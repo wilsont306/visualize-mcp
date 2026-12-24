@@ -19,11 +19,11 @@ export const LOOKS = {
   dark: { paper: '#1d1e21', rule: '#2e3036', ink: '#ecedf0', under: '#151618', shade: '#000000', shadow: 0.42, dim: 0.9, pale: 0.5 },
 };
 export const INK = '#1d2433'; // the edge round a thing, in both looks
-export const NOW = '#ffe27a'; // what happens now: its name, the marker line round it, the grip of the line
+export const NOW = '#ffe27a'; // what happens now: its name, the marker line round it
 /** Lines, in pixels: round a thing, between two parts, where a part turns a corner, the marker's, a wave in water. */
 export const WIDTHS = { whole: 1.5, part: 1, edge: 0.5, mark: 2.6, wave: 7 };
-/** What lies over the drawing, in pixels: the line of a name, the edge that makes it show on any colour, the edge of its dot; an arrow, its edge and its head's; the line between the page and 3D; its grip, that one's edge and the sign on it. */
-export const OVER = { lead: 1.15, 'lead-under': 3.4, tip: 0.9, arrow: 2, 'arrow-under': 5.5, 'head-under': 3, line: 2, 'grip-wide': 34, 'grip-high': 28, 'grip-edge': 1.5, sign: 2 };
+/** What lies over the drawing, in pixels: the line of a name, the edge that makes it show on any colour, the edge of its dot; an arrow, its edge and its head's; and how high the switch between the page and 3D is. */
+export const OVER = { lead: 1.15, 'lead-under': 3.4, tip: 0.9, arrow: 2, 'arrow-under': 5.5, 'head-under': 3, switch: 28 };
 /** The names on it, in pixels: how large, and how far one line of a name is from the next. The font is the page's own. */
 export const TYPE = { weight: 560, size: 13, row: 16 };
 export const LAMP = [-5.2, 14, 7]; // above, a little to the left and in front
