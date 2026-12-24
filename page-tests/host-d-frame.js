@@ -467,6 +467,38 @@ test('Settings is a card with a row a setting, the choices on one edge; Enter is
   }
 });
 
+// ---- Names and tooltips -----------------------------------------------------------------------------------------------
+test('a name in a right-to-left script that is too long for its line loses its end, not its beginning: in the outline, Contents, the head and the Next line', { timeout: 60000 }, async () => {
+  const long = 'التقسيم حول المحور: العناصر الأصغر تذهب إلى يسار آخر عنصر في القائمة دائما، ثم يستقر المحور في مكانه';
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  // In the page: how many of the names in these boxes are cut, and those whose first letters are out of their box.
+  const names = (frame, boxes) =>
+    frame.locator(boxes).evaluateAll((all) => {
+      const shown = all.filter((e) => e.checkVisibility());
+      const letters = (e) => {
+        const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode() && !/\p{L}/u.test(texts.currentNode.data));
+        const first = document.createRange();
+        first.setStart(texts.currentNode, 0);
+        first.setEnd(texts.currentNode, 4);
+        return first.getBoundingClientRect();
+      };
+      const out = (e) => letters(e).left < e.getBoundingClientRect().left - 1 || letters(e).right > e.getBoundingClientRect().right + 1;
+      return { cut: shown.filter((e) => e.scrollWidth > e.clientWidth).length, lost: shown.filter(out).map((e) => e.textContent.slice(0, 20)) };
+    });
+  for (const [width, ...lists] of [[1280, '#chips .t'], [717, '#map-list .t', '#next b'], [620, '#map-list .t', '#next b', '#title'], [420, '#next b', '#title']]) {
+    await lessonIn({ width, height: 700, full: true, lesson: { topic: long, blocks: blocks.map((b) => ({ ...b, title: long })) } }, async ({ frame }) => {
+      await press(frame);
+      for (const boxes of lists) {
+        if (boxes.startsWith('#map-list')) await frame.locator('#map-btn').click();
+        await steady(frame);
+        assert.deepEqual(await names(frame, boxes), { cut: boxes.endsWith('.t') ? blocks.length : 1, lost: [] }, `${boxes} at ${width}px`);
+        if (boxes.startsWith('#map-list')) await frame.locator('#map-back').click();
+      }
+    });
+  }
+});
+
 // ---- Sizes ------------------------------------------------------------------------------------------------------------
 test('the head, the rail, the outline, Contents and the track have the system’s sizes, with a mouse and by touch', { timeout: 120000 }, async () => {
   // In the page: the sizes and distances the system gives, by name, in pixels.

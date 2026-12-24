@@ -916,7 +916,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
        a mark for each step and opens Contents. -->
   <div class="top-row" id="head">
     <div class="title-block" id="title-block">
-      <div class="title-row"><h1 id="title-h" hidden><span id="title">Lesson</span></h1><button class="segs" id="segs" type="button" aria-label="Contents" aria-expanded="false" aria-controls="step-map" hidden><span class="marks seg-track" id="seg-track" aria-hidden="true"></span></button></div>
+      <div class="title-row"><h1 id="title-h" hidden><span id="title" dir="auto">Lesson</span></h1><button class="segs" id="segs" type="button" aria-label="Contents" aria-expanded="false" aria-controls="step-map" hidden><span class="marks seg-track" id="seg-track" aria-hidden="true"></span></button></div>
       <p class="goal" id="wait-goal" hidden></p>
       <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
       <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
@@ -945,7 +945,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
     <div class="cards" id="cards">
       <div class="steps" id="steps"></div>
       <!-- What comes next: a link to that step. lesson.js puts it in the open card's foot, or leaves it under the card. -->
-      <button class="next" id="next" type="button" hidden>Next <b><span class="num" id="next-num"></span> <span id="next-text"></span></b></button>
+      <button class="next" id="next" type="button" hidden>Next <b dir="auto"><span class="num" id="next-num"></span> <span id="next-text"></span></b></button>
     </div>
     <!-- Contents and Settings, each in the card's place while it is open. -->
     <section class="cell panel" id="step-map" aria-labelledby="map-h" hidden>

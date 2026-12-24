@@ -237,6 +237,8 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - Anatomy: the lesson's title; then Ask (icon and word), Full screen (or Back to the chat in full screen), Settings.
 - Sizes: title `--ds-cap`/600 `--ds-text-2`, one line, ellipsis. Tools 36 × 36 (44 on touch), icon 20, 4 apart. Ask is a
   compact secondary button (below).
+- A title in a right-to-left script starts at the right, and one cut short ends in "…" at the left. So does a step's name
+  in Contents, in the outline and in the Next line.
 - States: tool hover and open (`aria-expanded`): `--ds-fill` ground, `--ds-text` icon. Focus: the ring.
 - Ask is for the step the student is on; over the whole lesson, for the card they are reading. Its list opens in that card,
   and Tab goes from Ask into it and back.

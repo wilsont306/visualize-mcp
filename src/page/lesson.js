@@ -2393,9 +2393,10 @@ export function start({ font }) {
       'button',
       { type: 'button', className, title: [title, what, how].filter(Boolean).map(plain).join('\n') },
       el('span', { className: 'n' }, n || icon(sign)),
-      el('span', { className: 't' }, rich(title)),
+      // The name and the summary read, and are cut, in their own direction, as the lesson wrote them: one in a right-to-left
+      // script starts at the right.
+      el('span', { className: 't', dir: 'auto' }, rich(title)),
       shown ? el('span', { className: `o ${here || !mark ? '' : mark}`.trim() }, shown) : null,
-      // In its own direction, as the lesson wrote it (a summary in a right-to-left script reads from the right).
       what ? el('span', { className: 's', dir: 'auto' }, rich(what)) : null,
       due ? el('span', { className: 'due' }, String(due)) : null,
       mark ? disc(mark) : null,
