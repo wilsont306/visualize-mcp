@@ -801,6 +801,62 @@ test('Escape closes what lies over the card, then goes back from a part, then to
   });
 });
 
+test('for a screen reader the parts are buttons once they can be pressed, and near one it hears its name and what it does', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
+    const read = () => now(frame).locator('.scene').ariaSnapshot();
+    const buttons = async () => [...(await read()).matchAll(/- button "([^"]+)"/g)].map(([, name]) => name);
+    // The names that can be reached at all: what is inert can't be, by the keyboard or by a screen reader.
+    const reached = () =>
+      now(frame).locator('.scene-name').evaluateAll((all) =>
+        all.filter((name) => {
+          name.focus();
+          return document.activeElement === name;
+        }).length,
+      );
+    await at(frame, 0);
+    assert.equal(await reached(), 0, 'none at the question');
+    await now(frame).locator('.opt').first().click();
+    await checkAs(frame, 'Think so');
+    await at(frame, 0);
+    assert.equal(await reached(), 0, 'nor before the proof');
+    await press(frame);
+    await at(frame, 1);
+    const names = wordsOf('lock').names(1);
+    assert.equal(await reached(), names.length);
+    assert.deepEqual((await buttons()).sort(), names);
+    assert.match(await read(), /slider "Line between the textbook page and 3D"/);
+
+    const { name, about } = PICTURES.lock.parts.find((part) => part.id === 'upper');
+    await nameOf(frame, 'upper').focus();
+    await tab.keyboard.press('Enter');
+    const near = await rests(frame, true);
+    assert.equal(await said(frame), `${name}. ${about}`);
+    const [first, ...others] = await buttons();
+    assert.deepEqual([first, ...others.sort()], ['Whole picture', ...near.names], 'the way back comes first, then what else is in view');
+    const aloud = await read();
+    assert.ok(aloud.includes(name) && aloud.includes(about), aloud);
+    assert.doesNotMatch(aloud, /slider|img/, 'the line is out of the way, and the drawing itself is not read');
+  });
+});
+
+test('a name that only the page or only the 3D can point at shows on that side of the line alone', { timeout: 60000 }, async () => {
+  // In 3D the ball bulges out of the page, before the coin that lies under it.
+  const parts = [{ id: 'ball', name: 'Ball', shape: 'oval', at: [0, 6], size: [10, 10], tone: 'red' }, { id: 'coin', name: 'Coin', shape: 'box', at: [0, 0.8], size: [1.6, 0.35], tone: 'grey' }];
+  const picture = { v: 1, id: 'ball', caption: 'A ball on a coin.', guess: { q: 'Is {ball} whole?', options: ['Yes', 'No'], answer: 0, because: 'It is a ball.' }, parts };
+  await lessonIn({ blocks: [block('lock', { picture })] }, async ({ tab, frame }) => {
+    await at(frame, 0);
+    await now(frame).locator('.opt').first().click();
+    await checkAs(frame, 'Think so');
+    await at(frame, 0);
+    const range = now(frame).locator('.scene-range');
+    for (const [key, names] of [['End', ['Ball', 'Coin']], ['Home', ['Ball']]]) {
+      await range.press(key);
+      assert.deepEqual((await look(frame)).names, names, key);
+    }
+    assert.equal(await now(frame).locator('.mark[data-id="coin"]').evaluate((mark) => getComputedStyle(mark).visibility), 'hidden', 'nor is there a line to it');
+  });
+});
+
 test('the next step and Back go from a part to the whole picture first, and Continue leaves nothing behind', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock'), note('after')] }, async ({ tab, frame }) => {
     const { stages } = PICTURES.lock;
@@ -952,7 +1008,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     }, on);
   const sorry = 'This part couldn’t be shown on this page. Ask the tutor about it.';
   const errors = [];
-  await lessonIn({ blocks: [note('before'), block('cone'), block('lock'), block('roman-bath'), note('after')], errors }, async ({ frame, seen }) => {
+  await lessonIn({ blocks: [note('before'), block('cone'), block('lock'), block('roman-bath'), block('lock', { id: 'near' }), block('lock', { id: 'pointed' }), note('after')], errors }, async ({ tab, frame, seen }) => {
     const fault = async (n, what) => {
       await until(() => seen.errors.length, (all) => all === n, what);
       assert.match(seen.errors.at(-1), /test: no dots/);
@@ -998,6 +1054,23 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     await fault(3, 'after the proof');
     const last = await look(frame);
     assert.deepEqual([last.answers, last.said], [proved.answers, proved.said]);
+
+    // From near a part, and where a mouse only points at one: the same.
+    const pointAt = async (name) => {
+      const { x, y } = await name.boundingBox();
+      await tab.mouse.move(x + 4, y + 4);
+      await tab.mouse.move(x + 5, y + 5);
+    };
+    for (const [n, what, does] of [[4, 'near a part', (name) => name.evaluate((e) => e.click())], [5, 'pointing at a part', pointAt]]) {
+      await draws(frame, true);
+      await press(frame);
+      const whole = await toProof(frame);
+      await draws(frame, false);
+      await does(nameOf(frame, 'upper'));
+      await fault(n, what);
+      const rest = await look(frame);
+      assert.deepEqual([rest.answers, rest.said], [whole.answers, whole.said], what);
+    }
     await press(frame);
     assert.equal(await now(frame).getAttribute('id'), 'step-after');
   });

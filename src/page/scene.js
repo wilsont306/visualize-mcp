@@ -563,7 +563,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   }
   let aimed = null;
   /** Marks a part, or all that go by its name where only that is given; null for none. The others go a little paler. */
-  function point(it) {
+  const point = guarded((it) => {
     const sides = near ? [[drawn.near, 0, l.W]] : [[drawn.page, 0, x], [drawn.solid, x, l?.W]];
     const at = it && sides.every(([picture]) => picture) ? `${it.p.id} ${it.g?.key}` : null;
     if (at === aimed) return;
@@ -580,7 +580,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       for (let j = 0; j < H; j++) for (let i = Math.round(from); i < till; i++) if (mine[picture.who[Math.floor(j * k) * picture.W + Math.floor(i * k)] - 1]) pale[j * W + i] = 0;
     }
     paint(veil, { W, H, rgba: pale });
-  }
+  });
 
   const ready = () => awake && l.names && node.dataset.moving === undefined;
   const NO_PART = '.scene-slip, .scene-grip, .scene-tag';
