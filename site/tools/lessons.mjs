@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { transform } from 'esbuild';
+import sharp from 'sharp';
 import { domainOf } from '../../src/research/brief.js';
 import { chromium, serve, SITE } from './serve.mjs';
 
@@ -41,12 +42,7 @@ await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made small
 await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
 
 /* ---- The photos, kept with the site ---- */
-const browser = await chromium.launch(), site = await serve(), desk = await browser.newPage({ bypassCSP: true });
-await desk.goto(`${site.address}lessons/lesson.css`); await desk.setContent('');
-const webp = async (bytes, type, quality, widest = Infinity) => Buffer.from((await desk.evaluate(async ({ data, quality, widest }) => {
-  const image = new Image(); image.src = data; await image.decode(); const by = Math.min(1, widest / image.width), canvas = Object.assign(document.createElement('canvas'), { width: Math.round(image.width * by), height: Math.round(image.height * by) });
-  const paint = canvas.getContext('2d'); paint.imageSmoothingQuality = 'high'; paint.drawImage(image, 0, 0, canvas.width, canvas.height); return canvas.toDataURL('image/webp', quality);
-}, { data: `data:${type};base64,${bytes.toString('base64')}`, quality, widest })).split(',')[1], 'base64');
+const webp = (bytes, file, wide) => sharp(bytes).resize({ width: wide, withoutEnlargement: true }).webp({ quality: 50, effort: 6, smartSubsample: true }).toFile(join(to, file)).then(({ size }) => { console.log(file, `${Math.round(size / 1000)} kB`); });
 const photos = new Map(), have = new Set(await readdir(to)); let asked = 0;
 for (const { data } of found) {
   for (const photo of Object.values(data.media)) {
@@ -55,8 +51,7 @@ for (const { data } of found) {
     if (!have.has(file)) {
       let bytes = shelf && await readFile(join(shelf, name)).catch(() => null);
       if (!bytes) { await new Promise((done) => setTimeout(done, asked + WIKIMEDIA - Date.now())); asked = Date.now(); bytes = execFileSync('curl', ['-fsSL', '--retry', '5', '-A', 'site-photo-copy/1.0', photo.src], { maxBuffer: 1e8 }); }
-      const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
-      await writeFile(join(to, file), await webp(bytes, type, .6, 800)); have.add(file); console.log('photo', file);
+      await webp(bytes, file, 720); have.add(file);
     }
     photos.set(file, photo); photo.src = file;
   }
@@ -103,15 +98,16 @@ ${body.trim()}
 }
 
 /* ---- A picture of each first step, and the facts ---- */
-const facts = {};
+const browser = await chromium.launch(), site = await serve(), facts = {};
 for (const { subject, name, ask, data } of found) {
   let says;
   for (const { end, wide, tall, dots } of STILLS) {
     const page = await browser.newPage({ viewport: { width: wide, height: tall }, deviceScaleFactor: dots, bypassCSP: true, reducedMotion: 'reduce' });
+    await page.route(`${cdn}**`, (route) => route.abort()); // Python is not in the picture
     await page.goto(`${site.address}lessons/lesson.css`); await page.setContent(`<style>body { margin: 0; } iframe { display: block; width: ${wide}px; height: ${tall}px; border: 0; }</style><iframe src="/lessons/${name}.html"></iframe>`);
     const lesson = page.frames()[1]; await lesson.locator('.plan-h').waitFor(); if (data.lesson.image) await lesson.locator('.photo img').first().evaluate((img) => img.decode()); await lesson.evaluate(() => document.fonts.ready.then(() => {}));
     says ??= await lesson.evaluate(() => document.querySelector('.plan-h').textContent);
-    const bytes = await webp(await page.screenshot(), 'image/png', .7); await writeFile(join(to, `${name}${end}.webp`), bytes); console.log(`${name}${end}.webp`, `${Math.round(bytes.length / 1000)} kB`); await page.close();
+    await webp(await page.screenshot(), `${name}${end}.webp`); await page.close();
   }
   const { sources } = data.brief, siteOf = ({ url }) => domainOf(url), sites = [...new Set(sources.map(siteOf))], read = sources.filter(({ type }) => type !== 'docs');
   const sent = await Promise.all(['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(to, file)), { level: 9 }).length)), pictures = await Promise.all(Object.values(data.media).map(async ({ src }) => (await readFile(join(to, src))).length));
