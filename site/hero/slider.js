@@ -30,10 +30,11 @@ export function slider(stage, d, calm) {
   const take = (to) => { way = null; if (!calm.matches) { wave = Math.min(WAVE, wave + Math.abs(to - at) * 3); moved = performance.now(); run(); } set(to); };
 
   const where = (e) => (e.clientX - stage.getBoundingClientRect().left) / d.W;
-  seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e) }; seam.setPointerCapture(e.pointerId); seam.classList.add('held'); range.focus({ preventScroll: true }); e.preventDefault(); });
+  seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e) }; seam.setPointerCapture(e.pointerId); seam.classList.add('held', 'by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
   seam.addEventListener('pointermove', (e) => { if (held?.id === e.pointerId) take(where(e) + held.off); });
   for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id === e.pointerId) { held = null; seam.classList.remove('held'); } });
   stage.addEventListener('pointerdown', (e) => { if (split() && !e.button && e.target.closest('canvas, .names')) { e.stopImmediatePropagation(); clear(); } }, true);
+  range.addEventListener('keydown', () => seam.classList.remove('by-hand'));
   range.addEventListener('input', () => take(1 - range.value / 100));
 
   const clear = () => { if (split()) go(0, 700); };
