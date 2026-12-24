@@ -171,8 +171,9 @@ export function start() {
   // Questions, problems and code exercises skipped on purpose ("block:index"). With those answered wrong, they come back
   // in the review; ones never opened (the student jumped past them) do not.
   const skippedKeys = new Set();
-  // Those of them that are code Claude was sent to check, as Python did not load: how it went is in the chat.
-  const sentKeys = new Set();
+  // Those of them that are code Claude was asked to check, as Python did not load: whether the chat took the message. How
+  // it went is in the chat.
+  const askedKeys = new Map();
   // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
   const needsReview = (key) => {
     const o = outcomes.get(key);
@@ -1639,9 +1640,9 @@ export function start() {
         : (right, detail) => noteOutcome(b, 0, 'code', right, detail),
       skip: review
         ? () => (review.skipped = true)
-        : ({ sent = false } = {}) => {
+        : ({ sent } = {}) => {
             skippedKeys.add(key);
-            if (sent) sentKeys.add(key);
+            if (sent !== undefined) askedKeys.set(key, sent);
           },
       askTutor: (text, from) => askTutor(text, c.step, from),
     });
@@ -1878,7 +1879,7 @@ export function start() {
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
         if (b.task === 'predict' && o && !o.right) return whyItPrinted(c, step, item);
-        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again:' : sentKeys.has(key) ? 'Python didn’t load for this one. Try it now:' : 'You skipped this. Try it now:'));
+        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again:' : askedKeys.has(key) ? 'Python didn’t load for this one. Try it now:' : 'You skipped this. Try it now:'));
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
@@ -2092,7 +2093,7 @@ export function start() {
       // What the student did with one the first time, in their words: they skipped it, or gave an answer, a guess or a
       // prediction. For code they changed or wrote, it is what that code did when it was first checked.
       const didWith = ({ key, b, kind, o }) => {
-        if (!o) return sentKeys.has(key) ? 'which I sent you to check' : 'which I skipped';
+        if (!o) return !askedKeys.has(key) ? 'which I skipped' : askedKeys.get(key) ? 'which I sent you to check' : 'which I couldn’t check without Python';
         if (o.stopped) return `where my code ${o.stopped === 'time' ? 'ran too long and was stopped' : 'stopped with an error'}`;
         if (o.said == null) return 'where I saw the answer first';
         const said = clip(String(o.said).replace(/\s+/g, ' '), 80);
@@ -3590,7 +3591,7 @@ export function start() {
     outcomes.clear();
     reviewed.clear();
     skippedKeys.clear();
-    sentKeys.clear();
+    askedKeys.clear();
     cardsMade.clear();
     diagrams.clear();
     steps = [];
@@ -3820,7 +3821,7 @@ export function start() {
       // Of every question, problem and code exercise: how many were answered, which were skipped on purpose, and which
       // were left unanswered in steps the student opened.
       answered: `${all.filter(([key]) => outcomes.has(key)).length} of ${all.length}`,
-      skipped: all.filter(([key]) => !outcomes.has(key) && skippedKeys.has(key)).map(([key, name]) => (sentKeys.has(key) ? `${name} (Python didn't load: sent to you to check)` : name)),
+      skipped: all.filter(([key]) => !outcomes.has(key) && skippedKeys.has(key)).map(([key, name]) => (askedKeys.has(key) ? `${name} (Python didn't load: ${askedKeys.get(key) ? 'sent to you to check' : 'not checked'})` : name)),
       notAnswered: all.filter(([key]) => opened.has(key.slice(0, key.lastIndexOf(':'))) && isLeft(key)).map(([, name]) => name),
       missed: [...outcomes.values()].filter((o) => !o.right).map((o) => `${o.kind} in "${o.block}" #${o.i + 1}`),
       review: all.filter(([key]) => reviewed.has(key)).map(([key, name]) => {

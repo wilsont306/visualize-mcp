@@ -415,7 +415,7 @@ export function codeBlock(b, ctx) {
   let ready = null; // the load this step waits on, or waited on last
   let failed = false; // Python didn't load: nothing runs until it does
   let retried = false;
-  let sentOn = false; // without Python, the guess or the code went to Claude
+  let asked = false; // without Python, Claude was asked to check the guess or the code
 
   // While Python loads (it starts when the lesson opens), say so; a guess can be typed meanwhile.
   function watch(load) {
@@ -441,8 +441,8 @@ export function codeBlock(b, ctx) {
     status.replaceChildren();
     why.textContent = err?.message ?? String(err);
     sent.textContent = '';
-    // Once Claude has it, or the step is over, there is nothing left to check.
-    instead.textContent = over || sentOn ? '' : b.task === 'run' ? 'Read the code, then go on.' : 'Claude can check your answer in the chat.';
+    // Once Claude was asked, or the step is over, there is nothing left to check.
+    instead.textContent = over || asked ? '' : b.task === 'run' ? 'Read the code, then go on.' : 'Claude can check your answer in the chat.';
     down.hidden = false;
     const pressed = document.activeElement === runBtn; // it goes while Python is not there
     atFoot();
@@ -513,8 +513,8 @@ export function codeBlock(b, ctx) {
   };
 
   // The main button while the step is still to do: its own check, or without Python the same check by Claude in the chat,
-  // and once Claude has it (or there is nothing to check) the way on. A guess comes before either.
-  const goesOn = () => failed && (sentOn || b.task === 'run');
+  // and once Claude was asked (or there is nothing to check) the way on. A guess comes before either.
+  const goesOn = () => failed && (asked || b.task === 'run');
   const gate = () => !over && !goesOn() && c.gate(predicting && !guess.value.trim() ? 'Type a guess first' : '');
   function atFoot() {
     if (over) return secondaries();
@@ -633,16 +633,18 @@ export function codeBlock(b, ctx) {
   // predict, modify or make without Python: the lesson's code and what the student wrote go to Claude, each in a fence
   // nothing in it can close and held to the size its box takes, so the message stays as Claude takes one. The page does
   // not hear what Claude makes of it: the step is marked not sure, and comes back in the review as a skipped one does.
+  // Where the chat did not take the message, its text is there to copy, and the step says it was not checked.
   async function checkInChat() {
     const text = predicting
       ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n${fenced(b.code, LIMITS.code, 'python')}\nMy guess at what it prints:${fenced(guess.value, HOLDS.guess)}`
       : `Python didn't load in the lesson, so I can't run my code. The task: ${quoted(b.prompt)}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
-    if ((await ctx.post([{ type: 'text', text }], sent)) === null) return; // another message is still on its way
-    sentOn = true;
+    const took = await ctx.post([{ type: 'text', text }], sent);
+    if (took === null) return; // another message is still on its way
+    asked = true;
     instead.textContent = '';
-    ctx.skip?.({ sent: true });
-    c.setOutcome('sent to Claude to check', 'unsure');
-    ctx.tell({ block: b.id, type: 'code', task: b.task, sentToCheck: true });
+    ctx.skip?.({ sent: took });
+    c.setOutcome(took ? 'sent to Claude to check' : 'not checked', 'unsure');
+    ctx.tell({ block: b.id, type: 'code', task: b.task, sentToCheck: took });
     atFoot();
   }
 

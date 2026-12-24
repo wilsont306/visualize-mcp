@@ -604,7 +604,8 @@ All use the card, the type and the spacing above, at most two short sentences an
   fold "Details".
 - Python did not load: a comment with a `--ds-text-2` rule, "Python didn't load.", secondary "Try again"; the main becomes
   "Check without running", which sends the student's answer to Claude to check. After it the main is Continue; the step has
-  a ? and comes back at the end, since the page cannot tell if the answer is right.
+  a ? and comes back at the end, since the page cannot tell if the answer is right. Its line says "sent to Claude to
+  check", or "not checked" where the chat did not take the message.
 - A message the chat did not take: one caption line under the button that sent it, a read-only field with the text, and
   "Copy" (secondary).
 - An empty review: the Review row is not shown.

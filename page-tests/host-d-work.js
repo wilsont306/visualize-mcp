@@ -13,7 +13,10 @@ import { useHost, results, openHost, until, now, primary, label, press, at, goTo
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
+// What the page may tell Claude, and what becomes of a message it posts: the chat takes it, turns it down, or has no way
+// for a page to send one.
 const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
+const TAKES = { takes: CAPS, refuses: CAPS, none: { updateModelContext: { text: {} } } };
 // The four widths the page is seen at: a phone and the owner's chat, where the host makes the frame as tall as the page,
 // and Claude's side panel as it opens and full screen, whose height is the host's.
 const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: true }, chat: { width: 717 }, full: { width: 1280, full: true } };
@@ -21,19 +24,21 @@ const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: 
 // Opens a lesson in one of them, closed after use. width: another than the place's. full: in full screen, so tall.
 // choose: what the student picks in the settings, by its words there. change: other values for some of the lesson's
 // blocks, by their id. python: the page gets Python from a local copy ('runs'), is refused it ('fails'), or is left
-// loading it. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be.
-async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, python, photo, cap }, use) {
+// loading it. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be. only: the
+// ids of the blocks the lesson has, if not all. chat: what becomes of its messages (TAKES).
+async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, python, photo, cap, only, chat = 'takes' }, use) {
   const { touch = false } = PLACES[place];
   const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
-  const host = await openHost(CAPS, context, { width, touch });
+  const host = await openHost(TAKES[chat], context, { width, touch });
   const { tab, frame, bridge, seen } = host;
   tab.setDefaultTimeout(20000);
+  if (chat === 'refuses') bridge.onmessage = async () => ({ isError: true });
   try {
     await paintChat(tab, theme);
     if (python === 'runs') await servePython(tab);
     else await tab.route(/cdn\.jsdelivr\.net/, python === 'fails' ? (route) => route.abort() : () => {});
     const { args, result } = results[example];
-    const blocks = result.structuredContent.lesson.blocks.map((b) => ({ ...b, ...change[b.id] }));
+    const blocks = result.structuredContent.lesson.blocks.filter((b) => !only || only.includes(b.id)).map((b) => ({ ...b, ...change[b.id] }));
     if (photo) {
       const [[id, shape]] = Object.entries(photo);
       const [w, h] = { landscape: [960, 533], portrait: [600, 800] }[shape];
@@ -734,6 +739,39 @@ test('the word over a bar is whole, inside the run and hides no number: it stand
     }
   }
   assert.ok(raised > 0, 'some word was too wide for its bar');
+});
+
+test('without Python an answer is called sent where the chat took it and not checked where it did not: on its step, in the recap, in the review and in what Claude is told', { timeout: 120000 }, async () => {
+  for (const chat of Object.keys(TAKES)) {
+    const took = chat === 'takes';
+    await lessonIn('python-basics', { only: ['predict-list'], python: 'fails', chat }, async ({ frame, card, seen }) => {
+      // The guess, checked without running, first on its step and then in the review.
+      const guessed = async () => {
+        await until(() => card.locator('.py-down').isVisible(), Boolean, 'Python not loaded');
+        await card.locator('.code-guess').fill('4 pear');
+        assert.equal(await label(frame), 'Check without running');
+        await press(frame);
+        await until(() => label(frame), (words) => words === 'Continue', 'the way on');
+      };
+      // The message that went to the chat or, where none can, the text there to copy.
+      const message = () => (took ? Promise.resolve(seen.messages.at(-1)) : frame.locator('#copy-text:visible').inputValue());
+      await goTo(frame, 'predict-list');
+      await guessed();
+      assert.match(await message(), /My guess at what it prints:\n```\n4 pear\n```/, chat);
+      const told = await until(() => JSON.parse(seen.context.at(-1).replace(/^[^{]*/, '')), (t) => t.skipped.length === 1, 'Claude told');
+      assert.deepEqual([told.now.sentToCheck, told.skipped], [took, [`code in "predict-list" #1 (Python didn't load: ${took ? 'sent to you to check' : 'not checked'})`]], chat);
+
+      await goTo(frame, 'recap');
+      assert.match(await went(frame, 'step-predict-list'), took ? /^sent to Claude to check\b/ : /^not checked\b/, chat);
+      if (!took) assert.doesNotMatch(await card.innerText(), /sent to/i, `${chat}: the recap`);
+      await press(frame);
+      assert.equal(await card.locator('.was').innerText(), 'Python didn’t load for this one. Try it now:', chat);
+      await guessed();
+      await goTo(frame, 'recap');
+      await press(frame);
+      await until(message, (text) => text.includes('more practice') && text.includes(`, “Grow a list, then read its end”, which I ${took ? 'sent you to check' : 'couldn’t check without Python'}.`), `${chat}: what more practice is aimed at`);
+    });
+  }
 });
 
 test('on a phone a line of 33 characters shows whole, in code to read, to change and in another language; a longer one scrolls and says so', { timeout: 60000 }, async () => {
