@@ -35,7 +35,7 @@
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
 
 /* Salt */
-.salt-tag { padding: 3px 8px; border: 1px solid var(--ink); border-radius: 4px; background: linear-gradient(90deg, #ffe98a var(--pull), #fff 0); color: var(--ink); font-size: 13px; font-weight: 560; line-height: 17px; text-align: center; white-space: pre; } @media (max-width: 700px) { .salt-tag { font-size: 12px; line-height: 16px; } }
+.salt-tag { padding: 3px 7px; border: 1px solid var(--ink); border-radius: 4px; background: linear-gradient(90deg, #ffe98a var(--pull), #fff 0); color: var(--ink); font-size: 12.5px; font-weight: 560; line-height: 17px; text-align: center; white-space: pre; }
 .names .salt-ion { padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: none; } .salt-ion:focus-visible { border-radius: 50%; outline-color: var(--ink); }
 .salt-sheet { box-sizing: border-box; width: 200px; padding: 9px 0 0; color: var(--ink); font-size: 13px; line-height: 22px; text-align: center; white-space: nowrap; transform-origin: 0 0; }
 .salt-sheet b { display: block; font-size: 15px; font-weight: 600; } .salt-sheet p { margin: 0; font-weight: 500; } .salt-sheet .now { background: #ffe98a; } .salt-sheet i { color: #3c66bd; font-style: normal; font-weight: 600; } .salt-sheet u { color: #b8402d; font-weight: 600; text-decoration: none; }
