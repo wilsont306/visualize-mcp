@@ -1,10 +1,10 @@
-// A salt crystal that comes apart in a glass of water: what its parts are called and do, where their names stand, and how near one can go.
-import { cut, field } from '../sheets.js';
-import { alone, corner, inside, ion, plan, shells, spare, surface } from '../plans/salt.js';
+// A salt crystal that comes apart in a beaker of water: what its parts are called and do, where their names stand, and how near one can go.
+import { cut, field, hyp } from '../sheets.js';
+import { FLOOR, alone, corner, crystal, hydrogens, inside, ion, leaving, plan, shells, spare, surface } from '../plans/salt.js';
 
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
-  crystal: ['Salt crystal', 'Plus and minus ions, stacked by turns'], sodium: ['Sodium ion', 'Na⁺: it gave an electron away, so it is plus'], chloride: ['Chloride ion', 'Cl⁻: it took an electron, so it is minus'],
+  crystal: ['Salt crystal', 'Plus and minus ions by turns, drawn many million times too large'], sodium: ['Sodium ion', 'Na⁺: it gave an electron away, so it is plus'], chloride: ['Chloride ion', 'Cl⁻: it took an electron, so it is minus'],
   corner: ['Corner ion', 'Held by only three neighbours, so it goes first'], hold: ['Its neighbours', 'Three sodium ions still pull it back'],
   shell: ['Water shell', 'About six waters wrap round each ion'], water: ['Water molecule', 'H₂O: one minus end, two plus ends'],
   oxygen: ['Oxygen end', 'A little minus, so it turns to sodium'], hydrogen: ['Hydrogen end', 'A little plus, so it turns to chloride'],
@@ -12,32 +12,40 @@ const PARTS = {
 // From far, an ion of the crystal counts as the crystal.
 const OWN = { sodium: 'crystal', chloride: 'crystal', hold: 'corner' };
 
-const TURN = -.36;                      // from this side one sees all three neighbours of the corner ion
-// Near: the middle of what is seen, how much around it, how steeply and from which side, and the smaller parts with a name there. Places are counted from the thing itself, as both plans have it.
+/* ---- Up close ---- */
+// What one sees when one goes up to a part: the middle of it, how many units around it, how steeply, and the smaller parts with a name there: the place its line goes to, and where the name stands, from the middle to the right and down, 1 being as far as one sees.
+// `place` is where one has clicked, or where the line of its name ends: of a thing that is there many times one goes to the next one. All places are counted from things in the plan, so they fit both.
+const off = ({ x, y, z }, a = 0, b = 0, c = 0) => [x + a, y + b, z + c], between = (a, b, up = 0) => [(a.x + b.x) / 2, (a.y + b.y) / 2 + up, (a.z + b.z) / 2];
 const near = (L, phone) => {
-  const off = ({ x, y, z }, a = 0, b = 0, c = 0) => [x + a, y + b, z + c], na = ion(L, L.seen.Na), cl = ion(L, L.seen.Cl), out = corner(L), all = shells(L), [plus, minus] = ['Na', 'Cl'].map((what) => all.find((o) => o.what === what)), lone = alone(L), middle = L.corner[0] + (phone ? 1.5 : 1.52);
-  return {
-    crystal: { at: [middle, .3, L.corner[1] - 1], r: 1.5, rise: 52, inner: [['sodium', off(na, .11, .08, -.10), phone ? [.95, -1.3] : [-.5, -1.55]], ['chloride', off(cl, .25, .02, .07), phone ? [.8, 1.3] : [1.3, 1.25]]] }, sodium: { at: off(na), r: .5, rise: 50 }, chloride: { at: off(cl), r: .62, rise: 50 },
-    corner: { at: off(out, .02, -.16, .06), r: 1, rise: 54, turn: TURN, inner: [['hold', off(out.home, -.46, .07, .06), phone ? [-.6, 1] : [-.95, .98]], ['hydrogen', off(out, .39, 0, -.03), phone ? [.6, -1.1] : [1.3, -.72]]] }, hold: { at: off(out, -.16, -.2, .2), r: .62, rise: 52, turn: TURN },
-    shell: { at: off(plus, -.1, -.12), r: phone ? .95 : 1.05, rise: 54, inner: [['oxygen', off(plus, -.1, -.04, .52), phone ? [-.3, .85] : [-.9, 1.02]], ['hydrogen', off(plus, .71, -.25, .29), phone ? [.72, .85] : [1.2, .9]]] },
-    oxygen: { at: off(plus, 0, -.12, .27), r: .5, rise: 52 }, hydrogen: { at: off(minus, .07, -.08, .42), r: .5, rise: 52 },
-    water: { at: off(lone, -.03, 0, .06), r: .5, rise: 56, inner: [['oxygen', off(lone, .15, .15, -.02), [.5, -.45]], ['hydrogen', off(lone, -.32, 0, .13), phone ? [-.3, -.55] : [-.4, .5]]] },
+  const next = (all, [x, , z]) => all.reduce((a, b) => (hyp(b.x - x, b.z - z) < hyp(a.x - x, a.z - z) ? b : a)), [l, j] = leaving(L), out = corner(L), floating = shells(L), lone = alone(L), one = (what, place) => next(crystal(L).filter((o) => o.open && o.what === what), place);
+  const ends = [out, ...floating].flatMap((ion) => ion.waters.map((o) => ({ ...o, ion }))), [, holds] = hydrogens(L, out.waters.at(-1)), [tip] = hydrogens(L, lone);   // `ends`: each water, and the ion that it holds
+  const views = {
+    crystal: () => ({ at: off(ion(L, [l, 2, phone ? 1.5 : 2]), 0, -.35, .1), r: 1.5, inner: phone ? [['chloride', off(ion(L, [l, j, 1]), -.2, 0, .3), [-.8, .8]], ['sodium', off(ion(L, [l, j, 2]), .08, 0, .17), [.4, .8]]] : [['chloride', off(ion(L, [l, 2, 0]), -.29, .05, .05), [-1.27, -.33]], ['sodium', off(ion(L, [l, 3, 0]), -.17, .05, .02), [-1.27, .3]]] }),
+    sodium: (place) => ({ at: off(one('Na', place)), r: .5 }), chloride: (place) => ({ at: off(one('Cl', place)), r: .62 }),
+    corner: () => ({ at: off(out, phone ? -.2 : -.3, -.2, .02), r: phone ? 1.15 : 1.05, inner: [['hold', off(out.home, -.5, .12, .1), phone ? [-1.13, .95] : [-.9, .93]], ['hydrogen', off(holds, -.1, .06, .06), phone ? [.86, .69] : [.74, .65]]] }), hold: () => ({ at: off(out, -.6, -.25, -.05), r: .72 }),
+    shell: (place) => {
+      const o = next(floating, place), [right, held] = o.waters, end = o.what === 'Na' ? hydrogens(L, held)[1] : hydrogens(L, right)[0];
+      return { at: off(o, 0, -.12), r: .97, inner: [['oxygen', off(held, -.12, .1, .12), phone ? [-.31, .88] : [-.93, 1.05]], ['hydrogen', off(end, .1, .05, .06), phone ? [.74, .88] : [1.29, .93]]] };
+    },
+    oxygen: (place) => { const o = next([...ends, lone], place); return { at: o.ion ? between(o, o.ion) : off(o), r: .5 }; }, hydrogen: (place) => { const h = next([...ends, lone].flatMap((o) => hydrogens(L, o).map((h) => ({ ...h, ion: o.ion ?? o }))), place); return { at: between(h, h.ion), r: .5 }; },
+    water: () => ({ at: off(lone, -.03, 0, .06), r: .5, inner: [['oxygen', off(lone, .15, .15, -.02), [1, -.9]], ['hydrogen', off(tip, -.07, .05, .1), phone ? [-.6, -1.1] : [-.8, 1]]] }),
   };
+  return (part, place) => { const view = views[part]?.(place); return view && { rise: 55, turn: 0, inner: [], ...view }; };
 };
 
-// `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest.
-// Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
-const WIDE = {
-  eye: { at: [0, -.12, .10], rise: 60 }, fit: { tall: 5.67, wide: 10.06, words: 234 }, rest: -1.38, parts: PARTS, own: OWN, near: near(plan(false), false),
-  names: [['sodium', [-3.80, .5, .30], [-4.75, -.85]], ['chloride', [-3.9, .5, .82], [-4.95, .55]], ['crystal', [-3.62, -.35, 2.1], [-5.05, 1.9]], ['corner', [.05, .53, .28], [.62, -2.6]], ['shell', [3.86, .1, -1.32], [4.75, -2.05]], ['water', [2.25, .05, .34], [4.95, -.12]]],
-};
-const PHONE = {
-  ...WIDE, eye: { at: [0, -.12, .06], rise: 62 }, fit: { tall: 6.9, wide: 6.4, words: 8 }, rest: -.5, near: near(plan(true), true),
-  names: [['corner', [.18, .58, 1.1], [-.6, -3.4]], ['shell', [1.8, .12, -1.7], [1.7, -3.4]], ['crystal', [.70, -.1, 2.28], [1.36, 3.36]]],
+/* ---- The whole picture ---- */
+// `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest: between two columns of ions.
+// Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture; `over`: they stand in a row above it, with their lines going down.
+const sodium = (L) => shells(L).find(({ what }) => what === 'Na');
+const LAYOUTS = {
+  wide: (L) => ({ fit: { tall: 5.42, wide: 10, words: 234 }, rest: -1.44,
+    names: [['chloride', off(ion(L, [2, 2, 0]), -.3, .1), [-4.5, -.65]], ['sodium', off(ion(L, [2, 3, 0]), -.15, .1), [-4.5, .55]], ['crystal', off(ion(L, [2, 4, 0]), .36, 0, .16), [-4.5, 1.75]], ['corner', off(corner(L), .12, 0, .28), [4.3, 1.74]], ['shell', off(sodium(L), .5, .1, -.3), [4.4, .05]], ['water', off(alone(L), .15, .1), [4.4, -1.8]]] }),
+  phone: (L) => ({ fit: { tall: 6.9, wide: 6.4, words: 8 }, rest: -.53, over: true,
+    names: [['crystal', off(ion(L, [2, 0, 0]), -.2, .1, -.15), [-2.35, -3.4]], ['corner', off(corner(L), -.14, .1, -.12), [.5, -3.4]], ['shell', off(sodium(L), .1, .1, -.7), [2.3, -3.4]]] }),
 };
 
 export default {
-  name: 'salt', action: 'Drop it in water', layout: (phone) => (phone ? PHONE : WIDE),
+  name: 'salt', parts: PARTS, own: OWN, action: 'Drop it in water', layout(phone) { const L = plan(phone); return { eye: L.eye, ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: near(L, phone) }; },
   // the page is open where the water is
-  ground(phone) { const L = plan(phone), wall = inside(L), top = surface(L), { half, foot } = L.glass, wet = cut(field((x, z) => Math.max(wall(x, z), top(x) - z), [-half - .3, L.water - .3, half + .3, foot + .3], .05)); return { bounds: L.bounds, hole: wet.map(({ outer }) => spare(outer).reverse()) }; },
+  ground(phone) { const L = plan(phone), wall = inside(L), top = surface(L), { half, foot, flare } = L.glass, x = half + flare + .3, wet = cut(field((x, z) => Math.max(wall(x, z), top(x) - z), [-x, L.water - .3, x, foot + .3], .05)); return { bounds: L.bounds, heights: [FLOOR, 1.2], hole: wet.map(({ outer }) => spare(outer).reverse()) }; },
 };
