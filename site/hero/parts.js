@@ -2,8 +2,8 @@
 import { RoundedBoxGeometry } from '../vendor/three.js';
 import { T, V } from './desk.js';
 
-// A block cut from board: the edge only catches the light.
-export const cut = (w, h, d, r = .014) => new RoundedBoxGeometry(w, h, d, 2, r);
+// A block cut from board: the edge only catches the light. It stands up out of the book in one piece.
+export const cut = (w, h, d, r = .014) => { const g = new RoundedBoxGeometry(w, h, d, 2, r); g.userData.whole = true; return g; };
 export const dot = (r, detail = 16) => new T.SphereGeometry(r, detail, Math.round(detail * .75));
 export const ngon = (n, r, x = 0, turn = 0) => Array.from({ length: n }, (_, i) => { const a = turn + i / n * Math.PI * 2; return [x + Math.cos(a) * r, Math.sin(a) * r]; });
 // A flat shape of some thickness, standing upright and facing the reader.
@@ -27,6 +27,20 @@ export function many(geometry, material, list) {
   o.set = (all) => { all.forEach((e, i) => { o.setMatrixAt(i, e.m ?? matrix.compose(e.p, e.q ?? plain, typeof e.s === 'object' ? e.s : even.setScalar(e.s ?? 1))); if (e.c !== undefined) o.setColorAt(i, tint.set(e.c)); }); o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; };
   o.set(list); return o;
 }
+// Several shapes in one, each [shape, colour, matrix], so that they are drawn in one go. A shape that brings colours of its own keeps them.
+export function glue(list) {
+  const place = [], normal = [], color = [], index = [], p = V(), n = V(), turn = new T.Matrix3();
+  for (const [shape, tone, m] of list) {
+    const from = place.length / 3, { position, normal: way, color: own } = shape.attributes, count = position.count; if (m) turn.getNormalMatrix(m); tint.set(tone ?? 0xffffff);
+    for (let i = 0; i < count; i++) { p.fromBufferAttribute(position, i); n.fromBufferAttribute(way, i); if (m) { p.applyMatrix4(m); n.applyMatrix3(turn).normalize(); } place.push(p.x, p.y, p.z); normal.push(n.x, n.y, n.z); if (own) color.push(own.getX(i), own.getY(i), own.getZ(i)); else color.push(tint.r, tint.g, tint.b); }
+    if (shape.index) for (const i of shape.index.array) index.push(from + i); else for (let i = 0; i < count; i++) index.push(from + i); shape.dispose();
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(place, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3)); g.setAttribute('color', new T.Float32BufferAttribute(color, 3)); g.setIndex(index); return g;
+}
+// A small ball as the reader sees it: its front half, and a disc of ink a hair larger behind it. For crowds: about 60 triangles, outline and all.
+export const grain = (r, { sides = 10, rings = 3, line = .011, x = 0, y = 0, z = 0, tone = 0xffffff } = {}) => {
+  const lean = .56; return glue([[new T.SphereGeometry(r, sides, rings, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2 - lean).translate(x, y, z), tone], [new T.CircleGeometry(r + line, sides).translate(0, 0, -r * .05).rotateX(-lean).translate(x, y, z), 0x243f7a]]);
+};
 const up = V(0, 1, 0);
 // Place, turn and size for a rod one unit long that should reach from a to b.
 export const between = (a, b, r = 1) => { const way = b.clone().sub(a), long = way.length(); return { p: a.clone().add(b).multiplyScalar(.5), q: new T.Quaternion().setFromUnitVectors(up, way.normalize()), s: V(r, long, r) }; };

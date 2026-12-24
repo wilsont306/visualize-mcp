@@ -1,45 +1,79 @@
-// Merge sort on the desk: two sorted halves at the back, one list in order in front. Every place comes from a real run.
+// Merge sort on the desk: two sorted halves at the back, one list in order in front. Tap the smaller of the two front numbers
+// yourself, or let the code run. Every place and every count comes from really doing it.
 import { C, T, V, ease, mat, mix } from '../desk.js';
 import { cut, print } from '../parts.js';
 
-const LEFT = [16, 24, 31, 35, 44, 50], RIGHT = [12, 20, 27, 38, 41, 47], BEAT = 1.5, REST = 3;
+const WIDE = [[16, 24, 31, 35, 44, 50], [12, 20, 27, 38, 41, 47]], NARROW = [[16, 24, 35, 50], [12, 27, 41, 47]];
 const CODE = ['<b>def</b> merge(<i>left</i>, <u>right</u>):', '    merged = []', '    <b>while</b> <i>left</i> <b>and</b> <u>right</u>:', '        <b>if</b> <i>left</i>[0] &lt;= <u>right</u>[0]:', '            merged.append(<i>left</i>.pop(0))', '        <b>else</b>:', '            merged.append(<u>right</u>.pop(0))', '    <b>return</b> merged + <i>left</i> + <u>right</u>'];
+const GAP = .452, SLOT = .468, SIDE = .36, TALL = .0295, BACK = 2.92, FRONT = 4.4, LOOK = .34, MOVE = .42, TOP = .073;
 
-// Which numbers were compared at each step, and which one moved.
-function run() {
-  const left = LEFT.map((n, i) => ({ n, side: 0, i })), right = RIGHT.map((n, i) => ({ n, side: 1, i })), steps = [];
-  while (left.length && right.length) { const pair = [left[0], right[0]], first = left[0].n <= right[0].n; steps.push({ pair, line: first ? 4 : 6, moved: (first ? left : right).shift() }); }
-  for (const moved of [...left, ...right]) steps.push({ line: 7, moved });
-  return steps;
+// Where every number stands, on the desk and in the book.
+export function places(phone) {
+  const halves = phone ? NARROW : WIDE, half = halves[0].length, left = phone ? [-1.86, .5] : [-4.52, -1.469], first = phone ? -1.64 : -4.16;
+  return { halves, half, all: half * 2, left, first, home: (b) => left[b.side] + b.i * GAP, place: (k) => first + k * SLOT, BACK, FRONT, SIDE };
 }
 
 function mount(d) {
-  const steps = run(), GAP = .452, SIDE = .36, TALL = .0295, BACK = 2.92, FRONT = 4.4, SLOT = .468, start = [-4.52, -1.469], from = (b) => start[b.side] + b.i * GAP, to = (k) => -4.16 + k * SLOT;
+  const { halves, half, all, left, first, home, place } = places(d.phone);
   const add = (geometry, material, p, more = {}) => { const m = new T.Mesh(geometry, material); m.position.copy(p); Object.assign(m.userData, more); d.root.add(m); return m; };
   const tint = [mat(C.blue), mat(C.red)], tray = mat(C.card), slot = mat(C.pale);
 
-  for (const [x, z, n, gap, name] of [[start[0], BACK, 6, GAP, 'left half'], [start[1], BACK, 6, GAP, 'right half'], [to(0), FRONT, 12, SLOT, 'merged, in order']]) {
+  for (const [x, z, n, gap, name] of [[left[0], BACK, half, GAP, 'left half'], [left[1], BACK, half, GAP, 'right half'], [first, FRONT, all, SLOT, 'merged, in order']]) {
     add(cut((n - 1) * gap + .52, .07, .76, .01), tray, V(x + (n - 1) * gap / 2, .035, z + .1));
     for (let i = 0; i < n; i++) add(new T.BoxGeometry(SIDE + .02, .004, SIDE + .02), slot, V(x + i * gap, .0715, z), { flat: true });
-    const word = print(name, .15); word.rotation.x = -Math.PI / 2; word.position.set(x - .2, .0735, z + .34); d.root.add(word);
+    const word = print(name, d.phone ? .19 : .15); word.rotation.x = -Math.PI / 2; word.position.set(x - .2, .0735, z + .34); d.root.add(word);
   }
   const marks = [0, 1].map(() => add(new T.BoxGeometry(GAP, .006, .5), mat(C.yellow, { roughness: 1 }), V(0, .0735, BACK), { flat: true }));
-  const bars = steps.map(({ moved }, k) => { const h = moved.n * TALL, tag = d.names.appendChild(document.createElement('span')); tag.className = 'num'; tag.textContent = moved.n; return { ...moved, k, h, tag, block: add(cut(SIDE, h, SIDE), tint[moved.side], V()) }; });
-  const W = 3.12, H = 2.2, sheet = add(cut(W, H, .05, .012), mat(C.white), V(), { clean: true }), code = d.names.appendChild(document.createElement('pre')); code.className = 'code-sheet'; code.innerHTML = `${CODE.map((line) => `<span>${line}</span>`).join('')}<span class="count"></span>`;
-  const lines = [...code.children].slice(0, -1), count = code.lastChild, pin = (el, p, dx = 0, dy = 0, size = 1) => { const [x, y, s] = d.spot(p), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k}px) scale(${k * size})`; };
-  let began = 0, told = -1;
+  const bars = halves.flatMap((numbers, side) => numbers.map((n, i) => { const h = n * TALL, tag = d.names.appendChild(document.createElement('span')); tag.className = 'num'; tag.textContent = n; return { n, side, i, h, tag, v: 0, k: 0, lift: 0, block: add(cut(SIDE, h, SIDE), tint[side], V()) }; }));
+  const picks = [0, 1].map((side) => { const b = d.names.appendChild(document.createElement('button')); b.type = 'button'; b.className = 'pick'; b.addEventListener('click', () => pick(side)); for (const [on, up] of [['pointerenter', 1], ['focus', 1], ['pointerleave', 0], ['blur', 0]]) b.addEventListener(on, () => { over[side] = up; d.wake(); }); return b; });
+  const hint = d.names.appendChild(document.createElement('b')); hint.className = 'name hint'; hint.append('Take the', document.createElement('br'), 'smaller one');
+  const W = 3.12, H = 2.2, sheet = d.phone ? null : add(cut(W, H, .05, .012), mat(C.white), V(), { clean: true }), code = sheet && d.names.appendChild(document.createElement('pre'));
+  if (code) { code.className = 'code-sheet'; code.innerHTML = `${CODE.map((line) => `<span>${line}</span>`).join('')}<span class="count"></span>`; }
+  if (sheet) { const s = 1.226; sheet.position.set(5.6 / s - W / 2, H / 2, 23 - 23 / s); }
+  const lines = code ? [...code.children].slice(0, -1) : [], over = [0, 0];
 
+  // `done` numbers stand in front; `move` is what is under way: look at the pair, then carry one over.
+  let done = 0, compared = 0, running = false, fresh = true, move = null, clock = 0, line = 3, rewind = null;
+  const front = (side) => bars.find((b) => b.side === side && !b.k), pair = () => { const two = [front(0), front(1)]; return two[0] && two[1] ? two : null; }, smaller = () => { const two = pair(); return two ? (two[0].n <= two[1].n ? two[0] : two[1]) : front(0) ?? front(1); };
+  const names = () => { const two = pair(); picks.forEach((b, side) => { b.hidden = !two || running; if (two) b.setAttribute('aria-label', `${two[side].n}, first of the ${side ? 'right' : 'left'} half. Take it if it is the smaller one.`); }); };
+
+  function carry(look) {
+    const two = pair(), b = smaller(); if (two) { compared++; line = look ? 3 : b.side ? 6 : 4; } else line = 7;
+    b.k = ++done; move = { b, two, at: clock, look: look && two ? LOOK : 0 };
+    d.say(!two ? 'One half is empty: the rest just follows' : look ? `${two[0].n} or ${two[1].n}? ${b.n} is smaller` : `Yes, ${b.n} is smaller`); names(); if (d.still) land();
+  }
+  function land() { move.b.v = 1; if (move.two) line = move.b.side ? 6 : 4; move = null; if (done === all) { running = false; line = 7; d.say(`In order, after ${compared} comparisons`); d.button('Run it again'); } names(); d.shade(); if (running) carry(true); }
+  function pick(side) {
+    if (running || move) return; fresh = false; const b = smaller(); if (b.side === side) { carry(false); if (done < all) d.button('Run the rest'); } else d.say(`No, ${front(side).n} is bigger than ${b.n}`); d.wake();
+  }
+  // Puts everything back, all at once.
+  function clear() { rewind = clock; for (const b of bars) { b.from = b.v; b.k = 0; } done = compared = 0; line = 3; move = null; d.say(); if (d.still) { bars.forEach((b) => { b.v = 0; }); rewind = null; } names(); d.shade(); }
+  for (let k = 0; k < Math.floor(half / 2); k++) { const b = smaller(); b.k = ++done; b.v = 1; compared++; } names();   // the picture at rest: under way, with a pair to choose from
+
+  // Writing on a thing: it stands up with it.
+  const pin = (el, p, on, dx = 0, dy = 0, size = 1) => { const up = d.up(on), [x, y, s] = d.spot(p, up), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k * up}px) scale(${k * size}, ${k * size * up})`; };
   return {
-    act() { began = null; },
-    size() { const s = 1.226; sheet.position.set(5.6 / s - W / 2, H / 2, 23 - 23 / s); pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03)); },
-    tick(t) {
-      began ??= t; const now = d.still ? 5.42 * BEAT : (t - began) % (steps.length * BEAT + REST), i = Math.min(steps.length - 1, Math.floor(now / BEAT)), u = now / BEAT - i, { pair, line } = steps[i];
-      for (const b of bars) { const v = b.k < i ? 1 : b.k === i ? ease((u - .4) / .5) : 0, x = mix(from(b), to(b.k), v), y = .073 + Math.sin(v * Math.PI) * .5, z = mix(BACK, FRONT, v); b.block.position.set(x, y + b.h / 2, z); pin(b.tag, V(x, y + b.h, z + SIDE / 2), -9.6, 9, .94); }
-      marks.forEach((m, side) => { m.visible = !!pair; if (pair) m.position.x = from(pair[side]); });
-      const at = pair && u < .3 ? 3 : line; if (at !== told) { lines.forEach((el, j) => el.classList.toggle('now', j === at)); told = at; }
-      count.textContent = `${steps.slice(0, i + 1).filter((step) => step.pair).length} comparisons`; d.shade();
+    act() {
+      if (d.still) { if (done === all) clear(); fresh = false; carry(true); if (done < all) d.button('Next'); return; }
+      if (running) { running = false; d.button('Go on'); names(); return; }
+      if (fresh || done === all) clear(); fresh = false; running = true; d.button('Pause'); names(); if (!move && rewind === null) carry(true);
+    },
+    tick(t, dt) {
+      clock = t; let moved = false;
+      if (rewind !== null) { const u = ease((t - rewind) / .6); for (const b of bars) b.v = b.from * (1 - u); moved = true; if (u === 1) { rewind = null; if (running) carry(true); } }
+      if (move) { const u = (t - move.at - move.look) / MOVE; if (u > 0) { move.b.v = ease(u); if (move.two) line = move.b.side ? 6 : 4; moved = true; } if (u >= 1) land(); }
+      const two = running && !move?.look ? null : pair();
+      for (const b of bars) {
+        const up = two?.includes(b) && over[b.side] && !running ? .1 : 0; if (b.lift !== up) { b.lift = d.still ? up : Math.abs(up - b.lift) < .004 ? up : mix(b.lift, up, Math.min(1, dt * 14)); moved = true; }
+        const slotted = b.k || b.last || 1; if (b.k) b.last = b.k; const x = mix(home(b), place(slotted - 1), b.v), y = TOP + Math.sin(b.v * Math.PI) * .5 + b.lift, z = mix(BACK, FRONT, b.v); b.block.position.set(x, y + b.h / 2, z);
+        pin(b.tag, V(x, y + b.h, z + SIDE / 2), b.block.position, -9.6, 9, .94);
+      }
+      if (code) pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03), sheet.position);
+      hint.hidden = !fresh || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
+      const shown = move?.two ?? pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
+      lines.forEach((el, j) => el.classList.toggle('now', j === line)); if (code) code.lastChild.textContent = `${compared} comparison${compared === 1 ? '' : 's'}`; if (moved) d.shade();
     },
   };
 }
 
-export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2 };
+export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2, deep: 3.6, phone: 4.2 };

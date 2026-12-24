@@ -55,7 +55,6 @@
 
 <main id="main">
   <section class="hero-first" id="top" aria-labelledby="hero-t">
-    <div class="hero-stage"><img src="hero/cell.webp" alt="" width="1440" height="798"></div>
     <div class="hero-words">
       <h1 id="hero-t">Learn anything <span class="line">in <span class="marked">a few minutes</span></span></h1>
       <p class="lede">It looks things up first, then builds a lesson you play with, right in your chat.</p>
@@ -83,18 +82,14 @@
       </div>
       <p class="fine">Free and open source. No API key.</p>
     </div>
-    <div class="hero-bar">
-      <div class="wrap">
-        <p class="ask" role="status">What is going on inside a cell?</p>
-        <button class="act" type="button">Send a protein out</button>
-        <div class="subjects" role="group" aria-label="Pick a class">
-          <button type="button" data-subject="biology" aria-pressed="true">Biology</button>
-          <button type="button" data-subject="cs" aria-pressed="false">Computer science</button>
-          <button type="button" data-subject="chemistry" aria-pressed="false">Chemistry</button>
-          <button type="button" data-subject="maths" aria-pressed="false">Maths</button>
-          <button type="button" data-subject="history" aria-pressed="false">History</button>
-        </div>
+    <div class="hero-show">
+      <div class="hero-ask">
+        <button class="turn" type="button" data-turn="-1" hidden><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg><span></span></button>
+        <p class="ask">What is going on inside a cell?</p>
+        <button class="turn" type="button" data-turn="1" hidden><span></span><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
       </div>
+      <div class="hero-stage"><img src="hero/cell.webp" alt="" width="1040" height="400"></div>
+      <div class="hero-foot"><button class="act" type="button" hidden>Send a protein out</button><p class="say" role="status"></p></div>
     </div>
   </section>
 

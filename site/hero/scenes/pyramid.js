@@ -239,7 +239,7 @@ function mount(d) {
     // The larger piece stands beside the pyramid on a wide page and behind it on a tall one. On a phone, or where both would be too small to read, the pyramid stands alone.
     size() {
       // In pixels: q for a metre, and room for the words at both sides
-      const { W, k } = d, high = d.H - d.bar.offsetHeight - d.F + 4, tall = TOP + ROCK, [pw, ph] = [(p1 - p0) * TIMES, (h1 - h0) * TIMES];
+      const { W, k } = d, high = d.H - d.F - 12, tall = TOP + ROCK, [pw, ph] = [(p1 - p0) * TIMES, (h1 - h0) * TIMES];
       const beside = Math.min((high - 4) / tall, (W - 383) / (2 * side + pw)), behind = Math.min((high - 60) / (tall + ph), (W - 112) / 2 / side), both = !d.phone && Math.max(beside, behind) > 1.15, stacked = both && behind > beside;
       const q = both ? Math.max(beside, behind) : Math.min((high - 4) / tall, W * .85 / HALF / 2), free = W - 218 - (2 * side + pw) * q, edge = stacked ? 20 : (free - Math.min(160, free * .76)) / 2, x = both ? W / 2 - edge - 72 - side * q : 0;
       const lean = (y) => 1 + y / k / 12.5, z = (y) => 23 - 23 / lean(y);   // y pixels below the fold: how much larger things look there, and where on the desk that is
@@ -278,4 +278,4 @@ const labels = [
   label('Grand Gallery', [36, 27.6], [92, 128], { small: [58, 112], found: false }), label('Shape unknown', [35, 66], [92, 128], { small: [58, 112], found: true }), label('Entrance', [101.9, 17.6], [147, 31]),
   label('Queen’s Chamber', [-2.6, 22.6], [-31, -6.4], { under: 12 }), label('Unfinished chamber', [-9.4, -28.6], [-31, -19], { small: [-31, -19], under: 36 }),
 ];
-export default { question: 'What is inside the Great Pyramid?', action: STORY[0].next, mount, labels, width: 11.2, phone: 4 };
+export default { question: 'What is inside the Great Pyramid?', action: STORY[0].next, mount, labels, width: 11.2, phone: 4, deep: 2.95, head: .2 };
