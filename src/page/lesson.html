@@ -903,7 +903,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene .head.under { fill: var(--scene-under); stroke-width: var(--scene-head-under); }
 /* A name is a button, centred on the height where its line begins. From near it stands on the drawing: on a scrap of paper. */
 .scene-names { position: absolute; inset: 0; pointer-events: none; }
-.scene-name { --rim: calc(var(--ds-s1) - var(--ds-line)); position: absolute; translate: var(--ds-line) -50%; padding: var(--rim) var(--ds-s1); border-radius: var(--ds-r-sm); line-height: var(--scene-row); white-space: pre; }
+.scene-name { --rim: calc(var(--ds-s1) - var(--ds-line)); position: absolute; translate: var(--ds-line) -50%; padding: var(--rim) var(--ds-s1); border-radius: var(--ds-r-sm); white-space: pre; }
 .scene-name.left { translate: calc(-1 * var(--ds-line)) -50%; text-align: right; }
 .scene-name.scrap { translate: 0 -50%; padding: var(--rim) var(--ds-s2); border: var(--ds-line) solid var(--scene-ink); background: var(--scene-paper); }
 /* A name's dot can lie elsewhere in 3D: only the one on this side of the line shows, and no name of what this side doesn't
@@ -918,7 +918,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene-line::before { content: ''; position: absolute; inset: 0 calc((var(--scene-line) - var(--ds-tap-main)) / 2); }
 .scene-grip { position: absolute; bottom: var(--ds-s2); left: calc((var(--scene-line) - var(--scene-grip-wide)) / 2); display: grid; place-content: center; width: var(--scene-grip-wide); height: var(--scene-grip-high); border: var(--scene-grip-edge) solid var(--scene-edge); border-radius: var(--ds-r-md); background: var(--scene-now); }
 .scene-grip svg { fill: none; stroke: var(--scene-edge); stroke-width: var(--scene-sign); stroke-linecap: round; stroke-linejoin: round; }
-.scene-tag { --beside: calc(var(--scene-grip-wide) / 2 + var(--ds-s2)); position: absolute; bottom: calc(var(--ds-s2) + var(--scene-grip-high) / 2); translate: 0 50%; padding: 0 var(--ds-s2); border: var(--ds-line) solid var(--scene-ink); border-radius: var(--ds-r-sm); background: var(--scene-paper); white-space: nowrap; }
+.scene-tag { --beside: calc(var(--scene-grip-wide) / 2 + var(--ds-s2)); position: absolute; bottom: calc(var(--ds-s2) + var(--scene-grip-high) / 2); translate: 0 50%; padding: calc(var(--ds-s1) / 2) var(--ds-s2); border: var(--ds-line) solid var(--scene-ink); border-radius: var(--ds-r-sm); background: var(--scene-paper); white-space: nowrap; }
 .scene-tag:first-child { right: var(--beside); }
 .scene-tag:last-child { left: var(--beside); }
 .scene-range { position: absolute; inset: auto 0 0; margin: 0; opacity: 0; pointer-events: none; }
@@ -927,7 +927,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene[data-open="false"] .scene-line { background: none; pointer-events: none; }
 .scene[data-open="false"] :is(.scene-grip, .scene-range) { display: none; }
 /* Near a part the line has gone out to the left. The slip says what the part is, and there is a way back. */
-.scene[data-near] :is(.scene-line, .scene-range) { opacity: 0; visibility: hidden; transition: opacity var(--ds-dur-2) calc(2 * var(--ds-dur-2)), visibility 0s calc(3 * var(--ds-dur-2)); }
+.scene[data-near] :is(.scene-line, .scene-range) { opacity: 0; visibility: hidden; transition: opacity var(--ds-dur-2) calc(2 * var(--ds-dur-2)), visibility var(--ds-dur-2) calc(2 * var(--ds-dur-2)); }
 .scene-slip, .scene-back.btn { position: absolute; left: var(--ds-s3); border-color: var(--scene-ink); color: var(--scene-ink); background: var(--scene-paper); }
 .scene-back.btn { top: var(--ds-s3); gap: var(--ds-s1); padding-left: var(--ds-s2); }
 .scene-slip { bottom: var(--ds-s3); max-width: 34%; padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid; border-radius: var(--ds-r-md); font: var(--ds-regular) var(--ds-cap) var(--font-ui); }

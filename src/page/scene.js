@@ -9,7 +9,7 @@ import { CELL, frame, onLine, placing } from '../scene/names.js';
 import { BEND, nearby, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
 import { mix } from '../scene/shape.js';
-import { close, scaled } from '../scene/view.js';
+import { scaled } from '../scene/view.js';
 
 const PIECE = 8; // the page can answer a press after this many milliseconds of drawing
 const WAIT = 600; // before the line starts to cross, and how long it takes: as on the website
@@ -332,8 +332,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const colours = Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW });
     for (const it of [node, list]) for (const [key, value] of colours) it.style.setProperty(`--scene-${key}`, value);
     for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
-    node.style.setProperty('--scene-row', `${TYPE.row * now.text}px`);
-    Object.assign(node.style, { height: `${l.H}px`, fontWeight: TYPE.weight, fontSize: `${TYPE.size * now.text}px`, lineHeight: TYPE.high });
+    Object.assign(node.style, { height: `${l.H}px`, fontWeight: TYPE.weight, fontSize: `${TYPE.size * now.text}px`, lineHeight: `${TYPE.row * now.text}px` });
     node.classList.toggle('small', l.small);
     for (const s of [ground, prints.solid, prints.page, arrows, marks]) for (const [key, value] of Object.entries(box())) s.setAttribute(key, value);
     lay(ground, l.v, SQUARE);

@@ -25,6 +25,6 @@ export const WIDTHS = { whole: 1.5, part: 1, edge: 0.5, mark: 2.6, wave: 7 };
 /** What lies over the drawing, in pixels: the line of a name, the edge that makes it show on any colour, the edge of its dot; an arrow, its edge and its head's; the line between the page and 3D; its grip, that one's edge and the sign on it. */
 export const OVER = { lead: 1.15, 'lead-under': 3.4, tip: 0.9, arrow: 2, 'arrow-under': 5.5, 'head-under': 3, line: 2, 'grip-wide': 34, 'grip-high': 28, 'grip-edge': 1.5, sign: 2 };
 /** The names on it, in pixels: how large, and how far one line of a name is from the next. The font is the page's own. */
-export const TYPE = { weight: 560, size: 13, row: 16, high: 1.5 };
+export const TYPE = { weight: 560, size: 13, row: 16 };
 export const LAMP = [-5.2, 14, 7]; // above, a little to the left and in front
 export const CORNERS = 0.42; // how much light a deep corner loses
