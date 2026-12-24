@@ -7,7 +7,7 @@ import { story } from './sort-story.js';
 const PARTS = {
   list: ['Unsorted list', 'Eight numbers, in any order'], single: ['Single numbers', 'Halved until each one stands alone'], pair: ['Sorted pairs', 'Two at a time, the smaller one first'], half: ['Sorted halves', 'Each half is in order by itself'],
   sorted: ['Sorted list', `All in order, after ${COMPARED} comparisons`], merge: ['Merge', 'The smaller of the two in front goes first'], code: ['The code', 'These lines do every one of the merges'],
-  pile: ['One number', 'Its pile is as high as the number says'], place: ['Places', 'Programs count them from 0'], rest: ['The last one', 'With nothing left to compare, it just follows'], ask: ['The question', 'With <=, equal numbers keep their order'], over: ['What is left over', 'Already in order, so it goes at the end'],
+  pile: ['One number', 'Its pile is as high as the number says'], place: ['Places', 'Python counts them from 0'], rest: ['The last one', 'With nothing left to compare, it just follows'], ask: ['The question', 'With <=, equal numbers keep their order'], over: ['What is left over', 'Already in order, so it goes at the end'],
 };
 // From far the small parts count as the one they belong to, and the ways as the merging.
 const OWN = { way: 'merge', pile: 'list', place: 'sorted', rest: 'sorted', ask: 'code', over: 'code' };
@@ -38,9 +38,9 @@ const near = (L, phone) => {
 // `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest: between two numbers of every row.
 // Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
 const LAYOUTS = {
-  wide: (L) => ({ eye: L.eye, fit: { tall: 6, wide: 10.06, words: 234 }, rest: 0, names: [
-    ['list', spot(L, 0, 0, -.5, -.1), [-3.75, -2.42]], ['pair', spot(L, 2, 0, -.5, 0), [-4.7, -.62]], ['half', spot(L, 3, 0, -.5, 0), [-4.7, .42]], ['sorted', spot(L, LAST, 0, -.5, 0), [-4.7, 1.5]], ['single', spot(L, 1, 7, .5, -.1), [5.0, -1.75]], ['merge', sign(L, 5, .96, .12), [5.0, .04]],
-    ['code', lift(L.eye).to(L.card[0] + .32, L.card[1] + CARD.tall, CARD.high), [5.2, 1.85]]] }),
+  wide: (L) => ({ eye: L.eye, fit: { tall: 6, wide: 10.56, words: 234 }, rest: 0, names: [
+    ['list', spot(L, 0, 0, -.5, -.1), [-3.75, -2.51]], ['pair', spot(L, 2, 0, -.5, 0), [-4.7, -.71]], ['half', spot(L, 3, 0, -.5, 0), [-4.7, .33]], ['sorted', spot(L, LAST, 0, -.5, 0), [-4.7, 1.41]], ['single', spot(L, 1, 7, .5, -.1), [5.0, -1.84]], ['merge', sign(L, 5, .96, .12), [5.0, -.05]],
+    ['code', lift(L.eye).to(L.card[0] + .32, L.card[1] + CARD.tall, CARD.high), [5.2, 1.66]]] }),
   phone: (L) => ({ eye: L.eye, fit: { tall: 9.2, wide: 8.3, words: 4 }, rest: 0, names: [['list', spot(L, 0, 2, 0, -.5), [-2.2, -4.4]], ['single', spot(L, 1, 7, .5, -.5), [3.3, -4.4]], ['sorted', lift(L.eye).to(-2.7, frames(L, LAST)[0][3], L.rows[LAST][5]), [-2.45, 3.05]]] }),
 };
 

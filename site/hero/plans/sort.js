@@ -16,7 +16,7 @@ export const COMPARED = ROWS.flatMap(({ merges }) => merges.flat()).filter(({ ag
 // `eye`: what the reader looks at, and how steeply; `rows`: where each lies, how wide a number is, how far neighbours are apart, how much more between pairs and between fours, and how high its trays are;
 // `signs`: how large the round plates between two parts are, row by row; `card`: the corner of the card with the code; `bounds`: all that stands there.
 const WIDE = {
-  eye: { at: [0, .1, .1], rise: 60 }, bounds: [-5.3, -3.8, 7.7, 3.8],
+  eye: { at: [0, .1, .2], rise: 60 }, bounds: [-5.3, -3.8, 7.7, 3.8],
   rows: [[-2.97, .57, .63, 0, 0, .15], [-1.77, .57, 1.14, .06, .46, .13], [-.61, .57, .65, .84, .36, .11], [.51, .58, .65, 0, 1.20, .09], [1.75, .86, .925, 0, 0, .07]],
   signs: [0, .17, .20, .26], card: [4.30, .74],
 };
@@ -26,7 +26,7 @@ const PHONE = {
   signs: [0, .20, .23, .29], card: null,
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
-export const RIM = .06, DEEP = .84, FRONT = .50;                               // how far a tray goes beyond its numbers; how deep a number is against its width; and what room the sorted list has in front, for its places
+export const RIM = .06, DEEP = .84; const FRONT = .50;                         // how far a tray goes beyond its numbers; how deep a number is against its width; and what room the sorted list has in front, for its places
 export const SHEET = .0115;                                                    // a number stands as many sheets high as it says
 
 // where the number at place `i` of a row stands
