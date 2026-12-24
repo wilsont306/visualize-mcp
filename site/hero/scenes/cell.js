@@ -89,7 +89,8 @@ function mount(d) {
     const [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' });
     small('membrane', grain(.062, { sides: 10, rings: 2 }), hull);
     aloft(crowd('gate', glue([[new T.CapsuleGeometry(.056, .62, 3, 12)]]), gates));
-    add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, low, B)), 0x7391d0], [fill(rim, 0, -.045), 0x9fb7e6]]), { fine: true });
+    // the body below them, filled to its rim; at the far side the filling goes on under the heads, for there one looks in below them
+    add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, low - .045, B).setPosition(0, -.045, 0)), 0x7391d0], [fill(rim.map(([x, z, a, b]) => [x, b < 0 ? z - .04 : z, a, b]), 0, -.045), 0x9fb7e6]]), { fine: true });
     add('inside', glue([[fill(rim, .42, -.02), PAPER]]), { flat: true, part: null });
     // The exit: the lipids part by `gap` on either side of it, and the skin of a vesicle fills in.
     const patch = [grain(.056, { sides: 14, tone: C.yellow }), tail].map((shape) => cast(many(shape, gold, Array.from({ length: 10 }, () => ({ p: V(), s: 1e-4 }))), { flat: true }));
