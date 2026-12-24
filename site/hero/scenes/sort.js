@@ -1,96 +1,52 @@
-// Merge sort on the desk: two sorted halves at the back, one list in order in front. Tap the smaller of the two front numbers
-// yourself, or let the code run. Every place and every count comes from really doing it.
-import { C, T, V, ease, mat, mix } from '../desk.js';
-import { cut, print } from '../parts.js';
+// Merge sort: what the parts of the picture are called and do, where their names stand, and what one sees when one goes up to them.
+import { clamp, hyp, lift } from '../sheets.js';
+import { CARD, COMPARED, DEEP, LAST, MANY, across, frames, line, merges, plan, sign, spot, stack } from '../plans/sort.js';
+import { story } from './sort-story.js';
 
-const WIDE = [[16, 24, 31, 35, 44, 50], [12, 20, 27, 38, 41, 47]], NARROW = [[16, 24, 35, 50], [12, 27, 41, 47]];
-const CODE = ['<b>def</b> merge(<i>left</i>, <u>right</u>):', '    merged = []', '    <b>while</b> <i>left</i> <b>and</b> <u>right</u>:', '        <b>if</b> <i>left</i>[0] &lt;= <u>right</u>[0]:', '            merged.append(<i>left</i>.pop(0))', '        <b>else</b>:', '            merged.append(<u>right</u>.pop(0))', '    <b>return</b> merged + <i>left</i> + <u>right</u>'];
-const GAP = .452, SLOT = .468, SIDE = .36, TALL = .0295, BACK = 2.92, FRONT = 4.4, LOOK = .34, MOVE = .42, TOP = .073;
+// What each part is called, and what it is or does in a few words.
+const PARTS = {
+  list: ['Unsorted list', 'Eight numbers, in any order'], single: ['Single numbers', 'Halved until each one stands alone'], pair: ['Sorted pairs', 'Two at a time, the smaller one first'], half: ['Sorted halves', 'Each half is in order by itself'],
+  sorted: ['Sorted list', `All in order, after ${COMPARED} comparisons`], merge: ['Merge', 'The smaller of the two in front goes first'], code: ['The code', 'These lines do every one of the merges'],
+  pile: ['One number', 'Its pile is as high as the number says'], place: ['Places', 'Python counts them from 0'], rest: ['The last one', 'With nothing left to compare, it just follows'], ask: ['The question', 'With <=, equal numbers keep their order'], over: ['What is left over', 'Already in order, so it goes at the end'],
+};
+// From far the small parts count as the one they belong to, and the ways as the merging.
+const OWN = { way: 'merge', pile: 'list', place: 'sorted', rest: 'sorted', ask: 'code', over: 'code' };
 
-// Where every number stands, on the desk and in the book.
-export function places(phone) {
-  const halves = phone ? NARROW : WIDE, half = halves[0].length, left = phone ? [-1.86, .5] : [-4.52, -1.469], first = phone ? -1.64 : -4.16;
-  return { halves, half, all: half * 2, left, first, home: (b) => left[b.side] + b.i * GAP, place: (k) => first + k * SLOT, BACK, FRONT, SIDE };
-}
-
-function mount(d) {
-  const { halves, half, all, left, first, home, place } = places(d.phone);
-  const add = (geometry, material, p, more = {}) => { const m = new T.Mesh(geometry, material); m.position.copy(p); Object.assign(m.userData, more); d.root.add(m); return m; };
-  const tint = [mat(C.blue), mat(C.red)], tray = mat(C.card), slot = mat(C.pale);
-
-  const boards = [];
-  for (const [x, z, n, gap, name] of [[left[0], BACK, half, GAP, 'left half'], [left[1], BACK, half, GAP, 'right half'], [first, FRONT, all, SLOT, 'merged, in order']]) {
-    boards.push(add(cut((n - 1) * gap + .52, .07, .76, .01), tray, V(x + (n - 1) * gap / 2, .035, z + .1)));
-    for (let i = 0; i < n; i++) add(new T.BoxGeometry(SIDE + .02, .004, SIDE + .02), slot, V(x + i * gap, .0715, z), { flat: true });
-    const word = print(name, d.phone ? .19 : .15); word.rotation.x = -Math.PI / 2; word.position.set(x - .2, .0735, z + .34); d.root.add(word);
-  }
-  const marks = [0, 1].map(() => add(new T.BoxGeometry(GAP, .006, .5), mat(C.yellow, { roughness: 1 }), V(0, .0735, BACK), { flat: true }));
-  const bars = halves.flatMap((numbers, side) => numbers.map((n, i) => { const h = n * TALL, tag = d.names.appendChild(document.createElement('span')); tag.className = 'num'; tag.textContent = n; return { n, side, i, h, tag, v: 0, k: 0, lift: 0, block: add(cut(SIDE, h, SIDE), tint[side], V()) }; }));
-  const picks = [0, 1].map((side) => { const b = d.names.appendChild(document.createElement('button')); b.type = 'button'; b.className = 'pick'; b.addEventListener('click', () => pick(side)); for (const [on, up] of [['pointerenter', 1], ['focus', 1], ['pointerleave', 0], ['blur', 0]]) b.addEventListener(on, () => { over[side] = up; d.wake(); }); return b; });
-  const hint = d.names.appendChild(document.createElement('b')); hint.className = 'name hint'; hint.append('Take the', document.createElement('br'), 'smaller one');
-  const W = 3.12, H = 2.2, sheet = d.phone ? null : add(cut(W, H, .05, .012), mat(C.white), V(), { clean: true }), code = sheet && d.names.appendChild(document.createElement('pre'));
-  if (code) { code.className = 'code-sheet'; code.innerHTML = `${CODE.map((line) => `<span>${line}</span>`).join('')}<span class="count"></span>`; }
-  if (sheet) { const s = 1.226; sheet.position.set(5.6 / s - W / 2, H / 2, 23 - 23 / s); }
-  const lines = code ? [...code.children].slice(0, -1) : [], over = [0, 0];
-
-  // `done` numbers stand in front; `move` is what is under way: look at the pair, then carry one over.
-  let done = 0, compared = 0, running = false, fresh = true, move = null, clock = 0, line = 3, rewind = null;
-  const front = (side) => bars.find((b) => b.side === side && !b.k), pair = () => { const two = [front(0), front(1)]; return two[0] && two[1] ? two : null; }, smaller = () => { const two = pair(); return two ? (two[0].n <= two[1].n ? two[0] : two[1]) : front(0) ?? front(1); };
-  const names = () => { const two = pair(); picks.forEach((b, side) => { b.hidden = !two || running; if (two) b.setAttribute('aria-label', `${two[side].n}, first of the ${side ? 'right' : 'left'} half. Take it if it is the smaller one.`); }); };
-
-  function carry(look) {
-    const two = pair(), b = smaller(); if (two) { compared++; line = look ? 3 : b.side ? 6 : 4; } else line = 7;
-    b.k = ++done; move = { b, two, at: clock, look: look && two ? LOOK : 0 };
-    d.say(!two ? 'One half is empty: the rest just follows' : look ? `${two[0].n} or ${two[1].n}? ${b.n} is smaller` : `Yes, ${b.n} is smaller`); names(); d.changed(); if (d.still) land();
-  }
-  function land() { move.b.v = 1; if (move.two) line = move.b.side ? 6 : 4; move = null; if (done === all) { running = false; line = 7; d.say(`In order, after ${compared} comparisons`); d.button('Run it again'); } names(); d.changed(); d.shade(); if (running || (done < all && !pair())) carry(true); }
-  // What one can go up to: the code, either half, and the place where the next number goes.
-  const NEAR = {
-    code: () => [V(sheet.position.x, H / 2, sheet.position.z), 1.2, 'Merge sort', 'Compare the two in front, take the smaller, do it again'],
-    left: () => [V(boards[0].position.x, .75, BACK), half * .215, 'Left half', 'Already in order, smallest first'], right: () => [V(boards[1].position.x, .75, BACK), half * .215, 'Right half', 'Already in order, smallest first'],
-    merged: () => [V(place(Math.min(all - 3, Math.max(2, done))), .5, FRONT), half * .25, 'Merged list', 'The smaller one always goes in next'],
+/* ---- Up close ---- */
+// What one sees when one goes up to a part: the middle of it, how many units around it, how steeply and from which side, and the smaller parts with a name there: the place its line goes to, and where the name stands,
+// from the middle to the right and down, 1 being as far as one sees. `place` is where one has clicked, or where the line of its name ends: of what is there many times one goes to the next one.
+const near = (L, phone) => {
+  const next = (all, [x, , z]) => all.reduce((a, b) => (hyp(b[1] - x, b[2] - z) < hyp(a[1] - x, a[2] - z) ? b : a)), plates = merges(L), aside = ([x], [at, y, z], r, rise, turn, to) => { const s = x < 0 ? -1 : 1; return { at: [s * at, y, z], r, rise, turn: -s * turn, inner: to(s) }; };
+  // Where the lines of such names end: on the round plate furthest to the right that stands in row `r` on the side `s` of the picture; on the rim of the last tray, before the place `i`; and on the front of the pile there. `cx`, `cz`: the corner of the card.
+  const plate = (r, s, u, v) => sign(L, plates.findLastIndex(([m, x]) => m === r && x * s >= 0), u, v), [cx, , cz] = lift(L.eye).to(...L.card ?? [0, 0], CARD.high), deep = frames(L, LAST)[0][3], rim = (i) => lift(L.eye).to(across(L, LAST, i), deep, L.rows[LAST][5]), foot = (i) => { const { at: [x, y, z], wide, high } = stack(L, LAST, i); return [x, y + high * .4, z + wide * DEEP / 2]; };
+  const views = phone ? {
+    list: ([x]) => ({ at: [clamp(x, -1.2, 1.2), .35, -2.4], r: 1.6, rise: 52, inner: [['pile', spot(L, 0, x < 0 ? 2 : 4, 0, -.4), [.3, -1.05]]] }), single: (p) => aside(p, [1.9, .4, -1.25], 1.6, 50, .08, (s) => [['merge', plate(1, s, -.6, -.6), [.25, .22]]]), pair: (p) => aside(p, [1.95, .35, -.05], 1.5, 50, .12, (s) => [['merge', plate(2, s, -.74 * s, -.43), [-.3 * s, .3]]]),
+    half: (p) => aside(p, [1.45, .3, 1.1], 1.75, 50, .14, (s) => [['merge', plate(3, s, .22 * s, .82), [-.55 * s, .3]]]), sorted: ([x]) => ({ at: [clamp(x, -1.9, 1.9), .3, 1.95], r: 1.8, rise: 46, inner: [['place', rim(x < 0 ? 1.5 : 5.5), [0, .8]]] }),
+  } : {
+    list: () => ({ at: [-.12, .4, -2.1], r: 1.26, rise: 48, inner: [['pile', spot(L, 0, 4, 0, -.45), [.62, -.98]]] }), single: (p) => aside(p, [2.4, .4, -1.3], 1.1, 48, .16, (s) => [['merge', plate(1, s, .8, -.2), [1.55, s > 0 ? .2 : .4]]]), pair: (p) => aside(p, [2.25, .35, -.25], 1.0, 50, .18, (s) => [['merge', plate(2, s, .74 * s, -.43), [.05 * s, -.05]]]),
+    half: (p) => aside(p, p[0] < 0 ? [1.55, .3, .5] : [2.05, .3, .5], 1.1, 48, .16, (s) => [['merge', plate(3, s, .5, -.7), s > 0 ? [-1.72, .35] : [1.45, .3]]]), sorted: () => ({ at: [-.1, .35, 1.4], r: 1.95, rise: 42, turn: -.16, inner: [['place', rim(.5), [-.75, .95]], ['rest', foot(MANY - 1), [1.2, .85]]] }),
+    code: () => ({ at: [cx + CARD.wide / 2, .08, cz + CARD.tall / 2], r: .55, rise: 62, inner: [['ask', line(L, 3, 1.04), [.9, -.95]], ['over', line(L, 7, 1.03), [.9, .98]]] }), ask: () => ({ at: line(L, 3, .5), r: .3, rise: 62 }), over: () => ({ at: line(L, 7, .5), r: .3, rise: 62 }),
   };
-  function visit(x, y) {
-    const thing = d.hit(x, y, [sheet, ...boards, ...bars.map((b) => b.block)].filter(Boolean))?.object, bar = bars.find((b) => b.block === thing), id = !thing ? null : thing === sheet ? 'code' : bar ? (bar.k ? 'merged' : ['left', 'right'][bar.side]) : ['left', 'right', 'merged'][boards.indexOf(thing)];
-    if (!id || id === d.near) { d.zoom(); return; } const [place, r, name, line] = NEAR[id](); d.zoom(place, r, { id, name, line });
-  }
-  function pick(side) {
-    if (move && !running) land();   // the next choice does not wait for the bar on its way
-    if (running || move) return; fresh = false; const b = smaller(); if (b.side === side) { carry(false); if (done < all) d.button('Run the rest'); } else d.say(`No, ${front(side).n} is bigger than ${b.n}`); d.wake();
-  }
-  // Puts everything back: the right half goes first and passes behind the left one.
-  function clear() { rewind = clock; for (const b of bars) { b.from = b.v; b.k = 0; } done = compared = 0; line = 3; move = null; d.say(); if (d.still) { bars.forEach((b) => { b.v = 0; }); rewind = null; } names(); d.changed(); d.shade(); }
-  for (let k = 0; k < Math.floor(half / 2); k++) { const b = smaller(); b.k = ++done; b.v = 1; compared++; } names();   // the picture at rest: under way, with a pair to choose from
-
-  // Writing on a thing: it stands up with it.
-  const pin = (el, p, on, dx = 0, dy = 0, size = 1) => { const up = d.up(on), [x, y, s] = d.spot(p, up), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k * up}px) scale(${k * size}, ${k * size * up})`; };
-  return {
-    // for the page: every number with its place in the new list (0: still in its half), the two that are compared now, whether all of it is done, and a choice made there
-    get list() { return bars; }, get pair() { return running || rewind !== null ? null : pair(); }, get full() { return done === all && !move; }, pick, tap: visit,
-    act() {
-      if (d.still) { if (done === all) clear(); fresh = false; carry(true); if (done < all) d.button('Next'); return; }
-      if (running) { running = false; d.button('Go on'); names(); return; }
-      if (fresh || done === all) clear(); fresh = false; running = true; d.button('Pause'); names(); if (!move && rewind === null) carry(true);
-    },
-    tick(t, dt) {
-      clock = t; let moved = false;
-      if (rewind !== null) { for (const b of bars) b.v = b.from * (1 - ease((t - rewind) / .5 - (b.side ? 0 : .8))); moved = true; if (t - rewind >= .9) { rewind = null; if (running) carry(true); } }
-      if (move) { const u = (t - move.at - move.look) / MOVE; if (u > 0) { move.b.v = ease(u); if (move.two) line = move.b.side ? 6 : 4; moved = true; } if (u >= 1) land(); }
-      const two = running && !move?.look ? null : pair();
-      for (const b of bars) {
-        const up = two?.includes(b) && over[b.side] && !running ? .1 : 0; if (b.lift !== up) { b.lift = d.still ? up : Math.abs(up - b.lift) < .004 ? up : mix(b.lift, up, Math.min(1, dt * 14)); moved = true; }
-        const slotted = b.k || b.last || 1; if (b.k) b.last = b.k; const x = mix(home(b), place(slotted - 1), b.v), y = TOP + (rewind === null ? Math.sin(b.v * Math.PI) * .5 : 0) + b.lift, z = mix(BACK, FRONT, b.v); b.block.position.set(x, y + b.h / 2, z);
-        pin(b.tag, V(x, y + b.h, z + SIDE / 2), b.block.position, -9.6, 9, .94);
-      }
-      // a number does not show through a bar that passes in front of it
-      const spots = bars.map((b) => ({ z: b.block.position.z, x: d.spot(b.block.position)[0], top: d.spot(V(b.block.position.x, b.block.position.y + b.h / 2, b.block.position.z + SIDE / 2))[1] })), near = SIDE * d.k * .8;
-      bars.forEach((b, i) => { const s = spots[i]; b.tag.style.visibility = spots.some((o) => o.z > s.z + .05 && Math.abs(o.x - s.x) < near && o.top < s.top + 34 * d.k / 100) ? 'hidden' : ''; });
-      if (code) pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03), sheet.position);
-      hint.hidden = !fresh || !!d.near || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
-      const shown = (running && move?.two) || pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; picks[side].classList.toggle('waits', d.covered > d.spot(V(home(shown[side]), TOP, BACK))[0]); const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
-      lines.forEach((el, j) => el.classList.toggle('now', j === line)); if (code) code.lastChild.textContent = `${compared} comparison${compared === 1 ? '' : 's'}`; if (moved) d.shade();
-    },
+  const all = {
+    merge(place) { const [r, x, z, R, h] = next(plates, place), s = Math.sign(Math.round(x)); return { at: [x, .35, z], r: phone ? [0, 1.2, 1.4, 1.9][r] : [0, .8, .95, 1.9][r], rise: 54, turn: -.16 * s, inner: !L.card ? [] : r === 3 ? [['code', lift(L.eye).to(x, z + .92 * R, h), [.1, .98]]] : [['code', lift(L.eye).to(x, z - .92 * R, h), [.45, -.98]]] }; },
+    pile(place) { const [i] = next(Array.from({ length: MANY }, (_, i) => [i, across(L, 0, i), L.rows[0][0]]), place), [x, y, z] = spot(L, 0, i, 0, .3); return { at: [x, y * .7, z], r: phone ? .5 : .42, rise: 38, turn: -.2 }; },
+    place: () => ({ at: [across(L, LAST, phone ? .7 : 1), L.rows[LAST][5], deep - (phone ? .8 : .42)], r: phone ? .95 : .75, rise: 46 }), rest: () => ({ at: foot(MANY - 1), r: .7, rise: 44, turn: -.16 }), ...views,
   };
-}
+  return (part, place) => { const view = all[part]?.(place); return view && { turn: 0, inner: [], ...view }; };
+};
 
-export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2, phone: 4.2 };
+/* ---- The whole picture ---- */
+// `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest: between two numbers of every row.
+// Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
+const LAYOUTS = {
+  wide: (L) => ({ eye: L.eye, fit: { tall: 6, wide: 10.56, words: 234 }, rest: 0, names: [
+    ['list', spot(L, 0, 0, -.5, -.1), [-3.75, -2.51]], ['pair', spot(L, 2, 0, -.5, 0), [-4.7, -.71]], ['half', spot(L, 3, 0, -.5, 0), [-4.7, .33]], ['sorted', spot(L, LAST, 0, -.5, 0), [-4.7, 1.41]], ['single', spot(L, 1, 7, .5, -.1), [5.0, -1.84]], ['merge', sign(L, 5, .96, .12), [5.0, -.05]],
+    ['code', lift(L.eye).to(L.card[0] + .32, L.card[1] + CARD.tall, CARD.high), [5.2, 1.66]]] }),
+  phone: (L) => ({ eye: L.eye, fit: { tall: 9.2, wide: 8.3, words: 4 }, rest: 0, names: [['list', spot(L, 0, 2, 0, -.5), [-2.2, -4.4]], ['single', spot(L, 1, 7, .5, -.5), [3.3, -4.4]], ['sorted', lift(L.eye).to(-2.7, frames(L, LAST)[0][3], L.rows[LAST][5]), [-2.45, 3.05]]] }),
+};
+
+export default {
+  name: 'sort', parts: PARTS, own: OWN, action: 'Run it', story,
+  layout(phone) { const L = plan(phone); let views; return { ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: (...asked) => (views ??= near(L, phone))(...asked) }; },
+  ground: (phone) => ({ bounds: plan(phone).bounds, heights: [0, .8], hole: [] }),
+};
