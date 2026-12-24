@@ -50,9 +50,11 @@ export const UNSEEN = even(RING, RING.reduce((sum, [n, h], i) => sum + hyp(n - R
 
 /* ---- Somebody 1.7 m tall, who walks in: how long his pieces are, from joint to joint ---- */
 export const LIMB = .42, BACK = .54;                   // a thigh, a shin, half an arm; and from the hip to the shoulders
-// What he goes on: the passages, the gallery with the high step at its head, and the rooms behind it. Around the granite blocks he goes by a way of his own, `aside` from 0 to 1.
+// What he goes on: the passages, the gallery with the high step at its head, and the rooms behind it. Around the granite blocks he goes by a way that was cut later, up to 1.72 m over the floor of the passage (`aside`, from 0 to 1).
 const floor = (n) => (n > UP[0][0] ? down(n) : n > UP[1][0] ? up(n) : n > .6 ? GALLERY.floor(n) : mix(43, GALLERY.floor(.6), clamp(n / .6)));
-export const aside = (n) => smooth(78.2, 74.9, n) * smooth(66, 70, n), tread = (n) => floor(n) + 2.2 * aside(n);
+export const aside = (n) => smooth(78.2, 74.9, n) * smooth(66, 70, n), tread = (n) => floor(n) + 1.72 * aside(n);
+// … and that way itself, every 25 cm: its two sides, and whether it has a wall below, or is still open to the passage
+export const AROUND = Array.from({ length: 44 }, (_, i) => { const n = 77.6 - i / 4, up = 1.72 * aside(n) - .04; return { low: [n, floor(n) + Math.max(1.2, up)], high: [n, floor(n) + up + 1.1], shut: up > 1.34 }; });
 // Where it is so low that he has to stoop: he begins to, he does, he still does, he is up again.
 export const LOW = [[101.75, 101.55, 41.6, 40.7], [-.1, -.7, -3.2, -3.9], [-4.3, -5, -8.6, -9.1]];
 
