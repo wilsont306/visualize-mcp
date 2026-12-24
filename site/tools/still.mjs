@@ -13,14 +13,14 @@ const site = await serve(), browser = await chromium.launch({ args: ['--use-angl
 for (const name of names) for (const { end, phone, across, down, size, dots } of STILLS) {
   const page = await browser.newPage({ deviceScaleFactor: dots, bypassCSP: true }); page.on('pageerror', (error) => { throw error; });
   await page.goto(`${site.address}hero/hero.css`); await page.setContent('<link rel="stylesheet" href="/hero/hero.css"><style>body { margin: 0; } .hero-frame { height: 100vh; } .seam, .tell { display: none; }</style><div class="hero-frame"></div>');
-  const fit = await page.evaluate(async ({ name, phone, across, down }) => { const { fit } = (await import(`/hero/scenes/${name}.js`)).default.layout(phone); return { wide: fit.wide * across, tall: fit.tall * down, words: 0 }; }, { name, phone, across, down });
-  await page.setViewportSize({ width: Math.round(fit.wide * size), height: Math.round(fit.tall * size) });
+  const { wide, tall } = await page.evaluate(async ({ name, phone }) => (await import(`/hero/scenes/${name}.js`)).default.layout(phone).fit, { name, phone });
+  const width = Math.round(wide * across * size), height = Math.round(tall * down * size), fit = { wide: width / size, tall: height / size, words: 0 }; await page.setViewportSize({ width, height });
   await page.evaluate(async ({ name, phone, fit }) => {
     const [{ picture }, { default: scene }] = await Promise.all([import('/hero/picture.js'), import(`/hero/scenes/${name}.js`), document.fonts.ready]), layout = { ...scene.layout(phone), names: [], fit, rest: fit.wide / 2 };
     await picture(document.querySelector('.hero-frame'), { ...scene, layout: () => layout }, { calm: { matches: true }, phone }).ready; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   }, { name, phone, fit });
   const shot = (await page.screenshot()).toString('base64'); let bytes, fine = .8;
   do { bytes = Buffer.from(await page.evaluate(async ([shot, fine]) => { const image = new Image(); image.src = `data:image/png;base64,${shot}`; await image.decode(); const { width, height } = image, canvas = Object.assign(document.createElement('canvas'), { width, height }); canvas.getContext('2d').drawImage(image, 0, 0); return canvas.toDataURL('image/webp', fine).split(',')[1]; }, [shot, fine]), 'base64'); fine -= .06; } while (bytes.length > HEAVY * 1000 && fine > .3);
-  await writeFile(join(SITE, 'hero', `${name}${end}.webp`), bytes); const { width, height } = page.viewportSize(); console.log(`${name}${end}.webp`, `width="${Math.round(width * dots)}" height="${Math.round(height * dots)}"`, `${(bytes.length / 1000).toFixed(0)} kB`); await page.close();
+  await writeFile(join(SITE, 'hero', `${name}${end}.webp`), bytes); console.log(`${name}${end}.webp`, `width="${Math.round(width * dots)}" height="${Math.round(height * dots)}"`, `${(bytes.length / 1000).toFixed(0)} kB`); await page.close();
 }
 await browser.close(); site.close();

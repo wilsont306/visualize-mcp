@@ -213,6 +213,6 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     join() { cover(join, null); },
     // Gives back all that the graphics card keeps for this picture, but not while it is still busy with its programs.
     async off() { gone = true; await learning; for (const m of [only, ...solids, ...lines]) { m.geometry.dispose(); m.dispose?.(); } for (const one of own) one.dispose(); if (learned && !known) known = materials; else for (const m of materials) m.dispose(); },
-    resize(w, h, dots) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); asked = false; renderer.setPixelRatio(dots); renderer.setSize(w, h, false); const { width, height } = renderer.domElement; both.setSize(width, height); U.size.value.set(width / 2, height / 2); U.dots.value = dots; },
+    resize(w, h, dots) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); asked = false; const { domElement: canvas } = renderer, [width, height] = [w, h].map((v) => Math.round(v * dots)); renderer.setSize(width, height, false); Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` }); both.setSize(width, height); U.size.value.set(width / 2, height / 2); U.dots.value = dots; },
   };
 }

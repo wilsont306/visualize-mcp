@@ -28,7 +28,7 @@ export function picture(frame, scene, { calm, phone }) {
   const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
   const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); cut = true; wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
-  let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0; const full = Math.min(2, devicePixelRatio); let dots = full;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved
+  let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0, full = 0, dots = 0;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved; `full`: how many dots a pixel has, and `dots`: how many just now
 
   /* ---- Where the reader stands: what he looks at, how far off, how steeply, from which side, and how far aside of the middle that is shown ---- */
   const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, home = null;   // `close`: what one has gone up to; `home`: the name that gets the focus back
@@ -39,8 +39,10 @@ export function picture(frame, scene, { calm, phone }) {
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
   const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, 0] : [.11, 0] });
+  // The drawing has whole dots of the screen, else all its lines would be a little blurred: the rest of the last one is cut off by the box. Says whether it had another size before.
   const size = () => {
-    W = stage.clientWidth; H = stage.clientHeight; const foot = H < LOW ? ROW : 0; whole.aside = [0, -foot / 2 / H]; k = Math.min((H - foot) / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = tale ? watch(tale.t) : close ? beside(close) : whole; look(); line.resize();
+    const dot = devicePixelRatio, sharp = Math.min(2, dot), { width, height } = stage.getBoundingClientRect(), [w, h] = [width, height].map((v) => Math.ceil(v * dot - .05) / dot); if (!w || (w === W && h === H && sharp === full)) return false;
+    W = w; H = h; dots = full = sharp; const foot = H < LOW ? ROW : 0; whole.aside = [0, -foot / 2 / H]; k = Math.min((H - foot) / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = tale ? watch(tale.t) : close ? beside(close) : whole; look(); line.resize(); return true;
   };
   // Part of the way from one view to another, so that one comes nearer at an even pace and what one goes up to stays before one.
   const toward = (from, to, u) => {
@@ -149,7 +151,7 @@ export function picture(frame, scene, { calm, phone }) {
   async function prepare() { built = false; told?.put(light); await light.prepare(); if (signal.aborted) return; if (tale) told.put(light, tale.t); built = true; draw(); }
   canvas.addEventListener('webglcontextrestored', prepare, { signal });
   return {
-    ready, play() { on = true; begin(); if (tale) wake(); }, pause() { on = false; }, resize() { if (stage.clientWidth) { size(); show(); if (built) draw(); } },
+    ready, play() { on = true; begin(); if (tale) wake(); }, pause() { on = false; }, resize() { if (size()) { show(); if (built) draw(); } },
     calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); },
   };
 }

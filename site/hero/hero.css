@@ -8,10 +8,10 @@
 
 /* The box with the picture, and under it the subjects */
 .hero-card { position: relative; display: flex; flex: 1; flex-direction: column; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: 14px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
-.hero-frame { position: relative; flex: 1; min-height: 0; container-type: size; } .hero-stage { position: absolute; inset: 0; overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* The textbook page as a picture, made by tools/still.mjs, which says how far it reaches: what one sees first, and without scripts or 3D. It is as large as the drawing that takes its place; `--words`: how many pixels the names need beside that (`fit` in its scene). */
-.still { --words: 234px; position: absolute; inset: 0; overflow: hidden; } [data-of=maths] .still { --words: 130px; } [data-of=history] .still { --words: 200px; }
-.still img { position: absolute; left: 50%; top: 50%; width: calc((100% - var(--words)) * 2.2); height: 130%; max-width: none; object-fit: contain; transform: translate(-50%, -50%); } @container (max-height: 359.9px) { .still img { top: calc(50% - 16px); height: calc((100% - 32px) * 1.3); } }
+.hero-frame { position: relative; flex: 1; min-height: 0; container-type: inline-size; } .hero-stage, .still { position: absolute; inset: 0; height: round(up, 100% - .05px, 1px); overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The textbook page as a picture, made by tools/still.mjs, which says how far it reaches: what one sees first, and without scripts or 3D. It is as large as the drawing that takes its place; `--words`: how many pixels the names need beside that (`fit` in its scene); `--foot`: how many stay free at the foot of a box lower than 360 px, and else none; `--across`, `--down`: how much more than the drawing it shows. */
+.still { --words: 234px; --foot: clamp(0px, (360px - 100%) * 99, 32px); --across: 2.2; --down: 1.3; } [data-of=maths] .still { --words: 130px; } [data-of=history] .still { --words: 200px; }
+.still img { position: absolute; left: calc(50% - (100% - var(--words)) * var(--across) / 2); top: calc((100% - var(--foot)) * (1 - var(--down)) / 2); width: calc((100% - var(--words)) * var(--across)); height: calc((100% - var(--foot)) * var(--down)); max-width: none; object-fit: contain; }
 .subjects { display: flex; justify-content: center; gap: 26px; margin-top: 11px; } .subjects:not(.live) { visibility: hidden; }
 .subjects button { padding: 3px 2px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; } .subjects button:hover, .subjects [aria-pressed=true] { color: var(--ink); } .subjects [aria-pressed=true] { background: linear-gradient(#ffe27a, #ffe27a) 0 92% / 100% 38% no-repeat; }
 
@@ -28,7 +28,7 @@
 @media (max-width: 1060px) { .hero-card { height: clamp(300px, 100svh - 446px, 42vw); } }
 @media (max-width: 700px) {
   .hero-words { padding-inline: 14px; } .hero-words h1 { font-size: min(54px, (100vw - 28px) / 11); } .hero-card { width: calc(100% - 28px); height: 420px; } .name { font-size: 14px; }
-  .still { --words: 8px; } [data-of=cs] .still { --words: 4px; } [data-of=maths] .still, [data-of=history] .still { --words: 0px; } .still img { width: calc((100% - var(--words)) * 1.75); height: 195%; } .subjects { flex-wrap: wrap; gap: 0 22px; }
+  .still { --words: 8px; --across: 1.75; --down: 1.95; } [data-of=cs] .still { --words: 4px; } [data-of=maths] .still, [data-of=history] .still { --words: 0px; } .subjects { flex-wrap: wrap; gap: 0 22px; }
 }
 @media (max-width: 470px) { .subjects { width: 320px; margin-inline: auto; } }
 @media (max-height: 760px) and (min-width: 701px) { .hero-words { padding-top: 20px; } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 13px; } .hero-words .fine { margin-top: 7px; } }
