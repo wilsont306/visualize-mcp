@@ -1,7 +1,8 @@
 /* The first screen: words in the middle, and under them a card: the question, its picture, and the subjects. */
 .hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; background: linear-gradient(#dfe6f3 1px, #fff0 1px) 50% -1px / 28px 28px, linear-gradient(90deg, #dfe6f3 1px, #fff0 1px) 50% 0 / 28px 28px, #fcfdff; }
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; }
-.hero-words h1 { font-size: clamp(34px, min(9.3vw, 8.5svh), 76px); } .hero-words .line { white-space: nowrap; }
+/* Its first line with the longest question is a little over 11 times as wide as its letters are large: so it stands on one line whatever is asked. */
+.hero-words h1 { font-size: min(76px, max(34px, 8.5svh), (100vw - 40px) / 11.4); } .hero-words .line { white-space: nowrap; }
 .hero-words .lede { margin-top: 14px; } .hero-words .ways-in { margin-top: 16px; } .hero-words .fine { margin-top: 9px; }
 .hero-first .btn, .hero-first .pill, .top .btn-small { border-radius: 6px; }
 
@@ -27,9 +28,11 @@
 .hero-bar .say { flex: 1; min-width: 0; font-size: 16px; line-height: 1.3; text-wrap: balance; }
 .hero-bar .act { min-width: 124px; height: 40px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; } .hero-bar .act:hover { background: #2c3548; }
 
-@media (max-width: 1060px) { .hero-card { flex: none; height: max(320px, 42vw); } }
+/* On a wide window all of this fills the first screen. Where the screen is much higher, what comes next follows at once. */
+@media (max-width: 1060px), (min-height: 1200px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-card { flex: none; height: 480px; } }
+@media (max-width: 1060px) { .hero-card { height: clamp(300px, 100svh - 446px, 42vw); } }
 @media (max-width: 700px) {
-  .hero-words h1 { font-size: clamp(30px, 9.1vw, 54px); } .hero-card { width: calc(100% - 28px); height: 420px; } .hero-bar { gap: 12px; height: 68px; padding-inline: 12px; } .hero-bar .say { font-size: 15px; } .name { font-size: 14px; }
+  .hero-words { padding-inline: 14px; } .hero-words h1 { font-size: min(54px, (100vw - 28px) / 11); } .hero-card { width: calc(100% - 28px); height: 420px; } .hero-bar { gap: 12px; height: 68px; padding-inline: 12px; } .hero-bar .say { font-size: 15px; } .name { font-size: 14px; }
   .still img { width: calc((100% - 8px) * 12 / 6.4); height: calc(100% * 7.4 / 6.9); } .subjects { flex-wrap: wrap; gap: 0 22px; }
 }
 @media (max-width: 470px) { .subjects { width: 320px; margin-inline: auto; } }
