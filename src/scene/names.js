@@ -1,11 +1,17 @@
 // Where each name stands, and what its line points at. Names stand in two columns, left and right of the drawing, each near
 // its part, and their lines don't cross. Before the answer a letter stands there, so a letter becomes a name on the spot.
 import { drawing, whole } from './draw.js';
+import { inked, present } from './model.js';
+import { flatWho } from './raster.js';
 import { clamp } from './shape.js';
 import { scaled, view } from './view.js';
 
 export const CELL = 3; // who is where is looked up in cells of 3 by 3 pixels
 const APART = 14; // two dots of name lines are at least this far from each other, in pixels
+const OVER = 7; // a line that runs nearer than that to the dot of another seems to end there
+const SMALL = 10; // a part of fewer cells than that each way is small
+const END = 4; // a dot stands at least so many cells from the end of something thin
+const LAST = 12000; // what a place costs that is only taken when another dot lies on the better one
 const LETTERS = 'ABCDEFGH';
 const ROW = 28; // two letters above each other don't touch
 const STEP = 7; // how finely the places for names lie, from top to bottom
@@ -15,32 +21,85 @@ const HIGH = 340; // a picture with names beside it is no higher than this
 
 /** The letter of each named part: the same at every width, in the chat and on the author's small picture. In the order of the list, what is there from the start first. A ninth has none, and is never placed. */
 export function letters(m) {
-  const there = new Set(m.at(0).filter((g) => !g.hidden).map((g) => g.id));
+  const there = new Set(m.at(0).filter(present).map((g) => g.id));
   const named = m.scene.parts.filter((p) => p.name);
   const order = [...named.filter((p) => there.has(p.id)), ...named.filter((p) => !there.has(p.id))];
   return new Map(order.slice(0, LETTERS.length).map((p, i) => [p.id, LETTERS[i]]));
 }
 /** A moment as cells: whose part is where, on the page and in 3D (flat: only on faces that lie in the page). */
-function cells(pieces, v) {
+export function* cells(pieces, v) {
   const small = scaled(v, 1 / CELL);
-  const { who, page, flat } = whole(drawing(pieces, small, { seen: true, turns: () => 6 }));
-  return { pieces, W: small.W, H: small.H, page, solid: who, flat, arrows: pieces.filter((g) => g.shape === 'arrow' && !g.hidden).map((g) => g.run.map(([x, y]) => v.px(x, y))) };
+  const { who, page, flat } = yield* drawing(pieces, small, { seen: true, turns: () => 6 });
+  return { pieces, W: small.W, H: small.H, page, solid: who, flat, arrows: pieces.filter((g) => inked(g) && !g.hidden).map((g) => ({ id: g.id, run: g.run.map(([x, y]) => v.px(x, y)) })) };
 }
-/** Well inside a part: the places its line can point at, [x, y, how far inside], and how thick the part is there. */
-export function spots(mine, who, W, H) {
+/** How much of a part belongs to its places that are at least k thick: all that is less than k steps from one of them. d: how far inside each cell is. */
+function share(d, W, k) {
+  const far = new Uint8Array(d.length).fill(255);
+  const step = (o, from) => from >= 0 && from < d.length && far[from] + 1 < far[o] && (far[o] = far[from] + 1);
+  for (let o = 0; o < d.length; o++) {
+    if (d[o] >= k) far[o] = 0;
+    else if (d[o]) o % W && step(o, o - 1), step(o, o - W);
+  }
+  let all = 0;
+  let near = 0;
+  for (let o = d.length - 1; o >= 0; o--) {
+    if (!d[o]) continue;
+    if (far[o]) (o + 1) % W && step(o, o + 1), step(o, o + W);
+    all++;
+    if (far[o] < k) near++;
+  }
+  return near / all;
+}
+/** Well inside a part: the places its line can point at, [x, y, how far inside, what it costs to take it], and how thick the part is there. thick: how thick it must be there, of the thickest. */
+export function spots(mine, who, W, H, thick = 0.7) {
   const d = new Uint8Array(W * H);
   let most = 0;
   for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) if (mine[who[o]]) d[o] = Math.min(255, 1 + Math.min(x ? d[o - 1] : 0, y ? d[o - W] : 0));
   for (let o = W * H - 1; o >= 0; o--) if (d[o]) most = Math.max(most, (d[o] = Math.min(d[o], 1 + Math.min((o + 1) % W ? d[o + 1] : 0, o + W < d.length ? d[o + W] : 0))));
   const out = [];
-  const least = Math.max(1, Math.min(6, Math.ceil(most * 0.7)));
-  if (most) for (let o = 0; o < d.length; o++) if (d[o] >= least) out.push([((o % W) + 0.5) * CELL, (Math.floor(o / W) + 0.5) * CELL, d[o]]);
-  const step = Math.ceil(out.length / 60);
-  return { most, out: step > 1 ? out.filter((_, i) => i % step === 0) : out };
+  // Where it is thick, but not only in a lump at the end of something thin: that is not what the part looks like.
+  let least = Math.max(1, Math.min(6, Math.ceil(most * thick)));
+  while (least > 1 && share(d, W, least) < 0.5) least--;
+  const b = [W, H, 0, 0]; // the box round all of it
+  if (most)
+    for (let o = 0; o < d.length; o++) {
+      if (!d[o]) continue;
+      const x = o % W;
+      const y = (o - x) / W;
+      if (d[o] >= least) out.push([(x + 0.5) * CELL, (y + 0.5) * CELL, d[o]]);
+      if (x < b[0]) b[0] = x;
+      if (y < b[1]) b[1] = y;
+      if (x > b[2]) b[2] = x;
+      if (y > b[3]) b[3] = y;
+    }
+  // Of something small the middle: a dot at its edge seems to point at what is beside it. The rest only when another dot is there.
+  if (out.length > 1 && b[2] - b[0] < SMALL && b[3] - b[1] < SMALL) {
+    const mid = [0, 1].map((i) => ((b[i] + b[i + 2] + 1) / 2) * CELL);
+    const off = out.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1]));
+    const near = Math.min(...off) + CELL;
+    return { most, out: out.map((p, i) => (off[i] <= near ? p : [...p, LAST])) };
+  }
+  // And not at the end of something thin: there it seems to point past it.
+  const free = (o, p, n) => {
+    let k = 0;
+    for (let q = o + p; k < n && d[q]; q += p) k++;
+    return k;
+  };
+  const amid = ([x, y]) => {
+    const [c, r] = [Math.floor(x / CELL), Math.floor(y / CELL)];
+    const [o, far] = [r * W + c, 4 * END];
+    const across = [free(o, -1, Math.min(far, c)), free(o, 1, Math.min(far, W - 1 - c))];
+    const up = [free(o, -W, Math.min(far, r)), free(o, W, Math.min(far, H - 1 - r))];
+    const [a, b] = across[0] + across[1] > up[0] + up[1] ? across : up;
+    return Math.min(a, b) >= Math.min(END, (a + b + 1) / 4);
+  };
+  const few = (l, n) => (l.length > n ? l.filter((_, i) => i % Math.ceil(l.length / n) === 0) : l);
+  const good = least > END ? [] : few(out, 240).filter(amid);
+  return { most, out: few(good.length ? good : out, 60) };
 }
 const whose = (pieces, ok) => {
   const mine = new Uint8Array(256);
-  pieces.forEach((g, i) => (mine[i + 1] = !g.hidden && ok(g) ? 1 : 0));
+  pieces.forEach((g, i) => (mine[i + 1] = present(g) && ok(g) ? 1 : 0));
   return mine;
 };
 /** Where a part's name can point: at the part, and in a space at the liquid in it. A liquid with a name of its own only counts when nothing else of the space shows. */
@@ -64,17 +123,28 @@ export function onLine(run, t) {
     return [run[i][0] + (run[i + 1][0] - run[i][0]) * k, run[i][1] + (run[i + 1][1] - run[i][1]) * k];
   }
 }
-const cross = (a, b, c, d) => {
+export const cross = (a, b, c, d) => {
   const s = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
   return s(a, b, c) !== s(a, b, d) && s(c, d, a) !== s(c, d, b);
 };
-/** Of some places the best for a line that ends at `end`: near it, well inside, and not beside another line's dot. */
-function nearest(places, end, taken = []) {
-  let best = null;
-  let least = Infinity;
+/** How far a point is from the stretch between two others. */
+const away = (p, a, b) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+};
+/** How badly two lines, each from a name to its dot, get in each other's way: they cross, one runs over the other's dot. Of an arrow only that a dot is on it. */
+const clash = ([a, p], [b, q, arrow]) => (!arrow && cross(a, p, b, q) ? 1 : 0) + (away(p, b, q) < OVER || (!arrow && away(q, a, p) < OVER) ? 0.5 : 0);
+const beside = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < APART;
+const onto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < OVER;
+/** Of some places the best for a line that ends at `end`: near it, well inside, not beside another line's dot, and not across another line. */
+function nearest(places, end, lines = []) {
+  const dots = lines.filter(([, , arrow]) => !arrow);
+  let [least, best] = [Infinity, null];
   for (const p of places) {
-    const close = taken.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < APART);
-    const d = Math.hypot(p[0] - end[0], p[1] - end[1]) - p[2] * 3 + (close ? 1e4 : 0);
+    let d = Math.hypot(p[0] - end[0], p[1] - end[1]) - p[2] * 3 + (p[3] ?? 0);
+    if (d < least && dots.some(([, q]) => beside(p, q))) d += dots.some(([, q]) => onto(p, q)) ? 3e4 : 1e4;
+    if (d < least) for (const l of lines) d += 300 * clash([end, p], l);
     if (d < least) [least, best] = [d, p];
   }
   return best;
@@ -120,12 +190,13 @@ function fits(text, mine, who, W, { n, x, y, x0, x1, y0, y1 }, clear) {
   }
   return null;
 }
-/** Words printed on the parts themselves, at every moment: a row's all in one size. small: the parts whose word doesn't fit. */
+/** Words printed on the parts themselves, at every moment: a row's all in one size, that of the copies in front. The others show theirs
+ *  where there is room for it, so it doesn't matter that some stand behind. small: the parts whose word doesn't fit. */
 export function prints(seen) {
   const small = new Set();
   const at = seen.map((s) => {
     const far = (run) => Array.from({ length: 41 }, (_, k) => onLine(run, k / 40));
-    const along = s.arrows.flatMap(far);
+    const along = s.arrows.flatMap(({ run }) => far(run));
     const sizes = {};
     const clear = (x, y) => along.every((p) => Math.abs(p[0] - x) > 26 || Math.abs(p[1] - y) > 14);
     const out = s.pieces.flatMap((g, i) => {
@@ -134,13 +205,18 @@ export function prints(seen) {
         const room = (sizes[side] ??= extents(s[side], s.W, s.pieces.length))[i + 1];
         return fits(g.print, i + 1, s[side], s.W, room, clear) ?? fits(g.print, i + 1, s[side], s.W, room, () => true);
       };
-      return [{ id: g.id, text: g.print, page: place('page'), solid: place('flat') ?? place('solid') }];
+      return [{ id: g.id, text: g.print, behind: Boolean(g.back), page: place('page'), solid: place('flat') ?? place('solid') }];
     });
     for (const id of new Set(out.map((w) => w.id))) {
       const row = out.filter((w) => w.id === id);
-      if (row.some((w) => !w.page || !w.solid)) small.add(id);
-      const size = Math.min(...row.flatMap((w) => [w.page, w.solid].filter(Boolean).map((p) => p[2])));
-      for (const w of row) for (const p of [w.page, w.solid]) if (p) p[2] = size;
+      const front = row.filter((w) => !w.behind);
+      if (front.some((w) => !w.page || !w.solid)) small.add(id);
+      const size = Math.min(...front.flatMap((w) => [w.page, w.solid].filter(Boolean).map((p) => p[2])));
+      for (const w of row)
+        for (const side of ['page', 'solid']) {
+          if (w[side]?.[2] < size) w[side] = null;
+          else if (w[side]) w[side][2] = size;
+        }
     }
     return out;
   });
@@ -154,27 +230,33 @@ function points(m, v, seen, words) {
     return out.length ? { ...got, out } : got;
   };
   const by = letters(m);
+  const fine = []; // the page dot by dot, at the moments where that is asked for
   return m.scene.parts
     .filter((p) => by.has(p.id))
     .map((p) => {
       const when = seen.map((s, n) => {
-        const there = s.pieces.filter((g) => g.id === p.id && !g.hidden);
+        const there = s.pieces.filter((g) => g.id === p.id && present(g));
         if (!there.length) return null;
-        if (p.shape === 'arrow') {
+        if (inked(p)) {
           const both = { most: 4, out: there.flatMap((g) => [0.3, 0.4, 0.5, 0.6].map((t) => [...onLine(g.run.map(([x, y]) => v.px(x, y)), t), 3])) };
           return { page: both, solid: both, both: both.out };
         }
         const page = free(own(s.pieces, p.id, s.page, s.W, s.H), n, 'page');
         if (!page.most) {
-          // Thinner than a cell, and still to be seen: the middle of its first copy.
-          const [x, y] = v.px(there[0].cx, there[0].cy);
-          page.out = [[x, y, 1]];
-          page.most = 1;
+          // Thinner than a cell, and perhaps still to be seen. If not, nothing points at it at this moment.
+          fine[n] ??= flatWho(s.pieces, v);
+          const dots = [];
+          fine[n].forEach((w, o) => page.mine[w] && dots.push(o));
+          if (dots.length) {
+            const o = dots[dots.length >> 1];
+            page.out = [[(o % v.W) + 0.5, Math.floor(o / v.W) + 0.5, 1]];
+            page.most = 1;
+          }
         }
         const solid = free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid');
         // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the line passes.
         const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
-        return { page, solid, both };
+        return { page, solid, both: both.some((q) => !q[3]) ? both : [] };
       });
       return { p, when, first: when.findIndex((w) => w?.page.most) };
     });
@@ -198,7 +280,8 @@ function* put(m, v, seen, words, { small, rim, wide, tall }) {
       return false;
     }).length;
   const places = shown.map((i) => (i.when[i.first].both.length ? i.when[i.first].both : i.when[i.first].page.out));
-  const spot = places.map((out) => X.map((x) => out.reduce((a, b) => (Math.abs(b[0] - x) - b[2] * 4 < Math.abs(a[0] - x) - a[2] * 4 ? b : a))));
+  const dear = (p, x) => Math.abs(p[0] - x) - p[2] * 4 + (p[3] ?? 0);
+  const spot = places.map((out) => X.map((x) => out.reduce((a, b) => (dear(b, x) < dear(a, x) ? b : a))));
   const price = shown.map((_, k) =>
     X.map((x, side) =>
       Float32Array.from({ length: slots }, (_, j) => {
@@ -240,6 +323,7 @@ function* put(m, v, seen, words, { small, rim, wide, tall }) {
     return { cost, put };
   };
   const tries = [];
+  const ink = seen.map((s) => s.arrows.flatMap(({ id, run }) => run.slice(1).map((p, i) => [run[i], p, id])));
   yield;
   for (let code = 0; code < 1 << n; code++) {
     if (code % 64 === 63) yield;
@@ -257,21 +341,26 @@ function* put(m, v, seen, words, { small, rim, wide, tall }) {
     const tips = t.put.map(() => []);
     let faults = 0;
     seen.forEach((_, s) => {
-      const taken = [];
-      t.put.forEach(({ k, end }, i) => {
+      const there = t.put.flatMap(({ k, end }, i) => {
         const w = shown[k].when[s];
-        if (!w?.page.out.length && !w?.solid.out.length) return (tips[i][s] = null);
-        const page = w.both.length ? nearest(w.both, end, taken) : nearest(w.page.out, end, taken);
-        const solid = w.both.length ? page : nearest(w.solid.out, end, taken);
-        tips[i][s] = { page, solid };
-        for (const q of [page ?? solid]) {
-          if (taken.some((o) => Math.hypot(q[0] - o[0], q[1] - o[1]) < APART)) faults += 0.5;
-          for (let j = 0; j < i; j++) if (tips[j][s] && cross(end, q, t.put[j].end, tips[j][s].page ?? tips[j][s].solid)) faults++;
-          taken.push(q);
-        }
+        tips[i][s] = null;
+        return w?.page.out.length || w?.solid.out.length ? [{ i, w, end, arrows: ink[s].filter((l) => l[2] !== shown[k].p.id) }] : [];
+      });
+      const line = (a) => [a.end, a.page ?? a.solid];
+      const choose = (a, lines) => {
+        a.page = nearest(a.w.both.length ? a.w.both : a.w.page.out, a.end, lines);
+        a.solid = a.w.both.length ? a.page : nearest(a.w.solid.out, a.end, lines);
+      };
+      const others = (a) => [...there.filter((b) => b !== a).map(line), ...a.arrows];
+      there.forEach((a, n) => choose(a, [...there.slice(0, n).map(line), ...a.arrows]));
+      // The first had to choose without knowing where the others would point.
+      for (const a of there) if (others(a).some((l) => clash(line(a), l))) choose(a, others(a));
+      there.forEach((a, n) => {
+        tips[a.i][s] = { page: a.page, solid: a.solid };
+        for (const b of there.slice(0, n)) faults += clash(line(a), line(b)) + (beside(line(a)[1], line(b)[1]) ? 0.5 : 0);
       });
     });
-    const cost = t.cost + 400 * faults;
+    const cost = t.cost + (500 * faults) / seen.length; // lines that are long are so at every moment
     if (!best || cost < best.cost) best = { cost, faults, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
   }
   const by = letters(m);
@@ -306,7 +395,7 @@ export function frame(m, W, measure, text = 1) {
 export function* placing(m, f) {
   const seen = [];
   for (let n = 0; n <= m.count; n++) {
-    seen.push(cells(m.at(n), f.v));
+    seen.push(yield* cells(m.at(n), f.v));
     yield;
   }
   const { at: words, small: cramped } = prints(seen);

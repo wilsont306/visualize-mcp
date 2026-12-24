@@ -5,14 +5,14 @@
   "simplified": "Drawn much larger than it is. In a real lock you can hardly see the gaps.",
   "guess": {"q": "This key fits the slot, but one of its notches is too deep. What happens when you push it in?", "options": ["One pin still blocks {plug}", "{plug} turns, but with force", "{plug} turns: four pins are enough"], "answer": 0, "because": "The third {upper} still stands half in {plug} and half in {body}. One pin across the edge is enough to stop it.", "after": 1},
   "parts": [
-    {"id": "body", "name": "Body", "shape": "box", "at": [0, 3], "size": [13, 14], "deep": 9, "tone": "grey"},
-    {"id": "plug", "name": "Plug", "in": "body", "shape": "box", "at": [0, 0], "size": [13, 5], "round": "lying", "tone": "straw"},
-    {"id": "shaft", "empty": true, "in": ["body", "plug"], "shape": "box", "at": [-4, 3.5], "size": [1.4, 10], "round": "standing", "row": {"n": 5, "step": 2}},
-    {"id": "cap", "in": "body", "shape": "box", "at": [0, 8.9], "size": [11, 0.8], "tone": "sky"},
-    {"id": "key", "name": "Key", "in": "plug", "hide": "left", "shape": "path", "points": [[-6.5, -2], [6.5, -2], [6.5, 0.9], [4.65, 0.8], [3.35, 0.8], [2.65, 0.5], [1.35, 0.5], [0.65, 0.2], [-0.65, 0.2], [-1.35, 0.2], [-2.65, 0.2], [-3.35, 1], [-4.65, 1], [-5.6, 0.4], [-6.5, -0.6]], "deep": 0.8, "tone": "white"},
-    {"id": "lower", "name": "Lower pin", "in": "shaft", "shape": "box", "size": [1.2, [1.5, 2.3, 1.1, 2, 1.7]], "tone": "red"},
-    {"id": "upper", "name": "Upper pin", "in": "shaft", "on": "lower", "shape": "box", "size": [1.2, 3.4], "tone": "blue"},
-    {"id": "spring", "name": "Spring", "in": "shaft", "on": "upper", "under": "cap", "shape": "spring", "size": [1, 1]}
+    {"id": "body", "name": "Body", "about": "The outer case. It is fixed in the door and never turns.", "shape": "box", "at": [0, 3], "size": [13, 14], "deep": 9, "tone": "grey"},
+    {"id": "plug", "name": "Plug", "about": "Turns with the key and pulls back the bolt.", "in": "body", "shape": "box", "at": [0, 0], "size": [13, 5], "round": "lying", "tone": "straw"},
+    {"id": "shaft", "small": "Pin hole", "about": "Two pins and a spring slide up and down in each.", "empty": true, "in": ["body", "plug"], "shape": "box", "at": [-4, 3.5], "size": [1.4, 10], "round": "standing", "row": {"n": 5, "step": 2}},
+    {"id": "cap", "small": "Cover", "about": "Closes the holes. The springs push against it.", "in": "body", "shape": "box", "at": [0, 8.9], "size": [11, 0.8], "tone": "sky"},
+    {"id": "key", "name": "Key", "about": "Each notch lifts one lower pin. Its depth decides how far.", "in": "plug", "hide": "left", "shape": "path", "points": [[-6.5, -2], [6.5, -2], [6.5, 0.9], [4.65, 0.8], [3.35, 0.8], [2.65, 0.5], [1.35, 0.5], [0.65, 0.2], [-0.65, 0.2], [-1.35, 0.2], [-2.65, 0.2], [-3.35, 1], [-4.65, 1], [-5.6, 0.4], [-6.5, -0.6]], "deep": 0.8, "tone": "white"},
+    {"id": "lower", "name": "Lower pin", "about": "Rides on the key. Each one has its own length.", "in": "shaft", "shape": "box", "size": [1.2, [1.5, 2.3, 1.1, 2, 1.7]], "tone": "red"},
+    {"id": "upper", "name": "Upper pin", "about": "As long as it reaches into the plug, the plug can't turn.", "in": "shaft", "on": "lower", "shape": "box", "size": [1.2, 3.4], "tone": "blue"},
+    {"id": "spring", "name": "Spring", "about": "Pushes both pins down, so that they follow the key.", "in": "shaft", "on": "upper", "under": "cap", "shape": "spring", "size": [1, 1]}
   ],
   "stages": [
     {"do": "Push this key in", "then": "Four pins line up with the edge. The third stays too low.", "show": "key", "lit": ["key", "upper.3"], "change": {"lower.1": {"at": [-4, 1.75]}, "lower.2": {"at": [-2, 1.35]}, "lower.3": {"at": [0, 0.75]}, "lower.4": {"at": [2, 1.5]}, "lower.5": {"at": [4, 1.65]}}},

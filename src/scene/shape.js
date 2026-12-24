@@ -8,10 +8,10 @@ const arc = (cx, cy, rx, ry, from, to, n) =>
     const a = mix(from, to, i / n) * RAD;
     return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
   });
-export function box(x0, y0, x1, y1, corner = 0) {
+export function box(x0, y0, x1, y1, corner = 0, n = 6) {
   const r = Math.min(corner, (x1 - x0) / 2, (y1 - y0) / 2);
   if (!(r > 0)) return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  return [...arc(x1 - r, y0 + r, r, r, -90, 0, 6), ...arc(x1 - r, y1 - r, r, r, 0, 90, 6), ...arc(x0 + r, y1 - r, r, r, 90, 180, 6), ...arc(x0 + r, y0 + r, r, r, 180, 270, 6)];
+  return [...arc(x1 - r, y0 + r, r, r, -90, 0, n), ...arc(x1 - r, y1 - r, r, r, 0, 90, n), ...arc(x0 + r, y1 - r, r, r, 90, 180, n), ...arc(x0 + r, y0 + r, r, r, 180, 270, n)];
 }
 export const oval = (cx, cy, w, h, n = 48) => arc(cx, cy, w / 2, h / 2, 0, 360, n).slice(0, -1);
 
@@ -37,31 +37,33 @@ export function curve(points, closed, per = 6) {
   return out;
 }
 /** A soft outline through all its points, but a foot stays flat: two neighbours that are the lowest and equally low. */
-export function soft(points) {
+export function soft(points, per) {
   const low = Math.min(...points.map((p) => p[1]));
   const near = low + 1e-3 * (Math.max(...points.map((p) => p[1])) - low);
   const i = points.findIndex((p, k) => p[1] < near && points[(k + 1) % points.length][1] < near);
-  return i < 0 ? curve(points, true) : curve([...points.slice(i + 1), ...points.slice(0, i + 1)], false);
+  return i < 0 ? curve(points, true, per) : curve([...points.slice(i + 1), ...points.slice(0, i + 1)], false, per);
 }
 
-/** The outline of a line that is `wide` wide: its corners are mitred, its ends are flat. */
-export function ribbon(run, wide) {
-  const left = [];
-  const right = [];
+/** At each point of a line, how its left edge lies there if the line is 1 wide to that side: corners are mitred. */
+export function bends(run) {
   const way = (a, b) => {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
   };
-  run.forEach((p, i) => {
+  return run.map((p, i) => {
     const u = i ? way(run[i - 1], p) : way(p, run[1]);
     const v = i + 1 < run.length ? way(p, run[i + 1]) : u;
     const m = [-(u[1] + v[1]), u[0] + v[0]];
     const d = Math.hypot(...m) || 1;
-    const k = ((wide / 2) * Math.min(2, 1 / Math.max(0.3, (m[0] * -u[1] + m[1] * u[0]) / d))) / d;
-    left.push([p[0] + m[0] * k, p[1] + m[1] * k]);
-    right.push([p[0] - m[0] * k, p[1] - m[1] * k]);
+    const k = Math.min(2, 1 / Math.max(0.3, (m[0] * -u[1] + m[1] * u[0]) / d)) / d;
+    return [m[0] * k, m[1] * k];
   });
-  return [...right, ...left.reverse()];
+}
+/** The outline of a line that is `wide` wide. Its ends are flat. */
+export function ribbon(run, wide) {
+  const side = bends(run);
+  const edge = (r) => run.map(([x, y], i) => [x + side[i][0] * r, y + side[i][1] * r]);
+  return [...edge(-wide / 2), ...edge(wide / 2).reverse()];
 }
 
 export const area = (l) => l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0) / 2;
@@ -100,6 +102,29 @@ export function reach(l, x) {
     hi = Math.max(hi, ...y);
   }
   return [lo, hi];
+}
+/** A round outline whose halves differ a little, made the same on both sides of its line: halfway between them. lie: that line is level. */
+export function evened(l, axis, lie) {
+  const pts = lie ? l.map(([x, y]) => [y, x]) : l; // [across the line, along it]
+  const along = [...new Set(pts.map((p) => p[1]))].sort((a, b) => a - b);
+  const right = [];
+  for (let i = 1; i < along.length; i++) {
+    const [a, b] = [along[i - 1], along[i]];
+    // Between two corners both halves run straight, so two places on the way tell how wide it is at the ends.
+    const wide = [0.25, 0.75].map((t) => {
+      const h = mix(a, b, t);
+      const at = pts.flatMap((p, k) => {
+        const q = pts[(k + 1) % pts.length];
+        return p[1] > h !== q[1] > h ? [mix(p[0], q[0], (h - p[1]) / (q[1] - p[1]))] : [];
+      });
+      return at.length > 2 ? NaN : (Math.max(axis, ...at) - Math.min(axis, ...at)) / 2;
+    });
+    if (wide.some(Number.isNaN)) return l; // more than one stretch across: no simple bowl or bottle
+    right.push([axis + Math.max(0, wide[0] - (wide[1] - wide[0]) / 2), a], [axis + Math.max(0, wide[1] + (wide[1] - wide[0]) / 2), b]);
+  }
+  const all = [...right, ...right.map(([r, h]) => [2 * axis - r, h]).reverse()];
+  const out = all.filter((p, i) => Math.hypot(p[0] - all.at(i - 1)[0], p[1] - all.at(i - 1)[1]) > 1e-6);
+  return wind(lie ? out.map(([r, h]) => [h, r]) : out);
 }
 /** What of an outline lies under a level y: what a liquid fills. */
 export function under(l, y) {

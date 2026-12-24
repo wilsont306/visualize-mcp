@@ -13,10 +13,10 @@ export const TONES = {
   violet: ['#c6c0ec', '#57519a', 0.18],
   grey: ['#cbd3e2', '#3f4a63', 0.28],
 };
-/** The sheet both sides lie on. under: the edge round a name's line, so that it shows on any colour. */
+/** The sheet both sides lie on. under: the edge round a name's line, so that it shows on any colour. pale: how much of it lies over the other parts while a hand points at one. */
 export const LOOKS = {
-  light: { paper: '#fbfcfe', rule: '#dbe5f4', ink: '#1d2433', under: '#ffffff', shade: '#1c2f5c', shadow: 0.14, dim: 1 },
-  dark: { paper: '#1d1e21', rule: '#2e3036', ink: '#ecedf0', under: '#151618', shade: '#000000', shadow: 0.42, dim: 0.9 },
+  light: { paper: '#fbfcfe', rule: '#dbe5f4', ink: '#1d2433', under: '#ffffff', shade: '#1c2f5c', shadow: 0.14, dim: 1, pale: 0.45 },
+  dark: { paper: '#1d1e21', rule: '#2e3036', ink: '#ecedf0', under: '#151618', shade: '#000000', shadow: 0.42, dim: 0.9, pale: 0.5 },
 };
 export const INK = '#1d2433'; // the edge round a thing, in both looks
 export const NOW = '#ffe27a'; // what happens now: its name, the marker line round it, the grip of the line

@@ -1,0 +1,163 @@
+// What the author of a picture hears about it: what the tool has put right by itself, how each part was understood, and where each
+// space opens. What is wrong with a picture is said in check.js alone. The lesson page needs nothing of this.
+import { LIMITS, PHONE, checkScene, short } from './check.js';
+import { bare, copies, floats, inked, list, roomIn } from './model.js';
+import { frame, letters } from './names.js';
+import { openings, opensInto } from './open.js';
+import { bounds, inside } from './shape.js';
+import { scaled } from './view.js';
+import { and, isTable, late } from './words.js';
+
+const L = LIMITS;
+
+// ---- What the tool puts right
+/** A part without its name, and without what is said of it: that is read under the name. */
+const plain = ({ name, about, ...p }) => p;
+/** Each part after those it names. */
+function sorted(parts) {
+  const out = [];
+  const put = (p, way) => {
+    if (out.includes(p) || way.includes(p)) return;
+    for (const id of ['in', 'on', 'under', 'with'].flatMap((k) => list(p[k]))) for (const q of parts) if (q.id === bare(id)) put(q, [...way, p]);
+    out.push(p);
+  };
+  parts.forEach((p) => put(p, []));
+  return out;
+}
+/** What was given a place in a room of what it stands on or hangs from, and doesn't say that it is in there: id -> [the room, the thing]. */
+function indoors(m) {
+  const at = new Map();
+  const pieces = m.at(0);
+  for (const p of m.scene.parts) {
+    const holds = [...list(p.on), ...list(p.under)].map(bare);
+    if (!holds.length || !(p.at || p.points) || list(p.in).some((id) => !holds.includes(bare(id)))) continue;
+    const [x0, y0, x1, y1] = p.points ? bounds([p.points]) : [...p.at, ...p.at];
+    const room = pieces.find((s) => s.empty && list(s.in).some((id) => holds.includes(bare(id))) && s.loops.some((l) => inside(l, (x0 + x1) / 2, (y0 + y1) / 2)));
+    if (room) at.set(p.id, [room.key, holds.find((id) => list(room.in).some((k) => bare(k) === id))]);
+  }
+  return at;
+}
+/**
+ * Checked, and first put right where there is only one way to do it: a refusal would cost the author a try, only to tell him just that.
+ * scene: the picture as it is then. did: what was done, in words for the author. The rest as from checkScene.
+ */
+export function mended(given) {
+  if (!isTable(given) || ![given.parts, given.stages ?? []].every((l) => Array.isArray(l) && l.length <= 2 * L.parts && l.every(isTable))) return { scene: given, did: [], ...checkScene(given) };
+  const did = [];
+  let scene = { ...given, parts: sorted(given.parts) };
+  // The question and the answers name what has no letter yet.
+  if (isTable(given.guess)) {
+    const word = (t) => (typeof t !== 'string' ? t : t.replace(/\{([^}]*)\}/g, (all, id) => {
+      const p = given.parts.find((q) => q.id === id);
+      if (typeof p?.name !== 'string' || !late(given.parts, p)) return all;
+      did.push(`${id} is not there yet when the student guesses, and has no letter: the text says "${p.name}" instead of {${id}}.`);
+      return p.name;
+    }));
+    const { q, options } = given.guess;
+    scene.guess = { ...given.guess, q: word(q), options: Array.isArray(options) ? options.map(word) : options };
+  }
+  // One name too many: those that no text speaks of are not needed, the last in the list first.
+  const named = scene.parts.filter((p) => typeof p.name === 'string');
+  const texts = JSON.stringify([given.caption, given.simplified, given.guess, list(given.stages).map((t) => [t.do, t.then, t.say])]).toLowerCase();
+  const quiet = named.filter((p) => !texts.includes(`{${p.id}}`.toLowerCase()) && !texts.includes(p.name.toLowerCase())).slice(L.named[1] - named.length);
+  if (named.length > L.named[1] && named.length - quiet.length <= L.named[1]) {
+    scene.parts = scene.parts.map((p) => (quiet.includes(p) ? plain(p) : p));
+    did.push(`${named.length} parts have a name, and at most ${L.named[1]} can. No text speaks of ${and(quiet.map((p) => p.name))}, so ${quiet.length > 1 ? 'they have' : 'it has'} none now.`);
+  }
+  let now = checkScene(scene);
+  const inner = now.m ? indoors(now.m) : new Map();
+  if (inner.size) {
+    scene = { ...scene, parts: sorted(scene.parts.map((p) => (inner.has(p.id) ? { ...p, in: [inner.get(p.id)[0], ...list(p.in)] } : p))) };
+    for (const [id, [room, thing]] of inner) {
+      const under = scene.parts.find((p) => p.id === id).under !== undefined;
+      did.push(`${id} has its place in ${room}, so it was given in: "${room}" and ${under ? 'hangs there, not below' : 'stands there, not on top of'} ${thing}.`);
+    }
+    now = checkScene(scene);
+  }
+  for (let tries = 0; now.sunk?.size && tries < 4; tries++) {
+    const { sunk } = now;
+    const next = { ...scene, parts: sorted(scene.parts.map((p) => (sunk.has(p.id) ? { ...p, in: [...list(p.in), sunk.get(p.id).in] } : p))) };
+    const then = checkScene(next);
+    if (then.problems.length >= now.problems.length) break;
+    for (const [id, how] of sunk) {
+      const all = list(next.parts.find((p) => p.id === id).in).map((k) => `"${k}"`);
+      if (how.on) did.push(`${id} goes on into ${how.in}, so it was given in: [${all.join(', ')}]. If it should end there, make it smaller.`);
+      else did.push(`${id} lies in ${how.in}${how.when}, so it was given in: "${how.in}". If you want them side by side, move one.`);
+    }
+    [scene, now] = [next, then];
+  }
+  // A name on something too small for a letter on a phone: it is read from near instead, or it goes. Not when a text needs the letter.
+  const told = JSON.stringify([scene.guess, list(scene.stages)]);
+  const lost = new Map([...(now.tiny ?? [])].filter(([id]) => !told.includes(`{${id}}`)));
+  for (const [way, done] of lost.size ? [[({ name, ...p }) => ({ ...p, small: name }), 'its name shows only from near'], [plain, 'its name was taken away']] : []) {
+    const next = { ...scene, parts: scene.parts.map((p) => (lost.has(p.id) ? way(p) : p)) };
+    const then = checkScene(next);
+    if (then.problems.length >= now.problems.length) continue;
+    for (const [id, { why, size, more }] of lost) did.push(`${id} ${why}, so ${done}. If the student needs it, make it ${size}${more.startsWith('.') ? more : '.'}`);
+    [scene, now] = [next, then];
+    break;
+  }
+  return { ...now, scene, did: [...new Set(did)] };
+}
+/** Where the spaces are open at each moment: id -> in words, '' when closed all round. */
+function open(m) {
+  const v = scaled(frame(m, 2 * PHONE, (name) => ({ wide: name.length * 7, lines: 1 })).v, 1);
+  const spaces = m.scene.parts.filter((p) => p.empty).map((p) => p.id);
+  return Array.from({ length: m.count + 1 }, (_, n) => {
+    const pieces = m.at(n);
+    const all = openings(pieces, v);
+    return new Map(spaces.filter((id) => pieces.some((g) => g.id === id && all.has(g.key))).map((id) => [id, opensInto(pieces, all, id)]));
+  });
+}
+/** What each stage opens or shuts: a list for each. */
+export function opened(m) {
+  const [first, ...later] = open(m);
+  return later.map((now) => {
+    const said = [...now].filter(([id, to]) => first.has(id) && first.get(id) !== to).map(([id, to]) => (to ? `${id} now opens ${to}` : `${id} is now closed all round`));
+    for (const [id, to] of now) first.set(id, to);
+    return said;
+  });
+}
+/** How each part was understood. */
+export function understood(m) {
+  const ways = new Map(open(m).reverse().flatMap((now) => [...now])); // as each is when it is there for the first time
+  const first = new Map(); // of each part, its first copy
+  for (const g of m.at(0)) if (!first.has(g.id)) first.set(g.id, g);
+  const letter = letters(m);
+  const u = (n) => short(n / m.scene.unit);
+  const what = (g) => {
+    if (inked(g)) return g.shape === 'line' ? 'a dashed line' : 'an arrow';
+    if (g.shape === 'fill') return `a liquid in ${g.home.id}, up to ${short(g.level ?? 1)} of its height`;
+    if (g.way === 'stand' && g.shape === 'oval' && Math.abs(g.w - g.h) < 0.05 * g.w) return 'a ball';
+    return { coil: 'a spring', pipe: 'a round pipe', stand: `round, standing${own(g)}`, lie: `round, lying${own(g)}` }[g.way] ?? `straight, goes ${u(g.far)} back${slot(g)}`;
+  };
+  // Drawn on one side only, a ring round the middle of something (the iris of an eye) becomes a roller of its own.
+  const own = (g) =>
+    g.round && !g.row && g.home?.way === g.way && Math.abs(g.axis - g.home.axis) > 0.04 * Math.max(g.home.w, g.home.h)
+      ? ` about its own middle line (${g.way === 'lie' ? 'y' : 'x'} = ${u(g.axis)}) and not that of ${g.home.id}`
+      : '';
+  // In the cut a slot looks just like a shaft or a hole.
+  const slot = (g) => {
+    const [thin, long] = [Math.min(g.w, g.h), Math.max(g.w, g.h)];
+    const way = ways.get(g.id) ?? '';
+    if (!g.empty || g.deep !== undefined || g.far < 2.5 * thin || long < (g.h > g.w ? 2.5 : 5) * thin || (g.w > g.h && way.includes('above'))) return '';
+    return ` like a slot (a round hole: round: "${g.w > g.h || /to the/.test(way) ? 'lying' : 'standing'}")`;
+  };
+  // Of what has a room in it, whether in there or outside.
+  const rests = (g, q, inner, outer) => q && ways.size && m.scene.parts.some((s) => s.empty && list(s.in).some((id) => bare(id) === q.id)) && (roomIn(q, g.home) ? `${inner} in ${roomIn(q, g.home).id}` : `${outer} ${q.id}`);
+  return m.scene.parts.map((p) => {
+    const g = first.get(p.id);
+    const bulges = !g.cut && !g.empty && ['stand', 'lie', 'pipe'].includes(g.way);
+    const more = [
+      g.empty && `a space in ${and(list(p.in))}`,
+      p.row && `${copies(p)} of them`,
+      ways.has(p.id) && (ways.get(p.id) ? `opens ${ways.get(p.id)}` : 'closed all round'),
+      g.shape !== 'fill' && (g.cut ? 'cut open' : bulges && 'whole: it bulges out of the page'),
+      floats(g) && `floats in ${g.home.id}`,
+      rests(g, g.on[0], 'stands', 'stands on top of'),
+      rests(g, g.hang[0], 'hangs', 'hangs below'),
+      p.hide && (p.hide === true ? 'not there at first' : `comes in from ${p.hide === 'left' || p.hide === 'right' ? `the ${p.hide}` : p.hide}`),
+    ];
+    return `${letter.has(p.id) ? `${letter.get(p.id)} ${p.name} (${p.id})` : p.small ? `near only: ${p.small} (${p.id})` : p.id}: ${[what(g), ...more].filter(Boolean).join(', ')}`;
+  });
+}

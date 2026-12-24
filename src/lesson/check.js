@@ -6,7 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copiedFrom } from '../research/brief.js';
-import { checkScene } from '../scene/check.js';
+import { checkWords } from '../scene/words.js';
 
 export const LIMITS = {
   blocks: 12,
@@ -763,7 +763,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     // v: the way of describing pictures this one was written in. A page that knows another leaves the block out.
     if (b.type === 'scene') {
       if (!isTable(b.picture) || b.picture.v !== 1) bad(`${at}.picture`, 'must be a picture with "v": 1');
-      else for (const problem of checkScene(b.picture, { wordsOnly: true }).problems) bad(`${at}.picture`, problem);
+      else for (const problem of checkWords(b.picture).problems) bad(`${at}.picture`, problem);
     }
 
     if (b.type === 'note') {

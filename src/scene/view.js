@@ -1,4 +1,5 @@
 import { bounds } from './shape.js';
+import { inked } from './model.js';
 
 // The eye. It never moves: before the middle and a little above it, looking straight ahead, so that the page keeps its true
 // shape and the drawing lies exactly on the cut.
@@ -14,7 +15,7 @@ function depth(g) {
 /** m: the model. room: what is kept free at each side for names, in pixels. One view serves every stage, so nothing jumps. */
 export function view(m, W, H, room) {
   const all = Array.from({ length: m.count + 1 }, (_, n) => m.at(n)).flat().filter((g) => !g.hidden && !g.empty);
-  const solid = all.filter((g) => g.shape !== 'arrow');
+  const solid = all.filter((g) => !inked(g));
   const b = bounds(all.flatMap((g) => g.loops));
   const mx = (b[0] + b[2]) / 2;
   const D = TIMES * Math.max(b[2] - b[0], (b[3] - b[1]) * 1.3);
@@ -38,6 +39,19 @@ export function view(m, W, H, room) {
   };
   return { W, H, s, x0, y1, eye, floor: b[1], box: b, edge, px, page: (X, Y) => [X / s + x0, y1 - Y / s] };
 }
+/** A piece of the view, so many times larger: what one sees from near. x, y: its top left corner in the whole picture. The eye stays where it is, so page and 3D go on fitting. */
+export const close = (v, { x, y, times }) => ({
+  ...v,
+  s: v.s * times,
+  x0: v.x0 + x / v.s,
+  y1: v.y1 - y / v.s,
+  times,
+  px: (...at) => {
+    const [a, b] = v.px(...at);
+    return [(a - x) * times, (b - y) * times];
+  },
+  page: (X, Y) => v.page(X / times + x, Y / times + y),
+});
 /** The same view with k dots for each pixel. */
 export const scaled = (v, k) => ({
   ...v,
@@ -48,3 +62,5 @@ export const scaled = (v, k) => ({
   px: (x, y, z) => v.px(x, y, z).map((q) => q * k),
   page: (X, Y) => v.page(X / k, Y / k),
 });
+/** The same view with so many dots more on each side. */
+export const wider = (v, by) => ({ ...v, W: v.W + 2 * by, H: v.H + 2 * by, x0: v.x0 - by / v.s, y1: v.y1 + by / v.s, px: (...at) => v.px(...at).map((q) => q + by) });
