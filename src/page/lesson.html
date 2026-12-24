@@ -774,7 +774,7 @@ tbody th { font-weight: var(--ds-strong); }
   .lang-panel > .code-wrap { margin-inline: calc(-1 * var(--ds-pad)); border-inline: 0; border-radius: 0; }
   .code-wrap:has(:is(.code-edit, .code-alt, .code-show):focus-visible) { outline-offset: calc(-1 * var(--ds-rule)); }
   .code-edit, .code-alt { padding-inline: 0; }
-  .code-edit, .code-alt, .ln { font-size-adjust: ch-width .6; }
+  :root[data-touch="on"] :is(.code-edit, .code-alt, .ln) { font-size-adjust: ch-width .6; }
   .code-gutter { border: 0; }
   .ln { min-width: calc(var(--ds-pad) + 1ch + var(--ds-s2)); padding-left: calc(var(--ds-s1) - var(--ds-rule)); }
 }
