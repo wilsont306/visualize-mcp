@@ -3,6 +3,10 @@
 import * as T from '../vendor/three.js';
 export { T };
 export const FAR = 14.6;                // how far off the reader stands from the whole picture
+// Where he stands who looks at the place `at`, `rise` degrees steep (`eye` in the layout of a scene).
+export const reader = ({ at: [x, y, z], rise }) => { const a = rise * Math.PI / 180; return [x, y + Math.sin(a) * FAR, z + Math.cos(a) * FAR]; };
+// A place of the page as it is at a height, on his line of sight, so that what stands there covers the very place where it is printed (`to`); and how much smaller things are there (`small`).
+export const lift = (eye) => { const [ex, ey, ez] = reader(eye), small = (h) => (ey - h) / ey; return { small, to: (x, z, h) => { const s = small(h); return [ex + (x - ex) * s, h, ez + (z - ez) * s]; } }; };
 export const TAU = Math.PI * 2, hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const random = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5 | 0) ^ (s >>> 14)) / 4294967296 + .5;
@@ -80,6 +84,17 @@ export class Pile {
         if (pen && (!k || inside)) this.pen(l.map(([x, z]) => [x, y - bevel, z]), pen, true);
       });
     }
+    return this;
+  }
+  // A strip along points [x, y, z], `broad` wide, that goes up and down with them, with a pen line along both its edges. `first`: each of its points is a thing of its own, from this number on, so that a story can roll it out.
+  strip(line, broad, { t = .03, top, side, print = top, ink = inked(print), pen, first = null }) {
+    top = rgb(top); side = side ? rgb(side) : paler(top, .28); print = [...rgb(print), ink * 255]; const from = this.place.length / 3, end = line.length - 1; let last = null;
+    line.forEach(([x, y, z], i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(end, i + 1)], d = hyp(b[0] - a[0], b[2] - a[2]) || 1, u = (b[0] - a[0]) / d, v = (b[2] - a[2]) / d, edges = [1, -1].map((s) => [x + s * v * broad / 2, y, z - s * u * broad / 2]); if (first !== null) this.one(first + i);
+      edges.forEach(([p, , q], k) => { const s = k ? -1 : 1; this.put(p, y, q, 0, 1, 0, top, print); for (const h of [y, y - t]) this.put(p, h, q, s * v, .1, -s * u, side, print); if (last && pen) this.pen([last[k], edges[k]], pen); }); last = edges;
+      if (i) { const q = from + i * 6, o = q - 6; this.index.push(o, o + 3, q, o + 3, q + 3, q); for (const k of [1, 4]) this.index.push(o + k, q + k, o + k + 1, q + k, q + k + 1, o + k + 1); } else this.index.push(from + 1, from + 2, from + 4, from + 4, from + 2, from + 5);
+      if (i === end) { const q = from + i * 6; this.index.push(q + 1, q + 4, q + 2, q + 4, q + 5, q + 2); }
+    });
     return this;
   }
   // a line drawn along points [x, y, z]
