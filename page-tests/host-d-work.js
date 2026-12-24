@@ -983,7 +983,7 @@ test("in the footage step a refused camera says why under the button pressed, wi
       await film.click();
       await until(() => why.isVisible(), Boolean, 'why the camera is not used');
       assert.equal(await why.innerText(), `The camera can’t be used here. ${instead}`);
-      assert.equal(await frame.locator('#announce').textContent(), `The camera can’t be used here. ${instead}`, 'said aloud too');
+      await until(() => frame.locator('#announce').textContent(), (aloud) => aloud === `The camera can’t be used here. ${instead}`, 'it to be said aloud too');
       const [after, line] = [await film.boundingBox(), await why.boundingBox()];
       assert.deepEqual(after, before, 'the button stays under the finger');
       assert.ok(line.y >= after.y + after.height && line.y - after.y - after.height < 24, `right under it: ${JSON.stringify([after, line])}`);
@@ -1006,7 +1006,7 @@ test("in the footage step a file that can't be played leaves a line that says so
       for (const {} of [1, 2]) {
         await loadBroken(host, name);
         assert.equal(await box.locator('.clip, video').count(), 0, `${name}: no player`);
-        assert.equal(await frame.locator('#announce').textContent(), NOT_PLAYED);
+        await until(() => frame.locator('#announce').textContent(), (aloud) => aloud === NOT_PLAYED, 'it to be said aloud too');
         assert.equal(await label(frame), slot ? 'Continue' : 'Load my clip');
         assert.equal(await card.locator('.off-why').innerText(), `Load ${missing} first.`);
         assert.ok(await button(card, 'Track and compare').isDisabled());
