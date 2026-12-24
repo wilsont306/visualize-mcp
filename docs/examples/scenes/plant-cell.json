@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "plant-cell",
+  "caption": "A cell from a green leaf, cut open.",
+  "simplified": "A real cell is about 0.05 mm long and holds many more chloroplasts.",
+  "guess": {"q": "You lay the leaf in very salty water. Which part of the cell shrinks?", "options": ["{wall}", "{vacuole}", "{nucleus}"], "answer": 1, "because": "Salt water draws water out of {vacuole}. The skin round it all pulls away, but {wall} is stiff and keeps its shape.", "after": 1},
+  "parts": [
+    {"id": "wall", "name": "Cell wall", "shape": "box", "at": [0, 0], "size": [16, 10], "corner": 1.8, "deep": 7, "tone": "green"},
+    {"id": "inside", "empty": true, "in": "wall", "shape": "box", "at": [0, 0], "size": [15, 9], "corner": 1.4},
+    {"id": "membrane", "name": "Membrane", "in": "inside", "shape": "box", "at": [0, 0], "size": [15, 9], "corner": 1.4, "tone": "blue"},
+    {"id": "room", "empty": true, "in": "membrane", "shape": "box", "at": [0, 0], "size": [14.3, 8.3], "corner": 1.1},
+    {"id": "vacuole", "name": "Vacuole", "in": "room", "shape": "oval", "at": [2.2, -0.1], "size": [7.6, 5.2], "tone": "violet"},
+    {"id": "bag", "empty": true, "in": "vacuole", "shape": "oval", "at": [2.2, -0.1], "size": [7.1, 4.7]},
+    {"id": "sap", "in": "bag", "shape": "fill", "level": 1, "tone": "blue"},
+    {"id": "nucleus", "name": "Nucleus", "in": "room", "shape": "oval", "at": [-4.6, -1.3], "size": [3.6, 3.6], "tone": "red"},
+    {"id": "jelly", "in": "nucleus", "shape": "oval", "at": [-4.6, -1.3], "size": [3, 3], "tone": "rose"},
+    {"id": "core", "in": "jelly", "shape": "oval", "at": [-4.3, -1.5], "size": [1.1, 1.1], "tone": "red"},
+    {"id": "green1", "name": "Chloroplast", "in": "room", "shape": "oval", "at": [-4.9, 2.7], "size": [2.4, 1.3], "tone": "green"},
+    {"id": "disc1", "in": "green1", "shape": "box", "at": [-5.56, 2.7], "size": [0.28, 0.62], "row": {"n": 4, "step": 0.44}, "tone": "white"},
+    {"id": "green2", "in": "room", "shape": "oval", "at": [-1.4, 3.2], "size": [2.4, 1.3], "tone": "green"},
+    {"id": "disc2", "in": "green2", "shape": "box", "at": [-2.06, 3.2], "size": [0.28, 0.62], "row": {"n": 4, "step": 0.44}, "tone": "white"},
+    {"id": "green3", "in": "room", "shape": "oval", "at": [2.2, 3.4], "size": [2.4, 1.3], "tone": "green"},
+    {"id": "disc3", "in": "green3", "shape": "box", "at": [1.54, 3.4], "size": [0.28, 0.62], "row": {"n": 4, "step": 0.44}, "tone": "white"},
+    {"id": "mito1", "name": "Mitochondrion", "in": "room", "shape": "oval", "at": [-1.6, -3.2], "size": [2.6, 1.3], "tone": "straw"},
+    {"id": "fold1", "in": "mito1", "shape": "pipe", "points": [[-2.44, -3.47], [-2.16, -2.93], [-1.88, -3.47], [-1.6, -2.93], [-1.32, -3.47], [-1.04, -2.93], [-0.76, -3.47]], "wide": 0.16, "tone": "cream"},
+    {"id": "mito2", "in": "room", "shape": "oval", "at": [5.3, -3.05], "size": [2.6, 1.3], "tone": "straw"},
+    {"id": "fold2", "in": "mito2", "shape": "pipe", "points": [[4.46, -3.32], [4.74, -2.78], [5.02, -3.32], [5.3, -2.78], [5.58, -3.32], [5.86, -2.78], [6.14, -3.32]], "wide": 0.16, "tone": "cream"}
+  ],
+  "stages": [
+    {"do": "Lay it in salt water", "then": "The vacuole shrinks and the membrane comes off the wall", "lit": ["vacuole", "membrane"], "change": {"vacuole": {"size": [4.4, 3]}, "bag": {"size": [3.9, 2.5]}, "membrane": {"size": [13.2, 7.6]}, "room": {"size": [12.5, 6.9]}, "nucleus": {"at": [-4, -1.2]}, "green1": {"at": [-4.2, 2.1]}, "green2": {"at": [-1.2, 2.6]}, "green3": {"at": [2, 2.6]}, "mito1": {"at": [-1.4, -2.6]}, "mito2": {"at": [4.4, -2.5]}}},
+    {"do": "Rinse it with fresh water", "then": "The vacuole fills and presses on the wall again", "say": "Water goes back in. The pressure from inside keeps the leaf firm, like air in a tyre.", "lit": ["vacuole", "membrane"], "change": {"vacuole": {"size": [7.6, 5.2]}, "bag": {"size": [7.1, 4.7]}, "membrane": {"size": [15, 9]}, "room": {"size": [14.3, 8.3]}, "nucleus": {"at": [-4.6, -1.3]}, "green1": {"at": [-4.9, 2.7]}, "green2": {"at": [-1.4, 3.2]}, "green3": {"at": [2.2, 3.4]}, "mito1": {"at": [-1.6, -3.2]}, "mito2": {"at": [5.3, -3.05]}}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "speaker",
+  "caption": "A loudspeaker, cut down the middle and seen from the side.",
+  "simplified": "The frame and the soft rings that hold the paper cone are left out.",
+  "guess": {"q": "On this page {coil} is two small bars, one above and one below. What is it really?", "options": ["Two springs", "Two small magnets", "One ring of wire"], "answer": 2, "because": "The cut goes through the ring twice. On paper only the two places it was cut are left.", "after": 0},
+  "parts": [
+    {"id": "magnet", "name": "Magnet", "shape": "box", "at": [-3, 0], "size": [4, 8], "round": "lying", "tone": "red"},
+    {"id": "slot", "empty": true, "in": "magnet", "shape": "box", "at": [-2.2, 0], "size": [2.4, 4]},
+    {"id": "post", "name": "Middle post", "in": "slot", "shape": "box", "at": [-2.2, 0], "size": [2.4, 2], "tone": "grey"},
+    {"id": "coil", "name": "Coil", "in": "slot", "shape": "box", "at": [-1.2, 0], "size": [1.8, 3.2], "tone": "straw"},
+    {"id": "hole", "empty": true, "in": "coil", "shape": "box", "at": [-1.2, 0], "size": [1.8, 2.4]},
+    {"id": "cone", "name": "Paper cone", "with": "coil", "shape": "path", "points": [[-0.3, -1.6], [4, -7], [4.3, -7], [0.1, -1.4], [0.1, 1.4], [4.3, 7], [4, 7], [-0.3, 1.6]], "round": "lying", "tone": "white"}
+  ],
+  "stages": [
+    {"do": "Send current one way", "then": "The coil and the cone jump out", "say": "Current turns the coil into a magnet, and the big magnet pushes it away.", "change": {"coil": {"at": [-0.6, 0]}}},
+    {"do": "Turn the current round", "then": "Both are pulled back in", "say": "Now the coil pulls the other way. Hundreds of times a second, and you hear a tone.", "change": {"coil": {"at": [-1.5, 0]}}}
+  ]
+}

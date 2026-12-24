@@ -6,6 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copiedFrom } from '../research/brief.js';
+import { checkScene } from '../scene/check.js';
 
 export const LIMITS = {
   blocks: 12,
@@ -55,6 +56,7 @@ export const fileName = (s) => String(s).trim().replace(/^(file|image):/i, '').r
 export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage', 'code'];
 // Blocks the model writes from its research: each must cite the brief's sources it came from.
 export const CITED = ['note', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'code'];
+const MAY_CITE = ['diagram', 'scene']; // drawn blocks, which can name the sources they come from
 // A code block: predict what code prints, then run it; run and play with it; change it to do something new; or write
 // it. The page runs it (Python, in the browser), so predictions and attempts are marked against real output: for
 // modify and make, against what the block's solution prints.
@@ -518,6 +520,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     rig: ['title', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
     code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'notes', 'also'],
+    scene: ['title', 'picture'],
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
   const refIds = new Set((brief?.references ?? []).map((r) => r.id));
@@ -558,16 +561,17 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     unit = { block: i };
     const at = `blocks[${i}]`;
     if (!isTable(b)) return bad(at, 'must be an object');
-    if (!oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
-    table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], 'summary', ...(CITED.includes(b.type) || b.type === 'diagram' ? ['sources'] : [])]);
-    if (CITED.includes(b.type) || (b.type === 'diagram' && b.sources !== undefined)) {
+    // A picture in 3D (scene) is shown, but not yet offered: BLOCK_TYPES, which the model reads, does not name it.
+    if (b.type !== 'scene' && !oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
+    table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], 'summary', ...([...CITED, ...MAY_CITE].includes(b.type) ? ['sources'] : [])]);
+    if (CITED.includes(b.type) || (MAY_CITE.includes(b.type) && b.sources !== undefined)) {
       if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
       else b.sources.forEach((id, k) => {
         if (brief && !sourceIds.has(id)) mismatch(`${at}.sources[${k}]`, `${JSON.stringify(id)} is not a source in the research brief`);
       });
     }
     if (typeof b.id !== 'string' || !ID.test(b.id)) bad(`${at}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
-    text(`${at}.title`, b.title, LIMITS.title, { optional: true });
+    text(`${at}.title`, b.title, LIMITS.title, { optional: b.type !== 'scene' });
     // What the step is for, in a line: shown under its name in the outline of steps.
     if (b.summary !== undefined) droppable('summary', () => text(`${at}.summary`, b.summary, LIMITS.summary));
     // Questions a curious student would ask at this step: the page offers them under Ask.
@@ -754,6 +758,12 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
           text(`${at}.checkpoints[${k}].what`, c.what, LIMITS.line);
         });
       }
+    }
+
+    // v: the way of describing pictures this one was written in. A page that knows another leaves the block out.
+    if (b.type === 'scene') {
+      if (!isTable(b.picture) || b.picture.v !== 1) bad(`${at}.picture`, 'must be a picture with "v": 1');
+      else for (const problem of checkScene(b.picture, { wordsOnly: true }).problems) bad(`${at}.picture`, problem);
     }
 
     if (b.type === 'note') {
