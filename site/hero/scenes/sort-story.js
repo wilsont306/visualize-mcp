@@ -5,7 +5,7 @@ import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, 
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
-  [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two and two, the smaller first', 4.85], [6.1, 'Again: compare only the two in front', 7.65],
+  [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two at a time, the smaller first', 4.85], [6.1, 'Round two: compare only the two in front', 7.65],
   [9.1, `${OTHER} or ${FIRST}? ${FIRST} goes first: it is smaller`, 10.45], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', 'A million numbers take only 20 rounds'], 16.05],
 ], END = 17.6;
 // From each row to the next: when the merging begins, and when the numbers set out, in the order in which they are taken (out of the list the outer ones first).
@@ -49,8 +49,8 @@ export function story(phone) {
     const from = empties(r + 1), all = SECTIONS - 1, upto = t < out ? all * (1 - soft(t, from, from + .45)) : t < end ? go(forth({ out, in: end }, t)).i - 1 : all; if (upto >= all || upto <= 0) return Array(SECTIONS).fill(upto > 0 ? HERE : null);
     const q = Math.ceil(upto), tip = line[q - 1].map((c, k) => mix(c, line[q][k], upto - q + 1)); return line.map((at, i) => (i < q ? HERE : i > q ? { p: V(...tip), size: 0 } : { p: V(...tip.map((c, k) => c - at[k])) }));
   }
-  // … and the round plates: they lie on the rims of the trays until something is asked there. `beat`: they swell a little with each comparison.
-  const asked = ({ from, out }, t) => out.slice(0, -1).reduce((s, o) => s + soft(t, o - .3, o - .05) * (1 - soft(t, o, o + .25)), 0), plate = ([r, x, z, R, h], t) => { const down = empties(r + 1), up = ROUNDS[r].from, high = mix(h, rows[r][5] + .4 * R, soft(t, down, down + .45) * (1 - soft(t, up - .45, up))); return { at: to(x, z, high), wide: R * small(high) * (1 + .1 * asked(ROUNDS[r], t)) }; };
+  // … and the round plates: they lie on the rims of the trays until something is asked there. `asked`: they swell a little with each comparison.
+  const asked = ({ out }, t) => out.slice(0, -1).reduce((s, o) => s + soft(t, o - .3, o - .05) * (1 - soft(t, o, o + .25)), 0), plate = ([r, x, z, R, h], t) => { const down = empties(r + 1), up = ROUNDS[r].from, high = mix(h, rows[r][5] + .4 * R, soft(t, down, down + .45) * (1 - soft(t, up - .45, up))); return { at: to(x, z, high), wide: R * small(high) * (1 + .1 * asked(ROUNDS[r], t)) }; };
 
   // The card with the code is down in the page until the last merge. There it comes up larger (`READ`), and when all is in order it goes back with the reader. `home`: how far it is at its own place, from 0 to 1.
   const card = (t) => { const { from } = ROUNDS[LAST - 1], down = soft(t, .1, .5) * (1 - soft(t, from - .5, from)), home = t < from - .5 ? 1 : soft(t, HOME, END - .1), [x, z, wide] = [...L.card, 1].map((v, i) => mix(READ[i], v, home)), [X, y, Z] = to(x, z, CARD.high); return down < 1 ? { at: [X, y - down * (CARD.high + .03), Z], wide } : null; };
