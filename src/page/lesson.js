@@ -188,6 +188,7 @@ export function start({ font }) {
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
   let showAgain = null; // a scroll to redo as the frame takes its new size (see inView)
   let landing = null; // the step whose heading is being looked for on the screen (see land)
+  let boxInView = null; // the text box that stays in view as the view changes size (see keepInView)
   let typing = null; // the field the student is typing in (see viewMoved)
   let requested = false; // the page has asked the host to move the view, and waits for its answer (see askMode)
 
@@ -340,7 +341,7 @@ export function start({ font }) {
       if (pressed && steps[at]) focusStep(steps[at]);
       syncTheme(); // the style follows, before what the student was on is brought into view
       viewMoved(field);
-    } else if (showAgain) inView(showAgain.show); // the chat may say only now how tall it lets the view be
+    } else sizeChanged(); // the host may say only now how tall it lets the view be, or how much of it is covered
   };
   // Asks the host for a display mode, on a click (Claude refuses a request that does not come from one). True if the
   // page is now shown that way. A request the host turns down, or that fails, leaves the mode as it was, and a line by
@@ -765,9 +766,12 @@ export function start({ font }) {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
-      else if (stuck()) reveal(box ?? open);
       else if (travels()) toScreen(c.step.cell.querySelector(':scope > .acts'), ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
-      else if (box) showWithActs(box);
+      else if (box) {
+        if (stuck()) reveal(box);
+        else showWithActs(box);
+        showPart(box.querySelector('input'));
+      } else if (stuck()) reveal(open);
     }
     // The step in play opens; k = -1 closes them all.
     function mark(k) {
@@ -3187,6 +3191,10 @@ export function start({ font }) {
     show();
     showAgain = due || onItsWay(moved) ? { show, moved } : null;
   }
+  function sizeChanged() {
+    if (showAgain) inView(showAgain.show);
+    if (boxInView) keepInView(boxInView, showWithActs);
+  }
   // Whether the frame has yet to get the size it is going to. In the chat that is the page's height, up to the most the
   // chat lets the view be: the frame is shorter until the chat has fitted it, and after a move back it may be as full
   // screen left it. A pixel off is there: a browser zoomed out rounds it. In full screen the page can't tell, so after a
@@ -3197,8 +3205,8 @@ export function start({ font }) {
   }
   // How far off that height it is.
   const frameOff = () => innerHeight - Math.min(document.documentElement.getBoundingClientRect().height, chatCap() || Infinity);
-  addEventListener('resize', () => showAgain && inView(showAgain.show));
-  const letGo = () => (showAgain = landing = null);
+  addEventListener('resize', sizeChanged);
+  const letGo = () => (showAgain = landing = boxInView = null);
   for (const type of ['wheel', 'touchmove', 'pointerdown']) addEventListener(type, letGo, { capture: true, passive: true });
   // A key that scrolls the page lets go too. In a field, the arrows, Home, End and Space are for what is typed there.
   addEventListener('keydown', (e) => {
@@ -3233,8 +3241,9 @@ export function start({ font }) {
   // model to stay clear of), and which of them is out of its place in the page now (.stuck, for the ground behind it).
   function markStuck() {
     const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : null];
-    nb.style.setProperty('--bar-h', `${topClear() - insets.top}px`);
-    nb.style.setProperty('--foot-h', `${footCover()}px`);
+    const { style } = document.documentElement;
+    style.setProperty('--bar-h', `${topClear() - insets.top}px`);
+    style.setProperty('--foot-h', `${footCover()}px`);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
@@ -3310,10 +3319,21 @@ export function start({ font }) {
     const t = e.target;
     if (t === typing || t.closest?.(VIEW_BUTTONS)) return;
     typing = t.matches?.('input:not([type="radio"]):not([type="checkbox"]):not([readonly]), textarea:not([readonly])') && steps.some((s) => s.cell.contains(t)) ? t : null;
+    // While a press is on it, it stays where it is, until the click: the words would move under the pointer, and be selected.
+    if ((typing || t.matches?.('.cell textarea')) && !t.matches(':active')) keepInView(t);
   });
   document.addEventListener('click', (e) => {
-    if (document.activeElement !== typing && !e.target.closest?.(VIEW_BUTTONS)) typing = null;
+    if (typing && e.target === typing) keepInView(typing);
+    else if (document.activeElement !== typing && !e.target.closest?.(VIEW_BUTTONS)) typing = null;
   }, true);
+  // Where the page scrolls itself, a text box they go to comes into view whole: the browser brings no more of it than the line
+  // to type on. As the view changes size, as when a phone's keyboard comes up, it is kept there, with the card's actions,
+  // until they scroll. One too tall for the view is the browser's to show, by that line.
+  function keepInView(box, show = showPart) {
+    boxInView = box;
+    if (inlineInChat() || document.activeElement !== box) return;
+    if (box.offsetHeight <= viewHeight() - topClear() - 8) show(box);
+  }
   // The view has moved, to full screen or back to the chat, and the student stays where they were. The steps are laid
   // out for where the view is now, which the page's height goes by; the parts of a card that belong elsewhere now go there
   // (seatParts); and the field the student is typing in, if any, keeps the keyboard and comes into view with the card's

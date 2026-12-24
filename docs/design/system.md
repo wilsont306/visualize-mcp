@@ -218,6 +218,9 @@ The layout follows the width the page gets, not the display mode. Three widths, 
 - The head sticks there too, on a phone and over the whole lesson, which goes on for many screens: Ask is in reach on every
   card. Once the page is under it, it has `--ds-surface` behind it from side to side and a hairline under it. What comes
   into view there, brought by the page or by the keyboard, comes to rest 16px under it.
+- A text box the student goes to there comes into view whole, clear of the head and the foot. As a phone's keyboard takes
+  part of the view it stays, with the card's buttons where both fit, until they scroll; the steps' 3D model gives it the
+  room while they type how many tries worked. The line they type stays in view too, with a line to spare after it.
 - The rail and the outline never scroll inside themselves. Inline they are as tall as the card, or as ten rows beside a
   shorter one; in the side panel and full screen they end with the window. When their rows are taller than that, they show
   the ones around the current step and "+N" at each cut end. On the rail "+N" opens Contents, which shows every step, at

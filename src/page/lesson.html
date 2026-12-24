@@ -442,9 +442,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* What is brought into view, by the page or by the keyboard, comes to rest level with the steps beside it, under what covers
  * the top of the view: the host's top inset, and the head where it sticks (--bar-h, 0 where it doesn't). */
 .step, .panel, .cell * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
-/* And clear of the foot where that sticks (--foot-h), or a little over the view's end. */
+/* And clear of what covers its end: the foot where that sticks, or the host's bottom inset (--foot-h). */
 .cell * { scroll-margin-bottom: calc(var(--foot-h, 0px) + var(--ds-s2)); }
-.acts, .acts * { scroll-margin-bottom: var(--ds-s2); }
+/* The line being typed has no margin of its own: while a text box has the keyboard, the view leaves out what covers it, and
+ * a line more, which Enter starts. */
+:root:has(textarea:focus) { scroll-padding-block: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s6)) calc(var(--foot-h, 0px) + var(--ds-s6)); }
 
 /* ---- The card --------------------------------------------------------------------------------------------------- */
 /* One step at a time: only the open step shows, and the outline of steps is the way around. Claude caps the height
@@ -480,9 +482,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .acts .sec:empty, .why-off:empty { display: none; }
 .acts .btn-go { margin-left: auto; }
 /* Where the host gives the page its height (the side panel and full screen), the foot of the open card stays in view, 16px
- * over the end of the window or of Claude's message box. While the card goes on below it (.stuck, from lesson.js) it has the
- * plain ground behind it, over the card's width and down past the window's end, so its rule is the edge of what scrolls. */
-:root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
+ * over the end of the window or of Claude's message box, and covers nothing of itself (--foot-h). While the card goes on
+ * below it (.stuck, from lesson.js) it has the plain ground behind it, over the card's width and down past the window's end,
+ * so its rule is the edge of what scrolls. */
+:root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
 .acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); background: var(--ds-surface); }
 .cell:has(> .acts.stuck) { overflow: clip; }
 /* Why the main button is off, beside it; on a phone it has a line of its own over the buttons. */
@@ -643,6 +646,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-rig .rig-stage { height: 140px; }
   .steps-body > .rig-acts { margin-bottom: var(--ds-s3); }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
+  /* In a view as short as the phone's keyboard leaves it, the room is for the count they type. */
+  @media not all and (min-height: 500px) { .steps-body:has(.try-it input:focus) > .steps-rig { position: static; } }
   /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
      above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
      and they come to rest under the step bar. */

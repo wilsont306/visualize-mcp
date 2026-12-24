@@ -278,6 +278,9 @@ test('the foot stays at the end of the view while its card goes on, on a ground 
       });
     const up = await foot();
     assert.deepEqual([up.rests, up.stuck, up.under], [box + 16, true, [true, true, true]], `over the message box: ${JSON.stringify(up)}`);
+    // Its own buttons are in view with it: the keyboard goes to them, and the page stays.
+    for (const button of await now(frame).locator('.acts button').all()) await button.focus();
+    assert.equal(await frame.evaluate(() => scrollY), 0);
     await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await until(foot, (f) => !f.stuck, 'the foot to come to rest');
     assert.equal((await foot()).card, 25, 'in its place in the card: its padding and its edge');
@@ -351,9 +354,10 @@ test('the head that stays is one plain ground in every style: the title and the 
 
 // ---- By the keyboard, clear of what sticks ------------------------------------------------------------------------------
 // In the page: what the keyboard is on in a card or a panel, and how much of it the head and the foot hide where they stick,
-// or the view's ends (a choice's own button is hidden in its label). Null once it has left the cards.
-const keysOn = (frame) =>
-  frame.evaluate(() => {
+// or the view's ends, the last under Claude's message box (a choice's own button is hidden in its label). typed: of the line
+// being typed in a text box. Null once it has left the cards.
+const keysOn = (frame, { typed = false } = {}) =>
+  frame.evaluate((typed) => {
     const on = document.activeElement;
     const card = on.closest('.cell');
     if (!card) return null;
@@ -361,10 +365,18 @@ const keysOn = (frame) =>
     const [head, foot] = [document.getElementById('head'), card.querySelector(':scope > .acts')];
     const sticks = (e) => e?.checkVisibility() && getComputedStyle(e).position === 'sticky';
     const box = (e) => e.getBoundingClientRect();
-    const [top, end] = [sticks(head) ? box(head).bottom : 0, sticks(foot) && !foot.contains(on) ? box(foot).top : innerHeight];
-    const hidden = Math.round(Math.max(0, top - box(part).top) + Math.max(0, box(part).bottom - end));
+    const view = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom')) || 0);
+    const [top, end] = [sticks(head) ? box(head).bottom : 0, sticks(foot) && !foot.contains(on) ? box(foot).top : view];
+    let [from, to] = [box(part).top, box(part).bottom];
+    if (typed) {
+      const css = getComputedStyle(on);
+      const line = parseFloat(css.lineHeight);
+      from += parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop) + (on.value.slice(0, on.selectionEnd).split('\n').length - 1) * line - on.scrollTop;
+      to = from + line;
+    }
+    const hidden = Math.round(Math.max(0, top - from) + Math.max(0, to - end));
     return { card: card.closest('.step, .panel').id, name: (on.getAttribute('aria-label') ?? part.textContent.trim()) || on.id, hidden };
-  });
+  }, typed);
 // By this key from where the keyboard is, as far as it goes in the cards, or this many times: what it stopped at.
 async function byKeys({ tab, frame }, key, most = 200) {
   const stops = [];
@@ -380,16 +392,24 @@ async function byKeys({ tab, frame }, key, most = 200) {
   return stops;
 }
 const isHidden = (stop) => stop.hidden > 0;
-for (const [width, height] of [[620, 700], [1280, 800]]) {
-  test(`gone back through by Shift+Tab, the whole lesson at ${width} by ${height} shows each thing to press whole, under the head that sticks there`, { timeout: 240000 }, async () => {
+// To the first or the last thing to press in the cards.
+const toEnd = (frame, last) =>
+  frame.evaluate((last) => {
+    const all = [...document.querySelectorAll('#cards :is(a[href], button, input, textarea, select, summary)')].filter((e) => e.checkVisibility() && !e.disabled && e.tabIndex >= 0);
+    all.at(last ? -1 : 0).focus();
+  }, last);
+for (const [width, height, box] of [[620, 700, 0], [1280, 800, 0], [420, 700, 110]]) {
+  test(`gone through by Tab and back by Shift+Tab, the whole lesson at ${width} by ${height}${box ? ', over Claude’s message box,' : ''} shows each thing to press whole, under the head that sticks there`, { timeout: 360000 }, async () => {
     for (const example of ['quicksort', 'balisong-y2k', 'python-basics']) {
-      await lessonIn({ width, height, full: true, touch: false, example }, async (host) => {
+      await lessonIn({ width, height, box, full: true, touch: false, example }, async (host) => {
         const { frame } = host;
         await pick(frame, 'view', 'whole');
-        await frame.evaluate(() => [...document.querySelectorAll('#cards :is(a[href], button, input, textarea, select, summary)')].findLast((e) => e.checkVisibility() && !e.disabled && e.tabIndex >= 0).focus());
-        const stops = await byKeys(host, 'Shift+Tab');
-        assert.ok(stops.length >= 25 && stops.at(-1).card === 'step-goal', `${example}: ${stops.length} stops, the last in ${stops.at(-1).card}`);
-        assert.deepEqual(stops.filter(isHidden), [], example);
+        for (const [key, last] of [['Tab', 'step-recap'], ['Shift+Tab', 'step-goal']]) {
+          await toEnd(frame, key !== 'Tab');
+          const stops = await byKeys(host, key);
+          assert.ok(stops.length >= 25 && stops.at(-1).card === last, `${example}, ${key}: ${stops.length} stops, the last in ${stops.at(-1).card}`);
+          assert.deepEqual(stops.filter(isHidden), [], `${example}, ${key}`);
+        }
       });
     }
   });
@@ -417,6 +437,179 @@ test('on a phone in full screen, over Claude’s message box, the run and the se
       const rows = [...(await byKeys(host, 'End', 1)), ...(await byKeys(host, 'ArrowUp', 13))];
       assert.match(rows.at(-1).name, /^Goal/, `${what}: up Contents to its first row`);
       assert.deepEqual(rows.filter(isHidden), [], what);
+    });
+  }
+});
+
+// The browser brings only the line to type on into view, and doesn't know what sticks over it.
+const BOXES = '#cards :is(textarea, input:not([type="radio"], [type="checkbox"], [type="range"]))';
+test('a text box gone back to by Shift+Tab from under the head that sticks, or on to by Tab from behind the foot, shows whole between them', { timeout: 240000 }, async () => {
+  for (const [width, height] of [[620, 700], [1280, 800], [420, 700]]) {
+    await lessonIn({ width, height, full: true, touch: false, example: 'python-basics' }, async (host) => {
+      const { frame } = host;
+      await pick(frame, 'view', 'whole');
+      const boxes = await frame.locator(BOXES).evaluateAll((all) => all.filter((e) => e.checkVisibility() && !e.readOnly).length);
+      assert.ok(boxes >= 5, `${boxes} text boxes`);
+      for (let i = 0; i < boxes; i++) {
+        for (const under of [5, 30, 60]) {
+          // On the control after it, with the page scrolled so that the box has its top this far under the head's end.
+          await frame.evaluate(([boxes, i, under]) => {
+            const shown = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility() && !e.disabled && e.tabIndex >= 0);
+            const box = shown(boxes).filter((e) => !e.readOnly)[i];
+            const all = shown('#cards :is(a[href], button, input, textarea, select, summary)');
+            all[all.indexOf(box) + 1].focus({ preventScroll: true });
+            const head = document.getElementById('head');
+            scrollTo(0, scrollY + box.getBoundingClientRect().top - head.offsetHeight - parseFloat(getComputedStyle(head).top) + under);
+          }, [BOXES, i, under]);
+          const [stop] = await byKeys(host, 'Shift+Tab', 1);
+          assert.equal(stop.hidden, 0, `box ${i} at ${width}px, ${under}px under the head: ${JSON.stringify(stop)}`);
+        }
+      }
+    });
+  }
+  // One step at a time, a guess at what longer and longer code prints: its box starts over the foot, behind it and past it.
+  const guess = blockOf('python-basics', 'code');
+  const blocks = [3, 4, 5, 7, 9, 12, 16].map((n) => ({ ...guess, id: `guess-${n}`, code: Array.from({ length: n }, (_, k) => `print(${k})`).join('\n') }));
+  for (const [width, height, box] of [[420, 640, 110], [620, 700, 0], [1280, 560, 0]]) {
+    await lessonIn({ width, height, box, full: true, touch: false, example: 'python-basics', lesson: { blocks } }, async (host) => {
+      const { frame } = host;
+      for (const { id } of blocks) {
+        await goTo(frame, id);
+        await now(frame).locator('h2').focus();
+        while (!(await frame.evaluate(() => document.activeElement.matches('.code-guess')))) await byKeys(host, 'Tab', 1);
+        const on = await keysOn(frame);
+        assert.deepEqual([on.card, on.hidden], [`step-${id}`, 0], `${id} at ${width}px`);
+      }
+    });
+  }
+});
+
+test('code typed in a box that grows with it stays in view, over the foot and Claude’s message box, and so does the line gone back up to, under the head', { timeout: 120000 }, async () => {
+  for (const [width, height, box] of [[420, 640, 110], [620, 700, 0], [1280, 800, 0]]) {
+    await lessonIn({ width, height, box, full: true, touch: false, example: 'python-basics' }, async ({ tab, frame }) => {
+      await goTo(frame, 'total');
+      await now(frame).locator('.code-edit').evaluate((code) => {
+        code.focus();
+        code.setSelectionRange(code.value.length, code.value.length);
+      });
+      const keys = [...Array.from({ length: 24 }, () => ['x', 'Enter']).flat(), ...Array(26).fill('ArrowUp')];
+      const behind = [];
+      for (const [k, key] of keys.entries()) {
+        await tab.keyboard.press(key);
+        await steady(frame);
+        const { hidden } = await keysOn(frame, { typed: true });
+        if (hidden) behind.push({ k, key, hidden });
+      }
+      assert.deepEqual(behind, [], `at ${width}px`);
+    });
+  }
+});
+
+test('on a phone in full screen, a text box tapped stays in view, with the main button, as the phone’s keyboard takes half the view, until the student scrolls; tapped again it is back', { timeout: 120000 }, async () => {
+  for (const [example, id, field, view] of [['python-basics', 'predict-list', '.code-guess', 'steps'], ['quicksort', 'practice', '.answer', 'steps'], ['quicksort', 'practice', '.answer', 'whole']]) {
+    for (const [how, take] of [
+      ['a shorter frame', async ({ tab, setContext }, px) => {
+        await tab.setViewportSize({ width: 390, height: 780 - px });
+        setContext({});
+      }],
+      ['a deeper inset', async ({ setContext }, px) => setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 90 + px, left: 0 } })],
+    ]) {
+      await lessonIn({ width: 390, height: 780, box: 90, full: true, example }, async (host) => {
+        const { tab, frame } = host;
+        const keyboard = async (px) => {
+          await take(host, px);
+          await until(() => frame.evaluate(() => innerHeight - parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom'))), (h) => h === 690 - px, `${how}`);
+          await steady(frame);
+        };
+        const y = () => frame.evaluate(() => scrollY);
+        const step = frame.locator(`#step-${id}`);
+        const shows = async (what) => {
+          const { hidden } = await keysOn(frame);
+          const go = await step.locator('[data-primary]').evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight - parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom')));
+          assert.deepEqual({ hidden, go }, { hidden: 0, go: true }, `${id}, ${view}, ${how}: ${what}`);
+        };
+        await goTo(frame, id);
+        if (view === 'whole') await pick(frame, 'view', view);
+        const tap = () => step.locator(field).tap();
+        await tap();
+        await keyboard(300);
+        await shows('over the keyboard');
+        // Up to read the question again, and the keyboard away and back.
+        await tab.mouse.move(195, 150);
+        await tab.mouse.wheel(0, -20000);
+        await until(y, (px) => px === 0, 'the page scrolled to its top');
+        await keyboard(0);
+        await keyboard(300);
+        assert.equal(await y(), 0, `${id}, ${view}, ${how}: the page stays where the student scrolled it`);
+        await keyboard(0);
+        await tap();
+        await keyboard(300);
+        await shows('tapped again');
+      });
+    }
+  }
+});
+
+test('on a phone in full screen, the box for the count is in view as Try it opens under the 3D model, and stays in view as the phone’s keyboard comes up and a count is typed', { timeout: 120000 }, async () => {
+  for (const [height, keyboard, box] of [[640, 260, 90], [780, 300, 90], [844, 320, 0]]) {
+    await lessonIn({ width: 390, height, box, full: true, example: 'balisong-y2k' }, async ({ tab, frame, setContext }) => {
+      await goTo(frame, 'how');
+      const count = now(frame).locator('.try-it input');
+      while (!(await count.isVisible())) await press(frame);
+      // The box has the keyboard, and shows whole: nothing is over it, from one end to the other. The model is over it in
+      // the view, but for a view with no room for both.
+      const shows = async (what) => {
+        await steady(frame);
+        const { over, model } = await count.evaluate((field) => {
+          const r = field.getBoundingClientRect();
+          const rig = field.closest('.steps-body').querySelector('.steps-rig').getBoundingClientRect();
+          const end = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom')) || 0);
+          const at = [r.top + 2, (r.top + r.bottom) / 2, r.bottom - 2].map((y) => (y < end ? document.elementFromPoint(r.left + r.width / 2, y) : null));
+          return { over: at.map((e) => (e === field ? 'the box' : e?.className ?? 'nothing')), model: rig.top >= document.getElementById('head').getBoundingClientRect().bottom && rig.bottom <= r.top };
+        });
+        assert.ok(await count.evaluate((field) => field === document.activeElement), what);
+        assert.deepEqual({ over, model }, { over: ['the box', 'the box', 'the box'], model: (await frame.evaluate(() => innerHeight)) >= 500 }, what);
+      };
+      await shows(`${height}px as Try it opens`);
+      await tab.setViewportSize({ width: 390, height: height - keyboard });
+      setContext({});
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === height - keyboard, 'a shorter frame');
+      await shows(`${height}px less the keyboard`);
+      await tab.keyboard.type('7');
+      await shows(`${height}px less the keyboard, with a count`);
+    });
+  }
+});
+
+test('a press of the mouse in a text box partly behind the foot leaves the caret where it was pressed, with nothing selected, and then the box is in view whole; in one taller than the view, the line pressed stays where it is', { timeout: 60000 }, async () => {
+  for (const [lines, pressed] of [[14, 11], [24, 15]]) {
+    const tall = lines === 24;
+    await lessonIn({ width: 620, height: 520, full: true, touch: false, example: 'python-basics' }, async ({ tab, frame }) => {
+      await goTo(frame, 'total');
+      const code = now(frame).locator('.code-edit');
+      await code.fill(Array.from({ length: lines }, (_, k) => `x = ${k}`).join('\n'));
+      await now(frame).locator('h2').click(); // they left it
+      // The page scrolled so that the foot begins just under the line to press.
+      const [x, y, behind] = await code.evaluate((box, pressed) => {
+        const foot = box.closest('.cell').querySelector(':scope > .acts').getBoundingClientRect().top;
+        const line = parseFloat(getComputedStyle(box).lineHeight);
+        const its = () => box.getBoundingClientRect().top + parseFloat(getComputedStyle(box).paddingTop) + (pressed - 1) * line;
+        scrollBy(0, its() + line - foot);
+        return [box.getBoundingClientRect().left + 200, its() + line / 2, box.getBoundingClientRect().bottom - foot];
+      }, pressed);
+      assert.ok(behind > 60, `${behind}px of the box behind the foot`);
+      // The hand moves a little as it presses.
+      const was = await frame.evaluate(() => scrollY);
+      await tab.mouse.move(x, y);
+      await tab.mouse.down();
+      await steady(frame);
+      await tab.mouse.move(x + 1, y);
+      await tab.mouse.up();
+      await steady(frame);
+      const { selected, line } = await code.evaluate((box) => ({ selected: box.selectionEnd - box.selectionStart, line: box.value.slice(0, box.selectionEnd).split('\n').length }));
+      const { hidden } = await keysOn(frame, { typed: tall });
+      assert.deepEqual({ selected, line, hidden }, { selected: 0, line: pressed, hidden: 0 }, `${lines} lines`);
+      if (tall) assert.equal(await frame.evaluate(() => scrollY), was, 'the page stays');
     });
   }
 });
