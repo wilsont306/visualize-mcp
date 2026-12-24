@@ -568,7 +568,7 @@ test('on a phone in full screen, the box for the count is in view as Try it open
           return { over: at.map((e) => (e === field ? 'the box' : e?.className ?? 'nothing')), model: rig.top >= document.getElementById('head').getBoundingClientRect().bottom && rig.bottom <= r.top };
         });
         assert.ok(await count.evaluate((field) => field === document.activeElement), what);
-        assert.deepEqual({ over, model }, { over: ['the box', 'the box', 'the box'], model: (await frame.evaluate(() => innerHeight)) >= 500 }, what);
+        assert.deepEqual({ over, model }, { over: ['the box', 'the box', 'the box'], model: (await frame.evaluate(() => innerHeight)) >= 550 }, what);
       };
       await shows(`${height}px as Try it opens`);
       await tab.setViewportSize({ width: 390, height: height - keyboard });
