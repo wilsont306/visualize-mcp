@@ -1,0 +1,17 @@
+// What is said about the thing one has gone up to, and the button that leads back to the whole picture.
+export function slip(stage, back) {
+  const about = stage.appendChild(document.createElement('div')); about.className = 'about'; about.inert = true;
+  about.innerHTML = '<button type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5"/></svg>Whole picture</button><div><b></b><span></span></div>';
+  const button = about.firstChild, [name, line] = about.lastChild.children; button.addEventListener('click', back); let came = null;   // the name on the picture that the keyboard went in by
+  return {
+    // how far it reaches from the left
+    get wide() { return about.lastChild.offsetLeft + about.lastChild.offsetWidth; },
+    // `names`: the layer the names stand in
+    tell(what, says, names) {
+      if (about.inert) { const at = document.activeElement; came = names.contains(at) ? at : null; }
+      about.inert = false; stage.classList.add('near'); name.textContent = what; line.textContent = says; about.classList.remove('told'); void about.offsetWidth; about.classList.add('told'); button.focus({ preventScroll: true });
+    },
+    // Gives the name to go back to, if one came by the keyboard.
+    close() { const keys = button.matches(':focus-visible'), home = keys ? came : null; if (document.activeElement === button) button.blur(); about.inert = true; came = null; stage.classList.remove('near'); return home; },
+  };
+}

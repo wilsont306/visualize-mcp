@@ -1,19 +1,44 @@
-// Puts the chosen subject on the desk. The words, the buttons and a still picture are there before this arrives, and without it.
-const SCENES = { biology: 'cell', cs: 'sort', chemistry: 'salt', maths: 'area', history: 'pyramid' };
-const stage = document.querySelector('.hero-stage'), bar = document.querySelector('.hero-bar'), picture = stage.querySelector('img'), question = document.querySelector('.hero-ask'), act = bar.querySelector('.act'), say = bar.querySelector('.say'), tabs = [...bar.querySelectorAll('[data-subject]')];
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let desk, line, chosen = 'biology', seen = true;
+// Puts the chosen subject in the box, and what one could ask about it in the headline. The words, the buttons and a still picture are there before this arrives, and without it.
+const SCENES = { biology: ['drawn', 'cell'], cs: ['desk', 'sort'], chemistry: ['desk', 'salt'], maths: ['desk', 'area'], history: ['desk', 'pyramid'] };
+const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], asks = document.querySelector('.asks'), calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
+const ANYTHING = 1100;                  // how long the headline says "anything", before it says what is in the box
+const element = (tag, name) => Object.assign(document.createElement(tag), { className: name });
 
-const run = () => { if (!desk) return; if (seen && !document.hidden && !calm.matches) desk.play(); else desk.pause(); };
+/* ---- The question stands in the headline, in the marked words. Only this function knows that. ---- */
+async function ask(words) {
+  if (asks.textContent === words) return; const line = asks.parentElement, places = () => [line, asks].map((e) => e.getBoundingClientRect()), [from, short] = places(); if (calm.matches) { asks.textContent = words; return; }
+  const fade = asks.animate({ color: ['var(--ink)', '#0000'] }, { duration: 160, fill: 'forwards' }); await fade.finished; asks.textContent = words; fade.cancel();
+  // The first word goes over to its new place, and the marker grows under the new words while they come.
+  const [to, long] = places(), glide = { duration: 560, easing: 'cubic-bezier(.3, .1, .2, 1)' }; line.animate({ transform: [`translateX(${from.left - to.left}px)`, 'none'] }, glide); asks.animate({ color: ['#0000', '#0000', 'var(--ink)'], backgroundSize: [`${short.width}px 34%`, `${long.width}px 34%`] }, glide);
+}
+
+/* ---- The two ways a picture is made. Each fetches what it needs and gives a function that fills a frame. ---- */
+const kits = {
+  // a drawing that rises out of the page
+  async drawn(name) {
+    const [{ picture }, { default: scene }] = await Promise.all([import('./picture.js'), import(`./scenes/${name}.js`), document.fonts.ready]); return (frame) => picture(frame, scene, { calm, phone: small.matches });
+  },
+  // things on a desk, and over them a book that a line pulls away; what it says and its button have a bar of their own
+  async desk(name) {
+    const [{ desk }, { slider }, { default: scene }, { default: book }] = await Promise.all([import('./desk.js'), import('./slider.js'), import(`./scenes/${name}.js`), import(`./books/${name}.js`), document.fonts.ready]);
+    return (frame) => {
+      const stage = frame.appendChild(element('div', 'hero-stage')), bar = frame.appendChild(element('div', 'hero-bar')), act = bar.appendChild(element('button', 'act')), say = bar.appendChild(element('p', 'say')), d = desk(stage, { still: calm.matches }), line = slider(stage, d, calm); act.type = 'button'; say.setAttribute('role', 'status');
+      d.onsay = (text) => { say.textContent = text ?? book.hint ?? ''; }; d.onbutton = (text) => { act.textContent = text; }; act.addEventListener('click', () => { line.clear(); d.act(); }); d.onsay(); d.onbutton(scene.action); d.show(scene); line.open(book);
+      return { play() { if (!calm.matches) d.play(); }, pause: d.pause, resize() { d.resize(); line.draw(); }, calm() { d.still = calm.matches; if (calm.matches) d.pause(); } };
+    };
+  },
+};
+
+/* ---- One frame for each subject, made when it is first asked for ---- */
+const made = {}; let chosen = 'biology', seen = false;
+const run = () => { for (const [subject, one] of Object.entries(made)) one[subject === chosen && seen && !document.hidden ? 'play' : 'pause'](); };
 async function show(subject) {
   chosen = subject; for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.subject === subject);
-  const [kit, { default: scene }, { default: book }, { slider }] = await Promise.all([import('./desk.js'), import(`./scenes/${SCENES[subject]}.js`), import(`./books/${SCENES[subject]}.js`), import('./slider.js'), document.fonts.ready]); if (chosen !== subject) return;
-  if (!desk) {
-    desk = kit.desk(stage, { still: calm.matches }); desk.onsay = (text) => { say.textContent = text ?? say.dataset.hint; }; desk.onbutton = (text) => { act.textContent = text; };
-    line = slider(stage, desk, calm); new ResizeObserver(() => { desk.resize(); line.draw(); }).observe(stage); new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); }).observe(stage); document.addEventListener('visibilitychange', run); calm.addEventListener('change', () => { desk.still = calm.matches; run(); });
-  }
-  question.textContent = scene.question; say.dataset.hint = say.textContent = book.hint ?? ''; act.textContent = scene.action; desk.show(scene); line.open(book); picture.hidden = true; document.documentElement.dataset.ready = subject; run();
+  const [kit, name] = SCENES[subject], fill = await kits[kit](name); if (chosen !== subject) return; const frame = box.querySelector(`[data-of=${subject}]`) ?? box.appendChild(element('div', 'hero-frame')); frame.dataset.of = subject; for (const one of box.children) one.hidden = one !== frame;
+  if (made[subject]) made[subject].resize(); else made[subject] = fill(frame); run(); await made[subject].ready; document.documentElement.dataset.ready = subject;
 }
-for (const tab of tabs) tab.addEventListener('click', () => show(tab.dataset.subject));
-act.addEventListener('click', () => { line?.clear(); desk?.act(); });
-bar.classList.add('live'); show(chosen);
+const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
+for (const tab of tabs) tab.addEventListener('click', () => { show(tab.dataset.subject); ask(words()); });
+new ResizeObserver(() => made[chosen]?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
+calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { made.biology?.off(); delete made.biology; if (chosen === 'biology') show(chosen); });
+row.classList.add('live'); show(chosen); setTimeout(() => ask(words()), ANYTHING);
