@@ -1,0 +1,128 @@
+// Puts lessons made by learn on the site: node site/tools/lessons.mjs <folder with cell/lesson.html, sort/lesson.html and so on> [folder with photos from Commons that are here already]
+// Each comes as one page that needs nothing else. What all of them share, the look and the script, is written once; the words and photos of each stand beside it. three.js is the site's own. Then it takes the picture that the home page shows of each, and writes down the facts it says about them.
+import { execFileSync } from 'node:child_process';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { transform } from 'esbuild';
+import { chromium, serve, SITE } from './serve.mjs';
+
+// The subject of the first screen, its lesson, and the words that ask for it
+const LESSONS = [
+  { subject: 'biology', name: 'cell', ask: 'Teach me how a cell sends out a protein' },
+  { subject: 'cs', name: 'sort', ask: 'Teach me how a computer sorts a list' },
+  { subject: 'chemistry', name: 'salt', ask: 'Teach me why salt dissolves in water' },
+  { subject: 'maths', name: 'area', ask: 'Teach me how to find the area under a curve' },
+  { subject: 'history', name: 'pyramid', ask: 'Teach me how the rooms in the Great Pyramid hold up' },
+];
+const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
+const WIKIMEDIA = 6000; // one request to its servers in so many milliseconds
+const [from, shelf] = process.argv.slice(2).map((folder) => resolve(folder)), to = join(SITE, 'lessons');
+
+const between = (text, start, end) => { const at = text.indexOf(start); if (at < 0) throw new Error(`no ${start} in the lesson`); return text.slice(at + start.length, text.indexOf(end, at + start.length)); };
+const escaped = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/* ---- Take the pages apart ---- */
+const found = [];
+for (const one of LESSONS) {
+  const page = await readFile(join(from, one.name, 'lesson.html'), 'utf8');
+  found.push({ ...one, html: between(page, '<html', '>'), style: between(page, '<style>', '</style>'), body: between(page, '<body>', '<script>'), data: JSON.parse(between(page, 'window.__PARAMS__ =', '</script>').replace(/;\s*$/, '')), script: between(page, '<script type="module">', '</script>') });
+}
+for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of learn.`);
+
+/* ---- What they share ---- */
+await mkdir(to, { recursive: true });
+const [{ html, style, body, script }] = found, names = [...new Set([...script.matchAll(/\bTHREE\.([A-Z]\w*)/g)].map(([, name]) => name))].sort().join(', ');
+const small = async (code, loader) => (await transform(code, { loader, minify: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
+await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
+await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
+
+/* ---- The photos, kept with the site ---- */
+const browser = await chromium.launch(), site = await serve(), desk = await browser.newPage({ bypassCSP: true });
+await desk.goto(`${site.address}lessons/lesson.css`); await desk.setContent('');
+const webp = async (bytes, type, quality, widest = Infinity) => Buffer.from((await desk.evaluate(async ({ data, quality, widest }) => {
+  const image = new Image(); image.src = data; await image.decode(); const by = Math.min(1, widest / image.width), canvas = Object.assign(document.createElement('canvas'), { width: Math.round(image.width * by), height: Math.round(image.height * by) });
+  const paint = canvas.getContext('2d'); paint.imageSmoothingQuality = 'high'; paint.drawImage(image, 0, 0, canvas.width, canvas.height); return canvas.toDataURL('image/webp', quality);
+}, { data: `data:${type};base64,${bytes.toString('base64')}`, quality, widest })).split(',')[1], 'base64');
+const photos = new Map(), have = new Set(await readdir(to)); let asked = 0;
+for (const { data } of found) {
+  for (const photo of Object.values(data.media)) {
+    if (!photo?.src) continue;
+    const name = decodeURIComponent(photo.page.split('File:')[1]), file = `photo-${name.replace(/\.\w+$/, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}.webp`;
+    if (!have.has(file)) {
+      let bytes = shelf && await readFile(join(shelf, name)).catch(() => null);
+      if (!bytes) { await new Promise((done) => setTimeout(done, asked + WIKIMEDIA - Date.now())); asked = Date.now(); bytes = execFileSync('curl', ['-fsSL', '--retry', '5', '-A', 'site-photo-copy/1.0', photo.src], { maxBuffer: 1e8 }); }
+      const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
+      await writeFile(join(to, file), await webp(bytes, type, .6, 800)); have.add(file); console.log('photo', file);
+    }
+    photos.set(file, photo); photo.src = file;
+  }
+}
+for (const file of have) if (file.startsWith('photo-') && !photos.has(file)) await rm(join(to, file));
+await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP.\n\n${[...photos].map(([file, { page, author, license }]) => `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n  ${page}\n`).join('\n')}`);
+
+/* ---- A page for each ---- */
+const home = await readFile(join(SITE, 'index.html'), 'utf8'), book = between(home, '<symbol id="i-book-open" viewBox="0 0 24 24">', '</symbol>');
+// Python, where a lesson runs some, comes from its own address and only once it is asked for. Nothing else leaves the site.
+const cdn = script.indexOf('/npm/pyodide@'), PYTHON = cdn > 0 && `https://cdn.jsdelivr.net/npm/pyodide@${script.slice(0, cdn).match(/.*VERSION = '([\d.]+)'/s)[1]}/`;
+for (const { name, data } of found) {
+  const runs = data.lesson.blocks.some((block) => block.type === 'code');
+  const policy = [`default-src 'none'`, `script-src 'self'${runs ? ` blob: 'wasm-unsafe-eval' ${PYTHON}` : ''}`, `style-src 'self'`, `img-src 'self'`, `font-src 'self'`, ...(runs ? [`worker-src blob:`, `connect-src ${PYTHON}`] : []), `base-uri 'none'`, `form-action 'none'`].join('; ');
+  await writeFile(join(to, `${name}-words.js`), `// What this lesson says: made by learn, put here by site/tools/lessons.mjs.\nwindow.__PARAMS__ = ${JSON.stringify(data)};\n`);
+  await writeFile(join(to, `${name}.html`), `<!doctype html>
+<html${html}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${policy}">
+<title>${escaped(data.lesson.topic)} | a lesson made by learn</title>
+<meta name="description" content="${escaped(data.lesson.goal)}">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="lesson.css">
+<link rel="stylesheet" href="around.css">
+<script src="around.js"></script>
+<script src="${name}-words.js"></script>
+<script src="lesson.js" type="module"></script>
+</head>
+<body>
+<header class="around">
+  <a class="around-home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true">${book}</svg>learn</a>
+  <p>A real lesson, made by learn. “Ask” and “More practice” are for your own chat.</p>
+  <a class="around-get" href="../#install">Get learn</a>
+</header>
+<noscript><p class="around-off">This lesson needs scripts. <a href="../">Back to the page</a></p></noscript>
+${body.trim()}
+</body>
+</html>
+`);
+}
+
+/* ---- A picture of each first step, and the facts ---- */
+const facts = {};
+for (const { subject, name, ask, data } of found) {
+  let says;
+  for (const { end, wide, tall, dots } of STILLS) {
+    const page = await browser.newPage({ viewport: { width: wide, height: tall }, deviceScaleFactor: dots, bypassCSP: true });
+    await page.goto(`${site.address}lessons/lesson.css`); await page.setContent(`<style>body { margin: 0; } iframe { display: block; width: ${wide}px; height: ${tall}px; border: 0; }</style><iframe src="/lessons/${name}.html"></iframe>`);
+    const lesson = page.frames()[1]; await lesson.waitForFunction(() => { const start = document.querySelector('.plan-h'), photo = document.querySelector('.goal-text ~ * img, .cell img'); return start && document.fonts.status === 'loaded' && (!photo || photo.complete); });
+    says ??= await lesson.evaluate(() => document.querySelector('.plan-h').textContent);
+    const bytes = await webp(await page.screenshot(), 'image/png', .7); await writeFile(join(to, `${name}${end}.webp`), bytes); console.log(`${name}${end}.webp`, `${Math.round(bytes.length / 1000)} kB`); await page.close();
+  }
+  const { sources } = data.brief, siteOf = ({ url }) => new URL(url).hostname, sites = [...new Set(sources.map(siteOf))], read = sources.filter(({ type }) => type !== 'docs');
+  const sent = await Promise.all(['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(to, file)), { level: 9 }).length)), pictures = await Promise.all(Object.values(data.media).map(async ({ src }) => (await readFile(join(to, src))).length));
+  facts[subject] = {
+    page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, sources: sources.length, sites: sites.length,
+    read: sites.map((host) => read.find((one) => siteOf(one) === host)).filter(Boolean).slice(0, 3).map(({ title, url }) => ({ title, url })), steps: data.lesson.blocks.length, minutes: Number(says.match(/(\d+) min/)[1]), size: `${([...sent, ...pictures].reduce((a, b) => a + b) / 1e6).toFixed(1)} MB`,
+  };
+}
+await writeFile(join(to, 'lessons.js'), `// The lessons on this site, by the subject of the first screen. Made by site/tools/lessons.mjs out of the lessons themselves.\nexport default ${JSON.stringify(facts, null, 2)};\n`);
+await browser.close(); site.close();
+
+/* ---- The home page opens with the first of them: its facts stand in the markup, for a browser without scripts ---- */
+const [begins] = Object.values(facts); let says = home;
+const put = (name, inside) => { const old = says; says = says.replace(new RegExp(`(<(\\w+)[^>]*\\sdata-fact="${name}"[^>]*>).*?(</\\2>)`, 's'), (_, open, tag, close) => open + inside + close); if (old === says && !old.includes(inside)) throw new Error(`index.html has no place for ${name}`); };
+for (const name of ['ask', 'sources', 'sites', 'steps', 'minutes', 'size']) put(name, escaped(String(begins[name])));
+put('read', `\n${begins.read.map(({ title, url }) => `            <li><i class="leaf"></i><a href="${escaped(url)}" title="${escaped(title)}" target="_blank" rel="noopener">${escaped(title)}</a></li>\n`).join('')}            <li>and <span data-fact="more">${begins.sources - begins.read.length}</span> more</li>\n          `);
+says = says.replace(/(alt="The first step of the lesson “)[^”]*/, (_, before) => before + escaped(begins.title));
+await writeFile(join(SITE, 'index.html'), says);
