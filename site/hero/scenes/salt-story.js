@@ -4,8 +4,8 @@ import { BY, FLOOR, ONE, OVER, RADIUS, corner, holding, hydrogens, ion, leaving,
 
 // When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps two words on one of them), and the moment of it that shows it best, for those who want no movement.
 const STEPS = [
-  [0, 'Salt: plus and minus ions, by turns', 1.05], [2.3, 'Water turns its plus\u00a0ends to a minus ion', 4.25], [4.8, 'Only three neighbours hold a corner ion', 6.1], [7, 'About six waters wrap\u00a0it, and it drifts off', 8.6],
-  [9.2, 'To a plus ion, water turns its minus end', 10.7], [11.7, 'So the crystal comes apart, ion by ion', 14.75], [14.8, ['Not gone: let the water\u00a0dry, and it is back', 'Sea salt is made this way: the water dries'], 16.55],
+  [0, 'Salt: plus and minus ions, by turns', 1.05], [2.3, 'Water points its plus\u00a0ends at a minus ion', 4.25], [4.8, 'Only three neighbours hold a corner ion', 6.1], [7, 'About six waters wrap\u00a0it, and it drifts off', 8.6],
+  [9.2, 'At a plus ion, water points its minus end', 10.7], [11.7, 'So the crystal comes apart, ion by ion', 14.75], [14.8, ['Not gone: let the water\u00a0dry, and it is back', 'Sea salt is made this way: the water dries'], 16.55],
 ], END = 18.5;
 // Of those who leave: when the first water sets out for it; on which sides three take hold of it while it still stands in the crystal, and from which side each comes; when it comes loose, and when it is where it floats to; when it sets out on the way back, and when it is home.
 const LEAVES = [
