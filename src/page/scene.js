@@ -344,7 +344,7 @@ export function scenePicture(given, { style, onNames = () => {}, onFault = () =>
       const mine = ++trip;
       await first;
       if (failed || mine !== trip) return;
-      name();
+      if (l.names) name(); // else it is being drawn for another width or look, and they come with that
       if (!calm()) await run(CROSS, (t) => !taken && mine === trip && put(l.W + (rest() - l.W) * t), WAIT);
       if (!taken && mine === trip) settle();
     }),

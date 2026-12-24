@@ -431,6 +431,20 @@ async function choose(frame, words) {
   await steady(frame);
 }
 
+test('an answer that is checked while the picture is being drawn in another look still gets its 3D', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ frame }) => {
+    await at(frame, 0);
+    await now(frame).locator('.opt').first().click();
+    // Larger text and then Check, with nothing drawn in between.
+    await frame.evaluate(() => {
+      document.querySelector('#settings [name="text"][value="larger"]').click();
+      document.querySelector('.step[data-state="now"] [data-primary]').click();
+    });
+    const state = await at(frame, 0);
+    assert.deepEqual([state.names, state.buttons], [wordsOf('lock').names(0), [PICTURES.lock.stages[0].do]]);
+  });
+});
+
 test('an answer that is left before its proof counts as it was given, says nothing more, and shows its proof when the student is back', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock'), note('after')] }, async ({ frame }) => {
     const { guess, stages } = PICTURES.lock;
