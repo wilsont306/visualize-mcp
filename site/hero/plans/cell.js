@@ -79,8 +79,8 @@ export const MITO = [.40, .27];         // half the length of the straight part 
 export const mito = (L) => ([x, z, turn, low, size]) => { const c = Math.cos(turn), s = Math.sin(turn), on = (u, w) => [x + (u * c - w * s) * size, z + (u * s + w * c) * size], [long, wide] = MITO; return { on, y: rest(L)(Array.from({ length: 63 }, (_, i) => on(Math.cos(i / 10) * (long + wide), Math.sin(i / 10) * (wide + .02))), low - .19 * size) + .19 * size }; };
 export const ball = (L) => ([x, z, size, low]) => [x, rest(L)(disc(x, z, size, 12).outer, low - size * .3) + size * .3, z];
 
-/* ---- The tracks that set out from the centrioles: the place `t` of the way along track i, and which way it runs there ---- */
-export const track = ({ hub: [x, z], tracks }, i, t) => { const [a, l, bend] = tracks[i], r = .24 + t * l, b = a + bend * t * t; return [x + Math.cos(b) * r, mix(-.52, -.63, smooth(0, .4, t)) + (i % 3) * .012, z + Math.sin(b) * r * .9]; };
+/* ---- The tracks that set out from the foot of the centrioles: the place `t` of the way along track i. They lie on the floor, pass under the Golgi, and end under the steps of the bowl ---- */
+export const track = ({ hub: [x, z], tracks }, i, t) => { const [a, l, bend] = tracks[i], r = .24 + t * l, b = a + bend * t * t; return [x + Math.cos(b) * r, -.677 + (i % 3) * .012, z + Math.sin(b) * r * .9]; };
 // Something carried along one: the foot of the motor that walks there, which way it goes, and the middle of what it carries, which hangs a little behind the track, so that one sees the motor. `back`: it goes to the centrioles.
 export const behind = (size) => .02 + size * .8, over = (size) => .10 + size * .3;
 export const carried = (L, i, t, size, back = false) => {

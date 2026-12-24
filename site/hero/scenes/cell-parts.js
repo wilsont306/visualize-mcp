@@ -192,7 +192,7 @@ export function* parts(phone) {
   if (L.hub) {
     const [cx, cz] = L.hub, tracks = pile(), threads = pile(), hub = pile();
     for (const i of L.tracks.keys()) {
-      const way = Array.from({ length: 21 }, (_, k) => track(L, i, k / 20)).filter(([x, , z]) => edge(x, z) < -.75 && nuc(x, z) > .05); if (way.length < 3) continue; tracks.rod(way, .014, { top: P.bone, print: 0x8fa6d3, sides: 8, pen: [P.boneInk, 0, .8] });
+      const way = Array.from({ length: 22 }, (_, k) => track(L, i, (k - 1) / 20)).filter(([x, , z]) => edge(x, z) < -.75 && nuc(x, z) > .05); if (way.length < 3) continue; tracks.rod(way, .014, { top: P.bone, print: 0x8fa6d3, sides: 8, pen: [P.boneInk, 0, .8] });
       for (const a of [.5, 1.05, 1.57, 2.1, 2.64]) threads.pen(way.map(([x, y, z], k) => { const [px, , pz] = way[Math.max(0, k - 1)], [qx, , qz] = way[Math.min(way.length - 1, k + 1)], d = hyp(qx - px, qz - pz); return [x - (qz - pz) / d * Math.cos(a) * .0145, y + Math.sin(a) * .0145, z + (qx - px) / d * Math.cos(a) * .0145]; }), [0x8b98bd, .5, 0]);
     }
     const blade = (a, r, w) => { const tubes = [0, 1, 2].map((j) => { const b = a + j * .25, q = r + j * .012; return [Math.cos(b) * q, Math.sin(b) * q]; }); return cut(field((x, z) => tubes.reduce((d, [q, t]) => smin(d, hyp(x - q, z - t) - w, .012), 9), [Math.min(...tubes.map((t) => t[0])) - .05, Math.min(...tubes.map((t) => t[1])) - .05, Math.max(...tubes.map((t) => t[0])) + .05, Math.max(...tubes.map((t) => t[1])) + .05], .008), 0, { soft: 1 }).map((q) => ({ ...q, tubes })); };
@@ -200,7 +200,8 @@ export function* parts(phone) {
     for (const q of around(9, (a) => blade(a, .13, .021)).flat()) { hub.sheet(q, { y: -.34, t: .27, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .7, .9], bevel: .005 }); for (const [x, z] of q.tubes) hub.sheet(disc(x, z, .010, 8), { y: -.337, t: .002, top: 0x8fa3d0, print: 0x8fa6d3, bevel: 0 }); }
     for (const [c, s] of around(9, (a) => [Math.cos(a), Math.sin(a)])) hub.rod([[c * .03, -.40, s * .03], [c * .115, -.40, s * .115]], .006, { top: P.bone, sides: 4 }); hub.sheet(disc(0, 0, .034, 14), { y: -.385, t: .1, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .5, .7] });
     hub.at(); const q = .5, u = [Math.cos(q), Math.sin(q)], bx = cx + .25, bz = cz - .26; for (const [c, s] of around(9, (a) => [Math.cos(a + .2), Math.sin(a + .2)])) { const y = -.50 + s * .115, o = c * .115, from = [bx - u[1] * o, y, bz + u[0] * o]; hub.rod([from, [from[0] + u[0] * .34, y, from[2] + u[1] * .34]], .034, { top: P.bone, ink: .13, sides: 9, pen: s > -.2 ? [P.boneInk, .7, .9] : null }); }
-    yield thing('thread', tracks); yield thing('thread', threads, { from: NEAR }); yield thing('hub', hub); taken.push((x, z) => hyp(x - cx, z - cz) - .24, (x, z) => { const t = clamp((x - bx) * u[0] + (z - bz) * u[1], 0, .34); return hyp(x - bx - u[0] * t, z - bz - u[1] * t) - .18; });
+    yield thing('thread', tracks); yield thing('thread', threads, { from: NEAR }); yield thing('hub', hub); taken.push((x, z) => hyp(x - cx, z - cz) - .24, (x, z) => { const t = clamp((x - bx) * u[0] + (z - bz) * u[1], 0, .34); return hyp(x - bx - u[0] * t, z - bz - u[1] * t) - .18; },
+      (x, z) => { const r = hyp(x - cx, (z - cz) / .9); return Math.min(...L.tracks.map(([, l], i) => { const [a, , b] = track(L, i, clamp((r - .24) / l)); return hyp(x - a, z - b); })); });
   }
 
   /* Free ribosomes on the floor, with room between them. */
