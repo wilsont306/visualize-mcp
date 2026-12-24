@@ -46,7 +46,7 @@ function mount(d) {
   function pick(side) {
     if (running || move) return; fresh = false; const b = smaller(); if (b.side === side) { carry(false); if (done < all) d.button('Run the rest'); } else d.say(`No, ${front(side).n} is bigger than ${b.n}`); d.wake();
   }
-  // Puts everything back, all at once.
+  // Puts everything back: the right half goes first and passes behind the left one.
   function clear() { rewind = clock; for (const b of bars) { b.from = b.v; b.k = 0; } done = compared = 0; line = 3; move = null; d.say(); if (d.still) { bars.forEach((b) => { b.v = 0; }); rewind = null; } names(); d.shade(); }
   for (let k = 0; k < Math.floor(half / 2); k++) { const b = smaller(); b.k = ++done; b.v = 1; compared++; } names();   // the picture at rest: under way, with a pair to choose from
 
@@ -60,14 +60,17 @@ function mount(d) {
     },
     tick(t, dt) {
       clock = t; let moved = false;
-      if (rewind !== null) { const u = ease((t - rewind) / .6); for (const b of bars) b.v = b.from * (1 - u); moved = true; if (u === 1) { rewind = null; if (running) carry(true); } }
+      if (rewind !== null) { for (const b of bars) b.v = b.from * (1 - ease((t - rewind) / .5 - (b.side ? 0 : .8))); moved = true; if (t - rewind >= .9) { rewind = null; if (running) carry(true); } }
       if (move) { const u = (t - move.at - move.look) / MOVE; if (u > 0) { move.b.v = ease(u); if (move.two) line = move.b.side ? 6 : 4; moved = true; } if (u >= 1) land(); }
       const two = running && !move?.look ? null : pair();
       for (const b of bars) {
         const up = two?.includes(b) && over[b.side] && !running ? .1 : 0; if (b.lift !== up) { b.lift = d.still ? up : Math.abs(up - b.lift) < .004 ? up : mix(b.lift, up, Math.min(1, dt * 14)); moved = true; }
-        const slotted = b.k || b.last || 1; if (b.k) b.last = b.k; const x = mix(home(b), place(slotted - 1), b.v), y = TOP + Math.sin(b.v * Math.PI) * .5 + b.lift, z = mix(BACK, FRONT, b.v); b.block.position.set(x, y + b.h / 2, z);
+        const slotted = b.k || b.last || 1; if (b.k) b.last = b.k; const x = mix(home(b), place(slotted - 1), b.v), y = TOP + (rewind === null ? Math.sin(b.v * Math.PI) * .5 : 0) + b.lift, z = mix(BACK, FRONT, b.v); b.block.position.set(x, y + b.h / 2, z);
         pin(b.tag, V(x, y + b.h, z + SIDE / 2), b.block.position, -9.6, 9, .94);
       }
+      // a number does not show through a bar that passes in front of it
+      const spots = bars.map((b) => ({ z: b.block.position.z, x: d.spot(b.block.position)[0], top: d.spot(V(b.block.position.x, b.block.position.y + b.h / 2, b.block.position.z + SIDE / 2))[1] })), near = SIDE * d.k * .8;
+      bars.forEach((b, i) => { const s = spots[i]; b.tag.style.visibility = spots.some((o) => o.z > s.z + .05 && Math.abs(o.x - s.x) < near && o.top < s.top + 34 * d.k / 100) ? 'hidden' : ''; });
       if (code) pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03), sheet.position);
       hint.hidden = !fresh || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
       const shown = move?.two ?? pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
@@ -76,4 +79,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2, deep: 3.6, phone: 4.2 };
+export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2, phone: 4.2 };

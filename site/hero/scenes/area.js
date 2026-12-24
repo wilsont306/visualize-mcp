@@ -117,8 +117,8 @@ function mount(d) {
   grip.insertAdjacentHTML('beforeend', `<svg viewBox="-14 -14 28 28"><circle r="12"/>${[0, 90, 180, 270].map((turn) => `<path transform="rotate(${turn})" d="M-3 -5.2 0 -8.4 3 -5.2"/>`).join('')}</svg>`); const ways = [...grip.querySelectorAll('path')];
 
   // `n` slices stand, and for `time` seconds the scene has been `doing` something: 'cut' or 'join', which move them, 'end' after the finest, or 'rest'.
-  let n = FIRST, doing = 'rest', time = 0, stale = true, up = 1, hold = null, used = false, told = null;
-  const busy = () => doing === 'cut' || doing === 'join', say = (words = '') => { if (words !== told) d.say(told = words); };
+  let n = FIRST, doing = 'rest', time = 0, stale = true, up = 1, hold = null, used = false, told;
+  const busy = () => doing === 'cut' || doing === 'join', say = (words) => { if (words !== told) d.say(told = words); };
 
   // Bends the curve so that its top is at (x, y). While it is held it follows the hand; let go, it takes the closest shape whose rounded numbers add up.
   function bend(x, y) {
@@ -194,7 +194,7 @@ function mount(d) {
   const shine = (on) => { same.classList.toggle('now', on); glow.visible = on && !d.phone; };
   function settle() {
     n *= 2; time = 0; doing = n === MOST ? 'end' : 'rest'; const [now, was] = [n, n / 2].map((count) => figures(curve, sliced(curve, count)).off);
-    say(`${n} slices. Off by ${now}, it was ${was}`); d.button(n === MOST ? 'Start again' : 'Cut it thinner');
+    say(`${d.phone ? '' : `${n} slices. `}Off by ${now}, it was ${was}`); d.button(n === MOST ? 'Start again' : 'Cut it thinner');
   }
   function begin() { n = FIRST; doing = 'rest'; say(); d.button('Cut it thinner'); }
   function finest() { doing = 'rest'; shine(true); say('Infinitely thin is exact: an integral'); }
@@ -228,4 +228,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'How do you find the area under a curve?', action: 'Cut it thinner', mount, width: 12.4, phone: 4.88, deep: 3.5, head: .3, ground: FOOT };
+export default { question: 'How do you find the area under a curve?', action: 'Cut it thinner', mount, width: 12.4, phone: 4.88, deep: 3.44, head: .3, ground: FOOT };

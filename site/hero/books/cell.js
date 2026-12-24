@@ -25,8 +25,9 @@ function draw(d) {
   for (const [x, z] of [[.18, .5], [.42, .1]]) p.line([at(x - .12, 0, z - .16), at(x + .12, 0, z - .16), at(x + .12, 0, z + .16), at(x - .12, 0, z + .16)], { closed: true, fill: GREY[3] });
   for (const [letter, to, pos] of LETTERS) { if (d.phone && 'AE'.includes(letter)) continue; const x = d.W / 2 + pos[0] * p.u, y = d.F + pos[1] * p.u, end = at(...to); p.line([[x + Math.sign(end[0] - x) * 9 * p.u, y], end], { wide: 1 }); p.text(x, y + 5.5 * p.u, letter, { size: Math.max(13, 17 * p.u), from: 'middle', name: 'bold' }); }
   // the caption stands in the corner, or under the figure where the corner is too small for it
-  if (d.W < 900) p.text(d.phone ? 20 : 24, d.H - (d.phone ? 66 : 42), ['<tspan class="bold">Figure 4.2</tspan>  An animal cell.', 'Name the parts A to F.'], { size: 13 });
-  else { p.text(24, 34, ['<tspan class="bold">Figure 4.2</tspan>', 'An animal cell.', 'Name the', 'parts A to F.'], { size: 15 }); }
+  if (d.phone) p.text(14, d.H - 86, ['<tspan class="bold">Figure 4.2</tspan>', 'An animal cell.', 'Name the parts A to F.'], { size: 13 });
+  else if (d.W < 900) p.text(24, d.H - 42, ['<tspan class="bold">Figure 4.2</tspan>  An animal cell.', 'Name the parts A to F.'], { size: 13 });
+  else { p.text(24, 34, ['<tspan class="bold">Figure 4.2</tspan>', 'An animal cell.', 'Name the', 'parts A to F.'], { size: 15 }); p.text(24, d.H - 18, '61', { size: 13 }); }
   return p.page;
 }
 
