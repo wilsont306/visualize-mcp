@@ -67,13 +67,15 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
 }
 
 // Code wider than its box: a fade at the right edge while more is out of sight (on the wrap, since a textarea can't
-// hold one), and a note under it. Checked when the box changes size (it first shows, a tab opens, the frame or the text
-// size changes), when the code changes and when it scrolls.
+// hold one), and a note under it. Where the bar that scrolls it takes room, that is made for it (--code-bar), or the box
+// would scroll up and down as well, away from its line numbers. Checked when the box changes size (it first shows, a tab
+// opens, the frame or the text size changes), when the code changes and when it scrolls.
 function moreCue(box, wrap, note) {
   const check = () => {
     const wide = box.scrollWidth > box.clientWidth + 1;
     note.hidden = !wide;
     wrap.classList.toggle('more', wide && box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+    wrap.style.setProperty('--code-bar', `${box.offsetHeight - box.clientHeight}px`);
   };
   box.addEventListener('scroll', check);
   box.addEventListener('input', check);

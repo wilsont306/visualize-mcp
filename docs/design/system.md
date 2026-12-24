@@ -453,7 +453,8 @@ Five kinds. One state set for all of them.
   Code the student can change has the edge of a field, `--ds-control`.
   Gutter: numbers in `--ds-code` `--ds-text-2`, right-aligned, 1px `--ds-hair` rule; a line with a note: `--ds-help`/600,
   dotted underline; the line a note is open on: the margin rule, its number in `--ds-text`/600. Lines too long scroll
-  sideways with a fade at the edge, never wrap.
+  sideways with a fade at the edge, never wrap. The block is as tall as its lines and the bar that scrolls them, so it
+  never scrolls up or down.
 - On touch all of the block has the size of a box to type in (`--ds-typed`), code to read too, so it does not change from
   tab to tab, or when a guess opens the code to change.
 - On a phone the block runs to the card's edges, and its numbers sit on the text edge, with no rule between them and the

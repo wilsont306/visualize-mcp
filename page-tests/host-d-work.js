@@ -917,6 +917,33 @@ test('on a phone a line of 33 characters shows whole and on one row, in code to 
   });
 });
 
+// Scrollbars take room in this browser, as they do on Windows.
+test('a code box scrolls sideways only: a line too long for it brings no bar at its side and leaves each number level with its line, and the room its bar takes goes with that line', { timeout: 60000 }, async () => {
+  for (const place of Object.keys(PLACES)) {
+    await lessonIn('python-basics', { place }, async ({ frame, card, settled }) => {
+      await goTo(frame, 'total');
+      const box = card.locator('.code-edit');
+      const read = async (code) => {
+        await box.fill(code);
+        await settled();
+        return box.evaluate((e) => {
+          e.scrollTop = 99;
+          const [numbers, style] = [e.closest('.code-wrap').querySelector('.code-gutter'), getComputedStyle(e)];
+          const end = e.getBoundingClientRect().top + parseFloat(style.paddingTop) + e.value.split('\n').length * parseFloat(style.lineHeight) - e.scrollTop;
+          return { bar: e.offsetHeight > e.clientHeight, atItsSide: e.offsetWidth - e.clientWidth, down: e.scrollTop, lower: Math.round(numbers.lastChild.getBoundingClientRect().bottom - end), spare: Math.round(e.clientHeight - e.scrollHeight), height: e.offsetHeight };
+        });
+      };
+      const fine = { atItsSide: 0, down: 0, lower: 0, spare: 0 };
+      const { height, ...short } = await read('total = 0\nprint(total)');
+      assert.deepEqual(short, { bar: false, ...fine }, `${place}: two short lines`);
+      const { height: taller, ...long } = await read(`total = ${'1 + '.repeat(60)}1\nprint(total)`);
+      assert.deepEqual(long, { bar: true, ...fine }, `${place}: a line too long for the box`);
+      assert.ok(taller > height, `${place}: the bar has room of its own`);
+      assert.deepEqual(await read('total = 0\nprint(total)'), { height, ...short }, `${place}: short lines again`);
+    });
+  }
+});
+
 test("a drawing's labels are the page's small text at every width, one pixel to one, and the drawing fits again when only its height may change", { timeout: 60000 }, async () => {
   // A tall drawing: in the chat it is at most 280px tall, and 360 in full screen.
   const mast = { view: [60, 100], shapes: [{ id: 'mast', kind: 'rect', at: [25, 4], size: [10, 92] }, { id: 'boom', kind: 'path', points: [[35, 70], [58, 70]] }], labels: [{ on: 'mast', text: 'mast', side: 'left' }, { on: 'boom', text: 'boom', side: 'below' }], highlight: [], numbered: [] };
