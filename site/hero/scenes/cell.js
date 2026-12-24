@@ -165,6 +165,7 @@ const ribosome = () => glue([[grain(.042, { sides: 8, rings: 2, line: .009, tone
 
 const on = new T.Matrix4().compose(WIDE.at, new T.Quaternion(), V(WIDE.size, WIDE.size, WIDE.size)), label = (text, p, pos, phone) => ({ text, at: () => p.clone().applyMatrix4(on), pos, phone });
 export default {
+  ground: WIDE.at.y - .02 * WIDE.size,
   question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 11.2,
   labels: [
     label('Nucleus', V(-2, .6, -.75), [-372, 24]), label('Rough ER', V(-3.42, .3, -1), [-462, 52]), label('Cell membrane', V(-5.3, .05, -1.45), [-540, 82]),

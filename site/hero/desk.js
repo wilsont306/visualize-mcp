@@ -17,9 +17,10 @@ const EYE = 12.5, FAR = 23, SQUARE = 28;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // While the line between book and desk moves, what it has just passed stands up out of the page: `line` is where it is
 // (-1 left to 1 right), `wave` how far behind it things are still rising. At rest the wave is 0 and everything stands.
-const rise = { line: { value: -2 }, wave: { value: 0 } };
+// What still lies in the page keeps a twenty-fifth of its height, so that what is on top stays on top.
+const rise = { line: { value: -2 }, wave: { value: 0 }, ground: { value: 0 } };
 // A thing with a `pivot` (w = 2) stands up as one piece, anything else point by point.
-const RISING = `uniform float line, wave; attribute vec4 pivot;
+const RISING = `uniform float line, wave, ground; attribute vec4 pivot;
 float risen(vec4 q) {
   if (wave < .0001) return 1.;
   if (pivot.w > 1.5) {
@@ -29,12 +30,14 @@ float risen(vec4 q) {
     #endif
     q = modelViewMatrix * q;
   }
-  vec4 c = projectionMatrix * q; return smoothstep(0., wave, c.x / c.w - line);
+  vec4 c = projectionMatrix * q; return mix(.04, 1., smoothstep(0., wave, c.x / c.w - line));
 }
+// Things stand up from the ground, which is the table top or the floor of what the scene has cut open. What lies lower stays.
+float stand(vec4 q) { float high = q.y + ${EYE.toFixed(1)} - ground; return high > 0. ? q.y - high * (1. - risen(q)) : q.y; }
 `;
 export const mat = (color, more = {}) => {
   const m = new T.MeshStandardMaterial({ color, roughness: .78, envMapIntensity: .55, ...more });
-  m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, rise); shader.vertexShader = shader.vertexShader.replace('void main() {', `${RISING}void main() {`).replace('#include <project_vertex>', `#include <project_vertex>\n mvPosition.y = mix(${-EYE.toFixed(1)}, mvPosition.y, risen(mvPosition)); gl_Position = projectionMatrix * mvPosition;`); };
+  m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, rise); shader.vertexShader = shader.vertexShader.replace('void main() {', `${RISING}void main() {`).replace('#include <project_vertex>', `#include <project_vertex>\n mvPosition.y = stand(mvPosition); gl_Position = projectionMatrix * mvPosition;`); };
   return m;
 };
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -51,7 +54,7 @@ const pen = (width, color) => new T.ShaderMaterial({
       #ifdef USE_INSTANCING
         p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
       #endif
-      vec4 q = modelViewMatrix * p; q.y = mix(${-EYE.toFixed(1)}, q.y, risen(q)); q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
+      vec4 q = modelViewMatrix * p; q.y = stand(q); q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
     }`,
   fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.); }',
 });
@@ -88,9 +91,9 @@ export function desk(stage, { still }) {
   const d = {
     still, stage, names, scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
     // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there
-    spot(p, up = d.up(p)) { const s = FAR / (FAR - p.z); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - p.y * up) * d.k * s - EYE * d.k, s]; },
+    spot(p, up = d.up(p)) { const s = FAR / (FAR - p.z), y = p.y - Math.max(0, p.y - rise.ground.value) * (1 - up); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - y) * d.k * s - EYE * d.k, s]; },
     // how far a thing at p has stood up out of the page, 0 to 1
-    up(p) { return rise.wave.value > .0001 ? ease((p.x * d.k * FAR / (FAR - p.z) / d.W * 2 - rise.line.value) / rise.wave.value) : 1; },
+    up(p) { return rise.wave.value > .0001 ? mix(.04, 1, ease((p.x * d.k * FAR / (FAR - p.z) / d.W * 2 - rise.line.value) / rise.wave.value)) : 1; },
     // the line between book and desk, in pixels, and how much things behind it are still rising
     part(x, wave) { rise.line.value = x / d.W * 2 - 1; rise.wave.value = wave; d.wake(); },
     // the place at height y that lies under a pixel of the stage
@@ -114,7 +117,7 @@ export function desk(stage, { still }) {
     say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== thin && one !== bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
-      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
+      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
       // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
       tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);
     },
