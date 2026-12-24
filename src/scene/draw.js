@@ -582,8 +582,9 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
     return bright(px + nx * 0.06, py + ny * 0.06, pz + nz * 0.06, 0.06);
   };
 }
-/** The colour of every dot: how much light it gets, and what is taken from it in a corner. sheet(o): which sheet of paper it is on, and how far along that one's edge. */
-function* light(t, pieces, { look, quick, sheet, sees, deep }) {
+/** The colour of every dot: how much light it gets, and what is taken from it in a corner. layered: which parts show the sheets of paper
+ *  they are made of; sheet(o): which one a dot is on, and how far along that one's edge. */
+function* light(t, pieces, { look, layered, sheet, sees, deep }) {
   const { W, H, close, near, who, paint, face, front } = t;
   const rgba = new Uint8ClampedArray(W * H * 4);
   const dots = new Uint32Array(rgba.buffer);
@@ -608,7 +609,7 @@ function* light(t, pieces, { look, quick, sheet, sees, deep }) {
     if (cut) k += 0.42 * dot + 0.08;
     else {
       if (dot > 0.02) k += 0.42 * dot * (close ? deep.glow : sees(x, y, o));
-      if (!quick) {
+      if (layered[i]) {
         // The thing is a stack of paper sheets: where the next sheet begins, its edge throws a small shadow, away from the lamp.
         const at = sheet(o);
         const part = at - Math.floor(at);
@@ -698,7 +699,9 @@ export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick
     const deep = quick ? { dark: 0, look() {} } : yield* corners(t, view, clean, close && sees);
     const thick = SHEET / (2 * Math.round((times - 1) / 2.6) + 1);
     const sheet = (o) => (D - 1 / near[o]) / thick + 0.5;
-    const rgba = yield* light(t, pieces, { look, quick, sheet, sees, deep });
+    // A spring is wire, not paper: from near the edges of sheets would look like cracks in it.
+    const layered = pieces.map((g) => !quick && !(close && g.shape === 'spring'));
+    const rgba = yield* light(t, pieces, { look, layered, sheet, sees, deep });
     const own = pieces.map((g) => PENS[g.tone] ?? PENS.white);
     const hollow = pieces.map((g) => Boolean(g.empty));
     if (close && !quick) yield* rims(t, page, rgba, { wet: pieces.map((g) => g.shape === 'fill'), own, k: view.dots ?? 2 }, clean);
@@ -717,7 +720,7 @@ export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick
         if (face[a] * face[b] + face[a + 1] * face[b + 1] + face[a + 2] * face[b + 2] < 11000) return line;
         const r = near[o] / near[p];
         if (r > 1.05 || r < 0.952) return line;
-        return !quick && near[o] !== near[p] && Math.floor(sheet(o)) !== Math.floor(sheet(p)) ? 1 : 0;
+        return layered[m - 1] && near[o] !== near[p] && Math.floor(sheet(o)) !== Math.floor(sheet(p)) ? 1 : 0;
       },
       pen(o) {
         let q = o;

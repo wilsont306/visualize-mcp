@@ -195,11 +195,13 @@ export function* nearby(m, n, it, to, { view, slip, back, sizes, far = { whose: 
   const any = !to.whole || (it.g.empty && slip[2] < v.W / 2);
   const same = (o) => o?.g === it.g || (any && o?.p === it.p);
   const other = (q) => at(q) && !same(at(q)) && !within(it.g, at(q).g);
+  // What stands in a space leaves only strips of it: a place with much of the space round it shows it better than one at the corner of a pin.
+  const around = it.g.empty ? adding(s, (k) => (own[k - 1] || same(whose[k - 1]) ? 1 : 0)) : () => 0;
   const long = (q) => {
     const [x, y] = told(slip, q);
     let over = 1;
     for (let t = 0.05; t < 1; t += 0.05) if (other([mix(x, q[0], t), mix(y, q[1], t)])) over += 0.1;
-    return over * Math.hypot(q[0] - x, q[1] - y) - Math.min(q[2], 5) * 9 - q[2] * 3 + (other(q) ? 220 : 0);
+    return over * Math.hypot(q[0] - x, q[1] - y) - Math.min(q[2], 5) * 9 - q[2] * 3 + (other(q) ? 220 : 0) - 2.8 * around([q[0] - 18, q[1] - 18, q[0] + 18, q[1] + 18]);
   };
   const bare = it.g.empty ? places((i) => same(whose[i])).out.filter((q) => q[2] > 2) : [];
   const [tip] = [...bare, ...places((i) => own[i] || same(whose[i])).out].map((q) => [long(q), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
