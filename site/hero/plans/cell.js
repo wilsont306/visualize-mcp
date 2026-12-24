@@ -23,12 +23,12 @@ const WIDE = {
   labels: { nucleus: [[-2.05, .5, -.78], [-240, -5]], rough: [[-3.86, .4, -.84], [-410, 28]], membrane: [[-4.6, .06, -1.8], [-476, 60]], golgi: [[2.66, .44, -.33], [265, -5]], mito: [[4.16, .46, -1.42], [390, 28]], lyso: [[4.9, .3, -.5], [510, 60]] }, leave: [6, -42],
   gene: [3.85, 2.75], pore: 6, seat: 3, exit: 0, out: [[.62, 0], [.5, .52], [.56, -.5], [.98, .22], [.3, 1]],                         // the gene's turns, which pore, where the ribosome sits, where the protein leaves and how far out it floats
 };
-// On a phone only what the way of the protein needs, and large: the edge of the card cuts off the rest.
+// On a phone a rounder cell with only what the way of the protein needs, so that each of it is large.
 const PHONE = {
-  at: V(-1.31, .86, 4.45), size: .71, cell: [4.4, 3], nucleus: [.5, -1.25, 1.3], sheets: [[1.3, 3.5, 1.88, 1.66, .14], [1.5, 3.5, 2.3, 2, .1], [1.85, 3.5, 2.68, 2.32, .095]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
-  golgi: [2.2, .35, .95, .2, .085], mitochondria: [[1.55, 1.75, -.15, .95], [-2.55, .95, -.6, .95]], lysosomes: [[2.25, -1.3, .25]], peroxisomes: [], tracks: [],
-  rides: [[[1.1, .42], [1.55, .5], [2, .4]], [[3.15, .35], [3.4, .34], [3.67, .3]]], traffic: [[0, .1, .96, 26, .5]], gates: [28, 149],
-  labels: { nucleus: [[.25, .5, -2], [-166, -7]], golgi: [[2.94, .44, -.5], [108, -7]], membrane: [[3.95, .06, 1.08], [203, 405]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.42, .42], [.45, -.4], [.3, .8], [.62, .2]],
+  at: V(-.3, .86, 4.45), size: .74, cell: [3.4, 3.04], nucleus: [-.3, -.95, 1.08], sheets: [[1.5, 3.75, 1.49, 1.38, .13], [1.6, 3.55, 1.84, 1.7, .095], [1.9, 3.35, 2.17, 2, .085]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
+  golgi: [1.14, .42, .85, .18, .08], mitochondria: [[.25, 1.9, -.12, .9]], lysosomes: [[-1.5, 1.72, .27], [1.62, -1.5, .25]], peroxisomes: [], tracks: [],
+  rides: [[[-.02, .45], [.5, .5], [1, .42]], [[2.02, .42], [2.3, .38], [2.62, .32]]], traffic: [[0, .1, .96, 26, .5], [1, .04, .97, 30, .2]], gates: [27, 66, 150],
+  labels: { nucleus: [[-.62, .5, -1.7], [-190, 6]], golgi: [[1.62, .44, -.32], [170, 6]], membrane: [[3.02, .06, 1.02], [252, 428]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.42, .42], [.45, -.4], [.3, .8], [.62, .2]],
 };
 
 /* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */

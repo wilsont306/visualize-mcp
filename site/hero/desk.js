@@ -1,4 +1,4 @@
-// The desk in the card: a table top of the page's grid paper, and things made of the same paper stand on it.
+// The desk: the page is the table top, and things made of the same paper stand on it.
 // One unit is d.k pixels at the far edge (z = 0). x runs from the middle of the page, y up from the table, z towards the reader.
 // The camera looks straight ahead, so whatever faces the reader keeps its true shape.
 import * as T from '../vendor/three.js';
@@ -13,7 +13,7 @@ export const C = {
   yellow: 0xffe27a, straw: 0xf8e6a8, cream: 0xfaf0cd,
   green: 0xb7d8c6, mint: 0xe0efe6, grey: 0xc9d1e0,
 };
-const EYE = 12.5, FAR = 23, SQUARE = 28;
+const EYE = 12.5, FAR = 23;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // While the line between book and desk moves, what it has just passed stands up out of the page: `line` is where it is
 // (-1 left to 1 right), `wave` how far behind it things are still rising. At rest the wave is 0 and everything stands.
@@ -79,20 +79,15 @@ export function desk(stage, { still }) {
     [edge.left, edge.right, edge.top, edge.bottom, edge.near, edge.far] = [-8.5, 8.5, 6, -6, 1, 34]; sun.shadow.radius = 5; sun.shadow.bias = -.0004; sun.shadow.normalBias = .018; scene.add(sun, sun.target);
   }
 
-  const paper = { square: { value: .28 }, tone: { value: new T.Color().setRGB(.988, .992, 1) }, rule: { value: new T.Color().setRGB(.875, .902, .953) } };
-  // The table top is drawn first and hides nothing, so an outline along the foot of a thing shows whole.
-  const flat = (material, order) => { material.depthWrite = false; const m = new T.Mesh(new T.PlaneGeometry(80, 24), material); m.rotation.x = -Math.PI / 2; m.position.z = 4; m.renderOrder = order; scene.add(m); return m; };
-  flat(new T.ShaderMaterial({ uniforms: paper, vertexShader: 'varying vec3 p; void main() { p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
-    fragmentShader: `uniform float square; uniform vec3 tone, rule; varying vec3 p;
-      void main() { vec2 q = vec2(p.x / square + .5, p.z / square), w = fwidth(q), d = abs(fract(q + .5) - .5) / w; float on = max(1. - smoothstep(.35, 1.05, d.x), 1. - smoothstep(.35, 1.05, d.y)); gl_FragColor = vec4(mix(tone, rule, on), 1.); }` }), -2);
-  flat(new T.ShadowMaterial({ color: 0x1c2f5c, opacity: .13 }), -1).receiveShadow = true;
+  // The table top is the page itself: only the shadows are drawn. It comes first and hides nothing, so an outline along the foot of a thing shows whole.
+  const table = new T.Mesh(new T.PlaneGeometry(80, 24), new T.ShadowMaterial({ color: 0x1c2f5c, opacity: .13, depthWrite: false })); table.rotation.x = -Math.PI / 2; table.position.z = 4; table.renderOrder = -1; table.receiveShadow = true; scene.add(table);
 
   const names = stage.appendChild(document.createElement('div')); names.className = 'names';
   const marks = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')); marks.setAttribute('class', 'marks'); marks.setAttribute('aria-hidden', 'true');
   const shared = pens(), ray = new T.Raycaster(), over = new T.Vector2();
 
   const d = {
-    still, stage, names, scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
+    still, stage, names, layers: [renderer.domElement, names, marks], scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
     // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there
     spot(p, up = d.up(p)) { const s = FAR / (FAR - p.z), y = p.y - Math.max(0, p.y - rise.ground.value) * (1 - up); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - y) * d.k * s - EYE * d.k, s]; },
     // how far a thing at p has stood up out of the page, 0 to 1
@@ -134,7 +129,7 @@ export function desk(stage, { still }) {
     d.W = stage.clientWidth; d.H = stage.clientHeight; d.phone = d.W < 700;
     // The scene as large as the card allows. `head` is the room it needs above the far edge, for what stands tall there.
     const across = (d.phone && shown?.phone) || shown?.width || 11.2, head = shown?.head ?? .2; d.k = clamp(Math.min(d.W / (across * (d.phone ? 1.16 : 1.05)), d.H / (head + (shown?.deep ?? 3.4))), 20, 150); d.F = Math.round(head * d.k);
-    renderer.setPixelRatio(sharp); renderer.setSize(d.W, d.H, false); paper.square.value = SQUARE / d.k;
+    renderer.setPixelRatio(sharp); renderer.setSize(d.W, d.H, false);
     const n = 1 / FAR / d.k, eye = d.F - EYE * d.k; camera.projectionMatrix.makePerspective(-d.W / 2 * n, d.W / 2 * n, eye * n, (eye - d.H) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); d.shade();
   };
   const draw = (dt) => {

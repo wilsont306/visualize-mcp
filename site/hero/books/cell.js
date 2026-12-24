@@ -23,9 +23,9 @@ function draw(d) {
   const parts = Object.values(L.labels).sort(([, a], [, b]) => a[0] - b[0]);
   parts.forEach(([[x, , z], [a, b]], i) => { const left = d.W / 2 + a * p.u, top = d.F + b * p.u, end = at(x, 0, z); p.line([[left + Math.sign(end[0] - left) * 9, top], end], { wide: 1 }); p.text(left, top + 5, 'ABCDEF'[i], { size: 15, from: 'middle', name: 'bold' }); });
   const figure = '<tspan class="bold">Figure 4.2</tspan>', name = `A to ${'ABCDEF'[parts.length - 1]}.`;
-  if (d.phone) p.text(12, d.H - 24, [figure, `Name ${name}`], { size: 12.5 });
+  if (d.phone) p.text(Math.max(12, at(-L.cell[0], 0, 0)[0]), d.H - 26, [figure, `Name ${name}`], { size: 13 });
   else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell.`, `Name the parts ${name}`], { size: 13 });
-  else { p.text(24, 34, [figure, 'An animal cell.', 'Name the', `parts ${name}`], { size: 15 }); p.text(24, d.H - 18, '61', { size: 13 }); }
+  else p.text(24, 34, [figure, 'An animal cell.', 'Name the', `parts ${name}`], { size: 15 });
   return p.page;
 }
 

@@ -1,28 +1,27 @@
-/* The first screen: words in the middle, and under them a card with the picture, the question and the subjects. */
-.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 30px; background: linear-gradient(#dfe6f3 1px, #fff0 1px) 50% -1px / 28px 28px, linear-gradient(90deg, #dfe6f3 1px, #fff0 1px) 50% 0 / 28px 28px, #fcfdff; }
+/* The first screen: words in the middle, and under them a question with its picture, free on the page. */
+.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 16px; background: linear-gradient(#dfe6f3 1px, #fff0 1px) 50% -1px / 28px 28px, linear-gradient(90deg, #dfe6f3 1px, #fff0 1px) 50% 0 / 28px 28px, #fcfdff; }
 .hero-words { padding: clamp(20px, 5svh, 56px) 20px 0; text-align: center; }
 .hero-words h1 { font-size: clamp(40px, min(11vw, 10svh), 84px); }
 .hero-words .lede { margin-top: 16px; } .hero-words .ways-in { margin-top: 22px; } .hero-words .fine { margin-top: 12px; }
 .hero-first .btn, .hero-first .pill, .top .btn-small { border-radius: 6px; }
-.hero-card { display: flex; flex: 1; flex-direction: column; width: min(1040px, 100% - 40px); max-height: 500px; margin: 22px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fcfdff; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
-.hero-stage { position: relative; flex: 1; min-height: 320px; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; } .hero-stage > img { object-fit: cover; object-position: 50% 100%; }
+.hero-show { position: relative; display: flex; flex: 1; flex-direction: column; width: min(1120px, 100% - 40px); margin: clamp(16px, 3svh, 34px) auto 0; }
+/* the question, between the one before and the one after */
+.hero-ask { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+.ask { margin: 0; font: 500 clamp(25px, 2.5vw, 34px)/1.15 var(--serif); text-align: center; }
+.turn { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-width: 44px; height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 520; white-space: nowrap; cursor: pointer; } .turn:last-child { justify-self: end; } .turn:first-child .i { transform: scaleX(-1); } .turn:hover { color: var(--ink); } .turn[hidden], .act[hidden] { display: none; }
+/* what the scene does, once the page is out of its way */
+.hero-foot { display: flex; align-items: center; justify-content: center; gap: 16px; height: 44px; } .hero-stage.split ~ .hero-foot { visibility: hidden; }
+.act { min-width: 124px; height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; } .act:hover { background: #ffe27a; }
+.say { margin: 0; font-size: 16px; } .say:empty { display: none; }
+.hero-stage { position: relative; flex: 1; min-height: 300px; margin-top: 8px; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; } .hero-stage > img { object-fit: cover; object-position: 50% 100%; }
 .names, .marks { pointer-events: none; } .names button, .names [data-touch] { pointer-events: auto; }
+.hero-stage canvas { mask: linear-gradient(90deg, #0000, #000 4%, #000 96%, #0000), linear-gradient(#000 95%, #0000); mask-composite: intersect; }
 .marks path { stroke: var(--ink); stroke-width: 1; } .marks circle { fill: var(--ink); stroke: #fff; stroke-width: 1.4; }
 .names > * { position: absolute; left: 0; top: 0; } .waits { visibility: hidden; } .name { padding: 2px 6px; color: var(--ink); font-size: 14px; font-weight: 560; line-height: 20px; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
 
-.hero-bar { border-top: 1px solid var(--ink); background: #fff; }
-.hero-bar .row { padding: 0 20px; display: flex; align-items: center; gap: 20px; height: 60px; }
-.hero-bar .ask { font: 500 22px/1.15 var(--serif); white-space: nowrap; }
-.hero-bar button { border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; }
-/* The caption changes while a scene plays, so the button stands before it and stays where it is. */
-.hero-bar .act { order: -1; min-width: 124px; height: 44px; padding: 0 16px; border-radius: 6px; background: var(--ink); color: #fff; } .hero-bar .act:hover { background: #2c3548; }
-.subjects { display: flex; height: 60px; margin-left: auto; } .subjects button { position: relative; padding: 0 12px; } .subjects button:last-child { margin-right: -12px; } .subjects button:hover, .subjects [aria-pressed=true] { color: var(--ink); }
-.subjects [aria-pressed=true]::before { content: ''; position: absolute; inset: -1px 12px auto; height: 5px; border-top: 1px solid var(--ink); background: #ffe27a; }
-.hero-bar:not(.live) button { display: none; }
-
-@media (max-width: 1000px) { .hero-card, .hero-stage { flex: none; } .hero-stage { height: max(300px, 40vw); } .hero-bar .row { flex-wrap: wrap; gap: 0 14px; height: auto; } .hero-bar .ask { flex: 1; min-width: 0; padding: 8px 0; font-size: 19px; white-space: normal; } .hero-bar .act { order: 0; } .subjects { width: 100%; height: 48px; margin: 0 -12px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); } }
-@media (max-width: 700px) { .hero-stage { height: 286px; min-height: 0; } .hero-bar .ask { min-height: 60px; align-content: center; } .hero-words h1 { font-size: clamp(38px, 11.4vw, 54px); } .hero-words .fine { margin-top: 10px; } .name { font-size: 12.5px; } }
-@media (max-height: 760px) and (min-width: 701px) { .hero-stage { min-height: 280px; } .hero-card { margin-top: 14px; } .hero-words { padding-top: 22px; } .hero-words h1 { font-size: 54px; } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 14px; } .hero-words .fine { margin-top: 8px; } }
+@media (max-width: 1000px) { .hero-show, .hero-stage { flex: none; } .hero-stage { height: max(300px, 44vw); } }
+@media (max-width: 700px) { .hero-stage { height: 262px; min-height: 0; margin-inline: -20px; } .hero-ask { gap: 6px; min-height: 60px; } .turn span { display: none; } .hero-words h1 { font-size: clamp(38px, 11.4vw, 54px); } .hero-words .fine { margin-top: 10px; } .name { font-size: 12.5px; } }
+@media (max-height: 760px) and (min-width: 701px) { .hero-stage { min-height: 260px; } .hero-show { margin-top: 14px; } .hero-words { padding-top: 22px; } .hero-words h1 { font-size: 54px; } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 14px; } .hero-words .fine { margin-top: 8px; } }
 
 /* Sorting */
 .hint { text-align: center; }
@@ -33,14 +32,14 @@
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
 
 /* The book: the same thing flat on a printed page, up to the line that brings it onto the desk. */
-.book { z-index: 1; pointer-events: auto; } .book svg { display: block; } .book .leaf { fill: #f5f3ec; stroke: #2b2a28; stroke-width: 1.2; }
+.book { z-index: 1; pointer-events: auto; } .book svg { display: block; }
 .book text { fill: #2b2a28; font-family: Newsreader, Georgia, serif; white-space: pre; } .book .bold { font-weight: 700; } .book .slant { font-style: italic; } .book .rules { font-family: var(--mono); }
 .split .hint { visibility: hidden; } .split canvas { cursor: pointer; }
-/* the line, its handle, and what is on either side */
+/* the line and its handle */
 .hero-stage > .seam { z-index: 2; inset: 0 auto 0 -22px; width: 44px; height: auto; cursor: ew-resize; touch-action: pan-y; }
 .seam::before { content: ''; position: absolute; inset: 0 auto 0 21px; width: 2px; background: var(--ink); }
 .seam i { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 40px; height: 32px; margin: -16px 0 0 -20px; transform: translateX(var(--tuck, 0px)); touch-action: pan-y; border: 1.5px solid var(--ink); border-radius: 6px; background: #ffe27a; transition: background .15s; } .seam:hover i, .seam.held i { background: #ffd84d; } .seam svg { width: 22px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.seam b { position: absolute; bottom: 14px; padding: 3px 8px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: opacity .2s; } .seam-from { right: 32px; } .seam-to { left: 32px; } .seam.at-start .seam-from, .seam.at-end .seam-to, .seam.parked b { opacity: 0; } .seam.parked { pointer-events: none; } .seam.parked::before { opacity: 0; } .seam.parked i { pointer-events: auto; }
+.seam.parked { pointer-events: none; } .seam.parked::before { opacity: 0; } .seam.parked i { pointer-events: auto; }
 .hero-stage > .seam-range { inset: auto auto 0 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; } .hero-stage:has(.seam-range:focus-visible) .seam:not(.by-hand) i { outline: 3px solid var(--blue); outline-offset: 3px; }
 
 /* The cell */
