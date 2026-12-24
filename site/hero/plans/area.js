@@ -25,22 +25,20 @@ export function figures(curve, list) {
 /* ---- Bending it by hand ---- */
 // Its top can go from x = 1 to 2, and as high as the sums beside it have room for.
 export const LEAST = .8, most = (x) => 2 + 1.4 * Math.max(0, x - 1.5) ** 2;
-// The curve with its top at (x, y). a and b have two places, so that the formula shown is the curve drawn; b goes in steps of 0.02, so that the exact area has three places and is never rounded.
+// Rounded numbers need not add up. Do these, at every cut? What is missed less what is too much should be what the sum is off by, and the first six slices should make their sum.
+const units = (text) => Math.round(text * 1e4), adds = (curve) => [1, 2, 4, 8].every((times) => {
+  const list = sliced(curve, FIRST * times), f = figures(curve, list); return units(f.missed) - units(f.over) === units(f.off) && (times > 1 || units(f.sum) === list.reduce((s, part) => s + units(share(part)), 0));
+});
+// The curve with its top at (x, y), or the closest one whose numbers add up: there is always one within two pixels. a and b have three places, so that the formula shown is the curve drawn, and go together so that the exact area has three places too and is never rounded.
 export function bent(x, y) {
-  const tall = x * (END - x), b = Math.round(50 * (2 * x - END) * y / tall ** 2) / 50;
-  return { a: Math.max(Math.round(100 * (y / tall - b * x)) / 100, 0, -END * b), b };
-}
-// Rounded numbers need not add up. This is the closest curve whose numbers do at every cut: what is missed less what is too much is what the sum is off by, and the first six slices make their sum.
-export function settled(curve) {
-  const units = (text) => Math.round(text * 1e4), near = [];
-  const adds = (one) => [1, 2, 4, 8].every((times) => { const list = sliced(one, FIRST * times), f = figures(one, list); return units(f.missed) - units(f.over) === units(f.off) && (times > 1 || units(f.sum) === list.reduce((s, part) => s + units(share(part)), 0)); });
-  for (let i = -12; i <= 12; i++) for (let j = -6; j <= 6; j++) {
-    const one = { a: Math.round(curve.a * 100 + i) / 100, b: Math.round(curve.b * 50 + j) / 50 }; if (one.a < 0 || one.a + END * one.b < -1e-9) continue;
-    near.push([Math.max(...[.5, 1, 1.5, 2, 2.5].map((x) => Math.abs(height(one, x) - height(curve, x)))), one]);
+  const tall = x * (END - x), b = (2 * x - END) * y / tall ** 2, want = { a: y / tall - b * x, b }, near = [];
+  for (let j = Math.round(b * 500) - 8; j <= b * 500 + 8; j++) for (let i = Math.round(want.a * 500 - j / 2) - 12; i <= want.a * 500 - j / 2 + 12; i++) {
+    const one = { a: (2 * i + j) / 1e3, b: j / 500 }; if (one.a < 0 || one.a + END * one.b < -1e-9) continue;   // it stays above the axis
+    near.push([Math.max(...[.5, 1, 1.5, 2, 2.5].map((x) => Math.abs(height(one, x) - height(want, x)))), one]);
   }
   return near.sort(([p], [q]) => p - q).find(([, one]) => adds(one))[1];
 }
-export function written({ a, b }) { const [p, q] = [a, Math.abs(b)].map((v) => String(+v.toFixed(2))); return a && b ? `y = x(3 − x)(${p} ${b < 0 ? '−' : '+'} ${q}x)` : a ? `y = ${p}x(3 − x)` : `y = ${b === .5 ? '½' : q}x²(3 − x)`; }
+export function written({ a, b }) { const [p, q] = [a, Math.abs(b)].map((v) => String(+v.toFixed(3))); return a && b ? `y = x(3 − x)(${p} ${b < 0 ? '−' : '+'} ${q}x)` : a ? `y = ${p}x(3 − x)` : `y = ${b === .5 ? '½' : q}x²(3 − x)`; }
 
 /* ---- Where it stands, in units of the desk ---- */
 // U is 1 up, and ½ across. The slices stand on a ruler FOOT high, from FRONT back by DEEP, with 0 at LEFT; POST is the width of the upright ruler, TYPE the size of the digits.

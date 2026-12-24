@@ -2,7 +2,7 @@
 // A slice is as tall as the curve at its left edge: too short while the curve climbs, too tall where it falls. Every number comes from the plan.
 import { C, T, V, clamp, ease, mat, mix, rising } from '../desk.js';
 import { cut, many, plate, print } from '../parts.js';
-import { END, FIRST, FOOT, LEAST, MOST, OPENING, bent, figures, height, most, places, settled, share, sliced, written } from '../plans/area.js';
+import { END, FIRST, FOOT, LEAST, MOST, OPENING, bent, figures, height, most, places, share, sliced, written } from '../plans/area.js';
 
 const FINE = 384, SMOOTH = 128, RED = 0xc4513c, BLUE = 0x4a6fbe;
 // Seconds into a cut: the knife is at the first slice; every line has run down; the new slices start to move; they stand; all are blue again. JOIN puts six together again.
@@ -98,14 +98,14 @@ function mount(d) {
   const pose = (along, face) => { const y = V(...along).normalize(), x = y.clone().cross(V(...face)).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
   const lying = pose([.36, 0, .93], [0, 1, 0]), held = pose([.5, .66, .5], [.3, -.3, -1]);
 
-  // Words and numbers. What is written on a thing, or stands over it, comes up with it. Three of the labels also say how much.
+  // Words and numbers. What is written on a thing, or stands over it, comes up with it, so its place on the page is worked out anew at every drawing. Three of the labels also say how much.
   const text = (kind, words = '') => { const el = d.names.appendChild(document.createElement('span')); el.className = kind; el.textContent = words; el.setAttribute('aria-hidden', 'true'); return el; };
-  const pin = (el, p, ax = -50, ay = -50, dx = 0) => { const up = p.y > FOOT ? d.up(p) : 1, [x, y] = d.spot(p, up); el.style.transform = `translate(${x + dx}px, ${y}px) scale(1, ${up}) translate(${ax}%, ${ay}%)`; };
+  const pins = new Map(), pin = (el, p, ax = -50, ay = -50, dx = 0) => pins.set(el, () => { const up = p.y > FOOT ? d.up(p) : 1, [x, y] = d.spot(p, up); el.style.transform = `translate(${x + dx}px, ${y}px) scale(1, ${up}) translate(${ax}%, ${ay}%)`; });
   const [sum, exact, count, same] = ['sum on-blue', 'sum', 'tag on-blue', 'tag'].map((kind) => text(d.phone ? `${kind} on-bar` : kind, 'exact')), formula = text('formula'), shares = Array.from({ length: FIRST * 2 }, () => text('share'));
   const named = (words, kind) => { const tag = d.names.appendChild(document.createElement('b')); tag.className = 'name'; tag.append(words, ' '); return [tag, tag.appendChild(text(kind))]; };
   const [offBy, off] = named('Off by', 'share off'), [less, missed] = named('Missed', 'share off below'), [more, over] = named('Too much', 'share below');
   const labels = [
-    { tag: less, at: () => spots.missed, pos: [-417, 40], phone: { pos: [-158, 77] } }, { tag: more, at: () => spots.over, pos: [138, 88], phone: { pos: [220, 96] } },
+    { tag: less, at: () => spots.missed, pos: [-417, 40], phone: { pos: [-158, 77] } }, { tag: more, at: () => spots.over, pos: [160, 40], phone: { pos: [220, 96] } },
     { text: 'Drag the curve', at: () => (used || busy() ? null : spots.top), pos: [34, 25], phone: { pos: [50, 77] } }, ...(d.phone ? [] : [{ tag: offBy, at: () => spots.off, pos: [404, 0] }]),
   ];
 
@@ -119,12 +119,12 @@ function mount(d) {
   grip.insertAdjacentHTML('beforeend', `<svg viewBox="-14 -14 28 28"><circle r="12"/>${[0, 90, 180, 270].map((turn) => `<path transform="rotate(${turn})" d="M-3 -5.2 0 -8.4 3 -5.2"/>`).join('')}</svg>`); const ways = [...grip.querySelectorAll('path')];
 
   // `n` slices stand, and for `time` seconds the scene has been `doing` something: 'cut' or 'join', which move them, 'end' after the finest, or 'rest'.
-  let n = FIRST, doing = 'rest', time = 0, stale = true, up = 1, hold = null, used = false, told;
+  let n = FIRST, doing = 'rest', time = 0, stale = true, used = false, hold, told;
   const busy = () => doing === 'cut' || doing === 'join', say = (words) => { if (words !== told) d.say(told = words); };
 
-  // Bends the curve so that its top is at (x, y). While it is held it follows the hand; let go, it takes the closest shape whose rounded numbers add up.
+  // Bends the curve so that its top is at (x, y).
   function bend(x, y) {
-    top.x = clamp(x, 1, 2); top.y = clamp(y, LEAST, most(top.x)); stale = true; const next = hold ? bent(top.x, top.y) : settled(bent(top.x, top.y)); if (next.a === curve.a && next.b === curve.b) return;
+    top.x = clamp(x, 1, 2); top.y = clamp(y, LEAST, most(top.x)); stale = true; const next = bent(top.x, top.y); if (next.a === curve.a && next.b === curve.b) return;
     curve = next; used = true; if (!busy()) { time = 0; say('Slices work for any curve'); }   // after the finest cut the last words wait for the hand
   }
 
@@ -182,7 +182,7 @@ function mount(d) {
       for (const [name, el, x] of [[count, sum, -W / 2], [same, exact, W / 2]]) { put(name, x, 0, 0, 0, -50, 4); put(el, x, fits ? part : end, 0, fits ? -100 : 0, -50, fits ? -4 : 3); }
       put(offBy, -W / 2, end, 0, 0, -50, fits ? 4 : 1 + sum.offsetWidth);
     } else { for (const [name, el, x] of [[count, sum, -W / 2], [same, exact, W / 2]]) { put(name, x, -FOOT / 2, .083); put(el, x, end + .06, -THICK, -50, -100); } spots.off = sums.localToWorld(V(-.13, (part + end) / 2, .004)); }
-    spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); const [x, y] = d.spot(spots.top); grip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); pin(grip, spots.top);
     [top.y < most(top.x), top.x < 2, top.y > LEAST, top.x > 1].forEach((free, i) => { ways[i].style.opacity = +free; }); upward.max = most(top.x);
     for (const [el, v, where] of [[across, top.x, 'at '], [upward, top.y, 'height ']]) { el.value = v; el.setAttribute('aria-valuetext', `${where}${v.toFixed(1)}. Exact area ${now.all}, ${size} slices make ${now.sum}`); }
   }
@@ -217,8 +217,8 @@ function mount(d) {
       if (doing === 'cut') { if (d.still || time > DONE) settle(); else say(time < CUT ? 'Cut every slice in two' : 'Each left edge must touch the curve'); }
       if (doing === 'join') { if (d.still || time > JOIN) begin(); else say('Six thick slices again'); }
       if (doing === 'end') { if (d.still || time > 6) finest(); else if (time > 3) say('Thinner slices, smaller mistakes'); }
-      if (stale) d.shade(); const was = up; up = d.up(V(LEFT)); if (!stale && up === 1 && was === 1) return;   // the words follow what still rises behind the line
-      const list = slices(); setSlices(list); setCurve(list); setSums(list); setKnife(); stale = false;
+      if (stale) { const list = slices(); setSlices(list); setCurve(list); setSums(list); setKnife(); d.shade(); stale = false; }
+      for (const place of pins.values()) place();
     },
     move(x, y) { d.stage.classList.toggle('on-knife', !!d.hit(x, y, [reach])); },
     leave() { d.stage.classList.remove('on-knife'); },
@@ -226,7 +226,7 @@ function mount(d) {
     tap(x, y) { if (d.hit(x, y, [reach])) d.act(); },
     press(x, y) { const [gx, gy] = d.spot(spots.top); if (Math.hypot(x - gx, y - gy) > 26) return false; hold = [gx - x, gy - y]; d.stage.classList.add('holding'); return true; },
     drag(x, y) { const [ox, oy, s] = d.spot(V(LEFT, FOOT, FRONT)); bend((x + hold[0] - ox) / X / d.k / s, (oy - y - hold[1]) / U / d.k / s); },
-    drop() { hold = null; curve = settled(curve); stale = true; d.stage.classList.remove('holding'); if (!busy()) say(); },
+    drop() { d.stage.classList.remove('holding'); if (!busy()) say(); },
     off() { d.stage.classList.remove('holding', 'on-knife'); },
   };
 }

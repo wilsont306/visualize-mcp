@@ -48,9 +48,9 @@
 .sum, .tag, .share, .formula { color: var(--ink); font: 560 13px/1 var(--sans); white-space: nowrap; transform-origin: 0 0; }
 .sum { font: 560 clamp(16px, 2.1vw, 21px)/1 var(--mono); letter-spacing: -.03em; } .formula { font: italic 500 17px/1 var(--serif); }
 .share { color: #243f7a; font: 600 12.5px/1 var(--mono); } .names .off { color: #b8402d; } .below { display: block; }
-.on-bar { padding: 3px 4px; } .on-bar.sum { font-size: 15px; } .on-bar.on-blue { background: #c8d7f2; } .on-bar ~ .name .below { display: none; }
+.on-bar { padding: 3px 4px; } .on-bar.sum { font-size: 15px; } .on-bar.on-blue { background: #c8d7f2; } .on-bar ~ .name { transform-origin: 0 0; } .on-bar ~ .name .below { display: none; }
 .tag.now { padding: 2px 6px; border-radius: 3px; background: #ffe27a; }
-.grip { width: 52px; height: 52px; cursor: grab; touch-action: none; }
+.grip { width: 52px; height: 52px; cursor: grab; touch-action: none; transform-origin: 0 0; }
 .grip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .grip svg { position: absolute; inset: 12px; } .grip circle { fill: #fff; stroke: var(--ink); stroke-width: 2; } .grip path { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .grip:hover circle { fill: #f0f4fc; } .grip input:focus-visible ~ svg { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 50%; }
