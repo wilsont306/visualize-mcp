@@ -1,58 +1,15 @@
 // Khufu's pyramid as an architect's paper model. A knife goes through it and lays bare what is inside, and beside it stands the heart of it, five times larger. Metres, as in the plan; z towards the reader from the cut.
 import { C, T, V, clamp, ease, mat, mix, random, rising } from '../desk.js';
 import { between, cut, many, plate, print } from '../parts.js';
-import { CUT, GAPS, GRANITE, HALF, LEVELS, PIECE, ROCK, ROOF, ROOMS, SHAFTS, SPACE, TIMES, TOP, box, layout, wide } from '../plans/pyramid.js';
+import { CUT, FOOTED, FORKED, GAPS, GRANITE, HALF, HEAD, HOLLOW, LEVELS, MILES, PIECE, PIT, ROCK, ROOF, ROOMS, SEAT, SHAFTS, SILL, SPACE, TARGETS, TIMES, TOP, TOUR, WAYS, along, apart, box, branch, edges, layout, metres, place, spot, wide } from '../plans/pyramid.js';
 
 const STONE = [0xf6f1e4, 0xfdfbf5, 0xe9e2d2], INK = 0x050d32, THIN = 0x1b3482, PALE = 0x7f97c9;   // limestone, a lighter and a darker one; the kit's pens on a flat sheet
 const [P0, P1, H0, H1] = PIECE, SLOPE = .494;   // how much the gallery falls in a metre
 
-/* ---- The ways in, as somebody walks them. In the King's Chamber two steps more to look up and two to look at the walls, in the Queen's two for its walls. ---- */
-const DOOR = [101.86, 17.65], FORK = [76.62, 5.05], FOOT = [41.31, 22.35];
-const WAYS = {
-  king: [DOOR, FORK, FOOT, [.5, 42.7], [-.4, 43.7], [-9.2, 43.7], [-12.4, 43.7]],
-  queen: [DOOR, FORK, FOOT, [2.4, 22.35], [.4, 22], [-1.4, 22]],
-  pit: [DOOR, FORK, [7.71, -29.35], [-1.1, -29.35], [-3.4, -29.6]],
-};
-const apart = (a, b) => Math.hypot(...a.map((v, i) => b[i] - v)), along = (a, b, u) => a.map((v, i) => mix(v, b[i], u)), metres = (x) => `${Math.round(Math.abs(x))} m`;
-const MILES = Object.fromEntries(Object.entries(WAYS).map(([way, p]) => [way, p.reduce((sum, q, i) => [...sum, i ? sum[i - 1] + apart(p[i - 1], q) : 0], [])]));   // metres from the entrance to each bend
-const [, FORKED, FOOTED, HEAD, SILL, SEAT, KING] = MILES.king, QUEEN = MILES.queen.at(-1), PIT = MILES.pit.at(-1);
-const spot = (way, s) => { const m = MILES[way], i = Math.max(1, m.findIndex((x) => x >= s - 1e-9)); return along(WAYS[way][i - 1], WAYS[way][i], clamp((s - m[i - 1]) / (m[i] - m[i - 1]))); };
-// For the arrow keys all three in one row, each from where it leaves the ones before: `at` to `end` of the row.
-const TOUR = [['king', 0, KING], ['queen', FOOTED, QUEEN], ['pit', FORKED, PIT]].reduce((row, [way, from, to]) => { const at = row.at(-1)?.end ?? 0; return [...row, { way, from, at, end: at + to - from }]; }, []);
-const branch = (way, s) => TOUR.find((t) => t.way === way && s > t.from + .01) ?? TOUR[0];
-const SHAFT = 'Shafts 20 cm wide: nobody knows why';
-const PLACES = {   // for each way: how far along it a place ends, its name, what to say there
-  king: [
-    [2, 'Entrance', `The way in: ${metres(ROOMS.down[1][1])} up, on the north side`],
-    [FORKED, '', 'A passage down: 1.2 m high, so stoop'],
-    [FOOTED, '', `A passage up: ${metres(FOOTED - FORKED)} long, 1.2 m high`],
-    [SILL, 'Grand Gallery', 'Grand Gallery: 8.6 m high, 47 m long'],
-    [SEAT - 1.4, '', 'Antechamber: slots, likely for doors'],
-    [SEAT + .5, 'King’s Chamber', 'King’s Chamber: an empty stone coffin'],
-    [SEAT + 1.9, 'Relieving chambers', 'Five gaps, perhaps to spread the weight'],
-    [Infinity, 'Shafts', SHAFT],
-  ],
-  queen: [
-    [MILES.queen[3] - 1, '', `A level passage: ${metres(MILES.queen[3] - FOOTED)} long, 1.2 m high`],
-    [QUEEN - 1.5, 'Queen’s Chamber', 'Queen’s Chamber: no queen buried here'],
-    [Infinity, 'Shafts', SHAFT],
-  ],
-  pit: [[MILES.pit[3], '', `A passage down: ${metres(MILES.pit[2])}, into the rock`], [Infinity, 'Unfinished chamber', 'Unfinished chamber: begun, then left']],
-};
-const place = (way, s) => PLACES[branch(way, s).way].find(([end]) => s <= end);
-// What can be pointed at: a line from a to b, the way and how far along it that is, and how many pixels nearer than the ways themselves it has to be.
-const above = SEAT + 1.8, TARGETS = [
-  ...Object.entries(WAYS).flatMap(([way, p]) => p.slice(1, way === 'pit' ? 5 : -1).map((b, i) => [p[i], b, way, MILES[way][i], MILES[way][i + 1], 0])), [[-11, 51], [-11, 64], 'king', above, above, 0],
-  ...Object.entries(SHAFTS).flatMap(([way, two]) => two.map(([a, b]) => [a, b, way, MILES[way].at(-1), MILES[way].at(-1), 6])),
-];
-
 /* ---- The story: the button's words, what is said (else what there is to say at the end), seconds to move and to rest, and where everything stands then ---- */
-const edges = (p) => p.map(([x, y], i) => [x, y, ...p[(i + 1) % p.length]]), area = (p) => Math.abs(edges(p).reduce((sum, [x0, y0, x1, y1]) => sum + x0 * y1 - x1 * y0, 0)) / 2;
-const ACROSS = { king: 10.47, queen: 5.75, gallery: 1.6, ante: 1.65, unfinished: 14 };   // how far a room goes from east to west; the passages 1.05, the gaps 10.6
-const hollow = [...Object.entries(ROOMS).map(([name, p]) => area(p) * (ACROSS[name] ?? 1.05)), ...GAPS.map((p) => area(p) * 10.6)].reduce((a, b) => a + b), share = Math.ceil(1000 * hollow / (4 * HALF ** 2 * TOP / 3)) / 10;   // of the whole, in per cent
 const STORY = [
   { next: 'Open it up', say: 'When new it was smooth and white', move: 1.3, rest: .6, shut: 1, way: 'king', s: 0, light: 0 },
-  { next: 'Cut it in half', say: `Cut in half: rooms fill less than ${share}%`, move: 1.5, rest: .7, shut: 0 },
+  { next: 'Cut it in half', say: `Cut in half: rooms fill less than ${HOLLOW}%`, move: 1.5, rest: .7, shut: 0 },
   { next: 'Walk in', move: .3, rest: 1.7, s: 1 },
   { next: 'Go through', say: 'Down, then up: passages 1.2 m high', move: 2.4, rest: .3, s: FOOTED },
   { next: 'Go on up', move: 1.7, rest: .4, s: HEAD },
