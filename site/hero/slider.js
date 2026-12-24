@@ -29,9 +29,11 @@ export function slider(stage, d, calm) {
   const take = (to) => { way = null; if (!calm.matches) { wave = Math.min(WAVE, wave + Math.abs(to - at) * 3); moved = performance.now(); run(); } set(to); };
 
   const where = (e) => (e.clientX - stage.getBoundingClientRect().left) / d.W;
-  seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e) }; seam.setPointerCapture(e.pointerId); seam.classList.add('held', 'by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
-  seam.addEventListener('pointermove', (e) => { if (held?.id === e.pointerId) take(where(e) + held.off); });
-  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id === e.pointerId) { held = null; seam.classList.remove('held'); } });
+  seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e), from: e.clientX, still: !e.target.closest('i') }; seam.setPointerCapture(e.pointerId); seam.classList.add('held', 'by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
+  seam.addEventListener('pointermove', (e) => { if (held?.id !== e.pointerId || (held.still && Math.abs(e.clientX - held.from) < 4)) return; held.still = false; take(where(e) + held.off); });
+  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still } = held; held = null; seam.classList.remove('held'); if (still && end === 'pointerup') press(e); });
+  // The line can be taken a little beside itself. A touch there that does not move it is meant for what lies under it.
+  const press = (e) => { const [part, button] = ['[data-part]', '.names button'].map((what) => document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest(what)).find((el) => el && stage.contains(el))); if (e.clientX < seam.getBoundingClientRect().left + 22 && part) touch(part.dataset.part); else button?.click(); };
   // what is printed can be touched; a click beside it brings the line there
   const touch = (id) => { d.now.leave?.(); book.touch(d, id); draw(); };
   page.addEventListener('click', (e) => { const part = e.target.closest('[data-part]'); if (part) touch(part.dataset.part); else go(where(e), 500); });

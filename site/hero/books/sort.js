@@ -7,7 +7,7 @@ const RULES = ['MERGE(left, right)', '  merged ← empty list', '  WHILE left an
 
 function draw(d) {
   const p = printer(d), { halves, half, all, left, first, home, place, BACK, FRONT, SIDE } = places(d.phone), size = d.phone ? 13.5 : Math.max(14, 18.5 * p.u), x0 = d.phone ? 12 : p.left, top = d.F + (d.phone ? 24 : 30 * p.u);
-  const { list = [], pair = null } = d.now ?? {}, moved = (n) => list.find((b) => b.n === n)?.k > 0, done = list.filter((b) => b.k), full = done.length === all;
+  const { list = [], pair = null, full = false } = d.now ?? {}, moved = (n) => list.find((b) => b.n === n)?.k > 0, done = list.filter((b) => b.k);
   const box = (x, z, n, { out = false, pen = false } = {}) => {
     const [cx, base, s] = d.spot(V(x, .07, z + SIDE / 2)), w = SIDE * d.k * s; p.raw(`<rect x="${(cx - w / 2).toFixed(1)}" y="${(base - w).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" fill="${GREY[0]}" stroke="#2b2a28" stroke-width="1.2"/>`);
     if (n) p.text(cx, base - w * .32, n, { size: w * (pen ? .56 : .5), from: 'middle', name: pen ? 'pen' : out ? 'out' : '' }); if (out) p.line([[cx - w * .34, base - w * .24], [cx + w * .34, base - w * .76]], { ink: '#2747a8', wide: 1.6 }); return base;

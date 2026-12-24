@@ -44,6 +44,7 @@ function mount(d) {
   }
   function land() { move.b.v = 1; if (move.two) line = move.b.side ? 6 : 4; move = null; if (done === all) { running = false; line = 7; d.say(`In order, after ${compared} comparisons`); d.button('Run it again'); } names(); d.changed(); d.shade(); if (running || (done < all && !pair())) carry(true); }
   function pick(side) {
+    if (move && !running) land();   // the next choice does not wait for the bar on its way
     if (running || move) return; fresh = false; const b = smaller(); if (b.side === side) { carry(false); if (done < all) d.button('Run the rest'); } else d.say(`No, ${front(side).n} is bigger than ${b.n}`); d.wake();
   }
   // Puts everything back: the right half goes first and passes behind the left one.
@@ -53,8 +54,8 @@ function mount(d) {
   // Writing on a thing: it stands up with it.
   const pin = (el, p, on, dx = 0, dy = 0, size = 1) => { const up = d.up(on), [x, y, s] = d.spot(p, up), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k * up}px) scale(${k * size}, ${k * size * up})`; };
   return {
-    // for the page: every number with its place in the new list (0: still in its half), the two that are compared now, and a choice made there
-    get list() { return bars; }, get pair() { return running || rewind !== null ? null : pair(); }, pick,
+    // for the page: every number with its place in the new list (0: still in its half), the two that are compared now, whether all of it is done, and a choice made there
+    get list() { return bars; }, get pair() { return running || rewind !== null ? null : pair(); }, get full() { return done === all && !move; }, pick,
     act() {
       if (d.still) { if (done === all) clear(); fresh = false; carry(true); if (done < all) d.button('Next'); return; }
       if (running) { running = false; d.button('Go on'); names(); return; }
@@ -75,7 +76,7 @@ function mount(d) {
       bars.forEach((b, i) => { const s = spots[i]; b.tag.style.visibility = spots.some((o) => o.z > s.z + .05 && Math.abs(o.x - s.x) < near && o.top < s.top + 34 * d.k / 100) ? 'hidden' : ''; });
       if (code) pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03), sheet.position);
       hint.hidden = !fresh || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
-      const shown = move?.two ?? pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; picks[side].classList.toggle('waits', d.covered > d.spot(V(home(shown[side]), TOP, BACK))[0]); const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
+      const shown = (running && move?.two) || pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; picks[side].classList.toggle('waits', d.covered > d.spot(V(home(shown[side]), TOP, BACK))[0]); const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
       lines.forEach((el, j) => el.classList.toggle('now', j === line)); if (code) code.lastChild.textContent = `${compared} comparison${compared === 1 ? '' : 's'}`; if (moved) d.shade();
     },
   };
