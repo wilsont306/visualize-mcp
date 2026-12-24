@@ -158,7 +158,7 @@ export function desk(stage, { still }) {
   stage.addEventListener('pointermove', (e) => { if (held === e.pointerId) now.drag?.(...at(e)); else if (held === null && e.pointerType !== 'touch') now?.move?.(...at(e)); else return; d.wake(); });
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; now.drop?.(); d.wake(); } });
   stage.addEventListener('pointerleave', () => { now?.leave?.(); d.wake(); });
-  stage.addEventListener('click', (e) => { if (!names.contains(e.target)) { now?.tap?.(...at(e)); d.wake(); } });
+  renderer.domElement.addEventListener('click', (e) => { now?.tap?.(...at(e)); d.wake(); });
   d.resize = () => { const was = d.phone; size(); if (was !== d.phone) return d.show(shown); now?.size?.(d); stale = true; draw(0); };
   return d;
 }
