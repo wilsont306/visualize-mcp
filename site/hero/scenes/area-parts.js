@@ -17,12 +17,12 @@ const keep = (l, f) => l.flatMap((a, i) => { const b = l[(i + 1) % l.length], p 
 // A line, moved by `d` to its left as it goes, with the way that side looks: [x, y, z, nx, nz]
 const beside = (l, d) => l.map(([x, y, z], i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], k = hyp(b[0] - a[0], b[2] - a[2]) || 1, nx = (b[2] - a[2]) / k, nz = (a[0] - b[0]) / k; return [x + nx * d, y, z + nz * d, nx, nz]; });
 
-// A wall along a line of places of its top, from `a` to `b` beside that line, down to its `foot`. `deep`: the colour there.
-function raise(p, line, a, b, { top, side, deep, ink = 0, pen, foot = AXIS }) {
+// A wall along a line of places of its top, from `a` to `b` beside that line, down to its `foot`. `deep`: the colour there; `sides`: which of the two are there, for where another piece goes on nobody sees one.
+function raise(p, line, a, b, { top, side, deep, ink = 0, pen, sides = [0, 1], foot = AXIS }) {
   const rims = [a, b].map((d) => beside(line, d)), put = (r, i, y, n, c) => p.put(rims[r][i][0], y, rims[r][i][2], ...n, rgb(c), [...rgb(c), ink * 255]);
   const strip = (from) => { for (let i = 0; i < line.length - 1; i++) { const q = from + i * 2; p.index.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } };
   let from = p.place.length / 3; line.forEach(([, y], i) => { put(0, i, y, [0, 1, 0], top); put(1, i, y, [0, 1, 0], top); }); strip(from);
-  for (const r of [0, 1]) { from = p.place.length / 3; line.forEach(([, y], i) => { const [, , , nx, nz] = rims[r][i], n = r ? [nx, 0, nz] : [-nx, 0, -nz]; put(r, i, y, n, side); put(r, i, foot, n, deep); }); strip(from); if (pen?.[r]) p.pen(rims[r].map(([x, y, z]) => [x, y, z]), pen[r]); }
+  for (const r of sides) { from = p.place.length / 3; line.forEach(([, y], i) => { const [, , , nx, nz] = rims[r][i], n = r ? [nx, 0, nz] : [-nx, 0, -nz]; put(r, i, y, n, side); put(r, i, foot, n, deep); }); strip(from); if (pen) p.pen(rims[r].map(([x, y, z]) => [x, y, z]), pen); }
 }
 
 export function* parts(phone) {
@@ -68,9 +68,10 @@ export function* parts(phone) {
   const leaf = (p, j, l, y) => lid(p, l, y, LEAF[j], P.grey, BLUE[0]), core = (h) => ({ y: h - .01, t: h - .01 - AXIS, top: DEEP, side: P.sliceSide, print: BLUE[0], ink: P.grey, bevel: 0 }), hair = [DEEP, .4, 0], grid = [P.square, .55, 0];   // a leaf; and what it lies on, which one sees between two slices
   {
     const short = pile(), tall = pile(), rules = pile(), words = pile(), fine = pile(), leaves = pile(), thin = pile();
+    // They lie on two pieces, those that climb on one and those that fall on the other, so that one sees no joint between two slices.
+    for (const [p, l] of [[short, all.filter((one) => one.h && !falls(one)).flatMap(({ x, w, h }) => [[x, h], [x + w, h]])], [tall, along(STEEP, END, 24, (x) => [x, height(x)])]]) p.sheet(shape(cutOff([...l, [l.at(-1)[0], 0], [l[0][0], 0]].map(([a, b]) => on(a, b, high - .01)))), core(high));
     all.forEach((one, i) => {
       const { x, w, h } = one, down = falls(one), p = down ? tall : short, end = (t) => (down ? height(t) : h), top = (t) => on(t, end(t), high), cut = (a, b, y) => cutOff([...along(a, b, down ? 6 : 1, (t) => on(t, end(t), y)), on(b, 0, y), on(a, 0, y)]); if (!h) return;
-      p.sheet(shape(cut(x, x + w, high - .01)), core(high));
       for (let j = 0; j < LEAVES; j++) { const [a, b] = [j, j + 1].map((k) => mix(x + GAP, x + w - GAP, k / LEAVES)), l = cut(a, b, high); if (l.length < 3) continue; leaf(p, i * LEAVES + j, l, high); if (j) { const [q, z] = top(a); if (z < FRONT) leaves.pen([[q, high, z], [q, high, FRONT + FACE], [q, AXIS, FRONT + FACE]], hair); } }
       { const [a, b] = marked(one), y = high + .004, l = cut(a, b, y), c = [P.thin, P.grey]; lid(thin, l, y, ...c); thin.pen(l.map(([a, b]) => [a, y, b]), [INK, 1.1, 0], true); upon(thin, [l.at(-1)[0], l.at(-2)[0]], high, FRONT + FACE * 1.5, ...c); }
       const l = cut(x + GAP, x + w - GAP, high), front = l.filter(([, z]) => Math.abs(z - FRONT) < 1e-3).map(([a]) => a).sort((a, b) => a - b); short.pen(l.map(([a, b]) => [a, high, b]), [INK, 1.1, 0], true); for (const a of front) short.pen([[a, high, FRONT + FACE], [a, AXIS, FRONT + FACE]], [INK, .9, 0]); upon(p, front, high, FRONT + FACE, P.sliceSide, P.grey);
@@ -99,7 +100,7 @@ export function* parts(phone) {
   /* ---- The curve: the wall itself, and a stud wherever a slice takes its height from it. On the page both are ink. ---- */
   const coral = { top: P.wall, side: P.wallSide, deep: P.deep }, edge = [P.wallInk, 1.5, 0], THICK = phone ? 3.6 : 4.3, LAP = .01;   // LAP: so far do two pieces lie on each other that meet, so that nothing shines through between them
   {
-    const p = pile(), low = pile(); raise(p, ridge(0, LAST), 0, HALF, { ...coral, pen: [null, edge] }); raise(p, ridge(0, STEEP), -HALF, LAP, { ...coral, pen: [edge] }); raise(p, ridge(STEEP, LAST), -HALF, LAP, { ...coral, deep: P.wallSide, foot: high - .02, ink: P.grey, pen: [edge] });
+    const p = pile(), low = pile(); raise(p, ridge(0, LAST), 0, HALF, { ...coral, pen: edge, sides: [1] }); raise(p, ridge(0, STEEP), -HALF, LAP, { ...coral, pen: edge, sides: [0] }); raise(p, ridge(STEEP, LAST), -HALF, LAP, { ...coral, deep: P.wallSide, foot: high - .02, ink: P.grey, pen: edge, sides: [0] });
     // From where it ends the curve goes on down to the axis on the front of the figure.
     const curve = along(LAST, END, 30, (x) => [X + x * U, 0, Z - height(x) * U]), [end] = cutOff(along(STEEP, END, 200, (x) => on(x, height(x), high))).reduce((a, b) => (a[0] > b[0] ? a : b)), z = FRONT + HALF, to = upright(L, z), rims = [HALF, 0, -HALF].map((d) => beside(curve, d * 1.1).map(([x, , z]) => to(x, z)));
     face(low, { outer: keep([...along(2.6, END, 60, (x) => stand(X + x * U, Z - height(x) * U)), stand(X + 2.6 * U, Z)], ([a]) => a - end + LAP) }, FRONT + FACE * 1.5, P.wallSide, P.grey);
@@ -135,10 +136,10 @@ export function* parts(phone) {
     p.sheet(box([at(A, 0, y)[0], FOOT - .4], [X + A * V, FOOT]), { y: .006, t: .004, top: PAGE, ink: P.grey, bevel: 0 });   // where it stands back from its line on the page
     const e = .018 / V; for (const [a, b, c, d] of [[-e, 0, A + e, 0], [-e, B, A + e, B], [0, -e, 0, B + e], [A, -e, A, B + e]]) printed(p, place, [[a, b], [c, d]], THICK);
     hatch(p, lying ? [full, EXACT] : [0, 1], lying ? [() => 0, () => 1] : [() => full, () => EXACT], -1, place);
+    q.sheet(box(at(...run(0, 0), tray - .01), at(...run(full, 1), tray - .01)), core(tray));
     let u = 0; const low = lying ? 0 : keep([[0, 0], [0, 1]], ([, b]) => FOOT - place(0, b, tray)[1] - 1e-9)[0][1];   // where the top of the lowest slice begins
     for (const { x, w, h } of lying ? all : [...all].reverse()) if (h) {
       const long = w * h, g = Math.min(.014, long / 12), from = u + (u ? g : 0), upto = u + long - g, first = x / w * LEAVES, strip = (a, b, h = tray) => box(at(...run(a, 0), h), at(...run(b, 1), h));
-      q.sheet(strip(u, u + long, tray - .01), core(tray));
       for (let j = 0; j < LEAVES; j++) { const [a, b] = [j, j + 1].map((k) => mix(from, upto, k / LEAVES)); if (at(...run(b), tray)[1] === FOOT && !lying) continue; leaf(q, first + (lying ? j : LEAVES - 1 - j), strip(a, b).outer, tray); if (j) leaves.pen([0, 1].map((v) => { const [x, z] = at(...run(a, v), tray); return [x, tray, z]; }), hair); }
       q.pen(strip(from, upto).outer.map(([x, z]) => [x, tray, z]), [INK, 1.1, 0], true); if (u + long < full) printed(q, place, [run(u + long, 0), run(u + long, 1)], 1.2);
       if (lying) for (const a of [from, upto]) { const [x] = at(a, 0, tray); if (a) q.pen([[x, tray, FOOT + FACE], [x, AXIS, FOOT + FACE]], [INK, .9, 0]); }
