@@ -19,7 +19,7 @@ export function story(phone) {
   const onTop = ({ size }) => size[1] > tray - AXIS - 1e-6;   // whether one sees a piece of the tray from above: one that lies only behind the front is lower
   const upright = ({ p, size: [a, b] }, foot) => ({ p: V(p.x, AXIS, foot + FACE - .001), size: [a, b, .001] }), before = (b, d) => ({ ...b, size: [b.size[0], b.size[1], b.size[2] + d] });   // the front of a box; and a box that reaches a little farther to the front
   // Boxes side by side, from left to right: each reaches as far as the next one begins, for a higher one begins farther to the right where it stands, and a little into it, so that nothing shows between them.
-  const flush = (l) => l.map((b, i) => ({ ...b, size: [Math.max(b.size[0], (l[i + 1]?.p.x ?? b.p.x) - b.p.x) + .001, b.size[1], b.size[2] + .001] }));
+  const flush = (l) => l.map((b, i) => ({ ...b, size: [Math.max(b.size[0], (l[i + 1]?.p.x ?? b.p.x) - b.p.x) + .001, b.size[1], b.size[2]] }));
   // After each cut: how high the slice of each of the thinnest leaves is on the page, and how high it stands
   const after = CUTS.map((n) => { const l = slices(n), of = (j) => l[Math.floor(j * n / THIN)]; return { y: all.map((j) => of(j).h), high: all.map((j) => tall(of(j).x)) }; });
 
@@ -31,10 +31,10 @@ export function story(phone) {
   // The copies as the tray gets them: the slice, and how far it has come
   const copies = (t) => order(six.map((s, i) => ({ ...s, i })).filter(({ h }) => h)).map((s, q) => ({ ...s, u: even(t, FLY[0] + q * FLY[1], FLY[0] + q * FLY[1] + FLY[2]) }));
 
-  // The slices, side by side: leaves, each as high as its slice is by now, their fronts, and the lines at the ends of the slices and between them. `open`: how much of the gaps between the first ones is still there.
+  // The slices, side by side: leaves, each as high as its slice is by now, out to where their fronts stand; those fronts; and the lines at the ends of the slices and between them. `open`: how much of the gaps between the first ones is still there.
   function stand(light, { n, y, high: h, by }, open) {
     const w = END / n, per = THIN / n, there = Array.from({ length: n }, (_, i) => ({ x: i * w, y: y(i * per), h: h(i * per) })).filter((s) => s.y > .001), between = [[STEEP, STEEP + GAP], [2.5 - GAP, 2.5 + GAP]], pale = by(PALE);   // `between`: the first gaps on the falling side, where the slices stay as they are
-    const leaves = flush(all.filter((j) => j * one < STEEP && y(j) > .001).map((j) => ({ ...graph.box(j * one, (j + 1) * one, y(j), h(j)), c: LEAF[j] }))); light.put('leaves', leaves.concat(between.map(([a, b]) => ({ ...graph.box(a, b, height(b), high), c: LEAF[Math.floor(b / one)] }))));
+    const leaves = flush(all.filter((j) => j * one < STEEP && y(j) > .001).map((j) => ({ ...graph.box(j * one, (j + 1) * one, y(j), h(j)), c: LEAF[j] }))); light.put('leaves', leaves.concat(between.map(([a, b]) => ({ ...graph.box(a, b, height(b), high), c: LEAF[Math.floor(b / one)] }))).map((b) => before(b, FACE)));
     const low = there.filter(({ x }) => x < END / FIRST).map(({ x, y, h }) => graph.box(x, x + w, y, h)); light.put('fronts', [...flush([...low, graph.box(END / FIRST, STEEP, 1, high)]), ...between.map(([a, b]) => graph.box(a, b, 1, high))].map((b) => upright(b, graph.foot)));
     light.put('ends', there.filter(({ x }) => x < STEEP).map(({ x, y, h }) => ({ ...graph.box(x, x + w, y, h), pale }))); light.put('sides', there.map(({ x, y, h }) => ({ ...before(graph.box(x, x + w, Math.min(y, height(x)), h), FACE), pale })));
     let sum = 0; const gaps = six.slice(1).map(({ x, h }) => graph.box(x - GAP * open, x + GAP * open, Math.min(h, height(x - .5)) || h, high)).concat(order(six).slice(0, -2).map(({ w, h }) => { sum += w * h; return strip(sum - GAP * open, sum + GAP * open); }));
@@ -50,7 +50,7 @@ export function story(phone) {
   // The tray: the leaves of all slices that `lie` in it, one behind the other, a line at the end of each slice, and what is below: the body.
   function fill(light, { n, y, by }, lie) {
     let sum = 0; const per = THIN / n, ends = [0], leaves = order(all).flatMap((j) => { const from = sum; if (!lie(j) || y(j) < .001) return []; sum += one * y(j); if ((lying ? j + 1 : j) % per === 0) ends.push(sum); return { ...strip(from, sum), c: LEAF[j] }; });
-    light.put('strips', flush(leaves.filter(onTop))); light.put('joints', ends.slice(1).map((b, i) => ({ ...before(strip(ends[i], b), lying ? FACE : 0), pale: by(PALE) })).filter(onTop)); const { p, size: [a, b, c] } = strip(0, sum); light.put('body', sum ? [{ p, size: [a, b - .003, c + FACE] }] : null);
+    light.put('strips', flush(leaves.filter(onTop)).map((b) => before(b, lying ? FACE : .001))); light.put('joints', ends.slice(1).map((b, i) => ({ ...before(strip(ends[i], b), lying ? FACE : 0), pale: by(PALE) })).filter(onTop)); const { p, size: [a, b, c] } = strip(0, sum); light.put('body', sum ? [{ p, size: [a, b - .003, c + FACE] }] : null);
   }
   // The copies on their way: off the slice, over, and down into the tray, where each fills its place. Each brings its number, which stays until the first cut. `full`: how high the strips still are that lie in the tray at first.
   function fly(light, t, full, gone) {
