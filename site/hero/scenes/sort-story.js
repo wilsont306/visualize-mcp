@@ -1,7 +1,7 @@
 // "Run it": merge sort runs in its own picture, step by step: where everything that moves is at each moment, and where one looks from. Times are in seconds.
 // A number that goes on is the pile of its next row: it sets out from the place it had before, which stays behind it, pale, and its strip of paper rolls out under it. So nothing is there that does not belong to the picture, and at the end all of it is as it was cut.
-import { V, clamp, hyp, mix, smooth } from '../sheets.js';
-import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, SHEET, across, frames, lift, merges, plan, stack, strip, track, ways } from '../plans/sort.js';
+import { V, clamp, hyp, lift, mix, smooth } from '../sheets.js';
+import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, SHEET, across, frames, merges, plan, stack, strip, track, ways } from '../plans/sort.js';
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
@@ -23,7 +23,7 @@ function along(line) {
 }
 
 export function story(phone) {
-  const L = plan(phone), { rows } = L, { small, to } = lift(L), plates = merges(L), empties = (r) => EMPTY[0] + (LAST - r) * EMPTY[1];   // when row `r` begins to empty
+  const L = plan(phone), { rows } = L, { small, to } = lift(L.eye), plates = merges(L), empties = (r) => EMPTY[0] + (LAST - r) * EMPTY[1];   // when row `r` begins to empty
 
   /* The way of each number to the next row. `out`, `in`: when it sets out and when it is there; `front`: since when it is one of the two in front; `over`: how high it is lifted; `go`: where it is on the page. */
   const trips = ROUNDS.map(({ from, out }, r) => ways(r).map((w) => {
