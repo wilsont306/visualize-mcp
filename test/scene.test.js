@@ -142,6 +142,8 @@ test('things go where a stage puts them, take along what belongs to them, are as
     'what stands on a thing goes up with it': [seen(lift, { lift: { at: [0, 5] } }).crate, { x: 1, foot: 5.5 }],
     'a place of its own lets go of that': [seen(lift, { crate: { at: [9, 9] } }).crate, { x: 9, y: 9 }],
     'with: goes along, wherever it is': [seen([box('rod', [0, 0], [1, 6]), box('head', [8, 8], [1, 1], { with: 'rod' })], { rod: { at: [2, -1] } }).head, { x: 10, y: 7 }],
+    'on a room is on its floor': [seen([...house, box('table', undefined, [3, 2], { on: 'hall' })]).table, { foot: 1 }],
+    'under a room is from its ceiling': [seen([...house, box('lamp', undefined, [1, 2], { under: 'hall' })]).lamp, { top: 9 }],
     'a table stands on the floor of its room': [seen([...house, box('table', undefined, [3, 2], { in: 'hall', on: 'house' })]).table, { foot: 1 }],
     'a lamp hangs from the ceiling of its room': [seen([...house, box('lamp', undefined, [1, 2], { in: 'hall', under: 'house' })]).lamp, { top: 9 }],
     'and below the house if nothing is said of the room': [seen([...house, box('lamp', undefined, [1, 2], { under: 'house' })]).lamp, { top: 0 }],
@@ -408,6 +410,8 @@ test('each fault of a picture is named, with the place where it is and the way t
     'stages[0].change.water.size: a fill has none: it fills the space it is in, from its foot up to level.': stage({ change: { water: { size: [8, 2] } } }),
     'guess.after: is missing: which stage shows the answer, from 1 to 1? 0: the 3D itself shows it, before any stage.': (picture) => delete picture.guess.after,
     'guess: {room} has no name: only a part with a name has a letter.': guess({ q: 'What is {room} for?' }),
+    'guess: {post.2}: a row has one letter for all of it, {post}. Say in words which one you mean.': guess({ q: 'What is {post.2} for?' }),
+    'stages[0].then: has {water} in it, and only the guess has letters. Write the name itself.': stage({ then: '{water} falls' }),
     "guess: {water} is not there yet when the student guesses (hide, or level 0), so its letter isn't either. Say it in words: Water.": part('water', { level: 0 }),
     // The drawing.
     'ball goes through the wall of room: ball is at x 3.5 to 5.5, y 2 to 4, room at x -4 to 4, y 0.8 to 5.8. Make it fit.': add(oval('ball', [4.5, 3], [2, 2], { in: 'room' })),

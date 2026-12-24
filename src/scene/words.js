@@ -150,6 +150,7 @@ export function checkWords(picture) {
       if (must) read(where + key, 'is missing.');
     } else if (typeof value !== 'string' || !value.trim()) read(where + key, 'must be a few words.');
     else if (value.length > most) read(where + key, `is ${value.length} letters long. At most ${most}.`);
+    else if (where !== 'guess.' && /\{.*\}/.test(value)) read(where + key, `has ${value.match(/\{.*?\}/)[0]} in it, and only the guess has letters. Write the name itself.`);
   };
   const known = (of, fields, where, can = and(fields), tell = say) => {
     for (const key of Object.keys(of)) {
@@ -341,7 +342,8 @@ export function checkWords(picture) {
     const before = [q, ...list(options)].join(' ');
     for (const id of new Set(`${before} ${because}`.match(/(?<=\{)[^}]*(?=\})/g))) {
       const part = parts[ids.get(id)];
-      if (!part?.name) read('guess', part ? `{${id}} has no name: only a part with a name has a letter.` : missing(id));
+      if (!part && get(id)) read('guess', noCopy(id) || `{${id}}: a row has one letter for all of it, {${bare(id)}}. Say in words which one you mean.`);
+      else if (!part?.name) read('guess', part ? `{${id}} has no name: only a part with a name has a letter.` : missing(id));
       else if (late(parts, part) && before.includes(`{${id}}`)) read('guess', `{${id}} is not there yet when the student guesses (hide, or level 0), so its letter isn't either. Say it in words: ${part.name}.`);
     }
   }

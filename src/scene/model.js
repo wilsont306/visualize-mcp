@@ -192,8 +192,10 @@ function lay(parts, before, fine) {
     const on = list(p.on).map((id) => get(id, p.i)).filter(Boolean);
     const hang = list(p.under).map((id) => get(id, p.i)).filter(Boolean);
     const base = home ?? on[0] ?? hang[0];
+    // On a room is on its floor, and under it hangs from its ceiling. What is wider than a hole lies on its rim, as a lid does.
     const edge = (q, x0, x1, end) => {
-      const room = roomIn(q, home);
+      const fits = q.empty && !p.empty && (q === home || (x0 > q.b[0] - 1e-6 && x1 < q.b[2] + 1e-6));
+      const room = fits ? q : roomIn(q, home);
       return across((room ?? q).loops, x0, x1, room ? 1 - end : end);
     };
     const start = before[0]?.by;

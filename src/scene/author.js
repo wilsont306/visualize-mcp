@@ -46,7 +46,15 @@ function indoors(m) {
 export function mended(given) {
   if (!isTable(given) || ![given.parts, given.stages ?? []].every((l) => Array.isArray(l) && l.length <= 2 * L.parts && l.every(isTable))) return { scene: given, did: [], ...checkScene(given) };
   const did = [];
-  let scene = { ...given, parts: sorted(given.parts) };
+  /** Its texts with the names themselves: only the guess has letters. */
+  const spelled = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, text]) => [k, !keys.includes(k) || typeof text !== 'string' ? text : text.replace(/\{([^{}]*)\}/g, (all, id) => {
+    const name = given.parts.find((p) => p.id === bare(id))?.name;
+    if (typeof name !== 'string') return all;
+    did.push(`{${id}} is a letter only in the guess. In the other texts the name stands now: ${name}.`);
+    return name;
+  })]));
+  let scene = { ...spelled(given, ['caption', 'simplified']), parts: sorted(given.parts) };
+  if (given.stages) scene.stages = given.stages.map((t) => spelled(t, ['do', 'then', 'say']));
   /** The question and its answers with the names of what has no letter on the page yet. */
   const inWords = (guess, isGone, why) => {
     const word = (t) => (typeof t !== 'string' ? t : t.replace(/\{([^}]*)\}/g, (all, id) => {
