@@ -2902,6 +2902,7 @@ export function start({ font }) {
     say(where === step.title ? where : `${where}, ${plain(step.title)}`);
   }
   $('settings-btn').append(icon('settings'));
+  nameTip($('settings-btn'), 'Settings');
   $('full-btn').addEventListener('click', toggleFull);
   $('room-btn').prepend(icon('expand'));
   $('room-btn').addEventListener('click', (e) => askMode('fullscreen', e.currentTarget));
@@ -3457,7 +3458,7 @@ export function start({ font }) {
 
   const showHeading = (text) => {
     $('title').textContent = text;
-    $('title-h').title = text; // whole, where the head has to cut it
+    $('title-h').parentElement.title = text; // whole, where the head has to cut it: on a phone the bar's button covers it
     $('title-h').hidden = false;
   };
 

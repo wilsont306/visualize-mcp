@@ -522,6 +522,25 @@ test('a name in a right-to-left script that is too long for its line loses its e
   }
 });
 
+test('under the pointer each button in the head and beside the card says what it does, a “+N” too, and the lesson’s title, which its line may cut, says it whole, on a phone’s bar too', { timeout: 60000 }, async () => {
+  const { topic } = results['python-basics'].result.structuredContent.lesson; // 57 characters
+  for (const [width, view] of [[420, 'Back to the chat'], [620, 'Back to the chat'], [717, 'Expand'], [1280, 'Back to the chat']]) {
+    await lessonIn({ width, height: 400, full: view !== 'Expand', touch: false, lesson: { topic, ...quicksortOf(20) } }, async ({ frame }) => {
+      await press(frame);
+      const tips = await frame.locator('#title, #head button, #ol-box button').evaluateAll((all) =>
+        Object.fromEntries(all.filter((e) => e.checkVisibility()).map((e) => {
+          const r = e.getBoundingClientRect();
+          return [e.id || e.dataset.step, document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('[title]')?.title ?? ''];
+        })),
+      );
+      const what = `${width}px: ${JSON.stringify(tips)}`;
+      assert.deepEqual([tips.title, tips['full-btn'], tips['settings-btn']], [topic, view, 'Settings'], what);
+      if (width >= 600) assert.match(tips['more-down'], /^\d+ more /, what);
+      assert.ok(Object.values(tips).every(Boolean), what);
+    });
+  }
+});
+
 // ---- Sizes ------------------------------------------------------------------------------------------------------------
 test('the head, the rail, the outline, Contents and the track have the system’s sizes, with a mouse and by touch', { timeout: 120000 }, async () => {
   // In the page: the sizes and distances the system gives, by name, in pixels.
