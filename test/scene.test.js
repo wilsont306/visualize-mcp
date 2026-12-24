@@ -375,7 +375,7 @@ test('near a part things are two to six times as large, or a little less where a
       const slip = l.small ? [8, l.H - 60, W - 8, l.H - 8] : [12, l.H - 92, 242, l.H - 12];
       const back = [10, 10, 138, 42];
       const room = l.small ? [18, 18, W - 18, slip[1] - 18] : [18, back[3], W - 18, slip[1] - 18];
-      for (let stage = picture.guess.after ?? 0; stage <= m.count; stage++) {
+      for (let stage = 0; stage <= m.count; stage++) {
         const pieces = m.at(stage);
         const far = survey(m, stage, l.seen[stage]);
         for (const part of m.scene.parts.filter((other) => other.name)) {
@@ -728,6 +728,18 @@ test('a picture in a lesson has the ink, the yellow, the paper and the shadow of
 });
 
 // ---- As a block of a lesson ------------------------------------------------------------------------------------------------
+test('what is said of a part does not give the verdict away: it can be read before the proof', () => {
+  // The words that the verdict on each question is made of.
+  const verdict = { lock: /block|stop|enough|edge/i, cone: /third|\b3\b|three times/i, geyser: /steam|kept|keep|liquid/i, 'plant-cell': /shrink|salt water|pull/i };
+  const before = PICTURES.filter(([, picture]) => picture.guess.after > 0);
+  assert.deepEqual(before.map(([name]) => name).sort(), Object.keys(verdict).sort());
+  for (const [name, picture] of before) {
+    const m = model(picture);
+    const there = new Set(Array.from({ length: picture.guess.after }, (_, stage) => m.at(stage)).flatMap((pieces) => pieces.filter((piece) => !piece.hidden).map((piece) => piece.id)));
+    for (const { id, name: called, small, about } of picture.parts) if (about && there.has(id)) assert.doesNotMatch(`${called ?? small}. ${about}`, verdict[name], `${name}, ${id}`);
+  }
+});
+
 const BRIEF = { topic: 'Locks', sources: [{ id: 1, title: 'A book on locks', url: 'https://example.com/locks', kind: 'book' }], references: [], safety: [] };
 const lessonWith = (picture, more = {}) => ({ topic: 'Locks', level: 'beginner', goal: 'Say what a key does.', blocks: [{ id: 'words', type: 'note', title: 'A lock', text: 'It has pins.', sources: [1] }, { id: 'lock', type: 'scene', title: 'What the key does', picture, sources: [1], ...more }] });
 const LOCK = PICTURES.find(([name]) => name === 'lock')[1];

@@ -174,8 +174,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   for (const drawn of [world, veil, marks]) drawn.setAttribute('aria-hidden', 'true');
   const node = el('div', 'scene', world, veil, marks, back, slip, names, sides);
   const list = el('div', 'scene-list'); // for under a small picture: the names it has no room for, each with its letter
-  back.hidden = slip.hidden = sides.hidden = true;
-  names.inert = list.inert = true; // no part can be pressed yet
+  back.hidden = slip.hidden = true;
 
   let l = null; // the size and the eye; once they are placed the names too, and stage: the one that the names there are for
   let now = {}; // the page's look, when it was last given its size
@@ -184,7 +183,6 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   let goal = 0; // the one it is asked for: it may first have to go back from a part
   let open = false; // the answer is given: names instead of letters, and what is new is lit
   let naming = false; // the letters are turning into the names, while the thing grows out of the page for the first time
-  let woken = false; // a press on a part goes near it
   let side = 'page'; // what it is to show: the page, or the thing in 3D (solid)
   let grown = 0; // how far the thing has grown out of the page: 0 is the page, 1 is 3D
   let turning = false; // it is on the way from one to the other
@@ -328,7 +326,9 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     turning = false;
     delete node.dataset.turning;
     settled();
-    sides.hidden = !open;
+    // Once the answer is given and the thing stands there, it has its switch, and a press on a part goes near it.
+    sides.hidden = names.inert = list.inert = !open;
+    node.toggleAttribute('data-awake', open);
     if (naming) {
       naming = false;
       if (l?.names) name();
@@ -656,7 +656,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     paint(veil, { W, H, rgba: pale });
   });
 
-  const awake = () => woken && !turning && l.stage === goal; // while it changes nothing takes a press, the names under the picture neither
+  const awake = () => !names.inert && !turning && l.stage === goal; // while it changes nothing takes a press, the names under the picture neither
   const ready = () => awake() && node.dataset.moving === undefined;
   const NO_PART = 'button, .scene-slip, .scene-sides'; // what no part shows through
   const place = (e) => {
@@ -751,18 +751,12 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       const next = style();
       if (l && Object.keys(next).some((key) => next[key] !== now[key])) size(l.W);
     }),
-    /** The answer is given: the thing grows out of the page, and the letters turn into names. Over when it stands there. */
+    /** The answer is given: the thing grows out of the page, and the letters turn into names. Over when it stands there, and its parts can be pressed. */
     enter: guarded(async () => {
       open = naming = true;
       if (l?.names) name(); // else draw() does
       await turnTo('solid', GROW);
     }),
-    /** From here on a press on a part goes near it. */
-    wake() {
-      woken = true;
-      names.inert = list.inert = false;
-      node.dataset.awake = true;
-    },
     /** To a stage, forwards or back, on the side that shows; over when the movement is. From near a part it goes back first. */
     show: guarded(async (to) => {
       goal = to;
@@ -770,8 +764,9 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       await leave(QUICK);
       await oneByOne(() => step(to));
     }),
-    /** To a stage at once, on the side that was asked for last: for a card that is left half-way. */
+    /** To a stage at once, whole and on the side that was asked for last: for a card that is left half-way. */
     jump: guarded((to) => {
+      leave(0);
       n = goal = to;
       drawn = {};
       if (!open) choose('solid');

@@ -9,7 +9,7 @@
     {"id": "heat", "name": "Hot rock", "about": "Magma far below heats it, and it heats the water.", "in": "rock", "shape": "box", "at": [0, -12.5], "size": [20, 3], "tone": "red"},
     {"id": "room", "small": "Chamber", "about": "Here the water collects and heats up.", "empty": true, "in": ["rock", "heat"], "shape": "oval", "at": [0, -10], "size": [6, 4], "round": "standing"},
     {"id": "tube", "name": "Tube", "about": "So narrow that the water in it can hardly turn over and cool.", "empty": true, "in": "rock", "shape": "box", "at": [0, -4.05], "size": [1, 8.1], "round": "standing"},
-    {"id": "low", "name": "Hot water", "about": "Over 100 °C. Only the weight above it can keep it liquid.", "in": "room", "shape": "fill", "level": 1, "tone": "rose"},
+    {"id": "low", "name": "Hot water", "about": "Hotter than water ever gets in a kettle: well over 100 °C.", "in": "room", "shape": "fill", "level": 1, "tone": "rose"},
     {"id": "high", "name": "Cooler water", "about": "The more of it stands in the tube, the harder it presses on the hot water.", "in": "tube", "shape": "fill", "level": 1, "tone": "blue"},
     {"id": "rise", "in": "tube", "shape": "fill", "level": 1, "hide": true, "tone": "sky"},
     {"id": "jet", "name": "Steam and water", "about": "Steam takes more than a thousand times the room of the water it came from.", "on": "rock", "x": 0, "hide": "below", "shape": "path", "points": [[-0.5, 0], [0.5, 0], [1, 6], [2.4, 9.6], [1, 9], [0, 10.4], [-1, 9], [-2.4, 9.6], [-1, 6]], "round": "standing", "smooth": true, "tone": "sky"}

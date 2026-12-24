@@ -147,7 +147,7 @@ const marks = (frame) => frame.evaluate(() => [...document.querySelectorAll('.di
 // ---- From the question to Continue ---------------------------------------------------------------------------------------
 // Plays the open card from its question to its last step, back one step and on again, and checks what it shows at each.
 // way: the student answers right, wrong and sure of it, right but not sure, or presses Show me. first: it is the first
-// picture of the lesson, which says from its proof on that a part can be pressed. review: it is a review card, which ends
+// picture of the lesson, which says from the 3D on that a part can be pressed. review: it is a review card, which ends
 // with the proof. keep(state): called at each state. Leaves the main button at Continue.
 async function play({ frame, seen, phone }, name, way, { first = false, review = false, keep = async () => {} } = {}) {
   const { guess, caption, simplified, stages = [] } = PICTURES[name];
@@ -191,7 +191,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
   for (let stage = 0; stage < proof; stage++) {
     const { then = '', say: more = '' } = stages[stage - 1] ?? {};
     const state = await at(frame, stage);
-    is(state, { question: words.named(guess.q), answers: given, caption: about, ...parts(stage), side: '3D', told: [then, more].filter(Boolean).join(' '), said: [], buttons: [stages[stage].do], off: '' }, `step ${stage}, before the proof`);
+    is(state, { question: words.named(guess.q), answers: given, caption: pressable, ...parts(stage), side: '3D', told: [then, more].filter(Boolean).join(' '), said: [], buttons: [stages[stage].do], off: '' }, `step ${stage}, before the proof`);
     assert.deepEqual(await marks(frame), before, 'nothing on the page is marked yet');
     assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
@@ -782,7 +782,7 @@ test('the switch goes to the page and back under a mouse, a finger and the keys,
 });
 
 // ---- Near a part ---------------------------------------------------------------------------------------------------------------
-// Answers the lock right, and goes to its proof. From there on its parts can be pressed.
+// Answers the lock right, and goes to its proof.
 async function toProof(frame) {
   await answered(frame);
   await press(frame);
@@ -839,24 +839,11 @@ const fromNear = (frame) =>
   });
 
 for (const [theme, width] of [['light', 717], ['dark', 390]]) {
-  test(`from the proof on a press on a part goes near it, on to another and back again, and before that it does nothing: ${theme}, ${width}px`, { timeout: 120000 }, async () => {
+  test(`from the 3D on a press on a part goes near it, on to another and back again: ${theme}, ${width}px`, { timeout: 120000 }, async () => {
     await lessonIn({ theme, width, moves: true, blocks: [block('lock')] }, async ({ tab, frame, phone }) => {
       const hit = ([x, y]) => (phone ? tab.touchscreen.tap(x, y) : tab.mouse.click(x, y));
       const names = PICTURES.lock.parts.map((part) => part.name ?? part.small);
-      // Before the answer, and before the proof.
-      const nothing = async (stage, when) => {
-        const before = await at(frame, stage);
-        await hit(await dotOf(frame, 'upper'));
-        assert.deepEqual(await look(frame), before, `a press does nothing ${when}`);
-        assert.equal(await now(frame).locator('.scene').evaluate((scene) => scene.dataset.near ?? scene.dataset.moving ?? null), null, when);
-      };
-      await nothing(0, 'before the answer');
-      await now(frame).locator('.opt').first().click();
-      await checkAs(frame, 'Think so');
-      await nothing(0, 'before the proof');
-      await press(frame);
-      const whole = await at(frame, 1);
-      assert.ok(whole.caption.endsWith(HINT));
+      const whole = await toProof(frame);
       const seen = async (id, what) => {
         const card = await rests(frame, true);
         assert.equal(card.near, slipOf('lock', id), what);
@@ -1048,6 +1035,56 @@ test('a mouse that points at a part or a name marks both; a press that moved, on
   });
 });
 
+// A press before the answer does nothing, and as soon as the thing stands in 3D it goes near, before the page has said how
+// the answer went.
+for (const [theme, width] of [['light', 717], ['dark', 390]]) {
+  test(`before the answer a press on a part does nothing; before the proof it goes near and gives nothing away, and the main button goes on to the proof with the picture whole: ${theme}, ${width}px`, { timeout: 60000 }, async () => {
+    await lessonIn({ theme, width, moves: true, blocks: [block('lock'), block('cone'), note('after')] }, async ({ tab, frame, phone }) => {
+      const hit = ([x, y]) => (phone ? tab.touchscreen.tap(x, y) : tab.mouse.click(x, y));
+      const { guess, stages } = PICTURES.lock;
+      const asked = await at(frame, 0);
+      await hit(await dotOf(frame, 'upper'));
+      assert.deepEqual(await look(frame), asked);
+      assert.equal(await now(frame).locator('.scene').evaluate((scene) => scene.dataset.near ?? scene.dataset.moving ?? null), null);
+      assert.ok(!asked.caption.includes(HINT));
+
+      const before = await marks(frame);
+      const solid = await answered(frame);
+      assert.ok(solid.caption.endsWith(HINT), solid.caption);
+      const near = async (go) => {
+        await go();
+        const card = await rests(frame, true);
+        assert.deepEqual({ ...card, names: solid.names, letters: solid.letters }, { ...solid, near: slipOf('lock', 'upper'), side: '' }, 'near, and the rest of the card is as it was');
+        assert.deepEqual([card.said, card.buttons, await marks(frame)], [[], [stages[0].do], before], 'nothing says how the answer went');
+      };
+      await near(async () => hit(await dotOf(frame, 'upper')));
+      await now(frame).getByRole('button', { name: 'Whole picture' }).click();
+      assert.deepEqual(await rests(frame, false), solid);
+      await near(() => nameOf(frame, 'upper').click());
+      await press(frame);
+      const proved = await at(frame, 1);
+      assert.deepEqual([proved.near, proved.side, proved.told, proved.answers, proved.said.length], ['', '3D', stages[0].then, [`right: ${wordsOf('lock').named(guess.options[0])}`], 1], 'the proof, in the whole picture');
+      assert.deepEqual(phone ? proved.list : proved.names, phone ? wordsOf('lock').list(1) : wordsOf('lock').names(1));
+
+      // The next picture is left while the student is near a part of it: it counts, and is whole and at its proof when they are back.
+      await goTo(frame, 'cone');
+      await at(frame, 0);
+      await now(frame).locator('.opt').first().click();
+      await checkAs(frame, 'Think so');
+      assert.ok(!(await at(frame, 0)).caption.includes(HINT), 'only the first picture says that a part can be pressed');
+      await nameOf(frame, 'cone').click();
+      assert.equal((await rests(frame, true)).near, slipOf('cone', 'cone'));
+      await goTo(frame, 'after');
+      assert.equal(await went(frame, 'step-cone'), '0 of 1 right first time · 1 back in Review');
+      await frame.locator('body').press('Alt+ArrowLeft');
+      const back = await at(frame, 2);
+      assert.deepEqual([back.near, back.side, back.told, back.buttons, back.said.length], ['', '3D', PICTURES.cone.stages[1].then, ['Continue'], 1]);
+      await nameOf(frame, 'can').click();
+      assert.equal((await rests(frame, true)).near, slipOf('cone', 'can'), 'and its parts can be pressed');
+    });
+  });
+}
+
 for (const width of [717, 390]) {
   test(`with the keys: the names in their order, Enter goes near, Escape comes back to the name, and the words are there first: ${width}px`, { timeout: 60000 }, async () => {
     await lessonIn({ width, moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
@@ -1161,10 +1198,8 @@ test('for a screen reader the parts are buttons once they can be pressed, and ne
       );
     await at(frame, 0);
     assert.equal(await reached(), 0, 'none at the question');
-    await now(frame).locator('.opt').first().click();
-    await checkAs(frame, 'Think so');
-    await at(frame, 0);
-    assert.equal(await reached(), 0, 'nor before the proof');
+    await answered(frame);
+    assert.equal(await reached(), wordsOf('lock').names(0).length, 'all of them once the thing stands in 3D');
     await press(frame);
     await at(frame, 1);
     const names = wordsOf('lock').names(1);
@@ -1390,9 +1425,10 @@ test('whatever comes on top of what, the picture stays, comes to rest, and is at
 });
 
 // ---- Its size, and a drawing that can't be made --------------------------------------------------------------------------------
-test('nothing jumps when the drawing comes: the card is as high from its first frame as when the picture is there', { timeout: 60000 }, async () => {
+test('nothing jumps: the card is as high from its first frame as when the picture is there, and from the answer on as when the thing stands in 3D', { timeout: 60000 }, async () => {
+  const picture = { ...PICTURES.lock, simplified: undefined }; // so that on a phone the hint takes a line of its own under it
   for (const width of [717, 390]) {
-    await lessonIn({ width, blocks: [note('before'), block('lock')] }, async ({ frame }) => {
+    await lessonIn({ width, moves: true, blocks: [note('before'), block('lock', { picture })] }, async ({ frame }) => {
       await frame.evaluate(() => {
         window.__high = [];
         const each = () => {
@@ -1403,11 +1439,19 @@ test('nothing jumps when the drawing comes: the card is as high from its first f
         };
         each();
       });
+      const seen = () => frame.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => done(window.__high.splice(0).filter((high, i, all) => high !== all[i - 1]))))));
       await press(frame);
       await at(frame, 0);
-      const high = await frame.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => done([...new Set(window.__high)])))));
+      const high = await seen();
       assert.equal(high.length, 1, `one height from the first frame on, at ${width}px: ${high}`);
       assert.ok(parseInt(high[0]) > 200, high[0]);
+      await now(frame).locator('.opt').first().click();
+      await seen();
+      await checkAs(frame, 'Think so');
+      await at(frame, 0);
+      const then = await seen();
+      assert.ok(then.length <= 2, `with the answer the card has another height, and keeps it, at ${width}px: ${then}`);
+      assert.equal(parseInt(then.at(-1)), parseInt(high[0]), 'the picture has the same all the time');
     });
   }
 });

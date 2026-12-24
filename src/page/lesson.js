@@ -1603,6 +1603,7 @@ export function start({ font }) {
       return frag;
     };
     const about = el('p', { className: 'caption', id: `${name}-caption` }, rich(caption));
+    const hint = el('span', { className: 'scene-hint' }, ' Press a part to go nearer.');
     const told = el('div', { className: 'scene-told', hidden: true });
     const back = btn('Back');
     const v = optionView(q, name, order, { keys: '1234', write, texts: guess });
@@ -1655,11 +1656,6 @@ export function start({ font }) {
       proved = null;
       c.leave = () => picture.leave(0);
       then();
-      if (picture.failed) return;
-      // From here on its parts can be looked at from near. The first picture of a lesson says so.
-      picture.wake();
-      if (!nearTold) about.append(' Press a part to go nearer.');
-      nearTold = true;
     }
     // After the proof: on to the picture's other steps, and back. The answer and the verdict go with the proof.
     function foot(k) {
@@ -1677,6 +1673,7 @@ export function start({ font }) {
     function fault(err) {
       cannotShow(c.step, err, answered ? picture.node : null);
       if (!answered) return;
+      hint.remove();
       picture.list.remove();
       told.remove();
       c.busy(false);
@@ -1708,6 +1705,8 @@ export function start({ font }) {
           about.append(' ', rich(simplified));
           say(simplified);
         }
+        if (!nearTold) about.append(hint);
+        nearTold = true;
         v.only(v.picked());
         // The student goes to another step before the proof is there: the answer counts as it was given, and the picture is at
         // its proof when they are back.

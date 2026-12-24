@@ -939,7 +939,7 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene.small .scene-slip { right: var(--ds-s2); bottom: var(--ds-s2); left: var(--ds-s2); max-width: none; }
 .scene.small .scene-slip b { display: inline; font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
 /* What a hand or the keyboard is at: its name is lit, and all else a little paler. */
-.scene[data-awake]:not([data-moving], [data-near]) :is(.scene-name, .scene-list .part), .scene[data-aim="true"] { cursor: zoom-in; }
+.scene[data-awake]:not([data-moving], [data-near]) .scene-name, .scene[data-aim="true"] { cursor: zoom-in; }
 .scene[data-near]:not([data-aim="true"]) { cursor: zoom-out; }
 .scene:not([data-aim="true"]) .scene-veil { opacity: 0; }
 .scene[data-aim="true"] :is(.mark, .scene-name):not(.on) { opacity: .5; }
@@ -947,6 +947,8 @@ tbody th { position: sticky; left: 0; font-weight: var(--ds-strong); background:
 .scene :is(button, .seg):is(:focus-visible, :has(:focus-visible)) { outline-color: var(--scene-ink); }
 /* Under it: what it shows, the names it has no room for, and what each of its steps did. */
 .scene ~ :is(.caption, .scene-list) { margin-top: var(--ds-s2); }
+/* A lesson's first picture says that its parts can be pressed, once they can. The room for it is there before, so that nothing moves. */
+.scene:not([data-awake]) ~ .caption .scene-hint { visibility: hidden; }
 .scene-list { display: flex; flex-wrap: wrap; column-gap: var(--ds-s4); font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
 .scene-list:empty { display: none; }
 .scene-list .part { min-height: var(--ds-tap); }

@@ -6,10 +6,10 @@
   "parts": [
     {"id": "cone", "name": "Cone", "about": "Halfway down it is half as wide: a slice there is only a quarter as large.", "shape": "path", "points": [[-9, 10], [-5, 0], [-1, 10]], "round": "standing", "tone": "straw"},
     {"id": "in", "empty": true, "in": "cone", "shape": "path", "points": [[-8.6, 10], [-5, 1], [-1.4, 10]]},
-    {"id": "water", "name": "Water", "about": "It fills the cone to the rim. That is a third of what the can holds.", "in": "in", "shape": "fill", "level": 1, "tone": "blue"},
+    {"id": "water", "name": "Water", "about": "It fills the cone to the rim. Nearly half of it is in the top fifth.", "in": "in", "shape": "fill", "level": 1, "tone": "blue"},
     {"id": "can", "name": "Can", "about": "As wide below as above, so every slice of it is the same.", "shape": "box", "at": [6, 5], "size": [8, 10], "round": "standing", "tone": "grey"},
     {"id": "room", "empty": true, "in": "can", "shape": "box", "at": [6, 5.5], "size": [7.2, 9]},
-    {"id": "poured", "small": "Water in the can", "about": "Each cone of water fills a third of the can.", "in": "room", "shape": "fill", "level": 0, "tone": "blue"}
+    {"id": "poured", "small": "Water in the can", "about": "What you have poured from the cone so far.", "in": "room", "shape": "fill", "level": 0, "tone": "blue"}
   ],
   "stages": [
     {"do": "Pour once", "then": "A third of the can is full", "say": "Fill the cone again.", "change": {"poured": {"level": 0.333}}},

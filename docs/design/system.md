@@ -523,7 +523,7 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
 - **On the card**, from the top: the question, the picture, its caption (what is on it, `--ds-cap` `--ds-text-2`), the
   answers, the comment.
 - **Until the answer** each part has a letter in a ring, on the picture and in the texts, where a text means the part. The
-  answers have numbers for that reason. No name, no sign of the 3D, and nothing about what is drawn simpler than it is. The
+  answers have numbers for that reason. No name, no switch, and nothing about what is drawn simpler than it is. The
   question has room for the names from the start, so that nothing moves the picture when they come.
 - **One press does both.** The main button says "Check in 3D": it takes the answer and turns the page into 3D. The other
   answers go, names take the letters' places, and the button says what comes next. It keeps the keyboard and can't be
@@ -542,16 +542,18 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
   letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A part that
-  only the page or only the 3D shows has its name on that side alone.
-- **Near a part.** From the proof on, a press on a part goes near it, from the page too, and so does a press on its name,
-  which is a button (in the list under a narrow picture it is `--ds-tap` high). Near is always 3D. The caption of a lesson's
-  first picture ends with "Press a part to go nearer." The part gets 2 to 6 times as large, and all of it is in view if it
-  fits: one that fits at 1.7 times is shown whole there, not cut off at 2. A slip of paper at the foot says its name and what
-  it is or does; what else is in view keeps its name, on a scrap of paper, and small names show that are not there from far.
-  A press on any of them goes on to it, and one farther along a part that is cut off goes on there. "Whole picture"
+  only the page or only the 3D shows has its name on that side alone. A name's line ends in a dot on its part. At something
+  under 13px a dot would hide it: there the line ends at the edge, and other lines go round it.
+- **Near a part.** As soon as the thing stands in 3D, before the proof too, a press on a part goes near it, from the
+  page as well, and so does a press on its name, which is a button (in the list under a narrow picture it is `--ds-tap`
+  high). Near is always 3D. From then on the caption of a lesson's first picture ends with "Press a part to go nearer.",
+  and has room for that from the answer on. The part gets 2 to 6 times as large, and all of it is in view if it fits:
+  one that fits at 1.7 times is shown whole there, not cut off at 2. A slip of paper at the foot says its name and what
+  it is or does; what else is in view keeps its name, on a scrap of paper, and small names show that are not there from
+  far. A press on any of them goes on to it, and one farther along a part that is cut off goes on there. "Whole picture"
   (secondary, compact) at the top left, Esc, or a press on the same part again or beside it leads back to the side the
-  student was on; the next step and Back go back first, and then begin. The switch is away meanwhile. In the whole lesson Esc
-  leads back in the picture the keyboard is in, else in the one where the student went near a part last.
+  student was on; the next step and Back go back first, and then begin. The switch is away meanwhile. In the whole
+  lesson Esc leads back in the picture the keyboard is in, else in the one where the student went near a part last.
 - **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
   that moved 5px is none: it was for the page. Nor is the second of two within 300ms in one place: what it meets has only
   just come up under the hand. A finger's press counts where the finger was, even if the browser gives it to a button beside
@@ -562,7 +564,7 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   slow to draw it, a step is there at once. With reduced motion everything is. The words change first, before anything is
   drawn.
 - **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when
-  the thing stands there, and each step's words. The switch is two radio buttons, "Textbook page" and "3D". From the proof on
+  the thing stands there, and each step's words. The switch is two radio buttons, "Textbook page" and "3D". From then on
   the names are buttons, in reading order: down the left, then down the right. Near a part it hears the name and the line
   about it, and the focus is on "Whole picture"; on the way back it is on the name it left from. The drawing itself is silent.
 - **A picture that can't be drawn** has the note for a part that couldn't be shown in its place, and Continue works.
@@ -605,8 +607,11 @@ is printed in black and white, it is a grey:
 | `violet` | #C6C0EC | #57519A | 18% | what is like none of the others |
 | `grey` | #CBD3E2 | #3F4A63 | 28% | metal, stone |
 
-- Must not: show a name, the switch or a verdict early; let a part be pressed before the proof; use green or red to say right
-  or wrong on a picture; move anything else on the card.
+In 3D the surface of a liquid is paler than its cut face, with a line where the two meet. One looks down on it, so its far edge
+stands higher in the picture than the level it has.
+
+- Must not: show a name, the switch or a verdict early; let a part be pressed before the answer, or say with it how the
+  answer went; use green or red to say right or wrong on a picture; move anything else on the card.
 
 ### The review card
 
