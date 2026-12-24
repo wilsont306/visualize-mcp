@@ -106,7 +106,7 @@ export function* parts(phone) {
     const oval = (x, z) => L.smooth.map(([q, s, a, b, t]) => { const [u, w] = turned(x, z, [q, s], t); return (hyp(u / a, w / b) - 1) * b; }).reduce((a, b) => smin(a, b, .2)), inside = (x, z, k) => oval(x, z) + .04 * Math.sin(x * 5 + k * 2) * Math.cos(z * 6 + k);
     for (let k = 0; k < 2; k++) {
       const r = random(11 + k), pts = []; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) pts.push([box[0] + (i + (j % 2) / 2 + r() * .6) * .225, box[1] + (j + r() * .6) * .235]);
-      const f = field((x, z) => { const e = Math.max(inside(x, z, k), .12 - nuc(x, z)); if (e > .1) return e; let a = 9, b = 9; for (const q of pts) { const d = hyp(x - q[0], z - q[1]); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return smax((b - a) / 2 - .034, e, .05); }, box, .024);
+      const f = field((x, z) => { const e = Math.max(inside(x, z, k), .12 - nuc(x, z)); if (e > .1) return e; let a = 9, b = 9; for (const q of pts) { const d = (x - q[0]) ** 2 + (z - q[1]) ** 2; if (d < a) { b = a; a = d; } else if (d < b) b = d; } return smax((Math.sqrt(b) - Math.sqrt(a)) / 2 - .034, e, .05); }, box, .024);
       p.sheet(cut(f, 0, { least: .002 }), { y: k ? -.17 : -.38, t: .05, top: P.smooth[k], print: 0xcfcbee, pen: [P.smoothInk, .5, k ? .7 : 0] });
     }
     taken.push((x, z) => inside(x, z, 1)); yield thing('smooth', p);

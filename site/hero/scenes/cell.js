@@ -7,7 +7,7 @@ import { ball, carried, gene, golgi, mito, onNucleus, onRough, outward, plan, po
 const PARTS = {
   nucleus: ['Nucleus', 'Keeps the cell’s DNA safe'], rough: ['Rough ER', 'Builds and folds proteins'], membrane: ['Cell membrane', 'Decides what gets in and out'],
   golgi: ['Golgi apparatus', 'Finishes, sorts and packs proteins'], mito: ['Mitochondrion', 'Turns food into usable energy'], lyso: ['Lysosome', 'Breaks down worn-out parts'], smooth: ['Smooth ER', 'Makes fats and stores calcium'],
-  dna: ['DNA', 'The recipes for every protein'], nucleolus: ['Nucleolus', 'Makes the parts of ribosomes'], pore: ['Nuclear pore', 'Lets messages out of the nucleus'], ribosome: ['Ribosome', 'Builds proteins from a message'], free: ['Free ribosome', 'Builds proteins that stay in the cell'],
+  dna: ['DNA', 'The recipes for the cell’s proteins'], nucleolus: ['Nucleolus', 'Makes the parts of ribosomes'], pore: ['Nuclear pore', 'Lets messages out of the nucleus'], ribosome: ['Ribosome', 'Builds proteins from a message'], free: ['Free ribosome', 'Builds proteins that stay in the cell'],
   vesicle: ['Vesicle', 'Carries cargo around the cell'], motor: ['Motor protein', 'Walks along the track with its load'], thread: ['Microtubule', 'A track that vesicles ride on'], hub: ['Centrioles', 'Sit where the tracks begin'],
   gate: ['Channel protein', 'A gate through the membrane'], lipid: ['Lipids', 'Two rows of fat that keep most things out'], atp: ['ATP synthase', 'Makes ATP, the cell’s fuel'],
 };

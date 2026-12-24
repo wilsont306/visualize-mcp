@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.js';
 export { T };
 export const FAR = 14.6;                // how far off the reader stands from the whole picture
-export const TAU = Math.PI * 2, hyp = Math.hypot, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+export const TAU = Math.PI * 2, hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const random = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 1 | s) + 0x6d2b79f5 | 0) ^ (s >>> 14)) / 4294967296 + .5;
 
@@ -59,9 +59,9 @@ export class Pile {
   constructor() { Object.assign(this, { place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], ink: [], weight: [] } }); this.at(); }
   // Sets what follows down at a place, turned and sized.
   at(x = 0, y = 0, z = 0, turn = 0, size = 1) { this.m = { x, y, z, c: Math.cos(turn), s: Math.sin(turn), size }; return this; }
-  point([x, y, z]) { const { m } = this; return [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size]; }
   put(x, y, z, nx, ny, nz, paper, print) {
-    const { m } = this; this.place.push(...this.point([x, y, z])); this.normal.push(nx * m.c - nz * m.s, ny, nx * m.s + nz * m.c, 0); this.paper.push(...paper, 0); this.print.push(...print); return this.place.length / 3 - 1;
+    const { m, place } = this; place.push(m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size); this.normal.push((nx * m.c - nz * m.s) * 127, ny * 127, (nx * m.s + nz * m.c) * 127, 0);
+    this.paper.push(paper[0], paper[1], paper[2], 0); this.print.push(print[0], print[1], print[2], print[3]); return place.length / 3 - 1;
   }
   // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them; on the flat page `print`, its colour, and `ink`, how black it is there without colours;
   // `pen`: [colour, weight in 3D, on the page] of the line along the edge.
@@ -82,8 +82,8 @@ export class Pile {
   }
   // a line drawn along points [x, y, z]
   pen(line, [colour, weight, flat = weight], closed = false) {
-    const L = this.pens, c = rgb(colour), q = line.map(([x, y, z]) => this.point([x, y + .002 / this.m.size, z]));
-    for (let i = 0; i < q.length - !closed; i++) { L.a.push(...q[i]); L.b.push(...q[(i + 1) % q.length]); L.ink.push(...c, 0); L.weight.push(weight, flat); } return this;
+    const L = this.pens, { m } = this, [r, g, b] = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size + .002, m.z + (x * m.s + z * m.c) * m.size]);
+    for (let i = 0; i < q.length - !closed; i++) { const from = q[i], to = q[(i + 1) % q.length]; L.a.push(from[0], from[1], from[2]); L.b.push(to[0], to[1], to[2]); L.ink.push(r, g, b, 0); L.weight.push(weight, flat); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
   rod(line, r, { top, print = top, ink = inked(print), sides = 6, pen = null }) {
@@ -94,8 +94,8 @@ export class Pile {
   }
   // The arrays, as small as they go: whole numbers for colours and ways, in fours, as graphics cards like them.
   get arrays() {
-    const { a, b, ink, weight } = this.pens, sheets = this.index.length ? { position: Float32Array.from(this.place), normal: Int8Array.from(this.normal, (v) => v * 127), paper: Uint8Array.from(this.paper), print: Uint8Array.from(this.print), index: Uint32Array.from(this.index) } : null;
-    return { sheets, pens: a.length ? { a: Float32Array.from(a), b: Float32Array.from(b), ink: Uint8Array.from(ink), weight: Float32Array.from(weight) } : null };
+    const { a, b, ink, weight } = this.pens, sheets = this.index.length ? { position: new Float32Array(this.place), normal: new Int8Array(this.normal), paper: new Uint8Array(this.paper), print: new Uint8Array(this.print), index: new Uint32Array(this.index) } : null;
+    return { sheets, pens: a.length ? { a: new Float32Array(a), b: new Float32Array(b), ink: new Uint8Array(ink), weight: new Float32Array(weight) } : null };
   }
 }
 // Where many of one small thing stand: [{ p, turn or q, size, c: its tone }], written into the arrays the graphics card reads.
