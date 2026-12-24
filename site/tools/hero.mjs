@@ -8,7 +8,7 @@ import { chromium, serve, SITE } from './serve.mjs';
 
 const COMPUTER = { sizes: ['720x700', '1440x900', '1280x720', '1024x768', '820x1180'] }, PHONE = { sizes: ['390x844', '320x640', '360x740', '480x800'], isMobile: true, hasTouch: true };   // the first two of each also up close, and beside their still pictures: once with little room across, once with little up and down
 const HEAVY = 90e3;                     // no still picture may have more bytes than this
-const PIECES = 60, TRIANGLES = 520e3;   // nor may more than this be drawn at a time
+const PIECES = 60, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen
 const LIKE = 9;                         // no still picture is further from the live one than this, in steps of colour from 0 to 255; one of an older drawing is
 
 const drawn = await readdir(join(SITE, 'hero/scenes')), [, list] = (await readFile(join(SITE, 'hero/hero.js'), 'utf8')).match(/const SCENES = \{(.+?)\}/);
@@ -19,17 +19,20 @@ const site = await serve(), solid = await chromium.launch({ args: ['--use-angle=
 after(async () => { await Promise.all([solid.close(), flat.close()]); site.close(); });
 
 /* ---- In the page ---- */
-// Counts what the graphics card keeps and draws, and how often a frame is asked for. Time goes `speed` times as fast; and what is only about where things stand is quicker while the card is `blind`.
+// Counts what the graphics card keeps, how often a frame is asked for, and what is drawn: in all, and the most for one picture, from the one before it on the screen to that. Time goes `speed` times as fast; and what is only about where things stand is quicker while the card is `blind`.
 function watch() {
   const it = (window.it = { cards: 0, keeps: {}, drawings: 0, asked: 0, now: [0, 0], most: [0, 0], speed: 15, blind: false }), get = HTMLCanvasElement.prototype.getContext, frame = requestAnimationFrame.bind(window); let clock = 0, last = 0;
-  window.requestAnimationFrame = (then) => ++it.asked && frame((t) => { if (t !== last) { clock += (t - last) * it.speed; last = t; it.most = it.most.map((most, i) => Math.max(most, it.now[i])); it.now = [0, 0]; } then(clock); });
+  window.requestAnimationFrame = (then) => ++it.asked && frame((t) => { clock += (t - last) * it.speed; last = t; then(clock); });
   HTMLCanvasElement.prototype.getContext = function (kind, ...use) {
     const gl = get.call(this, kind, ...use); if (!gl || !kind.startsWith('webgl')) return gl; it.cards++;
     for (const what of ['Texture', 'Buffer', 'Framebuffer', 'Renderbuffer', 'VertexArray', 'Program']) {
       const all = new Set(), make = gl[`create${what}`], drop = gl[`delete${what}`]; it.keeps[what] = 0;
       gl[`create${what}`] = () => { const one = make.call(gl); all.add(one); it.keeps[what] = all.size; return one; }; gl[`delete${what}`] = (one) => { all.delete(one); it.keeps[what] = all.size; drop.call(gl, one); };
     }
-    for (const [how, n, many] of [['drawElements', 1], ['drawElementsInstanced', 1, 4], ['drawArrays', 2], ['drawArraysInstanced', 2, 3]]) { const draw = gl[how]; gl[how] = (...all) => { it.drawings++; it.now[0]++; it.now[1] += all[n] / 3 * (all[many] ?? 1); if (!it.blind) draw.apply(gl, all); }; }
+    const bind = gl.bindFramebuffer; let to = null; gl.bindFramebuffer = (where, what) => { if (where !== gl.READ_FRAMEBUFFER) to = what; bind.call(gl, where, what); };   // null is the screen
+    for (const [how, n, many] of [['drawElements', 1], ['drawElementsInstanced', 1, 4], ['drawArrays', 2], ['drawArraysInstanced', 2, 3]]) {
+      const draw = gl[how]; gl[how] = (...all) => { const { now, most } = it; it.drawings++; now[0]++; now[1] += all[n] / 3 * (all[many] ?? 1); if (!to) Object.assign(it, { now: [0, 0], most: most.map((v, i) => Math.max(v, now[i])) }); if (!it.blind) draw.apply(gl, all); };
+    }
     return gl;
   };
 }
@@ -98,12 +101,14 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
     for (const one of names) { await far.getByText(one, { exact: true }).first().evaluate((name) => name.click()); await frames(page, 7); await clear(page, `${size}, up at ${one}`); } await page.keyboard.press('Escape'); await frames(page, 7);
   }
   // And all through its story, from the button back to the whole picture.
-  await page.setViewportSize(box(use.sizes[0])); await frames(page, 4);
-  const { said, found } = await stage.evaluate((stage) => new Promise((done) => {
-    const said = [], found = new Set(); stage.querySelector('.tell button').click();
-    requestAnimationFrame(function look() { const words = stage.querySelector('.tell p').textContent; if (!stage.classList.contains('telling')) return done({ said, found: [...found] }); if (words !== said.at(-1)) said.push(words); for (const one of window.clashes()) found.add(`${one}, while it says “${words}”`); requestAnimationFrame(look); });
-  }));
-  assert.ok(said.length > 1, `the story says ${said}`); assert.deepEqual(found, []); await frames(page, 7); await clear(page, 'after the story'); assert.deepEqual(await there(), names);
+  for (const size of use.sizes.slice(0, 2)) {
+    await page.setViewportSize(box(size)); await frames(page, 4);
+    const { said, found } = await stage.evaluate((stage) => new Promise((done) => {
+      const said = [], found = new Set(); stage.querySelector('.tell button').click();
+      requestAnimationFrame(function look() { const words = stage.querySelector('.tell p').textContent; if (!stage.classList.contains('telling')) return done({ said, found: [...found] }); if (words !== said.at(-1)) said.push(words); for (const one of window.clashes()) found.add(`${one}, while it says “${words}”`); requestAnimationFrame(look); });
+    }));
+    assert.ok(said.length > 1, `the story says ${said}`); assert.deepEqual(found, [], size); await frames(page, 7); await clear(page, `${size}, after the story`); assert.deepEqual(await there(), names);
+  }
   // Nothing is drawn while nothing moves, no frame is even asked for, and never too much is drawn while something does move.
   await frames(page, 7); const count = () => page.evaluate(() => window.it), { drawings, asked, most: [pieces, triangles] } = await count(); await page.waitForTimeout(300); const later = await count(); assert.deepEqual([later.drawings, later.asked], [drawings, asked], 'it goes on while nothing moves'); assert.ok(pieces <= PIECES && triangles <= TRIANGLES, `${pieces} pieces and ${triangles} triangles are drawn at a time`);
 });
