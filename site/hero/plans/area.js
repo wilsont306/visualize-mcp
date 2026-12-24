@@ -31,6 +31,7 @@ export const beyond = (L, x) => { const [ex, ey] = reader(L.eye); return ([a, h]
 /* ---- Boards. Seen from the front a board shows its thickness: what one sees of it, front and top, is its shape on the page. So its front stands at the foot of the figure, and it is a box whatever it covers ---- */
 export const GAP = .014, HALF = .05, LINING = .03, FACE = .006;   // between two slices; half of the thickness of the wall along the curve; what one sees of its inner side belongs to what is missed; and so far before the boards stand their fronts, that no edge behind shows through
 export const LEAVES = THIN / FIRST, STEEP = 2;       // how many of the thinnest slices make one of the first; and where the curve turns to fall
+export const marked = ({ x, w }) => [0, 1].map((k) => mix(x + GAP, x + w - GAP, (LEAVES / 2 - 1 + k) / LEAVES));   // from where to where the thin slice reaches that stands for all of them in each of the first
 // How high stands what is too much, after so many cuts: the less there is of it, the lower, until it is no higher than the wall that it goes on behind.
 export const crown = (L, k) => L.high + Math.max(EDGE, L.over / 2 ** k);
 // `of`: the graph or the tray. `foot`: where everything stands; `most(y)`: how high something may be whose far end is at y on the page, so that it does not stand in front of more than that.

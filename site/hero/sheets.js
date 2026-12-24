@@ -28,8 +28,8 @@ export function field(f, [x0, z0, x1, z1], step) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) at[j * nx + i] = i && j && i < nx - 1 && j < nz - 1 ? f(x0 + i * step, z0 + j * step) : OUT;
   return { nx, nz, x0, z0, step, at, map(g) { const o = new Float32Array(at.length); for (let j = 0, q = 0; j < nz; j++) for (let i = 0; i < nx; i++, q++) o[q] = at[q] === OUT ? OUT : g(at[q], x0 + i * step, z0 + j * step); return { ...this, at: o }; } };
 }
-const area = (l) => { let s = 0; for (let i = 0, j = l.length - 1; i < l.length; j = i++) s += l[j][0] * l[i][1] - l[i][0] * l[j][1]; return s / 2; };
-const within = ([x, z], l) => { let odd = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > z) !== (l[j][1] > z) && x < (l[j][0] - l[i][0]) * (z - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd; return odd; };
+export const area = (l) => { let s = 0; for (let i = 0, j = l.length - 1; i < l.length; j = i++) s += l[j][0] * l[i][1] - l[i][0] * l[j][1]; return s / 2; };
+export const within = ([x, z], l) => { let odd = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > z) !== (l[j][1] > z) && x < (l[j][0] - l[i][0]) * (z - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd; return odd; };
 // the same line with its points this far apart
 export function even(line, gap, closed = true) {
   const n = line.length, m = closed ? n : n - 1, run = [0]; for (let i = 0; i < m; i++) { const a = line[i], b = line[(i + 1) % n]; run.push(run[i] + hyp(b[0] - a[0], b[1] - a[1])); }
