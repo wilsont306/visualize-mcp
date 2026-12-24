@@ -21,7 +21,7 @@ const PHONE = {
   step: .64, glass: { half: 2.66, top: -3.05, foot: 3.0, round: .5, thick: .16, flare: .3 }, water: -2.6,
   block: [4, 4, 3], corner: [-2.1, 1.66], out: [.95, -.08, .06], pull: [-1.12, -.40, .32],   // the waters more in front, so that the line from its name gets to the ion
   free: [['Na', 1.45, -1.52, 0]], alone: [-1.95, -1.98, 2.2],
-  goes: [[1.60, -.55, -1.84, -.6], [1.66, -.52, 1.95, -.3], [1.64, -.55, .25, .2]],
+  goes: [[1.49, -.55, -1.87, .05], [1.58, -.52, 1.79, -.4], [1.44, -.55, .12, -.15]],
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
 export const unit = (L) => L.step / STEP;                                  // how large a picometre is
