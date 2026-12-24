@@ -148,7 +148,8 @@ export function algorithmBlock(b, ctx) {
   const play = player(['Play']);
   // The comparisons each order of these numbers took, side by side, once they have been put in another order.
   const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
-  // The pseudocode, each line hung from its own indent. Under 1050px it is folded to the line in play (CSS).
+  // The pseudocode, each line hung from its own indent. Under 1050px it is folded to the line in play, and on a phone to
+  // its heading (CSS).
   const code = el('ol', { className: 'pseudo', id: `${b.id}-pseudo` }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, ...codeWords(line)))));
   [...code.children].forEach((li, i) => li.style.setProperty('--in', info.pseudo[i].search(/\S/)));
   const allLines = el('details', { className: 'algo-lines' }, el('summary', {}, `All ${info.pseudo.length} lines`));
