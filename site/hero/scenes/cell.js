@@ -57,7 +57,7 @@ const paper = (veil) => {
 const ribosome = () => glue([[grain(.042, { sides: 12, line: .009, tone: C.navy })], [grain(.03, { sides: 10, line: .009, x: .034, y: .036, tone: 0x6f95df })]]);
 
 function mount(d) {
-  const { L, on, face, rim, polar, sheet, strands, er: [outer, ...holes], golgi: stack, mito } = plan(d.phone), rnd = random(5), g = new T.Group(), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = L.hub ? [[...L.hub, .35]] : []; g.applyMatrix4(on); g.updateMatrixWorld(true); d.root.add(g);
+  const { L, belly: low, on, face, rim, polar, sheet, strands, er: [outer, ...holes], golgi: stack, mito } = plan(d.phone), rnd = random(5), g = new T.Group(), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = L.hub ? [[...L.hub, .35]] : []; g.applyMatrix4(on); g.updateMatrixWorld(true); d.root.add(g);
   // Every part has paint and pens of its own, so that it can turn to plain paper while another one is looked at.
   const skins = {}, solid = [], pale = (pen, full, v) => pen.uniforms.color.value.copy(full).lerp(FAINT, v);
   const skin = (name) => {
@@ -83,13 +83,13 @@ function mount(d) {
     const n = places.length, lipids = places.map((t, i) => { const [ox, oz] = face(t); return { t, from: i < n / 2 ? i + .5 : i - n + .5, gate: L.gates.some((k) => Math.abs(i - k) < 3), q: turned(Math.atan2(-oz, ox)), back: turned(Math.atan2(oz, -ox)) }; });   // `from`: how many places from the exit
     for (const i of L.gates) for (const k of [-.186, -.062, .062, .186]) gates.push({ ...between(at(places[i], .12, k), at(places[i], -.52, k)), s: 1, c: Math.abs(k) > .1 ? C.green : C.mint });
     const bare = lipids.filter((l) => !l.gate), push = (gap, i) => Math.sign(i) * gap * Math.exp(-Math.abs(i) / 9), lay = (gap) => [bare.flatMap(({ t, from }) => [{ p: at(t, 0, push(gap, from)), c: C.navy }, { p: at(t, -.4, push(gap, from)), c: C.blue }]), bare.flatMap(({ t, from, q, back }) => [{ p: at(t, 0, push(gap, from)), q: back }, { p: at(t, -.4, push(gap, from)), q }])];
-    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) hull.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
+    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .138 / low, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) hull.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * (low + .04), Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
     // a lipid: a head and two tails, one of them with a kink
     const legs = [[[0, 0, .028], [.1, 0, .03], [.19, 0, .026]], [[0, 0, -.028], [.1, 0, -.024], [.188, 0, -.046]]], tail = glue(legs.map((l) => [tube(l.map((p) => V(...p)), () => .0105, { sides: 4, steps: 2 }), TAIL]));
     const [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' });
     small('membrane', grain(.062, { sides: 10, rings: 2 }), hull);
     aloft(crowd('gate', glue([[new T.CapsuleGeometry(.056, .62, 3, 12)]]), gates));
-    add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)), 0x7391d0], [fill(rim, 0, -.045), 0x9fb7e6]]), { fine: true });
+    add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, low, B)), 0x7391d0], [fill(rim, 0, -.045), 0x9fb7e6]]), { fine: true });
     add('inside', glue([[fill(rim, .42, -.02), PAPER]]), { flat: true, part: null });
     // The exit: the lipids part by `gap` on either side of it, and the skin of a vesicle fills in.
     const patch = [grain(.056, { sides: 14, tone: C.yellow }), tail].map((shape) => cast(many(shape, gold, Array.from({ length: 10 }, () => ({ p: V(), s: 1e-4 }))), { flat: true }));
@@ -312,8 +312,8 @@ function mount(d) {
         if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST[sent % LAST.length]); mark(); } if (other && !held) page(tip.copy(who));
       }
       if (aim) { light(...find(...aim)); aim = null; }
-      if (other) {   // its words stand above the place where there is room for them, below it otherwise
-        const [x, y] = d.spot(tip), room = y - extra.offsetHeight - 3, k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (room > 26 ? -Math.min(36, room) : 40) * k];
+      if (other) {   // its words stand straight above the place where there is room for them, below it or beside it otherwise
+        const [x, y] = d.spot(tip), half = extra.offsetWidth / 2 + 6, room = y - extra.offsetHeight - 3, k = 100 / d.k; floats.to = [(x < half ? 14 : x > d.W - half ? -14 : 0) * k, (room > 26 ? -Math.min(36, room) : 40) * k];
       }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
     },
@@ -321,4 +321,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.6, head: .4, phone: 6.41, ground: FLOOR };
+export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.6, head: .4, phone: 5.24, ground: FLOOR };

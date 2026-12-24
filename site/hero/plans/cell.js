@@ -25,10 +25,10 @@ const WIDE = {
 };
 // On a phone a rounder cell with only what the way of the protein needs, so that each of it is large.
 const PHONE = {
-  at: V(-.3, .86, 4.69), size: .79, cell: [3.2, 3.5], nucleus: [-.2, -1.15, 1.12], sheets: [[1.5, 3.75, 1.5, 1.42, .13], [1.6, 3.55, 1.82, 1.74, .095], [1.9, 3.35, 2.1, 2.04, .085]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
+  at: V(-.253, .86, 4.1), size: .667, cell: [3.2, 3.5], nucleus: [-.2, -1.15, 1.12], sheets: [[1.5, 3.75, 1.5, 1.42, .13], [1.6, 3.55, 1.82, 1.74, .095], [1.9, 3.35, 2.1, 2.04, .085]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
   golgi: [1.02, .45, .95, .185, .082], mitochondria: [[.05, 2.12, -.12, 1]], lysosomes: [[-1.42, 1.9, .29], [1.15, -1.8, .27]], peroxisomes: [], tracks: [],
   rides: [[[.06, .34], [.48, .5], [.9, .45]], [[1.9, .45], [2.15, .42], [2.42, .36]]], traffic: [[0, .1, .96, 26, .5], [1, .04, .97, 30, .2]], gates: [27, 66, 156],
-  labels: { nucleus: [[-.55, .5, -1.95], [-130, -8]], golgi: [[1.3, .44, -.4], [124, -8]], membrane: [[2.9, .06, .9], [256, 489], [330, 380]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.4, .6], [.42, -.6], [.22, 1.2], [.24, -1.2]],
+  labels: { nucleus: [[-.55, .5, -1.95], [-106, -13]], golgi: [[1.565, .44, -.42], [95, 11], [116, -13]], membrane: [[2.67, .06, 1.55], [192, 380], [262, 345]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.4, .6], [.42, -.6], [.22, 1.2], [.24, -1.2]],
 };
 
 /* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */
@@ -77,7 +77,7 @@ const MITO = (() => {
 })();
 // The floor of the cell, which everything in it stands up from: as high in the one layout as in the other.
 export const FLOOR = WIDE.at.y - .02 * WIDE.size;
-// The plan of the one layout or the other, drawn when it is first asked for. `on` lays the cell on the desk.
+// The plan of the one layout or the other, drawn when it is first asked for. `on` lays the cell on the desk, and its belly reaches down to it.
 export const plan = (phone) => { const L = phone ? PHONE : WIDE; return (L.plan ??= draw(L)); };
 function draw(L) {
   const [A, B] = L.cell, [nx, nz, nr] = L.nucleus, [gx, gz, long, step, half] = L.golgi, flat = ({ x, z }) => [x, z];
@@ -88,5 +88,5 @@ function draw(L) {
   const net = L.net.map((p) => [walk(p.map((q) => (Array.isArray(q) ? q : flat(sheet(q, L.sheets[q][1])))), (p.length - 1) * 8), [L.sheets[p[0]]?.[4] ?? .085, .085], .14]);
   // The stack of the Golgi: wider at the rims, bowed towards the nucleus.
   const golgi = Array.from({ length: 5 }, (_, k) => strip((u) => { const t = u * 2 - 1; return [gx + k * step + t * t * .36, gz + t * (long - Math.abs(k - 1.8) * .07)]; }, (u) => half + .035 * Math.abs(u * 2 - 1) ** 4, 40, 9));
-  return { L, on: new T.Matrix4().compose(L.at, new T.Quaternion(), V(L.size, L.size, L.size)), face, rim, polar, sheet, strands: [...sheets, ...net], er: channels([...sheets, neck, ...net]), golgi, mito: MITO };
+  return { L, belly: (L.at.y - .02) / L.size, on: new T.Matrix4().compose(L.at, new T.Quaternion(), V(L.size, L.size, L.size)), face, rim, polar, sheet, strands: [...sheets, ...net], er: channels([...sheets, neck, ...net]), golgi, mito: MITO };
 }

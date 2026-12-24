@@ -22,12 +22,11 @@ function draw(d) {
   // letters where the names of the scene stand, from left to right, or at a place of their own
   const parts = Object.values(L.labels).sort(([, a], [, b]) => a[0] - b[0]);
   parts.forEach(([[x, , z], name, [a, b] = name], i) => { const left = d.W / 2 + a * p.u, top = d.F + b * p.u, end = at(x, 0, z); p.line([[left + Math.sign(end[0] - left) * 9, top], end], { wide: 1 }); p.text(left, top + 5, 'ABCDEF'[i], { size: 15, from: 'middle', name: 'bold' }); });
-  const figure = '<tspan class="bold">Figure 4.2</tspan>';
-  if (d.phone) {   // in the two free corners of the page, clear of the line's own words
-    const foot = Math.max(...edge(.056).map(([x, z]) => at(x, 0, z)).filter(([x]) => x < 82).map(([, y]) => y)) + 14;
-    p.text(8, 20, figure, { size: 13 }); p.text(8, foot, ['Name A–C.', 'Not to scale.'], { size: 13 });
-  } else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell, not to scale.`, 'Name the parts A to F.'], { size: 13 });
-  else { p.text(24, 34, [figure, 'An animal cell,', 'not to scale.', 'Name parts A to F.'], { size: 15 }); p.text(24, d.H - 18, '61', { size: 13 }); }
+  // The caption stands under the figure, in the corner that the cell leaves free and clear of the line's own words, or else above it.
+  const figure = '<tspan class="bold">Figure 4.2</tspan>', foot = (reach) => Math.max(...edge(.056).map(([x, z]) => at(x, 0, z)).filter(([x]) => x < reach).map(([, y]) => y)) + 18, size = 13;
+  if (d.phone) { p.text(8, 20, figure, { size }); p.text(8, foot(82) - 4, ['Name A–C.', 'Not to scale.'], { size }); }
+  else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell, not to scale.`, 'Name the parts A to F.'], { size });
+  else { const top = foot(160), low = top + 62 < d.H - 14; p.text(24, low ? top : 34, [figure, 'An animal cell,', 'not to scale.', 'Name parts A to F.']); p.text(24, low ? 34 : d.H - 18, '61', { size }); }
   return p.page;
 }
 
