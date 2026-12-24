@@ -28,16 +28,19 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code. plain: without its marks, for
-// what holds plain text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud.
+// what holds plain text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads from the
+// left in any script, and has no say in the direction of the text round it.
 const CODE = /`([^`\n]+)`/g;
 function rich(text) {
   const frag = document.createDocumentFragment();
   String(text)
     .split(CODE)
-    .forEach((part, i) => part && frag.append(i % 2 ? el('code', {}, part) : part));
+    .forEach((part, i) => part && frag.append(i % 2 ? el('code', { dir: 'ltr' }, part) : part));
   return frag;
 }
 const plain = (text) => String(text).replace(CODE, '$1');
+// The same text after words of the page's own ("Tip: "), where it keeps its own direction.
+const own = (text) => el('bdi', {}, rich(text));
 // A button at a card's foot: a secondary one, or its smaller form ('compact') where it stands in a row of a card's body.
 const btn = (text, cls = '', props = {}) => el('button', { type: 'button', className: `btn ${cls}`.trim(), ...props }, text);
 
@@ -555,7 +558,7 @@ export function start() {
       // last sentence says so. Null with neither.
       reason(text, { lead = '', back = false } = {}) {
         if (!text && !back) return null;
-        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && rich(back ? `${ended(text)} ` : text), back && el('span', { className: 'later' }, 'It comes back at the end.'));
+        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && (lead ? own : rich)(back ? ended(text) : text), text && back && ' ', back && el('bdi', { className: 'later' }, 'It comes back at the end.'));
       },
       // The last line of a comment, once there is nothing more to answer: what folds away (why each wrong answer is
       // wrong, the worked solution) and the sources, side by side. Null with neither.
@@ -683,8 +686,8 @@ export function start() {
   // to it. The step in play lights its parts. When the steps name moments of a rig, the 3D model takes the flat
   // diagram's place (the diagram has a card of its own), with a key that names its parts, and each step plays its moment
   // there, from the step before. On a phone the model stays in view under the head while the list and Next scroll,
-  // and each step is brought into view under it; in the chat it goes with the step in play instead (seat). With tries,
-  // the walk ends with Try it.
+  // and each step is brought into view under it. In the chat it goes with the step in play instead, and so do the card's
+  // buttons, in a list with pictures (seat). With tries, the walk ends with Try it.
   function stepsBlock(b, c) {
     const n = b.items.length;
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
@@ -711,9 +714,9 @@ export function start() {
       const extra = el(
         'div',
         { className: 'step-extra', hidden: true },
-        s.tip && el('p', {}, el('b', {}, 'Tip: '), rich(s.tip)),
-        s.mistake && el('p', {}, el('b', {}, 'Common mistake: '), rich(s.mistake)),
-        s.why && el('p', {}, el('b', {}, 'Why: '), rich(s.why)),
+        s.tip && el('p', {}, el('b', {}, 'Tip: '), own(s.tip)),
+        s.mistake && el('p', {}, el('b', {}, 'Common mistake: '), own(s.mistake)),
+        s.why && el('p', {}, el('b', {}, 'Why: '), own(s.why)),
         photo(media[`${b.id}:${i}`]),
       );
       const open = el('button', { type: 'button', className: 'btn-row' }, el('span', {}, rich(s.text)));
@@ -777,13 +780,19 @@ export function start() {
       const by = least <= most ? Math.min(Math.max(0, least), most) : most;
       if (Math.abs(by) >= 1) scrollBy(0, by);
     }
-    // Inline on a phone the chat scrolls the frame, so the model can't stick: it goes with the step in play instead,
-    // just above it, or above Try it while that is open. Elsewhere it is at the top of the card. Its buttons come after
-    // it, in its figure where that stands beside the list, so the two stay in view as one. The frame's width and its mode
-    // can change while the card is open: they go where they belong then too (c.seat).
-    const travels = () => Boolean(model) && !ROOMY.matches && inlineInChat();
+    // Inline on a phone the chat scrolls the frame, so nothing sticks there, and a list with pictures is taller than the
+    // screen: what goes with the step in play stands by it instead. Under what the step says and shows are the card's
+    // buttons, else at the card's foot, as for Try it. Just above it is the model, or above Try it while that is open; else
+    // it is at the top of the card. The model's own buttons come after it, in its figure where that stands beside the list,
+    // so the two stay in view as one. The frame's width and its mode can change while the card is open: they go where they
+    // belong then too (c.seat).
+    const pictured = Boolean(model) || items.some(({ extra }) => extra.querySelector('.photo'));
+    const travels = () => pictured && !ROOMY.matches && inlineInChat();
     const tryBox = () => (trial && !trial.node.hidden ? trial.node : null);
     function seat() {
+      const { li, extra } = items[shown];
+      const row = travels() && !extra.hidden ? li : c.step.cell;
+      if (c.acts.parentElement !== row) keepKeys(() => row.append(c.acts));
       if (!model) return;
       const spot = travels() ? tryBox() ?? items[shown].open : null;
       if (spot) {
@@ -809,7 +818,7 @@ export function start() {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
-      else if (travels()) toScreen(c.acts, ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
+      else if (travels()) toScreen(c.acts, ...(box ? [box, model && figure, box.querySelector('input')] : [li, open, model && figure]));
       else if (box) {
         if (stuck()) reveal(box);
         else showWithActs(box);
@@ -842,7 +851,7 @@ export function start() {
         'section',
         { className: 'try-it', hidden: true, ariaLabel: 'Try it' },
         el('h3', {}, 'Try it'),
-        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if: ', rich(what)) : null, el('p', {}, `Your target: ${target} of ${times}.`)),
+        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if: ', own(what)) : null, el('p', {}, `Your target: ${target} of ${times}.`)),
         el('label', { className: 'field-label', htmlFor: id }, 'How many worked?'),
         el('div', { className: 'answer-row' }, field, el('span', { className: 'unit' }, `of ${times}`)),
       );
@@ -1500,7 +1509,7 @@ export function start() {
       v.lock();
       const head = 'Correct, but you weren’t sure';
       const id = `why-${Math.random().toString(36).slice(2, 8)}`;
-      const box = el('textarea', { className: 'explain', id, rows: 2, placeholder: 'It is right because…' });
+      const box = el('textarea', { className: 'explain', id, rows: 2, dir: 'auto', placeholder: 'It is right because…' });
       const boxFull = holds(box, HOLDS.reason);
       const skipWhy = btn('Skip');
       c.tell('unsure', head, el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box, boxFull);
@@ -1511,7 +1520,7 @@ export function start() {
         tell({ ...focus, explained: words });
         const ask = btn('Ask Claude to check it');
         ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${quoted(r.truth)}. My reason: ${words}`, c.step, ask));
-        c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), `“${words}”`), because({ lead: 'Why it is right:', back: true }), ...settled());
+        c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
         c.secondary(ask);
       }, off());
@@ -1620,7 +1629,7 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, rich, plain, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -1782,7 +1791,7 @@ export function start() {
     const blocks = here.filter((x) => x.part === 'block');
     const items = here.filter((x) => x.part !== 'block');
     const lines = [];
-    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', rich(blocks[0].title), '” couldn’t be shown on this page. Ask Claude about it.'] : ['A part of the lesson couldn’t be shown on this page. Ask Claude about it.']);
+    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', own(blocks[0].title), '” couldn’t be shown on this page. Ask Claude about it.'] : ['A part of the lesson couldn’t be shown on this page. Ask Claude about it.']);
     if (blocks.length > 1) lines.push([`${blocks.length} parts of the lesson couldn’t be shown on this page. Ask Claude about them.`]);
     if (items.length) lines.push([`${items.length} ${items[0].part}${items.length > 1 ? 's' : ''} here couldn’t be shown on this page.`]);
     return lines.length ? el('div', { className: 'left-out' }, ...lines.map((parts) => el('p', {}, ...parts))) : null;
@@ -1989,10 +1998,10 @@ export function start() {
   // whether they had it. With nothing on the page to compare, the tutor can check the reason in the chat.
   function whyItPrinted(c, step, { key, b, o }) {
     const lines = String(b.code).split('\n');
-    const notes = (b.notes ?? []).map((n) => el('li', {}, `Line ${n.line}, `, el('code', {}, (lines[n.line - 1] ?? '').trim()), ': ', rich(n.text)));
+    const notes = (b.notes ?? []).map((n) => el('li', {}, `Line ${n.line}, `, el('code', {}, (lines[n.line - 1] ?? '').trim()), ': ', own(n.text)));
     const reasons = notes.length ? el('ul', { className: 'reasons' }, ...notes) : b.hint ? el('p', {}, rich(b.hint)) : null;
     const id = `${b.id}-reason`;
-    const box = el('textarea', { className: 'reason', id, rows: 2, placeholder: 'It printed that because…' });
+    const box = el('textarea', { className: 'reason', id, rows: 2, dir: 'auto', placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
     c.body.append(
       el('p', { className: 'was' }, `You predicted ${inQuotes(o.said)}. Python printed ${inQuotes(o.truth)}.`),
@@ -2072,12 +2081,12 @@ export function start() {
   const GOAL_VERBS =
     /^(?:add|adjust|analy[sz]e|answer|apply|arrange|assemble|balance|bake|break|build|calculate|carry|catch|change|check|choose|classify|compare|complete|compose|compute|construct|convert|cook|count|cut|debug|decide|define|demonstrate|describe|design|diagnose|differentiate|divide|do|draw|estimate|evaluate|explain|factor|find|fix|flip|fold|follow|give|handle|hit|hold|identify|integrate|interpret|judge|jump|keep|kick|label|land|lift|list|make|match|measure|mix|model|move|multiply|name|order|organi[sz]e|outline|perform|pick|plan|play|plot|predict|prepare|pronounce|prove|put|read|recogni[sz]e|repair|ride|roll|run|say|separate|serve|set|show|simplify|sing|sketch|solve|sort|spell|spin|split|spot|start|state|stop|subtract|summari[sz]e|swap|swim|swing|take|tell|test|throw|tie|time|trace|translate|tune|turn|type|use|walk|work out|write)\b/i;
   function goalAsked() {
-    if (isSet()) return 'How would you solve a problem like these?';
-    if (!lesson.goal) return 'What is it, and how does it work?';
+    if (isSet()) return ['How would you solve a problem like these?'];
+    if (!lesson.goal) return ['What is it, and how does it work?'];
     const goal = lesson.goal.trim();
     const does = goal.replace(/^(?:you(?:['’]ll| will| can)(?: be able to)?|be able to|learn(?: how)? to)\s+/i, '').replace(/[.!?]+$/, '');
-    if (GOAL_VERBS.test(does) && !/[.!?:;]\s/.test(does)) return `How would you ${does[0].toLowerCase()}${does.slice(1)}?`;
-    return `Your goal: ${goal}${/[.!?]$/.test(goal) ? '' : '.'} Can you do it now?`;
+    if (GOAL_VERBS.test(does) && !/[.!?:;]\s/.test(does)) return [rich(`How would you ${does[0].toLowerCase()}${does.slice(1)}?`)];
+    return ['Your goal: ', own(`${goal}${/[.!?]$/.test(goal) ? '' : '.'}`), ' Can you do it now?'];
   }
 
   // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the
@@ -2094,7 +2103,7 @@ export function start() {
 
       // Explaining it back, for Claude to check against the sources. What became of the message takes the place of the
       // line beside the button, so nothing moves.
-      const words = el('textarea', { id: 'explain-text', rows: 3, placeholder: 'Two or three sentences' });
+      const words = el('textarea', { id: 'explain-text', rows: 3, dir: 'auto', placeholder: 'Two or three sentences' });
       words.setAttribute('aria-labelledby', 'explain-title explain-goal');
       const wordsFull = holds(words, HOLDS.explanation);
       const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), 'Send to Claude');
@@ -2126,7 +2135,7 @@ export function start() {
         'section',
         { className: 'explain-back' },
         el('h3', { id: 'explain-title' }, 'Explain it in your own words'),
-        el('p', { className: 'recap-goal', id: 'explain-goal' }, rich(goalAsked())),
+        el('p', { className: 'recap-goal', id: 'explain-goal' }, ...goalAsked()),
         words,
         wordsFull,
         el('div', { className: 'inline-acts' }, send, sent),
@@ -3313,7 +3322,7 @@ export function start() {
   // Where a step's actions end down the page: the foot of the buttons in the row with its main button (not the room
   // under them), or of the step itself where that row shows nothing.
   function actsEnd(step) {
-    const acts = step.cell.querySelector(':scope > .acts');
+    const acts = step.cell.querySelector('.acts');
     if (!acts?.getClientRects().length) return step.row.getBoundingClientRect().bottom + scrollY;
     const style = getComputedStyle(acts);
     return acts.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) + scrollY;

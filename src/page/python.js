@@ -1,9 +1,9 @@
 // Runs Python in the page, for code blocks: Pyodide (CPython compiled to WebAssembly), fetched from a CDN the first
 // time a student runs code (about 13 MB, too big to inline). The server lists its domain in the page's content security
-// policy. Code runs in a worker, so a loop that never ends can be stopped after a few seconds without freezing the
-// lesson. Where a worker cannot be made, it runs on the page itself, and is stopped at its next line or jump once the
-// time is up, even if it catches the stop; a loop outside the student's own code, such as sum(itertools.count()) in C,
-// runs on.
+// policy. Python loads and runs in a worker, so the lesson does not stand still for the seconds it takes to load, and a
+// loop that never ends can be stopped after a few more. Where no worker can be made, it runs on the page itself, and is
+// stopped at its next line or jump once the time is up, even if it catches the stop; a loop outside the student's own code,
+// such as sum(itertools.count()) in C, runs on.
 
 const VERSION = '314.0.8';
 export const PYTHON = {
@@ -133,8 +133,10 @@ async function pyRun(state, base, code, limit = 0) {
 }
 
 // The worker says it is up as soon as it starts, so a worker that cannot start at all (a strict sandbox, say) can be
-// told apart from Python failing to load inside one that runs.
-const WORKER = `${pyReady}
+// told apart from Python failing to load inside one that runs. Pyodide asks for a module worker, and knows a classic one
+// by its importScripts. A classic one loads modules as well (import()), so that is hidden from it.
+const WORKER = `self.importScripts = undefined;
+${pyReady}
 ${pyTidy}
 ${pyTimed}
 ${pyFlush}
@@ -186,11 +188,11 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
   }
   // Starts a worker and loads Python in it. A worker that cannot start rejects with noWorker; Python failing to load in
   // a worker that runs (a network blip, a blocked CDN) rejects without it.
-  function startWorker() {
+  function startWorker(type) {
     let w;
     try {
       const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
-      w = new Worker(url, { type: 'module' }); // Pyodide runs only in module workers
+      w = new Worker(url, { type });
       URL.revokeObjectURL(url);
     } catch (err) {
       return Promise.reject(Object.assign(new Error(err.message), { noWorker: true }));
@@ -228,22 +230,27 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
     return onPage;
   }
 
-  let useWorker = typeof Worker !== 'undefined';
+  // The kinds of worker, each tried only where the one before it cannot start. In a frame with an origin of its own (a
+  // sandbox without allow-same-origin) a module worker cannot, and a classic one can.
+  let kinds = typeof Worker === 'undefined' ? [] : ['module', 'classic'];
   return async function run(code) {
-    if (useWorker) {
-      if (!worker) loading = startWorker();
+    while (kinds.length) {
+      const [kind] = kinds;
+      if (!worker) loading = startWorker(kind);
       const started = loading;
       try {
         await started;
+        break;
       } catch (err) {
         if (loading === started) stop(err); // a worker whose Python did not load is not kept: the next run starts afresh
         if (err.timedOut) throw new Error('Python took too long to load. Check the connection and try again.');
         if (!err.noWorker) throw err;
-        if (useWorker) console.warn(`[python] no worker here, so Python runs on the page: ${err.message}`);
-        useWorker = false;
+        if (kinds[0] !== kind) continue; // another run found this out, and is starting the next
+        kinds = kinds.slice(1);
+        if (!kinds.length) console.warn(`[python] no worker here, so Python runs on the page: ${err.message}`);
       }
     }
-    if (!useWorker) return (await pageRunner())(code);
+    if (!kinds.length) return (await pageRunner())(code);
     try {
       return await ask({ code }, timeout);
     } catch (err) {
