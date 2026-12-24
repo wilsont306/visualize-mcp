@@ -9,7 +9,7 @@ export const box = (n0, n1, h0, h1) => [[n0, h0], [n1, h0], [n1, h1], [n0, h1]];
 /* ---- Where a place lies in the picture: a metre is this long, and the pavement runs here. How the reader looks at the whole of it (picture.js) ---- */
 export const METRE = .034; const FOOT = 1.9;
 export const at = ([n, h]) => [-n * METRE, FOOT - h * METRE], above = (z) => (FOOT - z) / METRE;   // … and back: how high above the pavement a place of the page is
-export const eye = (phone) => (phone ? { at: [0, .05, .26], rise: 68 } : { at: [.06, .05, .33], rise: 62 });
+export const eye = (phone) => (phone ? { at: [0, .05, .9], rise: 68 } : { at: [.06, .05, .33], rise: 62 });
 // Where he sees the foot of a wall that has its upper edge at a place, so high as `top`, and stands on something as high as `foot`. What of that lies between the two is hidden behind the wall.
 export const below = (phone) => { const [x, y, z] = reader(eye(phone)); return ([n, h], top, foot) => { const t = (top - foot) / (y - foot); return [mix(n, -x / METRE, t), mix(h, above(z), t)]; }; };
 
