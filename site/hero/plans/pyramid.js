@@ -19,6 +19,8 @@ const DOWN = [[101.86, 16.97], [7.71, -30]], UP = [[76.62, 4.4], [41.31, 21.67]]
 const down = (n) => slope(...DOWN, n), up = (n) => slope(...UP, n);
 // … its steps run along with its floor: a bench, a tall course, and seven that each stand a hand further in; `high`: how high each lies in the picture
 export const GALLERY = { foot: 41.31, head: -1.56, tall: 8.6, floor: (n) => 42.08 - .494 * n, steps: [0, .62, 2.45, ...Array.from({ length: 7 }, (_, i) => 2.45 + (i + 1) * 6.15 / 7)], high: (i) => .125 + (i ? (i - 1) * .0115 : .03) };
+// … and the edges of those seven: along each lie so many pieces, this long
+export const EDGES = { many: 28, long: 1.5 * hyp(1, .494), at: (k, i) => { const n = 39.7 - i * 1.5; return [n, GALLERY.floor(n) + GALLERY.steps[k + 2] + .17]; } };
 export const HOLLOWS = {
   down: lane(112, down(112), 7.4, down(7.4)), low: box(-1.3, 8.2, -30, -28.85), up: lane(76.75, up(76.75), 41, up(41)), level: box(2.3, 41.6, 21.67, 22.9), queen: [[-2.61, 21.19], [2.61, 21.19], [2.61, 25.88], [0, 27.42], [-2.61, 25.88]],
   gallery: [[-1.56, 43], [0, 43], [0, 42.08], [41.31, 21.67], [41.31, 30.27], [-1.56, 51.45]], door: box(-3.1, -1.3, 43.01, 44.12), ante: box(-6, -2.88, 43, 46.8), sill: box(-8.7, -5.6, 43.02, 44.13), king: box(-13.63, -8.4, 43, 48.84),
@@ -31,10 +33,8 @@ export const COFFIN = [[-11.9, 43], [-9.63, 43], [-9.63, 43.95], [-9.91, 44.05],
 const SIDE = [[.8, 21.19], [.8, 22.9], [.66, 22.9], [.66, 23.6], [.53, 23.6], [.53, 24.3], [.4, 24.3], [.4, 25], [.27, 25], [.27, 25.86]]; export const NICHE = [...SIDE.map(([d, h]) => [d - .63, h]), ...[...SIDE].reverse().map(([d, h]) => [-d - .63, h])];
 // Over the way in, behind the casing: two pairs of slabs that lean together, seen from the side, and the corridor behind them; and the outline of both.
 export const SLABS = [box(90.3, 91.15, 19.82, 22.44), box(90.3, 91.15, 22.44, 25.45)], HIDDEN = box(81.2, 90.3, 20.6, 22.7), BEHIND = [...HIDDEN.slice(0, 2), ...SLABS[0].slice(0, 2), ...SLABS[1].slice(2), ...HIDDEN.slice(2)];
-// a rough shaft from the foot of the gallery to the passage below
+// A rough shaft from the foot of the gallery to the passage below.
 export const WELL = [[41.9, 22.2], [42.2, 12.6], [39.6, 6.2], [39.4, 0], [30.6, -9.4], [21.9, -18.2], [19.4, -24.6]];
-// … whose steps have edges: along each lie so many pieces, this long
-const LEAN = Math.hypot(1, .494); export const EDGES = { many: 28, long: 42 / 28 * LEAN, at: (k, i) => { const n = 40.45 - (i + .5) * 42 / 28; return [n, GALLERY.floor(n) + GALLERY.steps[k + 2] + .17]; } };
 // Over the King's Chamber: five rows of granite beams with low spaces between them, and a pointed roof of limestone.
 const STACK = [48.84, 50.6, 51.6, 53.2, 54.1, 55.7, 56.9, 58.5, 59.6, 61.3];
 export const BEAMS = [0, 2, 4, 6, 8].map((i) => [-15.7 - i % 3 * .35, -6.2 + i % 4 * .2, STACK[i], STACK[i + 1]]);

@@ -39,6 +39,7 @@ const GLASS = .8;   // Over all that stands: from there a line of the page is se
 // The white stone around the ways, as thick as this. That of the way up ends where the way down passes it.
 const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, thinner = 0) => { const l = wider(HOLLOWS[k], thick(k) - thinner); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
 const NEAR = 140;   // from how many pixels to a unit the stones are drawn in their real size
+// how large an outline is, and less than nothing for a hole
 const size = (l) => sides(l).reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1], 0) / 2;
 // an outline moved outwards
 const wider = (l, by) => { const e = sides(l).map(([a, b]) => { const x = b[1] - a[1], y = a[0] - b[0], d = hyp(x, y); return [x / d, y / d]; }); return l.map(([x, y], i) => { const a = e[(i + l.length - 1) % l.length], b = e[i], k = by / Math.max(.4, 1 + a[0] * b[0] + a[1] * b[1]); return [x + (a[0] + b[0]) * k, y + (a[1] + b[1]) * k]; }); };
@@ -72,9 +73,9 @@ export function* parts(phone) {
     const tone = steps(P.stone[1], P.stone[0], 9), rooms = all([...['down', 'up', 'level', 'queen', 'gallery', 'ante'].map((k) => lining(k, .1)), TOWER]), rim = [...rooms, wider(BEHIND, -.1)], under = [...rooms.map((l) => l.map(([n, h]) => [n, h - .8 * hides(phone, LINED - .02)])), HIDDEN], toRim = nearestOf(rim), toUnder = nearestOf(under), ring = Math.max(...UNSEEN.map(over));   // … and where the rooms stand before the stone, which ends behind them
     yield thing('stone', pile().sheet(plain([[6 - HALF, .4], [HALF - 6, .4], [0, TOP - 8]]), { y: .01, t: .03, top: 0x8d6248, print: 0xd9bda0, bevel: 0 }));
     for (const [fine, use] of [[1, { upto: NEAR }], [4, { from: NEAR }]]) {
-      const p = pile(), hid = pile(), lines = courses(1), all = courses(fine), clear = use.upto ? GLASS : .02; for (const l of cracks) p.pen(p.line(l, clear), [P.rockInk, 0, .4]); p.pen(p.line([[HALF, 0], [-HALF, 0]], clear), [INK, 0, EDGE[2]]);
-      for (let k = 0; k < all.length - 1; k++) {
-        const lo = all[k], hi = all[k + 1], from = k / fine | 0; if (from > lines.length - 3) continue;
+      const p = pile(), hid = pile(), lines = courses(1), rows = courses(fine), clear = use.upto ? GLASS : .02; for (const l of cracks) p.pen(p.line(l, clear), [P.rockInk, 0, .4]); p.pen(p.line([[HALF, 0], [-HALF, 0]], clear), [INK, 0, EDGE[2]]);
+      for (let k = 0; k < rows.length - 1; k++) {
+        const lo = rows[k], hi = rows[k + 1], from = k / fine | 0; if (from > lines.length - 3) continue;
         const reach = wide(lines[from + 1]) - 3.5, tall = hi - lo; let n = -reach;
         while (n < reach - .1) {
           let m = n + tall * (1.25 + rnd() * 1.1); if (reach - m < tall) m = reach; const q = [(n + m) / 2, (lo + hi) / 2], [y, down] = stone(q), half = hyp(m - n, tall) / 2, touched = toRim(q, half) < half, hidden = toUnder(q, half) < half, c = fine > 1 ? 0 : .08 + rnd() * .16, g = fine > 1 ? .02 : .05;
@@ -200,7 +201,7 @@ export function* parts(phone) {
   /* Somebody 1.7 m tall, outside and in the gallery; and printed on the page how long 50 m are, and where north is. */
   {
     const half = [[0, .72], [.05, 0], [.2, 0], [.19, .9], [.27, .8], [.3, .9], [.24, 1.34], [.08, 1.42], [.13, 1.52], [.12, 1.63], [0, 1.72]], one = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
-    for (const [part, all] of [['person', [[22, GALLERY.floor(22) + .15, LINED], [-9.02, 43.1, HEART - .03]]], ['visitor', [[126, .1, .012]]]]) { const p = pile(); for (const [n, h, y] of all) p.sheet(plain(turned(one.map(([x, z]) => [n + x, h + z]))), { y, t: .008, top: INK, side: INK, ink: 1, bevel: 0 }); yield thing(part, p, { player: 'folk', bare: true }); }
+    for (const [part, them] of [['person', [[22, GALLERY.floor(22) + .15, LINED], [-9.02, 43.1, HEART - .03]]], ['visitor', [[126, .1, .012]]]]) { const p = pile(); for (const [n, h, y] of them) p.sheet(plain(turned(one.map(([x, z]) => [n + x, h + z]))), { y, t: .008, top: INK, side: INK, ink: 1, bevel: 0 }); yield thing(part, p, { player: 'folk', bare: true }); }
     if (phone) return;
     const q = pile(), [n, h] = [-130, 5], ruled = (l, w = 1.2) => q.pen(q.line(l, .002), [INK, w, w]), print = (text, place, middle) => { const [x, z] = at(place); q.sheet(printed(letters(text, x, z, .28, middle)), { y: .02, t: .008, top: INK, ink: 1, bevel: 0 }); };
     ruled([[n, h], [n - 50, h]]); for (let i = 0; i < 6; i++) ruled([[n - i * 10, h], [n - i * 10, h + (i % 5 ? 1.6 : 3)]]); print('50 m', [n - 25, h + 4], .5);
