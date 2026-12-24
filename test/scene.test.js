@@ -214,7 +214,7 @@ test('an outline becomes another with more corners or fewer, a slanting hole is 
   assert.equal(torn, 0, 'dots of the desk seen through the passage');
 });
 
-test('near a part things are two to six times as large, all of it is in view if it fits, and the names there are clear of each other', () => {
+test('near a part things are two to six times as large, or a little less where all of it fits then, and the names there are clear of each other', () => {
   let visits = 0;
   for (const [name, picture] of PICTURES) {
     const m = model(picture);
@@ -233,8 +233,8 @@ test('near a part things are two to six times as large, all of it is in view if 
           visits += 1;
           const what = `${name}, ${W}px, stage ${stage}, near ${part.id}`;
           const to = stand(m, stage, it, far, l.v, [room]);
-          assert.ok(to.times >= 2 && to.times <= 6, `${what}: ${to.times} times`);
-          const { v, s, whose, names } = whole(nearby(m, stage, it, to, { view: l.v, slip, back, sizes: ({ name: full, small }) => ({ wide: measure(full ?? small).wide, high: 25 }) }));
+          assert.ok(to.times >= (to.whole ? 1.7 : 2) && to.times <= 6, `${what}: ${to.times} times`);
+          const { v, s, whose, names } = whole(nearby(m, stage, it, to, { far, view: l.v, slip, back, sizes: ({ name: full, small }) => ({ wide: measure(full ?? small).wide, high: 25 }) }));
           // All of what shows of it from far shows here too, but for the cells at its edge.
           const mine = (who) => who.reduce((sum, k) => sum + (far.whose[k - 1]?.g === it.g ? 1 : 0), 0);
           if (to.whole) assert.ok(mine(s.solid) >= mine(l.seen[stage].solid) * to.times ** 2 * 0.8, `${what}: a part of it is out of view`);

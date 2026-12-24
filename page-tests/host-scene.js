@@ -609,6 +609,20 @@ async function beside(tab, frame) {
   const chat = await tab.locator('#f').boundingBox();
   return [chat.x + x, chat.y + y];
 }
+// A place in the window on what is drawn from near, so close to the way back that a browser gives a finger's press there to that.
+async function nextToBack(tab, frame) {
+  const [x, y] = await now(frame).locator('.scene').evaluate((scene) => {
+    const canvas = scene.querySelector('.scene-close canvas');
+    const { left, top, width } = canvas.getBoundingClientRect();
+    const back = scene.querySelector('.scene-back').getBoundingClientRect();
+    const k = canvas.width / width;
+    const right = Array.from({ length: 8 }, (_, i) => [back.right + 6, back.top + ((i + 0.5) / 8) * back.height]);
+    const below = Array.from({ length: 24 }, (_, i) => [back.left + ((i + 0.5) / 24) * back.width, back.bottom + 6]);
+    return [...below, ...right].find(([x, y]) => canvas.getContext('2d').getImageData((x - left) * k, (y - top) * k, 1, 1).data[3] === 255);
+  });
+  const chat = await tab.locator('#f').boundingBox();
+  return [chat.x + x, chat.y + y];
+}
 // How much larger than in the whole picture things are, and whether every name, the slip and the way back are on the
 // picture and clear of each other.
 const fromNear = (frame) =>
@@ -645,7 +659,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
         const card = await rests(frame, true);
         assert.equal(card.near, slipOf('lock', id), what);
         const { times, inside, apart } = await fromNear(frame);
-        assert.ok(times >= 2 && times <= 6 && inside && apart, `${what}: ${JSON.stringify({ times, inside, apart })}`);
+        assert.ok(times >= 1.7 && times <= 6 && inside && apart, `${what}: ${JSON.stringify({ times, inside, apart })}`);
         assert.ok(card.names.length >= 2 && card.names.every((name) => names.includes(name) && !card.near.startsWith(name)), `${what}: what else is in view has its name: ${card.names}`);
         assert.deepEqual({ ...card, near: '', names: whole.names, letters: whole.letters, lit: whole.lit, line: whole.line }, whole, `${what}: the rest of the card is as it was`);
         assert.equal(card.line, null, `${what}: the line is out of the way`);
@@ -685,6 +699,10 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
         assert.equal(await nameOf(frame, 'body').last().getAttribute('aria-current'), 'true');
         await nameOf(frame, 'body').last().tap();
         await back('its own name again');
+        await nameOf(frame, 'body').last().tap();
+        await seen('body', 'and once more');
+        await hit(await nextToBack(tab, frame));
+        assert.ok((await rests(frame, true)).near, 'a finger on a part beside the way back has pressed the part');
       } else {
         await hit(await dotOf(frame, 'plug'));
         await seen('plug', 'near once more');

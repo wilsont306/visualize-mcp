@@ -5,8 +5,8 @@
 import { drawing, printing, rgb as channels, whole } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
 import { inked, model } from '../scene/model.js';
-import { CELL, frame, onLine, placing } from '../scene/names.js';
-import { BEND, nearby, stand, survey } from '../scene/near.js';
+import { CELL, frame, placing } from '../scene/names.js';
+import { BEND, itself, nearby, pressed, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
 import { mix } from '../scene/shape.js';
 import { scaled } from '../scene/view.js';
@@ -491,7 +491,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       onNear(p);
     }
     await painted();
-    const { value } = await inPieces(() => nearby(m, n, near, to, { view: l.v, slip: foot, back: exit, sizes: scrap }), wanted);
+    const { value } = await inPieces(() => nearby(m, n, near, to, { far: far(), view: l.v, slip: foot, back: exit, sizes: scrap }), wanted);
     if (!value) return;
     Object.assign(near, value);
     const sharp = guarded(async () => {
@@ -555,26 +555,12 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   /** The part at a place in the box, with that place on the flat page (spot); or nothing. reach: so many cells beside it still count. */
   function found(place, reach) {
     const { s, whose, v } = near ?? { ...far(), v: l.v };
-    const away = ([a, b]) => Math.hypot(a - place[0], b - place[1]);
-    const ring = l.small && !near && l.names.find((q) => q.tips[n] && away([q.end[0] + (q.side ? 12 : -12), q.end[1]]) < 20);
+    const ring = l.small && !near && here().find(({ end: [a, b], side }) => Math.hypot(a + (side ? 12 : -12) - place[0], b - place[1]) < 20);
     if (ring) return named(ring.id);
-    const cells = near || place[0] > x ? s.solid : s.page;
-    const [c, r] = cellAt(place);
-    let best = null;
-    let least = Infinity;
-    for (let j = Math.max(0, r - reach); j <= Math.min(s.H - 1, r + reach); j++)
-      for (let i = Math.max(0, c - reach); i <= Math.min(s.W - 1, c + reach); i++) {
-        const it = whose[cells[j * s.W + i] - 1];
-        const d = (i - c) ** 2 + (j - r) ** 2;
-        if (it && d < least) [least, best] = [d, it];
-      }
-    // An arrow or a line is thin, and lies on top.
-    m.at(n).forEach((g, i) => {
-      if (!inked(g) || !whose[i]) return;
-      const points = g.run.map(([a, b]) => v.px(a, b));
-      for (let t = 0; t <= 1; t += 0.05) if (away(onLine(points, t)) < CELL * (reach + 1)) best = whose[i];
-    });
-    return best && { ...best, spot: v.page(...place) };
+    const side = near || place[0] > x ? 'solid' : 'page';
+    const ends = near ? [...near.names, { tip: near.tip, it: near }] : here().map((q) => ({ tip: q.tips[n][side], it: named(q.id) }));
+    const it = pressed(s, s[side], whose, place, reach, ends);
+    return it && { p: it.p, g: it.g, spot: v.page(...place) };
   }
   let aimed = null;
   /** Marks a part, or all that go by its name where only that is given; null for none. The others go a little paler. */
@@ -586,7 +572,9 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     node.dataset.aim = Boolean(at);
     for (const mark of [...names.children, ...list.children, ...marks.children]) mark.classList.toggle('on', Boolean(at) && mark.dataset.id === it.p.id);
     if (!at) return;
-    const mine = (near ?? far()).whose.map((q) => q?.p === it.p && (!it.g || q.g === it.g));
+    const { whose } = near ?? far();
+    const things = whose.flatMap((q) => (q?.p === it.p && (!it.g || q.g === it.g) ? [itself(m.at(n), whose, q.g)] : []));
+    const mine = whose.map((_, i) => things.some((own) => own[i]));
     const { W, H } = l;
     const [r, g, b] = channels(look.paper);
     const pale = new Uint32Array(W * H).fill(((255 * look.pale) << 24) | (b << 16) | (g << 8) | r);
@@ -599,7 +587,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
 
   const awake = () => woken && l.stage === goal; // while a step waits or moves nothing takes a press, the names under the picture neither
   const ready = () => awake() && node.dataset.moving === undefined;
-  const NO_PART = '.scene-slip, .scene-grip, .scene-tag';
+  const NO_PART = 'button, .scene-slip, .scene-grip, .scene-tag'; // what no part shows through
   const place = (e) => {
     const { left: x0, top: y0 } = node.getBoundingClientRect();
     return [e.clientX - x0 - node.clientLeft, e.clientY - y0 - node.clientTop];
@@ -609,8 +597,11 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const id = e.target.closest('button')?.dataset.id;
     return id ? { p: m.scene.parts.find((p) => p.id === id) } : null;
   };
-  let down = null; // where a finger or the mouse came down on the picture, and whether it has moved since
-  node.addEventListener('pointerdown', (e) => (down = { from: place(e), on: e.target, reach: REACH[e.pointerType] ?? REACH.mouse, moved: false }), true);
+  let down = null; // where a finger or the mouse came down on the picture, and whether it has moved since; until its press
+  const downAt = (e, on) => ({ from: place(e), on, moved: false });
+  node.addEventListener('pointerdown', (e) => (down = { reach: REACH[e.pointerType] ?? REACH.mouse, ...downAt(e, e.target) }), true);
+  // A browser gives the press of a finger to a button close by. The touch itself says where the finger was, and that counts here.
+  node.addEventListener('touchstart', ({ changedTouches: [e] }) => down && Object.assign(down, downAt(e, document.elementFromPoint(e.clientX, e.clientY) ?? node)), { capture: true, passive: true });
   let last = null; // the last press
   /** Whether a press counts. The second of two in one place doesn't: what it meets there has only just come up under it. */
   function counts(e) {
@@ -618,7 +609,6 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     last = e;
     return !twice;
   }
-  back.addEventListener('click', (e) => counts(e) && leave());
   for (const area of [node, list]) {
     area.addEventListener('pointermove', (e) => {
       const to = place(e);
@@ -632,14 +622,20 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     area.addEventListener('focusin', (e) => point(ready() && e.target.matches(':focus-visible') ? nameAt(e) : null));
     area.addEventListener('focusout', () => point(null));
     area.addEventListener('click', (e) => {
-      const { id } = e.target.closest('button')?.dataset ?? {};
-      // The way back is no part. The names under the picture can be pressed on the way too, those on it are not there then.
-      if (id === '' || !(area === list ? awake() : ready()) || !counts(e)) return;
-      if (id) return near?.p.id === id ? leave() : visit(named(id));
-      if (area === list || !down || down.moved || down.on.closest(NO_PART)) return;
-      const it = found(place(e), down.reach);
-      if (!it) leave();
-      else if (it.g !== near?.g || !near.to.whole) visit(it);
+      const on = e.target.closest('button');
+      const press = e.detail && area === node ? down : null; // the keyboard has none, nor have the names under the picture
+      down = null;
+      if (!counts(e)) return;
+      if (press && !press.moved && ready() && !press.on.closest(NO_PART)) {
+        const it = found(press.from, press.reach);
+        if (it && (it.g !== near?.g || !near.to.whole)) visit(it);
+        else if (!it && !on) leave();
+        if (it || !on) return;
+      }
+      const id = on?.dataset.id;
+      if (on === back || (id && near?.p.id === id)) leave();
+      // The names under the picture can be pressed on the way too, those on it are not there then.
+      else if (id && (area === list ? awake() : ready())) visit(named(id));
     });
   }
 
@@ -713,6 +709,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       const was = n;
       const mine = ++round;
       n = to;
+      drawn = {}; // no hand can point at anything in the new stage before it is drawn
       node.dataset.moving = true;
       listNames();
       await painted();
