@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" data-modes="inline fullscreen" data-style="bold" data-paper="chat" data-text="normal" data-font="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/pyodide@314.0.8/; style-src 'self'; img-src 'self'; font-src 'self'; worker-src blob:; connect-src https://cdn.jsdelivr.net/npm/pyodide@314.0.8/; base-uri 'none'; form-action 'none'">
+<title>How a computer sorts a list | a lesson made by learn</title>
+<meta name="description" content="Explain how merging sorts a list, and tell how many rounds it takes.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script src="around.js"></script>
+<link rel="stylesheet" href="lesson.css">
+<link rel="stylesheet" href="around.css">
+<script src="sort-words.js"></script>
+<script src="lesson.js" type="module"></script>
+</head>
+<body>
+<header class="around">
+  <a class="around-home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>learn</a>
+  <p>A real lesson, made by learn. “Ask” and “More practice” are for your own chat.</p>
+  <a class="around-get" href="../#install">Get learn</a>
+</header>
+<p class="around-off">This lesson did not load. It needs scripts, and a connection. <a href="sort.html">Try again</a> <a href="../">Back to the page</a></p>
+<main class="nb" id="nb">
+  <header class="row head" id="head"><div class="mg"></div><div class="main"><span class="lesson" id="head-title">Lesson</span><span class="count" id="count"></span></div></header>
+  <!-- The title, with the bar beside it at 600px and wider. On a phone the bar is a row of its own under the title. -->
+  <div class="top-row">
+    <div class="row title-block" id="title-block">
+      <div class="mg"></div>
+      <div class="main">
+        <div class="title-row"><h1 class="title" id="title-h" hidden><span id="title">Lesson</span></h1><button class="nav-btn" id="full-top" type="button" aria-label="Expand" hidden></button></div>
+        <p class="goal" id="wait-goal" hidden></p>
+        <p class="msg" id="msg" role="status">Loading the lesson…</p>
+        <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
+        <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
+      </div>
+    </div>
+    <div class="bar" id="bar" role="group" aria-label="Lesson controls" hidden>
+      <button class="nav-btn" id="prev" type="button" aria-label="Previous step"></button>
+      <button class="segs" id="segs" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"><span class="seg-track" id="seg-track" aria-hidden="true"></span></button>
+      <button class="nav-btn" id="onward" type="button" aria-label="Next step"></button>
+      <button class="nav-btn" id="full-btn" type="button" aria-label="Expand" hidden></button>
+      <button class="nav-btn" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
+    </div>
+  </div>
+  <div class="settings" id="settings" hidden>
+    <fieldset id="show-row"><legend>Show</legend>
+      <label class="seg"><input type="radio" name="view" value="steps" checked>One step at a time</label>
+      <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
+    </fieldset>
+    <fieldset class="style-row"><legend>Style</legend>
+      <select id="style-pick" name="style" aria-label="Style" aria-describedby="style-note">
+        <optgroup label="Calm">
+          <option value="playful">Playful</option><option value="soft">Soft</option><option value="clean">Clean</option><option value="sage">Sage</option><option value="glass">Glass</option>
+        </optgroup>
+        <optgroup label="Sharp">
+          <option value="bold">Bold</option><option value="swiss">Swiss</option><option value="editorial">Editorial</option>
+        </optgroup>
+        <optgroup label="Bright">
+          <option value="pop">Pop</option><option value="pastel">Pastel</option><option value="comic">Comic</option><option value="retro">Retro</option>
+        </optgroup>
+        <optgroup label="Dark">
+          <option value="terminal">Terminal</option><option value="sport">Sport</option><option value="blueprint">Blueprint</option><option value="chalkboard">Chalkboard</option>
+        </optgroup>
+      </select>
+      <span class="small-note" id="style-note">Inside the chat, lessons use Claude's own look. Your style shows beside the chat and in full screen.</span>
+    </fieldset>
+    <fieldset><legend>Mode</legend>
+      <label class="seg"><input type="radio" name="look" value="auto" checked>Match the chat</label>
+      <label class="seg"><input type="radio" name="look" value="paper">Light</label>
+      <label class="seg"><input type="radio" name="look" value="dark">Dark</label>
+    </fieldset>
+    <fieldset class="paper-row"><legend>Paper</legend>
+      <label class="seg"><input type="radio" name="paper" value="chat" checked><i class="sw chat"></i>None</label>
+      <label class="seg"><input type="radio" name="paper" value="yellow"><i class="sw yellow"></i>Yellow</label>
+      <label class="seg"><input type="radio" name="paper" value="cream"><i class="sw cream"></i>Cream</label>
+      <label class="seg"><input type="radio" name="paper" value="white"><i class="sw white"></i>White</label>
+      <label class="seg"><input type="radio" name="paper" value="blue"><i class="sw blue"></i>Blue</label>
+    </fieldset>
+    <fieldset><legend>Text</legend>
+      <label class="seg"><input type="radio" name="text" value="normal" checked>Normal</label>
+      <label class="seg"><input type="radio" name="text" value="large">Large</label>
+      <label class="seg"><input type="radio" name="text" value="larger">Larger</label>
+    </fieldset>
+    <fieldset><legend>Checks</legend>
+      <label class="seg"><input type="radio" name="sure" value="on" checked>Ask how sure I am</label>
+      <label class="seg"><input type="radio" name="sure" value="off">Just check</label>
+    </fieldset>
+    <fieldset><legend>Font</legend>
+      <label class="seg"><input type="radio" name="font" value="plain" checked>Plain</label>
+      <label class="seg"><input type="radio" name="font" value="wide">Wide</label>
+      <label class="seg"><input type="radio" name="font" value="book">Book</label>
+    </fieldset>
+    <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
+    <details class="about" id="about">
+      <summary>About this view</summary>
+      <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
+      <dl class="about-list" id="about-list"></dl>
+      <p class="about-acts"><button class="btn" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
+      <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
+    </details>
+  </div>
+  <div class="room" id="room" hidden><span id="room-text">This step needs more room.</span><button class="btn" id="room-btn" type="button">Expand</button></div>
+  <!-- A request to change the view the host turned down: lesson.js puts this under the button that asked. -->
+  <p class="mode-note" id="mode-note" hidden></p>
+  <!-- Narrow: the title and the older steps fold under this line. -->
+  <div class="row fold" id="fold"><div class="mg"><span class="num range" id="fold-num"></span></div>
+    <button class="trail-line" id="fold-line" type="button" aria-expanded="false"></button>
+  </div>
+  <div class="cols" id="cols">
+    <!-- The steps: folded, a strip of their numbers; open, a row a step. On a phone only the rows show, in place of the
+         open card, from the bar's segments. -->
+    <nav class="ol-cell" id="outline" aria-label="Steps">
+      <div class="cell ol-box" id="ol-box">
+        <div class="ol-head"><span class="ol-title" aria-hidden="true">Steps</span><button class="nav-btn map-btn" id="map-btn" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"></button></div>
+        <!-- In the chat, where the strip has no room for every number: how many more there are above and below. By
+             keyboard, the arrows on a number bring those in, so these are no Tab stops. -->
+        <button class="nav-btn more" id="more-up" type="button" tabindex="-1" aria-controls="step-map" hidden>+0</button>
+        <ol class="chips" id="chips"></ol>
+        <button class="nav-btn more" id="more-down" type="button" tabindex="-1" aria-controls="step-map" hidden>+0</button>
+        <div class="step-map" id="step-map" hidden><ol class="map-list" id="map-list"></ol></div>
+      </div>
+    </nav>
+    <div class="cards" id="cards">
+      <div class="steps" id="steps"></div>
+      <div class="row next" id="next" hidden><div class="mg"><span class="num" id="next-num"></span></div><p class="ghost" id="next-text"></p></div>
+    </div>
+  </div>
+
+  <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
+  <!-- What happened to a message for the tutor, put by the button it came from (under the card's header for Ask), and
+       the text to copy when the page can't post it or can't be sure it reached the chat. -->
+  <div class="tutor" id="tutor" hidden>
+    <p class="tutor-note" id="tutor-note"></p>
+    <p class="tutor-back" id="tutor-back-row"><button class="btn" id="tutor-back" type="button" hidden>Back to the chat</button></p>
+    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>
+  </div>
+</main>
+<p class="sr-only" id="announce" aria-live="polite"></p>
+</body>
+</html>

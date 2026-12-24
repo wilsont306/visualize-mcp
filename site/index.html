@@ -16,7 +16,7 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The headline “Learn anything in a few minutes” over a chat that has checked four sources, with a quicksort lesson open beside it.">
+<meta property="og:image:alt" content="The headline “Learn anything in a few minutes” over a cell: drawn as in a textbook at the left of a line, and in 3D at its right.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="hero/hero.css">
 <script src="main.js" defer></script>
 <script src="hero/hero.js" type="module"></script>
+<script src="lessons/show.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -108,199 +109,83 @@
     </div>
   </section>
 
-  <section class="wrap part" id="what" aria-labelledby="what-t">
-    <h2 id="what-t">First it reads. <span class="line">Then you play.</span></h2>
-    <div class="two">
-
-      <article class="card">
-        <svg class="i tile" aria-hidden="true"><use href="#i-search"/></svg>
-        <h3>It looks it up first</h3>
-        <p>Every lesson starts with 3 or more sources, from 2 or more sites. No sources, no lesson.</p>
-        <div class="demo reads" data-demo="reads">
-          <p class="sr">Demo: three web pages about Python lists are found and checked, one after another.</p>
-          <div data-stage aria-hidden="true">
-            <p class="said-by-you" data-part="you">Teach me Python lists</p>
-            <ul class="sources">
-              <li data-part="source-1"><i class="sheet"></i><span><b>The Python Tutorial: lists</b><small>docs.python.org</small></span><svg class="mark right" data-part="checked-1"><use href="#m-check"/></svg></li>
-              <li data-part="source-2"><i class="sheet"></i><span><b>The Python Tutorial: loops</b><small>docs.python.org</small></span><svg class="mark right" data-part="checked-2"><use href="#m-check"/></svg></li>
-              <li data-part="source-3"><i class="sheet"></i><span><b>Think Python, chapter 9</b><small>github.com/AllenDowney</small></span><svg class="mark right" data-part="checked-3"><use href="#m-check"/></svg></li>
-            </ul>
-            <p class="tally"><span>Sources <span class="strip number"><span data-part="sources"><u>0</u><u>1</u><u>2</u><u>3</u></span></span></span><span>Sites <span class="strip number"><span data-part="sites"><u>0</u><u>1</u><u>2</u></span></span></span><span class="ok" data-part="ready"><svg class="i"><use href="#i-check"/></svg>Ready</span></p>
-          </div>
-          <button class="pause" type="button" data-pause aria-label="Pause the sources demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+  <!-- A lesson as learn makes it, on the same paper as the picture above. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
+  <section class="wrap taken" id="what" aria-labelledby="what-t">
+    <h2 id="what-t">Ask, and this is <span class="marked arrives">what you get</span></h2>
+    <p class="lead">This is a real lesson, made by learn. In your own chat you can also ask it questions as you go.</p>
+    <div class="beside">
+      <div class="story arrives">
+        <div>
+          <h3>You ask</h3>
+          <p class="bubble" data-fact="ask">Teach me how a cell sends out a protein</p>
         </div>
-      </article>
-
-      <article class="card">
-        <svg class="i tile" aria-hidden="true"><use href="#i-list-checks"/></svg>
-        <h3>You guess, then it shows you</h3>
-        <p>Wrong is fine. It tells you why, and you try again.</p>
-        <div class="demo tides" data-demo="tides">
-          <p class="sr">Demo: a question asks how many high tides most coasts get each day. The guess “one” is wrong, and it says why. “Two” is right, and a drawing seen from above the North Pole shows the sea bulging on both sides of the Earth.</p>
-          <div data-stage aria-hidden="true">
-            <div class="question">
-              <p class="ask">How many high tides do most coasts get each day?</p>
-              <ol class="answers">
-                <li data-part="one"><i class="ring">A</i><svg class="mark wrong later" data-part="one-wrong"><use href="#m-x"/></svg>one<i class="rule wrong later" data-part="one-rule"></i></li>
-                <li data-part="two"><i class="ring">B</i><svg class="mark right" data-part="two-right"><use href="#m-check"/></svg>two<i class="rule right" data-part="two-rule"></i></li>
-                <li><i class="ring">C</i>four</li>
-              </ol>
-              <div class="stack">
-                <div class="comment wrong later" data-part="not-quite"><p class="verdict"><svg class="mark"><use href="#m-x"/></svg>Not quite</p><p>The sea bulges on the far side too.</p></div>
-                <div class="comment right" data-part="correct"><p class="verdict"><svg class="mark"><use href="#m-check"/></svg>Correct</p><p>Two bulges, so two high tides.</p></div>
-              </div>
-            </div>
-            <svg class="earth" viewBox="10 48 240 224">
-              <g class="sea"><circle cx="112" cy="160" r="54"/><path data-part="near" d="M112 106a54 54 0 0 1 0 108z"/><path data-part="far" d="M112 106a54 54 0 0 0 0 108z"/></g>
-              <g class="land"><circle cx="112" cy="160" r="40"/><g data-part="turn"><circle cx="112" cy="160" r="22"/><path d="M112 120v80M77.4 140l69.2 40M77.4 180l69.2-40"/><circle class="coast" cx="152" cy="160" r="5.5"/></g></g>
-              <circle class="moon" cx="216" cy="160" r="13"/>
-              <text x="216" y="194">Moon</text>
-              <g class="label" data-part="near-label"><path d="M172 150V94"/><text x="172" y="84">high tide</text></g>
-              <g class="label" data-part="far-label"><path d="M52 170v56"/><text x="52" y="244">high tide</text></g>
-            </svg>
-            <p class="day"><i></i>one coast, one day</p>
-            <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
-          </div>
-          <button class="pause" type="button" data-pause aria-label="Pause the tides demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <div>
+          <h3>It reads</h3>
+          <p><b><span data-fact="sources">20</span> sources from <span data-fact="sites">7</span> sites</b> for this one. It needs at least 3 from 2 sites, or it makes no lesson.</p>
+          <ul class="read" data-fact="read" aria-label="Some of them">
+            <li><i class="leaf"></i><a href="https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins" title="OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins" target="_blank" rel="noopener">OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins</a></li>
+            <li><i class="leaf"></i><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2107305/" title="Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I" target="_blank" rel="noopener">Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I</a></li>
+            <li><i class="leaf"></i><a href="https://pubmed.ncbi.nlm.nih.gov/3621306/" title="Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro" target="_blank" rel="noopener">Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro</a></li>
+            <li>and <span data-fact="more">17</span> more</li>
+          </ul>
         </div>
-      </article>
+        <div>
+          <h3>You try</h3>
+          <p>You guess, try, and get told why. What you missed comes back at the end.</p>
+          <svg class="back" viewBox="0 0 270 74" aria-hidden="true"><path class="way-on" d="M10 48H252"/><path class="arc" pathLength="1" d="M74 38C92 2 222 2 243 33"/><path class="arc-end" d="M237 30.500L243.500 35L246 27"/><g class="dots"><circle cx="10" cy="48" r="6"/><circle cx="42" cy="48" r="6"/><circle class="missed" cx="74" cy="48" r="6"/><circle cx="106" cy="48" r="6"/><circle cx="138" cy="48" r="6"/><circle cx="170" cy="48" r="6"/><circle cx="202" cy="48" r="6"/><circle class="again" cx="248" cy="48" r="10"/></g><path class="tick" pathLength="1" d="M243.500 48.500L247 52L253 44.500"/><text x="74" y="71">missed</text><text x="248" y="71">again</text></svg>
+        </div>
+        <div class="go">
+          <a class="btn" href="lessons/cell.html#go" data-start>Start the lesson</a>
+          <p class="fine"><span data-fact="steps">7</span> steps, about <span data-fact="minutes">7</span> minutes. <span class="loads">Loads <span data-fact="size">0.4 MB</span>.</span></p>
+          <noscript><p class="fine">It needs scripts, and they are off in your browser.</p></noscript>
+        </div>
+        <div class="own" hidden>
+          <p>“Ask” and “More practice” in the lesson are for your own chat.</p>
+          <a class="btn" href="#install">Get learn</a>
+          <a class="other" href="lessons/cell.html" target="_blank" rel="noopener" data-alone>Open it on a page of its own</a>
+        </div>
+      </div>
+      <div class="lesson" data-lesson>
+        <a class="first" href="lessons/cell.html#go" tabindex="-1" data-start data-now="start"><picture><source media="(max-width: 700px)" srcset="lessons/cell-phone.webp" width="720" height="1240"><img src="lessons/cell.webp" width="1312" height="1264" alt="The first step of the lesson “What is going on inside a cell?”" loading="lazy"></picture><span class="cue"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/></svg><span>Start the lesson</span></span></a>
+      </div>
+      <div class="which" role="group" aria-label="Pick a lesson" hidden></div>
     </div>
   </section>
 
-  <section class="wrap part-small" aria-labelledby="play-t">
-    <h2 class="h2-small" id="play-t">Things to play with</h2>
-    <div class="four">
-
-      <article class="card wide">
-        <h3>Sorting that really runs.</h3>
-        <p>Six ways to sort, one move at a time.</p>
-        <div class="demo sorts" data-demo="sorts">
-          <p class="sr">Demo: eight bars are put in order by quicksort, one move at a time, with a line that says what each move does.</p>
-          <div data-stage aria-hidden="true">
-            <ol class="bars" data-bars="38,81,22,48,13,69,93,14"><li>13</li><li>14</li><li>22</li><li>38</li><li>48</li><li>69</li><li>81</li><li>93</li></ol>
-            <p class="strip note"><span data-part="run-note"><u>Sorted: 17 comparisons, 4 swaps.</u></span></p>
-            <p class="run-key"><span class="strip count"><span data-part="run-count"><u>Move 37 of 37</u></span></span><span><i class="pivot"></i>pivot</span><span><i class="checked"></i>checked</span><span><i class="swapped"></i>swapped</span><span><i></i>in place</span></p>
-          </div>
-          <button class="pause" type="button" data-pause aria-label="Pause the sorting demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
-        </div>
-      </article>
-
-      <article class="card">
-        <h3>A 3D move, played slowly.</h3>
-        <p>Drag to turn it.</p>
-        <div class="demo moves" data-demo="moves" data-turn>
-          <p class="sr">Demo: a 3D model of a balisong trainer turns slowly through a rollover.</p>
-          <div data-stage aria-hidden="true">
-            <div class="camera">
-              <div class="joint held" data-part="held">
-                <div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                <div class="joint blade" data-part="blade"><div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-                <div class="joint swung" data-part="swung"><div class="block"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-              </div>
-            </div>
-            <p class="strip caption"><span data-part="caption"><u>Closed</u><u>The handle swings out</u><u>Round the thumb</u><u>Over the hand</u><u>Caught</u></span></p>
-            <p class="speed">¼× speed<span class="slot"><i data-part="played"></i><i class="knob" data-part="knob"></i></span></p>
-          </div>
-          <button class="pause" type="button" data-pause aria-label="Pause the 3D demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
-        </div>
-      </article>
-
-      <article class="card">
-        <h3>What you missed comes back.</h3>
-        <p>You get a fresh try at the end.</p>
-        <div class="demo returns" data-demo="returns">
-          <p class="sr">Demo: a question that was missed comes back at the end of the lesson, and this time the answer is right.</p>
-          <div data-stage aria-hidden="true">
-            <p class="marks"><span>1<svg class="mark right"><use href="#m-check"/></svg></span><span>2<svg class="mark right"><use href="#m-check"/></svg></span><span>3<svg class="mark wrong" data-part="missed"><use href="#m-x"/></svg></span><span>4<svg class="mark right"><use href="#m-check"/></svg></span><span>5<svg class="mark right"><use href="#m-check"/></svg></span></p>
-            <div class="question" data-part="review">
-              <p class="eyebrow"><svg class="i"><use href="#i-rotate-cw"/></svg>Review 1 of 1</p>
-              <p class="ask">What does this give? <code>['fig', 'kiwi', 'lime'][-1]</code></p>
-              <ol class="answers">
-                <li><i class="ring">A</i><code>'fig'</code></li>
-                <li data-part="lime"><i class="ring">B</i><svg class="mark right" data-part="lime-right"><use href="#m-check"/></svg><code>'lime'</code><i class="rule right" data-part="lime-rule"></i></li>
-              </ol>
-            </div>
-            <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
-          </div>
-          <button class="pause" type="button" data-pause aria-label="Pause the review demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
-        </div>
-      </article>
-
-      <article class="card wide">
-        <h3>Python you run in the page.</h3>
-        <p>Guess what it prints, then run it.</p>
-        <div class="demo runs" data-demo="runs">
-          <p class="sr">Demo: three lines of Python add “pear” to a list and print its length and last item. The guess “4 pear” is typed, the code runs, and it prints “4 pear”.</p>
-          <div data-stage aria-hidden="true">
-            <p class="eyebrow">Predict</p>
-            <p>What does this print?</p>
-            <ol class="lines"><li>fruits = ['fig', 'kiwi', 'lime']</li><li>fruits.append('pear')</li><li>print(len(fruits), fruits[-1])</li></ol>
-            <div class="tried">
-              <div><p class="eyebrow">Your prediction</p><p class="field"><span class="typed" data-part="typed"><span data-part="words">4 pear</span><i class="cover" data-part="cover"></i></span></p></div>
-              <span class="press go" data-part="run">Run to check</span>
-              <div><p class="eyebrow">Output</p><p class="field output"><span data-part="output">4 pear</span></p></div>
-              <p class="verdict right" data-part="correct"><svg class="mark"><use href="#m-check"/></svg>Correct</p>
-            </div>
-            <div class="hand later" data-part="hand"><i class="ripple later" data-part="ripple"></i><svg data-part="pointer"><use href="#i-mouse-pointer-2"/></svg></div>
-          </div>
-          <button class="pause" type="button" data-pause aria-label="Pause the Python demo" hidden><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
-        </div>
-      </article>
-    </div>
-
-    <div class="works">
-      <h3 id="works-t">Works with</h3>
-      <ul aria-labelledby="works-t">
-        <li><svg class="i" aria-hidden="true"><use href="#i-message-circle"/></svg>Claude</li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Claude Desktop</li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-square-terminal"/></svg>Claude Code</li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-braces"/></svg>Codex</li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-terminal"/></svg>Gemini CLI</li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-mouse-pointer-2"/></svg>Cursor</li>
-        <li><svg class="i" aria-hidden="true"><use href="#i-code-xml"/></svg>VS Code</li>
-      </ul>
-    </div>
-  </section>
-
+  <div class="plain">
   <section class="wrap part" id="topics" aria-labelledby="topics-t">
-    <h2 id="topics-t">Start with one of these</h2>
-    <p class="under">Copy one into your chat. Then ask for anything you like.</p>
-    <ul class="topics">
-      <li>
-        <svg class="i tile" aria-hidden="true"><use href="#i-waves"/></svg>
-        <div><p class="kind">Science</p><h3>How tides work</h3><p>Say why most coasts get two high tides a day.</p></div>
-        <button class="copy" type="button" data-text="Teach me how tides work" aria-label="Copy prompt: Teach me how tides work"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
-      </li>
-      <li>
-        <svg class="i tile" aria-hidden="true"><use href="#i-code"/></svg>
-        <div><p class="kind">Code</p><h3>Python lists</h3><p>Guess what short programs print, then run them.</p></div>
-        <button class="copy" type="button" data-text="Teach me Python lists" aria-label="Copy prompt: Teach me Python lists"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
-      </li>
-      <li>
-        <svg class="i tile" aria-hidden="true"><use href="#i-chart-column-increasing"/></svg>
-        <div><p class="kind">Algorithms</p><h3>Quicksort</h3><p>Say why a sorted list slows it down.</p></div>
-        <button class="copy" type="button" data-text="Teach me quicksort" aria-label="Copy prompt: Teach me quicksort"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
-      </li>
-      <li>
-        <svg class="i tile" aria-hidden="true"><use href="#i-landmark"/></svg>
-        <div><p class="kind">Civics</p><h3>How a bill becomes law</h3><p>Follow one from idea to signature.</p></div>
-        <button class="copy" type="button" data-text="Teach me how a bill becomes law" aria-label="Copy prompt: Teach me how a bill becomes law"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
-      </li>
-      <li>
-        <svg class="i tile" aria-hidden="true"><use href="#i-rotate-3d"/></svg>
-        <div><p class="kind">Hands-on</p><h3>A balisong rollover</h3><p>Land it on a blunt trainer, 8 times out of 10.</p></div>
-        <button class="copy" type="button" data-text="Teach me a balisong rollover" aria-label="Copy prompt: Teach me a balisong rollover"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy prompt</span></button>
-      </li>
+    <h2 class="sr" id="topics-t">Ask for anything</h2>
+    <div class="topic">
+      <label for="topic">Teach me</label>
+      <span class="grow arrives" data-words="how tides work"><input id="topic" type="text" value="how tides work" placeholder="how tides work" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></span>
+      <button class="btn copy" type="button" data-copy="#asked"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button>
+    </div>
+    <p class="under">Write anything, or take one of these. Then paste the line into your own chat.</p>
+    <ul class="plate">
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="thin" d="M99 62L119 62M115.1 59.8L119 62L115.1 64.2"/><path class="dash" d="M132 20A58 58 0 0 1 132 104"/></svg><svg viewBox="0 0 160 120" class="up edge-blue"><ellipse class="blue" cx="50" cy="62" rx="44" ry="32"/><ellipse class="thin" cx="50" cy="62" rx="38.5" ry="28.5"/><circle class="white" cx="50" cy="62" r="24"/><path class="green slim" d="M44 40C52 38 60 41 63 46C60 50 55 47 52 51C49 55 43 54 40 50C36 48 38 42 44 40ZM30 57C35 55 40 59 39 64C38 70 42 73 40 78C34 76 28 68 27 62ZM56 60C62 57 69 60 72 65C70 74 65 80 58 82C54 78 58 73 54 69C51 66 52 62 56 60Z"/></svg><svg viewBox="0 0 160 120" class="up edge-sand"><circle class="sand" cx="137" cy="62" r="12"/><circle class="thin" cx="133" cy="58" r="2.8"/><circle class="thin" cx="140.5" cy="65" r="3.4"/><circle class="thin" cx="134" cy="68.5" r="1.7"/><circle class="thin" cx="140" cy="55" r="1.4"/></svg></span><span class="says">how tides work</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="thin" d="M18 96L18 72M15.8 75.9L18 72L20.2 75.9"/><path class="thin" d="M140 96L140 72M137.8 75.9L140 72L142.2 75.9"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="ochre" d="M27 100V60C14 55 12 33 28 25C44 13 114 13 130 25C146 33 144 55 131 60V100A6 6 0 0 1 125 106H33A6 6 0 0 1 27 100Z"/><path class="sand" d="M34 97V56C22 50 22 36 34 30C50 20 108 20 124 30C136 36 136 50 124 56V97A3 3 0 0 1 121 100H37A3 3 0 0 1 34 97Z"/><ellipse class="ochre slim" cx="52" cy="44" rx="7" ry="5"/><ellipse class="ochre slim" cx="74" cy="36" rx="5" ry="4"/><ellipse class="ochre slim" cx="96" cy="42" rx="8" ry="6"/><ellipse class="ochre slim" cx="112" cy="54" rx="4" ry="5"/><ellipse class="ochre slim" cx="44" cy="64" rx="5" ry="6"/><ellipse class="ochre slim" cx="66" cy="58" rx="9" ry="7"/><ellipse class="ochre slim" cx="90" cy="64" rx="6" ry="5"/><ellipse class="ochre slim" cx="108" cy="76" rx="7" ry="6"/><ellipse class="ochre slim" cx="52" cy="84" rx="7" ry="5"/><ellipse class="ochre slim" cx="76" cy="82" rx="6" ry="7"/><ellipse class="ochre slim" cx="94" cy="88" rx="5" ry="4"/><ellipse class="ochre slim" cx="36" cy="40" rx="3" ry="3"/><ellipse class="ochre slim" cx="84" cy="50" rx="2.5" ry="2.5"/><ellipse class="ochre slim" cx="120" cy="40" rx="3" ry="2.6"/><ellipse class="ochre slim" cx="64" cy="72" rx="2.4" ry="2.4"/><ellipse class="ochre slim" cx="38" cy="78" rx="2.6" ry="3"/><ellipse class="ochre slim" cx="82" cy="70" rx="2" ry="2"/><ellipse class="ochre slim" cx="104" cy="63" rx="2.2" ry="2"/><ellipse class="ochre slim" cx="118" cy="88" rx="3" ry="3.4"/><ellipse class="ochre slim" cx="66" cy="94" rx="2.6" ry="2"/><ellipse class="ochre slim" cx="62" cy="28" rx="2.4" ry="2"/><ellipse class="ochre slim" cx="88" cy="28" rx="2.6" ry="2.2"/></svg></span><span class="says">why bread rises</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="thin" d="M150 34L134 34M137.9 36.2L134 34L137.9 31.8"/></svg><svg viewBox="0 0 160 120" class="up edge-violet"><path class="violet" d="M20 12H122A4 4 0 0 1 126 16V96A4 4 0 0 1 122 100H20A4 4 0 0 1 16 96V16A4 4 0 0 1 20 12Z"/><path class="sand" d="M16 50H126V86H16Z"/><path class="white slim" d="M31 18H41V59L36 63L31 59Z"/><path class="white slim" d="M49 18H59V65L54 69L49 65Z"/><path class="white slim" d="M67 18H77V55L72 59L67 55Z"/><path class="white slim" d="M85 18H95V62L90 66L85 62Z"/><path class="white slim" d="M103 18H113V57L108 61L103 57Z"/><path class="thin" d="M32 20l8 2.4-8 2.4 8 2.4-8 2.4 8 2.4"/><path class="thin" d="M50 20l8 2.4-8 2.4 8 2.4-8 2.4 8 2.4"/><path class="thin" d="M68 20l8 2.4-8 2.4 8 2.4-8 2.4 8 2.4"/><path class="thin" d="M86 20l8 2.4-8 2.4 8 2.4-8 2.4 8 2.4"/><path class="thin" d="M104 20l8 2.4-8 2.4 8 2.4-8 2.4 8 2.4"/><path class="blue slim" d="M31 33H41V50H31Z"/><path class="blue slim" d="M49 33H59V50H49Z"/><path class="blue slim" d="M67 33H77V50H67Z"/><path class="blue slim" d="M85 33H95V50H85Z"/><path class="blue slim" d="M103 33H113V50H103Z"/><path class="coral slim" d="M31 50H41V58L37.5 63H34.5L31 58Z"/><path class="coral slim" d="M49 50H59V64L55.5 69H52.5L49 64Z"/><path class="coral slim" d="M67 50H77V54L73.5 59H70.5L67 54Z"/><path class="coral slim" d="M85 50H95V61L91.5 66H88.5L85 61Z"/><path class="coral slim" d="M103 50H113V56L109.5 61H106.5L103 56Z"/><path class="red" d="M10 50H132"/></svg><svg viewBox="0 0 160 120" class="up edge-white"><path class="white" d="M22 76L24 70L33 63L39 63L51 69L57 69L69 59L75 59L87 66L93 66L105 61L111 61L118 66H128C130 56 142 52 149 58C158 66 156 82 146 86C139 89 131 86 128 78H24Z"/><circle class="hole" cx="145" cy="70" r="4.5"/><path class="thin" d="M28 74H124"/></svg></span><span class="says">how a lock opens</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="grid" d="M20 88H146M20 72H146M20 56H146M20 40H146M20 24H146M36 14V104M52 14V104M68 14V104M84 14V104M100 14V104M116 14V104M132 14V104"/><path class="thin" d="M20 110V9M16.5 14L20 8l3.5 6M12 104H152M147 100.5l6 3.5-6 3.5"/></svg><svg viewBox="0 0 160 120" class="up edge-ink"><path class="green" d="M92 69.4H128V40.2Z"/><path class="band coral" d="M56 98.6L142 28.8"/><path class="band blue" d="M20 100.8Q83 96.9 146 10.4"/><circle class="ink" cx="92" cy="69.4" r="4.2"/></svg></span><span class="says">what a derivative is</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="thin" d="M128 22L116 32M120.4 31.1L116 32L117.7 27.8"/><path class="thin" d="M142 74L128 71M131.4 73.9L128 71L132.3 69.7"/></svg><svg viewBox="0 0 160 120" class="up edge-coral"><path class="stem" d="M83.8 60.7L94.7 59.1"/><path class="stem" d="M78.2 48.3L86.5 41.2"/><path class="stem" d="M66.8 41L70 30.4"/><path class="stem" d="M53.3 41L50.2 30.4"/><path class="stem" d="M41.9 48.2L33.6 41"/><path class="stem" d="M36.3 60.5L25.4 58.9"/><path class="stem" d="M38.1 73.9L28.1 78.4"/><path class="stem" d="M47 84.1L41 93.4"/><path class="stem" d="M59.9 88L59.9 99"/><path class="stem" d="M72.9 84.2L78.8 93.5"/><path class="stem" d="M81.8 74L91.8 78.6"/><circle class="coral slim" cx="96.6" cy="58.9" r="4"/><circle class="coral slim" cx="88" cy="39.9" r="4"/><circle class="coral slim" cx="70.5" cy="28.5" r="4"/><circle class="coral slim" cx="49.7" cy="28.5" r="4"/><circle class="coral slim" cx="32.1" cy="39.7" r="4"/><circle class="coral slim" cx="23.4" cy="58.6" r="4"/><circle class="coral slim" cx="26.3" cy="79.3" r="4"/><circle class="coral slim" cx="39.9" cy="95.1" r="4"/><circle class="coral slim" cx="59.9" cy="101" r="4"/><circle class="coral slim" cx="79.9" cy="95.2" r="4"/><circle class="coral slim" cx="93.6" cy="79.5" r="4"/><circle class="coral" cx="60" cy="64" r="27"/><circle class="sand slim" cx="60" cy="64" r="21"/><path class="red" d="M46 60c3-6 6-6 8 0s5 6 8 0 5-6 8 0 4 6 6 2M47 71c3-5 6-5 8 0s5 5 8 0 5-5 8 0"/></svg><svg viewBox="0 0 160 120" class="up edge-blue"><g transform="translate(104.5 84.5) rotate(-65.27272727272725) scale(1)"><path class="blue" d="M-2.5 17V3L-11-7L-7-10.5L0-2.5L7-10.5L11-7L2.5 3V17Z"/><path class="thin" d="M0 0V13"/></g><g transform="translate(108.5 57.2) rotate(262) scale(1)"><path class="blue" d="M-2.5 17V3L-11-7L-7-10.5L0-2.5L7-10.5L11-7L2.5 3V17Z"/><path class="thin" d="M0 0V13"/></g><g transform="translate(97.1 32) rotate(229.27272727272728) scale(1)"><path class="blue" d="M-2.5 17V3L-11-7L-7-10.5L0-2.5L7-10.5L11-7L2.5 3V17Z"/><path class="thin" d="M0 0V13"/></g><g transform="translate(74 17) rotate(196.54545454545456) scale(1)"><path class="blue" d="M-2.5 17V3L-11-7L-7-10.5L0-2.5L7-10.5L11-7L2.5 3V17Z"/><path class="thin" d="M0 0V13"/></g><g transform="translate(140 14) rotate(215) scale(0.9)"><path class="blue" d="M-2.5 17V3L-11-7L-7-10.5L0-2.5L7-10.5L11-7L2.5 3V17Z"/><path class="thin" d="M0 0V13"/></g><g transform="translate(150 88) rotate(120) scale(0.9)"><path class="blue" d="M-2.5 17V3L-11-7L-7-10.5L0-2.5L7-10.5L11-7L2.5 3V17Z"/><path class="thin" d="M0 0V13"/></g></svg></span><span class="says">how vaccines work</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="thin" d="M8 34H152M8 44H152M8 54H152M8 64H152M8 74H152"/><path class="stem" d="M152 34V74"/><text x="58" y="100">E</text><text x="80" y="100">G</text><text x="102" y="100">B</text><text x="124" y="100">D</text></svg><svg viewBox="0 0 160 120" class="up edge-ink"><path class="clef" d="M27 84c-6 2-10-4-6-7 4-2 7 3 4 6M27 84c6-1 6-7 5-13L25 32c-1-9 2-15 6-18 4 4 4 12 0 18-6 8-16 13-16 24 0 9 8 13 15 12 8-1 11-8 9-13-3-7-13-7-15 1-1 4 2 7 5 8"/></svg><svg viewBox="0 0 160 120" class="up edge-ink"><path class="stem" d="M63.4 73V44"/><ellipse class="coral" cx="58" cy="74" rx="6.4" ry="4.6" transform="rotate(-22 58 74)"/><path class="stem" d="M85.4 63V34"/><ellipse class="blue" cx="80" cy="64" rx="6.4" ry="4.6" transform="rotate(-22 80 64)"/><path class="stem" d="M107.4 53V24"/><ellipse class="green" cx="102" cy="54" rx="6.4" ry="4.6" transform="rotate(-22 102 54)"/><path class="stem" d="M118.6 45V74"/><ellipse class="violet" cx="124" cy="44" rx="6.4" ry="4.6" transform="rotate(-22 124 44)"/></svg></span><span class="says">how to read music</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="thin" d="M8 108H152M14 108l-5 6M28 108l-5 6M42 108l-5 6M56 108l-5 6M112 108l-5 6M126 108l-5 6M140 108l-5 6M154 108l-5 6"/><path class="thin" d="M80 2L80 11M82.2 7.1L80 11L77.8 7.1"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="sand" d="M20 72h32v18h-32Z"/><path class="sand" d="M20 90h32v18h-32Z"/><path class="sand" d="M108 72h32v18h-32Z"/><path class="sand" d="M108 90h32v18h-32Z"/><path class="ochre" d="M50 72L24 72A56 56 0 0 1 27.4 52.8L51.8 61.7A30 30 0 0 0 50 72Z"/><path class="sand" d="M51.8 61.7L27.4 52.8A56 56 0 0 1 37.1 36L57 52.7A30 30 0 0 0 51.8 61.7Z"/><path class="ochre" d="M57 52.7L37.1 36A56 56 0 0 1 52 23.5L65 46A30 30 0 0 0 57 52.7Z"/><path class="sand" d="M65 46L52 23.5A56 56 0 0 1 70.3 16.9L74.8 42.5A30 30 0 0 0 65 46Z"/><path class="coral" d="M74.8 42.5L70.3 16.9A56 56 0 0 1 89.7 16.9L85.2 42.5A30 30 0 0 0 74.8 42.5Z"/><path class="sand" d="M85.2 42.5L89.7 16.9A56 56 0 0 1 108 23.5L95 46A30 30 0 0 0 85.2 42.5Z"/><path class="ochre" d="M95 46L108 23.5A56 56 0 0 1 122.9 36L103 52.7A30 30 0 0 0 95 46Z"/><path class="sand" d="M103 52.7L122.9 36A56 56 0 0 1 132.6 52.8L108.2 61.7A30 30 0 0 0 103 52.7Z"/><path class="ochre" d="M108.2 61.7L132.6 52.8A56 56 0 0 1 136 72L110 72A30 30 0 0 0 108.2 61.7Z"/></svg></span><span class="says">why arches stand</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="stem" d="M12 92L12 30M8.6 36.1L12 30L15.4 36.1"/></svg><svg viewBox="0 0 160 120" class="up edge-white"><path class="ochre" d="M137 72C146 74 152 80 158 84L153 95C146 90 140 88 131 88Z"/><circle class="white" cx="98" cy="60" r="44"/><circle class="sky" cx="98" cy="60" r="38"/><path class="band coral" d="M116 26.5A38 38 0 0 1 116 93.5"/><path class="sky" d="M60.5 40C50 48 50 72 60.5 80Z"/><path class="violet" d="M66 36C70 40 71 46 70 50L64 47ZM66 84C70 80 71 74 70 70L64 73Z"/><ellipse class="white" cx="74" cy="60" rx="7" ry="14"/></svg><svg viewBox="0 0 160 120"><path class="red" d="M12 31L74 60L133.5 88"/><path class="red" d="M12 92L74 60L133.5 33"/><path class="stem" d="M133 36L133 85M135.4 80.6L133 85L130.6 80.6"/></svg></span><span class="says">how the eye sees</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120" class="up edge-white"><circle class="white" cx="80" cy="20" r="9"/><circle class="white" cx="66" cy="16" r="8"/><circle class="white" cx="94" cy="14" r="10"/><circle class="white" cx="80" cy="8" r="8"/><circle class="white" cx="106" cy="20" r="6"/><circle class="white" cx="56" cy="22" r="5"/></svg><svg viewBox="0 0 160 120" class="up edge-violet"><path class="violet" d="M8 90H152V112H8Z"/><path class="thin" d="M8 97H52M108 97H152M8 104H50M110 104H152"/><path class="ochre" d="M8 90C40 84 56 60 70 32H90C104 60 120 84 152 90Z"/><path class="thin" d="M22 90C48 82 62 62 73 40M138 90C112 82 98 62 87 40M40 90C56 80 66 66 75 50M120 90C104 80 94 66 85 50M56 90C64 82 70 72 76 60M104 90C96 82 90 72 84 60"/><path class="coral" d="M70 32C74 36 86 36 90 32L86 40C84 60 84 76 88 92C104 92 112 98 110 103C106 112 54 112 50 103C48 98 56 92 72 92C76 76 76 60 74 40Z"/></svg></span><span class="says">how volcanoes erupt</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><path class="dash" d="M22 78C62 74 104 60 134 22"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="ochre slim" d="M10 104v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="22" cy="98.5" rx="12" ry="4.2"/><path class="ochre slim" d="M10 97.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="22" cy="92.1" rx="12" ry="4.2"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="ochre slim" d="M39 104v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="51" cy="98.5" rx="12" ry="4.2"/><path class="ochre slim" d="M39 97.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="51" cy="92.1" rx="12" ry="4.2"/><path class="ochre slim" d="M39 91.2v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="51" cy="85.7" rx="12" ry="4.2"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="ochre slim" d="M68 104v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="80" cy="98.5" rx="12" ry="4.2"/><path class="ochre slim" d="M68 97.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="80" cy="92.1" rx="12" ry="4.2"/><path class="ochre slim" d="M68 91.2v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="80" cy="85.7" rx="12" ry="4.2"/><path class="ochre slim" d="M68 84.8v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="80" cy="79.3" rx="12" ry="4.2"/><path class="ochre slim" d="M68 78.4v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="80" cy="72.9" rx="12" ry="4.2"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="ochre slim" d="M97 104v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="98.5" rx="12" ry="4.2"/><path class="ochre slim" d="M97 97.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="92.1" rx="12" ry="4.2"/><path class="ochre slim" d="M97 91.2v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="85.7" rx="12" ry="4.2"/><path class="ochre slim" d="M97 84.8v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="79.3" rx="12" ry="4.2"/><path class="ochre slim" d="M97 78.4v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="72.9" rx="12" ry="4.2"/><path class="ochre slim" d="M97 72v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="66.5" rx="12" ry="4.2"/><path class="ochre slim" d="M97 65.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="109" cy="60.1" rx="12" ry="4.2"/></svg><svg viewBox="0 0 160 120" class="up edge-ochre"><path class="ochre slim" d="M126 104v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="98.5" rx="12" ry="4.2"/><path class="ochre slim" d="M126 97.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="92.1" rx="12" ry="4.2"/><path class="ochre slim" d="M126 91.2v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="85.7" rx="12" ry="4.2"/><path class="ochre slim" d="M126 84.8v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="79.3" rx="12" ry="4.2"/><path class="ochre slim" d="M126 78.4v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="72.9" rx="12" ry="4.2"/><path class="ochre slim" d="M126 72v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="66.5" rx="12" ry="4.2"/><path class="ochre slim" d="M126 65.6v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="60.1" rx="12" ry="4.2"/><path class="ochre slim" d="M126 59.199999999999996v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="53.7" rx="12" ry="4.2"/><path class="ochre slim" d="M126 52.8v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="47.3" rx="12" ry="4.2"/><path class="ochre slim" d="M126 46.4v-5.5a12 4.2 0 0 1 24 0v5.5a12 4.2 0 0 1 -24 0Z"/><ellipse class="sand slim" cx="138" cy="40.9" rx="12" ry="4.2"/></svg></span><span class="says">how interest adds up</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120" class="up edge-blue"><path class="sand" d="M25 9h110v88h-110Z"/><path class="blue slim" d="M25 31h22v22h-22ZM25 75h22v22h-22ZM47 9h22v22h-22ZM47 53h22v22h-22ZM69 31h22v22h-22ZM69 75h22v22h-22ZM91 9h22v22h-22ZM91 53h22v22h-22ZM113 31h22v22h-22ZM113 75h22v22h-22Z"/><circle class="coral slim" cx="58" cy="20" r="4"/><circle class="coral slim" cx="102" cy="20" r="4"/><circle class="coral slim" cx="36" cy="42" r="4"/><circle class="coral slim" cx="124" cy="42" r="4"/><circle class="coral slim" cx="36" cy="86" r="4"/><circle class="coral slim" cx="124" cy="86" r="4"/><path class="red" d="M80 50L80 20M77.8 23.9L80 20L82.2 23.9"/><path class="red" d="M80 20L95 20M91.1 17.8L95 20L91.1 22.2"/></svg><svg viewBox="0 0 160 120" class="up edge-white"><g transform="translate(67 48) scale(1.08)"><path class="white" d="M4 23H21C22 13 20 5 12 3.5L10.5 .5L8 4C4.5 6 3 9.5 .8 13.5C.2 15 1.5 17 3 16.5L6 15C8 15 9.5 14.5 11 13C10.5 17 5 18 4 23Z"/><circle class="ink" cx="8" cy="8" r="1"/><path class="thin" d="M14 6C17 9 18 14 17.5 19"/></g></svg></span><span class="says">how a knight moves</span></li>
+      <li><span class="fig" aria-hidden="true"><svg viewBox="0 0 160 120"><text class="mono" x="27" y="92">0</text><text class="mono" x="57" y="92">1</text><text class="mono" x="87" y="92">2</text><text class="mono" x="117" y="92">3</text><path class="dash" d="M134 42h14M134 74h14M148 42v32"/><path class="thin" d="M141 26L141 38M143.2 34.1L141 38L138.8 34.1"/><text class="mono" x="66" y="26">a[1]</text><path class="thin" d="M57 30V37"/></svg><svg viewBox="0 0 160 120" class="up edge-blue"><path class="blue" d="M12 42h30v32h-30Z"/><text class="mono big" x="27" y="64">3</text><path class="coral" d="M42 42h30v32h-30Z"/><text class="mono big" x="57" y="64">8</text><path class="blue" d="M72 42h30v32h-30Z"/><text class="mono big" x="87" y="64">5</text><path class="blue" d="M102 42h30v32h-30Z"/><text class="mono big" x="117" y="64">9</text></svg></span><span class="says">how Python lists work</span></li>
     </ul>
   </section>
 
-  <section class="wrap part" id="install" aria-labelledby="install-t">
-    <h2 id="install-t">Get learn</h2>
-    <p class="under">Eight ways to add it. Pick where you chat.</p>
+  <section class="wrap part beside" id="install" aria-labelledby="install-t">
+    <div class="head">
+      <h2 id="install-t">Get learn</h2>
+      <p>Eight ways to add it. Pick where you chat.</p>
+      <p class="works">Works with Claude, Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor and VS Code.</p>
+    </div>
     <div class="kit">
       <div class="tabs" hidden>
-        <p id="via">Install via</p>
-        <div role="tablist" aria-labelledby="via">
+        <div role="tablist" aria-label="Install via">
           <button type="button" role="tab" id="tab-agent" aria-controls="install-agent">Your agent</button>
           <button type="button" role="tab" id="tab-desktop" aria-controls="install-desktop">Claude Desktop</button>
           <button type="button" role="tab" id="tab-web" aria-controls="install-web">Claude web</button>
@@ -391,11 +276,11 @@
         <p class="needs">Needs Node 20.6 or newer.</p>
       </div>
 
-      <p class="then"><svg class="i tile" aria-hidden="true"><use href="#i-search"/></svg><span>Turn on web search and say: <b>Teach me quicksort</b></span></p>
+      <p class="then">Turn on web search and say: <b class="marked" id="asked">Teach me how tides work</b></p>
     </div>
   </section>
 
-  <section class="wrap part" id="faq" aria-labelledby="faq-t">
+  <section class="wrap part beside" id="faq" aria-labelledby="faq-t">
     <h2 id="faq-t">Questions</h2>
     <div class="questions">
       <details>
@@ -404,7 +289,7 @@
       </details>
       <details>
         <summary>Which apps show the lesson in the chat?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-        <p>Claude does: on the web, on phones and in Claude Desktop. In a terminal, like Claude Code, the lesson opens as a page in your browser.</p>
+        <p>Claude does: on the web, on phones and in Claude Desktop. Newer versions of Cursor and VS Code can too. In a terminal, like Claude Code, the lesson opens as a page in your browser.</p>
       </details>
       <details>
         <summary>Can I trust what it teaches?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
@@ -417,17 +302,18 @@
     </div>
   </section>
 
-  <section class="wrap part" aria-labelledby="last-t">
-    <div class="last">
-      <h2 id="last-t">What will you learn first?</h2>
+  <section class="wrap part last" aria-labelledby="last-t">
+    <h2 id="last-t">What will you <span class="marked arrives">learn first?</span></h2>
+    <div class="ways">
       <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
       <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
-      <a class="other" href="#install">Or pick another way to add it</a>
+      <a class="btn quiet" href="#install">Another way to add it</a>
     </div>
   </section>
+  </div>
 </main>
 
-<footer class="wrap foot-of-page">
+<footer class="wrap foot">
   <a class="brand" href="#top" aria-label="learn, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>learn</a>
   <nav aria-label="Footer">
     <a href="#what">What it does</a>
@@ -437,12 +323,11 @@
     <a href="https://www.npmjs.com/package/visualize-mcp">npm</a>
     <a href="https://github.com/wilsont306/visualize-mcp/blob/main/LICENSE">MIT licence</a>
   </nav>
-  <p>On npm it is visualize-mcp. Type: <a href="fonts/newsreader-LICENSE.txt">Newsreader</a>, <a href="fonts/geist-LICENSE.txt">Geist</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>.</p>
+  <p>On npm it is visualize-mcp. Type: <a href="fonts/newsreader-LICENSE.txt">Newsreader</a>, <a href="fonts/geist-LICENSE.txt">Geist</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>. Photos in the lessons: <a href="lessons/photos.txt">who took them</a>.</p>
 </footer>
 <p class="sr" role="status" id="heard"></p>
 
-<!-- Icons: Lucide 1.96.0, ISC licence (lucide-LICENSE.txt). An i- symbol is the Lucide icon of that name; the m- ones
-     put its check and x in a disc. -->
+<!-- Icons: Lucide 1.96.0, ISC licence (lucide-LICENSE.txt). An i- symbol is the Lucide icon of that name. -->
 <svg class="icons" aria-hidden="true">
   <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
@@ -451,38 +336,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
-  <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
-  <symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
-  <symbol id="i-message-square" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
-  <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
-  <symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
-  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
-  <symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/></symbol>
-  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
-  <symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
-  <symbol id="i-corner-down-left" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
-  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
   <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
-  <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
-  <symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
-  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
-  <symbol id="i-square-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
-  <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol>
-  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
-  <symbol id="i-mouse-pointer-2" viewBox="0 0 24 24"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></symbol>
-  <symbol id="i-code-xml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
-  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
-  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
-  <symbol id="i-chart-column-increasing" viewBox="0 0 24 24"><path d="M13 17V9"/><path d="M18 17V5"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 17v-3"/></symbol>
-  <symbol id="i-landmark" viewBox="0 0 24 24"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></symbol>
-  <symbol id="i-rotate-3d" viewBox="0 0 24 24"><path d="m15.194 13.707 3.814 1.86-1.86 3.814"/><path d="M16.472 7.528A5 10 0 1 0 13 21.798"/><path d="M21.798 11A10 5 0 1 0 19 15.57"/></symbol>
-  <symbol id="m-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/><path d="M17 8.5l-6.7 7L7 12.2"/></symbol>
-  <symbol id="m-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/><path d="M15.7 8.3l-7.4 7.4M8.3 8.3l7.4 7.4"/></symbol>
 </svg>
 </body>
 </html>
