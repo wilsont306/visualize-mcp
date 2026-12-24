@@ -472,8 +472,10 @@ Five kinds. One state set for all of them.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's.
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
-  change or write. "Edit and run" (or Run) and "Reset code" are compact, under the code, with how to leave the box by
-  keyboard beside them once it has had the focus.
+  change or write. Once a guess is checked, or the code was run, the second button at the foot runs it as it is now: "Edit
+  and run" after a guess, else "Run again". Code to change or write has a compact "Run" under it, to try it before Check.
+  "Reset code" is compact and under the code too, once it is changed, with how to leave the box by keyboard beside it once
+  the box has had the focus.
 - Must not: be a dark box in a light look; use a size other than `--ds-code`; offer three actions at the foot.
 
 ### Tables
