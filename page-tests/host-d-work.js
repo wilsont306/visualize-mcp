@@ -412,8 +412,17 @@ function measure({ width, touch, stands }) {
   return { off: [...off], stood };
 }
 
-// Pictures of the states, for the sheets that SHOTS saves.
+// Pictures of the states, for the sheets that SHOTS saves. Each is taken once two in a row are alike: the browser's own
+// ring turns over a clip for a moment after it has loaded.
 const pictures = new Map();
+async function picture(tab, frame) {
+  let last = null;
+  return until(async () => {
+    const [before, png] = [last, await snap(tab, frame)];
+    last = png;
+    return before?.equals(png) && png;
+  }, Boolean, 'a picture at rest');
+}
 for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
   for (const theme of ['dark', 'light']) {
     test(`the work of every step at ${width}px, in Claude's ${theme} look: its parts on the card's edges, its words and code in the system's sizes on grounds of the look, easy to read and big enough to press`, { timeout: 420000 }, async (t) => {
@@ -429,7 +438,7 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
             const { low } = await lowContrast(frame, '#cards, #next', CHATS[theme]);
             for (const part of found.stood) stood.add(part);
             for (const line of [...found.off, ...low]) if (!off.has(line)) off.set(line, `${name}: ${line}`);
-            if (SHOTS) pictures.set(`${name}, ${place}, ${theme}`, await snap(tab, frame));
+            if (SHOTS) pictures.set(`${name}, ${place}, ${theme}`, await picture(tab, frame));
           };
           await walk({ ...host, see });
         });
@@ -546,7 +555,7 @@ test('in the chat on a phone the bars, what the move does and Next move are in o
   }
 });
 
-test('nothing under the caption and the count moves from move to move, however long they get, at every width and with Larger text', { timeout: 240000 }, async () => {
+test('nothing under the caption and the count moves from move to move, however long they get, at every width and with Larger text, and the first line of the count is level with Back', { timeout: 240000 }, async () => {
   const eight = [38, 81, 22, 48, 13, 69, 93, 14];
   const runs = [['quick', eight], ['bubble', eight], ['quick', [...eight, 57, 5, 76, 31]]];
   for (const options of [{ place: 'full' }, { place: 'full', width: 1100 }, { place: 'panel', choose: ['Larger'] }, { place: 'phone', choose: ['Larger'] }, { place: 'phone', width: 320 }]) {
@@ -566,9 +575,15 @@ test('nothing under the caption and the count moves from move to move, however l
             lines.add(Math.round(said.getBoundingClientRect().height));
             for (const [part, top] of Object.entries(where())) if (top !== first[part]) moved.push(`${part} by ${top - first[part]}px at move ${k}`);
           }
-          return { moved, grew: lines.size > 1 };
+          const [count, back] = [step.querySelector('.count'), step.querySelector('.algo-controls .btn').lastChild].map((words) => {
+            said.selectNodeContents(words);
+            const { top, bottom } = said.getClientRects()[0];
+            return (top + bottom) / 2;
+          });
+          return { moved, grew: lines.size > 1, lower: count - back };
         }, trace(algorithm, input).steps.length);
         assert.deepEqual(seen.moved, [], `${JSON.stringify(options)}, ${algorithm} on ${input.length} numbers`);
+        assert.ok(Math.abs(seen.lower) <= 1, `${JSON.stringify(options)}: the count is ${seen.lower}px lower than Back`);
         grew += seen.grew;
       });
     }
