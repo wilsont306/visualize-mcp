@@ -416,6 +416,7 @@ test('a minus may have a space before the number or the letter it belongs to, bu
   }
   for (const name of ['x', 'b', 'sin x', 'cos x', 'tan x', 'ln x', 'log x', 'kx + 3', 'GMm/r', 'dy / dx', 'ab^2', 'uv · w', 'ab × c']) assertMarks([[`-${name}`, name === 'b' ? [] : [`- ${name}`], [name, `--${name}`]]]);
   for (const word of ['and', 'or', 'to', 'from', 'than', 'is']) assertMarks([[`${word} -3`, [`${word} - 3`], [`${word} 3`]]]);
+  for (const word of ['return', 'else', 'and', 'or', 'not']) assertMarks([[`${word} -x + 1`, [`${word} -x+1`], [`${word} x + 1`, `${word}-x + 1`]]]);
   for (const before of '([{,;=<≤>≥≠≈→∈*×·/÷^+') assertMarks([[`x${before}-5`, [`x${before}- 5`], [`x${before}5`]]]);
   for (const value of ['5', '.5', '(a + b)', '√5', '|b|']) assertMarks([[`x = -${value}`, [`x = - ${value}`, `x=-${value}`], [`x = ${value}`]]]);
   assertMarks([
@@ -426,6 +427,18 @@ test('a minus may have a space before the number or the letter it belongs to, bu
     ['(3, -y)', ['(3, - y)', '(3,-y)'], ['(3, y)', '(-3, y)']],
     ['{-1, 1}', ['{- 1, 1}', '{-1,1}'], ['{1, 1}']],
     ['3 × -2', ['3 × - 2', '3×-2'], ['3 - 2']],
+    ['5 - -3', ['5 - - 3', '5--3'], ['5 - 3', '5 + 3']],
+    ['-£5', ['- £5', '-£ 5'], ['£5', '+£5']],
+    ['x = -£5', ['x = - £5', 'x=-£5'], ['x = £5']],
+    ['£5 - £3', ['£5-£3'], ['£5 £3', '£5 + £3']],
+    ['£5-£3', ['£5 - £3'], ['£5£3']],
+    ['5 € - 3 € = 2 €', ['5€-3€=2€', '5€ - 3€ = 2€'], ['5 € + 3 € = 2 €', '5 - 3 = 2']],
+    ['$x = -$y', ['$x = - $y', '$x=-$y'], ['$x = $y', '$x = - y']],
+    ['$x=-$y', ['$x = -$y'], ['$x=$y']],
+    ['50 % + 20 %', ['50%+20%'], ['50 % - 20 %']],
+    ['20 ° ± 5 °', ['20°±5°'], ['20 ± 5']],
+    ['10 % -3', ['10%-3'], ['10 % 3']],
+    ['f $ g x', ['f$g x'], ['f g x']],
     ['2^-1', ['2^ -1', '2^- 1'], ['2^1', '2-1']],
     ['y = -|x|', ['y = - |x|', 'y=-|x|'], ['y = |x|']],
     ['x = ±√2', ['x=±√2', 'x = ± √2', 'x = ±√ 2'], ['x = √2', 'x = -√2', 'x = ±2']],
@@ -465,6 +478,8 @@ test('a minus may have a space before the number or the letter it belongs to, bu
     ['x <- y', ['x<-y'], ['x < -y', 'x < - y']],
     ['CFLAGS=-O2', [], ['CFLAGS=- O2']],
     ['x=-$a', [], ['x =-$a', 'x = -$a']],
+    ['x=-$1', [], ['x =-$1', 'x = -$1']],
+    ['monitor -t 5s', [], ['monitor -t 5 s', 'monitor - t 5s']],
     ['if (-d $dir) {', [], ['if (- d $dir) {']],
     ["if (-e 'a') {", [], ["if (- e 'a') {"]],
     ['(-f a.txt)', [], ['(- f a.txt)']],
@@ -710,6 +725,11 @@ test('in a regular expression every space counts, and so in a web address', () =
     ['(cat|dog)', [], ['( cat|dog )', '(cat | dog)']],
     ['gr[ae]y', [], ['gr[ae ]y']],
     ['(ab)+', [], ['(ab )+']],
+    ['s/1/2/', [], ['s/1/ 2/', 's/1 /2/']],
+    ['%s/1/2/g', [], ['%s/1/ 2/g']],
+    ['m/s/s/s/s', ['m / s / s / s / s'], ['m/s/s/s']],
+    ['s/t/2', ['s / t / 2'], ['s/t', 's2/t']],
+    [':%s/1/2/g', [], [':%s/1/ 2/g', ':%s/1/2/']],
     ['((ab)*)', [], ['((ab )*)']],
     ['[ab]+$', [], ['[ab ]+$']],
     ['(ha){3}', [], ['(ha ){3}']],

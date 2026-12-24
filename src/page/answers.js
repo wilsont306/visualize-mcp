@@ -134,7 +134,7 @@ const WHOLE = new RegExp(
     // In HTML the code of a sign, "&lt;".
     /&(?:#\w+|lt|gt|amp|quot|apos|nbsp|copy)(?:;|$)/,
     // The start of "name='Ana'", "name=$1", "dir=/tmp" and "--color=auto": a shell takes no space there.
-    /^(?:local )?[\p{L}_][\p{L}\p{N}_]*=(?:\$[\p{L}\p{N}_]*|(?=['"`/]))|^--[\p{L}\p{N}-]+=/,
+    /^(?:local )?[\p{L}_][\p{L}\p{N}_]*=(?:-?\$[\p{L}\p{N}_]*|(?=['"`/]))|^--[\p{L}\p{N}-]+=/,
     // A regular expression between slashes, "split(/, /)", and a web address, or the part of one that asks for something, "?q=cats",
     // or has a sign written as a number in it, "hello%20world".
     /(?<=^|[([{=,:;!?&|] ?|return )\/[^/*][^/]*\/|(?:https?:\/\/|www\.)[^\s'"`(),;<>]+|[^\s'"`()]*\?[\p{L}_]+=(?!=)[^\s'"`(),;]*|[^\s'"`(),%]*%(?:\d[\da-f]|[a-f]\d)(?=[\p{L}%])[^\s'"`(),]*/,
@@ -163,9 +163,9 @@ const PSEUDO = /(?:(?<!:):\p{L}[\p{L}-]*|^(?:not|is|where|has)(?=\([.#[:]))/.sou
 // Every place where a typed answer may have a space or not.
 const FREE = new RegExp(
   anyOf(
-    // Round a sign with a space on both sides: "x = 5", "a -> b". (Not the last star of "0 9 * * 1".)
-    /(?<! \*) [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=(?:[-+±] ?[√|.]?|[!*&$@~¬√|.#\\])?[\p{L}\p{N}_([{\0])/,
-    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0′])/.source}${OPERATOR}${/(?=(?:[-+±][√|]?|[!*&$@~¬√|\\])?[\p{L}\p{N}_([{\0])/.source}`,
+    // Round a sign with a space on both sides: "x = 5", "a -> b". (Not the last star of "0 9 * * 1", nor the unit in "5 € - 3 €".)
+    /(?<! \*)(?! [%°\p{Sc}] [-+±] ) [^\p{L}\p{N}\s_.,;()[\]{}\\\0]+ (?=(?:[-+±] ?[√|.\p{Sc}]?|[!*&\p{Sc}@~¬√|.#\\])?[\p{L}\p{N}_([{\0])/,
+    `${/(?<=[\p{L}\p{M}\p{N}_)\]}\0′])/.source}${OPERATOR}${/(?=(?:[-+±][√|\p{Sc}]?|[!*&\p{Sc}@~¬√|\\])?[\p{L}\p{N}_([{\0])/.source}`,
     // Beside a comma, and round the colon of "a: b" and the bar of "P(A|B)".
     / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?:\*?pr?\(|(?![\p{L}+*?{])))/,
     // Inside brackets, and before them: "print (x)". But "[link] (address)" is no link, nor "a [href]" the CSS "a[href]", nor
@@ -179,7 +179,7 @@ const FREE = new RegExp(
     `${NOT_IN_CSS}${NUMBER_AND_UNIT}`,
     // After the sign of a number, "$ 5" or "√ x", and after the minus of one, "- 3", "3 and - 3", "x = - b" or "f(- x)" (but "(- x)" may
     // be Lisp, "(-d $dir)" asks for a folder in Perl, and "[-g]" is an option).
-    /(?<=\p{Sc}) ?(?=\p{N})|(?<=[√¬]) ?|(?<=(?:^|[([{,;=<≤>≥≠≈→∈*×·/÷^+] ?|(?:and|or|to|from|than|is) )[-+±]) ?(?=[\p{N}.(√|])/,
+    /(?<=\p{Sc}) ?(?=\p{N})|(?<=[√¬]) ?|(?<=(?:^|[([{,;=<≤>≥≠≈→∈*×·/÷^+] ?|(?:-|and|or|to|from|than|is) )[-+±]) ?(?=[\p{N}\p{Sc}.(√|])/,
     /(?<=[,=<≤>≥≠≈→∈×·÷] [-±]) ?(?=\p{L})|(?<=\([-±])(?=\p{L}(?! [./~$\0\p{L}]))/,
     /(?<=^[-±])(?=\p{L}(?![\p{L}.])|\p{L}+ ?[/+·×^]|(?:sin|cos|tan|ln|log)(?!\p{L}))/,
     // After a sign at the start, "=SUM(A1:A5)", "!x" or "+ C", and before one at the end, "n!" or "i++", or "i++)" in a loop.
@@ -198,12 +198,12 @@ const FREE = new RegExp(
 // But in a shell's command a space ends a word, so it counts everywhere except round "|", "&&" or ">" and beside ";":
 // "export X = 5", "chmod u + x a.sh", "head -n 5a.txt" and "cd my app" are all wrong. A command is known by its first word
 // (but "ls = [1, 2]" is Python, "mv - mu" a sum and "ping pong" a game), by an option ("ls -l", "ls --color=auto", or "-a" alone, but
-// "-x" and "-b / 2a" are sums), by a test
+// "-x", "-b / 2a" and "return -x" are sums), by a test
 // ([ "$a" = "$b" ]), by "2>" or ">&2", or by a list in braces that belongs to a word: "{a,b}.txt", "src/{a,b}", "{1..5}".
 const SHELL = new RegExp(
   anyOf(
     /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt(?:-get)?|sudo|docker|chmod|chown|umask|(?:alias|kill|sleep|ping|exit)(?=.*[^\p{L} ])) (?!=|(?:[-+/^·×÷±≤≥≠≈→∈]|[<>!]=) [\p{L}\p{N}(√])|^export \S+=/,
-    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|^-(?!(?:x|sin|cos|tan|ln|log)(?!\p{L}))[a-z]+(?:\d*$|, ?--| (?:["'./~$](?! )|[\p{L}\p{N}]))/,
+    /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )(?<!(?<!\p{L})(?:return|else|and|or|not) )--?\p{L}|^-(?!(?:x|sin|cos|tan|ln|log)(?!\p{L}))[a-z]+(?:\d*$|, ?--| (?:["'./~$](?! )|[\p{L}\p{N}]))/,
     /\[ "?\w*\$| [12]>|>&\d/,
     /[./]\{[^\s(}]*,|\{(?:[\p{L}\p{N}]+\.\.|[^\s(}]*,[^\s(}]*\}[./\p{L}][^\s(]*(?!\S))/,
   ),
@@ -212,11 +212,11 @@ const SHELL = new RegExp(
 const FREE_IN_SHELL = / [|&<>]{1,2} | ?; ?|(?<= [12]>>?) ?(?!&)/gu;
 // And in a regular expression every space counts: "[a-z ]+", "\d{2, 4}" and "(ab )+" find something else than "[a-z]+",
 // "\d{2,4}" and "(ab)+". It is known by "\d" or "\.", by "(?:", by a "^" at its start, by "[^a]" or a range, unless that is an
-// index ("x[n-k]"), and with no space in it by "cat|dog", "gr[ae]y", "(ab)+", "(ab){2}" or "a{2,}". So it does in Lisp, where the
-// sign comes first: "(* 2 x)" is not "(* 2x)", nor "(- 5)" "(-5)".
+// index ("x[n-k]"), and with no space in it by "cat|dog", "gr[ae]y", "(ab)+", "(ab){2}" or "a{2,}". So it does where a command
+// puts one text for another, "s/1/2/", and in Lisp, where the sign comes first: "(* 2 x)" is not "(* 2x)", nor "(- 5)" "(-5)".
 const REGEX = new RegExp(
   anyOf(
-    /\\(?:[dwsb](?!\p{L})|[.+*?^])|\(\?[:=!<a-z]|^\^/,
+    /\\(?:[dwsb](?!\p{L})|[.+*?^])|\(\?[:=!<a-z]|^\^|^%?s\/[^/]*\/[^/]*\//,
     /(?<![\p{L}\p{N}_)\]])\[(?:\^|[^\]\s=]*(?:(?<!\p{L})\p{L}-\p{L}(?!\p{L}(?!-))|\p{N}-\p{N})[^\]\s]*\])/,
     /\([-+*/<>] [\p{L}\p{N}][^\s(),]*(?:\)| (?![-+±*×·/÷^=<>] ))/,
     /^(?!pr?\()\S*(?:\p{L}\|\p{L}|[^[]\]\p{L}|[)\]](?:[+*](?:[)$]|$)|\{\d+[,}])|[\p{L}\p{N}.]\{\d+,\d*\}|\{\d+,\})\S*$/,
