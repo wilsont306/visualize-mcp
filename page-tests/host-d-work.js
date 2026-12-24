@@ -8,6 +8,7 @@
 // there is nothing too small to press. The first test does all of it from start to end, as a student would.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { ALGORITHMS, trace } from '../src/engines/algorithms.js';
 import { useHost, results, openHost, until, now, primary, label, press, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, loadClip, trackHands, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
@@ -24,11 +25,11 @@ const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: 
 
 // Opens a lesson in one of them, closed after use. width: another than the place's. full: in full screen, so tall.
 // choose: what the student picks in the settings, by its words there. change: other values for some of the lesson's
-// blocks, by their id. python: the page gets Python from a local copy ('runs'), is refused it ('fails'), or is left
-// loading it. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be. only: the
-// ids of the blocks the lesson has, if not all. chat: what becomes of its messages (TAKES). start: the button of the first
-// card that begins the lesson, if not the main one.
-async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, python, photo, cap, only, chat = 'takes', start }, use) {
+// blocks, by their id. only: the ids of the blocks the lesson has, if not all. blocks: others than its own. python: the
+// page gets Python from a local copy ('runs'), is refused it ('fails'), or is left loading it. photo: a step's photo, by
+// the step's id, in this shape. cap: how tall the chat lets the view be. chat: what becomes of its messages (TAKES).
+// start: the button of the first card that begins the lesson, if not the main one.
+async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, blocks: other, python, photo, cap, only, chat = 'takes', start }, use) {
   const { touch = false } = PLACES[place];
   const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
   const host = await openHost(TAKES[chat], context, { width, touch });
@@ -40,7 +41,7 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACE
     if (python === 'runs') await servePython(tab);
     else await tab.route(/cdn\.jsdelivr\.net/, python === 'fails' ? (route) => route.abort() : () => {});
     const { args, result } = results[example];
-    const blocks = result.structuredContent.lesson.blocks.filter((b) => !only || only.includes(b.id)).map((b) => ({ ...b, ...change[b.id] }));
+    const blocks = other ?? result.structuredContent.lesson.blocks.filter((b) => !only || only.includes(b.id)).map((b) => ({ ...b, ...change[b.id] }));
     if (photo) {
       const [[id, shape]] = Object.entries(photo);
       const [w, h] = { landscape: [960, 533], portrait: [600, 800] }[shape];
@@ -1030,6 +1031,58 @@ test("a drawing's labels are the page's small text at every width, one pixel to 
       assert.ok(tall > 340 && tall <= 360, `at ${width}px it is ${tall}px tall`);
     }
   });
+});
+
+// The drawings of five lessons that Claude wrote, and a few everyday ones: a tree, a stack, a house.
+const DRAWINGS = JSON.parse(readFileSync(new URL('../test/drawings.json', import.meta.url), 'utf8')).map((d) => ({ type: 'diagram', title: d.id, ...d }));
+test("in the drawings of real lessons every label is whole, clear of the shapes' lines and of each other, and in its shape or on a line into it, and no line runs through a word: in the chat on a phone, with Larger text there, in full screen, in the panel and in the chat on a computer", { timeout: 240000 }, async () => {
+  for (const options of [{ place: 'phone' }, { place: 'phone', choose: ['Larger'] }, { place: 'phone', full: true }, { place: 'panel' }, { place: 'chat' }]) {
+    await lessonIn('quicksort', { ...options, blocks: DRAWINGS }, async ({ frame, card }) => {
+      for (const { id, labels } of DRAWINGS) {
+        await goTo(frame, id);
+        const { faults, ...drawn } = await card.locator('svg.doodle').evaluate((svg) => {
+          // Points along a line of the drawing, on the screen; and whether one is in a box, or up to by px outside it.
+          const along = (path) => {
+            const [long, m] = [path.getTotalLength(), path.getScreenCTM()];
+            return Array.from({ length: Math.ceil(long / 2) + 1 }, (_, i) => path.getPointAtLength(Math.min(long, i * 2)).matrixTransform(m));
+          };
+          const isIn = ({ x, y }, box, by = 0) => x > box.left - by && x < box.right + by && y > box.top - by && y < box.bottom + by;
+          const all = [...svg.querySelectorAll('.label')].map((g) => {
+            const lines = [...g.querySelectorAll('tspan')].map((line) => {
+              const range = document.createRange();
+              range.selectNodeContents(line);
+              const { left, right, top, bottom, height } = range.getBoundingClientRect();
+              return { left, right, top: top + height * 0.2, bottom: bottom - height * 0.2 }; // its letters, without the blank over and under them
+            });
+            const leader = g.querySelector('.leader');
+            const [first, last] = [lines[0], lines.at(-1)];
+            return { says: g.textContent, shape: svg.querySelector(`[data-shape="${g.dataset.label}"]`), lines, leader: leader && along(leader), middle: new DOMPoint((first.left + first.right) / 2, (first.top + last.bottom) / 2) };
+          });
+          const ink = [...svg.querySelectorAll('.shape .line')].flatMap(along);
+          const room = svg.getBoundingClientRect();
+          const faults = [];
+          for (const a of all) {
+            const ends = a.leader?.at(-1) ?? a.middle;
+            if (!isIn(ends, a.shape.getBoundingClientRect(), 3)) faults.push(`"${a.says}" is not in its shape, and no line leads there`);
+            const fill = a.shape.querySelector('.fill');
+            if (!a.leader && fill?.isPointInFill(a.middle.matrixTransform(fill.getScreenCTM().inverse()))) faults.push(`"${a.says}" has hatching behind it`);
+            for (const line of a.lines) {
+              if (line.left < room.left - 1 || line.right > room.right + 1 || line.top < room.top - 1 || line.bottom > room.bottom + 1) faults.push(`"${a.says}" is cut off`);
+              if (ink.some((p) => isIn(p, line))) faults.push(`"${a.says}" is on the drawing`);
+              for (const b of all.filter((other) => other !== a)) {
+                if (b.lines.some((other) => line.left < other.right && other.left < line.right && line.top < other.bottom && other.top < line.bottom)) faults.push(`"${a.says}" is on "${b.says}"`);
+                if (b.leader?.some((p) => isIn(p, line))) faults.push(`the line of "${b.says}" runs through "${a.says}"`);
+              }
+            }
+          }
+          return { faults, words: all.length, scale: Math.round(svg.getScreenCTM().a * 100) / 100, size: getComputedStyle(svg.querySelector('text')).fontSize };
+        });
+        const where = `${id}, ${JSON.stringify(options)}`;
+        assert.deepEqual(faults, [], where);
+        assert.deepEqual(drawn, { words: labels.length, scale: 1, size: options.choose ? '17.5px' : '14px' }, where);
+      }
+    });
+  }
 });
 
 test('a drawing shows wherever a lesson puts one: by itself, with steps and stages, on the back of a card, in an answer and in a question about its parts; the parts a step or an answer is about are lit, and the rest step back', { timeout: 60000 }, async () => {
