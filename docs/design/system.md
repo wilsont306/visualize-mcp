@@ -528,8 +528,8 @@ All use the card, the type and the spacing above, at most two short sentences an
 - Once it is all there the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will
   be, so what is written stays where it is when that comes. The page learns only then how tall the photo is, or that none
   was found, how long its credit is, and a skill's safety notes; what is under them moves. On a phone the photo's bar is as
-  tall as a tall photo, and nearly as a 4:3 one, so the steps come up only under a wider one. Where the chat caps the view,
-  the list folds then too.
+  tall as a tall photo, and nearly as a 4:3 one, so most photos hardly move the steps; a wide one brings them up. Where the
+  chat caps the view, the list folds then too.
 - A practice set has a bar for its subject and one for its count: "Writing your practice problems".
 - A lesson that cannot be shown: heading "This lesson can't be shown", one sentence, main "Ask Claude to make it again",
   fold "Details". The same card says that nothing reached the page, that the lesson was stopped, or that it isn't ready
