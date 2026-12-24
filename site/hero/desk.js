@@ -133,11 +133,11 @@ export function desk(stage, { still }) {
     const n = 1 / FAR / d.k, eye = d.F - EYE * d.k; camera.projectionMatrix.makePerspective(-d.W / 2 * n, d.W / 2 * n, eye * n, (eye - d.H) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); d.shade();
   };
   const draw = (dt) => {
-    now?.tick?.(clock, dt); renderer.render(scene, camera); const lines = [];
+    now?.tick?.(clock, dt); renderer.render(scene, camera); const lines = [], covered = (rise.line.value + 1) / 2 * d.W;
     for (const { label, tag } of tags) {
       const p = d.phone && label.phone === false ? null : label.at(d); tag.hidden = !p; if (!p) continue;
       const [x, y, s] = d.spot(p), place = (d.phone && label.phone) || label, [lx, ly] = place.pos ? [d.W / 2 + place.pos[0] * d.k / 100, d.F + place.pos[1] * d.k / 100] : [x + place.to[0] * d.k / 100, y + place.to[1] * d.k / 100], dx = lx - x, aside = Math.abs(dx) > 8;
-      const wide = tag.wide ??= tag.offsetWidth, from = Math.min(x, aside ? (dx < 0 ? lx - wide : lx) : lx - wide / 2); tag.classList.toggle('waits', from < (rise.line.value + 1) / 2 * d.W); if (tag.classList.contains('waits')) continue;
+      const wide = tag.wide ??= tag.offsetWidth, from = Math.min(x, aside ? (dx < 0 ? lx - wide : lx) : lx - wide / 2); tag.classList.toggle('waits', covered > 0 && from < covered); if (tag.classList.contains('waits')) continue;
       tag.style.transform = `translate(${lx}px, ${ly}px) translate(${!aside ? '-50%' : dx < 0 ? '-100%' : '0'}, ${aside ? '-50%' : ly < y ? '-100%' : '0'})`; lines.push(`<g class="${label.look ?? ''}"><path d="M${x} ${y}L${lx - (aside ? Math.sign(dx) * 2 : 0)} ${ly}"/><circle cx="${x}" cy="${y}" r="2.6"/></g>`);
     }
     const drawn = lines.join(''); if (drawn !== d.drawn) marks.innerHTML = d.drawn = drawn;

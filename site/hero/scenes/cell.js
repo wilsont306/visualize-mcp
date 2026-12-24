@@ -6,13 +6,13 @@ import { FLOOR, TAU, outward, plan, ring, strip, walk } from '../plans/cell.js';
 
 const SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff, INK = { thin: new T.Color(C.soft), bold: new T.Color(C.line) }, FAINT = new T.Color(.93, .95, 1);
 
-// What the parts are called and what each does, in at most six words. The first six have a label of their own.
+// What the parts are called and what each does, in at most six words on two lines. The first six have a label of their own.
 const PARTS = {
-  nucleus: ['Nucleus', 'Keeps the cell’s DNA safe'], rough: ['Rough ER', 'Builds and folds proteins'], membrane: ['Cell membrane', 'Decides what gets in and out'],
-  golgi: ['Golgi apparatus', 'Finishes, sorts and packs proteins'], mito: ['Mitochondrion', 'Turns food into usable energy'], lyso: ['Lysosome', 'Breaks down worn-out parts'],
-  dna: ['DNA', 'The recipes for every protein'], nucleolus: ['Nucleolus', 'Makes the parts of ribosomes'], pore: ['Nuclear pore', 'Lets messages out of the nucleus'], ribosome: ['Ribosome', 'Builds proteins from a message'],
-  smooth: ['Smooth ER', 'Makes fats and stores calcium'], vesicle: ['Vesicle', 'Carries cargo around the cell'], thread: ['Microtubule', 'A track that vesicles ride on'], hub: ['Centrioles', 'Sit where the tracks begin'],
-  perox: ['Peroxisome', 'Breaks down fats and poisons'], gate: ['Channel protein', 'A gate through the membrane'],
+  nucleus: ['Nucleus', 'Keeps the\ncell’s DNA safe'], rough: ['Rough ER', 'Builds and\nfolds proteins'], membrane: ['Cell membrane', 'Decides what\ngets in and out'],
+  golgi: ['Golgi apparatus', 'Finishes, sorts\nand packs proteins'], mito: ['Mitochondrion', 'Turns food into\nusable energy'], lyso: ['Lysosome', 'Breaks down\nworn-out parts'],
+  dna: ['DNA', 'The recipes for\nevery protein'], nucleolus: ['Nucleolus', 'Makes the parts\nof ribosomes'], pore: ['Nuclear pore', 'Lets messages\nout of the nucleus'], ribosome: ['Ribosome', 'Builds proteins\nfrom a message'],
+  smooth: ['Smooth ER', 'Makes fats and\nstores calcium'], vesicle: ['Vesicle', 'Carries cargo\naround the cell'], thread: ['Microtubule', 'A track that\nvesicles ride on'], hub: ['Centrioles', 'Sit where\nthe tracks begin'],
+  perox: ['Peroxisome', 'Breaks down fats\nand poisons'], gate: ['Channel protein', 'A gate through\nthe membrane'],
 };
 // The way of a protein: when each stage begins, its most telling moment, the parts at work, the part that is named, what is said.
 const STAGES = [
@@ -24,7 +24,7 @@ const STAGES = [
   { from: 7.4, pose: 8.45, parts: ['golgi'], label: 'golgi', line: 'The Golgi finishes it and sorts it' },
   { from: 8.95, pose: 9.75, parts: ['thread'], label: 'vesicle', line: 'Another vesicle takes it to the membrane' },
   { from: 10.3, pose: 10.95, parts: ['membrane'], label: 'membrane', line: 'The two join, and the protein is out' },
-], END = 11.7, LAST = 'This is how insulin leaves a cell', ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
+], END = 11.7, LAST = ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'So do the enzymes that digest your food', 'A real cell takes half an hour or more'], ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
 const STRAW = { golgi: .4, pore: .4, tails: .6 };   // straw is close to yellow, so these stay a little back while the way is told
 
 /* ---- Bags ---- */
@@ -214,21 +214,28 @@ function mount(d) {
   // A part without a label of its own, or whose label is still under the page of the book, is named beside the place that is pointed at.
   const light = (part, place) => { if (playing || (part === held && !place)) return; held = part; beside = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (beside) tip.copy(place ?? somewhere(part)); mark(); d.wake(); };
   const button = (part, name) => {
-    const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`; b.setAttribute('aria-label', PARTS[part].join(': '));
+    const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`; b.setAttribute('aria-label', PARTS[part].join(': ').replace('\n', ' '));
     b.addEventListener('pointerenter', () => light(part)); b.addEventListener('pointerleave', () => light(null)); b.addEventListener('focus', () => light(part)); b.addEventListener('blur', () => light(null)); b.addEventListener('click', () => light(part)); b.addEventListener('pointermove', (e) => e.stopPropagation());
     b.addEventListener('keydown', (e) => { if (e.key === 'Escape') light(null); if (!step[e.key]) return; e.preventDefault(); buttons[(names.indexOf(part) + step[e.key] + names.length) % names.length].focus(); }); return b;
   };
   // The standing labels. The membrane's own goes to the exit when the protein does.
   const away = (part) => L.leave && part === 'membrane' && now !== null && stage > 6;
-  for (const [part, [place, pos]] of Object.entries(L.labels)) tags[part] = { tag: button(part, `name part${pos[0] < 0 ? ' left' : ''}`), to: L.leave, get pos() { return away(part) ? null : pos; }, at: () => page(away(part) ? open.at(-.2, -.5) : V(...place)) };
+  for (const [part, [place, pos]] of Object.entries(L.labels)) tags[part] = { tag: button(part, `name part${pos[0] < 0 ? ' left' : ''}`), to: L.leave, get pos() { return away(part) ? null : d.phone && part === held ? row(this.at()) : pos; }, at: () => page(away(part) ? open.at(-.2, -.5) : V(...place)) };
   // The parts without a label of their own are reached with the arrow keys from the ones that have one.
   const buttons = names.map((part) => { if (tags[part]) return tags[part].tag; const b = d.names.appendChild(button(part, 'peek')); b.tabIndex = -1; return b; }); extra.className = 'name part'; extra.setAttribute('aria-hidden', 'true');
+  // An open slip is one line of words on a phone. It stands in the free row above the cell or below it, straight over its part.
+  const row = (place) => { const [x, y] = d.spot(place); return [(x - d.W / 2) * 100 / d.k, ((y < d.H * .55 ? 30 : d.H - 31) - d.F) * 100 / d.k]; };
   // How far an open slip has to move to stay on the page.
-  const aside = ({ tag, pos }) => { const x = d.W / 2 + pos[0] * d.k / 100, w = tag.offsetWidth + 6; return pos[0] < 0 ? Math.max(0, w - x) : Math.min(0, d.W - w - x); };
+  const inside = (tag, [x]) => { const w = tag.offsetWidth, left = d.W / 2 + x * d.k / 100 - w * (d.phone ? .5 : x < 0 ? 1 : 0); return Math.max(0, 6 - left) + Math.min(0, d.W - 6 - left - w); };
+  const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   function mark() {
     const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, front = held ?? doing?.label ?? null;
-    for (const [part, own] of Object.entries(tags)) { const n = over && !d.phone ? ROUTE.indexOf(part) + 1 : 0; own.look = part === front ? 'on' : now !== null && !ROUTE.includes(part) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look); own.tag.classList.toggle('open', part === held); own.tag.style.translate = part === held ? `${aside(own)}px calc(50% - 13px)` : ''; if (n && !held) own.tag.dataset.n = n; else delete own.tag.dataset.n; }
-    other = (held ? beside : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (other) extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`;
+    for (const [part, { tag, pos }] of Object.entries(tags)) { const n = over && !d.phone && !held ? ROUTE.indexOf(part) + 1 : 0; tag.classList.toggle('open', part === held); tag.style.translate = part === held && pos ? `${inside(tag, pos)}px ${d.phone ? 0 : 'calc(50% - 13px)'}` : ''; if (n) tag.dataset.n = n; else delete tag.dataset.n; }
+    // The others step back, and are gone where the open slip lies over them.
+    const slip = tags[held]?.tag.getBoundingClientRect(), under = (tag) => (d.phone ? held : slip && meet(slip, tag.getBoundingClientRect()));
+    for (const [part, own] of Object.entries(tags)) { own.look = part === front ? 'on' : (now !== null && !ROUTE.includes(part)) || under(own.tag) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look); }
+    other = (held ? beside : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (!other) return;
+    extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`; extra.hidden = false; extra.style.translate = held && d.phone ? `${inside(extra, row(tip))}px 0` : '';
   }
   // What lies under the pointer. Small things are found a few pixels beside them, too.
   const find = (x, y) => { let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const near = d.hit(x + a, y + b, fine); if (near) { hit = near; break; } } let part = hit?.object.userData.part ?? null; if (part === 'rough') { const { x, z } = g.worldToLocal(hit.point.clone()); if (z < 0 && x > (L.change[0] + L.change[1]) / 2) part = 'smooth'; } if (part && hit.instanceId !== undefined && part !== 'pore') page(hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12)); return [part, hit?.point]; };
@@ -241,7 +248,7 @@ function mount(d) {
   }
   // The next one: those sent before stay outside, in a paler tone.
   const send = () => { sent++; gone.set(L.out.flatMap(([x, z], k) => berry.map((b) => ((k < sent || sent >= L.out.length) && k !== sent % L.out.length ? { p: open.at(x, z, .16).add(b) } : nowhere)))); };
-  const labels = [...Object.values(tags), { tag: extra, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
+  const labels = [...Object.values(tags), { tag: extra, get pos() { return held && d.phone ? row(tip) : null; }, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
   return {
     labels,
     act() {
@@ -251,7 +258,7 @@ function mount(d) {
     },
     tick(t, dt) {
       if (playing && (now = Math.min(END, now + dt)) === END) { playing = false; d.button('Send another'); }
-      if (now !== null) { const i = now === END ? STAGES.length : STAGES.findLastIndex((x) => now >= x.from), who = tell(now); if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST); mark(); } if (other && !held) page(tip.copy(who)); }
+      if (now !== null) { const i = now === END ? STAGES.length : STAGES.findLastIndex((x) => now >= x.from), who = tell(now); if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST[sent % LAST.length]); mark(); } if (other && !held) page(tip.copy(who)); }
       if (aim) { light(...find(...aim)); aim = null; }
       if (other) { const [x, y] = d.spot(tip), k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (y > (held ? 100 : 62) ? -36 : 40) * k]; }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
@@ -260,4 +267,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.7, head: .25, phone: 5.75, ground: FLOOR };
+export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.7, head: .29, phone: 5.75, ground: FLOOR };
