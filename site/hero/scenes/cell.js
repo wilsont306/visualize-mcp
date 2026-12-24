@@ -233,8 +233,8 @@ function mount(d) {
 
   /* ---- The hand and the labels: what is pointed at keeps its colour while the rest steps back, and its label says what it does ---- */
   let now = null, playing = false, stage = -1, sent = 0;                    // the story's clock (null: not begun), the stage it is at, how many went out before
-  let held = null, beside = false, aim = null, other = null; const tip = V();   // the part that is lit, whether it is named beside `tip`, where the hand points, the part that the free label names
-  const extra = document.createElement('div'), tags = {}, page = (v) => g.localToWorld(v), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
+  let held = null, apart = false, aim = null, other = null; const tip = V();   // the part that is lit, whether it is named beside `tip`, where the hand points, the part that the free label names
+  const extra = document.createElement('div'), tags = {}, page = (v) => g.localToWorld(v);
   const names = Object.keys(PARTS).filter((part) => solid.some((m) => m.userData.part === part && m.count !== 0) || (part === 'smooth' && !d.phone));
   // A place on a part that has no label of its own: of all its copies, the one nearest to the middle of them.
   const somewhere = (part) => {
@@ -244,7 +244,7 @@ function mount(d) {
   // A part without a label of its own, or whose label is still under the page of the book, is named beside the place that is pointed at.
   const light = (part, place) => {
     if (playing || (part === held && !place)) return; held = part;
-    beside = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (beside) tip.copy(place ?? somewhere(part)); mark(); d.wake();
+    apart = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (apart) tip.copy(place ?? somewhere(part)); mark(); d.wake();
   };
   const words = (part) => `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`;
   const button = (part, name) => {
@@ -261,25 +261,31 @@ function mount(d) {
   const row = (place) => { const [x, y] = d.spot(place); return [(x - d.W / 2) * 100 / d.k, ((y < d.H * .55 ? 30 : d.H - 31) - d.F) * 100 / d.k]; };
   // How far an open slip has to move to stay on the page.
   const inside = (tag, [x]) => { const w = tag.offsetWidth, left = d.W / 2 + x * d.k / 100 - w * (d.phone ? .5 : x < 0 ? 1 : 0); return Math.max(0, 6 - left) + Math.min(0, d.W - 6 - left - w); };
-  const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  // Where the words of the free label go: straight above their place where there is room for them, below it or beside it otherwise.
+  const beside = () => {
+    const [x, y] = d.spot(tip), w = extra.offsetWidth, h = extra.offsetHeight, room = y - h - 3, dx = x < w / 2 + 6 ? 14 : x > d.W - w / 2 - 6 ? -14 : 0, dy = room > 26 ? -Math.min(36, room) : 40;
+    return { dx, dy, left: x + dx - w * (dx < 0 ? 1 : dx ? 0 : .5), top: y + dy - h * (dx ? .5 : dy < 0 ? 1 : 0), width: w, height: h };
+  };
+  const box = (tag) => { const { left, top, width, height } = tag.getBoundingClientRect(), page = d.names.getBoundingClientRect(); return { left: left - page.left, top: top - page.top, width, height }; };
+  const meet = (a, b) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
   function mark() {
     const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, front = held ?? doing?.label ?? null;
+    other = (held ? apart : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`;
+    if (other) { extra.innerHTML = words(front); extra.hidden = false; extra.style.translate = held && d.phone ? `${inside(extra, row(tip))}px 0` : ''; }
     for (const [part, { tag, pos }] of Object.entries(tags)) {
       const n = over && !d.phone && !held ? ROUTE.indexOf(part) + 1 : 0; if (n) tag.dataset.n = n; else delete tag.dataset.n;   // the stations of the way are numbered when it has been told
       tag.classList.toggle('open', part === held); tag.style.translate = part === held && pos ? `${inside(tag, pos)}px ${d.phone ? 0 : 'calc(50% - 13px)'}` : '';
     }
     // The others step back, and are gone where the open slip or the name of what is at work lies over them. A phone shows one name at a time.
-    const slip = tags[held]?.tag.getBoundingClientRect(), under = (part) => (d.phone ? front : part === doing?.over || (slip && meet(slip, tags[part].tag.getBoundingClientRect())));
+    const slip = held && (other ? beside() : box(tags[held].tag)), under = (part) => (d.phone ? front : part === doing?.over || (slip && meet(slip, box(tags[part].tag))));
     for (const [part, own] of Object.entries(tags)) {
       own.look = part === front ? 'on' : (now !== null && !ROUTE.includes(part)) || under(part) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look);
     }
-    other = (held ? beside : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (!other) return;
-    extra.innerHTML = words(front); extra.hidden = false; extra.style.translate = held && d.phone ? `${inside(extra, row(tip))}px 0` : '';
   }
-  // What lies under the pointer. Small things are found a few pixels beside them, too.
+  // What lies under the pointer, or else a few pixels beside it.
   function find(x, y) {
-    let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) hit = [[5, 0], [-5, 0], [0, 5], [0, -5]].map(([a, b]) => d.hit(x + a, y + b, fine)).find(Boolean) ?? hit;
-    let part = hit?.object.userData.part ?? null; if (!part) return [null];
+    let hit, part; for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) { hit = d.hit(x + a, y + b, solid); part = hit?.object.userData.part; if (part) break; }
+    if (!part) return [null];
     if (part === 'rough') { const { x: across, z } = g.worldToLocal(hit.point.clone()); if (z < 0 && across > (L.change[0] + L.change[1]) / 2) part = 'smooth'; }
     if (hit.instanceId !== undefined && part !== 'pore') page(hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12));   // one of many: the label's line ends on its middle
     return [part, hit.point];
@@ -312,9 +318,7 @@ function mount(d) {
         if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST[sent % LAST.length]); mark(); } if (other && !held) page(tip.copy(who));
       }
       if (aim) { light(...find(...aim)); aim = null; }
-      if (other) {   // its words stand straight above the place where there is room for them, below it or beside it otherwise
-        const [x, y] = d.spot(tip), half = extra.offsetWidth / 2 + 6, room = y - extra.offsetHeight - 3, k = 100 / d.k; floats.to = [(x < half ? 14 : x > d.W - half ? -14 : 0) * k, (room > 26 ? -Math.min(36, room) : 40) * k];
-      }
+      if (other) { const { dx, dy } = beside(); floats.to = [dx * 100 / d.k, dy * 100 / d.k]; }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
     },
     move(x, y) { aim = [x, y]; }, tap(x, y) { aim = [x, y]; }, leave() { aim = null; light(null); },
