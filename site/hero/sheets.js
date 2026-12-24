@@ -72,7 +72,7 @@ export class Pile {
       loops.forEach((l, k) => {
         const from = this.place.length / 3, n = l.length; l.forEach(([x, z], i) => { const [nx, nz] = lean[k][i]; for (const [inn, down, h, u, c] of rows) this.put(x - nx * inn, y - down, z - nz * inn, nx * h, u, nz * h, c, print); });
         for (let i = 0; i < n; i++) for (let r = 0; r < m; r += 2) { const a = from + i * m + r, b = from + (i + 1) % n * m + r; this.index.push(a, b, a + 1, b, b + 1, a + 1); }
-        if (pen && (!k || inside)) this.pen(l.map(([x, z]) => [x, y, z]), pen, true);
+        if (pen && (!k || inside)) this.pen(l.map(([x, z]) => [x, y - bevel, z]), pen, true);
       });
     }
     return this;
