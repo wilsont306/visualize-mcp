@@ -501,7 +501,7 @@ Five kinds. One state set for all of them.
   `--ds-cap` `--ds-text-2`; pointers in `--ds-code`/600 `--ds-help`. The narration is the figure's caption, 56px under the bars
   (36 in a run with no pointers).
   Under the key: "Move 6 of 37 · 4 comparisons · 0 writes" (`--ds-cap` `--ds-text-2`), its first line level with a compact
-  "Back".
+  "Back". Where it wraps, a dot ends a line and never starts one.
 - On a phone the bars, the caption and Next move are in one view of 620px, about what Claude's header and message box leave
   of one 844px tall (a guess, not measured): the key is over the bars, and less is between them and the foot. Play brings
   the bars into view.

@@ -32,10 +32,12 @@ const KEY = {
 };
 // The pseudocode's index variables, drawn under the bars, and what each one marks.
 const POINTERS = { quick: [['i', 'where the next smaller number goes']] };
-// Words that wrap as a whole where they fit on a line (CSS): what a move says of an index variable (i = 3), and each
-// clause of a line of pseudocode after its first.
+// Words that wrap as a whole where they fit on a line (CSS): what a move says of an index variable (i = 3), each
+// clause of a line of pseudocode after its first, and each of several counts, with the dot after it, so that no line
+// starts with a dot.
 const moveWords = (text) => text.split(/(\(?\bi = \d+[).,:]*)/).map((part, i) => (i % 2 ? el('span', {}, part) : part));
 const codeWords = (line) => line.split(/((?<=[;:]) | {3}(?=\())/).map((part, i) => (i && i % 2 === 0 ? el('span', {}, part) : part));
+const dotted = (counts) => counts.flatMap((words, i) => [i ? ' ' : '', el('span', {}, ...words, counts[i + 1] ? ' ·' : '')]);
 // The orders of the same numbers a run can show, in the order the comparisons line lists them: as they came (named
 // for what they are), smallest first, largest first.
 const ORDERS = ['shuffled', 'in order', 'reversed'];
@@ -206,7 +208,7 @@ export function algorithmBlock(b, ctx) {
     back.disabled = k < 0;
     turnTo();
     runs.hidden = took.size < 2 && !reordered();
-    runs.replaceChildren('Comparisons: ', ...counted().flatMap(([o, n], i) => [i ? ' · ' : '', `${o} `, el('b', {}, String(n))]));
+    runs.replaceChildren('Comparisons: ', ...dotted(counted().map(([o, n]) => [`${o} `, el('b', {}, String(n))])));
   }
 
   // The tag stands on its own bar. A word wider than the bar keeps within the run, and while it covers the number of
@@ -228,7 +230,7 @@ export function algorithmBlock(b, ctx) {
   // How far the run is: "Move 6 of 37 · 4 comparisons · 0 writes", and how the predictions went once there are some.
   function counts(at, compares, writes) {
     const all = [`Move ${at} of ${run.steps.length}`, `${compares} ${compares === 1 ? 'comparison' : 'comparisons'}`, `${writes} ${writes === 1 ? 'write' : 'writes'}`, predictions.asked && `predictions ${predictions.right} of ${predictions.asked} right`];
-    return all.filter(Boolean).flatMap((words, i) => [i ? ' · ' : '', el('span', {}, words)]);
+    return dotted(all.filter(Boolean).map((words) => [words]));
   }
 
   // The caption's box and the count's are as tall as the longest thing they say in this run (each caption is in its box,

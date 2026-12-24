@@ -856,14 +856,14 @@ tbody th { font-weight: var(--ds-strong); }
 :is(.algo-caption, .algo-tally, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
 .sizer { visibility: hidden; }
 /* What is said of i, each count and each clause of the pseudocode stay on one line where they fit. */
-:is(.algo-caption p, .algo-tally > *, .pseudo code) > span { display: inline-block; text-indent: 0; }
+:is(.algo-caption p, .algo-tally > *, .algo-runs, .pseudo code) > span { display: inline-block; text-indent: 0; }
 /* The round's question, between the caption it follows from and the key. Answered, its first word says how it went. */
 .algo-ask { margin-top: var(--ds-s3); }
 .algo-ask b { color: var(--of); }
 .algo-key, .rig-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-s4); }
 .algo-key { margin-top: var(--ds-s3); }
-:is(.algo-key, .rig-key) li { display: inline-flex; align-items: center; gap: var(--ds-s2); }
-.sw { flex: none; width: var(--ds-s3); height: var(--ds-s3); border: var(--ds-line) solid var(--ds-text-2); border-radius: var(--ds-r-sm); }
+:is(.algo-key, .rig-key) li { display: inline-flex; align-items: flex-start; gap: var(--ds-s2); }
+.sw { flex: none; width: var(--ds-s3); height: var(--ds-s3); margin-top: calc((var(--ds-cap-row) - var(--ds-s3)) / 2); border: var(--ds-line) solid var(--ds-text-2); border-radius: var(--ds-r-sm); }
 .algo-key .ptr { flex-direction: row; gap: var(--ds-s1); font-size: inherit; line-height: inherit; }
 /* How far the run is, and Back, level with its first line. Under them, the comparisons each order of the same numbers took,
  * side by side. */

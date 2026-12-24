@@ -591,6 +591,61 @@ test('nothing under the caption and the count moves from move to move, however l
   assert.deepEqual([...grew], ['full', 'panel', 'phone'], 'the count comes to take another line in each place');
 });
 
+test("where the run's words wrap on a narrow phone, no line of its counts starts with the dot between two, in the line under the bars and in the comparisons each order of the same numbers took, and each mark of the key is level with the first line of what it means", { timeout: 60000 }, async () => {
+  const { input } = run();
+  const orders = { 'In order': [...input].sort((a, b) => a - b), Reversed: [...input].sort((a, b) => b - a) };
+  const took = (numbers) => trace('quick', numbers).comparisons;
+  const keyed = new Set(); // the lines what a mark means takes
+  for (const options of [{ width: 320 }, { width: 360 }, {}, { choose: ['Larger'] }]) {
+    await lessonIn('quicksort', { place: 'phone', ...options }, async ({ frame, card }) => {
+      await goTo(frame, 'run');
+      const key = await card.locator('.algo-key > li').evaluateAll((all) =>
+        all.map((li) => {
+          const words = document.createRange();
+          words.selectNodeContents(li.lastChild);
+          const [first, ...rest] = words.getClientRects();
+          const mark = li.firstChild.getBoundingClientRect();
+          return { means: li.textContent.trim(), lines: 1 + rest.length, lower: Math.round((mark.top + mark.bottom - first.top - first.bottom) / 2) };
+        }),
+      );
+      assert.deepEqual(key.filter(({ lower }) => Math.abs(lower) > 1), [], `${JSON.stringify(options)}: marks not level with their words`);
+      for (const { lines } of key) keyed.add(lines);
+      await card.locator('.algo-more > summary').click();
+      const wrapped = new Set();
+      for (const [name, numbers] of Object.entries(orders)) {
+        await button(card, name).click();
+        // At each move to the end, the first sign of each line of both.
+        const starts = await card.evaluate((step, moves) => {
+          const [main, sign, found] = [step.querySelector('.acts [data-primary]'), document.createRange(), []];
+          for (let k = 1; k <= moves; k++) {
+            main.click();
+            for (const words of ['.count', '.algo-runs']) {
+              const texts = document.createTreeWalker(step.querySelector(words), NodeFilter.SHOW_TEXT);
+              let [line, signs] = [-Infinity, ''];
+              while (texts.nextNode()) {
+                for (const { index, 0: said } of texts.currentNode.data.matchAll(/\S/g)) {
+                  sign.setStart(texts.currentNode, index);
+                  sign.setEnd(texts.currentNode, index + 1);
+                  const { top } = sign.getBoundingClientRect();
+                  if (top > line + 4) signs += said;
+                  line = top;
+                }
+              }
+              found.push([words, signs]);
+            }
+          }
+          return found;
+        }, trace('quick', numbers).steps.length);
+        assert.deepEqual(starts.filter(([, signs]) => signs.includes('·')), [], `${JSON.stringify(options)}, ${name}: how the lines start`);
+        for (const [words, signs] of starts) if (signs.length > 1) wrapped.add(words);
+      }
+      assert.equal(await card.locator('.algo-runs').textContent(), `Comparisons: shuffled ${took(input)} · in order ${took(orders['In order'])} · reversed ${took(orders.Reversed)}`);
+      assert.deepEqual([...wrapped].sort(), ['.algo-runs', '.count'], `${JSON.stringify(options)}: both take a second line`);
+    });
+  }
+  assert.deepEqual([...keyed].sort(), [1, 2], 'what a mark means takes a second line somewhere');
+});
+
 test('what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, and at the end of a run its last words with the question', { timeout: 120000 }, async () => {
   for (const [place, height, under] of [['phone', 844, 110], ['panel', 760, 0]]) {
     const inRun = (use) =>
