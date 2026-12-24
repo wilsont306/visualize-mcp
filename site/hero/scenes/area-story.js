@@ -11,6 +11,7 @@ const STEPS = [
 // When the tray is empty; when the copies set out, one after the other, and how long each is on its way; when the knives of each cut set out, when they are through and the halves begin to slide, and when those rest; and when all of it goes back.
 const EMPTY = .4, FLY = [.35, .19, 1.05], CUT = [[2.6, 3.15, 4], [4.8, 5.2, 5.95], [6.6, 6.9, 7.5], [7.8, 8.05, 8.65]], BACK = [12.4, 13.4], SWAP = .35;   // SWAP: how long the numbers and squares on the slices, and the gaps between them, take to go
 const PALE = [0, 0, .15, .45, .65], STUD = [1, .8, .55, 0, 0], BLADE = [.011, .008, .005, .0035];   // after each cut: how pale the lines are, and how large the studs on the curve; and how broad its knives are
+const fade = (u, h = 1) => u * (h ? .66 : .43);   // how pale a number is that has faded `u` of the way: at last as light as the slice it lies on, or, the 0, as the inner side of the wall; any paler, and one would see it again
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), one = END / THIN;   // `one`: how wide the thinnest slice is
 
 export function story(phone) {
@@ -40,8 +41,8 @@ export function story(phone) {
     let sum = 0; const gaps = six.slice(1).map(({ x, h }) => graph.box(x - GAP * open, x + GAP * open, Math.min(h, height(x - .5)) || h, high)).concat(order(six).slice(0, -2).map(({ w, h }) => { sum += w * h; return strip(sum - GAP * open, sum + GAP * open); }));
     light.put('slots', open ? gaps.map(({ p, size: [a, b, c] }) => ({ p, size: [a, b + .003, c + .003] })) : null);
   }
-  // Between two slices a stud marks where the second one touches the curve; those of the new halves come up when they do. Where the wall climbs, a stud rests on the higher side of it.
-  const studs = (light, { k, u, n, by }) => light.put('studs', slices(n).map(({ x }, i) => { const size = u && i % 2 ? STUD[k + 1] * soft(u, .6, 1) : by(STUD), [, y] = rim(x + .035 * size), [a, b] = graph.on(x, height(x), y + .06); return { p: V(a, y, b), size }; }).filter(({ size }) => size));
+  // Between two slices a stud marks where the second one touches the curve; those of the new halves come up when they do. Where the wall climbs, a stud rests on the higher side of it. A small one is pale, for it is hardly more than its dark edge.
+  const studs = (light, { k, u, n, by }) => light.put('studs', slices(n).map(({ x }, i) => { const size = u && i % 2 ? STUD[k + 1] * soft(u, .6, 1) : by(STUD), [, y] = rim(x + .035 * size), [a, b] = graph.on(x, height(x), y + .06); return { p: V(a, y, b), size, pale: clamp(1 - size * 2) }; }).filter(({ size }) => size));
   // What is too much: at a cut all of it gets a little lower, and the corners that no longer belong to it sink into the page.
   function shed(light, { k, u }) {
     const y = mix(crown(L, k), crown(L, k + 1), u), next = u ? k + 1 : k, list = []; list[next] = raised(L, crown(L, next), y);
@@ -56,7 +57,7 @@ export function story(phone) {
   function fly(light, t, full, gone) {
     let sum = 0; const plates = [], words = [], up = crown(L, 0) + .03; for (const { x, w, h, i, u } of copies(t)) {
       const [l, far] = graph.on(x + GAP, h, up), [r, near] = graph.on(x + w - GAP, 0, up), { p, size } = strip(sum, sum += w * h), e = soft(u, .06, .84), top = mix(up, tray, soft(u, .4, 1)) + .45 * Math.sin(Math.PI * soft(u, 0, 1)), thick = mix(.05, tray - AXIS, soft(u, .82, 1)), [a, b, wide, deep] = [[l, p.x], [far, p.z], [r - l, size[0]], [near - far, size[2]]].map((v) => mix(...v, e));
-      if (u > 0 && u < 1) plates.push({ p: V(a, top - thick, b), size: [wide, thick, deep], c: blue(w * h) }); if (u ? gone < 1 : full) words[i] = u ? { p: V(a - p.x + (wide - size[0]) / 2, top - tray, b - p.z + (deep - size[2]) / 2), pale: gone } : { p: V(0, tray * (full - 1)), pale: 1 - full };
+      if (u > 0 && u < 1) plates.push({ p: V(a, top - thick, b), size: [wide, thick, deep], c: blue(w * h) }); if (u ? gone < 1 : tray * full > AXIS) words[i] = u ? { p: V(a - p.x + (wide - size[0]) / 2, top - tray, b - p.z + (deep - size[2]) / 2), pale: fade(gone) } : { p: V(0, tray * (full - 1)), pale: fade(1 - full) };
     }
     light.put('plates', plates); if (!lying) light.put('areas', words);
   }
@@ -70,8 +71,8 @@ export function story(phone) {
     end: LONG, steps: STEPS.map(([from, says, still]) => ({ from, says, still })),
     // Everything that moves, put where it is at `t`. When nothing is told, and at the end, all is as at the beginning.
     put(light, t = 0) {
-      if (t > BACK[1]) t = 0; const now = cut(t), begun = t > CUT[0][0], full = 1 - soft(t, .05, EMPTY), gone = soft(t, CUT[0][0], CUT[0][0] + SWAP) * (1 - soft(t, BACK[1] - SWAP, BACK[1])), fades = gone < 1 ? [{ pale: gone }] : null, landed = copies(t).filter(({ u }) => u === 1).map(({ i }) => i);
-      light.put('six', begun ? null : [{}]); light.put('squares', fades); light.put('heights', fades); light.put('five', full ? [{ size: [1, full, 1] }] : null); studs(light, now); shed(light, now); fly(light, t, full, gone);
+      if (t > BACK[1]) t = 0; const now = cut(t), begun = t > CUT[0][0], full = 1 - soft(t, .05, EMPTY), gone = soft(t, CUT[0][0], CUT[0][0] + SWAP) * (1 - soft(t, BACK[1] - SWAP, BACK[1])), landed = copies(t).filter(({ u }) => u === 1).map(({ i }) => i);
+      light.put('six', begun ? null : [{}]); light.put('squares', gone < 1 ? [{ pale: gone }] : null); light.put('heights', gone < 1 ? six.map(({ h }) => ({ pale: fade(gone, h) })) : null); light.put('five', full ? [{ size: [1, full, 1] }] : null); studs(light, now); shed(light, now); fly(light, t, full, gone);
       if (begun) stand(light, now, 1 - gone); else for (const name of ['leaves', 'fronts', 'ends', 'sides', 'slots']) light.put(name, null); fill(light, now, (j) => begun || landed.includes(Math.floor(j / LEAVES)));
       const i = CUT.findIndex(([a, b]) => t >= a && t < b + .3), [a, b] = CUT[i] ?? []; if (i < 0) light.put('knives', null); else slit(light, i, soft(t, a, b), BLADE[i] * (1 - soft(t, b, b + .3)));
     },
