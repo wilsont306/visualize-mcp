@@ -1,5 +1,6 @@
 // Khufu's pyramid, cut open: what its parts are called and what is known of them, where their names stand, and how near one can go.
 import { HEART, LINED, at, eye, page, sight } from '../plans/pyramid.js';
+import { story } from './pyramid-story.js';
 
 // What each part is called, and one thing to know about it. What nobody knows is said so.
 const PARTS = {
@@ -35,6 +36,7 @@ const small = (spot) => { const from = near(spot); return {
 
 export default {
   name: 'pyramid', action: 'Walk in',
-  layout(phone) { const seen = sight(phone); return { parts: PARTS, own: OWN, ...(phone ? small : wide)((n, h, y) => { const [x, z] = seen(at([n, h]), y); return [x, y, z]; }) }; },
-  ground: () => ({ bounds: [-5.9, -3.7, 5.9, 3.7], hole: [page().map(at)] }),
+  parts: PARTS, own: OWN, story,
+  layout(phone) { const seen = sight(phone), all = (phone ? small : wide)((n, h, y) => { const [x, z] = seen(at([n, h]), y); return [x, y, z]; }); return { ...all, near: (part) => all.near[part] && { rise: 50, turn: 0, inner: [], ...all.near[part] } }; },
+  ground: () => ({ bounds: [-5.9, -3.7, 5.9, 3.7], heights: [-.9, .75], hole: [page().map(at)] }),
 };
