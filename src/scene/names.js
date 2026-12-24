@@ -363,14 +363,25 @@ function* put(m, v, seen, words, { small, rim, wide, tall }) {
         a.page = nearest(a.w.both.length ? a.w.both : a.w.page.out, a.end, lines);
         a.solid = a.w.both.length ? a.page : nearest(a.w.solid.out, a.end, lines);
       };
-      const others = (a) => [...there.filter((b) => b !== a).map(line), ...a.arrows];
-      there.forEach((a, n) => choose(a, [...there.slice(0, n).map(line), ...a.arrows]));
-      // The first had to choose without knowing where the others would point.
-      for (const a of there) if (others(a).some((l) => clash(line(a), l))) choose(a, others(a));
-      there.forEach((a, n) => {
-        tips[a.i][s] = { page: a.page, solid: a.solid };
-        for (const b of there.slice(0, n)) faults += clash(line(a), line(b)) + (beside(line(a)[1], line(b)[1]) ? 0.5 : 0);
-      });
+      /** They choose their places one after another. */
+      const inTurn = (row) => {
+        const others = (a) => [...row.filter((b) => b !== a).map(line), ...a.arrows];
+        row.forEach((a, n) => choose(a, [...row.slice(0, n).map(line), ...a.arrows]));
+        // The first had to choose without knowing where the others would point.
+        for (const a of row) if (others(a).some((l) => clash(line(a), l))) choose(a, others(a));
+        let wrong = 0;
+        let long = 0;
+        row.forEach((a, n) => {
+          const [end, tip] = line(a);
+          long += Math.hypot(tip[0] - end[0], tip[1] - end[1]);
+          for (const b of row.slice(0, n)) wrong += clash([end, tip], line(b)) + (beside(tip, line(b)[1]) ? 0.5 : 0);
+        });
+        return { row, wrong, cost: long + 300 * wrong };
+      };
+      // Who chooses first gets the best place, and a later one may have to go far round its line: so once from the bottom up, and once from the top down.
+      const [{ row, wrong }] = [there, there.map((a) => ({ ...a })).reverse()].map(inTurn).sort((a, b) => a.cost - b.cost);
+      for (const a of row) tips[a.i][s] = { page: a.page, solid: a.solid };
+      faults += wrong;
     });
     const cost = t.cost + (500 * faults) / seen.length; // lines that are long are so at every moment
     if (!best || cost < best.cost) best = { cost, faults, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };

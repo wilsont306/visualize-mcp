@@ -11,7 +11,7 @@
     {"id": "cap", "small": "Cover", "about": "Closes the holes. The springs push against it.", "in": "body", "shape": "box", "at": [0, 8.9], "size": [11, 0.8], "tone": "sky"},
     {"id": "key", "name": "Key", "about": "Each notch lifts one lower pin. Its depth decides how far.", "in": "plug", "hide": "left", "shape": "path", "points": [[-6.5, -2], [6.5, -2], [6.5, 0.9], [4.65, 0.8], [3.35, 0.8], [2.65, 0.5], [1.35, 0.5], [0.65, 0.2], [-0.65, 0.2], [-1.35, 0.2], [-2.65, 0.2], [-3.35, 1], [-4.65, 1], [-5.6, 0.4], [-6.5, -0.6]], "deep": 0.8, "tone": "white"},
     {"id": "lower", "name": "Lower pin", "about": "Rides on the key. Each one has its own length.", "in": "shaft", "shape": "box", "size": [1.2, [1.5, 2.3, 1.1, 2, 1.7]], "tone": "red"},
-    {"id": "upper", "name": "Upper pin", "about": "As long as it reaches into the plug, the plug can't turn.", "in": "shaft", "on": "lower", "shape": "box", "size": [1.2, 3.4], "tone": "blue"},
+    {"id": "upper", "name": "Upper pin", "about": "As long as it reaches into the plug, the plug can’t turn.", "in": "shaft", "on": "lower", "shape": "box", "size": [1.2, 3.4], "tone": "blue"},
     {"id": "spring", "name": "Spring", "about": "Pushes both pins down, so that they follow the key.", "in": "shaft", "on": "upper", "under": "cap", "shape": "spring", "size": [1, 1]}
   ],
   "stages": [

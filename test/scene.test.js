@@ -349,6 +349,16 @@ test('eight names of two lines all find a place, clear of each other, at every w
   }
 });
 
+test('the name of a thing that goes all round another points at the side it stands on, not across to the far one', () => {
+  const m = model(Object.fromEntries(PICTURES).cone);
+  const middle = m.at(0).find((piece) => piece.id === 'cone').cx;
+  for (let W = 230; W <= 900; W += 5) {
+    const { v, names } = layout(m, W, measure);
+    const { side, tips } = names.find((name) => name.id === 'cone');
+    for (const { page } of tips) assert.equal(page[0] > v.px(middle, 0)[0], side === 1, `${W}px: the cone’s name stands on the ${side ? 'right' : 'left'}`);
+  }
+});
+
 test('what is to grow out of nothing has no name before it is there, however wide the picture', () => {
   const crust = (size) => ({ id: 'x', caption: '', guess: {}, parts: [box('pot', [0, 0], [12, 6], { name: 'Pot' }), box('crust', [0, 3 + size / 2], [8, size], { name: 'Crust' })], stages: [{ change: { crust: { at: [0, 4], size: [8, 2] } } }] });
   for (let W = 230; W <= 900; W += 10) {

@@ -188,18 +188,21 @@ export function* nearby(m, n, it, to, { view, slip, back, sizes, far = { whose: 
   const own = itself(pieces, whose, it.g);
   const self = showing(pieces, s, v, (i) => own[i]);
   // The line from the slip goes to a place that is near and well inside, and over as little else as possible. The liquid in a
-  // space is a place too, but has mostly a name of its own.
+  // space is a place too, but has mostly a name of its own: where enough of the space itself shows, that is better.
   const cell = ([x, y]) => Math.floor(y / CELL) * s.W + Math.floor(x / CELL);
   const at = (q) => whose[s.solid[cell(q)] - 1];
-  const same = (o) => o?.g === it.g || (!to.whole && o?.p === it.p); // of several alike that are all in view any will do
+  // Of several alike that are all in view any will do, and of holes the one next to a slip that stands beside them.
+  const any = !to.whole || (it.g.empty && slip[2] < v.W / 2);
+  const same = (o) => o?.g === it.g || (any && o?.p === it.p);
   const other = (q) => at(q) && !same(at(q)) && !within(it.g, at(q).g);
   const long = (q) => {
     const [x, y] = told(slip, q);
     let over = 1;
     for (let t = 0.05; t < 1; t += 0.05) if (other([mix(x, q[0], t), mix(y, q[1], t)])) over += 0.1;
-    return over * Math.hypot(q[0] - x, q[1] - y) - Math.min(q[2], 5) * 9 - q[2] * 3 + (other(q) ? 100 : 0);
+    return over * Math.hypot(q[0] - x, q[1] - y) - Math.min(q[2], 5) * 9 - q[2] * 3 + (other(q) ? 220 : 0);
   };
-  const [tip] = places((i) => own[i] || same(whose[i])).out.map((q) => [long(q), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
+  const bare = it.g.empty ? places((i) => same(whose[i])).out.filter((q) => q[2] > 2) : [];
+  const [tip] = [...bare, ...places((i) => own[i] || same(whose[i])).out].map((q) => [long(q), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   const from = tip && told(slip, tip);
   const lines = tip ? [[from, tip]] : [];
   yield;
