@@ -79,8 +79,10 @@ function mount(d) {
   const sheet = web(printed(C.white, BLUE, `${grid('xz', [LEFT, FRONT], U)} * .8`, both), SMOOTH + 1, 0, true, { bare: true }), [near, far] = [FRONT + .012, FRONT - DEEP].map((z) => web(plain(C.ink), SMOOTH + 1, z, true, quiet).position);
 
   // The sums: the slices again, one on the other, and beside them the exact area with its units. On a narrow page both lie on their sides.
+  // The slices have no ends, since each covers the next; the block inside them gives the whole its outline and its top.
   sums.position.set(...SUMS); sums.rotation.z = d.phone ? -Math.PI / 2 : 0; sums.updateMatrixWorld();
-  const pile = beside(block(W, 1, THICK), mat(C.blue), V(-W / 2, 0, -THICK / 2)), layers = crowd(box(), printed(0xffffff, BLUE, 'min(.85, rim(own.y) * (1. + 2. * abs(way.x))) * step(abs(way.y), .5)', back(-1)), MOST, flat, sums);
+  const open = box(); open.setIndex([...open.index.array].filter((_, i) => i < 12 || i >= 24));
+  const pile = beside(block(W, 1, THICK), mat(C.blue, back(1)), V(-W / 2, 0, -THICK / 2)), layers = crowd(open, printed(0xffffff, BLUE, 'min(.85, rim(own.y) * (1. + 2. * abs(way.x)))'), MOST, flat, sums);
   const real = beside(block(W, 1, THICK), printed(C.white, BLUE, `${grid('xy', SUMS, TALL)} * step(.5, way.z) * .7`), V(W / 2, 0, -THICK / 2)), short = beside(new T.PlaneGeometry(W, 1), printed(C.rose, RED, 'hatch((at.x - at.y) / .06)'), V(-W / 2, 0, .004), flat);
   const glow = beside(new T.PlaneGeometry(.76, .53), mat(C.yellow, { roughness: 1 }), V(.57, .31, .003), flat), units = []; glow.visible = false;
   if (!d.phone) {
@@ -148,7 +150,7 @@ function mount(d) {
       // The first six say how large they are, on themselves and in the stack, where there is room.
       if (i < FIRST) for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, from - t / 2)), t * d.k > 11 && !d.phone]]) { el.hidden = !room || size > FIRST || doing === 'cut'; el.textContent = share({ w, h }); pin(el, p); }
     });
-    fill(boards, own); fill(lines, cuts); fill(dots, touch); fill(layers, stack);
+    fill(boards, own); fill(lines, cuts); fill(dots, touch); fill(layers, stack); pile.material.color.setHex(stack.at(-1).c);
   }
 
   // What is missed and what is too much, between the tops of the slices and the curve; and the paper, which ends at the brow, where the slices come to stand above it.
