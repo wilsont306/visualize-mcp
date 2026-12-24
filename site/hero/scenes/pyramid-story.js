@@ -1,6 +1,6 @@
 // What there is in the pyramid, as somebody sees it who walks in: down, up, through the tall gallery and into the King's Chamber, and then what lies over it. Where everything that moves is at each moment, and where one looks from. Times are in seconds, places in metres of the plan.
-import { TAU, V, clamp, hyp, mix, smooth } from '../sheets.js';
-import { BACK, CRACK, EDGES, GALLERY, HEART, LIMB, LINED, LOW, METRE, SPACES, UNSEEN, WAY, aside, at, over, sight, tread } from '../plans/pyramid.js';
+import { TAU, V, clamp, hyp, lift, mix, smooth } from '../sheets.js';
+import { BACK, CRACK, EDGES, GALLERY, HEART, LIMB, LINED, LOW, METRE, SPACES, UNSEEN, WAY, aside, at, eye, over, tread } from '../plans/pyramid.js';
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const STEPS = [
@@ -39,7 +39,7 @@ const looks = (phone) => {
 };
 
 export function story(phone) {
-  const seen = sight(phone), look = looks(phone), spot = (p, y) => { const [x, z] = seen(at(p), y); return V(x, y, z); };
+  const { to } = lift(eye(phone)), look = looks(phone), spot = (p, y) => V(...to(...at(p), y));
   // The way he goes, in dashes along the middle of the low passages; and around the space that nobody has reached
   const way = [], middle = (n) => ground(n) + .62; for (let n = 100.4; n > -8.4; n -= 1.72) way.push({ n, p: spot([n, middle(n)], mix(high(n) - .008, WAY + .006, smooth(41, 43, n) * (1 - smooth(0, .2, aside(n))))), turn: -Math.atan(middle(n - .5) - middle(n + .5)) });
   const ringHigh = Math.max(...UNSEEN.map(over)) + .006, ring = Array.from({ length: 14 }, (_, i) => { const [a, b] = [UNSEEN[4 * i], UNSEEN[4 * i + 1]]; return { i, p: spot([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ringHigh), turn: Math.atan2(a[1] - b[1], a[0] - b[0]) }; });
@@ -52,7 +52,7 @@ export function story(phone) {
     put(light, t) {
       const told = t !== undefined; light.put('folk', told ? null : HERE); if (!told) { for (const name of ALL) light.put(name, null); light.balls = []; return; }
       const n = where(t), y = high(n), gone = 1 - soft(t, END - .6, END - .1), many = (name, list, size) => light.put(name, list.map((one) => { const s = size(one); return s > .001 ? { ...one, size: s * METRE } : null; }));   // `gone`: at the end it all goes away
-      for (const [name, list] of Object.entries(walker(t))) light.put(name, list.map((d) => { const [x, z] = seen([d.px, d.pz], y); return { p: V(x, y + d.y * METRE, z), turn: d.turn, size: METRE }; }));
+      for (const [name, list] of Object.entries(walker(t))) light.put(name, list.map(({ px, pz, y: up, turn }) => { const p = V(...to(px, pz, y)); p.y += up * METRE; return { p, turn, size: METRE }; }));
       const back = clamp((look(t).r - .54) / .5); many('dash', [...way, ...ring], ({ n: from, i }) => gone * (from ? mix(1, 1.7, back) * smooth(.7, 1.9, from - n) : 2.5 * soft(t, UNKNOWN + .4 + i * .08, UNKNOWN + .7 + i * .08)));   // larger when one goes back, so that one still sees them
       many('ledge', ledges, ({ k, i }) => during(t, SEVEN + .2 + k * .28 + i * .008, SEVEN + 2.9, .2)); many('lamp', lamps, ({ k, i }) => during(t, FIVE + .1 + k * .3 + i * .03, UNKNOWN + .1, .25)); many('mark', [crack], () => during(t, CRACKED + .4, FIVE, .5));
       light.mark('plug', { lit: during(t, SHUT + .2, SHUT + 2) }); light.mark('roof', { lit: during(t, FIVE + 1.6, UNKNOWN + .1) });

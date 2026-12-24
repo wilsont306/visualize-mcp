@@ -1,7 +1,7 @@
 // Cuts Khufu's pyramid, opened from top to bottom, out of sheets of stone. Runs in the worker; the plan says where everything lies, in metres.
-import { Pile, V, crowd, disc, hyp, mix, random, rgb, steps, tint } from '../sheets.js';
-import { letters } from '../letters.js';
-import { BACK, BEAMS, BEDS, BEHIND, COFFIN, CRACK, DEEP, DUG, EDGES, GALLERY, HALF, HEART, HIDDEN, HOLLOWS, LIMB, LINED, PLUG, REACH, ROOFS, SHAFTS, SLABS, TOP, UNSEEN, WALLS, WAY, WELL, apart, at, box, courses, hides, lean, nearest, nearestOf, over, rock, sight, stone, wide } from '../plans/pyramid.js';
+import { Pile, V, crowd, disc, hyp, lift, mix, random, rgb, steps, tint } from '../sheets.js';
+import { letters, shapes as printed } from '../letters.js';
+import { BACK, BEAMS, BEDS, BEHIND, COFFIN, CRACK, DEEP, DUG, EDGES, GALLERY, HALF, HEART, HIDDEN, HOLLOWS, LIMB, LINED, METRE, PLUG, REACH, ROOFS, SHAFTS, SLABS, TOP, UNSEEN, WALLS, WAY, WELL, apart, at, box, courses, eye, hides, lean, nearest, nearestOf, over, rock, stone, wide } from '../plans/pyramid.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in.
 const INK = 0x1f2f57, P = {
@@ -11,14 +11,16 @@ const INK = 0x1f2f57, P = {
 };
 const WALL = .055 * 255, EDGE = [P.rockInk, 1.1, 1.6], bed = (i) => .045 + i * .013;   // the line of the ground, and how black the beds of the rock are on the page
 
-/* ---- A pile whose sheets lie where the reader sees them in the figure ---- */
+/* ---- A pile that lies on the reader's lines of sight, so that he sees everything just where the figure on the page has it, however high it stands ---- */
 class Relief extends Pile {
-  constructor(sight) { super(); this.sight = sight; }
+  constructor(lifted) { super(); this.lifted = lifted; }
   // a place of the plan at a height, and a line drawn along such places
-  spot([n, h], y) { const [x, z] = this.sight(at([n, h]), y); return [x, y, z]; }
-  line(list, y) { return list.map((p) => this.spot(p, typeof y === 'function' ? y(p) : y)); }
+  spot(place, y) { return this.lifted(...at(place), y); }
+  line(list, y) { return list.map((p) => this.spot(p, y)); }
+  // a strip along places [n, h, y], so many metres broad
+  way(list, broad, use) { return this.strip(list.map(([n, h, y]) => this.spot([n, h], y)), broad * METRE, use); }
   sheet(shapes, use) {
-    const up = (l) => l.map((p) => this.sight(p, use.y)), from = this.print.length; super.sheet([shapes].flat().map(({ outer, holes }) => ({ outer: up(outer), holes: holes.map(up) })), use);
+    const up = (l) => l.map(([x, z]) => { const [u, , v] = this.lifted(x, z, use.y); return [u, v]; }), from = this.print.length; super.sheet([shapes].flat().map(({ outer, holes }) => ({ outer: up(outer), holes: holes.map(up) })), use);
     for (let i = from; i < this.print.length; i += 4) if (this.normal[i + 1] < .1) this.print[i + 3] = WALL; return this;   // The figure has no walls: on the page they are as grey as the stone they stand before.
   }
   // The front of what stands on the ground, from one place to another, down to the rock. The figure is flat, so on the page this is part of the rock.
@@ -41,19 +43,12 @@ const size = (l) => sides(l).reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1]
 // an outline moved outwards
 const wider = (l, by) => { const e = sides(l).map(([a, b]) => { const x = b[1] - a[1], y = a[0] - b[0], d = hyp(x, y); return [x / d, y / d]; }); return l.map(([x, y], i) => { const a = e[(i + l.length - 1) % l.length], b = e[i], k = by / Math.max(.4, 1 + a[0] * b[0] + a[1] * b[1]); return [x + (a[0] + b[0]) * k, y + (a[1] + b[1]) * k]; }); };
 // … and as the shapes that sheets are cut to
-const shapes = (loops, to = at, least = .02) => { const inn = loops.filter((l) => size(l) < -least); return loops.filter((l) => size(l) > least).map((outer) => ({ outer: outer.map(to), holes: inn.filter((h) => has([outer], h[0])).map((h) => h.map(to)) })); }, plain = (l) => ({ outer: l.map(at), holes: [] }), turned = (l) => (size(l) > 0 ? l : [...l].reverse());
+const LEAST = .02, shapes = (loops) => { const holes = loops.filter((l) => size(l) < -LEAST); return loops.filter((l) => size(l) > LEAST).map((outer) => ({ outer: outer.map(at), holes: holes.filter((h) => has([outer], h[0])).map((h) => h.map(at)) })); }, plain = (l) => ({ outer: l.map(at), holes: [] }), turned = (l) => (size(l) > 0 ? l : [...l].reverse());
 
-// A strip along points [n, h, y], `half` metres to each side, that goes up and down with them, and a pen line along both its edges, or a `thin` one along its middle.
-function strip(p, line, half, { top, side = tint(top, 0x000000, .25), print = top, ink, pen, deep = .04, thin }) {
-  const edge = line.map(([n, h, y], i) => { const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]], d = hyp(b[0] - a[0], b[1] - a[1]), u = (b[1] - a[1]) / d * half, v = (b[0] - a[0]) / d * half; return [[n - u, h + v], [n + u, h - v]].map((q) => p.spot(q, y)); }), flat = [...rgb(print), (ink ?? .5) * 255];
-  const wall = (a, b) => [a, b, ...[b, a].map(([x, y, z]) => [x, y - deep, z]), side, .1], last = edge.at(-1);
-  for (const [a, b, c, d, colour, up] of [wall(...edge[0]), wall(...last), ...edge.slice(1).flatMap((e, i) => [[edge[i][0], e[0], e[1], edge[i][1], top, 1], wall(edge[i][0], e[0]), wall(edge[i][1], e[1])])]) { const v = [a, b, c, d].map(([x, y, z]) => p.put(x, y, z, 0, up, up < 1 ? 1 : 0, rgb(colour), flat)); p.index.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
-  if (thin) p.pen(line.map((q) => p.spot(q, q[2])), thin); else for (const k of [0, 1]) p.pen(edge.map((e) => e[k]), pen); return p;
-}
 const along = (line, long = 1) => line.flatMap((b, i) => { if (!i) return [b]; const a = line[i - 1], n = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / long); return Array.from({ length: n }, (_, k) => [mix(a[0], b[0], (k + 1) / n), mix(a[1], b[1], (k + 1) / n)]); });
 
 export function* parts(phone) {
-  const eyed = sight(phone), pile = () => new Relief(eyed), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), rnd = random(5);
+  const { to: lifted } = lift(eye(phone)), pile = () => new Relief(lifted), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), rnd = random(5);
 
   const foot = [box(-200, 200, -60, 0)], beyond = [[[HALF - .4, 0], [200, 0], [200, TOP], [-.4, TOP]]];   // what lies in the rock, and what lies outside in the north
 
@@ -74,10 +69,10 @@ export function* parts(phone) {
 
   /* The core: rough blocks in courses. Towards the rooms they are taken away, step by step. From near one sees them in their real size. */
   {
-    const tone = steps(P.stone[1], P.stone[0], 9), rooms = all([...['down', 'up', 'level', 'queen', 'gallery', 'ante'].map((k) => lining(k, .1)), box(-16.1, -6, 41.7, 61.3)]), rim = [...rooms, wider(BEHIND, -.1)], under = [...rooms.map((l) => l.map(([n, h]) => [n, h - .8 * hides(phone, LINED - .02)])), HIDDEN], toRim = nearestOf(rim), toUnder = nearestOf(under);   // … and where the rooms stand before the stone, which ends behind them
+    const tone = steps(P.stone[1], P.stone[0], 9), rooms = all([...['down', 'up', 'level', 'queen', 'gallery', 'ante'].map((k) => lining(k, .1)), box(-16.1, -6, 41.7, 61.3)]), rim = [...rooms, wider(BEHIND, -.1)], under = [...rooms.map((l) => l.map(([n, h]) => [n, h - .8 * hides(phone, LINED - .02)])), HIDDEN], toRim = nearestOf(rim), toUnder = nearestOf(under), ring = Math.max(...UNSEEN.map(over));   // … and where the rooms stand before the stone, which ends behind them
     yield thing('stone', pile().sheet(plain([[6 - HALF, .4], [HALF - 6, .4], [0, TOP - 8]]), { y: .01, t: .03, top: 0x8d6248, print: 0xd9bda0, bevel: 0 }));
     for (const [fine, use] of [[1, { upto: NEAR }], [4, { from: NEAR }]]) {
-      const p = pile(), hid = pile(), lines = courses(1), all = courses(fine), over = use.upto ? GLASS : .02; for (const l of cracks) p.pen(p.line(l, over), [P.rockInk, 0, .4]); p.pen(p.line([[HALF, 0], [-HALF, 0]], over), [INK, 0, EDGE[2]]);
+      const p = pile(), hid = pile(), lines = courses(1), all = courses(fine), clear = use.upto ? GLASS : .02; for (const l of cracks) p.pen(p.line(l, clear), [P.rockInk, 0, .4]); p.pen(p.line([[HALF, 0], [-HALF, 0]], clear), [INK, 0, EDGE[2]]);
       for (let k = 0; k < all.length - 1; k++) {
         const lo = all[k], hi = all[k + 1], from = k / fine | 0; if (from > lines.length - 3) continue;
         const reach = wide(lines[from + 1]) - 3.5, tall = hi - lo; let n = -reach;
@@ -89,11 +84,14 @@ export function* parts(phone) {
           const kept = hidden ? less(loops, under) : loops, to = has([UNSEEN], q) ? hid : p; to.sheet(shapes(kept), { y: up, t: k < fine ? y + .02 : .1, top: t, side: tint(t, P.stone[0], .55), print: tint(t, 0xffffff, .35), ink: .03 + rnd() * .06, pen: [P.stoneInk, .38, flat], bevel: c ? .007 : 0 });
           if (!flat) for (const l of loops) to.pen(p.line(l, GLASS), [P.stoneInk, 0, .34], true);
           if (tall > 1.2) for (const [a, b, over] of [[[n + g, lo + g], [m - g, lo + g], [q[0], lo - .5]], [[n + g, lo + g], [n + g, hi - g], [n - .5, q[1]]], [[m - g, lo + g], [m - g, hi - g], [m + .5, q[1]]]]) if (over[1] > 0 && stone(over)[1] > down) to.pen(p.line([a, b], up), [P.stoneInk, 1.1, 0]);
-          if (!k) for (const [a, b] of touched || hidden ? kept.flatMap(sides).filter(([a, b]) => a[1] < lo + g + .01 && b[1] < lo + g + .01) : [[[n], [m]]]) p.front(a[0], b[0], up, tint(t, P.stone[0], .55));
+          // … and those on the ground with a front, which goes on into the white stone where that stands in its way
+          const ends = (v, end, on) => (Math.abs(v - end) < .3 ? end : v + on); if (!k) for (const [a, b] of kept.flatMap(sides)) if (Math.max(a[1], b[1]) < lo + g + .01) p.front(ends(a[0], n, -1.6), ends(b[0], m, 1.6), up, tint(t, P.stone[0], .55));
           n = m;
         }
       }
-      yield thing('stone', p, use); yield thing('unseen', hid, use);   // the stones that one sees where the hidden space is: nobody knows its shape, so it is only a ring around them
+      // The space that nobody has reached: what is known is about where it is, so it is a ring over the stones there
+      for (let i = 0; i < UNSEEN.length; i += 2) hid.pen(hid.line([UNSEEN[i], UNSEEN[i + 1]], ring), [P.roomInk, 1.1, .9]);
+      yield thing('stone', p, use); yield thing('unseen', hid, use);
     }
   }
 
@@ -129,7 +127,7 @@ export function* parts(phone) {
     // Where they are cut into the rock, and in the rough shaft, nothing lines them.
     const front = (n) => Math.max(LINED, ...[-3, 0, 3].map((d) => stone([n + d, 1])[0])) + .012, lies = (line) => { const y = line.map(([n, h]) => (h > .4 ? Math.max(...[-1.5, 0, 1.5].map((d) => stone([n + d, h])[0])) + .012 : Math.max(rock([n, h]), rock([n, Math.min(0, h + 1.2)]), front(n) + .055 * Math.min(0, h)))), top = y.map((_, i) => Math.max(...y.slice(Math.max(0, i - 2), i + 3))); return line.map(([n, h], i) => { const l = h < .4 ? top.slice(Math.max(0, i - 2), i + 3) : [top[i]]; return [n, h, l.reduce((a, b) => a + b) / l.length + .006]; }); }, w = pile(), u = pile();
     // … cut into the rock, so that their upper edge throws a shadow into them
-    const dug = (p, line, half) => { strip(p, line, half, { top: P.room[0], print: 0xd46a58, ink: .7, deep: .004, pen: [P.roomInk, .8, .9] }); strip(p, line.map(([n, h, y], i) => { const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]], d = hyp(b[0] - a[0], b[1] - a[1]), s = half * .62; return [n - (b[1] - a[1]) / d * s, h + (b[0] - a[0]) / d * s, y + .002]; }), half * .38, { top: P.dark, print: 0xd46a58, ink: .7, deep: .002, pen: [P.roomInk, 0] }); };
+    const dug = (p, line, half) => { p.way(line, half * 2, { top: P.room[0], print: 0xd46a58, ink: .7, t: .004, pen: [P.roomInk, .8, .9] }).way(line.map(([n, h, y], i) => { const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]], d = hyp(b[0] - a[0], b[1] - a[1]), s = half * .62; return [n - (b[1] - a[1]) / d * s, h + (b[0] - a[0]) / d * s, y + .002]; }), half * .76, { top: P.dark, print: 0xd46a58, ink: .7, t: .002 }); };
     dug(w, lies(along(DUG.down)), .65); dug(w, DUG.blind.map(([n, h]) => [n, h, rock([-5, -28]) + .012]), .4); yield thing('way', w, { bare: true }); dug(u, lies(along(WELL)), .4); yield thing('well', u, { bare: true });
     const pit = pile(); pit.sheet(plain(HOLLOWS.unfinished), { y: rock([-5, -30]) - .05, t: .02, top: P.room[1], print: 0xd46a58, bevel: 0 }).pen(pit.line(HOLLOWS.unfinished, rock([-5, -30]) + .004), [P.roomInk, .8, 1], true); yield thing('pit', pit);
     // The gallery: a bench along the wall, a tall course, and over it seven that each stand a hand further in
@@ -166,18 +164,17 @@ export function* parts(phone) {
     yield thing('king', p); yield thing('crack', c); yield thing('spaces', s); yield thing('roof', r); yield thing('coffin', t);
   }
 
-  /* What goes through the stone unseen: the four narrow shafts, and the space that nobody has reached. */
+  /* What goes through the stone unseen: the four narrow shafts. */
   {
     const p = pile(), real = pile();
     // … each as straight as it is, over the steps in the stone; where it goes past the gallery it is left out
     for (const [room, two] of Object.entries(SHAFTS)) for (const l of two) {
-      const line = along(l).filter((q) => nearest(q) > (room === 'king' ? .1 : 1.6) || q[1] > 62), n = line.length - 1, low = LINED + .01, up = lean(line[n][1]) - low, lift = Math.max(0, ...line.map((q, i) => over(q) - low - up * i / n)), runs = [[]];
-      line.forEach((q, i) => { if (apart(q, HOLLOWS.gallery) > 2.6) runs.at(-1).push([...q, low + up * i / n + lift * Math.min(1, i / 9)]); else if (runs.at(-1).length) runs.push([]); });
-      for (const run of runs) if (run.length > 1) for (const [to, half, use] of [[p, .28, { thin: [P.roomInk, 0, 1] }], [real, .1, { pen: [P.roomInk, .3] }]]) strip(to, run, half, { top: P.room[0], ink: 0, deep: half * .068, ...use });
+      const line = along(l).filter((q) => nearest(q) > (room === 'king' ? .1 : 1.6) || q[1] > 62), n = line.length - 1, low = LINED + .01, up = lean(line[n][1]) - low, more = Math.max(0, ...line.map((q, i) => over(q) - low - up * i / n)), runs = [[]];
+      line.forEach((q, i) => { if (apart(q, HOLLOWS.gallery) > 2.6) runs.at(-1).push([...q, low + up * i / n + more * Math.min(1, i / 9)]); else if (runs.at(-1).length) runs.push([]); });
+      for (const run of runs) if (run.length > 1) { const use = { top: P.room[0], ink: 0 }; p.way(run, .56, { ...use, t: .02 }).pen(run.map(([n, h, y]) => p.spot([n, h], y)), [P.roomInk, 0, 1]); real.way(run, .2, { ...use, t: .007, pen: [P.roomInk, .3] }); }
     }
     // … from near in their real width, from far as thin lines
     yield thing('shaft', p, { bare: true, upto: NEAR }); yield thing('shaft', real, { bare: true, from: NEAR });
-    const o = pile(), y = Math.max(...UNSEEN.map(over)); for (let i = 0; i < 56; i += 2) o.pen(o.line([UNSEEN[i], UNSEEN[i + 1]], y), [P.roomInk, 1.1, .9]); yield thing('unseen', o);
   }
 
   /* What moves when somebody walks in, cut in metres around the joint or the place it is put down by: he himself, the way he has gone, and what is lit for a moment. */
@@ -200,7 +197,7 @@ export function* parts(phone) {
     const half = [[0, .72], [.05, 0], [.2, 0], [.19, .9], [.27, .8], [.3, .9], [.24, 1.34], [.08, 1.42], [.13, 1.52], [.12, 1.63], [0, 1.72]], one = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
     for (const [part, all] of [['person', [[22, GALLERY.floor(22) + .15, LINED], [-9.02, 43.1, HEART - .03]]], ['visitor', [[126, .1, .012]]]]) { const p = pile(); for (const [n, h, y] of all) p.sheet(plain(turned(one.map(([x, z]) => [n + x, h + z]))), { y, t: .008, top: INK, side: INK, ink: 1, bevel: 0 }); yield thing(part, p, { player: 'folk', bare: true }); }
     if (phone) return;
-    const q = pile(), [n, h] = [-130, 5], ruled = (l, w = 1.2) => q.pen(q.line(l, .002), [INK, w, w]), print = (text, place, middle) => { const [x, z] = at(place); q.sheet(shapes(letters(text, x, z, .28, middle), (p) => p, 1e-4), { y: .02, t: .008, top: INK, ink: 1, bevel: 0 }); };
+    const q = pile(), [n, h] = [-130, 5], ruled = (l, w = 1.2) => q.pen(q.line(l, .002), [INK, w, w]), print = (text, place, middle) => { const [x, z] = at(place); q.sheet(printed(letters(text, x, z, .28, middle)), { y: .02, t: .008, top: INK, ink: 1, bevel: 0 }); };
     ruled([[n, h], [n - 50, h]]); for (let i = 0; i < 6; i++) ruled([[n - i * 10, h], [n - i * 10, h + (i % 5 ? 1.6 : 3)]]); print('50 m', [n - 25, h + 4], .5);
     print('N', [n, h + 17], 0); ruled([[n - 28, h + 19.6], [n - 8, h + 19.6]]); ruled([[n - 11, h + 21], [n - 8, h + 19.6], [n - 11, h + 18.2]]); yield thing('scale', q);
   }

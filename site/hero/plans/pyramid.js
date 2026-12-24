@@ -6,12 +6,10 @@ export const HALF = 115.17, TOP = 146.6, ROCK = 38.6;   // half a side, the heig
 export const wide = (h) => HALF * (1 - h / TOP);       // half its width at a height
 export const box = (n0, n1, h0, h1) => [[n0, h0], [n1, h0], [n1, h1], [n0, h1]];
 
-/* ---- Where a place lies in the picture: a metre is this long, and the pavement runs here. How the reader looks at the whole of it, and how far off he stands (picture.js) ---- */
-export const METRE = .034; const FOOT = 1.9, FAR = 14.6;
+/* ---- Where a place lies in the picture: a metre is this long, and the pavement runs here. How the reader looks at the whole of it (picture.js) ---- */
+export const METRE = .034; const FOOT = 1.9;
 export const at = ([n, h]) => [-n * METRE, FOOT - h * METRE];
 export const eye = (phone) => (phone ? { at: [0, .05, .26], rise: 68 } : { at: [.06, .05, .33], rise: 62 });
-// Everything lies on the reader's lines of sight, so that it is seen just where the figure on the page has it, however high it stands: a place of the page, as it is at a height.
-export const sight = (phone) => { const { at: [x, y, z], rise } = eye(phone), a = rise * Math.PI / 180, up = y + Math.sin(a) * FAR, back = z + Math.cos(a) * FAR; return ([px, pz], h) => { const s = (up - h) / up; return [x + (px - x) * s, back + (pz - back) * s]; }; };
 export const hides = (phone, tall) => tall / Math.tan(eye(phone).rise * Math.PI / 180) / METRE;   // so many metres of what lies below it does a wall hide from him that is so tall
 
 /* ---- The ways and rooms. Each reaches a hand into the next, so that together they are one hollow. ---- */
