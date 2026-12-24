@@ -121,13 +121,51 @@ test('a number stands by its letters with or without a space, but not where code
     ['LIMIT 5 OFFSET 10', ['limit 5 offset 10'], ['LIMIT5 OFFSET 10', 'LIMIT 5 OFFSET10', 'LIMIT-5 OFFSET 10']],
     ['return 0;', ['return 0'], ['return0;', 'return 1;']],
     ['brand 5', ['brand5'], ['brand 55']],
+    ['2 by 4', ['2 by4'], []],
+    ['0 auto', [], ['0auto']],
+    // A name with a number in it, and a number with letters in it, are one piece.
+    ['Uint8Array', ['uint8array'], ['Uint8 Array', 'Uint 8Array']],
+    ['player2Score', [], ['player2 Score', 'player 2Score']],
+    ['x1, xx1', ['x1,xx1'], ['x1, xx 1', 'x 1, xx1']],
+    ['xx1, x1', [], ['xx1, x 1']],
+    ['0xFF', ['0xff', '0XFF'], ['0x FF', '0 xFF', '0xF F']],
+    ['0Xff', ['0xFF'], ['0X ff']],
+    ['0x1F', ['0x1f'], ['0x 1F', '0x1 F', '0 x1F']],
+    ['0xA', ['0xa'], ['0x A', '0 xA']],
+    ['0b101', [], ['0b 101', '0 b101']],
+    ['0o17', [], ['0o 17']],
+    ['1e-5', ['1E-5'], ['1e -5', '1 e-5', '1e- 5']],
+    ['1e+5', [], ['1e +5']],
+    ['6.02E23', ['6.02e23'], ['6.02 E23', '6.02E 23']],
+    ['0x5 = 0', ['0 x 5 = 0'], ['0x5 = 5']], // zero times five
+    ...['sin', 'cos', 'tan', 'ln'].map((name) => [`${name}2x`, [`${name} 2x`], [`${name}2`]]),
+    ['log2(8)', ['log2( 8 )'], ['log 2(8)']],
   ]);
-  for (const word of ['select', 'top', 'between', 'and', 'or', 'not', 'in', 'is', 'if', 'while', 'then', 'else', 'yield', 'void', 'case', 'print', 'echo']) assertMarks([[`${word} 5`, [], [`${word}5`]]]);
+  for (const word of ['select', 'limit', 'top', 'between', 'order by', 'group by', 'first', 'next', 'interval', 'and', 'or', 'not', 'in', 'is', 'if', 'elif', 'elsif', 'unless', 'while', 'until', 'when', 'then', 'else', 'yield', 'void', 'case', 'goto', 'assert', 'print', 'puts', 'echo']) assertMarks([[`${word} 5`, [], [`${word}5`]]]);
   for (const word of ['and', 'or', 'offset', 'then', 'else', 'end', 'as', 'from']) assertMarks([[`5 ${word} x`, [], [`5${word} x`]]]);
   assertMarks([['5 orders', ['5orders'], []]]);
+  // A size of its own is a number and a unit. In a list or in brackets it is CSS, which takes no space there.
+  for (const unit of ['px', 'rem', 'em', 'vw', 'vh', 'fr', 'deg']) {
+    assertMarks([
+      [`12${unit}`, [`12 ${unit}`], [`21${unit}`]],
+      [`0 1.5${unit}`, [], [`0 1.5 ${unit}`, `01.5${unit}`]],
+      [`2${unit} 0`, [], [`2 ${unit} 0`, `2${unit}0`]],
+      [`f(3, 2${unit})`, [`f(3,2${unit})`], [`f(3, 2 ${unit})`]],
+      [`f(2${unit})`, [`f( 2${unit} )`], [`f(2 ${unit})`]],
+    ]);
+  }
+  for (const word of ['solid', 'dashed', 'dotted', 'auto']) assertMarks([[`1px ${word}`, [], [`1 px ${word}`]]]);
+  assertMarks([
+    ['600px wide', ['600 px wide'], ['600 wide']],
+    ['10% 20px', [], ['10% 20 px']],
+    ['10em, 20em', [], ['10em, 20 em', '10 em, 20em']],
+    ['a 12px b', ['a 12 px b'], []],
+    ['1 2degrees', ['1 2 degrees'], []],
+    ['x12px 0', [], ['x12 px 0']],
+  ]);
 });
 
-test('in plain words a hyphen is a space, and a word in front may be left out', () => {
+test('in plain words a hyphen is a space', () => {
   assertMarks([
     ['T-shirt', ['t shirt'], ['tshirt', 'shirt']],
     ['T shirt', ['T-shirt'], []],
@@ -141,35 +179,90 @@ test('in plain words a hyphen is a space, and a word in front may be left out', 
     ['.card-title', ['card-title'], ['.card title', 'card title']],
     [':first-child', ['first-child'], [':first child']],
     ['--dry-run', [], ['--dry run', '--dryrun']],
+    ['join table1 table2', [], ['join table1-table2', 'join table1table2']],
+  ]);
+});
+
+test('a "the", "a", "an" or "at" in front may be left out, but not an "a" that is a name or a word of another language', () => {
+  const keepTheirA = (...rests) => assertMarks(rests.map((rest) => [`a ${rest}`, [`a ${rest}.`], [rest]]));
+  assertMarks([
     ['the end', ['end', 'at the end'], ['then end', 'ends']],
     ['at the top', ['the top', 'top', 'at top'], ['on top', 'the stop']],
     ['at night', ['night'], ['the night', 'a night']],
-    ['a 10 kg weight', ['10kg weight'], ['10 kg']],
-    ['A-level', ['A level'], ['level']],
-    ['a 1', ['a1'], ['1']],
-    ['a e i o u', [], ['e i o u']],
     ['at -5 °C', ['-5 °C'], ['5 °C']],
-    // A note or a blood group. But "a minor" is a person.
-    ...['minor', 'major', 'flat', 'sharp', 'natural', 'positive', 'negative'].map((rest) => [`A ${rest}`, [`a ${rest}`, `A-${rest}`], [rest]]),
-    ['A flat major', ['A-flat major'], ['flat major', 'A major']],
-    ['A Minor.', ['a minor'], ['minor']],
-    ['a minor', ['minor'], []],
-    ['A negative number', ['negative number'], []],
-    ['A minority', ['minority'], []],
-    // The "a" is a letter or part of the amount, or a word in Spanish, Italian or French.
-    ...['and b', 'or b', 'in words', 'is None', 'if x else b', 'few', 'little'].map((rest) => [`a ${rest}`, [], [rest]]),
-    ...['la una', 'las dos', 'los padres', 'mi madre', 'mis padres', 'tu madre', 'tus padres', 'su madre', 'sus padres', 'casa', 'tiempo', 'veces', 'menudo', 'scuola', 'destra', 'sinistra'].map((rest) => [`a ${rest}`, [], [rest]]),
-    ...['mangé', '20 ans', 'faim', 'soif', 'peur', 'fini', 'choisi', 'vendu', 'perdu', 'attendu', 'eu', 'vu', 'lu', 'bu', 'pu', 'voulu', 'connu', 'dormi', 'fait', 'pris', 'appris', 'compris', 'dit'].map((rest) => [`a ${rest}`, [], [rest]]),
-    ['a taxi', ['taxi'], []],
+    ['a 10 kg weight', ['10kg weight'], ['10 kg']],
     ['a 3 × 4 grid', ['3 × 4 grid'], []],
-    ['an der Wand', [], ['der Wand']], // German
-    ['an einem Tag', [], ['einem Tag']],
+    ['a taxi', ['taxi'], []],
     ['an eel', ['eel'], []],
+    ['if statement', ['a if statement', 'an if statement'], ['statement']],
+    // Before one letter, with a word after it.
+    ['T cell', ['a T cell', 'the T cell', 'a T-cell'], ['cell', 'a cell', 'a B cell']],
+    ['a T cell', ['T cell'], ['cell']],
+    ['C major chord', ['a C major chord'], ['a C minor chord']],
+    ['C++ program', ['a C++ program'], ['a C program']],
+    ['C# program', ['a C# program'], ['a C program']],
+    ['G7 chord', ['a G7 chord'], ['a G chord']],
+    ['B♭ major chord', ['a B♭ major chord'], ['a B major chord']],
+    ['F♯ minor chord', ['an F♯ minor chord', 'a F♯ minor chord'], []],
+    ['H2O molecule', ['a H2O molecule'], ['a HO molecule']],
+    ['A-level', ['A level'], ['level']],
+    // But two letters, or a letter and a number, are an answer of two parts.
+    ['B', [], ['A B', 'a b']],
+    ['a b', [], ['b']],
+    ['a 1', ['a1'], ['1']],
+    ['a b c', [], ['b c', 'a bc']],
+    ['a e i o u', [], ['e i o u']],
+    ['a b and c', [], ['b and c']],
     ...['all', 'first', 'last', 'least', 'most', 'once'].map((rest) => [`at ${rest}`, [], [rest]]),
+    ['last', [], ['at last']],
     ['at least 5', ['least 5'], ['at most 5']],
     ['at the last', ['the last', 'last'], []],
     ['at a few', [], ['few']],
-    ['join table1 table2', [], ['join table1-table2', 'join table1table2']],
+  ]);
+  keepTheirA('few', 'little');
+  // A name in code or in a sum.
+  keepTheirA('and 1', 'or 1', 'in words', 'is None', 'if x else b', 'as total', 'ASC', 'DESC', 'not in words', 'for x in words', 'BETWEEN 1 AND 5', "LIKE 'x%'", 'like "x%"', 'to the 5', 'JOIN b ON a.id = b.id', 'plus b = c');
+  for (const kind of ['LEFT', 'RIGHT', 'FULL', 'INNER', 'OUTER', 'CROSS', 'NATURAL', 'LEFT OUTER']) assertMarks([[`a ${kind} JOIN b`, [], [`${kind} JOIN b`]], [`a ${kind} join`, [`${kind} join`], []]]);
+  for (const sign of ['plus', 'minus', 'times', 'over', 'by', 'divided by', 'multiplied by', 'mod', 'div', 'equals', 'sub', 'cross', 'dot', 'to', 'vs', 'xor', 'implies', 'then', 'union', 'intersect', 'except']) keepTheirA(`${sign} b`, `${sign} 20`);
+  assertMarks([
+    ['A JOIN B', [], ['JOIN B']],
+    ['a for loop in Python', ['for loop in Python'], []],
+    ['a like button', ['like button'], []],
+    ['a to-do list', ['to-do list'], []],
+    ['a plus sign', ['plus sign'], []],
+    ['a times table', ['times table'], []],
+    ['a function of x', ['function of x'], ['x']],
+    ['a silent e', ['silent e'], []],
+    ['a line from a to b', ['line from a to b'], []],
+    ['a dot 2x wide', ['dot 2x wide'], []],
+    // A note or a blood group. But "a minor" is a person.
+    ...['minor', 'major', 'flat', 'sharp', 'natural', 'positive', 'negative'].map((rest) => [`A ${rest}`, [`a ${rest}`, `A-${rest}`], [rest]]),
+    ['A flat major', ['A-flat major'], ['flat major', 'A major']],
+    ['A sharp minor', [], ['sharp minor']],
+    ['A Minor.', ['a minor'], ['minor']],
+    ['`A minor`', [], ['minor']],
+    ['a minor', ['minor'], []],
+    ['A negative number', ['negative number'], []],
+    ['A minority', ['minority'], []],
+    ...['Bm E', 'Bb', 'C#m', 'D♯m D♭m', 'E flat', 'F sharp', 'Dmaj7', 'Gmin', 'Bdim7', 'Caug', 'Fsus4', 'D Em', 'B7 Em'].map((rest) => [`A ${rest}`, [], [rest]]),
+    ['A DM', ['DM'], []],
+    ['A Bad idea', ['bad idea'], []],
+  ]);
+  // Spanish, Italian and Czech.
+  keepTheirA('la una', 'las dos', 'los padres', 'mi madre', 'mis padres', 'tu madre', 'tus padres', 'su madre', 'sus padres', 'ti', 'ty', 'vy', 'ella', 'ellas', 'ellos', 'nosotros', 'nosotras', 'usted', 'ustedes', 'quien');
+  keepTheirA('Juan le gusta', 'Ana y Luis les gusta', 'Juan te presento', 'todos nos gusta', 'clase', 'tiempo', 'veces', 'menudo', 'casa', 'scuola', 'destra', 'sinistra', 'domani', 'presto', 'dopo', 'piedi', 'casa mia', 'Juan', 'Madrid', 'Barcelona', 'Roma', 'Milano');
+  keepTheirA('comer', 'beber', 'leer', 'ver', 'hacer', 'correr', 'aprender', 'estudiar', 'trabajar', 'bailar', 'cantar', 'hablar', 'viajar', 'comprar', 'jugar', 'nadar', 'cocinar', 'visitar', 'descansar', 'tomar', 'cenar', 'salir', 'dormir', 'vivir', 'escribir');
+  keepTheirA('mangiare', 'studiare', 'lavorare', 'giocare', 'dormire', 'vedere', 'comer una pizza');
+  // French, Latin and German.
+  keepTheirA('mangé', '20 ans', 'faim', 'soif', 'peur', 'froid', 'chaud', 'sommeil', 'raison', 'besoin', 'envie', 'fini', 'choisi', 'dormi', 'servi', 'suivi', 'grandi', 'vendu', 'attendu', 'perdu', 'eu', 'vu', 'lu', 'bu', 'pu', 'voulu', 'connu', 'couru', 'tenu', 'ouvert', 'offert', 'fait', 'pris', 'appris', 'compris', 'dit');
+  keepTheirA('priori', 'posteriori', 'fortiori', 'cappella');
+  assertMarks([
+    ['comer', [], ['a comer']],
+    ['tiempo', [], ['a tiempo']],
+    ['an der Wand', [], ['der Wand']],
+    ['an einem Tag', [], ['einem Tag']],
+    // English words that begin or end as those do.
+    ...['type', 'tie', 'cellar', 'verb', 'version', 'number', 'guitar', 'domain', 'presentation', 'class', 'case', 'user', 'chance', 'factory', 'digit', 'letter to me', 'plan for us', 'priority', 'day at the beach', 'Roma tomato', 'pie'].map((rest) => [`a ${rest}`, [rest], []]),
   ]);
 });
 
@@ -205,6 +298,8 @@ test('the marks round an answer do not count, but its own do', () => {
     ['Cl-', ['Cl -'], ['Cl']],
     ['-x', ['- x'], ['x']],
     ['+ C', ['+C'], ['C']],
+    ['+x', [], ['+ x']],
+    ['+cat', [], ['+ cat']],
     ['cd ..', ['`cd ..`'], ['cd', 'cd .', 'cd..']],
     ['cd ../..', [], ['cd ../', 'cd ..']],
     ['./run.sh', ['./run.sh.'], ['/run.sh', '../run.sh', './ run.sh']],
@@ -213,6 +308,7 @@ test('the marks round an answer do not count, but its own do', () => {
     ['page=2', ['?page=2', 'page = 2'], []],
     ['J. K. Rowling', ['J.K. Rowling', 'J.K.Rowling'], ['K. J. Rowling']],
     ['J.K. Rowling', ['J. K. Rowling'], ['K.J. Rowling']],
+    ['index.d.ts', [], ['index. d.ts', 'index.d. ts']],
     ['git add .', ['git add .!'], ['git add', 'git add.', 'git add ..']],
     ['sudo !!', ['sudo !!.'], ['sudo', 'sudo !', 'sudo!!']],
     ['end\\.', ['end\\.!'], ['end\\', 'end\\?', 'end.']],
@@ -269,7 +365,7 @@ test('a unit of a height or an angle may have a space beside it, and the last ma
 });
 
 test('an operator may have a space on both sides or none, but no space inside it', () => {
-  for (const sign of ['==', '===', '!=', '!==', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', ':=', '->', '=>', '**', '//', '&&', '||', '??', '<<', '>>', '<>', ...'=+*%&^<>×÷·≤≥≠→∈']) {
+  for (const sign of ['==', '===', '!=', '!==', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', ':=', '->', '=>', '**', '//', '&&', '||', '??', '<<', '>>', '<>', ...'=+*%&^<>×÷·⋅±≈≡≤≥≠→⇒⇔↔∈∉∪∩⊂⊆∧∨']) {
     const [tight, spaced] = [`x${sign}2`, `x ${sign} 2`];
     assertMarks([
       [tight, [spaced, `x ${sign}2`], [`x${sign}${sign}2`, 'x2', 'x 2']],
@@ -300,6 +396,9 @@ test('an operator may have a space on both sides or none, but no space inside it
     ['my-file.txt', [], ['my -file.txt', 'my - file.txt', 'my file.txt']],
     ['plan-b.txt', [], ['plan - b.txt']],
     ['a:hover', [], ['a: hover', 'a :hover', 'a hover']],
+    ['h1:hover', [], ['h1: hover', 'h1 :hover', 'h1 hover']],
+    ['h1::before', [], ['h1:: before', 'h1 ::before']],
+    ['1:n', ['1 : n'], ['1n']],
     ['localhost:3000', [], ['localhost: 3000', 'localhost 3000']],
     ['cat|dog', [], ['cat | dog', 'cat dog']], // a regular expression
     ['\\d+', [], ['\\d +', '\\d']],
@@ -323,6 +422,7 @@ test('in code a space counts, but for the places where one changes nothing', () 
     // SQL.
     ["WHERE name = 'Ana'", ["where name='Ana'"], ['WHERE name = Ana', "WHERE name = 'An a'", "WHEREname = 'Ana'"]],
     ['SELECT * FROM t', ['select*from t'], ['SELECT * FROMt', 'SELECT FROM t']],
+    ['SELECT COUNT(*) FROM t', ['select count(*)from t', 'SELECT COUNT( * ) FROM t'], ['SELECT COUNT(*) FROMt', 'SELECTCOUNT(*) FROM t']],
     ['x IN (1, 2)', ['x in(1,2)'], ['x IN (12)', 'xIN (1, 2)']],
     ['BETWEEN 1 AND 10', ['between 1 and 10'], ['BETWEEN 1AND 10', 'BETWEEN1 AND 10']],
     // JavaScript, C and a spreadsheet.
@@ -330,7 +430,30 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['if (a) { b(); }', ['if(a){ b(); }'], ['if a { b(); }']],
     ['// note', ['//note'], ['/ / note', '/ note']],
     ['/* note */', ['/*note*/'], ['/ * note */', '/* note * /']],
+    ['/* */', ['/**/'], ['/* * /']],
+    ['/** note */', ['/** note*/'], ['/* * note */', '/* note */']],
+    ['/// note', [], ['// / note', '// note']],
     ['i++', ['i ++'], ['i + +', 'i+']],
+    ['for (let i = 0; i < 5; i++) {', ['for(let i=0;i<5;i ++){', 'for (let i = 0; i < 5; i++){'], ['for (let i = 0; i < 5; i+ +) {', 'for (let i = 0; i < 5; ++i) {', 'for (let i = 0, i < 5, i++) {']],
+    ...['++', '--'].flatMap((sign) => [
+      [`a[i${sign}]`, [`a[i ${sign}]`], [`a[${sign}i]`]],
+      [`x${sign}, y`, [`x ${sign}, y`], [`x${sign[0]}, y`]],
+      [`x${sign}; y`, [`x ${sign}; y`], []],
+    ]),
+    ['} else {', ['}else{', '}else {', '} else{'], ['else {', '} else', '}el se{']],
+    ['}else{', ['} else {'], []],
+    ['} catch (e) {', ['}catch(e){'], ['} catch {']],
+    ['} finally {', ['}finally{'], []],
+    ['do { x++; } while (x < 5);', ['do{x++;}while(x<5);'], ['do { x++; } while (x > 5);']],
+    ['{x} elsewhere', [], ['{x}elsewhere']],
+    ['(int) x', ['(int)x', '( int ) x'], ['int x', '(int x)']],
+    ['(int)_x', ['(int) _x'], []],
+    ['Fe(OH)3', ['Fe(OH) 3'], ['Fe(OH)2', 'FeOH3']],
+    ['a-f(x)', ['a-f (x)'], ['a-fx']],
+    ['if (x) return y;', ['if(x)return y'], ['if (x) returny', 'if x return y']],
+    ['x := f(5)', ['x:=f(5)', 'x := f (5)'], ['x = f(5)']],
+    ['List<String> names', ['List <String> names'], ['List String names', 'List(String) names']],
+    ['new Map<String, Integer>()', ['new Map <String,Integer>()'], ['new Map<Integer, String>()']],
     ['int *p;', ['int* p;', 'int * p'], ['int p;', 'int **p;']],
     ['#include <stdio.h>', ['#include<stdio.h>'], ['#include < stdio.h>', '#include stdio.h']],
     ['void f(vector<int>& v) { }', ['void f(vector<int>& v) {}'], ['void f(vector<int> v) { }']],
@@ -354,6 +477,12 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['<h1>Title</h1>', ['<h1> Title </h1>'], ['<h1>Title< /h1>', '<h 1>Title</h1>', '<h1>Title<h1>']],
     ['<li>Tea</li><li>Milk</li>', ['<li>Tea</li> <li>Milk</li>'], ['<li>Tea</li>']],
     ['H<sub>2</sub>O', [], ['H <sub>2</sub>O', 'H<sub>2</sub> O']],
+    ...['lt', 'gt', 'amp', 'quot', 'apos', 'nbsp', 'copy', '#39', '#x27'].flatMap((name) => [
+      [`a&${name};b`, [`A&${name};B`], [`a& ${name};b`, `a&${name} ;b`, `a &${name};b`, `a&${name}; b`, `a&${name}b`]],
+      [`a&${name};`, [`a&${name}`], [`a& ${name};`, `a &${name};`]],
+    ]),
+    ['R&B', ['R & B'], ['RB']],
+    ['a&b; c', ['a & b; c'], []],
     ['<!-- note -->', ['<!--note-->'], ['<! -- note -->', '<!-- note -- >']],
     // CSS.
     ['div .note', ['DIV .note'], ['div.note', 'div note']],
@@ -365,7 +494,13 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['width : 12px', ['width: 12px'], ['width : 12 px']],
     ['color: rgb(255, 0, 0)', ['color:rgb(255,0,0)'], ['color: rgb (255, 0, 0)']],
     ['a:not(.on)', ['a:not( .on )'], ['a:not (.on)', 'a: not(.on)']],
+    ['h1:not(h2, h3)', ['h1:not(h2,h3)'], ['h1 :not(h2, h3)', 'h1:not (h2, h3)']],
+    ...['not', 'is', 'where', 'has'].flatMap((name) => [...'.#[:'].map((sign) => [`:${name}(${sign}a) p`, [`:${name}( ${sign}a ) p`], [`:${name} (${sign}a) p`, `:${name}(${sign}a)p`]])),
+    ['not (a or b)', ['not(a or b)'], ['not a or b']], // Python
+    ['not(a) or b', ['not (a) or b', 'not(a)or b'], []],
     [':nth-child(2)', [':nth-child( 2 )'], [':nth-child (2)']],
+    ['li:nth-child(2) a', [], ['li:nth-child(2)a']],
+    ['li:not(:nth-child(2)) a', [], ['li:not(:nth-child(2))a']],
     ['@media screen and (min-width: 600px)', ['@media screen and (min-width:600px)'], ['@media screen and(min-width: 600px)']],
     ['@media (min-width: 600px)', ['@media(min-width: 600px)'], ['@media min-width: 600px']],
     ['[data-on="a"] { color: red; }', ['[data-on="a"]{color:red;}'], ['data-on="a" { color: red; }']],
@@ -388,13 +523,31 @@ test('in code a space counts, but for the places where one changes nothing', () 
 });
 
 test("in a shell's command a space counts, but round | && and > and beside a ;", () => {
-  for (const command of ['cd', 'ls', 'git', 'mkdir', 'rm', 'mv', 'cp', 'npm', 'npx', 'pip', 'pip3', 'brew', 'apt', 'apt-get', 'sudo', 'docker', 'chmod', 'alias', 'kill', 'sleep', 'exit']) {
+  for (const command of ['cd', 'ls', 'git', 'mkdir', 'rm', 'mv', 'cp', 'npm', 'npx', 'pip', 'pip3', 'brew', 'apt', 'apt-get', 'sudo', 'docker', 'chmod', 'chown', 'umask', 'alias', 'kill', 'sleep', 'ping', 'exit']) {
     assertMarks([
       [`${command} my-app`, [], [`${command} my app`]],
       [`${command} 5`, [], [`${command}5`]],
     ]);
   }
+  // An option alone. But -x is a sum.
+  for (const letter of 'abcdefghijklmnopqrstuvwyz') assertMarks([[`-${letter}`, [`-${letter.toUpperCase()}`], [`- ${letter}`, letter, `--${letter}`]]]);
   assertMarks([
+    ['-x + 1', ['- x + 1', '-x+1'], ['x + 1']],
+    ['-xvf 5', [], ['- xvf 5', '-xvf5']],
+    ['-a + b', ['- a + b', '-a+b'], ['a + b', '-ab']],
+    ['-b/2a', ['- b/2a', '-b / 2a'], ['b/2a']],
+    ['-m "msg"', [], ['- m "msg"', '-m"msg"']],
+    ["-m 'msg'", [], ["- m 'msg'"]],
+    ['-n 5', [], ['- n 5', '-n5']],
+    ['-c .', [], ['- c .']],
+    ['-f /tmp', [], ['- f /tmp', '-f/tmp']],
+    ['-o ~/a', [], ['- o ~/a']],
+    ['-C $dir', [], ['- C $dir']],
+    ['-i -t', [], ['- i -t', '-i - t']],
+    ['-D, --save-dev', [], ['- D, --save-dev', '-D, -- save-dev']],
+    ['-g --save', [], ['- g --save']],
+    ['chown 1000:1000 a.txt', [], ['chown 1000 : 1000 a.txt']],
+    ['$(ls) a', [], ['$(ls)a']],
     ['ls -la', ['ls  -la'], ['ls-la', 'ls - la', 'ls la']],
     ['ls --color=auto', [], ['ls --color = auto', 'ls -- color=auto', 'ls --color auto']],
     ['npm install --save-dev jest', [], ['npm install--save-dev jest', 'npm install --save -dev jest', 'npm install -- save-dev jest']],
@@ -497,6 +650,12 @@ test('in a regular expression every space counts, and so in a web address that a
     ['p(a|e)t', [], ['p(a | e)t']],
     ['(cat|dog) food', [], ['(cat | dog) food']],
     ['/search?q=cats&page=2', [], ['/search?q = cats&page=2', '/search?q=cats & page=2']],
+    ['hello%20world', ['Hello%20World'], ['hello %20world', 'hello% 20world', 'hello%20 world', 'hello world']],
+    ['a%2Fb', [], ['a %2Fb', 'a/b']],
+    ['caf%C3%A9', [], ['caf%C 3%A9', 'caf%C3 %A9']],
+    ['20%decrease', ['20% decrease'], []],
+    ['a%20%20b', [], ['a%20 %20b']],
+    ['n%10', ['n % 10'], ['n10']],
   ]);
 });
 
