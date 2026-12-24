@@ -14,6 +14,9 @@ export const PARTS = {
   smooth: ['Smooth ER', 'Makes fats and\nstores calcium'], vesicle: ['Vesicle', 'Carries cargo\naround the cell'], thread: ['Microtubule', 'A track that\nvesicles ride on'], hub: ['Centrioles', 'Sit where\nthe tracks begin'],
   perox: ['Peroxisome', 'Breaks down fats\nand poisons'], gate: ['Channel protein', 'A gate through\nthe membrane'],
 };
+// How much of the cell is seen from near each part, in units around it, and the smaller parts that have a name there: where its words stand.
+const NEAR = { nucleus: 1.45, rough: 1.75, smooth: 1.35, golgi: 1.35, mito: .95, lyso: .6, perox: .5, hub: .7, membrane: .9, gate: .62, ribosome: .5, vesicle: .5, thread: .8, dna: .62, nucleolus: .6, pore: .42 };
+const INSIDE = { nucleus: { dna: [[-150, -96], [-104, -14]], nucleolus: [[130, -80], [66, -56]], pore: [[140, 60], [26, 74]] }, rough: { ribosome: [[-90, 70], [-50, 60]] }, membrane: { gate: [[80, -70], [50, -60]] }, hub: { thread: [[90, 50], [60, 50]] } };
 // The way of a protein: when each stage begins, its most telling moment, the parts at work, the part that is named (and whose own label that name lies `over`), what is said.
 const STAGES = [
   { from: 0, pose: 1.35, parts: ['nucleus', 'dna'], label: 'nucleus', line: 'A recipe in the DNA is copied' },
@@ -238,18 +241,25 @@ function mount(d) {
   const names = Object.keys(PARTS).filter((part) => solid.some((m) => m.userData.part === part && m.count !== 0) || (part === 'smooth' && !d.phone));
   // A place on a part that has no label of its own: of all its copies, the one nearest to the middle of them.
   const somewhere = (part) => {
-    const m = solid.find((o) => o.userData.part === part), all = { smooth: [V(L.net[0][5][0], .4, L.net[0][5][1])], hub: [V(L.hub[0], .52, L.hub[1])], thread: [rails[5].getPointAt(.55)] }[part] ?? Array.from({ length: m.count }, (_, i) => V().fromArray(m.instanceMatrix.array, i * 16 + 12));
+    const m = solid.find((o) => o.userData.part === part), all = { smooth: () => [V(L.net[0][5][0], .4, L.net[0][5][1])], hub: () => [V(L.hub[0], .52, L.hub[1])], thread: () => [rails[5].getPointAt(.55)] }[part]?.() ?? Array.from({ length: m.count }, (_, i) => V().fromArray(m.instanceMatrix.array, i * 16 + 12));
     const middle = all.reduce((sum, v) => sum.add(v), V()).divideScalar(all.length).add(V(0, 0, -.3)); return page(all.reduce((a, v) => (v.distanceToSquared(middle) < a.distanceToSquared(middle) ? v : a)));
   };
   // A part without a label of its own, or whose label is still under the page of the book, is named beside the place that is pointed at.
   const light = (part, place) => {
-    if (playing || (part === held && !place)) return; held = part;
+    if (playing || close || (part === held && !place)) return; held = part; d.stage.classList.toggle('aim', !!part);
     beside = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (beside) tip.copy(place ?? somewhere(part)); mark(); d.wake();
   };
+  // Goes up to a part: `place` for one of many copies. The same one again, or nothing, is the way back.
+  let close = null;
+  const visit = (part, place) => {
+    if (playing) return; if (!part || (part === close && !place) || !NEAR[part]) { d.zoom(); return; }
+    close = held = part; beside = false; mark(); const [name, line] = PARTS[part]; d.zoom(middle(part, place), NEAR[part] * L.size, { id: part, name, line: line.replace('\n', ' ') });
+  };
+  const middle = (part, place) => ({ nucleus: () => page(V(nx, .2, nz)), golgi: () => page(V(L.golgi[0] + 2 * L.golgi[3] + .15, .2, L.golgi[1])), rough: () => page(V(nx - 1.5, .2, nz + .5)), smooth: () => somewhere('smooth'), membrane: () => place ?? somewhere('gate').add(V(.35, 0, .12)) })[part]?.() ?? place ?? tags[part]?.at() ?? somewhere(part);
   const words = (part) => `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`;
   const button = (part, name) => {
     const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = words(part); b.setAttribute('aria-label', PARTS[part].join(': ').replace('\n', ' '));
-    for (const on of ['pointerenter', 'focus', 'click']) b.addEventListener(on, () => light(part)); for (const off of ['pointerleave', 'blur']) b.addEventListener(off, () => light(null));
+    for (const on of ['pointerenter', 'focus']) b.addEventListener(on, () => light(part)); b.addEventListener('click', () => visit(part)); for (const off of ['pointerleave', 'blur']) b.addEventListener(off, () => light(null));
     b.addEventListener('pointermove', (e) => e.stopPropagation()); b.addEventListener('keydown', (e) => { if (e.key === 'Escape') light(null); if (!step[e.key]) return; e.preventDefault(); buttons[(names.indexOf(part) + step[e.key] + names.length) % names.length].focus(); }); return b;
   };
   // The standing labels. The membrane's own goes to the exit when the protein does.
@@ -287,7 +297,7 @@ function mount(d) {
   function fade(dt) {
     const doing = now === null ? null : STAGES[stage]?.parts;
     for (const [name, s] of Object.entries(skins)) {
-      const part = name === 'tails' ? 'membrane' : name, to = held ? (part === held ? 0 : .6) : now === null ? 0 : Math.max(STRAW[name] ?? 0, (doing ?? ROUTE).includes(part) ? 0 : doing ? .8 : .6);
+      const part = name === 'tails' ? 'membrane' : name, to = held ? (part === held || INSIDE[close]?.[part] ? 0 : .6) : now === null ? 0 : Math.max(STRAW[name] ?? 0, (doing ?? ROUTE).includes(part) ? 0 : doing ? .8 : .6);
       const v = d.still || Math.abs(to - s.veil) < .004 ? to : mix(s.veil, to, 1 - Math.exp(-dt * 5)); if (v !== s.veil) s.show(s.veil = v);
     }
   }
@@ -296,7 +306,8 @@ function mount(d) {
     sent++; const full = L.out.length, there = (k) => (k < sent || sent >= full) && k !== sent % full;
     gone.set(L.out.flatMap(([x, z], k) => berry.map((b) => (there(k) ? { p: open.at(x, z, .16).add(b) } : nowhere))));
   };
-  const labels = [...Object.values(tags), { tag: extra, get pos() { return held && d.phone ? row(tip) : null; }, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
+  const inner = Object.entries(INSIDE).flatMap(([part, own]) => (names.includes(part) ? Object.entries(own).filter(([small]) => names.includes(small)).map(([small, to]) => { const b = document.createElement('button'), at = somewhere(small); b.type = 'button'; b.className = 'name inner'; b.textContent = PARTS[small][0]; b.addEventListener('click', () => visit(small)); return { near: part, tag: b, to: to[+d.phone], at: () => at }; }) : []));
+  const labels = [...Object.values(tags), ...inner, { tag: extra, get pos() { return held && d.phone ? row(tip) : null; }, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
   return {
     labels,
     act() {
@@ -317,7 +328,7 @@ function mount(d) {
       }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
     },
-    move(x, y) { aim = [x, y]; }, tap(x, y) { aim = [x, y]; }, leave() { aim = null; light(null); },
+    move(x, y) { aim = [x, y]; }, tap(x, y) { aim = null; visit(...find(x, y)); }, far() { close = null; light(null); }, leave() { aim = null; light(null); },
   };
 }
 

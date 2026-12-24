@@ -43,7 +43,7 @@ export function slider(stage, d, calm) {
 
   const clear = () => { if (split()) go(0, 700); };
   const draw = () => { if (!book) return; const on = page.contains(document.activeElement) && document.activeElement.dataset.part; page.innerHTML = book.draw(d); set(at); if (on) page.querySelector(`[data-part="${on}"]`)?.focus({ preventScroll: true }); };
-  d.onchange = draw;
+  d.onchange = draw; d.onzoom = (near) => { if (near) clear(); };
   return {
     draw,
     open(next) { book = next; seam.firstChild.textContent = next.kind; at = 1; wave = 0; next.start?.(d); draw(); seam.style.setProperty('--grip', next.grip ?? .5); go(typeof next.rest === 'function' ? next.rest(d) : next.rest, CROSS, HOLD, () => { if (next.first && book === next) { touch(next.first); d.say(); } }); },

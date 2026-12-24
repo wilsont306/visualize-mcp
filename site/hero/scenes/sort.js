@@ -18,8 +18,9 @@ function mount(d) {
   const add = (geometry, material, p, more = {}) => { const m = new T.Mesh(geometry, material); m.position.copy(p); Object.assign(m.userData, more); d.root.add(m); return m; };
   const tint = [mat(C.blue), mat(C.red)], tray = mat(C.card), slot = mat(C.pale);
 
+  const boards = [];
   for (const [x, z, n, gap, name] of [[left[0], BACK, half, GAP, 'left half'], [left[1], BACK, half, GAP, 'right half'], [first, FRONT, all, SLOT, 'merged, in order']]) {
-    add(cut((n - 1) * gap + .52, .07, .76, .01), tray, V(x + (n - 1) * gap / 2, .035, z + .1));
+    boards.push(add(cut((n - 1) * gap + .52, .07, .76, .01), tray, V(x + (n - 1) * gap / 2, .035, z + .1)));
     for (let i = 0; i < n; i++) add(new T.BoxGeometry(SIDE + .02, .004, SIDE + .02), slot, V(x + i * gap, .0715, z), { flat: true });
     const word = print(name, d.phone ? .19 : .15); word.rotation.x = -Math.PI / 2; word.position.set(x - .2, .0735, z + .34); d.root.add(word);
   }
@@ -43,6 +44,16 @@ function mount(d) {
     d.say(!two ? 'One half is empty: the rest just follows' : look ? `${two[0].n} or ${two[1].n}? ${b.n} is smaller` : `Yes, ${b.n} is smaller`); names(); d.changed(); if (d.still) land();
   }
   function land() { move.b.v = 1; if (move.two) line = move.b.side ? 6 : 4; move = null; if (done === all) { running = false; line = 7; d.say(`In order, after ${compared} comparisons`); d.button('Run it again'); } names(); d.changed(); d.shade(); if (running || (done < all && !pair())) carry(true); }
+  // What one can go up to: the code, either half, and the place where the next number goes.
+  const NEAR = {
+    code: () => [V(sheet.position.x, H / 2, sheet.position.z), 1.2, 'Merge sort', 'Compare the two in front, take the smaller, do it again'],
+    left: () => [V(boards[0].position.x, .75, BACK), half * .215, 'Left half', 'Already in order, smallest first'], right: () => [V(boards[1].position.x, .75, BACK), half * .215, 'Right half', 'Already in order, smallest first'],
+    merged: () => [V(place(Math.min(all - 3, Math.max(2, done))), .5, FRONT), half * .25, 'Merged list', 'The smaller one always goes in next'],
+  };
+  function visit(x, y) {
+    const thing = d.hit(x, y, [sheet, ...boards, ...bars.map((b) => b.block)].filter(Boolean))?.object, bar = bars.find((b) => b.block === thing), id = !thing ? null : thing === sheet ? 'code' : bar ? (bar.k ? 'merged' : ['left', 'right'][bar.side]) : ['left', 'right', 'merged'][boards.indexOf(thing)];
+    if (!id || id === d.near) { d.zoom(); return; } const [place, r, name, line] = NEAR[id](); d.zoom(place, r, { id, name, line });
+  }
   function pick(side) {
     if (move && !running) land();   // the next choice does not wait for the bar on its way
     if (running || move) return; fresh = false; const b = smaller(); if (b.side === side) { carry(false); if (done < all) d.button('Run the rest'); } else d.say(`No, ${front(side).n} is bigger than ${b.n}`); d.wake();
@@ -55,7 +66,7 @@ function mount(d) {
   const pin = (el, p, on, dx = 0, dy = 0, size = 1) => { const up = d.up(on), [x, y, s] = d.spot(p, up), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k * up}px) scale(${k * size}, ${k * size * up})`; };
   return {
     // for the page: every number with its place in the new list (0: still in its half), the two that are compared now, whether all of it is done, and a choice made there
-    get list() { return bars; }, get pair() { return running || rewind !== null ? null : pair(); }, get full() { return done === all && !move; }, pick,
+    get list() { return bars; }, get pair() { return running || rewind !== null ? null : pair(); }, get full() { return done === all && !move; }, pick, tap: visit,
     act() {
       if (d.still) { if (done === all) clear(); fresh = false; carry(true); if (done < all) d.button('Next'); return; }
       if (running) { running = false; d.button('Go on'); names(); return; }
@@ -75,7 +86,7 @@ function mount(d) {
       const spots = bars.map((b) => ({ z: b.block.position.z, x: d.spot(b.block.position)[0], top: d.spot(V(b.block.position.x, b.block.position.y + b.h / 2, b.block.position.z + SIDE / 2))[1] })), near = SIDE * d.k * .8;
       bars.forEach((b, i) => { const s = spots[i]; b.tag.style.visibility = spots.some((o) => o.z > s.z + .05 && Math.abs(o.x - s.x) < near && o.top < s.top + 34 * d.k / 100) ? 'hidden' : ''; });
       if (code) pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03), sheet.position);
-      hint.hidden = !fresh || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
+      hint.hidden = !fresh || !!d.near || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
       const shown = (running && move?.two) || pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; picks[side].classList.toggle('waits', d.covered > d.spot(V(home(shown[side]), TOP, BACK))[0]); const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
       lines.forEach((el, j) => el.classList.toggle('now', j === line)); if (code) code.lastChild.textContent = `${compared} comparison${compared === 1 ? '' : 's'}`; if (moved) d.shade();
     },

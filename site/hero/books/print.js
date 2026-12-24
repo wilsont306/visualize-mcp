@@ -6,7 +6,7 @@ export const GREY = ['#fbfaf6', '#e9e7e0', '#d3d1c9', '#aeaca4', '#77756f'];
 
 // `on` turns the scene's own places into the desk's, when it is laid there as a whole.
 export function printer(d, on) {
-  const out = [], rims = [], holes = [], parts = [], notes = [], u = d.k / 100, at = (x, y, z) => { const p = V(x, y, z); if (on) p.applyMatrix4(on); const [px, py] = d.spot(p); return [round(px), round(py)]; };
+  const out = [], rims = [], holes = [], parts = [], notes = [], u = d.k / 100, at = (x, y, z) => { const p = V(x, y, z); if (on) p.applyMatrix4(on); const [px, py] = d.place(p); return [round(px), round(py)]; };
   const p = {
     u, at, F: d.F, W: d.W, H: d.H, left: d.W / 2 - 5.6 * d.k, right: d.W / 2 + 5.6 * d.k,
     raw(text) { out.push(text); },

@@ -24,6 +24,19 @@
 @media (max-width: 700px) { .hero-stage { height: 286px; min-height: 0; } .hero-ask { padding: 8px 14px 10px; font-size: 23px; } .hero-bar .row { padding-inline: 14px; } .hero-bar .say { min-height: 60px; align-content: center; font-size: 15px; } .hero-words h1 { font-size: clamp(38px, 11.4vw, 54px); } .hero-words .fine { margin-top: 10px; } .name { font-size: 12.5px; } }
 @media (max-height: 760px) and (min-width: 701px) { .hero-ask { font-size: 26px; } .hero-stage { min-height: 260px; } .hero-card { margin-top: 14px; } .hero-words { padding-top: 22px; } .hero-words h1 { font-size: 54px; } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 14px; } .hero-words .fine { margin-top: 8px; } }
 
+/* Up close: a slip that says what it is and what it does, the names of its smaller parts, and the way back */
+.hero-stage > .about { z-index: 2; display: grid; align-items: center; justify-items: start; box-sizing: border-box; padding: 0 20px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s, visibility 0s .25s; }
+.near > .about { opacity: 1; visibility: visible; transition: opacity .25s; } .near > .about.told div { animation: told .45s .35s both cubic-bezier(.2, .8, .3, 1); } @keyframes told { from { opacity: 0; transform: translateX(-12px); } }
+.about div { box-sizing: border-box; width: 25%; min-width: 200px; padding: 13px 16px 15px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; box-shadow: 0 12px 18px -14px rgb(28 47 92 / .5); }
+.about b { display: block; font: 500 27px/1.12 var(--serif); text-wrap: balance; } .about span { display: block; margin-top: 5px; color: var(--ink-2); font-size: 16px; line-height: 1.4; text-wrap: balance; }
+.about button { position: absolute; left: 20px; top: 14px; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 8px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 560; cursor: pointer; } .near .about button { pointer-events: auto; } @media (hover: hover) { .about button:hover { background: #ffe98a; } }
+.about svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: no-preference) { .name:not([hidden]) { animation: named .3s both; } @keyframes named { from { opacity: 0; } } }
+.name.inner { padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; text-shadow: none; cursor: zoom-in; } .name.inner:hover { background: #ffe98a; }
+.near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; } .aim > canvas { cursor: zoom-in; } .near > canvas { cursor: zoom-out; }
+@media (max-width: 700px) { .hero-stage > .about { align-items: end; padding: 0 10px 10px; } .about div { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px 12px 9px; } .about b { flex: none; font-size: 19px; } .about span { margin: 0; font-size: 14px; } .about button { left: 10px; top: 10px; } }
+@media (prefers-reduced-motion: reduce) { .near > .about.told div { animation: none; } }
+
 /* Sorting */
 .hint { text-align: center; }
 .pick { border: 0; border-radius: 4px; background: none; cursor: pointer; } .pick:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }

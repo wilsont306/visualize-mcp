@@ -19,7 +19,7 @@ export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // (-1 left to 1 right), `wave` how far behind it things are still rising. At rest the wave is 0 and everything stands.
 // Under the page things stand as well, for a part of it may be open: they lie down only where the line is about to come.
 // What still lies in the page keeps a twenty-fifth of its height, so that what is on top stays on top.
-const rise = { line: { value: -2 }, wave: { value: 0 }, ground: { value: 0 } };
+const rise = { line: { value: -2 }, wave: { value: 0 }, ground: { value: 0 }, nib: { value: 1 } };
 // A thing with a `pivot` (w = 2) stands up as one piece, anything else point by point.
 const RISING = `uniform float line, wave, ground; attribute vec4 pivot;
 float risen(vec4 q) {
@@ -49,13 +49,13 @@ export const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 21
 /* ---- The pen: the same shape a hair larger, seen from the inside ---- */
 const pen = (width, color) => new T.ShaderMaterial({
   side: T.BackSide, uniforms: { ...rise, width: { value: width }, color: { value: new T.Color(color) } },
-  vertexShader: `uniform float width; ${RISING}
+  vertexShader: `uniform float width, nib; ${RISING}
     void main() {
       vec4 p = vec4(position, 1.); vec3 n = normal;
       #ifdef USE_INSTANCING
         p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
       #endif
-      vec4 q = modelViewMatrix * p; q.y = stand(q); q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
+      vec4 q = modelViewMatrix * p; q.y = stand(q); q.xyz += normalize(normalMatrix * n) * width * nib * -q.z; gl_Position = projectionMatrix * q;
     }`,
   // A face seen exactly from its edge has no certain depth, and would leave a hair of ink on what stands before it.
   fragmentShader: 'uniform vec3 color; void main() { if (fwidth(gl_FragCoord.z) > .0006) discard; gl_FragColor = vec4(color, 1.); }',
@@ -66,7 +66,7 @@ export const pens = () => ({ thin: pen(.00024, C.soft), bold: pen(.00041, C.line
 const whole = (g) => { if (g.attributes.pivot) return; g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), n = g.attributes.position.count, all = new Float32Array(n * 4); for (let i = 0; i < n; i++) all.set([c.x, c.y, c.z, 2], i * 4); g.setAttribute('pivot', new T.BufferAttribute(all, 4)); };
 
 /* ---- The desk ---- */
-export function desk(stage, { still }) {
+export function desk(stage, { still: calm }) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = T.NeutralToneMapping;
   stage.append(renderer.domElement);
@@ -90,18 +90,22 @@ export function desk(stage, { still }) {
 
   const names = stage.appendChild(document.createElement('div')); names.className = 'names';
   const marks = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')); marks.setAttribute('class', 'marks'); marks.setAttribute('aria-hidden', 'true');
+  // What is said about the thing one has gone up to, and the way back.
+  const about = stage.appendChild(document.createElement('div')); about.className = 'about'; about.inert = true; about.innerHTML = '<button type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5"/></svg>Whole picture</button><div><b></b><span></span></div>'; const back = about.firstChild; back.addEventListener('click', () => d.zoom());
+  const view = { near: 1, x: 0, y: 0 }, still = () => d.still; let glide = null, came = null, home = null;   // `came`: the name the keyboard went in by, `home`: … and goes back to, once it shows again
   const shared = pens(), ray = new T.Raycaster(), over = new T.Vector2();
 
   const d = {
-    still, stage, names, scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
-    // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there
-    spot(p, up = d.up(p)) { const s = FAR / (FAR - p.z), y = p.y - Math.max(0, p.y - rise.ground.value) * (1 - up); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - y) * d.k * s - EYE * d.k, s]; },
+    still: calm, stage, names, scene, near: null, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
+    // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there: in the whole picture, and as it is seen now
+    spot(p, up) { const [x, y, s] = d.place(p, up); return [x * view.near + view.x, y * view.near + view.y, s * view.near]; },
+    place(p, up = d.up(p)) { const s = FAR / (FAR - p.z), y = p.y - Math.max(0, p.y - rise.ground.value) * (1 - up); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - y) * d.k * s - EYE * d.k, s]; },
     // how far a thing at p has stood up out of the page, 0 to 1
     up(p) { const w = rise.wave.value, x = p.x * d.k * FAR / (FAR - p.z) / d.W * 2 - rise.line.value; return w > .0001 ? mix(.04, 1, ease((x > 0 ? x : -x - Math.min(.16, w)) / w)) : 1; },
     // the line between book and desk, in pixels, and how much things behind it are still rising
     part(x, wave) { rise.line.value = x / d.W * 2 - 1; rise.wave.value = wave; d.wake(); },
     // the place at height y that lies under a pixel of the stage
-    under(x, y, height = 0) { const s = (y - d.F + EYE * d.k) / ((EYE - height) * d.k); return V((x - d.W / 2) / d.k / s, height, FAR - FAR / s); },
+    under(x, y, height = 0) { x = (x - view.x) / view.near; y = (y - view.y) / view.near; const s = (y - d.F + EYE * d.k) / ((EYE - height) * d.k); return V((x - d.W / 2) / d.k / s, height, FAR - FAR / s); },
     // the first of these things under a pixel of the stage
     hit(x, y, things) { over.set(x / d.W * 2 - 1, 1 - y / d.H * 2); ray.setFromCamera(over, camera); return ray.intersectObjects(things, true)[0]; },
     // outlines and shadows for something new; `fine` takes the thin pen, `bare` none, `flat` lies on something and throws no shadow, `clean` takes none, `quiet` is left alone, `pens` draw it instead of the shared ones
@@ -123,11 +127,19 @@ export function desk(stage, { still }) {
     say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== shared.thin && one !== shared.bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
-      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
+      held = glide = null; Object.assign(view, { near: 1, x: 0, y: 0 }); d.near = null; stage.classList.remove('near'); about.inert = true; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
       // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
       tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);
     },
-    act() { now?.act?.(); d.wake(); },
+    act() { d.zoom(); now?.act?.(); d.wake(); },
+    // Goes up to a place, so that `r` units around it fill the picture, and says what it is; without a place, back to the whole. `id` is for the labels that belong to it.
+    zoom(p, r, { id = null, name = '', line = '' } = {}) {
+      if (!p && !d.near) return; const was = d.near, tag = document.activeElement; d.near = p ? id : null; let to = { near: 1, x: 0, y: 0 };
+      if (p) { const [x, y, s] = d.place(p, 1), near = clamp(Math.min(d.H * .43, d.W * (d.phone ? .4 : .27)) / (r * d.k * s), 1.3, 9); to = { near, x: d.W * (d.phone ? .5 : .61) - x * near, y: d.H * (d.phone ? .44 : .5) - y * near }; }
+      if (still()) { Object.assign(view, to); look(); } else glide = { from: { ...view }, to, t: 0, long: was && p ? 620 : 820 };
+      stage.classList.toggle('near', !!p); about.inert = !p; if (p) { about.querySelector('b').textContent = name; about.querySelector('span').textContent = line; about.classList.remove('told'); void about.offsetWidth; about.classList.add('told'); }
+      if (p && !was) { came = names.contains(tag) ? tag : null; back.focus({ preventScroll: true }); } else if (!p) { const keys = back.matches(':focus-visible'); now?.far?.(); if (tag === back) back.blur(); home = keys ? came : null; came = null; } d.onzoom?.(!!p); d.wake();
+    },
     play() { if (!on) { on = true; last = 0; d.wake(); } }, pause() { on = false; },
     get info() { return renderer.info.render; },
   };
@@ -138,23 +150,33 @@ export function desk(stage, { still }) {
     // The scene as large as the card allows. `head` is the room it needs above the far edge, for what stands tall there.
     const across = (d.phone && shown?.phone) || shown?.width || 11.2, head = shown?.head ?? .2; d.k = clamp(Math.min(d.W / (across * (d.phone ? 1.16 : 1.05)), d.H / (head + (shown?.deep ?? 3.4))), 20, 150); d.F = Math.round(head * d.k);
     renderer.setPixelRatio(sharp); renderer.setSize(d.W, d.H, false); paper.square.value = SQUARE / d.k;
-    const n = 1 / FAR / d.k, eye = d.F - EYE * d.k; camera.projectionMatrix.makePerspective(-d.W / 2 * n, d.W / 2 * n, eye * n, (eye - d.H) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); d.shade();
+    look(); d.shade();
+  };
+  // Points the camera at what the view shows. From nearby the pen is finer, or its lines would grow into bars.
+  const look = () => {
+    const n = 1 / FAR / d.k, eye = d.F - EYE * d.k, { near, x, y } = view; camera.projectionMatrix.makePerspective((-x / near - d.W / 2) * n, ((d.W - x) / near - d.W / 2) * n, (eye + y / near) * n, (eye - (d.H - y) / near) * n, 1, 100); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); rise.nib.value = near ** -.55;
+  };
+  // Straight up to the place: what the picture shows shrinks evenly towards it.
+  const fly = (ms) => {
+    const { from, to, long } = glide, u = ease(glide.t = Math.min(1, glide.t + ms / long)), a = 1 / from.near, b = 1 / to.near, near = Math.exp(mix(Math.log(from.near), Math.log(to.near), u)), v = Math.abs(a - b) < .002 ? u : (1 / near - a) / (b - a);
+    for (const k of ['x', 'y']) view[k] = -mix(-from[k] * a, -to[k] * b, v) * near; view.near = near; look(); if (glide.t === 1) glide = null;
   };
   const draw = (dt) => {
     now?.tick?.(clock, dt); renderer.render(scene, camera); const lines = [], covered = (rise.line.value + 1) / 2 * d.W;
     for (const { label, tag } of tags) {
-      const p = d.phone && label.phone === false ? null : label.at(d); tag.hidden = !p; if (!p) continue;
+      const p = (d.phone && label.phone === false) || (label.near ?? null) !== d.near || glide ? null : label.at(d); tag.hidden = !p; if (!p) continue;
       const [x, y, s] = d.spot(p), place = (d.phone && label.phone) || label, [lx, ly] = place.pos ? [d.W / 2 + place.pos[0] * d.k / 100, d.F + place.pos[1] * d.k / 100] : [x + place.to[0] * d.k / 100, y + place.to[1] * d.k / 100], dx = lx - x, aside = Math.abs(dx) > 8;
       const wide = tag.wide ??= tag.offsetWidth, from = Math.min(x, aside ? (dx < 0 ? lx - wide : lx) : lx - wide / 2); tag.classList.toggle('waits', covered > 0 && from < covered); if (tag.classList.contains('waits')) continue;
       tag.style.transform = `translate(${lx}px, ${ly}px) translate(${!aside ? '-50%' : dx < 0 ? '-100%' : '0'}, ${aside ? '-50%' : ly < y ? '-100%' : '0'})`; lines.push(`<g class="${label.look ?? ''}"><path d="M${x} ${y}L${lx - (aside ? Math.sign(dx) * 2 : 0)} ${ly}"/><circle cx="${x}" cy="${y}" r="2.6"/></g>`);
     }
     const drawn = lines.join(''); if (drawn !== d.drawn) marks.innerHTML = d.drawn = drawn;
+    if (home && !glide) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; }
   };
   // A computer that cannot keep up gets a softer picture rather than a slow one.
   const turn = (t) => {
     asked = 0; const dt = last ? Math.min(.05, (t - last) / 1000) : 0; slow = last ? mix(slow, t - last, .1) : slow; last = t; if (on) clock += dt;
     if (on && slow > 26 && sharp > 1) { sharp = Math.max(1, sharp - .5); slow = 0; size(); }
-    if (on || stale) { stale = false; draw(on ? dt : 0); } if (on) asked = requestAnimationFrame(turn); else last = 0;
+    if (glide) { fly(dt * 1000); stale = true; } if (on || stale) { stale = false; draw(on ? dt : 0); } if (on || glide) asked = requestAnimationFrame(turn); else last = 0;
   };
   // The pointer, for a scene that wants it: move(x, y) while it is over the desk, tap(x, y) for a click or a finger that did not scroll there, press(x, y) returns true to take hold, then drag(x, y) and drop().
   let held = null; const at = (e) => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
@@ -163,6 +185,7 @@ export function desk(stage, { still }) {
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; now.drop?.(); d.wake(); } });
   stage.addEventListener('pointerleave', () => { now?.leave?.(); d.wake(); });
   renderer.domElement.addEventListener('click', (e) => { now?.tap?.(...at(e)); d.wake(); });
-  d.resize = () => { const was = d.phone; size(); if (was !== d.phone) return d.show(shown); now?.size?.(d); stale = true; draw(0); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') d.zoom(); });
+  d.resize = () => { const was = d.phone; if (d.near) d.zoom(); if (glide) { glide = null; Object.assign(view, { near: 1, x: 0, y: 0 }); } size(); if (was !== d.phone) return d.show(shown); now?.size?.(d); stale = true; draw(0); };
   return d;
 }
