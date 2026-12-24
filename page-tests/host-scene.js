@@ -4,6 +4,8 @@
 // cone, whose last step does. SHOTS=docs/screenshots saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { useHost, load, openHost, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
 import { model } from '../src/scene/model.js';
 import { letters } from '../src/scene/names.js';
@@ -420,7 +422,7 @@ test('a picture keeps its step, its line and its names when the theme, the width
     assert.ok(Math.abs(half.line - 0.5) < 0.01, `the line is still in the middle: ${half.line}`);
   });
 });
-// Picks a text size in the settings.
+// Picks something in the settings, by its words there.
 async function choose(frame, words) {
   const open = frame.locator('#settings-btn:visible');
   await open.click();
@@ -635,5 +637,85 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     assert.deepEqual([last.answers, last.said], [proved.answers, proved.said]);
     await press(frame);
     assert.equal(await now(frame).getAttribute('id'), 'step-after');
+  });
+});
+
+// ---- Beside the rest of the lesson ------------------------------------------------------------------------------------------------
+test('in the whole lesson each picture has its own answer, and is drawn once the student comes near it', { timeout: 60000 }, async () => {
+  const names = Object.keys(TITLES);
+  await lessonIn({ blocks: names.map((name) => block(name)) }, async ({ tab, frame, setContext }) => {
+    await tab.setViewportSize({ width: 860, height: 700 });
+    await frame.locator('#full-btn:visible, #full-top:visible').click();
+    await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
+    await choose(frame, 'The whole lesson');
+    const card = (name) => frame.locator(`#step-${name}`);
+    const drawn = () => frame.evaluate((all) => all.map((name) => document.querySelector(`#step-${name} .scene`).dataset.sharp ?? null), names);
+    const high = () => card('cone').locator('.scene').evaluate((scene) => scene.offsetHeight);
+    await card('lock').locator('.scene').scrollIntoViewIfNeeded();
+    await until(drawn, ([lock]) => lock === '0', 'the first picture to be drawn');
+    assert.equal((await drawn())[2], null, 'the last one, far down the page, is not drawn yet');
+    const before = await high();
+    await card('cone').locator('.scene').scrollIntoViewIfNeeded();
+    await until(drawn, ([, , cone]) => cone === '0', 'the last picture, once it is near');
+    assert.equal(await high(), before, 'and it had its height before');
+
+    // The lock to its proof, then the cone to its first step: neither goes by the other.
+    const go = async (name) => {
+      await card(name).locator('[data-primary]').click();
+      await until(() => card(name).locator('[data-primary]').getAttribute('aria-busy'), (busy) => busy === null, `${name} to be ready`);
+    };
+    for (const [name, k] of [['lock', 0], ['cone', 1]]) {
+      await card(name).locator('.opt').nth(k).click();
+      await go(name);
+      await go(name);
+      await until(drawn, (all) => all[names.indexOf(name)] === '1', `${name}, one step on`);
+    }
+    assert.match(await card('lock').locator('.band').textContent(), /^Correct/);
+    assert.ok(await card('roman-bath').locator('.opt input').first().isEnabled(), 'the one between them still asks');
+    assert.ok(await card('cone').locator('.band').isHidden(), 'the last has not reached its proof');
+    if (!SHOTS) return;
+    await tab.setViewportSize({ width: 860, height: 2900 });
+    setContext({}); // the frame is as high as the screen
+    await until(drawn, (all) => all.every(Boolean), 'all three to be drawn');
+    await writeFile(join(SHOTS, 'scene-whole.png'), await snap(tab, frame));
+  });
+});
+
+test('what the student asks about a picture has the parts by name', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ frame, seen }) => {
+    const { guess } = PICTURES.lock;
+    const { plain } = wordsOf('lock');
+    await at(frame, 0);
+    await now(frame).locator('.opt').nth(1).click();
+    await checkAs(frame, 'Think so');
+    await at(frame, 0);
+    await press(frame);
+    await at(frame, 1);
+    await now(frame).locator('.ask').click();
+    await now(frame).locator('.ask-list button').first().click();
+    const [message] = await until(() => seen.messages, (all) => all.length === 1, 'the question to reach the chat');
+    for (const words of [guess.q, guess.options[1]]) assert.ok(message.includes(plain(words)), `“${plain(words)}” is in what is asked: ${message}`);
+    assert.doesNotMatch(message, /[{}]|\([A-F]\)/);
+  });
+});
+
+test('in the reader’s own colours a picture keeps its own, and the words round it are in theirs', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await at(frame, 0);
+    await now(frame).locator('.opt').first().click();
+    await checkAs(frame, 'Think so');
+    await at(frame, 0);
+    await press(frame);
+    await at(frame, 1);
+    const colours = () =>
+      frame.evaluate(() => {
+        const of = (selector, name) => getComputedStyle(document.querySelector(`.step[data-state="now"] ${selector}`))[name];
+        return { name: of('.mark[data-lit="false"] .name', 'fill'), lit: of('.now', 'fill'), paper: of('.scene', 'backgroundColor'), grip: of('.scene-grip', 'backgroundColor'), tag: of('.scene-tag', 'color') };
+      });
+    const own = await colours();
+    await tab.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    assert.deepEqual(await colours(), own);
+    const { low } = await lowContrast(frame, '.step[data-state="now"] .cell :is(.q, .caption, .answers, .scene-told, .band)', ['#000000']);
+    assert.deepEqual(low, []);
   });
 });
