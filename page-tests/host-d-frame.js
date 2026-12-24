@@ -92,7 +92,7 @@ const FRAMES = [
 ];
 for (const { name, corner, steps, ...where } of FRAMES) {
   test(`at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, the head, the steps down the side and the card keep their places from the opening card to the recap, through Contents and Settings`, { timeout: 120000 }, async () => {
-    await lessonIn({ ...where, photo: 'landscape' }, async ({ tab, frame }) => {
+    await lessonIn({ ...where, photo: 'landscape' }, async ({ tab, frame, setContext }) => {
       const first = await places(frame);
       assert.deepEqual(first.card.slice(0, 2), corner, 'the card’s corner');
       assert.equal(first.title[0], steps ?? corner[0], 'the title starts at the page’s left edge');
@@ -150,7 +150,14 @@ for (const { name, corner, steps, ...where } of FRAMES) {
         await frame.locator('#map-btn').click();
         await stays('open again');
       }
-      // In the panel a tall step has a scrollbar that takes 15px, and a short one has none: neither moved anything.
+      // In the panel a step taller than the window has a scrollbar that takes 15px, and a shorter one has none: neither
+      // moved anything.
+      if (where.full) {
+        await tab.setViewportSize({ width: where.width, height: 360 });
+        setContext({});
+        await until(() => frame.evaluate(() => innerHeight), (h) => h === 360, 'a lower window');
+        await stays('in a lower window');
+      }
       assert.deepEqual([...scrollbars].sort(), where.full ? [0, 15] : [0]);
       if (SHOTS) {
         const shot = (scene) => shots.find((s) => s.name === scene);
@@ -491,7 +498,8 @@ test('on a phone in full screen, over Claude’s message box, the run and the se
       await pick(frame, 'text', text);
       await goTo(frame, 'run');
       const run = await backFrom('#step-run [data-primary]');
-      assert.deepEqual([run.length >= 5, run.filter(isHidden)], [true, []], `${what}, the run: ${run.length} stops`);
+      await toEnd(frame, false); // where the way back ends: the first thing to press in the card
+      assert.deepEqual([run.at(-1).name, run.filter(isHidden)], [(await keysOn(frame)).name, []], `${what}, the run: ${run.length} stops`);
       await frame.locator('#settings-btn').click();
       const settings = await backFrom('#settings-done');
       assert.deepEqual([settings.length >= 8, settings.filter(isHidden)], [true, []], `${what}, the settings: ${settings.length} stops`);
