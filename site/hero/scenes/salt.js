@@ -99,7 +99,8 @@ function mount(d) {
   }
   const beside = (o, { step }) => cells.get(String(o.at.map((n, k) => n + step[k]))), friends = (o) => SIDES.map((s) => beside(o, s)).filter(Boolean);
   const open = (o) => SIDES.filter((s) => !beside(o, s) && (o.at[1] || s.step[1] >= 0));   // the table is no way out
-  const HIGH = 2.25, exit = (o) => { const p = o.home.clone(); for (const s of open(o)) p.addScaledVector(s.way, STEP * 2); p.y = Math.min(p.y, HIGH); return p; }, past = (p) => dir.copy(p).sub(foot).dot(SIDES[0].way) - (cols - 1) / 2 * STEP;   // how high an ion travels at most; where it comes out; how far a place is past the crystal's right face
+  // HIGH: how high an ion travels at most, so that nothing leaves the picture at the top. `exit`: where it comes out. `past`: how far a place is past the crystal's right face.
+  const HIGH = 2.25, exit = (o) => { const p = o.home.clone(); for (const s of open(o)) p.addScaledVector(s.way, STEP * 2); p.y = Math.min(p.y, HIGH); return p; }, past = (p) => dir.copy(p).sub(foot).dot(SIDES[0].way) - (cols - 1) / 2 * STEP;
   // Whoever is held by fewest goes next: of those the corner by the water, from the top down.
   const next = () => { const score = (o) => friends(o).length * 1000 - (o.at[0] + o.at[2]) * 60 - o.at[1] * 9 - o.at[0]; return [...cells.values()].sort((a, b) => score(a) - score(b))[0] ?? null; };
 
@@ -165,7 +166,7 @@ function mount(d) {
 
   /* What is drawn: balls, their shadows, what still holds an ion that is being drawn away, and a sheet of paper. */
   const arms = waters.flatMap((of) => [-1, 1].map((s) => ({ of, p: V(), q: new T.Quaternion(), mark: 0, c: PENS.H, arm: V(s * Math.sin(HALF), Math.cos(HALF)).multiplyScalar(BOND * PM), bent: new T.Quaternion().setFromAxisAngle(V(0, 0, 1), -s * HALF) }))), all = [...ions, ...waters, ...arms];
-  const balls = (list, detail, material, fine) => { const m = many(dot(1, detail), material, list); m.list = list; for (const k of ['mark', 'lit']) m.geometry.setAttribute(k, m[k] = new T.InstancedBufferAttribute(new Float32Array(list.length), 1)); m.userData.fine = fine; g.add(m); d.dress(m); m.castShadow = false; return m; };
+  const balls = (list, detail, material, fine) => { const m = many(dot(1, detail), material, list); m.list = list; for (const k of ['mark', 'lit']) m.geometry.setAttribute(k, m[k] = new T.InstancedBufferAttribute(new Float32Array(list.length), 1)); m.userData.fine = fine; m.geometry.userData.whole = true; g.add(m); d.dress(m); m.castShadow = false; return m; };   // `whole`: a ball stands up out of the book in one piece
   const layers = [balls(ions, 24, drawn(4)), balls(waters, 20, drawn(3, 'δ−'), true), balls(arms, 16, drawn(2, 'δ+', true), true)];
   const shadow = many(dot(.98, 8), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), all); shadow.userData.quiet = shadow.castShadow = true;
   const NONE = { p: V(0, -9), s: 0 }, ties = many(new T.CylinderGeometry(1, 1, 1, 10), mat(C.yellow), Array(12).fill(NONE)); g.add(shadow, ties); d.dress(ties); ties.castShadow = false;
@@ -181,7 +182,7 @@ function mount(d) {
 
   const dir = V(), aim = V(), turned = new T.Quaternion(), swing = new T.Quaternion(), AXIS = V(0, 0, 1);
   function advance(dt) {
-    const at = (w) => 1 - Math.exp(-w * dt); asked = [turn, hot, held]; wet = mix(wet, flood, at(1.7)); shore = sea.flood(wet, Math.min(8.5, side));
+    const at = (w) => 1 - Math.exp(-w * dt); asked = [turn, hot, held]; wet = mix(wet, flood, at(1.7)); shore = sea.flood(wet, Math.min(8.5, side));   // on a very wide page the lake stays by the crystal
     for (const o of ions) {
       const mine = o === turn && !o.free; o.was.copy(o.p); if (o.via && (dt === Infinity || o.p.distanceTo(o.via) < (o.free ? .3 : .12))) o.via = null;
       o.strain = mix(o.strain, mine ? crew(o).reduce((low, w) => Math.min(low, w.near), 1) * (queue ? 1 : .3) : 0, at(3.2)); aim.copy(o.via ?? o.goal).add(o.pull); if (mine && o !== held) for (const s of open(o)) aim.addScaledVector(s.way, STEP * o.strain * (.2 + .03 * Math.sin(time * 2)));
