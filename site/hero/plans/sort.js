@@ -52,7 +52,9 @@ export const strip = (L, r, w) => { const { to } = lift(L); return track(L, r, w
 export const merges = (L) => [1, 2, 3].flatMap((r) => { const p = frames(L, r); return frames(L, r + 1).map(([, z], g) => [r, (p[2 * g][2] + p[2 * g + 1][0]) / 2, (p[0][3] + z) / 2, L.signs[r], L.rows[r][5] + Math.max(...ROWS[r + 1].parts[g]) * SHEET + .06]); });
 // The code that merges two parts, and those of its lines that decide, which are all that the card shows from far: how large they are written there, where the first one stands, how far they are apart, and how high the card lies.
 export const CODE = ['def merge(left, right):', '    merged = []', '    while left and right:', '        if left[0] <= right[0]:', '            merged.append(left.pop(0))', '        else:', '            merged.append(right.pop(0))', '    return merged + left + right'], LINES = CODE.slice(3, 7).map((line) => line.slice(8));
-export const CARD = { wide: 2.02, tall: .74, high: .12, inset: .1, size: .098, first: .165, row: .15 };
+export const CARD = { wide: 2.02, tall: .74, high: .12, inset: .1, size: .098, first: .165, row: .15, all: { size: .061, first: .107, row: .085 } };
+// A place on line `i` of all the code: `u` goes from 0 to 1 along what is written there.
+export const line = (L, i, u) => { const [x, y, z] = lift(L).to(...L.card, CARD.high), { size, first, row } = CARD.all, from = CODE[i].search(/\S/), one = size * .6; return [x + CARD.inset + mix(from, CODE[i].length, u) * one, y, z + first + i * row - size * .36]; };
 // The marks of the story, by number: strokes over the eight numbers, seven cuts through the list, seven rims under the round plates, and strokes over the four lines on the card.
 export const MARKS = { stroke: 0, cut: 8, rim: 15, line: 22 };
 // A place on such a plate, from its middle to its rim.

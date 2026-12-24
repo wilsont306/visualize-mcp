@@ -29,7 +29,7 @@ function written(letters, text, x, z, size, to = 0) {
 }
 
 export function* parts(phone) {
-  const L = plan(phone), { rows } = L, { small, to } = lift(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), NEAR = phone ? 1e9 : 115;   // from how many pixels to a unit one sees the small things; a phone never gets there
+  const L = plan(phone), { rows } = L, { small, to } = lift(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), NEAR = 115;   // from how many pixels to a unit one sees the small things
   const PRINTS = 1, flat = (p, line, weight, closed) => p.pen(line.map(([x, z]) => to(x, z, PRINTS)), [INK, 0, weight], closed);   // a line that is only on the page: it is printed over everything that stands there
 
   /* The rows. What belongs together lies in one tray, as in the frame of a list, and a number is a pile with as many sheets as it says: from far one sees its tens, from near every sheet. */
@@ -50,9 +50,9 @@ export function* parts(phone) {
     });
     // the places of the sorted list are written in front of it
     if (last) numbers.forEach((_, i) => { const [x, y, z1] = to(across(L, r, i), frames(L, r)[0][3] - .09, foot); trays.at(x, y, z1).sheet(written(TYPED, String(i), 0, 0, .15, .5), { y: .003, t: .002, bevel: 0, top: 0x44547f, ink: .9 }); });
-    // near by, the two numbers in front of one merge say how the code calls them
-    if (r === 2 && !phone) { const called = pile(); [[4, 'left'], [6, 'right']].forEach(([i, word]) => { const n = numbers[i], h = foot + n * SHEET, size = .135; let at = -.3 * size * (word.length + 3); called.at(...to(across(L, r, i), z, h), 0, w * small(h)); for (const text of [word, '[0]']) { called.sheet(written(TYPED, text, at, .368, size), { y: .005, t: .003, bevel: 0, top: P[word], ink: 1 }); at += text.length * .6 * size; } }); yield thing(NAMES[r], called, { from: NEAR, bare: true }); }
-    yield thing(NAMES[r], trays); yield thing(NAMES[r], tens, { upto: NEAR, player: 'numbers' }); if (!phone) yield thing(NAMES[r], ones, { from: NEAR, player: 'numbers', bare: true });
+    // near by, the two numbers in front of each merge say how the code calls them
+    if (r && !last) { const called = pile(); ROWS[r].parts.forEach(({ length: many }, g) => { const i = g * many, word = g % 2 ? 'right' : 'left', n = numbers[i], h = foot + n * SHEET, size = .135; let at = -.3 * size * (word.length + 3); called.at(...to(across(L, r, i), z, h), 0, w * small(h)); for (const text of [word, '[0]']) { called.sheet(written(TYPED, text, at, .368, size), { y: .005, t: .003, bevel: 0, top: P[word], ink: 1 }); at += text.length * .6 * size; } }); yield thing(NAMES[r], called, { from: NEAR, bare: true, player: 'called' }); }
+    yield thing(NAMES[r], trays); yield thing(NAMES[r], tens, { upto: phone ? undefined : NEAR, player: 'numbers' }); if (!phone) yield thing(NAMES[r], ones, { from: NEAR, player: 'numbers', bare: true });
   }
 
   /* The ways of the numbers from row to row: strips of paper from pile to pile, each as high as its number stands, so that they cross like roads. On the page each is a line, which stops at the round plate where two parts are merged. */
@@ -80,9 +80,9 @@ export function* parts(phone) {
 
   /* The card with the code: from far the lines that decide, from near all that merges two parts. */
   if (L.card) {
-    const p = pile(), { wide, tall, high: h, inset, size, first, row } = CARD, [x, , z] = to(...L.card, h); for (const [y, top] of [[-.08, 0xdfe7f6], [-.04, 0xeaf0fa], [0, P.card]]) p.at(x, h, z).sheet(card(0, 0, wide, tall, .05, 5), { y, t: .04, top, side: tint(P.tray[0], 0xffffff, .3), print: 0xffffff, ink: 0, pen: y ? [P.edge, .5, 0] : [INK, 1, 1.2] }); yield thing('code', p, { player: 'card' });
-    const write = (lines, size, row, from) => { const p = pile().at(x, h, z); lines.forEach((line, i) => { let at = inset; for (const text of line.split(/\b(left|right)\b/)) { p.sheet(written(TYPED, text, at, from + i * row, size), { y: .0025, t: .002, bevel: 0, top: P[text] ?? 0x1d2747, ink: .95 }); at += text.length * .6 * size; } }); return p; };
-    yield thing('code', write(LINES, size, row, first), { upto: NEAR, player: 'card', bare: true }); yield thing('code', write(CODE, .061, .085, .107), { from: NEAR, player: 'card', bare: true });
+    const p = pile(), { wide, tall, high: h, inset } = CARD, [x, , z] = to(...L.card, h); for (const [y, top] of [[-.08, 0xdfe7f6], [-.04, 0xeaf0fa], [0, P.card]]) p.at(x, h, z).sheet(card(0, 0, wide, tall, .05, 5), { y, t: .04, top, side: tint(P.tray[0], 0xffffff, .3), print: 0xffffff, ink: 0, pen: y ? [P.edge, .5, 0] : [INK, 1, 1.2] }); yield thing('code', p, { player: 'card' });
+    const write = (lines, { size, first, row }) => { const p = pile().at(x, h, z); lines.forEach((line, i) => { let at = inset; for (const text of line.split(/\b(left|right)\b/)) { p.sheet(written(TYPED, text, at, first + i * row, size), { y: .0025, t: .002, bevel: 0, top: P[text] ?? 0x1d2747, ink: .95 }); at += text.length * .6 * size; } }); return p; };
+    yield thing('code', write(LINES, CARD), { upto: NEAR, player: 'card', bare: true }); yield thing('code', write(CODE, CARD.all), { from: NEAR, player: 'card', bare: true });
   }
 }
 

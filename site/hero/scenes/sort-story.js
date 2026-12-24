@@ -74,7 +74,7 @@ export function story(phone) {
     put(light, t) {
       const told = t !== undefined; light.put('numbers', ROWS.flatMap((_, r) => ORDER.map((_, k) => (told ? number(r, k, t) : HERE)))); trips.forEach((all, r) => light.put(`way ${r}`, all.flatMap((trip) => (told ? paper(trip, t) : Array(SECTIONS).fill(HERE)))));
       light.put('plates', plates.map((one) => { if (!told) return HERE; const [, x, z, R, h] = one, { at, wide } = plate(one, t), s = wide / (R * small(h)); return { p: V(...to(x, z, h).map((c, k) => at[k] - c * s)), size: s }; }));
-      if (L.card) light.put('card', [told ? card(t) : HERE]); light.put('marks', told ? marks(t) : null);
+      if (L.card) light.put('card', [told ? card(t) : HERE]); light.put('called', [told ? null : HERE]); light.put('marks', told ? marks(t) : null);
     },
     // Where one looks at `t`: down the page with the numbers, up to the last merge and the code, and back.
     view(t) {
