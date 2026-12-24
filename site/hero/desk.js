@@ -119,7 +119,7 @@ export function desk(stage, { still }) {
     // a scene from its beginning: also when the page has become narrow or wide enough to need the other arrangement
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== thin && one !== bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
-      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; d.say(''); d.button(next.action); size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
+      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; d.say(); d.button(next.action); size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
       // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
       tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);
     },
@@ -152,10 +152,11 @@ export function desk(stage, { still }) {
     if (on && slow > 26 && sharp > 1) { sharp = Math.max(1, sharp - .5); slow = 0; size(); }
     if (on || stale) { stale = false; draw(on ? dt : 0); } if (on) asked = requestAnimationFrame(turn); else last = 0;
   };
-  // The pointer, for a scene that wants it: move(x, y) while it is over the stage, tap(x, y) for a click or a finger that did not scroll, press(x, y) returns true to take hold, then drag(x, y) and drop(). Press and drop also get the event: a finger that the page takes for scrolling ends in a pointercancel.
-  let held = null; const at = (e) => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
-  stage.addEventListener('pointerdown', (e) => { if (held === null && now?.press?.(...at(e), e)) { held = e.pointerId; stage.setPointerCapture(held); e.preventDefault(); d.wake(); } });
-  stage.addEventListener('pointermove', (e) => { if (held === e.pointerId) now.drag?.(...at(e)); else if (held === null && e.pointerType !== 'touch') now?.move?.(...at(e)); else return; d.wake(); });
+  // The pointer, for a scene that wants it: move(x, y) while it is over the desk, tap(x, y) for a click or a finger that did not scroll, press(x, y) on the desk or on something in `names` returns true to take hold, then drag(x, y) and drop().
+  // Press and drop also get the event: a finger that the page takes for scrolling ends in a pointercancel. The book and the line lie over the desk, what happens on them is not for the scene.
+  let held = null; const at = (e) => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; }, onDesk = (e) => e.target === renderer.domElement;
+  stage.addEventListener('pointerdown', (e) => { if (held === null && (onDesk(e) || names.contains(e.target)) && now?.press?.(...at(e), e)) { held = e.pointerId; stage.setPointerCapture(held); e.preventDefault(); d.wake(); } });
+  stage.addEventListener('pointermove', (e) => { if (held === e.pointerId) now.drag?.(...at(e)); else if (held === null && e.pointerType !== 'touch') { if (onDesk(e)) now?.move?.(...at(e)); else now?.leave?.(); } else return; d.wake(); });
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; now.drop?.(e); d.wake(); } });
   stage.addEventListener('pointerleave', () => { now?.leave?.(); d.wake(); });
   stage.addEventListener('click', (e) => { if (!names.contains(e.target)) { now?.tap?.(...at(e)); d.wake(); } });
