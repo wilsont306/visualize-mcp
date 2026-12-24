@@ -1,4 +1,4 @@
-// Makes site/vendor/three.js: three.js in one file, with only the names the hero uses.
+// Makes site/vendor/three.js: three.js in one file, with only the names the first screen and the lessons use.
 //   node site/tools/vendor.mjs <folder with node_modules/three>      (add --all while drawing: every name)
 import { execSync } from 'node:child_process';
 import { cp, readdir, readFile, stat } from 'node:fs/promises';
@@ -9,7 +9,8 @@ import { SITE } from './serve.mjs';
 const [from, all] = [resolve(process.argv[2] ?? '.'), process.argv.includes('--all')];
 const files = [];
 for (const folder of ['hero', 'hero/scenes']) for (const name of await readdir(join(SITE, folder))) if (name.endsWith('.js')) files.push(await readFile(join(SITE, folder, name), 'utf8'));
-const names = [...new Set(files.flatMap((text) => [...text.matchAll(/\bT\.([A-Z]\w+)/g)].map((found) => found[1])))].sort();
+const lesson = (await readFile(join(SITE, 'lessons/lesson.js'), 'utf8')).match(/import\s*{([^}]*)}\s*from\s*"\.\.\/vendor\/three\.js"/)[1].split(',').map((name) => name.trim().split(' ')[0]);
+const names = [...new Set([...lesson, ...files.flatMap((text) => [...text.matchAll(/\bT\.([A-Z]\w+)/g)].map((found) => found[1]))])].sort();
 await build({
   stdin: { contents: `${all ? "export * from 'three';" : `export { ${names.join(', ')} } from 'three';`} export { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';`, resolveDir: from },
   bundle: true, minify: true, format: 'esm', target: 'es2022', legalComments: 'none', outfile: join(SITE, 'vendor/three.js'),

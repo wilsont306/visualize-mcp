@@ -1,28 +1,23 @@
-// Makes share.png, the picture shown when someone shares the page's address, out of the page itself: its headline over
-// its show, just as two bars have swapped. Run it again when either changes: node site/tools/share.mjs
+// Makes share.png, the picture that goes along when someone shares the page's address, out of the first screen itself: its headline over its box. Run it again when either changes: node site/tools/share.mjs
 import { join } from 'node:path';
 import { chromium, serve, SITE } from './serve.mjs';
 
 const LAYOUT = `
-  .top, .lede, .ways-in, .fine, .drawing { display: none; }
-  .hero { padding: 52px 0 40px; }
-  .hero::before { --clear: 46% 60% at 50% 50%; }
-  h1 { font-size: 74px; white-space: nowrap; }
-  h1 .line { display: inline; }
+  .top, .lede, .ways-in, .fine, .subjects { display: none !important; }
+  .hero-first { --top: 0px; box-sizing: border-box; height: 630px; padding: 0 0 32px; }
+  .hero-words { padding-top: 34px !important; }
+  .hero-words h1 { font-size: 76px; line-height: 1.05; }
+  .hero-words .line { display: inline; }
+  .hero-card { width: 1112px; max-height: none; margin-top: 24px; }
 `;
 
-const site = await serve();
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, bypassCSP: true });
+const site = await serve(), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, bypassCSP: true, reducedMotion: 'reduce' });
+await page.addInitScript((style) => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: style }))), LAYOUT);
 await page.goto(site.address);
-await page.addStyleTag({ content: LAYOUT });
-await page.waitForFunction(() => document.querySelector('[data-demo=show] .deck').hidden === false);
-await page.evaluate(() => {
-  for (const animation of document.getAnimations()) {
-    animation.pause();
-    animation.currentTime = 7150;
-  }
-});
+await page.waitForFunction(() => document.documentElement.dataset.ready && document.querySelector('.asks').textContent !== 'anything'); // the box is drawn, and the headline has said its last
+await page.locator('.asks').evaluate((asks) => { asks.textContent = 'anything'; });
+await page.waitForFunction(() => document.getAnimations().length === 0);
 await page.screenshot({ path: join(SITE, 'share.png') });
 await browser.close();
 site.close();
