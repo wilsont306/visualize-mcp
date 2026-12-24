@@ -517,11 +517,14 @@ Five kinds. One state set for all of them.
   as the longest thing it says in the run.
 - The run's own move is the main button: "Next move ↵" while moves remain, then "Continue". Play is the secondary. Leaving
   early is the Next line or the rail. A run with a practice opens it at its last move, and the foot is the practice's: Check,
-  then Continue. The practice comes into view with its question, its field and Check.
+  then Continue. The practice comes into view with its question, its field and Check, under the run's last words, or under
+  the comparisons when the numbers were in another order. Where the student has gone to write to Claude while it played, the
+  cursor and the view stay as they are.
 - Before the first move the caption says how to see it, and names only buttons that are on the card: Next move and Play, or
   "Back to the run" while the practice has the foot.
 - A round's question, once Predict is ticked, is a comment under the caption with a compact button for each answer. What
-  the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why.
+  the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why,
+  with Next move in view.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
   that line shows, and on a phone none, with a fold "All 6 lines" on the heading's row. A line too long for its column

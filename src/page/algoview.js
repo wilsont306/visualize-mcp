@@ -277,7 +277,10 @@ export function algorithmBlock(b, ctx) {
   // One move on. With Predict on, a round after the first stops for its question; the last move opens practice.
   function forward() {
     if (k >= run.steps.length - 1) return stop();
-    const held = c.acts.contains(document.activeElement);
+    // Whether the student is still at the run's buttons: the focus is on one of them, or on nothing nearer, as Safari and
+    // Claude's iPhone app focus no button that is pressed. While it plays they may have gone on to write to Claude.
+    const on = document.activeElement;
+    const held = (!timer || document.hasFocus()) && (c.acts.contains(on) || on.contains(c.acts));
     k++;
     moved = true;
     ask.hidden = true;
@@ -293,18 +296,18 @@ export function algorithmBlock(b, ctx) {
       reachedEnd = true;
       openPractice();
       // The foot is the practice's now. Focus goes on from the run's buttons to the practice they lead to, which comes
-      // into view under the run: where they don't all fit, its question before the run's last words, and those before
-      // the box to answer in. On the numbers put in another order, it goes to the comparisons instead, which say how
-      // this order went against the others.
+      // into view under the run, down to Check: where that doesn't all fit, its question before the run's last words, and
+      // those before the box to answer in. On the numbers put in another order the comparisons take the focus, and come
+      // before all that: they say how this order went against the others.
       if (reordered()) {
         tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, watched: orderOf(run.input), comparisons: Object.fromEntries(counted()) });
         if (held) {
           runs.focus({ preventScroll: true });
-          inView(() => showInTurn(runs));
+          inView(() => showInTurn(c.acts, runs));
         }
       } else if (held) {
         heading.focus({ preventScroll: true });
-        inView(() => showInTurn(practice, note, practice.querySelector('.q')));
+        inView(() => showInTurn(c.acts, practice, note, practice.querySelector('.q')));
       }
     } else if (timer) timer = setTimeout(forward, Number(speed.value));
     outcome();
@@ -328,7 +331,8 @@ export function algorithmBlock(b, ctx) {
         draw();
         say(ask.textContent);
         toRun();
-        main().focus();
+        main().focus({ preventScroll: true });
+        inView(() => showInTurn(c.acts, ask));
       });
       return pick;
     });

@@ -682,7 +682,7 @@ test("where the run's words wrap on a narrow phone, no line of its counts starts
   assert.deepEqual([...keyed].sort(), [1, 2], 'what a mark means takes a second line somewhere');
 });
 
-test('what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, and at the end of a run its last words with the question', { timeout: 120000 }, async () => {
+test("what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, a round's question and what its answer says, and at the end of a run its last words, or on another order the comparisons, with what to do next", { timeout: 180000 }, async () => {
   for (const [place, height, under] of [['phone', 844, 110], ['panel', 760, 0]]) {
     const inRun = (use) =>
       lessonIn('quicksort', { place, full: true, height }, async ({ tab, frame, card, setContext, settled }) => {
@@ -712,8 +712,65 @@ test('what a press in the run opens is in sight, clear of what lies over the vie
       await inSight('Try again', box, '.band', MAIN);
     });
     await inRun(async (frame, card, inSight) => {
-      for (let k = 0; k < run().steps.length; k++) await press(frame);
-      await inSight('the last move', '.algo-note', q, ...(place === 'panel' ? [box] : []));
+      const more = card.locator('.algo-more > summary');
+      const asked = card.locator('.algo-ask');
+      await more.click();
+      await card.getByRole('checkbox').check();
+      await more.click();
+      while (await asked.isHidden()) await press(frame);
+      await inSight("a round's question", '.algo-ask');
+      await asked.getByRole('button').first().click();
+      await inSight('its answer', '.algo-ask', MAIN);
+    });
+    // Safari and Claude's iPhone app focus no button that is pressed, and what had the focus loses it.
+    for (const unfocused of [false, true]) {
+      await inRun(async (frame, card, inSight) => {
+        if (unfocused) {
+          await frame.evaluate(() =>
+            addEventListener('mousedown', (e) => {
+              if (!e.target.closest('button')) return;
+              e.preventDefault();
+              document.activeElement.blur();
+            }),
+          );
+        }
+        const toEnd = async () => {
+          while ((await label(frame)) === 'Next move') await press(frame);
+        };
+        await toEnd();
+        await inSight('the last move', '.algo-note', q, box, MAIN);
+        await card.locator('.algo-more > summary').click();
+        await button(card, 'In order').click();
+        await card.locator('.algo-more > summary').click();
+        await toEnd();
+        await inSight('the last move on another order', '.algo-runs', MAIN);
+      });
+    }
+  }
+});
+
+// The chat has a box of its own to write in, outside the page.
+test('a run that has played to its end takes the student on to the practice, unless they write to Claude by then: the cursor stays in that box and the page where it is', { timeout: 90000 }, async () => {
+  for (const writes of [false, true]) {
+    await lessonIn('quicksort', { place: 'panel', height: 760, change: { run: { input: [5, 3, 1, 4] } } }, async ({ tab, frame, card, settled }) => {
+      await tab.evaluate(() => {
+        document.body.prepend(Object.assign(document.createElement('textarea'), { id: 'message' }));
+        document.querySelector('#message').style = 'position: fixed; inset: 0 0 auto auto';
+      });
+      await goTo(frame, 'run');
+      await card.locator('.algo-more > summary').click();
+      await card.getByRole('radio', { name: 'Fast' }).click();
+      await card.locator('.algo-more > summary').click();
+      await button(card, 'Play').click();
+      if (writes) await tab.locator('#message').click();
+      await settled();
+      const before = await frame.evaluate(() => scrollY);
+      await until(() => label(frame), (words) => words === 'Check', 'the practice to have the foot');
+      await settled();
+      await tab.keyboard.type('why?');
+      assert.equal(await tab.locator('#message').inputValue(), writes ? 'why?' : '');
+      if (writes) assert.equal(await frame.evaluate(() => scrollY), before, 'the page moved');
+      else assert.deepEqual(await outOfSight({ tab, card }, ['.algo-note', '.algo-practice .q', '.algo-practice input', MAIN]), []);
     });
   }
 });
