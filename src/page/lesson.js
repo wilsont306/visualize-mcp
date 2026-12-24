@@ -3694,6 +3694,7 @@ export function start() {
   // (message).
   const PRACTISING = !MODES.includes('fullscreen'); // the practice page: problems come, not a lesson
   const THING = PRACTISING ? 'practice set' : 'lesson';
+  if (PRACTISING) document.querySelector('[name="view"][value="whole"]').nextSibling.data = 'Whole set'; // in Settings
   function showWait(message) {
     $('wait').hidden = $('msg').hidden = false;
     $('msg').className = message ? '' : 'eyebrow';

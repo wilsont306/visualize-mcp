@@ -1069,7 +1069,7 @@ test('in the reader’s own colours, where a bar would not show, what is not wri
 
 // ---- The practice page ----------------------------------------------------------------------------------------------------
 
-test('the practice page speaks of its problems, never of a goal or a lesson: while they are written, on its opening page, in its recap and when there are none', { timeout: 60000 }, async () => {
+test('the practice page speaks of its problems, never of a goal or a lesson: while they are written, on its opening page, in Settings, in its recap and when there are none', { timeout: 60000 }, async () => {
   // The practice tool's own page, with two problems from research a lesson was built from.
   const { tools } = await client.listTools();
   const { contents } = await client.readResource({ uri: tools.find((t) => t.name === 'practice')._meta.ui.resourceUri });
@@ -1084,10 +1084,13 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         const { frame, bridge, seen } = host;
         const card = now(frame);
         // Every word that shows, and the names and tooltips of what there is to press.
-        const inWords = async (what) => {
-          await looks(host, what);
+        const speaks = async (what) => {
           const words = await frame.evaluate(() => [document.getElementById('nb').innerText, ...[...document.querySelectorAll('#nb :is(button, summary, textarea, input)')].filter((e) => e.checkVisibility()).flatMap((e) => [e.ariaLabel, e.title, e.placeholder])].filter(Boolean).join('\n'));
           assert.doesNotMatch(words, /\b(goals?|lessons?)\b/i, what);
+        };
+        const inWords = async (what) => {
+          await looks(host, what);
+          await speaks(what);
         };
         await until(() => wait(frame), ({ says }) => says === 'Writing your practice problems', 'the page to say what is on its way');
         assert.equal(await frame.locator('#wait-photo').isVisible(), false, 'no photo is on its way');
@@ -1110,6 +1113,10 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         assert.equal(await card.locator('.plan').count(), 0, 'no steps to list');
         await inWords('the opening page');
         await take(`d-pages-practice-${place}`, 0, 'A practice set', host);
+        await frame.locator('#settings-btn').click();
+        assert.deepEqual(await frame.locator('#show-row label').allInnerTexts(), ['One step', 'Whole set']);
+        await speaks('Settings');
+        await frame.locator('#settings-btn').click();
 
         await press(frame);
         await card.locator('.answer').fill('15');

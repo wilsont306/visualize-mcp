@@ -168,10 +168,12 @@ documented values, which are also the fallbacks when a host sends none.
 
 ### Elevation
 
-None. No shadows, no blur, nothing over the card except a focus ring. The only layering is the 1px edge of the card. Two
-parts stick, and only where the host gives the page its height (the side panel and full screen), each with `--ds-surface`
-behind it and a hairline at its inner edge: the foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step
-is taller than the window; and the phone's bar, at the top. Inline nothing sticks: the chat scrolls, not the page.
+None. No shadows, no blur, nothing over the card except a focus ring. The only layering is the 1px edge of the card.
+Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
+screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
+page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
+window; and the head, at the top, on a phone and over the whole lesson. The rail or the outline and the steps' 3D model
+stay in view there too, beside what scrolls.
 
 ### Motion
 
@@ -342,8 +344,8 @@ Five kinds. One state set for all of them.
 
 ### Contents in the card's place (600 to 1049px)
 
-- Anatomy: "Contents" heading with "5 steps · about 6 min" beside it (`--ds-cap` `--ds-text-2`); a ruled list of rows; foot
-  with "Back to step N ↵" (or the goal, the review, the recap).
+- Anatomy: "Contents" heading with "5 steps · about 6 min · beginner" beside it (`--ds-cap` `--ds-text-2`); a ruled list of
+  rows; foot with "Back to step N ↵" (or the goal, the review, the recap).
 - Rows: number or icon (24px column, `--ds-text-2`); name (`--ds-body`, one line) over its summary (`--ds-cap` `--ds-text-2`,
   one line, ellipsis, whole text in the row's name); at the right how it went: the 24px disc and its word ("Read",
   "Watched", "Correct", "Not quite", "Not sure"), or "You are here". Padding 8 × 12; hairlines between.
@@ -442,8 +444,8 @@ Five kinds. One state set for all of them.
   for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
-- "It comes back at the end." is said once: on the first miss, or on a right answer that was not sure, once that is
-  settled.
+- "It comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
+  or on a right answer that was not sure, once that is settled.
 - "The answer", after a second miss or Show answer, is a comment of its own under the first: a ✓ disc and the word in
   `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
 - What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
@@ -519,9 +521,9 @@ Five kinds. One state set for all of them.
 ### Settings
 
 - Opens in the card's place, like Contents. Heading "Settings"; one row per setting: label (`--ds-cap`/600 `--ds-text-2`,
-  96px column) and a segment group: Show (One step · Whole lesson), Mode (Match the chat · Light · Dark), Text (Normal ·
-  Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and in the panel and full screen Style
-  (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
+  96px column) and a segment group: Show (One step · Whole lesson, or Whole set on a practice set's page), Mode (Match the
+  chat · Light · Dark), Text (Normal · Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and
+  in the panel and full screen Style (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
 - On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label. At any width
   the column grows with a label too wide for it (larger text): a label stays on one line.
 - "Start over" asks in its place: "Clear your answers and start again?", "Clear and start again" and "Keep my answers", where
@@ -699,15 +701,16 @@ Five kinds. One state set for all of them.
 
 - Order: heading "Recap"; "Explain it in your own words" (`--ds-body`/600) with the goal as a question (`--ds-text-2`); a
   three-line field and "Send to Claude" (secondary); the tally (`--ds-cap`: ✓ 1 correct · ✗ 1 not quite · ? 1 not sure,
-  marks in their colours, numbers `--ds-text`/600); "Go over these": ruled rows (number, name, what you said, mark and
-  word), each opening its step; folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review
-  the 2 ↵", "Answer the 1 you left", or "Practise more").
+  marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not tried yet": ruled rows (number, name, what you
+  said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
+  "Answer the 1 you left", or "Practise more").
 - 16px between the parts. From 600px the two folds share a line.
 - The goal is asked back in its own words: "Explain why ice floats." is "How would you explain why ice floats?". One that
   does not start with a verb the page knows is said as it is, with "Can you do it now?" after it. A practice set asks "How
   would you solve a problem like these?".
-- Beside "Send to Claude", "Claude checks it against the sources and answers in the chat." What becomes of the message
-  takes that line's place, so nothing moves. The key points open once it is sent: first recall, then read.
+- Beside "Send to Claude", and under it on a phone, "Claude checks it against the sources and answers in the chat." What
+  becomes of the message takes that line's place, so nothing moves. The key points open once it is sent: first recall, then
+  read.
 - The tally counts every question once: a skipped one is ? 1 skipped, one the review put right or explained says so, and
   the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
 - A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
@@ -723,8 +726,8 @@ All use the card, the type and the spacing above, at most two short sentences an
 
 - Loading: the head and the card's edge at once; inside, bars with radius 4 where the goal (two, as tall together as its
   two lines), the photo (248 × 138; on a phone the full width, 240 tall), its caption (one) and credit (two), the count
-  line and the steps (five, 16 tall, 36 apart) will be, with Ask's room left beside the goal; the main button's outline.
-  The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the grounds a
+  line and the steps (five, 16 tall, 36 apart) will be; the main button's outline. The head's buttons keep their room and
+  are not seen until there is a lesson. The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the grounds a
   chat may have, and would not show on it. In the reader's own colours each is an outline in `GrayText`.
 - What Claude has written takes its bar's place as soon as it is whole, though the step or the lesson it is in is not: the
   topic in the head, the goal, the photo's caption, each step's name. A sixth step adds a row, a seventh makes two columns.
