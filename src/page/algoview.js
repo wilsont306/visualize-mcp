@@ -359,19 +359,15 @@ export function algorithmBlock(b, ctx) {
   // These numbers from the start, with Next move ready and the run in view.
   function rerun(input, words, opts) {
     load(input, opts);
-    say(`${words} ${input.join(', ')}. Press Next move.`);
+    say(`${words} ${run.input.join(', ')}. Press Next move.`);
     backToRun();
   }
-  // Next move with the keyboard on it, and the run in view: from the bars down to the foot, or, where that does not all
-  // fit, as far down as it goes.
+  // Next move with the keyboard on it, and the run in view, from the bars down to the foot. Where that does not all fit,
+  // the foot and what fits over it: the caption names Next move.
   function backToRun() {
     toRun();
     main().focus({ preventScroll: true });
-    inView(() => {
-      const last = runs.hidden ? controls : runs;
-      if (bars.getBoundingClientRect().top < 0 || last.getBoundingClientRect().bottom > innerHeight) showInTurn(c.acts);
-      showInTurn(bars);
-    });
+    inView(() => showInTurn(bars, c.acts));
   }
 
   back.addEventListener('click', () => {
@@ -380,7 +376,7 @@ export function algorithmBlock(b, ctx) {
     k = Math.max(-1, k - 1);
     draw();
     toRun();
-    if (back.disabled) main().focus(); // at the start Back switches off: the keyboard goes on to Next move
+    if (back.disabled) backToRun(); // at the start Back switches off: the keyboard goes on to Next move
     say(note.textContent);
   });
   function nextMove() {
@@ -403,11 +399,8 @@ export function algorithmBlock(b, ctx) {
     heading.focus({ preventScroll: true }); // it waits on Try again, or is over
     reveal(heading);
   });
-  reset.addEventListener('click', () => load(run.input));
-  fresh.addEventListener('click', () => {
-    load(freshArray(run.input.length, rand), { fresh: true });
-    say(`New array: ${run.input.join(', ')}.`);
-  });
+  reset.addEventListener('click', () => rerun(run.input, 'From the start:'));
+  fresh.addEventListener('click', () => rerun(freshArray(run.input.length, rand), 'New array:', { fresh: true }));
   inOrder.addEventListener('click', () => rerun(ascending(given), 'In order:'));
   reversed.addEventListener('click', () => rerun(ascending(given).reverse(), 'Reversed:'));
 

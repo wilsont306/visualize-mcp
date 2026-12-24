@@ -749,6 +749,53 @@ test("what a press in the run opens is in sight, clear of what lies over the vie
   }
 });
 
+// The words under the bars name Next move then. More controls stands open between them, so on a phone they fill more than
+// the window: Next move is at its end, and what fits over it is there.
+test('In order, Reversed, New array, Start again, Back to the start, Back to the run and Watch it on this array each end with Next move in sight and the keyboard on it, under the bars where both fit', { timeout: 180000 }, async () => {
+  for (const [place, height] of [['chat', 800], ['phone', 740], ['panel', 900]]) {
+    await lessonIn('quicksort', { place, height }, async ({ tab, frame, card, settled }) => {
+      if (place !== 'panel') await tab.setViewportSize({ width: PLACES[place].width + 20, height }); // with room for a scrollbar
+      await goTo(frame, 'run');
+      await card.locator('.algo-more > summary').click();
+      // The button is pressed where the window starts, and where it ends.
+      const starts = async (name, blocks, ready) => {
+        for (const block of blocks) {
+          const when = `${place}, ${name} at the window's ${block}`;
+          await ready();
+          await settled();
+          await button(card, name).evaluate((b, block) => b.scrollIntoView({ block }), block);
+          await button(card, name).click();
+          await settled();
+          assert.match(await card.locator('.algo-note').textContent(), /^Press Next move/, when);
+          assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Next move', when);
+          assert.deepEqual(await outOfSight({ tab, card }, ['.algo-note', MAIN]), [], `${when}: out of sight`);
+          const bars = await outOfSight({ tab, card }, ['.bars']);
+          const main = await card.locator(MAIN).boundingBox();
+          if (place === 'phone') assert.ok(!bars.length || main.y + main.height > height - 20, `${when}: the bars are cut, though there is room under Next move`);
+          else assert.deepEqual(bars, [], `${when}: out of sight`);
+        }
+      };
+      for (const name of ['In order', 'Reversed', 'New array', 'Start again']) {
+        await starts(name, ['start', 'end'], async () => {
+          for (let k = 0; k < 2; k++) await press(frame);
+        });
+      }
+      await starts('Back', ['start', 'end'], () => press(frame));
+      await starts('Back to the run', ['start', 'end'], () => button(card, /^(Try one yourself|Back to the practice)$/).click());
+      await starts('Watch it on this array', ['start'], async () => {
+        await button(card, 'Back to the practice').click();
+        // From the largest down, or with the last two the other way round, is never how a partition leaves the numbers.
+        const numbers = (await card.locator('.algo-practice .q').textContent()).match(/\[([\d, ]+)\]/)[1].split(', ').map(Number).sort((a, b) => b - a);
+        for (const wrong of [numbers, [...numbers.slice(0, -2), ...numbers.slice(-2).reverse()]]) {
+          await card.locator('.algo-practice input').fill(wrong.join(', '));
+          await press(frame); // Check
+          if (wrong === numbers) await press(frame); // Try again
+        }
+      });
+    });
+  }
+});
+
 // The chat has a box of its own to write in, outside the page.
 test('a run that has played to its end takes the student on to the practice, unless they write to Claude by then: the cursor stays in that box and the page where it is', { timeout: 90000 }, async () => {
   for (const writes of [false, true]) {
