@@ -1,0 +1,50 @@
+import { bounds } from './shape.js';
+
+// The eye. It never moves: before the middle and a little above it, looking straight ahead, so that the page keeps its true
+// shape and the drawing lies exactly on the cut.
+const RISE = 0.543; // how high the eye is for how far it is: the website's 12.5 up and 23 back
+const TIMES = 2.1; // how far it is, for how large the thing is
+
+/** From which z to which z a piece reaches. */
+function depth(g) {
+  if (g.way === 'back') return [-g.far - g.back, -g.back];
+  const r = g.way === 'pipe' ? g.wide / 2 : g.way === 'coil' ? g.w / 2 : g.way === 'lie' ? Math.max(g.b[3] - g.axis, g.axis - g.b[1]) : g.way === 'stand' ? Math.max(g.b[2] - g.axis, g.axis - g.b[0]) : 0;
+  return [-r - g.back, (g.cut || g.empty ? 0 : r) - g.back];
+}
+/** m: the model. room: what is kept free at each side for names, in pixels. One view serves every stage, so nothing jumps. */
+export function view(m, W, H, room) {
+  const all = Array.from({ length: m.count + 1 }, (_, n) => m.at(n)).flat().filter((g) => !g.hidden && !g.empty);
+  const solid = all.filter((g) => g.shape !== 'arrow');
+  const b = bounds(all.flatMap((g) => g.loops));
+  const mx = (b[0] + b[2]) / 2;
+  const D = TIMES * Math.max(b[2] - b[0], (b[3] - b[1]) * 1.3);
+  // A round plate or a thin wall seen from its edge is a strip in 3D too. Then the eye stands to one side, and it shows its face.
+  const edgeOn = (g) => !g.cut && (g.way === 'lie' || (g.way === 'back' && g.far > 3 * g.w)) && g.w < 0.3 * g.h && Math.abs(g.cx - mx) < 0.14 * D;
+  const plates = solid.filter(edgeOn);
+  const side = plates.length ? (plates.reduce((t, g) => t + g.cx - mx, 0) > 0.01 * D ? -0.3 : 0.3) * D : 0;
+  const eye = [mx + side, b[1] + RISE * D, D];
+  const put = (x, y, z = 0) => {
+    const k = D / (D - z);
+    return [eye[0] + (x - eye[0]) * k, eye[1] + (y - eye[1]) * k];
+  };
+  const corners = solid.flatMap((g) => depth(g).flatMap((z) => [[g.b[0], g.b[1]], [g.b[2], g.b[1]], [g.b[2], g.b[3]], [g.b[0], g.b[3]]].map(([x, y]) => put(x, y, z))));
+  const edge = bounds([corners, [[b[0], b[1]], [b[2], b[3]]]]);
+  const s = Math.min((W - room.left - room.right) / (edge[2] - edge[0]), (H - room.top - room.bottom) / (edge[3] - edge[1]));
+  const x0 = (edge[0] + edge[2]) / 2 - (room.left + (W - room.left - room.right) / 2) / s;
+  const y1 = (edge[1] + edge[3]) / 2 + (room.top + (H - room.top - room.bottom) / 2) / s;
+  const px = (x, y, z = 0) => {
+    const [a, c] = put(x, y, z);
+    return [(a - x0) * s, (y1 - c) * s];
+  };
+  return { W, H, s, x0, y1, eye, floor: b[1], box: b, edge, px, page: (X, Y) => [X / s + x0, y1 - Y / s] };
+}
+/** The same view with k dots for each pixel. */
+export const scaled = (v, k) => ({
+  ...v,
+  W: Math.round(v.W * k),
+  H: Math.round(v.H * k),
+  s: v.s * k,
+  dots: k,
+  px: (x, y, z) => v.px(x, y, z).map((q) => q * k),
+  page: (X, Y) => v.page(X / k, Y / k),
+});
