@@ -742,10 +742,10 @@ test('the word over a bar is whole, inside the run and hides no number: it stand
   assert.ok(raised > 0, 'some word was too wide for its bar');
 });
 
-test('without Python an answer is called sent where the chat took it and not checked where it did not: on its step, in the recap, in the review and in what Claude is told', { timeout: 120000 }, async () => {
+test('without Python an answer is called sent once the chat took it and not checked before: on its step, in the recap, in the review and in what Claude is told', { timeout: 120000 }, async () => {
   for (const chat of Object.keys(TAKES)) {
-    const took = chat === 'takes';
-    await lessonIn('python-basics', { only: ['predict-list'], python: 'fails', chat }, async ({ frame, card, seen }) => {
+    await lessonIn('python-basics', { only: ['predict-list'], python: 'fails', chat }, async ({ frame, card, bridge, seen }) => {
+      let took = chat === 'takes';
       // The guess, checked without running, first on its step and then in the review.
       const guessed = async () => {
         await until(() => card.locator('.py-down').isVisible(), Boolean, 'Python not loaded');
@@ -753,21 +753,29 @@ test('without Python an answer is called sent where the chat took it and not che
         assert.equal(await label(frame), 'Check without running');
         await press(frame);
         await until(() => label(frame), (words) => words === 'Continue', 'the way on');
+        assert.match(await message(), /My guess at what it prints:\n```\n4 pear\n```/, chat);
       };
       // The message that went to the chat or, where none can, the text there to copy.
       const message = () => (took ? Promise.resolve(seen.messages.at(-1)) : frame.locator('#copy-text:visible').inputValue());
+      const told = () => until(() => JSON.parse(seen.context.at(-1).replace(/^[^{]*/, '')), (now) => now.now.sentToCheck !== undefined, `${chat}: Claude told`);
+      const skipped = () => [`code in "predict-list" #1 (Python didn't load: ${took ? 'sent to you to check' : 'not checked'})`];
       await goTo(frame, 'predict-list');
       await guessed();
-      assert.match(await message(), /My guess at what it prints:\n```\n4 pear\n```/, chat);
-      const told = await until(() => JSON.parse(seen.context.at(-1).replace(/^[^{]*/, '')), (t) => t.skipped.length === 1, 'Claude told');
-      assert.deepEqual([told.now.sentToCheck, told.skipped], [took, [`code in "predict-list" #1 (Python didn't load: ${took ? 'sent to you to check' : 'not checked'})`]], chat);
+      const first = await told();
+      assert.deepEqual([first.now.sentToCheck, first.skipped], [took, skipped()], chat);
 
       await goTo(frame, 'recap');
       assert.match(await went(frame, 'step-predict-list'), took ? /^sent to Claude to check\b/ : /^not checked\b/, chat);
       if (!took) assert.doesNotMatch(await card.innerText(), /sent to/i, `${chat}: the recap`);
       await press(frame);
       assert.equal(await card.locator('.was').innerText(), 'Python didn’t load for this one. Try it now:', chat);
+      // One the chat turned down before, it takes from the review.
+      if (chat === 'refuses') {
+        bridge.onmessage = async ({ content }) => (seen.messages.push(content.map((c) => c.text).join('\n')), {});
+        took = true;
+      }
       await guessed();
+      assert.deepEqual((await told()).skipped, skipped(), `${chat}: after the review`);
       await goTo(frame, 'recap');
       await press(frame);
       await until(message, (text) => text.includes('more practice') && text.includes(`, “Grow a list, then read its end”, which I ${took ? 'sent you to check' : 'couldn’t check without Python'}.`), `${chat}: what more practice is aimed at`);

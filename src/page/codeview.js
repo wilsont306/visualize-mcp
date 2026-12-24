@@ -243,10 +243,10 @@ export function diffRows(typed, printed) {
 // button, and an icon as one), ready (a promise while Python loads, or null), reload(failed) (Python didn't load: a
 // promise for loading it again, given the one that failed), next (the primary that moves on), run (code -> { out,
 // error }; it rejects when Python can't load, or with crashed when Python breaks under the code), record(right, detail)
-// for the first try, skip() when the student skips it, post(content, note), say, tell,
-// inView(show) and showInTurn(...parts) (see algorithmBlock in algoview.js), askTutor(request, button) (sends the
-// student's request to the chat in one press, so it is a whole question, not an opening for them to finish; what
-// happened to it shows by the button).
+// for the first try, skip({ sent }) when the student skips it, or without Python has Claude check it (sent: whether the
+// chat took the message), post(content, note) (which says so), say, tell, inView(show) and showInTurn(...parts) (see
+// algorithmBlock in algoview.js), askTutor(request, button) (sends the student's request to the chat in one press, so it
+// is a whole question, not an opening for them to finish; what happened to it shows by the button).
 export function codeBlock(b, ctx) {
   const { c, rich, btn, tool } = ctx;
   const predicting = b.task === 'predict';

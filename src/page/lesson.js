@@ -1638,12 +1638,11 @@ export function start() {
             tell({ type: 'review', block: b.id, kind: 'code', right });
           }
         : (right, detail) => noteOutcome(b, 0, 'code', right, detail),
-      skip: review
-        ? () => (review.skipped = true)
-        : ({ sent } = {}) => {
-            skippedKeys.add(key);
-            if (sent !== undefined) askedKeys.set(key, sent);
-          },
+      skip: ({ sent } = {}) => {
+        if (review) review.skipped = true;
+        else skippedKeys.add(key);
+        if (sent !== undefined) askedKeys.set(key, askedKeys.get(key) || sent);
+      },
       askTutor: (text, from) => askTutor(text, c.step, from),
     });
   };
