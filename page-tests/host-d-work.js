@@ -1093,10 +1093,11 @@ test('filming, and a clip that has loaded, come into view with the main button, 
 test("in the footage step a refused camera says why under the button pressed, with a clip in too, until another clip comes", { timeout: 60000 }, async () => {
   for (const [place, instead] of [['chat', 'Film your try on your phone, then press Load my clip.'], ['phone', 'Load my clip can film your try: press it and pick the camera.']]) {
     await lessonIn('balisong-y2k', { place }, async (host) => {
-      const { frame, card } = host;
+      const { frame, card, settled } = host;
       await camera(frame);
       await goTo(frame, 'you-vs-pro');
       await loadClip(host);
+      await settled(); // the clip comes into view, again once the frame has grown
       await frame.evaluate(() => (navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }));
       const [film, why] = [button(card, 'Film my try'), card.locator('.try-note')];
       const before = await film.boundingBox();
@@ -1104,6 +1105,7 @@ test("in the footage step a refused camera says why under the button pressed, wi
       await until(() => why.isVisible(), Boolean, 'why the camera is not used');
       assert.equal(await why.innerText(), `The camera can’t be used here. ${instead}`);
       await until(() => frame.locator('#announce').textContent(), (aloud) => aloud === `The camera can’t be used here. ${instead}`, 'it to be said aloud too');
+      await settled();
       const [after, line] = [await film.boundingBox(), await why.boundingBox()];
       assert.deepEqual(after, before, 'the button stays under the finger');
       assert.ok(line.y >= after.y + after.height && line.y - after.y - after.height < 24, `right under it: ${JSON.stringify([after, line])}`);
