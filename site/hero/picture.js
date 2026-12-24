@@ -18,8 +18,8 @@ const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(documen
 //   story(phone), action: what happens in it, and what its button says; without them there is no button. A story is
 //     { end, steps: [{ from, says, still }] }: when it is over, and when each step begins, what is said, and the moment that shows it best, in seconds
 //     put(light, t): puts everything that moves where it is at `t`, and without a time where it is when nothing is told
-//     view(t): where one looks from: { at, r, rise, turn } as in near(), and `whole`, from 0 to 1, how much of the way back to the whole picture; or nothing: at the whole picture; or { farther, aside }: at that from so many times as far off,
-//       and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing
+//     view(t): where one looks from: { at, r, rise, turn } as in near(), and `whole`, from 0 to 1, how much of the way back to the whole picture; or nothing: at the whole picture. With { farther, aside } that is seen from so many
+//       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing
 //     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring }]: what is not said of one is as it is from far
 // A name is [part, at, to, ring]: the place its line goes to; where it stands, counted from the middle of what one looks at, in units from far and in parts of what one sees up close; and for a small thing, how large the ring
 // around it is, in units: without that its line ends in a dot. Names keep clear of each other, of the line and of the buttons by themselves.
@@ -89,7 +89,7 @@ export function picture(frame, scene, { calm, phone }) {
 
   /* ---- What happens in it, told in steps (`story` of the scene): one button low at the right, there as long as the page does not lie over its place, and beside it what is said. Where one looks from goes along ---- */
   let tale = null, times = 0;   // `tale`: { t: the moment, step, goes: whether it plays }; `times`: how often it was told
-  const watch = (t) => { const to = told.view?.(t); return to?.at ? (to.whole ? toward(beside(to), whole, to.whole) : beside(to)) : withdrawn(to ?? {}); }, withdrawn = ({ farther = 1, aside = [0, 0] }) => ({ ...whole, far: whole.far * farther, aside: whole.aside.map((v, i) => v + aside[i]) });
+  const watch = (t) => { const to = told.view?.(t) ?? {}; return to.at ? (to.whole ? toward(beside(to), withdrawn(to), to.whole) : beside(to)) : withdrawn(to); }, withdrawn = ({ farther = 1, aside = [0, 0] }) => ({ ...whole, far: whole.far * farther, aside: whole.aside.map((v, i) => v + aside[i]) });
   // The names of a story. A name whose text changes keeps the width of the longest it has had, and its place.
   function call(t) {
     const list = told.names?.(t) ?? []; for (const n of named) if (n.told) seen(n, list.some(({ part }) => part === n.part));
