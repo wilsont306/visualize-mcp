@@ -8,7 +8,7 @@ const PARTS = {
   crystal: ['Salt crystal', 'Plus and minus ions by turns, drawn many million times too large'], sodium: ['Sodium ion', 'Na⁺: it gave an electron away, so it is plus'], chloride: ['Chloride ion', 'Cl⁻: it took an electron, so it is minus'],
   corner: ['Corner ion', 'Held by only three neighbours, so it goes first'], hold: ['Its neighbours', 'Three sodium ions still pull it back'],
   shell: ['Water shell', 'About six waters round each ion, on all sides'], water: ['Water molecule', 'H₂O: one minus end, two plus ends'],
-  oxygen: ['Oxygen end', 'A little minus, so it turns to sodium'], hydrogen: ['Hydrogen end', 'A little plus, so it turns to chloride'],
+  oxygen: ['Oxygen end', 'A little minus, so it holds sodium'], hydrogen: ['Hydrogen end', 'A little plus, so it holds chloride'],
 };
 // From far, an ion of the crystal counts as the crystal.
 const OWN = { sodium: 'crystal', chloride: 'crystal', hold: 'corner' };
