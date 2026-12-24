@@ -576,8 +576,8 @@ const ownTopic = () => {
     await arrived(page, 'web');
 
     await page.locator('#tab-code').click(); // the tab with the most buttons
-    const small = await page.locator('button:visible, select:visible, summary:visible, .btn:visible, nav a:visible, #topic').evaluateAll((buttons) => buttons.filter((el) => !el.closest('.hero-frame')).map((el) => [el.getBoundingClientRect().height, el.closest('.subjects') ? 24 : 44, el.outerHTML.slice(0, 80)]).filter(([height, least]) => height < least));
-    assert.deepEqual(small, [], 'a finger needs 44 pixels, and in the row under the box at least the 24 of WCAG 2.2');
+    const small = await page.locator('button:visible, select:visible, summary:visible, .btn:visible, nav a:visible, #topic').evaluateAll((buttons) => buttons.filter((el) => !el.closest('.hero-frame')).map((el) => [el.getBoundingClientRect().height, el.outerHTML.slice(0, 80)]).filter(([height]) => height < 44));
+    assert.deepEqual(small, [], 'a finger needs 44 pixels');
     assert.equal(await page.locator('#tool').evaluate((el) => getComputedStyle(el).fontSize), '16px', 'an iPhone zooms the page in on smaller type');
   });
 };

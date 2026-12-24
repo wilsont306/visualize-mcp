@@ -58,6 +58,12 @@ h1 .line { display: block; }
 .btn-small { height: 40px; font-size: 15px; }
 .on-phone { display: none; }
 
+/* The five subjects in a row, under the picture and under the lesson */
+.subjects, .which { display: flex; gap: 26px; }
+:is(.subjects, .which) button { padding: 3px 2px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; }
+:is(.subjects, .which) :is(:hover, [aria-pressed=true]) { color: var(--ink); }
+:is(.subjects, .which) [aria-pressed=true] { background: linear-gradient(#ffe27a, #ffe27a) 0 92% / 100% 38% no-repeat; }
+
 /* The highlighter: one stroke in a headline. It is drawn when the headline comes into view (main.js). */
 .marked { --thick: 34%; background: var(--marker) 0 78% / 100% var(--thick) no-repeat; }
 
@@ -142,10 +148,7 @@ main { background: var(--squares), var(--paper); }
 .first:hover .cue, [data-now=loads] .cue { background: #ffe98a; }
 .cue svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
 :is([data-now=loads], [data-now=lost]) > .cue svg { display: none; }
-.which { grid-column: 2; display: flex; gap: 26px; margin-top: 19px; }
-.which button { padding: 3px 2px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; }
-.which button:hover, .which [aria-pressed=true] { color: var(--ink); }
-.which [aria-pressed=true] { background: linear-gradient(#ffe27a, #ffe27a) 0 92% / 100% 38% no-repeat; }
+.which { grid-column: 2; margin-top: 19px; }
 
 /* ---------- Your own topic: a line to write on, whose type gets smaller as it gets longer (--letters, from main.js) ---------- */
 
@@ -301,8 +304,8 @@ summary::-webkit-details-marker { display: none; }
   .on-phone { display: inline-flex; }
   .btn-small, .system button { height: 44px; }
   .system button[aria-pressed=true] { background-position: 50% 33px; }
-  .which button { min-height: 44px; }
-  .which [aria-pressed=true] { background-position: 0 24px; background-size: 100% 11px; }
+  :is(.subjects, .which) button { min-height: 44px; }
+  :is(.subjects, .which) [aria-pressed=true] { background-position: 0 24px; background-size: 100% 11px; }
   .pill select { font-size: 16px; } /* an iPhone zooms the page in on a picker with smaller type */
   .tabbed .by-system .how { min-height: 44px; padding-top: 9px; }
 }
@@ -315,7 +318,7 @@ summary::-webkit-details-marker { display: none; }
   .first { mask-image: linear-gradient(#000 80%, #0000); }
   .cue { display: none; }
   .go .btn { width: 100%; }
-  .which { flex-wrap: wrap; gap: 4px 22px; }
+  .subjects, .which { flex-wrap: wrap; gap: 4px 22px; }
   /* Two ruled lines, and the button under them */
   .topic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 0; font-size: clamp(24px, calc(100cqi / max(var(--letters, 14), 12) / .47), 46px); }
   .topic:focus-within { box-shadow: none; }
