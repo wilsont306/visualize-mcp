@@ -11,7 +11,7 @@ const files = [];
 for (const folder of ['hero', 'hero/scenes']) for (const name of await readdir(join(SITE, folder))) if (name.endsWith('.js')) files.push(await readFile(join(SITE, folder, name), 'utf8'));
 const names = [...new Set(files.flatMap((text) => [...text.matchAll(/\bT\.([A-Z]\w+)/g)].map((found) => found[1])))].sort();
 await build({
-  stdin: { contents: `${all ? "export * from 'three';" : `export { ${names.join(', ')} } from 'three';`} export { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';`, resolveDir: from },
+  stdin: { contents: all ? "export * from 'three';" : `export { ${names.join(', ')} } from 'three';`, resolveDir: from },
   bundle: true, minify: true, format: 'esm', target: 'es2022', legalComments: 'none', outfile: join(SITE, 'vendor/three.js'),
   banner: { js: '/* three.js, MIT licence, see three-LICENSE.txt. Made by site/tools/vendor.mjs. */' },
 });

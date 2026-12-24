@@ -8,8 +8,7 @@
 
 /* The box with the picture, and under it the subjects */
 .hero-card { position: relative; display: flex; flex: 1; flex-direction: column; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: 14px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
-.hero-frame { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; container-type: size; } .hero-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero-stage.drawn { position: absolute; inset: 0; touch-action: auto; }
+.hero-frame { position: relative; flex: 1; min-height: 0; container-type: size; } .hero-stage { position: absolute; inset: 0; overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The textbook page as a picture, made by tools/still.mjs, which says how far it reaches: what one sees first, and without scripts or 3D. It is as large as the drawing that takes its place; `--words`: how many pixels the names need beside that (`fit` in its scene). */
 .still { --words: 234px; position: absolute; inset: 0; overflow: hidden; } [data-of=maths] .still { --words: 130px; } [data-of=history] .still { --words: 200px; }
 .still img { position: absolute; left: 50%; top: 50%; width: calc((100% - var(--words)) * 2.2); height: 130%; max-width: none; object-fit: contain; transform: translate(-50%, -50%); } @container (max-height: 359.9px) { .still img { top: calc(50% - 16px); height: calc((100% - 32px) * 1.3); } }
@@ -17,23 +16,18 @@
 .subjects button { padding: 3px 2px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; } .subjects button:hover, .subjects [aria-pressed=true] { color: var(--ink); } .subjects [aria-pressed=true] { background: linear-gradient(#ffe27a, #ffe27a) 0 92% / 100% 38% no-repeat; }
 
 /* Names around the picture, and the lines from them to their parts, with a white edge so that they show over the drawing */
-.names, .marks { pointer-events: none; } .drawn > .names { z-index: 2; } .names button { pointer-events: auto; } .names > * { position: absolute; left: 0; top: 0; }
+.names, .marks { pointer-events: none; } .hero-stage > .names { z-index: 2; } .names button { pointer-events: auto; } .names > * { position: absolute; left: 0; top: 0; }
 .marks path { fill: none; stroke: var(--ink); stroke-width: 1.15; stroke-linejoin: round; } .marks .under { stroke: #fff; stroke-width: 3.6; opacity: .85; } .marks circle { fill: var(--ink); stroke: #fff; stroke-width: 1.5; } .marks g, .name { transition: opacity .15s; } .marks .off { display: none; } .marks .dim { opacity: .55; }
-.name { padding: 2px 5px; border: 0; border-radius: 4px; background: none; color: var(--ink); font-size: 15px; font-weight: 560; line-height: 20px; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; } .name.before { text-align: right; } .drawn .name { background: #fbfcfe; text-shadow: none; } button.name { cursor: zoom-in; } .name.name.on { background: linear-gradient(#ffe27a, #ffe27a) 0 86% / 100% 40% no-repeat #fbfcfe; } .name.dim { opacity: .55; } .name:focus-visible { outline-offset: 0; }
-.name.name.inner { padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 5px; background: #fff; } .name.inner.inner.on { background: #ffe98a; }
-@media (prefers-reduced-motion: no-preference) { .name:not([hidden]), .drawn > .marks g:not(.off) { animation: named .3s both; } @keyframes named { from { opacity: 0; } } }
+.name { padding: 2px 5px; border: 0; border-radius: 4px; background: #fbfcfe; color: var(--ink); font-size: 15px; font-weight: 560; line-height: 20px; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; cursor: zoom-in; } .name.before { text-align: right; } .name.on { background: linear-gradient(#ffe27a, #ffe27a) 0 86% / 100% 40% no-repeat #fbfcfe; } .name.dim { opacity: .55; } .name:focus-visible { outline-offset: 0; }
+.name.inner { padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 5px; background: #fff; } .name.inner.on { background: #ffe98a; }
+@media (prefers-reduced-motion: no-preference) { .name:not([hidden]), .marks g:not(.off) { animation: named .3s both; } @keyframes named { from { opacity: 0; } } }
 .aim > canvas { cursor: zoom-in; } .near:not(.aim) > canvas { cursor: zoom-out; }
-
-/* The bar of a picture on the desk: its button, and what it says */
-.hero-bar { display: flex; align-items: center; gap: 18px; height: 56px; padding: 0 16px; border-top: 1px solid var(--ink); background: #fff; }
-.hero-bar .say { flex: 1; min-width: 0; font-size: 16px; line-height: 1.3; text-wrap: balance; }
-.hero-bar .act { min-width: 124px; height: 40px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; } .hero-bar .act:hover { background: #2c3548; }
 
 /* On a wide window all of this fills the first screen. Where the screen is much higher, what comes next follows at once. */
 @media (max-width: 1060px), (min-height: 1200px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-card { flex: none; height: 480px; } }
 @media (max-width: 1060px) { .hero-card { height: clamp(300px, 100svh - 446px, 42vw); } }
 @media (max-width: 700px) {
-  .hero-words { padding-inline: 14px; } .hero-words h1 { font-size: min(54px, (100vw - 28px) / 11); } .hero-card { width: calc(100% - 28px); height: 420px; } .hero-bar { gap: 12px; height: 68px; padding-inline: 12px; } .hero-bar .say { font-size: 15px; } .name { font-size: 14px; }
+  .hero-words { padding-inline: 14px; } .hero-words h1 { font-size: min(54px, (100vw - 28px) / 11); } .hero-card { width: calc(100% - 28px); height: 420px; } .name { font-size: 14px; }
   .still { --words: 8px; } [data-of=cs] .still { --words: 4px; } [data-of=maths] .still, [data-of=history] .still { --words: 0px; } .still img { width: calc((100% - var(--words)) * 1.75); height: 195%; } .subjects { flex-wrap: wrap; gap: 0 22px; }
 }
 @media (max-width: 470px) { .subjects { width: 320px; margin-inline: auto; } }
@@ -56,26 +50,10 @@
 .tell svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .tell svg path:last-child, .tell .goes path:first-child { display: none; } .tell .goes path:last-child { display: inline; }
 @media (max-width: 700px) { .hero-stage > .tell { inset: auto 10px 28px auto; } .hero-stage.telling > .tell { bottom: 10px; left: 10px; min-width: 0; min-height: 41px; } .tell p { font-size: 15px; } .tell button { height: 28px; padding: 0 9px 0 6px; font-size: 13px; } .telling > .tell button { height: 34px; } }
 
-/* Sorting */
-.hint { text-align: center; }
-.pick { border: 0; border-radius: 4px; background: none; cursor: pointer; } .pick:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-.num { color: #243f7a; font: 600 17px/1 var(--mono); transform-origin: 0 0; }
-.code-sheet { box-sizing: border-box; width: 312px; margin: 0; padding: 16px 0 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: pre; transform-origin: 0 0; }
-.code-sheet span { display: block; padding: 0 18px; } .code-sheet .now { background: #ffe98a; } .code-sheet b { font-weight: 700; } .code-sheet i { color: #3c66bd; font-style: normal; } .code-sheet u { color: #b8402d; text-decoration: none; }
-.code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
-
-/* The book: the same thing flat on a printed page, up to the line that brings it onto the desk. */
-.hero-stage > .book { z-index: 1; height: calc(100% + 1px); pointer-events: auto; } .book svg { display: block; overflow: visible; } .book .leaf { fill: #f5f3ec; stroke: #2b2a28; stroke-width: 1.2; }
-.book text { fill: #2b2a28; font-family: Newsreader, Georgia, serif; white-space: pre; } .book .bold { font-weight: 700; } .book .slant { font-style: italic; } .book .rules { font-family: var(--mono); }
-.split .hint { visibility: hidden; }
-/* what can be touched on the page: marked with the highlighter */
-.touch { cursor: pointer; outline: none; } .touch path { fill: #ffe27a; mix-blend-mode: multiply; } .touch:hover path, .touch:focus-visible path { fill: #ffd03b; }
-.book .pen { fill: #2747a8; font-style: italic; font-weight: 600; } .book .out { fill: #aeaca4; } .book .red { fill: #c0392b; font-style: italic; font-weight: 600; }
-
-/* The line, its handle, and what is on either side of it. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle; `--stay`: at the edges the handle stays inside. */
-.hero-stage > .seam { --stay: translateX(clamp(26px - var(--at) * 100cqw, 0px, (1 - var(--at)) * 100cqw - 26px)); z-index: 2; inset: 0 auto 0 calc(var(--at) * 100%); width: 44px; height: auto; margin-left: -22px; cursor: ew-resize; touch-action: pan-y; transition: opacity .2s; } @media (pointer: fine) { .hero-stage > .seam { width: 20px; margin-left: -10px; } }
+/* The line, its handle, and what is on either side of it. The names stand in front of the line, and behind its handle. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle; `--stay`: at the edges the handle stays inside. */
+.hero-stage > .seam { --stay: translateX(clamp(26px - var(--at) * 100cqw, 0px, (1 - var(--at)) * 100cqw - 26px)); inset: 0 auto 0 calc(var(--at) * 100%); width: 44px; height: auto; margin-left: -22px; cursor: ew-resize; touch-action: pan-y; transition: opacity .2s; } @media (pointer: fine) { .hero-stage > .seam { width: 20px; margin-left: -10px; } }
 .seam::before { content: ''; position: absolute; inset: 0 auto 0 calc(50% - 1px); width: 2px; background: var(--ink); }
-.seam i { position: absolute; left: 50%; top: var(--grip); display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 34px; margin: -17px 0 0 -22px; border: 1.5px solid var(--ink); border-radius: 7px; background: #ffe27a; transform: var(--stay); transition: background .15s; } .seam:hover i, .seam:active i { background: #ffd84d; }
+.seam i { position: absolute; z-index: 3; left: 50%; top: var(--grip); display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 34px; margin: -17px 0 0 -22px; border: 1.5px solid var(--ink); border-radius: 7px; background: #ffe27a; transform: var(--stay); transition: background .15s; } .seam:hover i, .seam:active i { background: #ffd84d; }
 .seam svg { width: 22px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .seam b { position: absolute; bottom: 12px; padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: opacity .2s; } .seam-page { right: calc(50% + 11px); } .seam-solid { left: calc(50% + 11px); } .no-page > .seam-page, .no-solid > .seam-solid { opacity: 0; }
 /* in a box that is not high all of this is one row at the foot, beside the button of the story */
@@ -84,6 +62,4 @@
 .hero-stage > .seam-range { inset: auto auto 0 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; } .hero-stage:has(.seam-range:focus-visible) .seam:not(.by-hand) i { outline: 3px solid var(--blue); outline-offset: 3px; }
 .near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; } @media (prefers-reduced-motion: no-preference) { .near > .seam, .near > .seam-range { transition: opacity .2s .35s, visibility 0s .55s; } }
 @media (max-width: 700px) { .seam i { width: 40px; height: 28px; margin: -14px 0 0 -20px; } .seam b { bottom: 5px; padding: 1px 7px 2px; font-size: 11.5px; line-height: 16px; } }
-/* In a drawing the names stand in front of the line, and behind its handle. */
-.drawn > .seam { z-index: auto; } .drawn > .seam i { z-index: 3; }
 @media (prefers-reduced-motion: reduce) { .near > .about.told div { animation: none; } .hero-stage > .about, .hero-stage > .tell, .hero-stage > .seam, .hero-stage > .seam-range { transition: none; } }
