@@ -64,14 +64,16 @@ void main() {
   float rule = ruled(place.xz); vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), rule);
   onPage = vec4(${BLACK ? 'mix(PAPER, INK, rule * .10)' : 'shown(c)'}, 1.); inLight = vec4(shown(mix(lit(c, vec3(0., 1., 0.)), c, ${PRINT.toFixed(2)})), 1.);
 }`;
-// A line from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
-const LINE = `attribute vec3 a, b; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; varying float mark; ${COLOUR} ${THING}
+// A piece of a line, from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. Where it goes on, to the points `before` and `after` it, both end along the middle of the corner, so that
+// nothing is missing there and nothing drawn twice; only a very sharp corner stays open. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
+const LINE = `attribute vec3 a, b, before, after; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; varying float mark; ${COLOUR} ${THING}
 vec4 nearer(vec3 p) { vec4 v = modelViewMatrix * vec4(p, 1.); v.xyz *= 1. - .010 / -v.z; return projectionMatrix * v; }
+vec2 across(vec4 p, vec4 q, vec2 none) { vec2 d = (q.xy / q.w - p.xy / p.w) * size; float l = length(d); return l > .0001 ? vec2(-d.y, d.x) / l : none; }
 void main() {
-  vec3 from = a, to = b; mark = 0.; if (by > 0) { mat4 m = thing(ink.a); mat3 t = mat3(m); from = t * a + m[3].xyz; to = t * b + m[3].xyz; mark = m[3].w; }
-  vec4 p = nearer(from), q = nearer(to), r = position.x < .5 ? p : q; vec2 d = (q.xy / q.w - p.xy / p.w) * size; float l = length(d); d = l > .0001 ? d / l : vec2(1., 0.);
+  bool first = position.x < .5; vec3 from = a, to = b, next = first ? before : after; mark = 0.; if (by > 0) { mat4 m = thing(ink.a); mat3 t = mat3(m); from = t * a + m[3].xyz; to = t * b + m[3].xyz; next = t * next + m[3].xyz; mark = m[3].w; }
+  vec4 p = nearer(from), q = nearer(to), o = nearer(next), r = first ? p : q; vec2 n = across(p, q, vec2(0., 1.)), both = n + (first ? across(o, p, n) : across(q, o, n)); float turn = dot(both, n); if (turn > .4) n = both / turn;
   thick.xy = vec2(weight.y, weight.x > 0. ? mix(weight.x * clamp(9. / r.w, 1., 2.1), weight.y, ${PRINT.toFixed(2)}) : 0.) * dots; float w = max(max(thick.x, thick.y), .9 * dots); thick.z = position.y * (w + 1.5);
-  r.xy += vec2(-d.y, d.x) * thick.z / size * r.w; gl_Position = r; tone = mix(linear(INK), linear(ink.rgb), .575);
+  r.xy += n * thick.z / size * r.w; gl_Position = r; tone = mix(linear(INK), linear(ink.rgb), .575);
 }`;
 const INK = `${BOTH} varying vec3 tone, thick; varying float mark; uniform float faint, told, dots; ${COLOUR}
 float covers(float w) { return clamp(max(w, .9 * dots) / 2. - abs(thick.z) + .5, 0., 1.) * min(1., w / dots / .9); }
@@ -134,7 +136,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     }
     if (pens && (!place || player)) {
       const n = pens.a.length / 3, again = (v) => { const all = new v.constructor(v.length * count); for (let i = 0; i < all.length; i += v.length) all.set(v, i); return all; }, inks = again(pens.ink); if (many) for (let i = 0; i < n * count; i++) inks[i * 4 + 3] = i / n;
-      const g = geometry(new T.InstancedBufferGeometry(), [['a', again(pens.a), 3], ['b', again(pens.b), 3], ['ink', inks, 4, true], ['weight', again(pens.weight), 2]], T.InstancedBufferAttribute); g.setAttribute('position', new T.Float32BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 2, 1, 3]); if (many) one.crowds.push([g, n]);
+      const g = geometry(new T.InstancedBufferGeometry(), [...['a', 'b', 'before', 'after'].map((k) => [k, again(pens[k]), 3]), ['ink', inks, 4, true], ['weight', again(pens.weight), 2]], T.InstancedBufferAttribute); g.setAttribute('position', new T.Float32BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 2, 1, 3]); if (many) one.crowds.push([g, n]);
       g.boundingSphere = new T.Box3().setFromBufferAttribute(g.attributes.a).getBoundingSphere(new T.Sphere()); set(new T.Mesh(g, ink), { ...use, player, by: +!!player }, id, lines).renderOrder = 3; g.instanceCount = n * count;
     }
     if (many) { for (const [g, n] of one.crowds) g.instanceCount = count * n; one.away = false; one.now.fill(0); next.fill(0); next.set(place); seat(one); for (let i = 0; i < count; i++) dye(one, i, tone.subarray(i * 4)); }

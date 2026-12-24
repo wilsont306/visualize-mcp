@@ -60,7 +60,7 @@ export const toLine = (l) => (x, z) => { let d = 1e9, odd = false; for (let i = 
 
 /* ---- A pile of sheets, and the pen lines on it ---- */
 export class Pile {
-  constructor() { Object.assign(this, { place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], ink: [], weight: [] }, i: 0 }); this.at(); }
+  constructor() { Object.assign(this, { place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], before: [], after: [], ink: [], weight: [] }, i: 0 }); this.at(); }
   // What follows is thing number `i` of this pile, from 0 to 255: in a story each thing goes its own way, and is still drawn together with the others.
   one(i) { this.i = i; return this; }
   // Sets what follows down at a place, turned and sized.
@@ -88,19 +88,21 @@ export class Pile {
   }
   // A strip along points [x, y, z], `broad` wide, that goes up and down with them, with a pen line along both its edges. `first`: each of its points is a thing of its own, from this number on, so that a story can roll it out.
   strip(line, broad, { t = .03, top, side, print = top, ink = inked(print), pen, first = null }) {
-    top = rgb(top); side = side ? rgb(side) : paler(top, .28); print = [...rgb(print), ink * 255]; const from = this.place.length / 3, end = line.length - 1; let last = null;
+    top = rgb(top); side = side ? rgb(side) : paler(top, .28); print = [...rgb(print), ink * 255]; const from = this.place.length / 3, end = line.length - 1, rims = [[], []];
     line.forEach(([x, y, z], i) => {
       const a = line[Math.max(0, i - 1)], b = line[Math.min(end, i + 1)], d = hyp(b[0] - a[0], b[2] - a[2]) || 1, u = (b[0] - a[0]) / d, v = (b[2] - a[2]) / d, edges = [1, -1].map((s) => [x + s * v * broad / 2, y, z - s * u * broad / 2]); if (first !== null) this.one(first + i);
-      edges.forEach(([p, , q], k) => { const s = k ? -1 : 1; this.put(p, y, q, 0, 1, 0, top, print); for (const h of [y, y - t]) this.put(p, h, q, s * v, .1, -s * u, side, print); if (last && pen) this.pen([last[k], edges[k]], pen); }); last = edges;
+      edges.forEach(([p, , q], k) => { const s = k ? -1 : 1; this.put(p, y, q, 0, 1, 0, top, print); for (const h of [y, y - t]) this.put(p, h, q, s * v, .1, -s * u, side, print); rims[k].push([p, y, q]); });
       if (i) { const q = from + i * 6, o = q - 6; this.index.push(o, o + 3, q, o + 3, q + 3, q); for (const k of [1, 4]) this.index.push(o + k, q + k, o + k + 1, q + k, q + k + 1, o + k + 1); } else this.index.push(from + 1, from + 2, from + 4, from + 4, from + 2, from + 5);
       if (i === end) { const q = from + i * 6; this.index.push(q + 1, q + 4, q + 2, q + 4, q + 5, q + 2); }
     });
-    return this;
+    if (pen) for (const rim of rims) this.pen(rim, pen, false, first); return this;
   }
-  // a line drawn along points [x, y, z]
-  pen(line, [colour, weight, flat = weight], closed = false) {
-    const L = this.pens, { m } = this, [r, g, b] = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size + .002, m.z + (x * m.s + z * m.c) * m.size]);
-    for (let i = 0; i < q.length - !closed; i++) { const from = q[i], to = q[(i + 1) % q.length]; L.a.push(from[0], from[1], from[2]); L.b.push(to[0], to[1], to[2]); L.ink.push(r, g, b, this.i); L.weight.push(weight, flat); } return this;
+  // A line drawn along points [x, y, z]. `first`: each of its points is a thing of its own, from this number on, and what lies between two of them goes with the second.
+  pen(line, [colour, weight, flat = weight], closed = false, first = null) {
+    const L = this.pens, { m } = this, tone = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size + .002, m.z + (x * m.s + z * m.c) * m.size]), n = q.length;
+    // Each piece also knows the points before and after it, so that two that meet share their corner. Where the line ends it goes straight on.
+    const at = (i) => q[closed ? (i + n) % n : i], on = (a, b) => b.map((v, i) => 2 * v - a[i]);
+    for (let i = 0; i < n - !closed; i++) { const a = q[i], b = at(i + 1); L.a.push(...a); L.b.push(...b); L.before.push(...at(i - 1) ?? on(b, a)); L.after.push(...at(i + 2) ?? on(a, b)); L.ink.push(...tone, first === null ? this.i : first + i + 1); L.weight.push(weight, flat); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
   rod(line, r, { top, print = top, ink = inked(print), sides = 6, pen = null }) {
@@ -111,8 +113,8 @@ export class Pile {
   }
   // The arrays, as small as they go: whole numbers for colours and ways, in fours, as graphics cards like them.
   get arrays() {
-    const { a, b, ink, weight } = this.pens, sheets = this.index.length ? { position: new Float32Array(this.place), normal: new Int8Array(this.normal), paper: new Uint8Array(this.paper), print: new Uint8Array(this.print), index: new Uint32Array(this.index) } : null;
-    return { sheets, pens: a.length ? { a: new Float32Array(a), b: new Float32Array(b), ink: new Uint8Array(ink), weight: new Float32Array(weight) } : null };
+    const { ink, ...at } = this.pens, sheets = this.index.length ? { position: new Float32Array(this.place), normal: new Int8Array(this.normal), paper: new Uint8Array(this.paper), print: new Uint8Array(this.print), index: new Uint32Array(this.index) } : null;
+    return { sheets, pens: ink.length ? { ink: new Uint8Array(ink), ...Object.fromEntries(Object.entries(at).map(([k, v]) => [k, new Float32Array(v)])) } : null };
   }
 }
 // Where many of one small thing stand: [{ p, turn or q, size, c: its tone }], written into the arrays the graphics card reads. `size` is one number, or three: across, up and deep. Nothing in the list: not there.
