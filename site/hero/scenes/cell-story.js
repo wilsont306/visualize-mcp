@@ -1,5 +1,5 @@
 // What happens in the cell when a protein is sent out, step by step: where everything that moves is at each moment, and where one looks from. Times are in seconds.
-import { TAU, V, clamp, mix, smooth } from '../sheets.js';
+import { TAU, V, clamp, hyp, mix, smooth } from '../sheets.js';
 import { behind, carried, curve, door, gene, golgi, onNucleus, onRough, over, plan, rest, roughHigh, skin } from '../plans/cell.js';
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
@@ -24,7 +24,7 @@ export function story(phone) {
     const made = even(t, .8, 2.6) * (LINKS - 1), gone = soft(t, 2.9, 4.8) * (met - rolled) + even(t, 4.9, 7.3) * .62, list = [];
     for (let j = 0; j < LINKS && j <= made; j++) {
       const s = rolled - j * space + gone, u = s / whole, p = out.getPointAt(clamp(u)), up = soft(made - j, 0, 7); if (gone === 0) p.lerp(way.getPointAt(from(j)).add(V(0, .05, 0)), 1 - up);
-      const size = .014 * clamp((1 - u) * 9) * (1 - soft(t, 7.2, 7.9)); if (size > .0005) list.push({ p, size });
+      const size = .014 * clamp((1 - u) * 9) * (1 - soft(t, 7.2, 7.9)), read = hyp(p.x - reader.x, p.z - reader.z) < .042 && p.y < shelf + .064; if (size > .0005 && !read) list.push({ p, size });   // `read`: inside the ribosome, where one does not see it
     }
     return list;
   }
