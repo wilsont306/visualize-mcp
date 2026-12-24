@@ -55,7 +55,7 @@ function mount(d) {
   const block = (w, h, deep) => { const g = cut(w, h, deep, .012); g.userData.whole = false; return g; };   // stands up point by point, like what lies on it
 
   // The rulers: one the slices stand on and, where there is room, one beside them, in line with their faces.
-  const ticks = [], long = (i, most) => (i % most ? i % (most / 2) ? .05 : .07 : .1), mark = (x, y, z, w, h) => ticks.push({ p: V(x, y, z), s: V(w, h, .001), c: C.ink }), digit = (i, x, y, z) => { const word = print(String(i), TYPE); word.position.set(x, y, z); d.root.add(word); };
+  const ticks = [], long = (i, unit) => (i % unit ? i % (unit / 2) ? .05 : .07 : .1), mark = (x, y, z, w, h) => ticks.push({ p: V(x, y, z), s: V(w, h, .001), c: C.ink }), digit = (i, x, y, z) => { const word = print(String(i), TYPE); word.position.set(x, y, z); d.root.add(word); };
   const start = LEFT - (POST || .12), base = add(block(wide(END) + .12 - start, FOOT, DEEP + .16), mat(C.white), V((start + wide(END) + .12) / 2, FOOT / 2, MIDDLE));
   for (let i = 0; i <= 24; i++) mark(wide(i / 8), FOOT - long(i, 8) / 2, FACE, i % 8 ? .008 : .014, long(i, 8));
   for (let i = 0; i <= END; i++) digit(i, wide(i) + (i === END ? -TYPE * .85 : .025), FOOT * .38, FACE);
@@ -123,7 +123,7 @@ function mount(d) {
   // Bends the curve so that its top is at (x, y). While it is held it follows the hand; let go, it takes the closest shape whose rounded numbers add up.
   function bend(x, y) {
     top.x = clamp(x, 1, 2); top.y = clamp(y, LEAST, most(top.x)); stale = true; const next = hold ? bent(top.x, top.y) : settled(bent(top.x, top.y)); if (next.a === curve.a && next.b === curve.b) return;
-    curve = next; used = true; if (!busy()) say('Slices work for any curve');
+    curve = next; used = true; if (!busy()) { time = 0; say('Slices work for any curve'); }   // after the finest cut the last words wait for the hand
   }
 
   // The slices as they stand now, from left to right: left edge, width and height; `cut` is how far a line has come down the middle, `now` how much the slice is changing.
@@ -198,7 +198,7 @@ function mount(d) {
   }
   function begin() { n = FIRST; doing = 'rest'; say(); d.button('Cut it thinner'); }
   function finest() { doing = 'rest'; shine(true); say('Infinitely thin is exact: an integral'); }
-  // The outline of the slices is further back again, so that it shows round them all and not between them.
+  // The outline of the slices is further back again, so that it shows round them all and not between them. It shares the pen's uniforms, which make it rise with the rest.
   d.dress(d.root); const pen = base.children[0].material; Object.assign(boards.children[0], { material: Object.assign(pen.clone(), back(8), { uniforms: pen.uniforms }), geometry: cut(1, 1, 1) });
 
   return {
