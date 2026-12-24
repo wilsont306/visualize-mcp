@@ -22,7 +22,7 @@ function layout(phone) {
   const climbs = all.filter(({ x }) => x < STEEP), falls = all.filter(({ x }) => x >= STEEP), half = ({ x, w }) => height(x + w / 2), corner = (s) => (s.h + half(s)) / 2, thin = (s) => mix(...marked(s), .5), end = (s) => Math.min(s.h, height(thin(s)));
   const left = (s) => ['stud', rim(s.x), ...(s.x > STEEP ? [.2, -.1] : phone ? [-.05, -.3] : [-.2, -.2])], leaf = (s) => ['leaf', spot(on, thin(s), end(s) * .85, high), ...(s.x < STEEP ? [.3, 0] : [-.3, .1])], cut = (part, x, y, h) => (s) => [[part, spot(on, s.x + .44, half(s), h), x, y]];
   const each = {
-    slice: [all, ({ h }) => Math.max(.15, h / 2, h - .5), phone ? [.25, .3, 1.35] : [0, 0, 1], (s) => (s.h ? [left(s), leaf(s)] : [left(s)])], stud: [all, ({ h }) => h, phone ? [-.1, -.1, .45] : [.1, -.1, .5]], leaf: [all.slice(1), end, phone ? [.234, -.1, .4] : [.2, 0, .6]],
+    slice: [all, ({ h }) => Math.max(.15, h / 2, h - .5), phone ? [.25, .3, 1.35] : [0, 0, 1], (s) => (s.h ? [left(s), leaf(s)] : [left(s)])], stud: [all, ({ h }) => h, phone ? [.23, 0, .6] : [.1, -.1, .5]], leaf: [all.slice(1), end, phone ? [.234, -.1, .4] : [.2, 0, .6]],
     missed: [climbs, corner, phone ? [.4, .1, 1] : [.15, -.15, .95], cut('next', -.2, -.25, high)], next: [climbs, corner, phone ? [.3, .1, .4] : [.2, .05, .4]],
     over: [falls, corner, phone ? [.4, -.1, .8] : [0, -.4, .88], cut('off', .15, .2, high + L.over)], off: [falls, corner, phone ? [.3, 0, .4] : [.2, .05, .45]],
   };
