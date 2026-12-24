@@ -127,8 +127,8 @@ const WHOLE = new RegExp(
   anyOf(
     // What is in quotes, as split(' ') is not split('').
     `(?:${PREFIX}|(?<![\\p{L}\\p{N}]))${/(?:'[^']*'|"[^"]*"|`[^`]*`)/.source}`,
-    // In CSS a sum, which one space less breaks, "calc(100%-20px)", a colour, "#00ff00", and the sizes in "0 16px", "1px solid" and
-    // "rotate(45deg)", which a space breaks. (But "12 px" alone is "12px".)
+    // In CSS a sum, which one space less breaks, "calc(100%-20px)", a colour, "#" and its digits, and the sizes in "0 16px",
+    // "1px solid" and "rotate(45deg)", which a space breaks. (But "12 px" alone is "12px".)
     /calc\([^)]*\)|#[\da-f]{3,8}/,
     `(?<=(?:\\p{N}[\\p{L}%]*,?|\\() ?)${SIZE}|${SIZE}(?=,? \\p{N}| (?:solid|dashed|dotted|auto)\\b)`,
     // In HTML the code of a sign, "&lt;".
