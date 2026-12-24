@@ -1494,15 +1494,15 @@ test('in the whole lesson, steps that were not on the screen are not marked done
       assert.deepEqual(await marksOf(frame), picked, `opened again, time ${round}: as it was`);
     }
     await steady(frame);
-    // The recap, by its row, then the Home key: the page goes to its top at once, over the cards between. From there the
-    // settings, by the keyboard, go back to the recap, one step at a time and in the whole lesson.
+    // The recap, by its row, then the Home key: the browser takes the page to its top in a moment, over the cards between.
+    // From there the settings, by the keyboard, go back to the recap, one step at a time and in the whole lesson.
     const between = async (what) => assert.deepEqual((await marksOf(frame)).slice(1, 6), ['none', 'none', 'none', 'none', 'none'], `${what}: the steps between, not on the screen yet, are not marked done`);
     await rows.nth(6).click();
     await until(() => marksOf(frame), (m) => m[6] === 'here', '"you are here" on the recap');
     await between('to the recap');
     await tab.keyboard.press('Home');
+    await until(() => frame.evaluate(() => scrollY), (y) => y === 0, 'the page’s top');
     await until(() => hereIn(frame), (k) => k === 0, '"you are here" on the goal, at the top');
-    assert.equal(await frame.evaluate(() => scrollY), 0);
     await between('and up to the goal');
     const show = async (view) => {
       await frame.locator('#settings-btn').focus();
