@@ -210,8 +210,8 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
     report.replaceChildren();
   };
   // A line in place of the report, said aloud too: what the comparison is at, or why there is none.
-  const inReport = (text, className = '') => {
-    report.replaceChildren(el('p', { className }, text));
+  const inReport = (text) => {
+    report.replaceChildren(el('p', {}, text));
     say(text);
   };
   const updateCompare = () => {
@@ -286,7 +286,7 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
       result = compareAttempts(b.track, toFeatures(pro, false), toFeatures(you, mirror.checked));
       showReport();
     } catch (err) {
-      inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`, 'wrong');
+      inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`);
     } finally {
       progress.hidden = true;
       updateCompare();
@@ -295,7 +295,7 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
 
   function showReport() {
     playRow.hidden = !result?.ok;
-    if (!result.ok) return inReport(result.why, 'wrong');
+    if (!result.ok) return inReport(result.why);
     const send = btn('Ask the tutor about this', 'compact');
     // In the student's words: what the page found, then the question. The figures for each part go to the model's
     // context (tell, below).

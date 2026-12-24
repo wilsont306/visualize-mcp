@@ -581,6 +581,7 @@ Five kinds. One state set for all of them.
   file."
 - Why the camera cannot be used is one caption line, under the buttons, that says what to do in its place. It goes once a
   clip comes after it.
+- What a comparison is at, or why there is none, is one line under its button in `--ds-text`. Red is for an answer.
 - Must not: show an empty player, or a main button that is off.
 
 ### The review card

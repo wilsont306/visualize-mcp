@@ -1084,6 +1084,19 @@ test("results in these steps are told without their colour: what differs is unde
       seen.add(word);
     }
   });
+  // Clips that can't be compared are nobody's mistake, so what says so has the text's colour too.
+  await lessonIn('balisong-y2k', {}, async (host) => {
+    const { tab, frame, card } = host;
+    await trackHands(tab);
+    await frame.evaluate(() => (globalThis.__tracker = 'down'));
+    await goTo(frame, 'you-vs-pro');
+    await card.locator('.pro-compare > summary').click();
+    for (const name of ['Load my clip', 'Load the pro clip']) await loadClip(host, name);
+    await button(card, 'Track and compare').click();
+    await until(() => card.locator('.report').innerText(), (words) => words.startsWith('Could not track the clips'), 'why there is no comparison', 40000);
+    const colours = await card.evaluate((step) => ['.report p', '.cell'].map((part) => getComputedStyle(step.querySelector(part)).color));
+    assert.equal(colours[0], colours[1]);
+  });
   await lessonIn('python-basics', { python: 'runs' }, async ({ frame, card }) => {
     const looks = (part) => card.locator(part).evaluateAll((all) => all.map((e) => [e.textContent, getComputedStyle(e).textDecorationLine, getComputedStyle(e).fontWeight]));
     await goTo(frame, 'predict-list');

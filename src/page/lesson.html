@@ -857,8 +857,9 @@ tbody th { font-weight: var(--ds-strong); }
 .sizer { visibility: hidden; }
 /* What is said of i, each count and each clause of the pseudocode stay on one line where they fit. */
 :is(.algo-caption p, .algo-tally > *, .pseudo code) > span { display: inline-block; text-indent: 0; }
-/* The round's question, between the caption it follows from and the key. */
+/* The round's question, between the caption it follows from and the key. Answered, its first word says how it went. */
 .algo-ask { margin-top: var(--ds-s3); }
+.algo-ask b { color: var(--of); }
 .algo-key, .rig-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-s4); }
 .algo-key { margin-top: var(--ds-s3); }
 :is(.algo-key, .rig-key) li { display: inline-flex; align-items: center; gap: var(--ds-s2); }
@@ -910,8 +911,6 @@ tbody th { font-weight: var(--ds-strong); }
 .algo-practice > * + * { margin-top: var(--ds-s3); }
 /* While the run has the foot the practice waits, and what its last check said waits with it. */
 .cell:has(> .body > .algo-practice[hidden]) > .band { display: none; }
-/* The run's own verdicts on a prediction (not the notes of a check, which share the class names). */
-.algo-ask b, .report .wrong { color: var(--of); }
 
 /* ---- The 3D model ---------------------------------------------------------------------------------------------------- */
 /* In its own card a figure: the drawing, on the ground code has, the pose's caption, and a key to the parts' colours (a
