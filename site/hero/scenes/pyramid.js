@@ -57,10 +57,10 @@ const place = (way, s) => { const on = s <= FORKED + .01 || (way === 'queen' && 
 
 /* ---- The story: the button's words, what is said (else what there is to say at the end), seconds to move and to rest, and where everything stands then ---- */
 const edges = (p) => p.map(([x, y], i) => [x, y, ...p[(i + 1) % p.length]]), area = (p) => Math.abs(edges(p).reduce((sum, [x0, y0, x1, y1]) => sum + x0 * y1 - x1 * y0, 0)) / 2;
-const hollow = Object.entries(ROOMS).reduce((sum, [name, p]) => sum + area(p) * (ACROSS[name.replace(/\d/, '')] ?? 1.05), 0), solid = Math.floor(1000 - 1000 * hollow / (4 * HALF ** 2 * TOP / 3)) / 10;
+const hollow = Object.entries(ROOMS).reduce((sum, [name, p]) => sum + area(p) * (ACROSS[name.replace(/\d/, '')] ?? 1.05), 0), share = Math.ceil(1000 * hollow / (4 * HALF ** 2 * TOP / 3)) / 10;   // of the whole, in per cent
 const STORY = [
   { next: 'Open it up', say: 'When new it was smooth, white and shut', move: 1.3, rest: .9, shut: 1, way: 'king', s: 0, rays: 0 },
-  { next: 'Cut it in half', say: `Cut in half: over ${solid}% of it is stone`, move: 1.5, rest: .7, shut: 0 },
+  { next: 'Cut it in half', say: `Cut in half: rooms fill less than ${share}%`, move: 1.5, rest: .7, shut: 0 },
   { next: 'Walk in', say: PLACES[0][3], move: 1.3, rest: .4, s: FORKED },
   { next: 'Go up', move: 1.3, rest: .4, s: FOOTED },
   { next: 'Go on up', move: 1.7, rest: .4, s: HEAD },
