@@ -72,7 +72,7 @@ export const ribosomes = (L) => {
 };
 
 /* ---- The Golgi: sacs on circles around a place to the right of it, the first one next to the nucleus ---- */
-export const golgi = ({ golgi: [x, z, n] }) => { const c = [x + 1.62, z - .1], bend = [-.03, .05, -.02, .04, 0, .02, -.06]; return { c, sacs: Array.from({ length: n }, (_, k) => ({ r: 2.02 - k * .143, half: .5 - .01 * k + bend[k], y: -.56 + k * .078 })), at: (k, a, out = 0) => { const r = 2.02 - k * .143 + out; return [c[0] - Math.cos(a) * r, c[1] + Math.sin(a) * r]; } }; };
+export const golgi = ({ golgi: [x, z, n] }) => { const c = [x + 1.62, z - .1], bend = [-.03, .05, -.02, .04, 0, .02, -.06], sacs = Array.from({ length: n }, (_, k) => ({ r: 2.02 - k * .143, half: .5 - .01 * k + bend[k], y: -.56 + k * .078 })); return { c, sacs, at: (k, a, out = 0) => { const r = sacs[k].r + out; return [c[0] - Math.cos(a) * r, c[1] + Math.sin(a) * r]; } }; };
 
 /* ---- What rests on the floor. Mitochondria: how high each lies, and a place on it, `u` along and `w` across from its middle; round things, [x, z, size, height]: the place of their middle ---- */
 export const MITO = [.40, .27];         // half the length of the straight part of a mitochondrion, and how wide it is to each side

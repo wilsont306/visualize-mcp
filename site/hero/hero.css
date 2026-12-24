@@ -1,4 +1,4 @@
-/* The first screen: words in the middle, and under them a card: the question, its picture, and the subjects. */
+/* The first screen: words in the middle, under them a box with a picture, and under that the subjects. */
 .hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; background: linear-gradient(#dfe6f3 1px, #fff0 1px) 50% -1px / 28px 28px, linear-gradient(90deg, #dfe6f3 1px, #fff0 1px) 50% 0 / 28px 28px, #fcfdff; }
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; }
 /* Its first line with the longest question is a little over 11 times as wide as its letters are large: so it stands on one line whatever is asked. */
