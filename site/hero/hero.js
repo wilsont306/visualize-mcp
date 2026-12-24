@@ -1,8 +1,7 @@
-// Puts the chosen subject in the box, and what one could ask about it in the headline. The words, the buttons and a still picture are there before this arrives, and without it.
-const SCENES = { biology: ['drawn', 'cell'], cs: ['desk', 'sort'], chemistry: ['desk', 'salt'], maths: ['desk', 'area'], history: ['desk', 'pyramid'] };
+// Puts the chosen subject in the box, and what one could ask about it in the headline. The words, the buttons and a still picture of each subject are there before this arrives, and without it.
+const SCENES = { biology: 'cell', cs: 'sort', chemistry: 'salt', maths: 'area', history: 'pyramid' };   // hero/scenes/<name>.js, and its still pictures hero/<name>.webp and hero/<name>-phone.webp
 const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], asks = document.querySelector('.asks'), calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
 const ANYTHING = 1100;                  // how long the headline says "anything", before it says what is in the box
-const element = (tag, name) => Object.assign(document.createElement(tag), { className: name });
 
 /* ---- The question stands in the headline, in the marked words. Only this function knows that. ---- */
 async function ask(words) {
@@ -12,33 +11,17 @@ async function ask(words) {
   const [to, long] = places(), glide = { duration: 560, easing: 'cubic-bezier(.3, .1, .2, 1)' }; line.animate({ transform: [`translateX(${from.left - to.left}px)`, 'none'] }, glide); asks.animate({ color: ['#0000', '#0000', 'var(--ink)'], backgroundSize: [`${short.width}px 34%`, `${long.width}px 34%`] }, glide);
 }
 
-/* ---- The two ways a picture is made. Each fetches what it needs and gives a function that fills a frame. ---- */
-const kits = {
-  // a drawing: at the left of a line as a textbook prints it, at its right in 3D
-  async drawn(name) {
-    const [{ picture }, { default: scene }] = await Promise.all([import('./picture.js'), import(`./scenes/${name}.js`), document.fonts.ready]); return (frame) => picture(frame, scene, { calm, phone: small.matches });
-  },
-  // things on a desk, and over them a book that a line pulls away; what it says and its button have a bar of their own
-  async desk(name) {
-    const [{ desk }, { book }, { default: scene }, { default: print }] = await Promise.all([import('./desk.js'), import('./books/book.js'), import(`./scenes/${name}.js`), import(`./books/${name}.js`), document.fonts.ready]);
-    return (frame) => {
-      const stage = frame.appendChild(element('div', 'hero-stage')), bar = frame.appendChild(element('div', 'hero-bar')), act = bar.appendChild(element('button', 'act')), say = bar.appendChild(element('p', 'say')), d = desk(stage, { still: calm.matches }), over = book(stage, d, print, calm); act.type = 'button'; say.setAttribute('role', 'status');
-      d.onsay = (text) => { say.textContent = text ?? print.hint ?? ''; }; d.onbutton = (text) => { act.textContent = text; }; act.addEventListener('click', () => { over.clear(); d.act(); }); d.onsay(); d.onbutton(scene.action); d.show(scene); over.open();
-      return { play() { if (!calm.matches) d.play(); }, pause: d.pause, resize() { d.resize(); over.resize(); }, calm() { d.still = calm.matches; if (calm.matches) d.pause(); } };
-    };
-  },
-};
-
-/* ---- One frame for each subject, made when it is first asked for ---- */
-const made = {}; let chosen = 'biology', seen = false;
-const run = () => { for (const [subject, one] of Object.entries(made)) one[subject === chosen && seen && !document.hidden ? 'play' : 'pause'](); };
+/* ---- One frame for each subject, with its still picture, and in the open one the picture that moves. There is only ever one of those: it is made when its subject is asked for, and gone when another one is ---- */
+let chosen = 'biology', live = null, seen = false, times = 0;
+const run = () => live?.[seen && !document.hidden ? 'play' : 'pause']();
 async function show(subject) {
-  chosen = subject; for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.subject === subject);
-  const [kit, name] = SCENES[subject], fill = await kits[kit](name); if (chosen !== subject) return; const frame = box.querySelector(`[data-of=${subject}]`) ?? box.appendChild(element('div', 'hero-frame')); frame.dataset.of = subject; for (const one of box.children) one.hidden = one !== frame;
-  if (made[subject]) made[subject].resize(); else made[subject] = fill(frame); run(); await made[subject].ready; document.documentElement.dataset.ready = subject;
+  const time = ++times, page = document.documentElement; live?.off(); live = null; delete page.dataset.ready; chosen = subject;
+  for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.subject === subject); for (const frame of box.children) frame.hidden = frame.dataset.of !== subject;
+  const [{ picture }, { default: scene }] = await Promise.all([import('./picture.js'), import(`./scenes/${SCENES[subject]}.js`), document.fonts.ready]); if (time !== times) return;
+  live = picture(box.querySelector(`[data-of=${subject}]`), scene, { calm, phone: small.matches }); run(); await live.ready; if (time === times) page.dataset.ready = subject;
 }
 const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
-for (const tab of tabs) tab.addEventListener('click', () => { show(tab.dataset.subject); ask(words()); });
-new ResizeObserver(() => made[chosen]?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
-calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { for (const [subject, [kit]] of Object.entries(SCENES)) if (kit === 'drawn') { made[subject]?.off(); delete made[subject]; } show(chosen); });
+for (const tab of tabs) tab.addEventListener('click', () => { if (tab.dataset.subject === chosen) return; show(tab.dataset.subject); ask(words()); });
+new ResizeObserver(() => live?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
+calm.addEventListener('change', () => { live?.calm(); run(); }); small.addEventListener('change', () => show(chosen));   // on a small screen it is another picture
 row.classList.add('live'); show(chosen); setTimeout(() => ask(words()), ANYTHING);

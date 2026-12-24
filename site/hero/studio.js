@@ -87,12 +87,18 @@ void main() {
 }`;
 const BLUR = 'varying vec2 at; uniform sampler2D from; uniform vec2 by; void main() { float s = 0., w = 0.; for (int i = -12; i <= 12; i++) { float k = exp(-float(i * i) / 60.); s += texture2D(from, at + by * float(i)).r * k; w += k; } gl_FragColor = vec4(s / w, 0., 0., 1.); }';
 
+// One graphics card for all pictures, one after the other. Its programs are the same for all of them, so the first picture leaves its own `known` when it goes, and no other one has to wait for them.
+let card = null, known = null;
+const start = () => { try { return new T.WebGLRenderer({ powerPreference: 'high-performance' }); } catch { return null; } };
+
 // `bounds`: [x0, z0, x1, z1] of all that stands there, and `heights`: the lowest and the highest of it; `hole`: outlines the page is open along; `square`: how large its squares are
 export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, .6], hole, square = .62, fine = true }) {
-  const renderer = new T.WebGLRenderer({ powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(22, 2, 1, 60), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
-  const both = new T.WebGLRenderTarget(1, 1, { count: 2, samples: 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), up = new Uint8Array(COLUMNS), passed = new T.DataTexture(up, COLUMNS, 1, T.RedFormat); passed.minFilter = passed.magFilter = T.LinearFilter; passed.needsUpdate = true; renderer.info.autoReset = false;
+  const camera = new T.PerspectiveCamera(22, 2, 1, 60), renderer = card ??= start(); if (!renderer) return { camera, resize() {}, off() {} };   // no 3D on this computer: nobody can draw, but one still knows where everything would stand
+  const scene = new T.Scene(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
+  const own = [], mine = (one) => { own.push(one); return one; }, target = (w, h, use) => mine(new T.WebGLRenderTarget(w, h, use));   // `own`: what has to go with the picture
+  const both = target(1, 1, { count: 2, samples: 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), up = new Uint8Array(COLUMNS), passed = mine(new T.DataTexture(up, COLUMNS, 1, T.RedFormat)); passed.minFilter = passed.magFilter = T.LinearFilter; passed.needsUpdate = true; renderer.info.autoReset = false;
   const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: 1, size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
-  const material = (vertexShader, fragmentShader, own = {}, use = {}) => new T.ShaderMaterial({ uniforms: { ...U, moves: { value: null }, by: { value: 0 }, ...own }, vertexShader, fragmentShader, side: T.DoubleSide, ...use }), two = { glslVersion: T.GLSL3 };
+  const materials = [], material = (vertexShader, fragmentShader, uniforms = {}, use = {}) => { const m = new T.ShaderMaterial({ uniforms: { ...U, moves: { value: null }, by: { value: 0 }, ...uniforms }, vertexShader, fragmentShader, side: T.DoubleSide, ...use }); materials.push(m); return m; }, two = { glslVersion: T.GLSL3 };
   const only = new T.Mesh(new T.PlaneGeometry(2, 2)), front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), cover = (material, to) => { only.material = material; renderer.setRenderTarget(to); renderer.render(only, front); };
   const join = material(FULL, JOIN, { page: { value: both.textures[0] }, light: { value: both.textures[1] }, passed: { value: passed }, line: { value: 1 } }, { depthTest: false });
 
@@ -105,7 +111,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     m.onBeforeRender = (r, s, c, g, now) => { const u = now.uniforms; if (u.by.value === by && u.moves.value === moves && !u.id) return; u.by.value = by; u.moves.value = moves; if (u.id) u.id.value = id; now.uniformsNeedUpdate = true; }; return m;
   };
   // A player: `now`: where its things are, as THING reads it from `moves`; `size`: how large each of them is, of those that throw a shadow, and `reach`: which piece of the plan it stands over; `away`: none of it is there.
-  const cast = (name) => (players[name] ??= (() => { const now = new Float32Array(MANY * 16); return { now, moves: new T.DataTexture(now, 4, MANY, T.RGBAFormat, T.FloatType), size: [], reach: [], crowds: [], away: true }; })());
+  const cast = (name) => (players[name] ??= (() => { const now = new Float32Array(MANY * 16); return { now, moves: mine(new T.DataTexture(now, 4, MANY, T.RGBAFormat, T.FloatType)), size: [], reach: [], crowds: [], away: true }; })());
   const next = new Float32Array(MANY * 16), it = new T.Matrix4(), span = (a, b) => (a && b ? a.map((v, i) => Math[i < 2 ? 'min' : 'max'](v, b[i])) : a ?? b), dye = ({ now }, i, tone, mark = 0) => { for (let k = 0; k < 3; k++) now[i * 16 + k * 4 + 3] = tone[k] / 255; now[i * 16 + 15] = mark; };
   // Puts a player's things where the matrices in `next` say, and remembers which piece of the plan looks different after that.
   function seat(one) {
@@ -139,12 +145,12 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   }
 
   /* ---- The light: what stands where as seen from straight above, the same blurred three times for the darkening, and the shadows. Drawn once, and again there where a player has gone ---- */
-  const most = fine ? 1536 : 1024, plan = (w, use) => new T.WebGLRenderTarget(w, Math.round(w * D / W), { type: T.HalfFloatType, format: T.RedFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...use }), pair = (w) => [plan(w), plan(w)];
+  const most = fine ? 1536 : 1024, plan = (w, use) => target(w, Math.round(w * D / W), { type: T.HalfFloatType, format: T.RedFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...use }), pair = (w) => [plan(w), plan(w)];
   const fixed = plan(most, { depthBuffer: true }), all = plan(most), near = pair(most), mid = pair(most / 2), wide = pair(most / 4); U.near.value = near[1].texture; U.mid.value = mid[1].texture; U.wide.value = wide[1].texture;   // `fixed`: how high everything stands that never moves; `all`: that, and the players
-  const dark = (S) => { const t = new T.WebGLRenderTarget(S, S, { format: T.RedFormat, depthTexture: new T.DepthTexture(S, S, T.UnsignedIntType) }), d = t.depthTexture; d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return t; }, shade = dark(fine ? 4096 : 2048), follows = dark(fine ? 2048 : 1024);   // the shadows of what never moves, and those of the players
+  const dark = (S) => { const t = target(S, S, { format: T.RedFormat, depthTexture: new T.DepthTexture(S, S, T.UnsignedIntType) }), d = t.depthTexture; d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return t; }, shade = dark(fine ? 4096 : 2048), follows = dark(fine ? 2048 : 1024);   // the shadows of what never moves, and those of the players
   const HEIGHT = 'varying vec3 place; void main() { gl_FragColor = vec4(place.y, 0., 0., 1.); }', height = material(SHEET, HEIGHT), highest = material(SHEET, HEIGHT, {}, { depthTest: false, blending: T.CustomBlending, blendEquation: T.MaxEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor }), shadow = material(SHEET, HEIGHT, {}, { colorWrite: false });
-  const which = material(SHEET, `varying vec3 place; uniform float id; void main() { gl_FragColor = vec4((place.y - (${low.toFixed(3)})) / ${(high - low).toFixed(3)}, id / 255., 0., 1.); }`, { id: { value: 0 } });
-  const blur = new T.ShaderMaterial({ uniforms: { from: { value: null }, by: { value: new T.Vector2() } }, vertexShader: FULL, fragmentShader: BLUR, depthTest: false });
+  const which = material(SHEET, 'varying vec3 place; uniform float id; uniform vec2 heights; void main() { gl_FragColor = vec4((place.y - heights.x) / (heights.y - heights.x), id / 255., 0., 1.); }', { id: { value: 0 }, heights: { value: new T.Vector2(low, high) } });
+  const blur = material(FULL, BLUR, { from: { value: null }, by: { value: new T.Vector2() } }, { depthTest: false });
   const above = new T.OrthographicCamera(-W / 2, W / 2, D / 2, -D / 2, 0, 20); above.position.set(x0 + W / 2, 10, z0 + D / 2); above.up.set(0, 0, -1); above.lookAt(x0 + W / 2, 0, z0 + D / 2); above.updateMatrixWorld();
   const r = hyp(W, D) / 2 * .8, lamp = new T.OrthographicCamera(-r, r, r * .72, -r * .72, 1, 24); lamp.position.copy(sun).multiplyScalar(12).add(new T.Vector3(x0 + W / 2, 0, z0 + D / 2)); lamp.lookAt(x0 + W / 2, 0, z0 + D / 2); lamp.updateMatrixWorld(); U.lamp.value.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse); U.texel.value = .5 / r;
   const here = ({ player }) => !player || !players[player].away, roams = ({ player, bare, stays }) => !!player && !bare && !stays, stands = (use) => !use.bare && !roams(use) && here(use), goes = (use) => roams(use) && here(use);
@@ -163,18 +169,19 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     take(height, above, fixed, stands); yield; follow([x0, z0, x1, z1]); if (!lively) for (const t of [fixed, near[0], mid[0], wide[0]]) t.dispose(); yield; take(shadow, lamp, shade, stands);
   }
   // The programs of the graphics card. Where it can it works them out beside the page; and all is asked about them before there is a drawing whose end an answer would have to wait for.
+  let learning = null, learned = false, gone = false;
   async function learn() {
-    const all = new T.Scene(), { geometry: g } = only, how = renderer.extensions.has('KHR_parallel_shader_compile') ? 'compileAsync' : 'compile'; all.add(new T.Mesh(g, blur)); for (const m of [height, which]) all.add(new T.Mesh(g, m), new T.InstancedMesh(g, m, 1));
-    for (const [what, to] of [[scene, both], [all, both], [new T.Mesh(g, join), null]]) { renderer.setRenderTarget(to); await renderer[how](what, camera); } for (const p of renderer.info.programs) { p.getUniforms(); p.getAttributes(); }
+    const all = new T.Scene(), { geometry: g } = only, how = renderer.extensions.has('KHR_parallel_shader_compile') ? 'compileAsync' : 'compile'; all.add(new T.Mesh(g, blur), new T.Mesh(g, highest)); for (const m of [height, which]) all.add(new T.Mesh(g, m), new T.InstancedMesh(g, m, 1));
+    for (const [what, to] of [[scene, both], [all, both], [new T.Mesh(g, join), null]]) { renderer.setRenderTarget(to); await renderer[how](what, camera); } for (const p of renderer.info.programs) { p.getUniforms(); p.getAttributes(); } learned = true;
   }
 
   /* ---- Asked by the picture ---- */
-  const ray = new T.Vector3(), ids = new T.WebGLRenderTarget(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let seen = null, across = 1, tall = 1;   // `seen`: of every place on the screen, how high that is and which part, as numbers, as one saw it `then`
+  const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let seen = null, across = 1, tall = 1;   // `seen`: of every place on the screen, how high that is and which part, as numbers, as one saw it `then`
   let size = 1; const shown = ({ from = 0, upto = 1e9 }) => size >= from && size < upto;   // `size`: how many pixels a unit was large when it was last drawn
   return {
     renderer, camera, parts, add,
     // What has to be done once before the first drawing, and again when the graphics card has lost everything: in pieces, so that the page never stands still for long.
-    async prepare() { await learn(); for (const _ of bake()) await new Promise(requestAnimationFrame); },
+    async prepare() { await (learning = learn()); const light = bake(); while (!gone && !light.next().done) await new Promise(requestAnimationFrame); },
     // The part one sees at a place on the screen (from -1 to 1), and where on it that is. All of it is drawn once more for that, as numbers, when one first asks after the reader or a player has moved.
     pick(x, y) {
       if (!asked || !then.equals(now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))) {
@@ -201,7 +208,8 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     settle(ms) { const step = Math.ceil(ms / COMES * 255), { value: line } = join.uniforms.line; let busy = false; for (let i = 0; i < COLUMNS; i++) { const to = (i + .5) / COLUMNS > line ? 255 : 0; if (up[i] !== to) { up[i] = to ? Math.min(255, up[i] + step) : Math.max(0, up[i] - step); busy = true; } } if (busy) passed.needsUpdate = true; return busy; },
     // … and the page and the light, put together there.
     join() { cover(join, null); },
-    off() { scene.traverse((m) => m.geometry?.dispose()); both.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
+    // Gives back all that the graphics card keeps for this picture, but not while it is still busy with its programs.
+    async off() { gone = true; await learning; for (const m of [only, ...solids, ...lines]) { m.geometry.dispose(); m.dispose?.(); } for (const one of own) one.dispose(); if (learned && !known) known = materials; else for (const m of materials) m.dispose(); },
     resize(w, h, dots) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); asked = false; renderer.setPixelRatio(dots); renderer.setSize(w, h, false); const { width, height } = renderer.domElement; both.setSize(width, height); U.size.value.set(width / 2, height / 2); U.dots.value = dots; },
   };
 }

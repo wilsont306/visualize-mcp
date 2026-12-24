@@ -22,7 +22,7 @@ const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(documen
 //     names(t): the names that are there meanwhile, [{ part, says, lit, at, to }]: what is not said of one is as it is from far
 export function picture(frame, scene, { calm, phone }) {
   const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone;
-  const stage = frame.appendChild(html('div', 'hero-stage drawn')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer.domElement, marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
+  const stage = frame.appendChild(html('div', 'hero-stage drawn')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
   const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - CLEAR[+!phone]); cut = true; wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
   let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0; const full = Math.min(2, devicePixelRatio); let dots = full;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved
@@ -113,8 +113,8 @@ export function picture(frame, scene, { calm, phone }) {
     aim = null; const [x, y] = place(e), it = found([x, y]), around = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => found([x + BESIDE * Math.cos(i * Math.PI / 4), y + BESIDE * Math.sin(i * Math.PI / 4)])?.part === 'story');
     if (tale && (!it || it.part === 'story' || around())) act.click(); else if (it) visit(it.part, it.at); else leave();
   };
-  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); });
-  canvas.addEventListener('pointerdown', (e) => { down = place(e); }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (e.detail < 2 && (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM)) press(e); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
+  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }, { signal }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); }, { signal });
+  canvas.addEventListener('pointerdown', (e) => { down = place(e); }, { signal }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (e.detail < 2 && (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM)) press(e); }, { signal }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
 
   /* ---- Drawing: only while something moves. A computer that cannot keep up gets a softer picture until everything stands still again. ---- */
   const draw = () => { stale = cut = false; if (glide || tale) lay(); light.draw(scale()); };
@@ -128,15 +128,15 @@ export function picture(frame, scene, { calm, phone }) {
   // The line sets out when the picture is there and someone looks at it.
   const begin = (now) => { if (built && !begun && (on || now || calm.matches)) { begun = true; line.open(); } };
   const still = (yes) => { layer.inert = yes; if (tell) tell.inert = yes; }; size(); show(); still(true);
-  // The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn.
-  const worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }), ready = new Promise((done, fail) => {
-    worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); still(false); stage.prepend(canvas); begin(); done(); };
+  // Until now one sees the still picture, with the names on it, and without 3D that is all. The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn.
+  let worker = null; const ready = new Promise((done, fail) => {
+    if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); begin(); done(); };
     worker.postMessage({ scene: scene.name, phone });
   });
   async function prepare() { built = false; told?.put(light); await light.prepare(); if (signal.aborted) return; if (tale) told.put(light, tale.t); built = true; draw(); }
-  canvas.addEventListener('webglcontextrestored', prepare);
+  canvas.addEventListener('webglcontextrestored', prepare, { signal });
   return {
     ready, play() { on = true; begin(); if (tale) wake(); }, pause() { on = false; }, resize() { if (stage.clientWidth) { size(); show(); if (built) draw(); } },
-    calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker.terminate(); cancelAnimationFrame(asked); light.off(); stage.remove(); },
+    calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); },
   };
 }
