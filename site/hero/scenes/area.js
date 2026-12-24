@@ -104,7 +104,7 @@ function mount(d) {
   const lying = pose([.36, 0, .93], [0, 1, 0]), held = pose([.62, .62, .4], [.3, -.3, -1]), rest = V(...L.rest);
 
   const text = (kind, words = '') => { const el = d.names.appendChild(document.createElement('span')); el.className = kind; el.textContent = words; el.setAttribute('aria-hidden', 'true'); return el; };
-  const pin = (el, p, ax = -50, ay = -50) => { const [x, y, s] = d.spot(p); el.style.transform = `translate(${x}px, ${y}px) scale(${d.phone ? 1 : Math.max(.82, s * d.k / 125)}) translate(${ax}%, ${ay}%)`; };
+  const pin = (el, p, ax = -50, ay = -50, least = .82) => { const [x, y, s] = d.spot(p); el.style.transform = `translate(${x}px, ${y}px) scale(${d.phone ? 1 : Math.max(least, s * d.k / 125)}) translate(${ax}%, ${ay}%)`; };
   const sum = text('sum on-blue'), right = text('sum'), count = text('tag on-blue'), off = text('tag off'), same = text('tag', 'exact'), formula = text('formula'), less = text('share off'), more = text('share'), shares = Array.from({ length: FIRST * 2 }, () => text('share'));
 
   // The hand: a grip on the top of the curve. Two sliders do the same from the keyboard.
@@ -149,7 +149,7 @@ function mount(d) {
       // The labels point into the gap over the slice that ends at 1, and into the one under the last.
       const inside = seen ? V(wide(x + w * .72), high((h + f(x + w * .72)) / 2), FRONT) : null; if (Math.abs(end - 1) < 1e-6) spots.missed = inside; if (i === size - 1) spots.extra = inside;
       // The first six say how large they are, on themselves and in the stack, where there is room.
-      if (i < FIRST) for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !room || size > FIRST || time >= 0; el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p); }
+      if (i < FIRST) for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !room || size > FIRST || time >= 0; el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p, -50, -50, .89); }
     });
     fill(boards, own); fill(cores, inner); fill(blades, lines); fill(dots, touch); fill(layers, stack); return own.map((one) => one.s.y);
   }
