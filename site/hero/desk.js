@@ -35,11 +35,12 @@ float risen(vec4 q) {
 // Things stand up from the ground, which is the table top or the floor of what the scene has cut open. What lies lower stays.
 float stand(vec4 q) { float high = q.y + ${EYE.toFixed(1)} - ground; return high > 0. ? q.y - high * (1. - risen(q)) : q.y; }
 `;
-export const mat = (color, more = {}) => {
-  const m = new T.MeshStandardMaterial({ color, roughness: .78, envMapIntensity: .55, ...more });
+// Makes a material of three.js stand up with the rest: `mat` does it for boards, a scene for the flat ink it draws on them.
+export const rising = (m) => {
   m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, rise); shader.vertexShader = shader.vertexShader.replace('void main() {', `${RISING}void main() {`).replace('#include <project_vertex>', `#include <project_vertex>\n mvPosition.y = stand(mvPosition); gl_Position = projectionMatrix * mvPosition;`); };
   return m;
 };
+export const mat = (color, more = {}) => rising(new T.MeshStandardMaterial({ color, roughness: .78, envMapIntensity: .55, ...more }));
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const mix = (a, b, u) => a + (b - a) * u;
 export const ease = (u) => (u = clamp(u), u * u * (3 - 2 * u));
@@ -110,9 +111,10 @@ export function desk(stage, { still }) {
     wake() { stale = true; if (!asked) asked = requestAnimationFrame(turn); },
     // what is happening now, in the question's place (nothing: the question again), and what the button does next
     say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
+    // a scene from its beginning: also when the page has become narrow or wide enough to need the other arrangement
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== thin && one !== bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
-      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
+      held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; d.say(''); d.button(next.action); size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
       // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
       tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);
     },

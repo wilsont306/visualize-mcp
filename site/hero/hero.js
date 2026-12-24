@@ -12,9 +12,9 @@ async function open(subject) {
   const [kit, { default: scene }, { default: book }, { slider }] = await Promise.all([import('./desk.js'), import(`./scenes/${file}.js`), import(`./books/${file}.js`), import('./slider.js'), document.fonts.ready]); if (chosen !== subject) return;
   if (!desk) {
     desk = kit.desk(stage, { still: calm.matches }); desk.onsay = (text) => { say.textContent = text ?? ''; }; desk.onbutton = (text) => { act.textContent = text; };
-    line = slider(stage, desk, calm); new ResizeObserver(() => { desk.resize(); line.draw(); }).observe(stage); new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); }).observe(stage); document.addEventListener('visibilitychange', run); calm.addEventListener('change', () => { desk.still = calm.matches; run(); });
+    line = slider(stage, desk, calm); new ResizeObserver(() => { desk.resize(); line.draw(); }).observe(stage); new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); }).observe(stage); document.addEventListener('visibilitychange', run); calm.addEventListener('change', () => { desk.still = calm.matches; run(); desk.wake(); });
   }
-  question.textContent = scene.question; say.textContent = ''; act.textContent = scene.action; desk.show(scene); line.open(book); picture.hidden = true; document.documentElement.dataset.ready = subject; run();
+  question.textContent = scene.question; desk.show(scene); line.open(book); picture.hidden = true; document.documentElement.dataset.ready = subject; run();
 }
 for (const turn of turns) turn.addEventListener('click', () => open(beside(turn)));
 act.addEventListener('click', () => { line?.clear(); desk?.act(); });
