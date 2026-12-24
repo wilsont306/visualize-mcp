@@ -28,11 +28,11 @@ function rendererFor(canvas) {
 }
 
 // Without WebGL: the poses in words, in order.
-function posesList(frames) {
+function posesList(frames, rich) {
   const captions = frames.map((f) => f.caption).filter(Boolean);
   return [
     el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : 'This device can’t draw the 3D model. Ask Claude to describe the move.'),
-    captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, text))) : null,
+    captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, rich(text)))) : null,
   ].filter(Boolean);
 }
 
@@ -46,18 +46,18 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // go(from, to), which plays the move from one moment to the next (or shows the second at once, without animate), and
 // light the parts each is about with highlight(ids). names: what each part is called, by id, for the key. drawn is false
 // where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat diagram.
-export function rigBlock(b, { c, tell, btn, player, choice }, { compact = false, names = {} } = {}) {
+export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { compact = false, names = {} } = {}) {
   const T = duration(b);
   const frames = filled(b);
-  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${b.title ?? b.id}. Drag or use the arrow keys to turn it.` });
+  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
-  if (!renderer) return { nodes: compact ? [] : posesList(frames), drawn: false };
+  if (!renderer) return { nodes: compact ? [] : posesList(frames, rich), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
   // The pose's caption, said aloud as it changes (a live region), from the buttons and the slider as while it plays. It
   // keeps the height of the longest one (each is under the shown one, out of sight), so what is under it stays put as
   // the captions change.
   const caption = el('span', { className: 'now', ariaLive: 'polite' });
-  const captions = el('figcaption', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, f.caption)));
+  const captions = el('figcaption', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, rich(f.caption))));
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
 
   // The scene: one group per part, nested parent to child; a part's mesh sits at its offset from its hinge.
@@ -178,7 +178,7 @@ export function rigBlock(b, { c, tell, btn, player, choice }, { compact = false,
     stage.dataset.t = t.toFixed(2);
     if (f.index !== lastIndex) {
       lastIndex = f.index;
-      caption.textContent = f.caption;
+      caption.replaceChildren(rich(f.caption));
     }
     shown(f.index);
     draw();

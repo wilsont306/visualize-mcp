@@ -27,14 +27,17 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-// Text with code in backticks, the way the model writes it: the code shown as code.
+// Text with code in backticks, the way the model writes it. rich: the code shown as code. plain: without its marks, for
+// what holds plain text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud.
+const CODE = /`([^`\n]+)`/g;
 function rich(text) {
   const frag = document.createDocumentFragment();
   String(text)
-    .split(/`([^`\n]+)`/)
+    .split(CODE)
     .forEach((part, i) => part && frag.append(i % 2 ? el('code', {}, part) : part));
   return frag;
 }
+const plain = (text) => String(text).replace(CODE, '$1');
 // A button at a card's foot: a secondary one, or its smaller form ('compact') where it stands in a row of a card's body.
 const btn = (text, cls = '', props = {}) => el('button', { type: 'button', className: `btn ${cls}`.trim(), ...props }, text);
 
@@ -151,7 +154,7 @@ export function start() {
   let notShown = []; // why: the problems the page found, for the model
   let unshown = null; // when no lesson is shown, what the page found, for the model
   let seed = '';
-  const diagrams = new Map(); // id -> the diagram block
+  const diagrams = new Map(); // id -> the diagram block, its words without code marks
   let focus = null; // where the student is, for the model: the block in play and what they last did
   const scores = new Map(); // quiz id -> Map(question index -> first answer right?)
   // Every question, problem and code exercise the student met, by "block:index": whether they got it right the first
@@ -239,7 +242,7 @@ export function start() {
         $('announce').textContent = all.length > 1 ? spoken(all) : all[0];
       });
     }
-    saying.add(text);
+    saying.add(plain(text));
   };
   // The words a part of the page shows, to say aloud, without what is folded away or the line that opens it. A box's
   // label is left out: it is read with the box, which takes the keyboard. A drawing has no words of its own.
@@ -427,7 +430,7 @@ export function start() {
   // (--photo-shape, its width over its height), on the opening page only where it is taller than wide (.tall).
   function photo(m) {
     if (!m?.src) return null;
-    const img = el('img', { src: m.src, alt: m.alt ?? '', loading: 'lazy', decoding: 'async' });
+    const img = el('img', { src: m.src, alt: plain(m.alt ?? ''), loading: 'lazy', decoding: 'async' });
     const fig = el('figure', { className: 'photo' }, img);
     const sized = (width, height) => {
       Object.assign(img, { width, height });
@@ -970,7 +973,7 @@ export function start() {
     let picked = -1; // the stage last pressed: what Ask is about
     c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, ${quoted(b.stages[picked].name)}.` });
     const cards = b.stages.map((s, i) => {
-      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, s.name), ' ', el('span', { className: 'text' }, rich(s.text))));
+      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
         picked = i;
@@ -1007,8 +1010,8 @@ export function start() {
     const table = el(
       'table',
       { className: 'compare' },
-      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((col) => el('th', { scope: 'col' }, col)))),
-      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.aspect), ...r.cells.map((x) => el('td', {}, rich(x)))))),
+      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((col) => el('th', { scope: 'col' }, rich(col))))),
+      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, rich(r.aspect)), ...r.cells.map((x) => el('td', {}, rich(x)))))),
     );
     c.body.append(tableBox(table));
   }
@@ -1344,8 +1347,12 @@ export function start() {
   // it says nothing of the answer's sign.
   function typedView(q) {
     const field = asTyped(el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` }));
-    const answer = q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
-    const typed = typedRow(field, disc, q.kind === 'number' ? q.unit : '');
+    const number = q.kind === 'number';
+    const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
+    const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
+    // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
+    // by the same rule (lesson/check.js).
+    const same = number ? (x, a) => Math.abs(x - a) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(a)) : sameText;
     const v = {
       q: q.q,
       kind: '',
@@ -1354,12 +1361,9 @@ export function start() {
       ready: () => Boolean(field.value.trim()),
       grade() {
         const said = field.value.trim();
-        let right;
-        if (q.kind === 'number') {
-          const x = readNumber(said);
-          right = Number.isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(q.answer));
-        } else right = q.accept.some((a) => sameText(said, a));
-        return { right, said, truth: answer, why: '' };
+        const given = number ? readNumber(said) : said;
+        const right = (number ? [q.answer] : q.accept).some((a) => same(given, a));
+        return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => same(given, w.answer))?.why) || '' };
       },
       mark: typed.mark,
       reveal: () => {},
@@ -1616,7 +1620,7 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ say, tell, rich, plain, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -1648,7 +1652,6 @@ export function start() {
       ...ctx(),
       post: postFrom(c.step),
       c,
-      rich,
       ready: pythonReady,
       // Python didn't load: a new runner tries again from the start, unless another code step has already started one.
       reload: (failed) => (failed === pythonReady ? reloadPython() : pythonReady),
@@ -1703,11 +1706,11 @@ export function start() {
     });
     return a;
   }
-  const sourceLink = (s, text = s.title) => linkOut(s.url, text);
+  const sourceLink = (s, text = rich(s.title)) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
   // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on: "Sources 1, 4",
   // each number a link with the source's title as its tooltip.
-  const cited = (id) => (sourceOf(id) ? Object.assign(sourceLink(sourceOf(id), String(id)), { title: sourceOf(id).title }) : String(id));
+  const cited = (id) => (sourceOf(id) ? Object.assign(sourceLink(sourceOf(id), String(id)), { title: plain(sourceOf(id).title) }) : String(id));
   const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', cited(id)]));
 
   // A step's text without its code marks (plain), and the same text with its code and the inside of its brackets
@@ -1716,7 +1719,7 @@ export function start() {
     let plain = '';
     let prose = '';
     let depth = 0;
-    for (const [i, part] of String(text).split(/`([^`\n]+)`/).entries()) {
+    for (const [i, part] of String(text).split(CODE).entries()) {
       const bare = part.replace(/`/g, '');
       plain += bare;
       if (i % 2) prose += 'x'.repeat(bare.length);
@@ -1754,7 +1757,6 @@ export function start() {
     return `${plain.slice(0, at).replace(/[\s,;:(–—-]+$/, '')}…`;
   }
   const words = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // whatever the case or punctuation
-  const plain = (t) => String(t).replace(/`/g, ''); // text with its code marks taken out, for a label
 
   function blockStep(b, k) {
     const step = makeStep({ kind: 'block', id: named(b.id), title: titleOf(b), label: String(k + 1), acts: ACTS.has(b.type) });
@@ -1826,7 +1828,7 @@ export function start() {
         if (folded) fold.append(list);
         way.replaceChildren(...(folded ? [fold] : [line, list]));
       };
-      const safety = brief.safety.length ? el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h3', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, x.text)))) : null;
+      const safety = brief.safety.length ? el('section', { className: 'safety', id: 'safety', ariaLabel: 'Practise safely' }, el('h3', {}, 'Practise safely'), el('ul', {}, ...brief.safety.map((x) => el('li', {}, rich(x.text))))) : null;
       c.body.append(...[figure, way, safety].filter(Boolean));
       c.body.classList.toggle('many', lesson.blocks.length > 6);
       c.setOutcome(goal);
@@ -1879,6 +1881,7 @@ export function start() {
   // to ask and mark it must be there (a practice problem's worked solution too), and what it cannot use is left out.
   // null when there is none to ask: the question itself comes back instead.
   const isText = (v) => typeof v === 'string' && v.trim() !== '';
+  const wrongOf = (list, isAnswer) => (Array.isArray(list) ? list.filter((w) => isTable(w) && isAnswer(w.answer) && isText(w.why)) : []);
   function variantOf(q, { practice }) {
     for (const given of [q?.again].flat()) {
       if (!isTable(given) || (given.kind ?? q.kind) !== q.kind || !isText(given.q)) continue;
@@ -1888,9 +1891,11 @@ export function start() {
         v.answer = given.answer;
         if (Number.isFinite(given.tolerance) && given.tolerance >= 0) v.tolerance = given.tolerance;
         if (isText(given.unit)) v.unit = given.unit;
+        v.wrong = wrongOf(given.wrong, Number.isFinite);
       } else if (q.kind === 'text') {
         v.accept = Array.isArray(given.accept) ? given.accept.filter(isText) : [];
         if (!v.accept.length) continue;
+        v.wrong = wrongOf(given.wrong, isText);
       } else if (q.kind === 'choice' || q.kind === 'predict') {
         const { options, answer } = given;
         if (!(Array.isArray(options) && options.length >= 2 && options.every(isText) && new Set(options).size === options.length && Number.isInteger(answer) && answer >= 0 && answer < options.length)) continue;
@@ -2048,9 +2053,10 @@ export function start() {
     c.secondary(skip);
   }
 
-  // The lesson's main ideas in a line each, for the recap: the first sentence of each note, and why each question's answer
-  // is right (its `because`). At most four, in lesson order.
+  // What to remember, for the recap: the lesson's own key points. A lesson with none has its main ideas in a line each: the
+  // first sentence of each note, and why each question's answer is right (its `because`), at most four, in lesson order.
   function keyPoints() {
+    if (lesson.keyPoints) return lesson.keyPoints;
     return lesson.blocks
       .flatMap((b) => {
         if (b.type === 'note') return [String(b.text).split(/\n{2,}/)[0].split(/(?<=[.!?])\s+(?=[A-Z`'"(])/)[0]];
@@ -2135,7 +2141,7 @@ export function start() {
         el(
           'ol',
           { id: 'sources' },
-          ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, s.note) : null)),
+          ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, rich(s.note)) : null)),
         ),
       );
       c.body.append(...[gap, explain, tally, look, el('div', { className: 'folds' }, keys, sources)].filter(Boolean));
@@ -3689,8 +3695,8 @@ export function start() {
   }
 
   const showHeading = (text) => {
-    $('title').textContent = text;
-    $('title-h').parentElement.title = text; // whole, where the head has to cut it: on a phone the bar's button covers it
+    $('title').replaceChildren(rich(text));
+    $('title-h').parentElement.title = plain(text); // whole, where the head has to cut it: on a phone the bar's button covers it
     $('title-h').hidden = false;
   };
   const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -3792,9 +3798,10 @@ export function start() {
     ({ lesson, leftOut, problems: notShown } = read);
     brief = cleanBrief(given.brief);
     seed = lesson.topic;
-    for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, b);
+    // A drawing's name and labels are plain text wherever they show: in it, in a list to pick from, in the 3D model's key.
+    for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, { ...b, title: b.title && plain(b.title), labels: b.labels?.map((l) => ({ ...l, text: plain(l.text) })) });
     showHeading(lesson.topic);
-    document.title = lesson.topic;
+    document.title = plain(lesson.topic);
     media = isTable(given.media) ? given.media : {};
     // Python loads while the student reads, so it is ready by the first code step.
     pythonReady = lesson.blocks.some((b) => b.type === 'code') ? python()('').then(() => true) : null;
