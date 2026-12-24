@@ -24,23 +24,23 @@ const kits = {
   async desk(name) {
     const [{ desk }, { book }, { default: scene }, { default: print }] = await Promise.all([import('./desk.js'), import('./books/book.js'), import(`./scenes/${name}.js`), import(`./books/${name}.js`), document.fonts.ready]);
     return (frame) => {
-      const stage = frame.appendChild(element('div', 'hero-stage')), bar = frame.appendChild(element('div', 'hero-bar')), act = bar.appendChild(element('button', 'act')), say = bar.appendChild(element('p', 'say')), d = desk(stage, { still: calm.matches }), over = book(stage, d, print, calm); act.type = 'button'; say.setAttribute('role', 'status');
+      const stage = element('div', 'hero-stage'), d = desk(stage, { still: calm.matches }), bar = element('div', 'hero-bar'), act = bar.appendChild(element('button', 'act')), say = bar.appendChild(element('p', 'say')); frame.append(stage, bar); const over = book(stage, d, print, calm); act.type = 'button'; say.setAttribute('role', 'status');
       d.onsay = (text) => { say.textContent = text ?? print.hint ?? ''; }; d.onbutton = (text) => { act.textContent = text; }; act.addEventListener('click', () => { over.clear(); d.act(); }); d.onsay(); d.onbutton(scene.action); d.show(scene); over.open();
       return { play() { if (!calm.matches) d.play(); }, pause: d.pause, resize() { d.resize(); over.resize(); }, calm() { d.still = calm.matches; if (calm.matches) d.pause(); } };
     };
   },
 };
 
-/* ---- One frame for each subject, made when it is first asked for ---- */
+/* ---- One frame for each subject, made when it is first asked for. A picture that cannot be made, for want of 3D, leaves what was there; and there is no choice before the first one could be. ---- */
 const made = {}; let chosen = 'biology', seen = false;
 const run = () => { for (const [subject, one] of Object.entries(made)) one[subject === chosen && seen && !document.hidden ? 'play' : 'pause'](); };
 async function show(subject) {
   chosen = subject; for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.subject === subject);
-  const [kit, name] = SCENES[subject], fill = await kits[kit](name); if (chosen !== subject) return; const frame = box.querySelector(`[data-of=${subject}]`) ?? box.appendChild(element('div', 'hero-frame')); frame.dataset.of = subject; for (const one of box.children) one.hidden = one !== frame;
-  if (made[subject]) made[subject].resize(); else made[subject] = fill(frame); run(); await made[subject].ready; document.documentElement.dataset.ready = subject;
+  const [kit, name] = SCENES[subject], fill = await kits[kit](name); if (chosen !== subject) return; const was = [...box.children].find((one) => !one.hidden), frame = box.querySelector(`[data-of=${subject}]`) ?? box.appendChild(element('div', 'hero-frame')), turn = (to) => { for (const one of box.children) one.hidden = one !== to; }; frame.dataset.of = subject; turn(frame);
+  if (made[subject]) made[subject].resize(); else try { made[subject] = fill(frame); } catch (none) { turn(was); throw none; } row.classList.add('live'); run(); await made[subject].ready; document.documentElement.dataset.ready = subject;
 }
 const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
 for (const tab of tabs) tab.addEventListener('click', () => { show(tab.dataset.subject); ask(words()); });
 new ResizeObserver(() => made[chosen]?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
 calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { for (const [subject, [kit]] of Object.entries(SCENES)) if (kit === 'drawn') { made[subject]?.off(); delete made[subject]; } show(chosen); });
-row.classList.add('live'); show(chosen); setTimeout(() => ask(words()), ANYTHING);
+show(chosen); setTimeout(() => ask(words()), ANYTHING);
