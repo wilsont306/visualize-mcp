@@ -43,8 +43,9 @@ async function lessonIn({ theme = 'light', width = 717, blocks, moves = false, e
 // ---- What the card shows ------------------------------------------------------------------------------------------------
 // In the page: what a student sees of the open card, in words. A part in a text is its letter in a ring, "(B)", with its
 // name after it where that shows. answers: the rows, each with its number or its mark; letters and names: those on the
-// picture, and lit, the names in yellow; list: the names under it; line: how far from the left it is, of the width, or
-// null where there is none; told: what the step did; said: the comments; buttons: those at the foot, the main one last.
+// picture, and lit, those in yellow; list: the names under it; near: what the slip says of the part one is near, or
+// nothing; line: how far from the left it is, of the width, or null where there is none; told: what the step did; said:
+// the comments; buttons: those at the foot, the main one last.
 function onCard() {
   const cell = document.querySelector('.step[data-state="now"] .cell');
   const shown = (e) => Boolean(e?.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
@@ -59,7 +60,6 @@ function onCard() {
   const all = (selector, from = cell) => [...from.querySelectorAll(selector)].filter(shown);
   const sign = (disc) => ['right', 'wrong', 'unsure'].find((kind) => disc.matches(`.${kind}`));
   const scene = cell.querySelector('.scene') ?? new DocumentFragment(); // none once it couldn't be drawn
-  const named = (mark) => [...mark.querySelectorAll('.name')].map((line) => line.textContent).join(' ');
   return {
     question: read(cell.querySelector('.q')),
     answers: all('.opt').map((row) => {
@@ -68,9 +68,10 @@ function onCard() {
     }),
     caption: read(cell.querySelector('.caption')),
     letters: all('.letter', scene).map((letter) => letter.textContent).sort().join(''),
-    names: all('.mark', scene).map(named).filter(Boolean).sort(),
-    lit: all('.mark[data-lit="true"]', scene).map((mark) => named(mark) || mark.querySelector('.letter').textContent).sort(),
-    list: all('.scene-names > li').map(read),
+    names: all('.scene-name', scene).map(read).sort(),
+    lit: all('[data-lit="true"] .letter, .scene-name[data-lit="true"]', scene).map((name) => name.textContent.replace('\n', ' ')).sort(),
+    list: all('.scene-list .part').map(read),
+    near: read(scene.querySelector('.scene-slip')),
     line: all('.scene-grip', scene).length ? parseFloat(scene.style.getPropertyValue('--scene-x')) / scene.clientWidth : null,
     told: read(cell.querySelector('.scene-told')),
     said: all('.band > .comment').map(read),
@@ -105,25 +106,43 @@ function wordsOf(name) {
   };
 }
 
+// From near a part: what its slip says, where its name is to press, on the picture or under it, and the card once the
+// picture is at rest, sharp from near or whole.
+const HINT = 'Press a part to go nearer.';
+const slipOf = (name, id) => {
+  const { name: called, small, about } = PICTURES[name].parts.find((part) => part.id === id);
+  return `${called ?? small} ${about}`;
+};
+const nameOf = (frame, id) => now(frame).locator(`:is(.scene-name, .scene-list .part)[data-id="${id}"]`);
+async function rests(frame, near) {
+  const wanted = near ? 'sharp' : undefined;
+  const scene = now(frame).locator('.scene');
+  await until(() => scene.evaluate(({ dataset }) => ({ near: dataset.near, moving: dataset.moving })), (state) => state.near === wanted && state.moving === undefined, near ? 'the part from near' : 'the whole picture');
+  await scene.evaluate((e) => Promise.allSettled(e.getAnimations({ subtree: true }).map((fade) => fade.finished)));
+  return look(frame);
+}
+
 // Every mark of a result on the page, wherever it is: on the card, in the outline, in the bar.
 const marks = (frame) => frame.evaluate(() => [...document.querySelectorAll('.disc:is(.right, .wrong, .unsure)')].map((disc) => disc.className));
 
 // ---- From the question to Continue ---------------------------------------------------------------------------------------
 // Plays the open card from its question to its last step, back one step and on again, and checks what it shows at each.
-// way: the student answers right, wrong and sure of it, right but not sure, or presses Show me. review: it is a review
-// card, which ends with the proof. keep(state): called at each state. Leaves the main button at Continue.
-async function play({ frame, seen, phone }, name, way, { review = false, keep = async () => {} } = {}) {
+// way: the student answers right, wrong and sure of it, right but not sure, or presses Show me. first: it is the first
+// picture of the lesson, which says from its proof on that a part can be pressed. review: it is a review card, which ends
+// with the proof. keep(state): called at each state. Leaves the main button at Continue.
+async function play({ frame, seen, phone }, name, way, { first = false, review = false, keep = async () => {} } = {}) {
   const { guess, caption, simplified, stages = [] } = PICTURES[name];
   const words = wordsOf(name);
   const proof = guess.after ?? 0;
   const about = [caption, simplified].filter(Boolean).join(' ');
+  const pressable = first ? `${about} ${HINT}` : about;
   const parts = (stage) => (phone ? { letters: words.letters(stage), names: [], list: words.list(stage) } : { letters: '', names: words.names(stage), list: [] });
   const is = (state, wanted, when) => assert.deepEqual(Object.fromEntries(Object.keys(wanted).map((key) => [key, state[key]])), wanted, `${name}, ${way}: ${when}`);
 
   // The question: the page with its letters, and nothing that gives a name or the answer away.
-  const first = await at(frame, 0);
-  const order = guess.options.map((_, i) => i).sort((a, b) => first.answers.findIndex((row) => row.endsWith(words.lettered(guess.options[a]))) - first.answers.findIndex((row) => row.endsWith(words.lettered(guess.options[b]))));
-  is(first, {
+  const asked = await at(frame, 0);
+  const order = guess.options.map((_, i) => i).sort((a, b) => asked.answers.findIndex((row) => row.endsWith(words.lettered(guess.options[a]))) - asked.answers.findIndex((row) => row.endsWith(words.lettered(guess.options[b]))));
+  is(asked, {
     question: words.lettered(guess.q),
     answers: order.map((option, i) => `${i + 1}: ${words.lettered(guess.options[option])}`),
     caption,
@@ -168,7 +187,7 @@ async function play({ frame, seen, phone }, name, way, { review = false, keep = 
   const back = review || way === 'right' ? '' : ' It comes back at the end.';
   const source = 'Source 1';
   const right = `right: ${words.named(guess.options[guess.answer])}`;
-  is(proved, { question: words.named(guess.q), caption: about, ...parts(proof), told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
+  is(proved, { question: words.named(guess.q), caption: pressable, ...parts(proof), told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
   if (way === 'right') is(proved, { answers: [right], said: [`Correct Why: ${why} ${source}`], buttons: [on] }, 'the proof');
   if (way === 'seen') is(proved, { answers: [`${right} Answer`], said: [`The answer ${words.named(guess.options[guess.answer])} Why: ${why}${back} ${source}`], buttons: [on] }, 'the proof');
   if (way === 'wrong') {
@@ -187,7 +206,7 @@ async function play({ frame, seen, phone }, name, way, { review = false, keep = 
 
   // The steps after the proof, one back from each and on again: their words stand in the place of the answer.
   for (let stage = proof + 1; stage <= stages.length; stage++) {
-    const wanted = { answers: [], ...parts(stage), told: [stages[stage - 1].then, stages[stage - 1].say].filter(Boolean).join(' '), said: [], buttons: ['Back', stages[stage]?.do ?? 'Continue'] };
+    const wanted = { caption: pressable, answers: [], ...parts(stage), told: [stages[stage - 1].then, stages[stage - 1].say].filter(Boolean).join(' '), said: [], buttons: ['Back', stages[stage]?.do ?? 'Continue'] };
     await press(frame);
     is(await at(frame, stage), wanted, `step ${stage}`);
     await now(frame).getByRole('button', { name: 'Back', exact: true }).click();
@@ -214,12 +233,12 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
       const picture = async (name, state) => SHOTS && shots.get(name).push({ name: `${name}, ${state}`, png: await snap(tab, frame) });
       const keep = (name, pictured = []) => async (state) => {
         await steady(frame);
-        const { low } = await lowContrast(frame, '.step[data-state="now"] .cell :is(.cell-h, .q, .scene-tag, .caption, .scene-names, .answers, .scene-told, .band, .acts)', CHATS[theme]);
+        const { low } = await lowContrast(frame, '.step[data-state="now"] .cell :is(.cell-h, .q, .scene-tag, .caption, .scene-list, .answers, .scene-told, .band, .acts)', CHATS[theme]);
         assert.deepEqual(low, [], `${name}, ${state}: every text round the drawing can be read`);
         if (pictured.includes(state)) await picture(name, state);
       };
       for (const name of names) {
-        await play(host, name, how.get(name), { keep: keep(name, ['question', 'proof', `step ${PICTURES[name].stages.length}`]) });
+        await play(host, name, how.get(name), { first: name === names[0], keep: keep(name, ['question', 'proof', `step ${PICTURES[name].stages.length}`]) });
         await now(frame).locator('.scene-range').fill('50');
         await picture(name, 'the line in the middle');
         assert.equal(await label(frame), 'Continue');
@@ -229,6 +248,11 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
       // Then the review: those that were not right and sure, flat again and with the answers in another order.
       for (const name of names.filter((n) => how.get(n) !== 'right')) {
         await play(host, name, 'right', { review: true, keep: keep(name) });
+        // From near a part of it the review goes on as well.
+        const { parts } = PICTURES[name];
+        const [part] = parts.filter((p) => p.name && wordsOf(name).names(PICTURES[name].guess.after ?? 0).includes(p.name));
+        await nameOf(frame, part.id).click();
+        assert.equal((await rests(frame, true)).near, slipOf(name, part.id));
         await press(frame);
         assert.match(await went(frame, `step-${name}-0-review`), /^right this time/);
       }
@@ -239,7 +263,7 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
 
 // ---- With the keys, and with movement --------------------------------------------------------------------------------------
 // In the page, from here on: how often something was drawn; where the line was in each frame; and at each press of a key
-// what the main button and the words of the step say in the very next frame, and how much was drawn by then.
+// what the main button, the words of the step and the slip say in the very next frame, and how much was drawn by then.
 function watch() {
   const seen = (window.__seen = { drawn: 0, line: [], presses: [] });
   const { putImageData } = CanvasRenderingContext2D.prototype;
@@ -250,7 +274,10 @@ function watch() {
   const card = () => document.querySelector('.step[data-state="now"] .cell');
   addEventListener('keydown', () => {
     const before = seen.drawn;
-    requestAnimationFrame(() => seen.presses.push({ button: card().querySelector('.go-label').textContent, told: card().querySelector('.scene-told')?.textContent ?? '', drawn: seen.drawn - before }));
+    requestAnimationFrame(() => {
+      const words = (selector) => card().querySelector(`${selector}:not([hidden])`)?.textContent ?? '';
+      seen.presses.push({ button: words('.go-label'), told: words('.scene-told'), near: words('.scene-slip'), drawn: seen.drawn - before });
+    });
   }, true);
   const each = () => {
     const x = parseFloat(card().querySelector('.scene')?.style.getPropertyValue('--scene-x'));
@@ -291,8 +318,8 @@ test('the keys alone go from the question to Continue: 1 to 3 pick, a letter pic
     await key('Enter');
     await at(frame, 2);
     const { presses, line } = await watched(frame);
-    const waits = { button: stages[0].do, told: '', drawn: 0 };
-    assert.deepEqual(presses, [waits, waits, waits, { button: stages[1].do, told: stages[0].then, drawn: 0 }, { button: 'Continue', told: stages[1].then + stages[1].say, drawn: 0 }], 'what each press changed by the next frame');
+    const waits = { button: stages[0].do, told: '', near: '', drawn: 0 };
+    assert.deepEqual(presses, [waits, waits, waits, { ...waits, button: stages[1].do, told: stages[0].then }, { ...waits, button: 'Continue', told: stages[1].then + stages[1].say }], 'what each press changed by the next frame');
     // The line crossed once, from the right edge to its place left of the thing, and stayed there.
     assert.ok(line.length > 5 && line.every((x, i) => !i || x < line[i - 1]), `the line went from the right to the left: ${line.map(Math.round)}`);
     await key('Enter');
@@ -359,12 +386,12 @@ const drawing = (frame) =>
   frame.evaluate(() => {
     const scene = document.querySelector('.step[data-state="now"] .scene');
     const box = scene.getBoundingClientRect();
-    const dots = [...scene.querySelectorAll('canvas')].map((canvas) => {
+    const dots = [...scene.querySelectorAll('canvas:not(.scene-veil)')].map((canvas) => {
       let sum = 7;
       for (const dot of new Uint32Array(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.buffer)) sum = (Math.imul(sum, 31) + dot) | 0;
       return `${canvas.width}x${canvas.height}:${sum}`;
     });
-    const names = [...scene.querySelectorAll('.name')].map((name) => name.getBoundingClientRect());
+    const names = [...scene.querySelectorAll('.scene-name')].map((name) => name.getBoundingClientRect());
     return {
       paper: scene.style.getPropertyValue('--scene-paper'),
       wide: scene.clientWidth,
@@ -545,6 +572,322 @@ test('the line goes to both ends under a mouse, a finger and the arrow keys, and
   });
 });
 
+// ---- Near a part ---------------------------------------------------------------------------------------------------------------
+// Answers the lock right, and goes to its proof. From there on its parts can be pressed.
+async function toProof(frame) {
+  await at(frame, 0);
+  await now(frame).locator('.opt').first().click();
+  await checkAs(frame, 'Think so');
+  await at(frame, 0);
+  await press(frame);
+  return at(frame, 1);
+}
+// Where a part is in the window: the dot that the line of its name ends in.
+async function dotOf(frame, id) {
+  const { x, y, width, height } = await now(frame).locator(`.mark[data-id="${id}"] .tip:visible`).boundingBox();
+  return [x + width / 2, y + height / 2];
+}
+// A place in the window where the picture from near shows nothing but its paper, for as far as a mouse can miss a part.
+async function beside(tab, frame) {
+  const [x, y] = await now(frame).locator('.scene').evaluate((scene) => {
+    const canvas = scene.querySelector('.scene-close canvas');
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const k = canvas.width / width;
+    const pen = canvas.getContext('2d');
+    for (let y = 24; y < height - 24; y += 8)
+      for (let x = 24; x < width - 24; x += 8) {
+        const dots = pen.getImageData((x - 9) * k, (y - 9) * k, 18 * k, 18 * k).data;
+        const free = dots.every((value, i) => i % 4 !== 3 || !value);
+        if (free && !document.elementFromPoint(left + x, top + y).closest('button, .scene-slip')) return [left + x, top + y];
+      }
+    return null;
+  });
+  const chat = await tab.locator('#f').boundingBox();
+  return [chat.x + x, chat.y + y];
+}
+// How much larger than in the whole picture things are, and whether every name, the slip and the way back are on the
+// picture and clear of each other.
+const fromNear = (frame) =>
+  now(frame).locator('.scene').evaluate((scene) => {
+    const all = [...scene.querySelectorAll('.scene-name, .scene-slip, .scene-back')].map((e) => e.getBoundingClientRect());
+    const box = scene.getBoundingClientRect();
+    return {
+      times: new DOMMatrix(scene.querySelector('.scene-world').style.transform).a,
+      inside: all.every((e) => e.left >= box.left && e.right <= box.right && e.top >= box.top && e.bottom <= box.bottom),
+      apart: all.every((a, i) => all.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)),
+    };
+  });
+
+for (const [theme, width] of [['light', 717], ['dark', 390]]) {
+  test(`from the proof on a press on a part goes near it, on to another and back again, and before that it does nothing: ${theme}, ${width}px`, { timeout: 120000 }, async () => {
+    await lessonIn({ theme, width, moves: true, blocks: [block('lock')] }, async ({ tab, frame, phone }) => {
+      const hit = ([x, y]) => (phone ? tab.touchscreen.tap(x, y) : tab.mouse.click(x, y));
+      const names = PICTURES.lock.parts.map((part) => part.name ?? part.small);
+      // Before the answer, and before the proof.
+      const nothing = async (stage, when) => {
+        const before = await at(frame, stage);
+        await hit(await dotOf(frame, 'upper'));
+        assert.deepEqual(await look(frame), before, `a press does nothing ${when}`);
+        assert.equal(await now(frame).locator('.scene').evaluate((scene) => scene.dataset.near ?? scene.dataset.moving ?? null), null, when);
+      };
+      await nothing(0, 'before the answer');
+      await now(frame).locator('.opt').first().click();
+      await checkAs(frame, 'Think so');
+      await nothing(0, 'before the proof');
+      await press(frame);
+      const whole = await at(frame, 1);
+      assert.ok(whole.caption.endsWith(HINT));
+      const seen = async (id, what) => {
+        const card = await rests(frame, true);
+        assert.equal(card.near, slipOf('lock', id), what);
+        const { times, inside, apart } = await fromNear(frame);
+        assert.ok(times >= 2 && times <= 6 && inside && apart, `${what}: ${JSON.stringify({ times, inside, apart })}`);
+        assert.ok(card.names.length >= 2 && card.names.every((name) => names.includes(name) && !card.near.startsWith(name)), `${what}: what else is in view has its name: ${card.names}`);
+        assert.deepEqual({ ...card, near: '', names: whole.names, letters: whole.letters, lit: whole.lit, line: whole.line }, whole, `${what}: the rest of the card is as it was`);
+        assert.equal(card.line, null, `${what}: the line is out of the way`);
+        const { low } = await lowContrast(frame, '.step[data-state="now"] :is(.scene-name, .scene-slip, .scene-back)', CHATS[theme]);
+        assert.deepEqual(low, [], what);
+      };
+      const back = async (what) => assert.deepEqual(await rests(frame, false), whole, `${what}: the whole picture again, with its line where it was`);
+
+      // On the part itself, then on another that is in view, then on a name there.
+      await hit(await dotOf(frame, 'upper'));
+      await seen('upper', 'a press on a part');
+      const inView = await now(frame).locator('.scene-name').evaluateAll((all) => all.map((name) => name.dataset.id));
+      const another = inView.find((id) => PICTURES.lock.parts.find((part) => part.id === id).name);
+      await hit(await dotOf(frame, another));
+      await seen(another, 'on to another');
+      const name = now(frame).locator('.scene-name').last();
+      const next = await name.getAttribute('data-id');
+      await (phone ? name.tap() : name.click());
+      await seen(next, 'and by a name there');
+      await now(frame).getByRole('button', { name: 'Whole picture' }).click();
+      await back('Whole picture');
+      // By a name of the whole picture: under it on a phone, where a finger needs more room.
+      const spring = nameOf(frame, 'spring');
+      if (phone) {
+        const { height } = await spring.boundingBox();
+        assert.ok(height >= 44, `a name under the picture is as high as a finger needs: ${height}`);
+        await spring.tap();
+      } else await spring.click();
+      await seen('spring', 'a press on a name');
+      await tab.keyboard.press('Escape');
+      await back('Escape');
+      if (phone) {
+        // The letters are pressed as the parts are; and the name of the part one is near leads back.
+        const { x, y } = await now(frame).locator('.mark[data-id="body"] .ring').boundingBox();
+        await hit([x + 8, y + 8]);
+        await seen('body', 'a press on a letter');
+        assert.equal(await nameOf(frame, 'body').last().getAttribute('aria-current'), 'true');
+        await nameOf(frame, 'body').last().tap();
+        await back('its own name again');
+      } else {
+        await hit(await dotOf(frame, 'plug'));
+        await seen('plug', 'near once more');
+        await hit(await beside(tab, frame));
+        await back('a press beside the thing');
+      }
+    });
+  });
+}
+
+test('a mouse that points at a part or a name marks both; a press that moved, one on the grip of the line, and the second of two go nowhere', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
+    const whole = await toProof(frame);
+    const marked = () => now(frame).locator('.scene').evaluate((scene) => [scene.dataset.aim === 'true', [...scene.querySelectorAll('.scene-name.on')].map((name) => name.textContent).join()]);
+    const [x, y] = await dotOf(frame, 'plug');
+    await tab.mouse.move(x, y);
+    await tab.mouse.move(x + 1, y);
+    assert.deepEqual(await marked(), [true, 'Plug'], 'the part');
+    await nameOf(frame, 'spring').hover();
+    assert.deepEqual(await marked(), [true, 'Spring'], 'the name');
+    await now(frame).locator('.caption').hover();
+    assert.deepEqual(await marked(), [false, '']);
+
+    await tab.mouse.move(x, y);
+    await tab.mouse.down();
+    await tab.mouse.move(x + 12, y + 3);
+    await tab.mouse.up();
+    assert.deepEqual(await rests(frame, false), whole, 'a hand that moved has not pressed');
+    await now(frame).locator('.scene-grip').click();
+    assert.deepEqual(await rests(frame, false), whole, 'nor has one that took the line');
+    await tab.mouse.dblclick(x, y);
+    assert.equal((await rests(frame, true)).near, slipOf('lock', 'plug'), 'pressed twice, it goes near once');
+  });
+});
+
+for (const width of [717, 390]) {
+  test(`with the keys: the names in their order, Enter goes near, Escape comes back to the name, and the words are there first: ${width}px`, { timeout: 60000 }, async () => {
+    await lessonIn({ width, moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+      const whole = await toProof(frame);
+      const names = now(frame).locator('.scene-name, .scene-list .part');
+      const places = await names.evaluateAll((all) => all.map((name) => ({ name: name.textContent, column: name.matches('.left') ? 0 : 1, top: name.getBoundingClientRect().top })));
+      if (width === 717) assert.deepEqual(places, [...places].sort((a, b) => a.column - b.column || a.top - b.top), 'down the left side, then down the right');
+      const focused = () => frame.evaluate(() => document.activeElement.textContent.trim());
+      await names.first().focus();
+      for (const { name } of places) {
+        assert.equal(await focused(), name);
+        await tab.keyboard.press('Tab');
+      }
+      const upper = nameOf(frame, 'upper');
+      await upper.focus();
+      await frame.evaluate(watch);
+      const key = async (name) => {
+        await tab.keyboard.press(name);
+        await frame.evaluate(() => new Promise((shown) => requestAnimationFrame(shown)));
+      };
+      await key('Enter');
+      const [first] = (await watched(frame)).presses;
+      assert.deepEqual([first.near, first.drawn], [slipOf('lock', 'upper'), 0], 'what the part is stands there in the next frame, before anything is drawn');
+      assert.equal(await focused(), 'Whole picture');
+      const near = await rests(frame, true);
+      // On to what else is in view, each by its name.
+      await key('Tab');
+      const next = await focused();
+      assert.ok(near.names.includes(next), `after the way back come the names in view: ${next}`);
+      await key('Enter');
+      assert.ok((await rests(frame, true)).near.startsWith(next));
+      assert.equal(await focused(), 'Whole picture');
+      await key('Escape');
+      assert.equal(await focused(), 'Upper pin', 'the keyboard is back on the name it left from');
+      assert.deepEqual(await rests(frame, false), whole);
+      await key('Enter');
+      await rests(frame, true);
+      await key('Enter'); // on Whole picture
+      assert.deepEqual(await rests(frame, false), whole);
+      assert.equal(await focused(), 'Upper pin');
+    });
+  });
+}
+
+test('Escape closes what lies over the card, then goes back from a part, then to the chat; in the whole lesson it is the picture the student is in', { timeout: 90000 }, async () => {
+  await lessonIn({ blocks: [block('lock'), block('roman-bath')] }, async ({ tab, frame }) => {
+    await tab.setViewportSize({ width: 860, height: 700 });
+    await frame.locator('#full-btn:visible, #full-top:visible').click();
+    const display = () => frame.evaluate(() => document.documentElement.dataset.display);
+    await until(display, (d) => d === 'fullscreen', 'full screen');
+    await toProof(frame);
+    await nameOf(frame, 'plug').click();
+    const near = await rests(frame, true);
+    await frame.locator('#settings-btn:visible').click();
+    await tab.keyboard.press('Escape');
+    assert.ok(await frame.locator('#settings').isHidden(), 'the settings are closed');
+    assert.deepEqual(await rests(frame, true), near, 'and the part is still there');
+    await tab.keyboard.press('Escape');
+    assert.equal((await rests(frame, false)).near, '');
+    assert.equal(await display(), 'fullscreen');
+    await tab.keyboard.press('Escape');
+    await until(display, (d) => d !== 'fullscreen', 'the chat');
+
+    // Two pictures on one page, a part of each from near.
+    await frame.locator('#full-btn:visible, #full-top:visible').click();
+    await until(display, (d) => d === 'fullscreen', 'full screen');
+    await choose(frame, 'The whole lesson');
+    const scene = (name) => frame.locator(`#step-${name} .scene`);
+    const state = async () => Object.fromEntries(await Promise.all(['lock', 'roman-bath'].map(async (name) => [name, await scene(name).evaluate(({ dataset }) => dataset.near ?? dataset.moving ?? 'whole')])));
+    const bath = frame.locator('#step-roman-bath');
+    await bath.locator('.opt').first().click();
+    await bath.locator('[data-primary]').click();
+    await until(() => bath.locator('.band').isVisible(), Boolean, 'the proof of the bath');
+    for (const [name, id] of [['roman-bath', 'floor'], ['lock', 'plug']]) await scene(name).locator(`.scene-name[data-id="${id}"]`).click();
+    await until(state, (all) => all.lock === 'sharp' && all['roman-bath'] === 'sharp', 'both from near');
+    await scene('roman-bath').locator('.scene-back').focus();
+    await tab.keyboard.press('Escape');
+    await until(state, (all) => all['roman-bath'] === 'whole', 'the bath, whole');
+    assert.equal((await state()).lock, 'sharp', 'the lock is left as it was');
+    await tab.keyboard.press('Escape');
+    await until(state, (all) => all.lock === 'whole', 'then the lock');
+    assert.equal(await display(), 'fullscreen');
+  });
+});
+
+test('the next step and Back go from a part to the whole picture first, and Continue leaves nothing behind', { timeout: 60000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock'), note('after')] }, async ({ tab, frame }) => {
+    const { stages } = PICTURES.lock;
+    const whole = await toProof(frame);
+    const near = async (id) => {
+      await nameOf(frame, id).click();
+      return rests(frame, true);
+    };
+    await near('upper');
+    await frame.evaluate(watch);
+    await primary(frame).focus();
+    await tab.keyboard.press('Enter');
+    await frame.evaluate(() => new Promise((shown) => requestAnimationFrame(shown)));
+    assert.deepEqual((await watched(frame)).presses, [{ button: 'Continue', told: stages[1].then + stages[1].say, near: '', drawn: 0 }], 'the words of the step are there in the next frame');
+    const last = await at(frame, 2);
+    assert.deepEqual([last.near, last.names, last.line], ['', wordsOf('lock').names(2), whole.line], 'the step, in the whole picture');
+    await near('plug');
+    await now(frame).getByRole('button', { name: 'Back', exact: true }).click();
+    assert.deepEqual(await at(frame, 1), whole, 'and back');
+    await press(frame);
+    await at(frame, 2);
+    await near('key');
+    await press(frame);
+    await until(() => now(frame).getAttribute('id'), (id) => id === 'step-after', 'Continue to open the next step');
+    await frame.locator('body').press('Alt+ArrowLeft');
+    await at(frame, 2);
+    assert.deepEqual(await rests(frame, false), last, 'the picture is whole when the student is back');
+  });
+});
+
+test('a student who asked for less motion is there at once', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ frame }) => {
+    const whole = await toProof(frame);
+    const switched = (selector) =>
+      frame.evaluate((to) => {
+        const scene = document.querySelector('.step[data-state="now"] .scene');
+        scene.querySelector(to).click();
+        return new Promise((shown) => requestAnimationFrame(() => shown([document.getAnimations().length, new DOMMatrix(getComputedStyle(scene.querySelector('.scene-world')).transform).a])));
+      }, selector);
+    const [glides, times] = await switched('.scene-name[data-id="upper"]');
+    assert.ok(!glides && times >= 2, `nothing moves, and it is ${times} times larger in the next frame`);
+    await rests(frame, true);
+    assert.deepEqual(await switched('.scene-back'), [0, 1]);
+    assert.deepEqual(await rests(frame, false), whole);
+  });
+});
+
+test('from near a part the picture follows a change of theme, width and text size, and going near ten times leaves nothing behind', { timeout: 90000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame, setContext }) => {
+    const whole = await toProof(frame);
+    const first = await drawing(frame);
+    await nameOf(frame, 'upper').click();
+    const { near } = await rests(frame, true);
+    for (const [change, ok, what] of [
+      [() => setContext(claude('dark')), (d) => d.paper === LOOKS.dark.paper, 'dark'],
+      [() => setWidth(tab, frame, 640), (d) => d.wide < first.wide, 'narrower'],
+      [() => choose(frame, 'Larger'), (d) => d.size > first.size * 1.2, 'larger text'],
+      [() => setWidth(tab, frame, 380), (d) => d.wide < 400, 'as narrow as a phone'],
+      [() => setWidth(tab, frame, 717), (d) => d.wide === first.wide, 'wide again'],
+    ]) {
+      await change();
+      await until(() => drawing(frame), ok, what);
+      const card = await rests(frame, true);
+      const { times, inside, apart } = await fromNear(frame);
+      assert.ok(card.near === near && times >= 2 && inside && apart, `${what}: still near the same part: ${JSON.stringify({ near: card.near, times, inside, apart })}`);
+    }
+    await choose(frame, 'Normal');
+    await setContext(claude('light'));
+    await until(() => drawing(frame), (d) => d.paper === LOOKS.light.paper && d.size === first.size, 'as at first');
+    await rests(frame, true);
+    await now(frame).getByRole('button', { name: 'Whole picture' }).click();
+    assert.deepEqual(await rests(frame, false), whole);
+    await at(frame, 1);
+    const left = () => frame.evaluate(() => ({ nodes: document.querySelectorAll('.step[data-state="now"] *').length, moving: document.getAnimations().length }));
+    const before = await left();
+    for (let i = 0; i < 10; i++) {
+      await nameOf(frame, i % 2 ? 'key' : 'body').click();
+      await rests(frame, true);
+      await now(frame).getByRole('button', { name: 'Whole picture' }).click();
+      await rests(frame, false);
+    }
+    assert.deepEqual(await left(), before);
+    const again = await drawing(frame);
+    assert.deepEqual([again.dots, again.high, again.line], [first.dots, first.high, first.line], 'the same picture as before all that');
+  });
+});
+
 // ---- Its size, and a drawing that can't be made --------------------------------------------------------------------------------
 test('nothing jumps when the drawing comes: the card is as high from its first frame as when the picture is there', { timeout: 60000 }, async () => {
   for (const width of [717, 390]) {
@@ -614,7 +957,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
       await until(() => seen.errors.length, (all) => all === n, what);
       assert.match(seen.errors.at(-1), /test: no dots/);
       assert.equal(await now(frame).locator('.left-out').textContent(), sorry, what);
-      assert.equal(await now(frame).locator('.scene, .scene-names, .scene-told').count(), 0, `${what}: nothing is left of the picture`);
+      assert.equal(await now(frame).locator('.scene, .scene-list, .scene-told').count(), 0, `${what}: nothing is left of the picture`);
       await until(() => seen.context.at(-1) ?? '', (told) => told.split('test: no dots').length === n + 1, `${what}: the chat to hear of it`);
       assert.deepEqual((await look(frame)).buttons, ['Continue'], what);
       errors.push(seen.errors.at(-1));
@@ -730,7 +1073,7 @@ test('in the reader’s own colours a picture keeps its own, and the words round
     const colours = () =>
       frame.evaluate(() => {
         const of = (selector, name) => getComputedStyle(document.querySelector(`.step[data-state="now"] ${selector}`))[name];
-        return { name: of('.mark[data-lit="false"] .name', 'fill'), lit: of('.now', 'fill'), paper: of('.scene', 'backgroundColor'), grip: of('.scene-grip', 'backgroundColor'), tag: of('.scene-tag', 'color') };
+        return { name: of('.scene-name[data-lit="false"]', 'color'), lit: of('.scene-name[data-lit="true"]', 'backgroundColor'), paper: of('.scene', 'backgroundColor'), grip: of('.scene-grip', 'backgroundColor'), tag: of('.scene-tag', 'color') };
       });
     const own = await colours();
     await tab.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });

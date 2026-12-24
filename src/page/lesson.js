@@ -570,6 +570,7 @@ export function start({ font }) {
       redraw: null, // redraws what the block shows of its results (a quiz's marks) when any result changes
       leave: null, // stops what the block has going (a run that plays) when its step is left
       repaint: null, // draws again what goes by the page's look, its text size and its font (a picture in 3D)
+      back: null, // what Esc does in the card: back from a part of a picture to the whole. True when there was something to do
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
@@ -1580,16 +1581,18 @@ export function start({ font }) {
   }
   document.fonts.addEventListener('loadingdone', () => steps.forEach((s) => s.c.repaint?.())); // the host's font can come late
 
+  let nearTold = false; // the lesson has said that a part can be pressed
+
   function sceneView(c, q, name, order, again) {
     const { guess, caption, simplified, parts, stages = [] } = q.picture;
     const proof = guess.after ?? 0;
-    const picture = scenePicture(q.picture, { style: pageLook, onNames: list, onFault: fault });
+    const picture = scenePicture(q.picture, { style: pageLook, onNear: toldNear, onFault: fault });
     const letters = lettersOf(picture.model);
     const names = new Map(parts.map((p) => [p.id, p.name]));
     let answered = false; // from here on the parts have their names
     let proved = null; // what to call once the proof is there
-    const part = (letter, text, tag = 'span') => {
-      const node = el(tag, { className: 'part' }, answered ? text : el('span', { className: 'sr-only' }, text));
+    const part = (letter, text) => {
+      const node = el('span', { className: 'part' }, answered ? text : el('span', { className: 'sr-only' }, text));
       node.dataset.letter = letter;
       return node;
     };
@@ -1599,20 +1602,19 @@ export function start({ font }) {
       return frag;
     };
     const about = el('p', { className: 'caption', id: `${name}-caption` }, rich(caption));
-    const key = el('ul', { className: 'scene-names', hidden: true });
     const told = el('div', { className: 'scene-told', hidden: true });
     const back = btn('Back');
     const v = optionView(q, name, order, { keys: '1234', write, texts: guess });
     const { reveal } = v;
     v.group.setAttribute('aria-describedby', about.id);
-    v.group.before(picture.node, about, key);
+    v.group.before(picture.node, about, picture.list);
     v.node.append(told);
 
-    // The names a narrow picture has no room for.
-    function list() {
-      const all = answered ? picture.key() : [];
-      key.replaceChildren(...all.map(([letter, text]) => part(letter, text, 'li')));
-      key.hidden = !all.length;
+    // The student has gone near a part, from its name under the picture perhaps: it is read out, and the picture in view.
+    function toldNear(part) {
+      if (!part) return;
+      say([part.name ?? part.small, part.about].filter(Boolean).map(ended).join(' '));
+      inView(() => (inlineInChat() ? toScreen(picture.node) : showPart(picture.node)));
     }
     // What happens at step k: in bold, then more about it. At the proof, the verdict says more.
     function tellStep(k) {
@@ -1644,8 +1646,14 @@ export function start({ font }) {
     }
     function verdict() {
       const then = proved;
-      proved = c.leave = null;
+      proved = null;
+      c.leave = () => picture.leave(0);
       then();
+      if (picture.failed) return;
+      // From here on its parts can be looked at from near. The first picture of a lesson says so.
+      picture.wake();
+      if (!nearTold) about.append(' Press a part to go nearer.');
+      nearTold = true;
     }
     // After the proof: on to the picture's other steps, and back. The answer and the verdict go with the proof.
     function foot(k) {
@@ -1663,7 +1671,7 @@ export function start({ font }) {
     function fault(err) {
       cannotShow(c.step, err, answered ? picture.node : null);
       if (!answered) return;
-      key.remove();
+      picture.list.remove();
       told.remove();
       c.busy(false);
       if (proved) return verdict();
@@ -1673,6 +1681,11 @@ export function start({ font }) {
     }
 
     c.repaint = picture.repaint;
+    c.back = () => {
+      if (!picture.near) return false;
+      picture.leave();
+      return true;
+    };
     return Object.assign(v, {
       write,
       answer: () => el('p', {}, write(guess.options[guess.answer])),
@@ -1689,7 +1702,6 @@ export function start({ font }) {
           about.append(' ', rich(simplified));
           say(simplified);
         }
-        list();
         v.only(v.picked());
         // The student goes to another step before the proof is there: the answer counts as it was given, and the picture is at
         // its proof when they are back.
@@ -3741,8 +3753,9 @@ export function start({ font }) {
   );
   // Esc closes what is open, the innermost first: Ask's list (its own listener, by openAsk), then the outline over the
   // card or in its place, then the settings. The keyboard goes back to what opened it if it was in what closed, or on
-  // nothing. With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the card, Esc is
-  // its own (in the code, it lets Tab leave).
+  // nothing. Then a picture that shows one part from near goes back to the whole of it, first the one the keyboard is in.
+  // With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the card, Esc is its own (in
+  // the code, it lets Tab leave).
   function escape(e) {
     if (asking) return;
     const t = e.target;
@@ -3760,6 +3773,10 @@ export function start({ font }) {
       const back = inside($('settings'), $('settings-btn'));
       showSettings(false);
       if (back) $('settings-btn').focus();
+      return;
+    }
+    if ([steps.find((s) => s.cell.contains(t)), steps[at], ...steps].some((s) => s?.c.back?.())) {
+      e.preventDefault();
       return;
     }
     if (display === 'fullscreen' && MODES.includes('inline') && !inBox) {
@@ -3790,6 +3807,7 @@ export function start({ font }) {
     reviewed.clear();
     skippedKeys.clear();
     lost.clear();
+    nearTold = false;
     cardsMade.clear();
     diagrams.clear();
     steps = [];

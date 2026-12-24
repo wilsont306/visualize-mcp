@@ -441,9 +441,10 @@ export const lowContrast = (frame, parts, chats) =>
         return (hi + 0.05) / (lo + 0.05);
       };
       // The text's colour and its background as drawn: each element is painted over its parent's background, and an
-      // element with an opacity fades with all it holds.
-      const drawn = (e, ink) => {
+      // element with an opacity fades with all it holds. made: the style of its ::before or ::after, if the text is there.
+      const drawn = (e, ink, made) => {
         let bg = read(getComputedStyle(e).backgroundColor);
+        if (made) bg = over(read(made.backgroundColor), bg);
         let text = over(ink, bg);
         for (let n = e; n.parentElement; n = n.parentElement) {
           const fade = Number(getComputedStyle(n).opacity);
@@ -463,10 +464,10 @@ export const lowContrast = (frame, parts, chats) =>
       };
       const low = [];
       let texts = 0;
-      const measure = (e, words, style, ink) => {
+      const measure = (e, words, style, ink, made) => {
         const size = parseFloat(style.fontSize);
         const least = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
-        const worst = Math.min(...drawn(e, read(ink)).map(([text, bg]) => ratio(text, bg)));
+        const worst = Math.min(...drawn(e, read(ink), made).map(([text, bg]) => ratio(text, bg)));
         texts += 1;
         if (worst < least) low.push(`${name(e)} "${words.trim().replace(/\s+/g, ' ').slice(0, 40)}" ${worst.toFixed(2)}:1`);
       };
@@ -486,7 +487,7 @@ export const lowContrast = (frame, parts, chats) =>
           }
           for (const pseudo of ['::before', '::after']) {
             const made = getComputedStyle(e, pseudo);
-            if (/[^\s"']/.test(made.content.replace(/^(none|normal)$/, '').replace(/counter\([^)]*\)/g, '1'))) measure(e, `${pseudo} ${made.content}`, made, made.color);
+            if (/[^\s"']/.test(made.content.replace(/^(none|normal)$/, '').replace(/counter\([^)]*\)/g, '1'))) measure(e, `${pseudo} ${made.content}`, made, made.color, made);
           }
         }
       }
