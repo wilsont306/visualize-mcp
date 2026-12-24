@@ -115,7 +115,8 @@ export function desk(stage, { still }) {
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== thin && one !== bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
       held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
-      tags = (next.labels ?? []).map((label) => { const tag = names.appendChild(document.createElement('b')); tag.className = 'name'; tag.textContent = label.text; return { label, tag }; }); now.size?.(d); draw(0);
+      // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
+      tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);
     },
     act() { now?.act?.(); d.wake(); },
     play() { if (!on) { on = true; last = 0; d.wake(); } }, pause() { on = false; },
@@ -134,7 +135,7 @@ export function desk(stage, { still }) {
     for (const { label, tag } of tags) {
       const p = d.phone && label.phone === false ? null : label.at(d); tag.hidden = !p; if (!p) continue;
       const [x, y, s] = d.spot(p), place = (d.phone && label.phone) || label, [lx, ly] = place.pos ? [d.W / 2 + place.pos[0] * d.k / 100, d.F + place.pos[1] * d.k / 100] : [x + place.to[0] * d.k / 100, y + place.to[1] * d.k / 100], dx = lx - x, aside = Math.abs(dx) > 8;
-      tag.style.transform = `translate(${lx}px, ${ly}px) translate(${!aside ? '-50%' : dx < 0 ? '-100%' : '0'}, ${aside ? '-50%' : ly < y ? '-100%' : '0'})`; lines.push(`<path d="M${x} ${y}L${lx - (aside ? Math.sign(dx) * 2 : 0)} ${ly}"/><circle cx="${x}" cy="${y}" r="2.6"/>`);
+      tag.style.transform = `translate(${lx}px, ${ly}px) translate(${!aside ? '-50%' : dx < 0 ? '-100%' : '0'}, ${aside ? '-50%' : ly < y ? '-100%' : '0'})`; lines.push(`<g class="${label.look ?? ''}"><path d="M${x} ${y}L${lx - (aside ? Math.sign(dx) * 2 : 0)} ${ly}"/><circle cx="${x}" cy="${y}" r="2.6"/></g>`);
     }
     const drawn = lines.join(''); if (drawn !== d.drawn) marks.innerHTML = d.drawn = drawn;
   };
@@ -144,12 +145,13 @@ export function desk(stage, { still }) {
     if (on && slow > 26 && sharp > 1) { sharp = Math.max(1, sharp - .5); slow = 0; size(); }
     if (on || stale) { stale = false; draw(on ? dt : 0); } if (on) asked = requestAnimationFrame(turn); else last = 0;
   };
-  // The pointer, for a scene that wants it: move(x, y) while it is over the stage, press(x, y) returns true to take hold, then drag(x, y) and drop().
+  // The pointer, for a scene that wants it: move(x, y) while it is over the stage, tap(x, y) for a click or a finger that did not scroll, press(x, y) returns true to take hold, then drag(x, y) and drop().
   let held = null; const at = (e) => { const box = stage.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
   stage.addEventListener('pointerdown', (e) => { if (held === null && now?.press?.(...at(e))) { held = e.pointerId; stage.setPointerCapture(held); e.preventDefault(); d.wake(); } });
   stage.addEventListener('pointermove', (e) => { if (held === e.pointerId) now.drag?.(...at(e)); else if (held === null && e.pointerType !== 'touch') now?.move?.(...at(e)); else return; d.wake(); });
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => { if (held === e.pointerId) { held = null; now.drop?.(); d.wake(); } });
   stage.addEventListener('pointerleave', () => { now?.leave?.(); d.wake(); });
+  stage.addEventListener('click', (e) => { if (!names.contains(e.target)) { now?.tap?.(...at(e)); d.wake(); } });
   d.resize = () => { const was = d.phone; size(); if (was !== d.phone) return d.show(shown); now?.size?.(d); stale = true; draw(0); };
   return d;
 }
