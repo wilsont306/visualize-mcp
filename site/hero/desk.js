@@ -3,6 +3,7 @@
 // The camera looks straight ahead, so whatever faces the reader keeps its true shape.
 import * as T from '../vendor/three.js';
 import { RoomEnvironment } from '../vendor/three.js';
+import { slip } from './slip.js';
 export { T };
 
 // Pale tints of the pens on the desk. Ink draws the outlines; yellow is only for what is happening now.
@@ -41,10 +42,9 @@ export const mat = (color, more = {}) => {
   m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, rise); shader.vertexShader = shader.vertexShader.replace('void main() {', `${RISING}void main() {`).replace('#include <project_vertex>', `#include <project_vertex>\n mvPosition.y = stand(mvPosition); gl_Position = projectionMatrix * mvPosition;`); };
   return m;
 };
-export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const mix = (a, b, u) => a + (b - a) * u;
 export const ease = (u) => (u = clamp(u), u * u * (3 - 2 * u));
-export const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 /* ---- The pen: the same shape a hair larger, seen from the inside ---- */
 const pen = (width, color) => new T.ShaderMaterial({
@@ -60,8 +60,8 @@ const pen = (width, color) => new T.ShaderMaterial({
   // A face seen exactly from its edge has no certain depth, and would leave a hair of ink on what stands before it.
   fragmentShader: 'uniform vec3 color; void main() { if (fwidth(gl_FragCoord.z) > .0006) discard; gl_FragColor = vec4(color, 1.); }',
 });
-// The two pens every outline is drawn with. A thing whose outline changes colour takes a pair of its own.
-export const pens = () => ({ thin: pen(.00024, C.soft), bold: pen(.00041, C.line) });
+// The two pens every outline is drawn with
+const pens = () => ({ thin: pen(.00024, C.soft), bold: pen(.00041, C.line) });
 
 const whole = (g) => { if (g.attributes.pivot) return; g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), n = g.attributes.position.count, all = new Float32Array(n * 4); for (let i = 0; i < n; i++) all.set([c.x, c.y, c.z, 2], i * 4); g.setAttribute('pivot', new T.BufferAttribute(all, 4)); };
 
@@ -90,9 +90,8 @@ export function desk(stage, { still: calm }) {
 
   const names = stage.appendChild(document.createElement('div')); names.className = 'names';
   const marks = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')); marks.setAttribute('class', 'marks'); marks.setAttribute('aria-hidden', 'true');
-  // What is said about the thing one has gone up to, and the way back.
-  const about = stage.appendChild(document.createElement('div')); about.className = 'about'; about.inert = true; about.innerHTML = '<button type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5"/></svg>Whole picture</button><div><b></b><span></span></div>'; const back = about.firstChild; back.addEventListener('click', () => d.zoom());
-  const view = { near: 1, x: 0, y: 0 }, still = () => d.still; let glide = null, came = null, home = null;   // `came`: the name the keyboard went in by, `home`: … and goes back to, once it shows again
+  const about = slip(stage, () => d.zoom());
+  const view = { near: 1, x: 0, y: 0 }, still = () => d.still; let glide = null, home = null;   // `home`: the name the keyboard goes back to, once it shows again
   const shared = pens(), ray = new T.Raycaster(), over = new T.Vector2();
 
   const d = {
@@ -127,18 +126,17 @@ export function desk(stage, { still: calm }) {
     say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== shared.thin && one !== shared.bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
-      held = glide = null; Object.assign(view, { near: 1, x: 0, y: 0 }); d.near = null; stage.classList.remove('near'); about.inert = true; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
+      held = glide = null; Object.assign(view, { near: 1, x: 0, y: 0 }); d.near = null; about.close(); d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; rise.ground.value = next.ground ?? 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
       // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
       tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);
     },
     act() { d.zoom(); now?.act?.(); d.wake(); },
     // Goes up to a place, so that `r` units around it fill the picture, and says what it is; without a place, back to the whole. `id` is for the labels that belong to it.
     zoom(p, r, { id = null, name = '', line = '' } = {}) {
-      if (!p && !d.near) return; const was = d.near, tag = document.activeElement; d.near = p ? id : null; let to = { near: 1, x: 0, y: 0 };
+      if (!p && !d.near) return; const was = d.near; d.near = p ? id : null; let to = { near: 1, x: 0, y: 0 };
       if (p) { const [x, y, s] = d.place(p, 1), near = clamp(Math.min(d.H * .43, d.W * (d.phone ? .4 : .27)) / (r * d.k * s), 1.3, 9); to = { near, x: d.W * (d.phone ? .5 : .61) - x * near, y: d.H * (d.phone ? .44 : .5) - y * near }; }
       if (still()) { Object.assign(view, to); look(); } else glide = { from: { ...view }, to, t: 0, long: was && p ? 620 : 820 };
-      stage.classList.toggle('near', !!p); about.inert = !p; if (p) { about.querySelector('b').textContent = name; about.querySelector('span').textContent = line; about.classList.remove('told'); void about.offsetWidth; about.classList.add('told'); }
-      if (p && !was) { came = names.contains(tag) ? tag : null; back.focus({ preventScroll: true }); } else if (!p) { const keys = back.matches(':focus-visible'); now?.far?.(); if (tag === back) back.blur(); home = keys ? came : null; came = null; } d.onzoom?.(!!p); d.wake();
+      if (p) about.tell(name, line, names); else { now?.far?.(); home = about.close(); } d.onzoom?.(!!p); d.wake();
     },
     play() { if (!on) { on = true; last = 0; d.wake(); } }, pause() { on = false; },
     get info() { return renderer.info.render; },

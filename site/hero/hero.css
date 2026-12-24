@@ -67,16 +67,9 @@
 .hero-stage > .book { z-index: 1; height: calc(100% + 1px); pointer-events: auto; } .book svg { display: block; overflow: visible; } .book .leaf { fill: #f5f3ec; stroke: #2b2a28; stroke-width: 1.2; }
 .book text { fill: #2b2a28; font-family: Newsreader, Georgia, serif; white-space: pre; } .book .bold { font-weight: 700; } .book .slant { font-style: italic; } .book .rules { font-family: var(--mono); }
 .split .hint { visibility: hidden; }
-/* what can be touched on the page: marked with the highlighter under the pointer, cut out of the page when it is open */
-.touch { cursor: pointer; outline: none; } .touch > path:not(.lead), .touch .spot { color: #0000; pointer-events: all; stroke-linejoin: round; stroke-linecap: round; mix-blend-mode: multiply; } .touch .spot { fill: #0000; } .touch .end { fill: var(--ink); stroke: #fff; stroke-width: 1.4; pointer-events: none; }
-.touch.now > path { color: #ffe27a; } .touch.now:hover > path, .touch.now:focus-visible > path { color: #ffd03b; }
+/* what can be touched on the page: marked with the highlighter */
+.touch { cursor: pointer; outline: none; } .touch path { fill: #ffe27a; mix-blend-mode: multiply; } .touch:hover path, .touch:focus-visible path { fill: #ffd03b; }
 .book .pen { fill: #2747a8; font-style: italic; font-weight: 600; } .book .out { fill: #aeaca4; } .book .red { fill: #c0392b; font-style: italic; font-weight: 600; }
-.touch:not(.open):not(.now):hover > path:not(.lead), .touch:not(.open):not(.now):focus-visible > path:not(.lead) { color: #ffe27a; } .touch:hover .spot, .touch:focus-visible .spot { fill: #ffe27a; } .touch:focus-visible text { text-decoration: underline; text-underline-offset: 3px; }
-.touch .lead { stroke: #2b2a28; stroke-width: 1; pointer-events: none; } .touch.open .lead { stroke: var(--ink); }
-.book .named, .book .over { stroke: #f5f3ec; stroke-width: 4; paint-order: stroke; stroke-linejoin: round; } .book .named { fill: var(--ink); font-family: var(--sans); font-weight: 600; }
-.book mask path, .book g > g > path { stroke-linejoin: round; stroke-linecap: round; }
-.fresh { transform-box: fill-box; transform-origin: center; animation: open .42s cubic-bezier(.2, .8, .3, 1); } @keyframes open { from { transform: scale(.02); } }
-@media (prefers-reduced-motion: reduce) { .fresh { animation: none; } }
 
 /* The line, its handle, and what is on either side of it. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle. At the edges the handle stays inside. */
 .hero-stage > .seam { z-index: 2; inset: 0 auto 0 calc(var(--at) * 100%); width: 44px; height: auto; margin-left: -22px; cursor: ew-resize; touch-action: pan-y; transition: opacity .2s; } @media (pointer: fine) { .hero-stage > .seam { width: 20px; margin-left: -10px; } }
