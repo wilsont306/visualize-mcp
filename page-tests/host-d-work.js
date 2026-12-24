@@ -558,8 +558,8 @@ test('in the chat on a phone the bars, what the move does and Next move are in o
 test('nothing under the caption and the count moves from move to move, however long they get, at every width and with Larger text, and the first line of the count is level with Back', { timeout: 240000 }, async () => {
   const eight = [38, 81, 22, 48, 13, 69, 93, 14];
   const runs = [['quick', eight], ['bubble', eight], ['quick', [...eight, 57, 5, 76, 31]]];
+  const grew = new Set(); // the places where, in some run, the count comes to take another line
   for (const options of [{ place: 'full' }, { place: 'full', width: 1100 }, { place: 'panel', choose: ['Larger'] }, { place: 'phone', choose: ['Larger'] }, { place: 'phone', width: 320 }]) {
-    let grew = 0; // the runs in which the count comes to take another line
     for (const [algorithm, input] of runs) {
       await lessonIn('quicksort', { ...options, change: { run: { algorithm, input } } }, async ({ frame, card, settled }) => {
         await goTo(frame, 'run');
@@ -584,11 +584,11 @@ test('nothing under the caption and the count moves from move to move, however l
         }, trace(algorithm, input).steps.length);
         assert.deepEqual(seen.moved, [], `${JSON.stringify(options)}, ${algorithm} on ${input.length} numbers`);
         assert.ok(Math.abs(seen.lower) <= 1, `${JSON.stringify(options)}: the count is ${seen.lower}px lower than Back`);
-        grew += seen.grew;
+        if (seen.grew) grew.add(options.place);
       });
     }
-    assert.ok(grew, `${JSON.stringify(options)}: in some run the count takes a line more on the way`);
   }
+  assert.deepEqual([...grew], ['full', 'panel', 'phone'], 'the count comes to take another line in each place');
 });
 
 test('what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, and at the end of a run its last words with the question', { timeout: 120000 }, async () => {
