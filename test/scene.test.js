@@ -6,7 +6,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { checkLesson, readLesson } from '../src/lesson/check.js';
 import { checkScene } from '../src/scene/check.js';
 import { draw, drawing, print, printing } from '../src/scene/draw.js';
-import { INK, LOOKS, NOW } from '../src/scene/look.js';
+import { INK, LOOKS, NOW, TONES } from '../src/scene/look.js';
 import { model } from '../src/scene/model.js';
 import { frame, layout, placing } from '../src/scene/names.js';
 import { solids } from '../src/scene/solid.js';
@@ -201,6 +201,16 @@ test('only look.js holds a colour of a picture', async () => {
   const rules = [...css.matchAll(/^\s*(\.scene[^{}]*)\{([^{}]*)\}/gm)];
   assert.ok(rules.length > 20, `${rules.length} rules of a picture`);
   for (const [, selector, body] of rules) for (const [, colour] of body.matchAll(/(?:^|[;\s])(?:color|background|fill|stroke):\s*([^;]+)/g)) assert.match(colour.trim(), /^(var\(--scene-[a-z-]+\)|none)$/, selector);
+});
+
+test('the design system’s tables have the colours of look.js', async () => {
+  const design = await readFile(new URL('../docs/design/system.md', import.meta.url), 'utf8');
+  const { light, dark } = LOOKS;
+  const rows = [
+    ...Object.entries({ paper: [light.paper, dark.paper], ink: [light.ink, dark.ink], under: [light.under, dark.under], edge: [INK, INK], now: [NOW, NOW] }).map(([name, colours]) => [`--scene-${name}`, ...colours]),
+    ...Object.entries(TONES).map(([tone, [colour, ink, grey]]) => [tone, colour, ink, grey ? `${Math.round(grey * 100)}%` : 'none']),
+  ];
+  for (const [name, ...cells] of rows) assert.ok(design.includes(`\n| \`${name}\` | ${cells.join(' | ').replace(/#\w+/g, (hex) => hex.toUpperCase())} |`), name);
 });
 
 test('the words on a picture can be read, in both looks and where they are lit', () => {

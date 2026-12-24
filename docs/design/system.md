@@ -182,6 +182,9 @@ Only opacity and colour animate. Nothing slides, grows or moves. A diagram's lab
 After Continue the new step's heading takes focus and sits at the top of the view (within 120px on a phone). With reduced
 motion every duration is 0.
 
+There is one exception. In a 3D picture the line and the steps move, because the movement is what is being taught. It is
+described under "Pictures in 3D" in section 4.
+
 ---
 
 ## 3. Layout by width
@@ -512,6 +515,72 @@ Five kinds. One state set for all of them.
   that line shows, with a fold "All 6 lines".
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.
 
+### Pictures in 3D
+
+A question beside a flat page, as a textbook prints it. After the answer a line crosses the page once, and behind it the
+same thing stands in 3D. `src/scene/` works the picture out and knows no page; `src/page/scene.js` puts it on one.
+
+- **On the card**, from the top: the question, the picture, its caption (what is on it, `--ds-cap` `--ds-text-2`), the
+  answers, the comment.
+- **Until the answer** each part has a letter in a ring, on the picture and in the texts, where a text means the part. The
+  answers have numbers for that reason. No name, no line, and nothing about what is drawn simpler than it is.
+- **After Check** the other answers go, names take the letters' places, and the main button says what comes next. It keeps
+  the keyboard and can't be pressed until the line rests, just left of the thing.
+- **The proof comes before the verdict.** Until the picture has shown the answer (`guess.after`), no word and no mark says
+  how it went, on the card, in the rail or in the outline. There is one try. "Show me" stands where other questions have
+  "Skip": it goes the same way and counts as skipped.
+- **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
+  the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
+- **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
+  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now.
+- **The line** can be pulled with a mouse, a finger or the arrow keys, from edge to edge; `--ds-tap-main` wide to a hand.
+  "Textbook" and "3D" stand beside its grip where there is room. One finger on the picture scrolls the page.
+- **Movement:** the line waits 600ms and crosses in 1600ms; a step takes 700ms. On a device too slow to draw it, a step is
+  there at once. With reduced motion both always are. The words change first, before anything is drawn.
+- **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when
+  the line rests, and each step's words. The drawing itself is silent.
+- **A picture that can't be drawn** has the note for a part that couldn't be shown in its place, and Continue works.
+
+A picture has one look in every style, that of the website's first screen: a sheet of squared paper with ink lines, or the
+same sheet in the dark. Only `src/scene/look.js` holds its colours and line widths. The page sets them on the picture as
+properties of its own, and no rule outside `.scene` uses them:
+
+| Property | Light | Dark | Used for |
+|---|---|---|---|
+| `--scene-paper` | #FBFCFE | #1D1E21 | the sheet, and behind a letter and the words beside the line |
+| `--scene-ink` | #1D2433 | #ECEDF0 | names, letters and their lines, arrows, the line. 7:1 at least on the sheet |
+| `--scene-under` | #FFFFFF | #151618 | the edge under a name's line and an arrow, so that they show on any colour |
+| `--scene-edge` | #1D2433 | #1D2433 | the grip's edge and sign, a word printed on a part, a lit name |
+| `--scene-now` | #FFE27A | #FFE27A | what happens now, and nothing else: a lit name, the grip. A marker line of the same colour lies round the part itself |
+| `--scene-x` | | | where the line is, from the left |
+
+| Size | Value |
+|---|---|
+| Height | 250 to 340px with names beside the thing, 190 to 300px with letters. It is known from the width, before anything is drawn |
+| Names | 13px, weight 560, lines 16px apart; they grow with the Text setting. A ring is 23px, and at most 27px |
+| Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
+| Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px, the line 2px |
+| The grip | 34 × 28px, edge 1.5px, radius `--ds-r-md` |
+
+A part has one of ten tones, the same for one material all through a picture. In 3D it is the colour; on the flat page, which
+is printed in black and white, it is a grey:
+
+| Tone | Colour | Lines inside it | Grey | Such as |
+|---|---|---|---|---|
+| `white` | #FDFDFB | #5A6788 | none | paper, plaster |
+| `cream` | #FBF1CF | #8A6A2C | 5% | a wall, a floor |
+| `straw` | #F0C67C | #7D5116 | 16% | wood, bone, sand, brass |
+| `rose` | #F4BCAB | #93432F | 12% | skin, warm water |
+| `red` | #E58A72 | #7A2A1C | 36% | fire, blood, copper |
+| `sky` | #DBE6FA | #3F5FA5 | 7% | air, steam, glass |
+| `blue` | #A9BFF0 | #2C4A96 | 13% | water |
+| `green` | #8FCBB6 | #1D5B49 | 22% | plants |
+| `violet` | #C6C0EC | #57519A | 18% | what is like none of the others |
+| `grey` | #CBD3E2 | #3F4A63 | 28% | metal, stone |
+
+- Must not: show a name, the line or a verdict early; use green or red to say right or wrong on a picture; move anything
+  else on the card.
+
 ### The review card
 
 - Eyebrow "↻ Review 1 of 2"; the original step's numbered heading; one caption line: You said "about the same". Try it on
@@ -561,7 +630,7 @@ All use the card, the type and the spacing above, at most two short sentences an
 | Radii | 10 | 3 and round (4, 8, 12, 999) |
 | Border and line widths | 3 (1, 2, 3) | 2 (1 edge, 3 rule) |
 | Text colours | 15 | per look: 2 structural, 1 for what is off, 4 result and help, 2 "on" colours |
-| Shadows | 1 inline, 31 declared | 0 |
+| Shadows | 1 inline, 31 declared | 0, but for those drawn in a 3D picture |
 | Icon sizes | 8 | 2 (16, 20), and mark discs at 24, 20 and 16 |
 | Single-line control heights | 11 (26 to 48) | 2 (36 and 44; 44 on touch) |
 | Button looks | main, outline, quiet text, small, how-sure, Ask, Ask list, nav, chips, pills, tabs | 5 kinds, one state set |
