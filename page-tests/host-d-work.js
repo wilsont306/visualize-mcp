@@ -946,6 +946,30 @@ test("in the footage step a file that can't be played leaves a line that says so
   });
 });
 
+test('the boxes for the part of a clip to use stand 8px apart where they take a line each, and the words of the tick for a mirrored clip are close under them', { timeout: 60000 }, async () => {
+  for (const [place, width, choose, wraps] of [['phone', 320, [], true], ['phone', 360, ['Larger'], true], ['phone', 390, [], false], ['chat', 717, [], false]]) {
+    await lessonIn('balisong-y2k', { place, width, choose }, async (host) => {
+      const { frame, card, settled } = host;
+      await goTo(frame, 'you-vs-pro');
+      await loadClip(host);
+      await card.locator('.pro-compare > summary').click();
+      await loadClip(host, 'Load the pro clip');
+      await settled();
+      const rows = await card.locator('.range-row').evaluateAll((all) =>
+        all.map((row) => {
+          const [from, to] = [...row.querySelectorAll('.secs')].map((box) => box.getBoundingClientRect());
+          const words = document.createRange();
+          const tick = row.querySelector('.tick');
+          if (tick) words.selectNodeContents(tick.lastChild);
+          return { apart: to.top > from.top ? Math.round(to.top - from.bottom) : 'one line', under: tick && Math.round(words.getBoundingClientRect().top - to.bottom) };
+        }),
+      );
+      assert.deepEqual(rows.map((row) => row.apart), Array(2).fill(wraps ? 8 : 'one line'), `${width}px ${choose}: from the box of From to the box of to`);
+      assert.ok(rows[0].under >= 8 && rows[0].under <= 14, `${width}px ${choose}: the tick's words ${rows[0].under}px under the boxes`);
+    });
+  }
+});
+
 test('results in these steps are told without their colour: what differs is underlined, the line with the error is strong, and a verdict starts with its word', { timeout: 120000 }, async () => {
   await lessonIn('quicksort', {}, async ({ frame, card }) => {
     await goTo(frame, 'run');

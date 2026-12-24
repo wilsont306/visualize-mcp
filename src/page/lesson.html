@@ -948,7 +948,9 @@ tbody th { font-weight: var(--ds-strong); }
 .clip-stage { position: relative; background: var(--clip); aspect-ratio: 4 / 3; border-radius: var(--ds-r-md); overflow: hidden; }
 .clip-stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s4); }
+/* From and to stand apart where they take a line each. The tick under them has its room inside it, for a finger. */
+.range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
+.range-row > .tick { margin-top: calc(-1 * var(--ds-s2)); padding-block: var(--ds-s2); }
 .secs { width: calc(3 * var(--ds-s6)); }
 :is(.pro-compare, .report) > * + * { margin-top: var(--ds-s3); }
 .pro-compare > summary + * { margin-top: 0; }
