@@ -15,8 +15,8 @@ const unlab = ([L, a, b]) => { const l = (L + .3963 * a + .2158 * b) ** 3, m = (
 export const tint = (from, to, t) => { const a = lab(from), b = lab(to); return unlab(a.map((v, i) => mix(v, b[i], t))); };
 export const steps = (from, to, n) => Array.from({ length: n }, (_, i) => tint(from, to, n > 1 ? i / (n - 1) : 0));
 const paler = (c, t) => c.map((v) => shown(mix(light(v), 1, t)));
-// How much black ink stands for a colour on a page without colours, from 0 to 1: light ones become a few light greys, dark ones stay ink.
-const inked = (c) => { const [l] = lab(c); return l > .72 ? (1 - l) * .75 : l > .62 ? .42 : .82; };
+// How much black ink stands for a colour on a page without colours, from 0 to 1: light ones become a few light greys, dark ones stay ink. White has a trace of it, as 0 is no print at all.
+const inked = (c) => { const [l] = lab(c); return l > .72 ? Math.max(.004, (1 - l) * .75) : l > .62 ? .42 : .82; };
 
 /* ---- Cutting: a field on a grid, and the outlines where it passes a level (inside is below it, and on the left hand) ---- */
 export function field(f, [x0, z0, x1, z1], step) {
@@ -65,7 +65,7 @@ export class Pile {
     const { m, place } = this; place.push(m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size); this.normal.push((nx * m.c - nz * m.s) * 127, ny * 127, (nx * m.s + nz * m.c) * 127, 0);
     this.paper.push(paper[0], paper[1], paper[2], this.i); this.print.push(print[0], print[1], print[2], print[3]); return place.length / 3 - 1;
   }
-  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them; on the flat page `print`, its colour, and `ink`, how black it is there without colours;
+  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them; on the flat page `print`, its colour, and `ink`, how black it is there without colours, or 0: nothing is printed there, and the squares of the page go on through it;
   // `pen`: [colour, weight in 3D, on the page] of the line along the edge.
   sheet(shapes, { y, t = .04, top, side, lip, print = top, ink = inked(print), pen, bevel = Math.min(.009, t * .3), inside = true }) {
     top = rgb(top); print = [...rgb(print), ink * 255]; side = side ? rgb(side) : paler(top, .28); lip = lip ? rgb(lip) : paler(side, .35);

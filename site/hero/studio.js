@@ -13,17 +13,18 @@ const COLUMNS = 512, COMES = 250;       // how finely the picture remembers what
 const COLOUR = `const vec3 PAPER = vec3(.984, .988, .996), INK = vec3(.114, .141, .200), MARKER = vec3(1., .863, .373);   // of the page: as it is shown, not as light
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 shown(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }`;
+const SQUARES = 'uniform float square; float ruled(vec2 p) { vec2 q = p / square, w = fwidth(q) * .62, d = abs(fract(q - .5) - .5), l = 1. - smoothstep(w * .6, w * 1.6, d); return max(l.x, l.y) * .9; }';   // the page is ruled in squares
 const BOTH = 'layout(location = 0) out vec4 onPage; layout(location = 1) out vec4 inLight;';
 
-// Where a thing of a player is now: the four columns of its matrix, and in their last row its tone, and how lit it is, or below 0 how pale. \`by\`: 0 nothing here is a player's, 1 each thing has its number, 2 it is one of a crowd.
+// Where a thing of a player is now: the four columns of its matrix, and in their last row its tone, and how lit it is, or below 0 how pale. `by`: 0 nothing here is a player's, 1 each thing has its number, 2 it is one of a crowd.
 const THING = `uniform highp sampler2D moves; uniform int by;
 mat4 thing(float number) { int i = by > 1 ? gl_InstanceID : int(number * 255. + .5); return mat4(texelFetch(moves, ivec2(0, i), 0), texelFetch(moves, ivec2(1, i), 0), texelFetch(moves, ivec2(2, i), 0), texelFetch(moves, ivec2(3, i), 0)); }`;
-const SHEET = `attribute vec4 paper, print; varying vec3 colour, pale, page, place, lean; varying float mark; ${COLOUR} ${THING}
+const SHEET = `attribute vec4 paper, print; varying vec3 colour, pale, page, place, lean; varying float mark, none; ${COLOUR} ${THING}
 #ifdef USE_INSTANCING
   attribute vec4 tone;
 #endif
 void main() {
-  vec4 p = vec4(position, 1.); vec3 n = normal; colour = linear(paper.rgb); pale = linear(print.rgb); page = ${BLACK ? 'mix(PAPER, INK, print.a)' : 'print.rgb'}; mark = 0.;
+  vec4 p = vec4(position, 1.); vec3 n = normal; colour = linear(paper.rgb); pale = linear(print.rgb); page = ${BLACK ? 'mix(PAPER, INK, print.a)' : 'print.rgb'}; none = step(print.a, 0.); mark = 0.;
   #ifdef USE_INSTANCING
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n; colour *= linear(tone.rgb);
   #endif
@@ -51,19 +52,19 @@ vec3 lit(vec3 paper, vec3 n) {
   vec3 deep = pow(paper, vec3(1. + .30 * (1. - s) + .35 * (1. - sky)));                // in shade a colour gets deeper, not grey
   return deep * (vec3(.40, .475, .60) * (.74 + .26 * n.y) * sky + vec3(.60, .525, .40) * s * mix(sky, 1., .55));
 }`;
-// \`faint\`: how pale a part is while one points at another one; \`told\`: how lit it is in a story, or below 0 how pale.
-const PAINT = `${BOTH} varying vec3 colour, pale, page, lean; varying float mark; uniform float faint, told; ${COLOUR} ${LIGHT}
+// `faint`: how pale a part is while one points at another one; `told`: how lit it is in a story, or below 0 how pale; `none`: nothing of it is printed, so that one sees the squares of the page there.
+const PAINT = `${BOTH} varying vec3 colour, pale, page, lean; varying float mark, none; uniform float faint, told; ${COLOUR} ${SQUARES} ${LIGHT}
 void main() {
-  float on = clamp(mark + told, 0., 1.), gone = max(faint, -mark - told); vec3 yellow = linear(MARKER);
-  onPage = vec4(mix(page * mix(vec3(1.), MARKER, on), PAPER, gone), 1.); inLight = vec4(shown(mix(mix(lit(mix(colour, yellow, on), normalize(lean)), mix(pale, yellow, on), ${PRINT.toFixed(2)}), vec3(.80, .85, .95), gone)), 1.);
+  float on = clamp(mark + told, 0., 1.), gone = max(faint, -mark - told); vec3 yellow = linear(MARKER), way = place - cameraPosition, bare = mix(PAPER, INK, ruled(cameraPosition.xz - way.xz / way.y * cameraPosition.y) * .10);
+  onPage = vec4(mix(mix(page, PAPER, gone), bare, none) * mix(vec3(1.), MARKER, on), 1.); inLight = vec4(shown(mix(mix(lit(mix(colour, yellow, on), normalize(lean)), mix(pale, yellow, on), ${PRINT.toFixed(2)}), vec3(.80, .85, .95), gone)), 1.);
 }`;
 // The page itself, with its squares.
-const GROUND = `${BOTH} uniform float square; ${COLOUR} ${LIGHT}
+const GROUND = `${BOTH} ${COLOUR} ${SQUARES} ${LIGHT}
 void main() {
-  vec2 q = place.xz / square, w = fwidth(q) * .62, d = abs(fract(q - .5) - .5), l = 1. - smoothstep(w * .6, w * 1.6, d); float rule = max(l.x, l.y) * .9; vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), rule);
+  float rule = ruled(place.xz); vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), rule);
   onPage = vec4(${BLACK ? 'mix(PAPER, INK, rule * .10)' : 'shown(c)'}, 1.); inLight = vec4(shown(mix(lit(c, vec3(0., 1., 0.)), c, ${PRINT.toFixed(2)})), 1.);
 }`;
-// A line from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. \`thick\`: how many pixels it is on the page and in the light, and how far off its middle one is.
+// A line from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
 const LINE = `attribute vec3 a, b; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; varying float mark; ${COLOUR} ${THING}
 vec4 nearer(vec3 p) { vec4 v = modelViewMatrix * vec4(p, 1.); v.xyz *= 1. - .010 / -v.z; return projectionMatrix * v; }
 void main() {
@@ -79,7 +80,7 @@ void main() {
   onPage = vec4(mix(${BLACK ? 'INK' : 'shown(tone * .5)'}, PAPER, gone), a); inLight = vec4(shown(mix(tone, vec3(.6, .66, .78), gone)), b);
 }`;
 const FULL = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-// The page at the left of the line, the light at its right. \`passed\` says of every column of the picture how far it has come up since the line passed it.
+// The page at the left of the line, the light at its right. `passed` says of every column of the picture how far it has come up since the line passed it.
 const JOIN = `uniform sampler2D page, light, passed; uniform float line; varying vec2 at;
 void main() {
   float n = ${COLUMNS}., next = (floor(line * n + .5) + .5) / n, u = texture2D(passed, vec2(at.x > line ? max(at.x, next) : min(at.x, next - 1. / n), .5)).r; ivec2 p = ivec2(gl_FragCoord.xy);
