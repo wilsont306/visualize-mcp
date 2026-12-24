@@ -73,7 +73,7 @@ export const lean = (h) => .59 + .10 * h / TOP;
 // … and how many steps down that is. Along the outside the stone is left as it was, but for the place where the way goes in; and around the hidden corridor it stays, so that this lies in it.
 export const stone = ([n, h]) => { const full = lean(h), t = clamp((nearest([n, h]) - 4) / 40), down = behind([n, h], 2.5) < 2.5 ? 2 : Math.round((1 - t) * (full - FLOOR) / STEP); return [Math.max(FLOOR, full - down * STEP), down]; };
 export const over = ([n, h]) => Math.max(...[[0, 0], [-3, 0], [3, 0], [0, 2.4], [0, -2.4]].map(([a, b]) => stone([n + a, h + b])[0])) + .012;   // just over all stone around a place
-export const LINED = .21, WAY = .175, HEART = .25;     // the white stone around the ways, the ways themselves, and the granite of the King's Chamber
+export const LINED = .21, WAY = .175, HEART = .25, DEEP = over([85, 21]);     // the white stone around the ways, the ways themselves, the granite of the King's Chamber, and the stone around the hidden corridor
 export const BEDS = [0, -10.6, -14.6, -18.6, -22.4, -26, -29.8, -34].map((h, i) => ({ h, y: -.03 - i * .046, wave: (n) => (i ? .35 * Math.sin(n * .031 + i * 1.7) + .22 * Math.sin(n * .21 + i * 2.3) + .16 * Math.sin(n * .53 + i) : 0) }));
 export const rock = ([n, h]) => BEDS.findLast((b) => h <= b.h + b.wave(n))?.y ?? BEDS[0].y;
 
