@@ -117,7 +117,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-card-max` | 696px | the card at 1050px+ (prose stays held to `--ds-measure`; the room is for the run, code and tables) |
 | `--ds-photo` | 248px | the opening page's figure column at 600px+ |
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
-| `--ds-picture` | 360px; 280 in the chat | the tallest a drawing, a step's photo or a clip may be |
+| `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
@@ -538,9 +538,15 @@ Five kinds. One state set for all of them.
 - Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
   orange. A part that is not in play steps back; its label keeps its contrast, in `--ds-text-2`.
 - Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave: the blank a lesson
-  puts round its shapes is not drawn. In the margins at the sides while the shapes keep four fifths of their size; else (a
-  phone) above and below their shapes, two side by side at most.
-- A leader line runs from every label to its part. The place with the shortest line wins, and no line runs through a word.
+  puts round its shapes is not drawn. The shapes are at most `--ds-picture` tall, and rows of labels over and under them
+  may add about a quarter.
+- A label stands in its own shape where its words fit, with no line, and hatching stops behind it: the number in a tree's
+  circle, the name in a box. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
+- Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
+  be: between the shapes, beside them, or over and under them.
+- No line runs through a word. While there is another way, none runs through another shape with a label either, and a label
+  right by such a shape (within a line's height) is as near its own. The shapes get smaller for that, never the words.
+- Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
 - Must not: shrink the words with the drawing, or say in its name what the question asks.
 
