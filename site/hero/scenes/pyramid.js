@@ -19,9 +19,9 @@ const OWN = { spaces: 'king', roof: 'king', coffin: 'king', crack: 'king', niche
 const near = (spot) => ({
   king: { at: spot(-9, 53.6, .2), r: .44, rise: 54, inner: [['roof', spot(-15.4, 63.4, .3), [.56, -.42]], ['spaces', spot(-12.9, 58.45, HEART), [.56, -.17]], ['crack', spot(-12.6, 49.7, HEART), [.56, .1]], ['coffin', spot(-11.2, 43.7, HEART), [.56, .37]]] }, crack: { at: spot(-11, 49.2, .25), r: .16, rise: 48 },
   roof: { at: spot(-11, 62.5, .3), r: .24 }, spaces: { at: spot(-11, 55.4, .25), r: .26 }, coffin: { at: spot(-10.6, 45.4, .22), r: .15 },
-  gallery: { at: spot(17, 40, .2), r: .95, rise: 54, inner: [['unseen', spot(8, 62, .3), [1.1, -.85]], ['steps', spot(9, 44, .2), [.33, .84]], ['person', spot(23.5, 31.9, LINED), [-.3, .8]]] }, steps: { at: spot(16, 39, .2), r: .25, rise: 48 }, unseen: { at: spot(21, 58, .25), r: .62, rise: 54 }, person: { at: spot(22, 34, .16), r: .2, rise: 48 },
+  gallery: { at: spot(17, 40, .2), r: .95, rise: 54, inner: [['unseen', spot(8, 62, .3), [1.1, -.85]], ['steps', spot(9, 44, .2), [.33, .84]], ['person', spot(22, 32.2, LINED), [-.3, .8], .055]] }, steps: { at: spot(16, 39, .2), r: .25, rise: 48 }, unseen: { at: spot(21, 58, .25), r: .62, rise: 54 }, person: { at: spot(22, 34, .16), r: .2, rise: 48 },
   queen: { at: spot(0, 25.2, .2), r: .24, inner: [['niche', spot(-1, 22.4, .18), [.32, .12]]] }, niche: { at: spot(-.6, 23.8, .18), r: .12 },
-  mouth: { at: spot(90, 14.5, .25), r: .72, rise: 54, inner: [['slabs', spot(90.7, 24, DEEP), [-.5, -.8]], ['hidden', spot(83, 20.95, DEEP), [.42, -.86]], ['plug', spot(72.4, 6.8, .2), [.5, .66]], ['way', spot(84, 9.2, .18), [-.3, .55]], ['visitor', spot(126, 2.4, .02), [-1.12, .02]]] }, visitor: { at: spot(117, 5, .1), r: .3, rise: 54 }, plug: { at: spot(72.5, 6.9, .2), r: .2 },
+  mouth: { at: spot(90, 14.5, .25), r: .72, rise: 54, inner: [['slabs', spot(90.7, 24, DEEP), [-.5, -.8]], ['hidden', spot(83, 20.95, DEEP), [.42, -.86]], ['plug', spot(72.4, 6.8, .2), [.5, .66]], ['way', spot(84, 9.2, .18), [-.3, .55]], ['visitor', spot(126, 1, .02), [-1.12, .02], .055]] }, visitor: { at: spot(117, 5, .1), r: .3, rise: 54 }, plug: { at: spot(72.5, 6.9, .2), r: .2 },
   slabs: { at: spot(89.4, 21.8, .22), r: .2, inner: [['hidden', spot(84.5, 20.95, DEEP), [.5, -.5]]] }, hidden: { at: spot(86.6, 21.8, .2), r: .2 },
   pit: { at: spot(-3, -27, -.3), r: .5, rise: 62, inner: [['rock', spot(-32, -22, -.25), [.75, -.3]], ['well', spot(21.5, -20, -.2), [-.75, -.4]]] }, well: { at: spot(33, 2, 0), r: .95, rise: 54 },
 });
@@ -29,11 +29,11 @@ const near = (spot) => ({
 const here = { casing: (at) => ({ at, r: .42, inner: [['stone', [at[0] - Math.sign(at[0]) * .5, at[1], at[2] + .2], [Math.sign(at[0]) * -.6, .72]]] }), stone: (at) => ({ at, r: .3 }), rock: ([x, y, z]) => ({ at: [x, y, Math.min(z, 2.45)], r: .55 }), way: (at) => ({ at, r: .32 }), shaft: (at) => ({ at, r: .36 }) };
 const wide = (spot) => ({
   eye: eye(false), fit: { tall: 6.3, wide: 10, words: 200 }, rest: -.95, near: near(spot),
-  names: [['gallery', spot(36.5, 28.2, LINED), [-3.35, -1.62]], ['mouth', spot(99.3, 16.9, LINED), [-5.0, .1]], ['casing', spot(-39.5, 93.6, .46), [2.95, -2.05]], ['king', spot(-15.2, 47.6, HEART), [3.85, -.98]], ['queen', spot(-3.6, 23.6, LINED), [4.6, .1]], ['pit', spot(-7.8, -29.1, -.3), [4.95, 2.05]]],
+  names: [['gallery', spot(36.5, 28.2, LINED), [-3.35, -1.62]], ['mouth', spot(99.3, 16.9, LINED), [-5.0, .1]], ['casing', spot(-39.5, 93.6, .46), [2.95, -2.05]], ['king', spot(-14.4, 47.2, HEART), [3.85, -.98]], ['queen', spot(-3.6, 23.6, LINED), [4.6, .1]], ['pit', spot(-5.2, -29.4, -.3), [4.95, 2.05], .17]],
 });
 const small = (spot) => { const from = near(spot); return {
   eye: eye(true), fit: { tall: 6.9, wide: 9.3, words: 0 }, rest: -.75,
-  names: [['king', spot(-15.2, 49.6, HEART), [1.35, -2.35]], ['gallery', spot(36.5, 28.2, LINED), [-1.5, -2.2]], ['mouth', spot(99.3, 16.9, LINED), [-3.5, -1.5]], ['pit', spot(-7.8, -29.1, -.3), [.62, 3.3]]],
+  names: [['king', spot(-13.2, 55.2, HEART), [1.35, -2.35]], ['gallery', spot(36.5, 28.2, LINED), [-1.5, -2.2]], ['mouth', spot(99.3, 16.9, LINED), [-3.5, -1.5]], ['pit', spot(-5.2, -29.4, -.3), [.62, 3.3], .17]],
   // … a little further to the left there, so that the names have room beside it, and without the person outside, who does not come into the picture
   near: { ...from, mouth: { ...from.mouth, inner: from.mouth.inner.slice(0, 4) }, king: { ...from.king, at: spot(-13.4, 53.6, .2) }, pit: { at: spot(7, -19, -.2), r: .8, rise: 60, inner: [['rock', spot(-2.5, -15.5, -.2), [.55, -.36]], ['well', spot(23.7, -15.4, -.2), [-.16, -.62]]] } },
 }; };
