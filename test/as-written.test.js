@@ -112,6 +112,7 @@ test('a number stands by its letters with or without a space, but not where code
     ['2H2O', ['2 H2O'], ['H2O', '2 H20']],
     ['3 x 4 = 12', ['3x4=12'], ['34 = 12']],
     ['CO2', ['CO 2'], ['CO', 'CO22']],
+    ['Ca2+', ['Ca 2+'], ['Ca+', 'Ca3+']],
     ['Apollo 11', ['Apollo11'], ['Apollo 1 1']],
     ['row 3', ['row3'], ['row 33']],
     ['row3', ['Row3'], ['row 3']],
@@ -148,10 +149,15 @@ test('in plain words a hyphen is a space, and a word in front may be left out', 
     ['a 1', ['a1'], ['1']],
     ['a e i o u', [], ['e i o u']],
     ['at -5 °C', ['-5 °C'], ['5 °C']],
-    // The "a" is a letter or part of the amount, or a word in Spanish or French.
+    // A note or a blood group. But "a minor" is a person.
+    ...['minor', 'major', 'flat', 'sharp', 'natural', 'positive', 'negative'].map((rest) => [`A ${rest}`, [`a ${rest}`, `A-${rest}`], [rest]]),
+    ['A flat major', ['A-flat major'], ['flat major', 'A major']],
+    ['a minor', ['minor'], []],
+    ['A minority', ['minority'], []],
+    // The "a" is a letter or part of the amount, or a word in Spanish, Italian or French.
     ...['and b', 'or b', 'in words', 'is None', 'if x else b', 'few', 'little'].map((rest) => [`a ${rest}`, [], [rest]]),
-    ...['la una', 'las dos', 'los padres', 'mi madre', 'mis padres', 'tu madre', 'tus padres', 'su madre', 'sus padres', 'casa', 'veces', 'menudo'].map((rest) => [`a ${rest}`, [], [rest]]),
-    ...['mangé', '20 ans', 'faim', 'soif', 'peur', 'fini', 'choisi', 'vendu', 'perdu', 'attendu', 'eu', 'vu', 'lu', 'bu', 'pris', 'dit'].map((rest) => [`a ${rest}`, [], [rest]]),
+    ...['la una', 'las dos', 'los padres', 'mi madre', 'mis padres', 'tu madre', 'tus padres', 'su madre', 'sus padres', 'casa', 'tiempo', 'veces', 'menudo', 'scuola', 'destra', 'sinistra'].map((rest) => [`a ${rest}`, [], [rest]]),
+    ...['mangé', '20 ans', 'faim', 'soif', 'peur', 'fini', 'choisi', 'vendu', 'perdu', 'attendu', 'eu', 'vu', 'lu', 'bu', 'pu', 'voulu', 'connu', 'dormi', 'fait', 'pris', 'appris', 'compris', 'dit'].map((rest) => [`a ${rest}`, [], [rest]]),
     ['a taxi', ['taxi'], []],
     ['a 3 × 4 grid', ['3 × 4 grid'], []],
     ['an der Wand', [], ['der Wand']], // German

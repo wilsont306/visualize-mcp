@@ -80,8 +80,8 @@ const NO_LEAD = new RegExp(
   `^(?:at )?${anyOf(
     /at (?:all|first|last|least|most|once)$/,
     /a (?:and|or|in|is|if|few|little)\b/,
-    /a (?:las?|los|mis?|tus?|sus?|casa|veces|menudo)\b/,
-    /a (?:\p{N}+ ans|faim|soif|peur|fini|choisi|vendu|perdu|attendu|eu|vu|lu|bu|pris|dit)\b|a .*[ß-öø-ž]/,
+    /a (?:las?|los|mis?|tus?|sus?|tiempo|veces|menudo|casa|scuola|destra|sinistra)\b/,
+    /a (?:\p{N}+ ans|faim|soif|peur|fini|choisi|vendu|perdu|attendu|eu|vu|lu|bu|pu|voulu|connu|dormi|fait|pris|appris|compris|dit)\b|a .*[ß-öø-ž]/,
     /an (?:d|ein)/,
   )}`,
   'u',
@@ -202,9 +202,9 @@ function same(t, a, words) {
   pattern = pattern.replace(/\n+/g, ' ?').replace(/\0/g, () => escaped(whole.shift() ?? '\0'));
   return new RegExp(`^${pattern}$`, 'u').test(t);
 }
-// A name in small letters has its number with it, as in code: "python 3" is not "python3", while "CO 2" is "CO2" and the x in
-// 8.5"x11" is no name.
-const NAMES = /(?<![\p{L}\p{N}]|\p{N}['"])\p{L}*\p{Ll}\p{N}/gu;
+// A name in small letters has its number with it, as in code: "python 3" is not "python3", while "CO 2" is "CO2", "Ca 2+" is
+// "Ca2+" and the x in 8.5"x11" is no name.
+const NAMES = /(?<![\p{L}\p{N}]|\p{N}['"])\p{L}*\p{Ll}(?<!\p{Lu}\p{Ll})\p{N}/gu;
 function hasNames(t, want) {
   let from = 0;
   return (want.match(NAMES) ?? []).every((name) => (from = t.indexOf(name.toLowerCase(), from) + 1));
@@ -240,6 +240,8 @@ export function sameText(typed, accepted) {
   // ".card-title", ":first-child" and "--dry-run" are no words but names in code.
   const words = PLAIN.test(a) && !/^[-.:]/.test(unwrapped(plain(want)));
   if (same(t, a, words)) return true;
+  // The A of "A minor" is a note, and that of "A positive" a blood group.
+  if (/^A (?:minor|major|flat|sharp|natural|positive|negative)\b/.test(want)) return false;
   const [front, lead] = [t, a].map((s) => (NO_LEAD.test(s) ? '' : s.match(LEAD)[0]));
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length), words);
 }
