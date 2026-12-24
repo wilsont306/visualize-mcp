@@ -62,7 +62,7 @@ export function* parts(phone) {
       // where the next slice would stand, once this one is cut in two
       dashed(next, [[m, h], [m, height(m)], [x + w, height(m)]].map(([a, b]) => { const c = Math.min(y, most(b, FRONT + .01)), [X, Z] = on(a, b, c); return [X, c, Z]; }), [DEEP, 1.5, 0]); if (h) change(next, one, y);
     }
-    const edge = pile(), [r] = on(all[1].x + GAP, 0, high); face(edge, { outer: keep([[r - 1, AXIS], [r, AXIS], [r, high], [r - 1, high]], beyond(L, X + all[1].x * U)) }, FRONT + FACE * 2, tint(P.wallSide, P.wall, .8), P.grey);   // beside the first slice that has a height
+    const edge = pile(), [r] = on(all[1].x + GAP, 0, high); face(edge, { outer: keep([[r - 1, AXIS], [r, AXIS], [r, high], [r - 1, high]], beyond(L, X + all[1].x * U)) }, FRONT + FACE * 1.5, tint(P.wallSide, P.wall, .8), P.grey);   // beside the first slice that has a height
     yield thing('missed', p); yield thing('missed', edge, { player: 'six', bare: true }); yield thing('next', next, { from: NEAR, bare: true });
   }
 
@@ -77,7 +77,7 @@ export function* parts(phone) {
       const l = cut(x + GAP, x + w - GAP, high), front = l.filter(([, z]) => Math.abs(z - FRONT) < 1e-3).map(([a]) => a).sort((a, b) => a - b); short.pen(l.map(([a, b]) => [a, high, b]), [INK, 1.1, 0], true); for (const a of front) short.pen([[a, high, FRONT + FACE], [a, AXIS, FRONT + FACE]], [INK, .9, 0]); upon(p, front, high, FRONT + FACE, P.sliceSide, P.grey);
       squares(rules, on, [END, 2], ([a, b]) => a > x + GAP * 2 && a < x + w - GAP * 2 && b < end(a) - GAP * 2 && on(a, b, high)[1] < FRONT, high, grid);
       printed(tall, on, [[x, 0], [x, h - STUD / U]], 1.2); printed(tall, on, [[x + STUD / U, h], [x + w, h], [x + w, down && x + w < END ? height(x + w) + STUD / U : 0]], 1.2);
-      const c = free(x, Math.min(x + w, END - (phone ? .1 : .06))); stamp(words, told(w * h), c, Z - .036 * U, (phone ? .3 : .27) * S); stamp(fine, `½ × ${h}`, c, Z - .17 * U, .085 * S);
+      const c = free(x, Math.min(x + w, END - .06)); stamp(words, told(w * h), c, Z - .036 * U, .28 * S); stamp(fine, `½ × ${h}`, c, Z - .17 * U, .085 * S);
     });
     stamp(words, '0', X + .37 * U, Z - .02 * U, .24 * S); squares(tall, on, [END, 2], ([x, y]) => y < Math.min(height(x), all.find((q) => x <= q.x + q.w).h) && all.every((q) => hyp(q.x - x, q.h - y) * U > STUD), PRINT, [INK, 0, P.squares]);
     yield thing('slice', short, { player: 'six' }); yield thing('slice', tall); yield thing('slice', rules, { player: 'squares', bare: true }); yield thing('slice', words, { player: 'heights', bare: true }); yield thing('slice', fine, { bare: true, from: NEAR }); yield thing('slice', leaves, { from: NEAR });
@@ -98,13 +98,13 @@ export function* parts(phone) {
   }
 
   /* ---- The curve: the wall itself, and a stud wherever a slice takes its height from it. On the page both are ink. ---- */
-  const coral = { top: P.wall, side: P.wallSide, deep: P.deep }, edge = [P.wallInk, 1.5, 0], THICK = phone ? 3.6 : 4.3;
+  const coral = { top: P.wall, side: P.wallSide, deep: P.deep }, edge = [P.wallInk, 1.5, 0], THICK = phone ? 3.6 : 4.3, LAP = .01;   // LAP: so far do two pieces lie on each other that meet, so that nothing shines through between them
   {
-    const p = pile(), low = pile(); raise(p, ridge(0, LAST), 0, HALF, { ...coral, pen: [null, edge] }); raise(p, ridge(0, STEEP), -HALF, 0, { ...coral, pen: [edge] }); raise(p, ridge(STEEP, LAST), -HALF, 0, { ...coral, deep: P.wallSide, foot: high - .02, ink: P.grey, pen: [edge] });
+    const p = pile(), low = pile(); raise(p, ridge(0, LAST), 0, HALF, { ...coral, pen: [null, edge] }); raise(p, ridge(0, STEEP), -HALF, LAP, { ...coral, pen: [edge] }); raise(p, ridge(STEEP, LAST), -HALF, LAP, { ...coral, deep: P.wallSide, foot: high - .02, ink: P.grey, pen: [edge] });
     // From where it ends the curve goes on down to the axis on the front of the figure.
-    const curve = along(LAST, END, 30, (x) => [X + x * U, 0, Z - height(x) * U]), [end] = cutOff(along(STEEP, END, 200, (x) => on(x, height(x), high))).reduce((a, b) => (a[0] > b[0] ? a : b)), z = FRONT + HALF, to = upright(L, z), rims = [HALF, -HALF].map((d) => beside(curve, d * 1.1).map(([x, , z]) => to(x, z)));
-    face(low, { outer: keep([...along(2.6, END, 60, (x) => stand(X + x * U, Z - height(x) * U)), stand(X + 2.6 * U, Z)], ([a]) => a - end) }, FRONT + FACE * 2, P.wallSide, P.grey);
-    face(low, { outer: [...rims[0], ...rims[1].reverse()] }, z, P.wallFront, 0); for (const l of rims) low.pen(l.map(([a, b]) => [a, b, z]), edge);
+    const curve = along(LAST, END, 30, (x) => [X + x * U, 0, Z - height(x) * U]), [end] = cutOff(along(STEEP, END, 200, (x) => on(x, height(x), high))).reduce((a, b) => (a[0] > b[0] ? a : b)), z = FRONT + HALF, to = upright(L, z), rims = [HALF, 0, -HALF].map((d) => beside(curve, d * 1.1).map(([x, , z]) => to(x, z)));
+    face(low, { outer: keep([...along(2.6, END, 60, (x) => stand(X + x * U, Z - height(x) * U)), stand(X + 2.6 * U, Z)], ([a]) => a - end + LAP) }, FRONT + FACE * 1.5, P.wallSide, P.grey);
+    [0, P.grey].forEach((ink, i) => { face(low, { outer: [...rims[i], ...rims[i + 1].slice().reverse()] }, z, P.wallFront, ink); low.pen(rims[i * 2].map(([a, b]) => [a, b, z]), edge); });
     for (const { x, w } of all) printed(p, on, along(x, x + w, 40, (t) => [t, height(t)]).filter(([a, b]) => all.every((q) => hyp(q.x - a, q.h - b) * U > STUD)), THICK);
     yield thing('curve', p); yield thing('curve', low, { bare: true }); yield { part: 'curve', ...crowd(pile().sheet(disc(0, 0, STUD, 28), { y: .06, t: .06, top: WHITE, side: P.rulerSide, ink: 0, pen: [INK, 1.3, 1.4], bevel: .012 }), Array(CUTS[2]).fill({})), player: 'studs', bare: true };
   }
@@ -113,8 +113,8 @@ export function* parts(phone) {
   {
     const p = pile(), wide = .17, ruler = (a, b) => p.sheet(box(up(...a, AXIS), up(...b, AXIS)), { y: AXIS, t: .05, top: P.ruler, side: P.rulerSide, ink: 0 }), RIGHT = (phone ? 3.2 : 3.17) * U, HIGH = (phone ? 2.27 : 2.16) * U;
     ruler([X - wide, Z], [X + RIGHT - .1, Z + wide]); ruler([X - wide, Z - HIGH + .1], [X, Z + wide]);
-    const mark = (l, pen) => p.pen(l.map(([x, z]) => { const [a, b] = up(x, z, AXIS); return [a, AXIS, b]; }), pen);
-    mark([[X - wide, Z], [X + RIGHT, Z]], [INK, 1.3, 1.6]); mark([[X, Z + wide], [X, Z - HIGH]], [INK, 1.3, 1.6]);
+    const mark = (l, pen, h = AXIS) => p.pen(l.map(([x, z]) => { const [a, b] = up(x, z, h); return [a, h, b]; }), pen);
+    mark([[X, Z + wide], [X, Z - HIGH - .06]], [INK, 1.3, 1.6]); mark([[X - wide, Z], [X + RIGHT + .06, Z]], [INK, 2.6, 0], AXIS + .03); for (const [a, b] of [[-wide, -STUD], [STUD, RIGHT + .06]]) printed(p, on, [[a / U, 0], [b / U, 0]], 1.6);   // the x axis runs before the fronts that stand along it, and on the page over everything but the stud
     for (let i = 0; i <= 12; i++) mark([[X + i * U / 4, Z], [X + i * U / 4, Z + (i % 4 ? .07 : .14)]], [INK, .7, i % 4 ? .7 : 1.1]); for (let i = 0; i <= 8; i++) mark([[X, Z - i * U / 4], [X - (i % 4 ? .07 : .14), Z - i * U / 4]], [INK, .7, i % 4 ? .7 : 1.1]);
     const arrow = (x, z, dx, dz) => p.sheet(shape([[x + dx * .2, z + dz * .2], [x - dz * .075, z + dx * .075], [x + dx * .04, z + dz * .04], [x + dz * .075, z - dx * .075]].map(([a, b]) => up(a, b, AXIS))), { y: AXIS + .01, t: .05, top: INK, ink: 1 });
     arrow(X + RIGHT, Z, 1, 0); arrow(X, Z - HIGH, 0, -1);
@@ -143,7 +143,7 @@ export function* parts(phone) {
       for (let j = 0; j < LEAVES; j++) { const [a, b] = [j, j + 1].map((k) => mix(from, upto, k / LEAVES)); if (at(...run(b), tray)[1] === FOOT && !lying) continue; leaf(q, first + (lying ? j : LEAVES - 1 - j), strip(a, b).outer, tray); if (j) leaves.pen([0, 1].map((v) => { const [x, z] = at(...run(a, v), tray); return [x, tray, z]; }), hair); }
       q.pen(strip(from, upto).outer.map(([x, z]) => [x, tray, z]), [INK, 1.1, 0], true); if (u + long < full) printed(q, place, [run(u + long, 0), run(u + long, 1)], 1.2);
       squares(q, place, [A, B], ([a, b]) => { const v = lying ? a : b; return v > from + .01 && v < upto - .01 && place(a, b, tray)[1] < FOOT; }, tray, grid);
-      if (!lying) { const size = long > .4 ? .36 : .25; words.one(x / w); type(words, told(long), X + V / 2, Z - mix(Math.max(from, low), upto, .5) * V + size * .345, size, .5, { h: tray + .012, top: P.number }); } u += long;
+      if (!lying) { const size = long > .4 ? .36 : .225; words.one(x / w); type(words, told(long), X + V / 2, Z - mix(Math.max(from, low), upto, .5) * V + size * .345, size, .5, { h: tray + .012, top: P.number }); } u += long;
     }
     squares(q, place, [A, B], ([a, b]) => (lying ? a : b) < full, PRINT, [INK, 0, P.squares]);
     yield thing('exact', p); yield thing('sum', q, { player: 'five' }); if (!lying) yield thing('sum', words, { player: 'areas', bare: true }); yield thing('sum', leaves, { from: NEAR });

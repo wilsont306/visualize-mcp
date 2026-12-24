@@ -18,9 +18,9 @@ function layout(phone) {
   const views = {
     curve: near(spot(on, 1.55, 1.35, high), 1.75, [['stud', edge, [-1.1, -.5], [-.5, -.5]]]), stud: near(edge, .55),
     slice: near(spot(on, 1.06, .45, high), 1.3, [['leaf', leaf, [1.35, -.1], [.3, .1]], ['stud', edge, [-.8, -1.35], [-.5, -.75]]]), leaf: near(leaf, .4),
-    missed: near(spot(on, 1.25, phone ? 1.11 : 1.27, high / 2), phone ? .9 : .95, [['next', spot(on, 1.36, height(1.25), high), [1.1, .75], [-.28, -.42]]]), next: near(spot(on, 1.3, 1.2, high / 2), .55),
+    missed: near(spot(on, 1.25, phone ? 1.11 : 1.27, high / 2), phone ? .9 : .95, [['next', spot(on, 1.36, height(1.25), high), [1.1, .05], [-.28, -.42]]]), next: near(spot(on, 1.3, 1.2, high / 2), .55),
     over: near(spot(on, 2.7, 1.1, high), 1.2, [['off', spot(on, ...(phone ? [2.75, 1.36] : [2.96, height(2.75)]), high + L.over), [1.02, 1.15], [.3, -.85]]]), off: near(spot(on, 2.85, 1.2, high + L.over), .7),
-    sum: near(spot(box, 1.69, phone ? .67 : .5, tray), phone ? 3.5 : 2.3, [['gap', gap, [.7, -.85], [.9, .62]]]), exact: near(spot(box, ...(phone ? [2.45, .6] : [2.75, .5]), tray), phone ? 2.4 : 1.3, [['gap', gap, [1, -.85], [.5, .75]]]), gap: near(spot(box, 3.2, .5, tray), .5),
+    sum: near(spot(box, 1.69, phone ? .67 : .3, tray), phone ? 3.5 : 2.5, [['gap', gap, [.7, -.85], [.9, .62]]]), exact: near(spot(box, ...(phone ? [2.45, .6] : [2.75, .75]), tray), phone ? 2.4 : 1.25, [['gap', gap, [1, -.85], [.5, .75]]]), gap: near(spot(box, 3.2, .5, tray), .5),
   };
   return {
     eye: L.eye, fit: phone ? { tall: 8.1, wide: 7, words: 0 } : { tall: 5.9, wide: 13, words: 130 }, rest: phone ? 0 : -2.27, near: (part) => views[part],
