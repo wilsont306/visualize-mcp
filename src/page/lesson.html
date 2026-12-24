@@ -406,11 +406,12 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .map-row .o, .map-row:not(:has(.disc)) .o { grid-area: 2 / 2; }
 }
 
-/* A row a setting: its name, then its choices, which go under it where they are too wide for one line beside it. */
+/* A row a setting: its name, then its choices, which go under it where they are too wide for one line beside it. The
+ * names' column grows with a name too wide for it. */
 .settings-rows { display: grid; gap: var(--ds-s3); }
 .settings-rows fieldset { min-width: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); }
-.settings-rows legend { float: left; width: calc(3 * var(--ds-s6)); padding: 0; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-@media not all and (min-width: 600px) { .settings-rows legend { width: calc(2 * var(--ds-s6)); } }
+.settings-rows legend { float: left; min-width: calc(3 * var(--ds-s6)); padding: 0; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+@media not all and (min-width: 600px) { .settings-rows legend { min-width: calc(2 * var(--ds-s6)); } }
 /* About this view: what the host told the page, a row a fact, and a button that copies it. A long value (the page's
  * address) breaks to fit. */
 .about { margin-top: var(--ds-s3); }

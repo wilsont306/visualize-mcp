@@ -467,6 +467,29 @@ test('Settings is a card with a row a setting, the choices on one edge; Enter is
   }
 });
 
+test('each setting’s name stays on one line with Larger text, in every font and style, on phones and in a panel', { timeout: 60000 }, async () => {
+  for (const width of [320, 420, 620]) {
+    await lessonIn({ width, height: 800, full: true }, async ({ frame }) => {
+      await frame.locator('#settings-btn').click();
+      await pick(frame, 'text', 'larger');
+      for (const font of ['plain', 'wide', 'book']) {
+        for (const style of STYLES) {
+          await pick(frame, 'font', font);
+          await pick(frame, 'style', style);
+          const lines = await frame.evaluate(() =>
+            [...document.querySelectorAll('#settings legend')].map((name) => {
+              const words = document.createRange();
+              words.selectNodeContents(name);
+              return [name.textContent, new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size];
+            }),
+          );
+          assert.deepEqual([lines.length, lines.filter(([, n]) => n !== 1)], [6, []], `${width}px, ${font}, ${style}`);
+        }
+      }
+    });
+  }
+});
+
 // ---- Names and tooltips -----------------------------------------------------------------------------------------------
 test('a name in a right-to-left script that is too long for its line loses its end, not its beginning: in the outline, Contents, the head and the Next line', { timeout: 60000 }, async () => {
   const long = 'التقسيم حول المحور: العناصر الأصغر تذهب إلى يسار آخر عنصر في القائمة دائما، ثم يستقر المحور في مكانه';

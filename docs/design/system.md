@@ -464,7 +464,8 @@ Five kinds. One state set for all of them.
   96px column) and a segment group: Show (One step · Whole lesson), Mode (Match the chat · Light · Dark), Text (Normal ·
   Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and in the panel and full screen Style
   (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
-- On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label.
+- On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label. At any width
+  the column grows with a label too wide for it (larger text): a label stays on one line.
 - "Start over" asks in its place: "Clear your answers and start again?", "Clear and start again" and "Keep my answers", where
   the keyboard is.
 - It and Contents take each other's place, and what plays in the step stops as either opens.
