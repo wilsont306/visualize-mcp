@@ -60,7 +60,7 @@ h1 .line { display: block; }
 .on-phone { display: none; }
 
 /* The highlighter: one stroke in a headline. It is drawn when the headline comes into view (main.js). */
-.marked { background: var(--marker) 0 78% / 100% 34% no-repeat; }
+.marked { --thick: 34%; background: var(--marker) 0 78% / 100% var(--thick) no-repeat; }
 
 /* A copy button swaps its two icons for a moment once the text is copied. */
 .copy { display: inline-flex; align-items: center; justify-content: center; }
@@ -149,7 +149,7 @@ main { background: var(--squares), var(--paper); }
 .topic { display: flex; align-items: baseline; gap: .25em; border-bottom: 1.5px solid var(--ink); font: 500 clamp(26px, calc((100cqi - 160px) / (var(--letters, 14) + 9) / .48), 68px)/1.32 var(--serif); letter-spacing: -.028em; white-space: nowrap; }
 .topic:focus-within { border-color: var(--blue); box-shadow: 0 1.5px var(--blue); }
 .topic label { cursor: text; }
-.grow { display: inline-grid; min-width: 0; margin-right: auto; background: var(--marker) 0 74% / 100% 27% no-repeat; }
+.grow { --thick: 27%; display: inline-grid; min-width: 0; margin-right: auto; background: var(--marker) 0 74% / 100% var(--thick) no-repeat; }
 .grow::after { content: attr(data-words); visibility: hidden; overflow: hidden; white-space: pre; }
 .grow::after, .grow input { grid-area: 1 / 1; min-width: 1ch; }
 .grow input { width: 0; min-width: 100%; padding: 0; border: 0; outline: 0; background: none; letter-spacing: inherit; }
@@ -381,8 +381,8 @@ summary::-webkit-details-marker { display: none; }
   .here .read li:nth-child(4) { animation-delay: .28s; }
   .here :is(.arc, .tick) { stroke-dasharray: 1; animation: drawn .4s .35s ease-out backwards; }
   .here :is(.arc-end, .tick) { animation: drawn .2s .7s backwards; }
-  .scripted .marked.arrives { background-size: 0 34%; transition: background-size .45s .1s var(--arrive); }
-  .scripted .marked.arrives.here { background-size: 100% 34%; }
+  .scripted .arrives:is(.marked, .grow) { background-size: 0 var(--thick); transition: background-size .45s .1s var(--arrive); }
+  .scripted .here:is(.marked, .grow) { background-size: 100% var(--thick); }
 }
 
 @keyframes comes { from { opacity: 0; translate: 0 10px; } }

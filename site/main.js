@@ -132,7 +132,7 @@ document.addEventListener('keydown', (e) => {
 // ---------- One's own topic ----------
 // What is typed stays in this field and in the last step of the install box, always as plain words, and is kept nowhere.
 
-const topic = one('#topic'), line = topic.closest('.topic'), asked = one('#asked'), plate = one('.plate');
+const topic = one('#topic'), line = topic.closest('.topic'), asked = one('#asked'), plate = one('.plate'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const picks = all('li', plate).map((item) => {
   const button = Object.assign(document.createElement('button'), { type: 'button' });
   button.append(...item.childNodes);
@@ -140,6 +140,7 @@ const picks = all('li', plate).map((item) => {
   button.addEventListener('click', () => {
     topic.value = one('.says', button).textContent;
     say();
+    if (!calm.matches) topic.parentElement.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0)'] }, { duration: 450, easing: 'cubic-bezier(.3, .1, .2, 1)' }); // as if written, from the left
   });
   return button;
 });

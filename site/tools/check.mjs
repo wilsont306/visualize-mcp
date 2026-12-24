@@ -555,7 +555,7 @@ const wholePage = () => {
     await page.waitForFunction(() => document.getAnimations().every((one) => one.effect.target.closest('.hero-first')));
     const hidden = await page.evaluate(() => [...document.querySelectorAll('main > :not(.hero-first) *')].filter((el) => el.checkVisibility() && getComputedStyle(el).opacity !== '1').map((el) => el.outerHTML.slice(0, 80)));
     assert.deepEqual(hidden, []);
-    for (const stroke of await page.locator('.marked.arrives').all()) assert.match(await stroke.evaluate((el) => getComputedStyle(el).backgroundSize), /^100% /);
+    for (const stroke of await page.locator('.arrives:is(.marked, .grow)').all()) assert.match(await stroke.evaluate((el) => getComputedStyle(el).backgroundSize), /^100% /);
   });
 
   check('with less motion asked for, nothing moves', { reducedMotion: 'reduce' }, async (page) => {
