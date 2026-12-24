@@ -33,8 +33,11 @@ const pen = (width, color) => new T.ShaderMaterial({
       #endif
       vec4 q = modelViewMatrix * p; q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
     }`,
-  fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.); }',
+  // A face seen exactly from its edge has no certain depth, and would leave a hair of ink on what stands before it.
+  fragmentShader: 'uniform vec3 color; void main() { if (fwidth(gl_FragCoord.z) > .0006) discard; gl_FragColor = vec4(color, 1.); }',
 });
+// The two pens every outline is drawn with. A thing whose outline changes colour takes a pair of its own.
+export const pens = () => ({ thin: pen(.00024, C.soft), bold: pen(.00041, C.line) });
 
 /* ---- The desk ---- */
 export function desk(stage, { still }) {
@@ -61,7 +64,7 @@ export function desk(stage, { still }) {
 
   const names = stage.appendChild(document.createElement('div')); names.className = 'names';
   const marks = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')); marks.setAttribute('class', 'marks'); marks.setAttribute('aria-hidden', 'true');
-  const thin = pen(.00024, C.soft), bold = pen(.00041, C.line), point = V(), ray = new T.Raycaster(), over = new T.Vector2();
+  const shared = pens(), ray = new T.Raycaster(), over = new T.Vector2();
 
   const d = {
     still, stage, names, scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
@@ -71,11 +74,11 @@ export function desk(stage, { still }) {
     under(x, y, height = 0) { const s = (y - d.F + EYE * d.k) / ((EYE - height) * d.k); return V((x - d.W / 2) / d.k / s, height, FAR - FAR / s); },
     // the first of these things under a pixel of the stage
     hit(x, y, things) { over.set(x / d.W * 2 - 1, 1 - y / d.H * 2); ray.setFromCamera(over, camera); return ray.intersectObjects(things, true)[0]; },
-    // outlines and shadows for something new; `fine` takes the thin pen, `bare` none, `flat` lies on something and throws no shadow, `clean` takes none, `quiet` is left alone
+    // outlines and shadows for something new; `fine` takes the thin pen, `bare` none, `flat` lies on something and throws no shadow, `clean` takes none, `quiet` is left alone, `pens` draw it instead of the shared ones
     dress(thing) {
       const all = []; thing.traverse((m) => { if (m.isMesh && !m.userData.quiet && !m.userData.dressed) all.push(m); });
       for (const m of all) {
-        const { fine, bare, flat: lies, clean } = m.userData; m.userData.dressed = true; m.castShadow = !lies; m.receiveShadow = !clean; if (bare || lies) continue;
+        const { fine, bare, flat: lies, clean, pens: { thin, bold } = shared } = m.userData; m.userData.dressed = true; m.castShadow = !lies; m.receiveShadow = !clean; if (bare || lies) continue;
         const o = m.isInstancedMesh ? new T.InstancedMesh(m.geometry, thin, m.count) : new T.Mesh(m.geometry, fine ? thin : bold); if (m.isInstancedMesh) { o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; }
         o.userData.quiet = true; o.raycast = () => {}; m.add(o);
       }
@@ -87,7 +90,7 @@ export function desk(stage, { still }) {
     // what is happening now, in the question's place (nothing: the question again), and what the button does next
     say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
     show(next) {
-      now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== thin && one !== bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
+      now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== shared.thin && one !== shared.bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }
       held = null; d.root = new T.Group(); scene.add(d.root); shown = next; clock = 0; size(); now = next.mount(d) ?? {}; d.dress(d.root); d.shade();
       // A label may bring an element of its own (`tag`, a button for one), and a class for its line (`look`).
       tags = (now.labels ?? next.labels ?? []).map((label) => { const tag = names.appendChild(label.tag ?? document.createElement('b')); if (!label.tag) { tag.className = 'name'; tag.textContent = label.text; } return { label, tag }; }); now.size?.(d); draw(0);

@@ -33,3 +33,11 @@
 .code-sheet { box-sizing: border-box; width: 312px; margin: 0; padding: 16px 0 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: pre; transform-origin: 0 0; }
 .code-sheet span { display: block; padding: 0 18px; } .code-sheet .now { background: #ffe98a; } .code-sheet b { font-weight: 700; } .code-sheet i { color: #3c66bd; font-style: normal; } .code-sheet u { color: #b8402d; text-decoration: none; }
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
+
+/* The cell */
+.part { border: 1px solid #0000; border-radius: 4px; background: none; text-align: left; transition: opacity .25s; } .part.left { text-align: right; }
+.part b { font-weight: inherit; } .part.on b { background: linear-gradient(#ffe27a, #ffe27a) 0 88% / 100% 44% no-repeat; } .part.dim, .marks .dim { opacity: .3; }
+.part span { display: none; max-width: 172px; color: var(--ink-2); font-size: 13px; font-weight: 450; line-height: 17px; white-space: normal; text-wrap: balance; }
+.part.open { z-index: 1; padding: 4px 9px 6px; border-color: var(--ink); background: #fff; text-shadow: none; } .part.open span { display: block; }
+.part[data-n]::before { content: attr(data-n); display: inline-block; width: 18px; margin-right: 6px; border: 1px solid var(--ink); border-radius: 50%; background: #ffe27a; font-size: 12px; line-height: 16px; text-align: center; text-shadow: none; }
+.peek { position: absolute; width: 1px; height: 1px; border: 0; overflow: hidden; clip-path: inset(50%); }

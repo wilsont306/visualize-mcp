@@ -1,19 +1,48 @@
-// An animal cell, cut open and lying on the desk: what is at work in it, and where each part sits.
+// An animal cell, cut open and lying on the desk: what is at work in it, what each part does, and the way a protein takes out of it.
 // It is built around its own middle, y up out of the cut, then laid on the desk as a whole. Every bag in it is cut open near the same height.
-import { C, T, V, mat, mix, random } from '../desk.js';
-import { between, glue, grain, many, tube } from '../parts.js';
+import { C, T, V, clamp, ease, mat, mix, pens, random } from '../desk.js';
+import { between, glue, grain, many, print, tube } from '../parts.js';
 
 const TAU = Math.PI * 2, SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff;
 
-// Where things are: [x, z, …] from the middle of the cell.
+// What the parts are called and what each does, in at most six words. The first six have a label of their own.
+const PARTS = {
+  nucleus: ['Nucleus', 'Keeps the cell’s DNA safe'], rough: ['Rough ER', 'Builds and folds proteins'], membrane: ['Cell membrane', 'Decides what gets in and out'],
+  golgi: ['Golgi apparatus', 'Finishes, sorts and packs proteins'], mito: ['Mitochondrion', 'Turns food into usable energy'], lyso: ['Lysosome', 'Breaks down worn-out parts'],
+  dna: ['DNA', 'The recipes for every protein'], nucleolus: ['Nucleolus', 'Makes the parts of ribosomes'], pore: ['Nuclear pore', 'Lets messages out of the nucleus'], ribosome: ['Ribosome', 'Builds proteins from a message'],
+  smooth: ['Smooth ER', 'Makes fats and stores calcium'], vesicle: ['Vesicle', 'Carries cargo around the cell'], thread: ['Microtubule', 'A track that vesicles ride on'], hub: ['Centrioles', 'Sit where the tracks begin'],
+  perox: ['Peroxisome', 'Breaks down fats and poisons'], gate: ['Channel protein', 'A gate through the membrane'],
+};
+// The way of a protein: when each stage begins, its most telling moment, the parts at work, whose label comes forward, what is said.
+const STAGES = [
+  { from: 0, pose: 1.35, parts: ['nucleus', 'dna'], label: 'nucleus', line: 'A recipe in the DNA is copied' },
+  { from: 1.7, pose: 2.75, parts: ['nucleus', 'pore'], label: 'nucleus', line: 'The copy, a message, leaves by a pore' },
+  { from: 3, pose: 4.2, parts: ['rough'], label: 'rough', line: 'A ribosome reads it and builds a protein' },
+  { from: 4.75, pose: 5.6, parts: ['rough'], label: 'rough', line: 'The protein folds inside the rough ER' },
+  { from: 5.95, pose: 6.75, parts: ['thread', 'vesicle'], line: 'A small bag, a vesicle, carries it on' },
+  { from: 7.4, pose: 8.45, parts: ['golgi'], label: 'golgi', line: 'The Golgi finishes it and sorts it' },
+  { from: 8.95, pose: 9.75, parts: ['thread', 'vesicle'], line: 'Another vesicle takes it to the membrane' },
+  { from: 10.3, pose: 10.95, parts: ['membrane'], label: 'membrane', line: 'The two join, and the protein is out' },
+], END = 11.7, LAST = 'Insulin leaves your cells this way', ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
+const STRAW = { golgi: .4, pore: .4, tails: .6 };   // straw is close to yellow, so these stay a little back while the way is told
+
+// Where things are: [x, z, …] from the middle of the cell. Turns are seen from the nucleus, or for the exit from the middle of the cell.
 const WIDE = {
-  at: V(0, .86, 4.42), size: .79, cell: [6.1, 3.05], nucleus: [-1.5, -.12, 1.27],
-  sheets: [[1.6, 4.5], [1.95, 4.7], [2.85, 4.72], [2.98, 4.74]],                                                      // rough ER: the turn each sheet begins and ends at, seen from the nucleus
-  net: [[-1.42, -2.02, .2], [-1.36, -2.45, .2], [-.95, -1.98, .24], [-.86, -2.42, .16], [-.46, -2.2, .3], [-.02, -2.46, .18], [.02, -1.92, .2], [.42, -2.2, .32], [.46, -1.52, .18], [.9, -2.42, .18], [.95, -1.88, .3], [1.36, -2.16, .2], [.95, -1.28, .26], [1.4, -1.6, .18], [1.86, -1.84, .3], [1.86, -2.26, .2], [1.78, -1.22, .2]], // smooth ER
-  ties: [[0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 6], [4, 5], [5, 7], [6, 7], [6, 8], [7, 9], [7, 10], [8, 10], [8, 12], [9, 11], [10, 11], [10, 13], [12, 13], [11, 15], [13, 14], [14, 15], [13, 16]], open: [[5, .4], [12, .42], [15, .4], [16, .4], [3, .38]],
-  golgi: [1.42, .55, .98],
-  mitochondria: [[3.72, -1.22, .3, .98], [4.2, 1.28, .32, .95], [-4.25, 1, -.4, .92], [-.3, 2.12, -.12, .85]],
-  lysosomes: [[4.92, -.5, .3], [2.62, -2.05, .24], [-4.98, -.3, .25], [2.95, 1.98, .27], [-2.75, 1.96, .25]], peroxisomes: [[.72, -.8, .2]],
+  at: V(0, .86, 4.42), size: .79, cell: [6.1, 3.05], nucleus: [-1.5, .02, 1.25], hub: [.26, .3],
+  sheets: [[1.62, 4.4, 1.86, 1.55, .15], [2.08, 4.55, 2.28, 1.85, .1], [2.92, 4.56, 2.66, 2.11, .095], [3.05, 4.46, 3.03, 2.35, .09]],   // rough ER: first and last turn, half axes, half width
+  net: [                                                                                                                                  // smooth ER: each tube goes on from the end of a sheet, or from place to place
+    [3, [-1.72, -2.28], [-1.3, -2.27], [-.88, -2.14], [-.48, -2.28], [-.06, -2.14], [.38, -2.27], [.82, -2.09], [1.22, -2.14], [1.6, -1.92], [1.98, -1.9]], [2, [-1.3, -2.07], [-.88, -2.15]],
+    [1, [-1.25, -1.78], [-.86, -1.86], [-.5, -1.68], [-.06, -1.82], [.4, -1.7], [.82, -1.77], [1.2, -1.54], [1.6, -1.6], [1.86, -1.36]], [0, [-1.55, -1.5], [-1.25, -1.78]],
+    [[-.06, -2.14], [-.06, -1.82]], [[.82, -2.09], [.82, -1.77]], [[1.6, -1.92], [1.6, -1.6]], [[-.48, -2.28], [-.5, -2.02], [-.86, -1.86]], [[-.5, -1.68], [-.42, -1.38], [-.02, -1.3], [.3, -1.42], [.4, -1.7]], [[1.2, -1.54], [1.1, -1.24], [.72, -1.16], [.3, -1.42]],
+  ],
+  golgi: [1.42, .55, .98, .3, .1],                                                                                                        // … half length, step from sac to sac, half width
+  mitochondria: [[3.6, -1.12, .3, .95], [4.05, 1.17, .36, .92], [-4.4, 1.02, -.5, .88], [-.28, 2.08, -.1, .85]],
+  lysosomes: [[4.86, -.42, .29], [2.72, -1.95, .23], [-4.95, -.3, .25], [2.72, 1.93, .26], [-3.05, 1.9, .21]], peroxisomes: [[1.02, -.72, .19]],
+  tracks: [[[1.2, -.35], [2.2, -.95], [2.6, -1.4]], [[1.3, -.15], [2.9, -.5], [4.2, -.3]], [[1.6, .8], [2.6, 1.3], [3.2, 1.72], [3.75, 1.86]], [[.9, .95], [1.5, 1.75], [2.2, 2.2]], [[.5, 1.1], [.75, 1.8], [1, 2.4]], [[-.3, .98], [-.75, 1.5], [-1.4, 1.95], [-1.9, 2.3]], [[.1, -.4], [-.1, -.75], [.05, -1.02]]],
+  rides: [[[-1.55, 1.57], [-.85, 1.42], [-.05, 1.12], [.65, .8], [1.12, .6]], [[2.95, .52], [3.5, .33], [4.2, .2], [4.9, .1], [5.44, 0]]],   // the two tracks the protein is carried along
+  traffic: [[0, .1, .96, 34, .55], [1, .04, .97, 38, .42], [2, .1, 1, 30, .7], [3, .66, 1, 30, .35], [4, .64, 1, 34, .5], [5, .12, 1, 36, .62], [6, .1, .9, 32, .25], [7, 1, .12, 40, .45]],   // vesicles at rest: which track, from where to where, seconds, head start
+  labels: { nucleus: [[-2.15, .55, -.62], [-330, 18]], rough: [[-3.86, .4, -.84], [-438, 48]], membrane: [[-5.3, .05, -1.45], [-540, 82]], golgi: [[1.72, .44, -.18], [300, 18]], mito: [[3.75, .46, -1.35], [438, 48]], lyso: [[4.9, .3, -.5], [528, 76]] }, leave: [6, -74],
+  gene: [3.85, 2.75], pore: 6, seat: 3, exit: 0, out: [[6.72, 0], [6.62, .5], [6.7, -.42], [6.42, .95], [6.94, .24]],                    // the gene's turns, which pore, where the ribosome sits, where the protein leaves and floats
 };
 
 /* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */
@@ -24,67 +53,93 @@ function strip(f, half, steps = 48, turns = 7) {
   for (let i = 0; i <= steps; i++) at(i / steps, 0); for (let i = 1; i < turns; i++) at(1, i / turns * Math.PI);
   for (let i = steps; i >= 0; i--) at(i / steps, Math.PI); for (let i = 1; i < turns; i++) at(0, Math.PI + i / turns * Math.PI); return line;
 }
-// Any closed line through these places, walked in n even steps.
-function walk(places, n) {
-  const curve = new T.CatmullRomCurve3(places.map(([x, z]) => V(x, 0, z)), true, 'centripetal'); curve.arcLengthDivisions = n * 2; const all = curve.getSpacedPoints(n);
-  return all.slice(0, n).map((p, i) => { const a = all[(i + n - 1) % n], b = all[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); return [p.x, p.z, (b.z - a.z) / l, (a.x - b.x) / l]; });
+// A smooth line through these places, in n even steps.
+const walk = (places, n, closed = false) => new T.CatmullRomCurve3(places.map(([x, z]) => V(x, 0, z)), closed, 'centripetal').getSpacedPoints(n).slice(0, closed ? n : n + 1).map((p) => [p.x, p.z]);
+const outward = (line, closed = true) => line.map(([x, z], i) => { const n = line.length, a = line[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = line[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [x, z, (b[1] - a[1]) / l, (a[0] - b[0]) / l]; });
+// Channels that run into each other, each [places, half its width at either end, how softly it joins the ones before it]: the outline of them all, then of the holes in it.
+function channels(strands, step = .05) {
+  const all = strands.flatMap(([line]) => line), low = [0, 1].map((k) => Math.min(...all.map((p) => p[k])) - .4), [w, h] = [0, 1].map((k) => Math.ceil((Math.max(...all.map((p) => p[k])) + .4 - low[k]) / step)), field = new Float32Array(w * h).fill(1);
+  for (const [line, [wide, end], soft] of strands) {   // how far each point of a fine grid is from the edge of the channels
+    const own = new Map();
+    for (let s = 1; s < line.length; s++) {
+      const [ax, az] = line[s - 1], ex = line[s][0] - ax, ez = line[s][1] - az, range = (k) => [Math.min(line[s - 1][k], line[s][k]) - .35, Math.max(line[s - 1][k], line[s][k]) + .35].map((v) => Math.round((v - low[k]) / step)), [i0, i1] = range(0), [j0, j1] = range(1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = low[0] + i * step - ax, z = low[1] + j * step - az, u = clamp((x * ex + z * ez) / (ex * ex + ez * ez)), q = Math.hypot(x - ex * u, z - ez * u) - mix(wide, end, Math.min(1, (s - 1 + u) / 12)), n = j * w + i; if (!(own.get(n) <= q)) own.set(n, q); }
+    }
+    for (const [n, q] of own) { const near = Math.max(0, 1 - Math.abs(field[n] - q) / soft); field[n] = Math.min(field[n], q) - near * near * soft / 4; }
+  }
+  const next = new Map(), side = (i, j, k) => 2 * ((j + (k === 2)) * w + i + (k === 1)) + k % 2;   // where the edge crosses the grid, square by square
+  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
+    const n = j * w + i, inside = [n, n + 1, n + w + 1, n + w].map((q) => field[q] < 0);
+    for (let k = 0; k < 4; k++) if (inside[k] && !inside[(k + 1) % 4]) { let m = k + 1; while (inside[m % 4] || !inside[(m + 1) % 4]) m++; next.set(side(i, j, k), side(i, j, m % 4)); }
+  }
+  const slope = (n) => [field[n + 1] - field[n - 1], field[n + w] - field[n - w]];
+  const at = (id) => { const n = id >> 1, down = id % 2, m = n + (down ? w : 1), u = field[n] / (field[n] - field[m]), [a, b] = slope(n), [p, q] = slope(m), nx = mix(a, p, u), nz = mix(b, q, u), l = Math.hypot(nx, nz); return [low[0] + (n % w + (down ? 0 : u)) * step, low[1] + (Math.floor(n / w) + (down ? u : 0)) * step, nx / l, nz / l]; };
+  const loops = []; while (next.size) { const loop = []; let id = next.keys().next().value; while (next.has(id)) { loop.push(at(id)); const to = next.get(id); next.delete(id); id = to; } loops.push(loop); }
+  return loops.sort((a, b) => b.length - a.length);
 }
 
 /* ---- Bags ---- */
 // A bag cut open: its outline, swept with the shape of its wall, [out, up, colour] from the foot over the rim and down inside.
-function bag(line, wall) {
+function bag(line, wall, closed = true) {
   const n = line.length, m = wall.length, place = [], normal = [], color = [], index = [], tint = new T.Color();
   const lean = wall.map((w, j) => { let a = 0, b = 0; for (const [p, q] of [[wall[j - 1], w], [w, wall[j + 1]]]) if (p && q) { a += q[1] - p[1]; b += p[0] - q[0]; } const l = Math.hypot(a, b); return [a / l, b / l]; });
-  for (let i = 0; i <= n; i++) { const [x, z, nx, nz] = line[i % n]; wall.forEach(([out, up, tone], j) => { place.push(x + nx * out, up, z + nz * out); normal.push(nx * lean[j][0], lean[j][1], nz * lean[j][0]); tint.set(tone); color.push(tint.r, tint.g, tint.b); if (i < n && j < m - 1) { const k = i * m + j; index.push(k, k + 1, k + m, k + 1, k + m + 1, k + m); } }); }
+  for (let i = 0; i < n + closed; i++) { const [x, z, nx, nz] = line[i % n]; wall.forEach(([out, up, tone], j) => { place.push(x + nx * out, up, z + nz * out); normal.push(nx * lean[j][0], lean[j][1], nz * lean[j][0]); tint.set(typeof tone === 'function' ? tone(x) : tone); color.push(tint.r, tint.g, tint.b); if (i < n + closed - 1 && j < m - 1) { const k = i * m + j; index.push(k, k + 1, k + m, k + 1, k + m + 1, k + m); } }); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(place, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3)); g.setAttribute('color', new T.Float32BufferAttribute(color, 3)); g.setIndex(index); return g;
 }
 // What a bag is filled with, up to this height.
-const fill = (line, inset, up) => new T.ShapeGeometry(new T.Shape(line.map(([x, z, nx, nz]) => new T.Vector2(x - nx * inset, nz * inset - z)))).rotateX(-Math.PI / 2).translate(0, up, 0);
+function fill(line, inset, up, holes = []) {
+  const flat = (l) => l.map(([x, z, nx, nz]) => new T.Vector2(x - nx * inset, nz * inset - z)), s = new T.Shape(flat(line)); s.holes = holes.map((hole) => new T.Path(flat(hole))); return new T.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, up, 0);
+}
 // An upright wall with a cut edge, and a belly that curves in below.
 const upright = (high, thick, side, rim, inner, floor, foot = 0) => [[0, foot, side], [0, high - .014, side], [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
 const belly = (r, high, thick, side, rim, inner, floor) => [...[-1.05, -.78, -.52, -.26, 0].map((a) => [r * (Math.cos(a) - 1), high - .014 + Math.sin(a) * r, side]).filter(([, y]) => y > -.12), [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
+const ball = (side, rim, inner) => { const line = round(0, 0, 1, 32); return glue([[bag(line, belly(1, 1.02, .15, side, rim, inner, .6))], [fill(line, .14, .62), inner]]); };
+const ribosome = (k = 1) => glue([[grain(.042 * k, { sides: 12, line: .009, tone: C.navy })], [grain(.03 * k, { sides: 10, line: .009, x: .034 * k, y: .036 * k, tone: 0x6f95df })]]);
 
 function mount(d) {
-  const L = WIDE, rnd = random(5), g = new T.Group(); g.position.copy(L.at); g.scale.setScalar(L.size); d.root.add(g);
-  const add = (geometry, use = {}) => { const m = new T.Mesh(geometry, mat(0xffffff, { vertexColors: true })); Object.assign(m.userData, use); g.add(m); return m; };
-  const crowd = (geometry, list, use = {}) => { const m = many(geometry, mat(0xffffff, { vertexColors: true }), list); Object.assign(m.userData, use); g.add(m); return m; };
-  const small = (geometry, list) => crowd(geometry, list, { flat: true });                                             // grains bring their own outline and throw no shadow
-  const [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = [[nx, nz, nr]];
-
-  membrane(); nucleus(); rough(); smooth(); golgi(); mitochondria(); sacs(); threads(); loose();
+  const L = WIDE, rnd = random(5), g = new T.Group(), on = new T.Matrix4().compose(L.at, new T.Quaternion(), V(L.size, L.size, L.size)), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = [[...L.hub, .35]]; g.applyMatrix4(on); d.root.add(g);
+  // Every part has paint and pens of its own, so that it can step back towards the paper while another one is looked at.
+  const skins = {}, solid = [], skin = (name) => { if (!skins[name]) { const own = pens(); skins[name] = { paint: mat(0xffffff, { vertexColors: true }), pens: own, ink: Object.values(own).map((pen) => [pen.uniforms.color.value, pen.uniforms.color.value.clone()]), veil: 0 }; } return skins[name]; };
+  const put = (part, m, use) => { Object.assign(m.userData, { part, pens: skin(part).pens }, use); g.add(m); solid.push(m); return m; };   // `part` in `use`: what it belongs to, if only its paint is its own
+  const add = (part, geometry, use) => put(part, new T.Mesh(geometry, skin(part).paint), use), crowd = (part, geometry, list, use) => put(part, many(geometry, skin(part).paint, list), use);
+  const small = (part, geometry, list, use) => crowd(part, geometry, list, { flat: true, ...use });                                 // grains bring their own outline and throw no shadow
+  // What the way of the protein is played with: all in highlighter yellow, and seen only while it is told. What moves throws no shadow of its own.
+  const gold = mat(0xffffff, { vertexColors: true }), players = new T.Group(), cast = (m, use) => { Object.assign(m.userData, use); players.add(m); d.dress(m); m.castShadow = false; return m; }; players.visible = false; g.add(players);
+  const polar = (a, r, y = 0) => V(nx + Math.cos(a) * r, y, nz + Math.sin(a) * r), sheet = (k, a, y = 0, off = 0) => V(nx + Math.cos(a) * (L.sheets[k][2] - off), y, nz + Math.sin(a) * (L.sheets[k][3] - off)), facing = (v) => new T.Quaternion().setFromUnitVectors(V(0, 0, 1), v), turned = (a) => new T.Quaternion().setFromAxisAngle(V(0, 1, 0), a);
+  const rails = [...L.rides, ...L.tracks.map((p) => [L.hub, ...p])].map((p, i) => new T.CatmullRomCurve3(walk(p, 24).slice(i < 2 ? 0 : 4).map(([x, z]) => V(x, .02, z)))); for (const r of rails) for (const p of r.points) taken.push([p.x, p.z, rails.indexOf(r) < 2 ? .22 : .03]);
+  const HIGH = .55, open = membrane(); nucleus(); reticulum(); golgi(); mitochondria(); sacs(); threads(); const floating = loose();
 
   // Two rows of lipids, heads out and tails in, one tail of each with a kink; channels through it; below it the outside of the cell.
   function membrane() {
-    const heads = [], tails = [], gates = [], skin = [], places = [], step = .108;
-    for (let i = 0, run = 0, last = V(A, 0, 0); i <= 6000; i++) { const t = i / 6000 * TAU, p = V(Math.cos(t) * A, 0, Math.sin(t) * B); run += p.distanceTo(last); last = p; if (run >= places.length * step) places.push(t); }
-    const face = (t) => { const x = Math.cos(t) * B, z = Math.sin(t) * A, l = Math.hypot(x, z); return [x / l, z / l]; };
-    places.forEach((t, i) => {
-      const [ox, oz] = face(t), at = (out, along = 0) => V(Math.cos(t) * A + ox * out - oz * along, .04, Math.sin(t) * B + oz * out + ox * along);
-      if (i % 34 === 16 || i % 34 === 17) { for (const k of [-.03, .06]) gates.push({ ...between(at(.12, k), at(-.52, k)), s: 1, c: i % 2 ? C.green : C.straw }); return; }
-      const q = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-oz, ox)), back = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(oz, -ox));
-      heads.push({ p: at(0), c: C.navy }, { p: at(-.4), c: C.blue }); tails.push({ p: at(0), q: back }, { p: at(-.4), q });
-    });
-    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? TAU, k % 2 / 2); if (Math.sin(a) > -.12) skin.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
-    small(grain(.056), heads); small(grain(.062, { sides: 8, rings: 2 }), skin);
-    small(glue([[[0, 0, .03], [.1, 0, .034], [.19, 0, .028]], [[0, 0, -.03], [.1, 0, -.024], [.185, 0, -.056]]].map((l) => [tube(l.map((p) => V(...p)), () => .0115, { sides: 4, steps: 2 }), TAIL])), tails);
-    crowd(glue([[new T.CapsuleGeometry(.056, .62, 3, 10)]]), gates);
-    const edge = places.map((t) => [Math.cos(t) * A, Math.sin(t) * B, ...face(t)]);
-    const shell = new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)); add(glue([[shell, 0x7391d0], [fill(edge, 0, -.045), 0x9fb7e6]]), { fine: true });
-    add(glue([[fill(edge, .42, -.02), PAPER]]), { flat: true });
+    const gates = [], skins = [], places = [], step = .108, face = (t) => { const x = Math.cos(t) * B, z = Math.sin(t) * A, l = Math.hypot(x, z); return [x / l, z / l]; };
+    const at = (t, out, along = 0, y = .04) => { const [ox, oz] = face(t); return V(Math.cos(t) * A + ox * out - oz * along, y, Math.sin(t) * B + oz * out + ox * along); };
+    for (let i = 0, run = 0, last = at(L.exit, 0); i <= 6000; i++) { const t = L.exit + i / 6000 * TAU, p = at(t, 0); run += p.distanceTo(last); last = p; if (run >= (places.length + .5) * step) places.push(t); }
+    const n = places.length, lipids = places.map((t, i) => { const [ox, oz] = face(t); return { t, from: i < n / 2 ? i + .5 : i - n + .5, gate: i % 34 > 14 && i % 34 < 20, q: turned(Math.atan2(-oz, ox)), back: turned(Math.atan2(oz, -ox)) }; });   // `from`: how many places from the exit
+    for (const { t, gate } of lipids.filter((l, i) => i % 34 === 17)) for (const k of [-.185, -.066, .066, .185]) gates.push({ ...between(at(t, .12, k), at(t, -.52, k)), s: 1, c: Math.abs(k) > .1 ? C.green : C.mint });
+    const row = lipids.filter((l) => !l.gate), push = (gap, i) => Math.sign(i) * gap * Math.exp(-Math.abs(i) / 9), lay = (gap) => [row.flatMap(({ t, from }) => [{ p: at(t, 0, push(gap, from)), c: C.navy }, { p: at(t, -.4, push(gap, from)), c: C.blue }]), row.flatMap(({ t, from, q, back }) => [{ p: at(t, 0, push(gap, from)), q: back }, { p: at(t, -.4, push(gap, from)), q }])];
+    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) skins.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
+    const tail = glue([[[0, 0, .028], [.1, 0, .03], [.19, 0, .026]], [[0, 0, -.028], [.1, 0, -.024], [.188, 0, -.046]]].map((l) => [tube(l.map((p) => V(...p)), () => .0105, { sides: 4, steps: 2 }), TAIL])), [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' }); small('membrane', grain(.062, { sides: 10, rings: 2 }), skins);
+    crowd('gate', glue([[new T.CapsuleGeometry(.054, .62, 3, 12)]]), gates);
+    const edge = places.map((t) => { const { x, z } = at(t, 0); return [x, z, ...face(t)]; });
+    add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)), 0x7391d0], [fill(edge, 0, -.045), 0x9fb7e6]]), { fine: true });
+    add('inside', glue([[fill(edge, .42, -.02), PAPER]]), { flat: true, part: null });
+    // The exit: the lipids part by `gap` on either side of it, and the skin of a vesicle fills in.
+    const patch = [heads, tails].map((m) => cast(many(m.geometry, gold, Array.from({ length: 10 }, () => ({ p: V() }))), { flat: true }));
+    return { at: (out, along, y) => at(L.exit, out, along, y), part(gap, grown) { const [h, s] = lay(gap); heads.set(h); tails.set(s); const five = [-2, -1, 0, 1, 2].flatMap((i) => [0, -.4].map((out) => ({ out, p: at(L.exit, out, i * step), s: Math.max(1e-4, grown), c: C.yellow }))); patch[0].set(five); patch[1].set(five.map((e) => ({ ...e, q: e.out ? lipids[0].q : lipids[0].back, c: 0xffffff }))); } };
   }
 
   // A double wall with pores through it, strands of DNA on their beads, and the nucleolus.
   function nucleus() {
-    const line = round(nx, nz, nr, 96), high = .55, pores = [], beads = [], core = [];
-    add(glue([[bag(line, [...belly(nr, high, .055, C.navy, C.navy, SHADE, .49).slice(0, -1), [-.055, .5, SHADE], [-.14, .5, SHADE], [-.14, .53, SHADE], [-.152, .545, 0x86a6e8], [-.17, .545, 0x86a6e8], [-.18, .53, 0x9fb9ee], [-.18, .46, 0x9fb9ee]])], [fill(line, .17, .47), 0xbdd1f7]]));
-    const ring = (r, size) => glue([[new T.TorusGeometry(r, size, 6, 14)]]), facing = (v) => new T.Quaternion().setFromUnitVectors(V(0, 0, 1), v);
-    for (let i = 0; i < 16; i++) { const a = (i + .3) / 16 * TAU, v = V(Math.cos(a), 0, Math.sin(a)); pores.push({ p: V(nx, high + .01, nz).addScaledVector(v, nr - .095), q: facing(v), s: 1.12, c: C.straw }); }
-    for (let i = 0; i < 40; i++) { const u = .1 + (i % 3) * .12 + rnd() * .04, a = -.15 + i / 40 * 3.45, v = V(Math.cos(a) * Math.cos(u), -Math.sin(u), Math.sin(a) * Math.cos(u)); pores.push({ p: V(nx, high, nz).addScaledVector(v, nr), q: facing(v), c: 0x9fc0f5 }); }
-    crowd(ring(.075, .022), pores, { fine: true });
-    // Each strand goes on as straight as it can while it keeps clear of the others, of the wall and of the nucleolus.
-    const free = (x, z, k, i) => Math.hypot(x, z) < nr - .26 && Math.hypot(x - .3, z + .12) > .43 && beads.every((b) => (b.k === k && i - b.i < 7) || Math.hypot(b.x - x, b.z - z) > .1);
+    const line = round(nx, nz, nr, 96), pores = [], beads = [], core = [];
+    add('nucleus', glue([[bag(line, [...belly(nr, HIGH, .055, C.navy, C.navy, SHADE, .49).slice(0, -1), [-.055, .5, SHADE], [-.14, .5, SHADE], [-.14, .53, SHADE], [-.152, .545, 0x86a6e8], [-.17, .545, 0x86a6e8], [-.18, .53, 0x9fb9ee], [-.18, .46, 0x9fb9ee]])], [fill(line, .17, .47), 0xbdd1f7]]));
+    for (let i = 0; i < 16; i++) { const a = (i + .3) / 16 * TAU; pores.push({ p: polar(a, nr - .095, HIGH + .01), q: facing(polar(a, 1).sub(polar(0, 0))), s: 1.12, c: C.straw }); }
+    for (let i = 0; i < 40; i++) { const u = .1 + (i % 3) * .12 + rnd() * .04, a = -.15 + i / 40 * 3.45, v = V(Math.cos(a) * Math.cos(u), -Math.sin(u), Math.sin(a) * Math.cos(u)); pores.push({ p: V(nx, HIGH, nz).addScaledVector(v, nr), q: facing(v), c: 0x9fc0f5 }); }
+    crowd('pore', glue([[new T.TorusGeometry(.075, .022, 6, 16)]]), pores, { fine: true });
+    // The gene that will be read lies along the wall. Every other strand goes on as straight as it can while it keeps clear of the others, of the wall and of the nucleolus.
+    const long = Math.abs(L.gene[0] - L.gene[1]) * nr * .75, free = (x, z, k, i) => Math.hypot(x, z) < nr - .26 && Math.hypot(x - .3, z + .12) > .43 && beads.every((b) => (b.k === k && i - b.i < 7) || Math.hypot(b.x - x, b.z - z) > (b.k < 0 ? .3 : .1));
+    for (let i = 0; i <= long / .052; i++) { const a = mix(...L.gene, i * .052 / long), x = Math.cos(a) * nr * .75, z = Math.sin(a) * nr * .75; beads.push({ x, z, k: -1, i, p: V(nx + x, .5, nz + z), c: SHADE }); }
     for (let k = 0; k < 90; k++) {
-      let x = (rnd() - .5) * 2, z = (rnd() - .5) * 2, a = rnd() * TAU, bend = 0; const from = beads.length; if (!free(x, z, -1, 0)) continue;
+      let x = (rnd() - .5) * 2, z = (rnd() - .5) * 2, a = rnd() * TAU, bend = 0; const from = beads.length; if (!free(x, z, -2, 0)) continue;
       for (let i = 0; i < 90; i++) {
         beads.push({ x, z, k, i, p: V(nx + x, .5, nz + z), c: [C.navy, SHADE, 0x86a6e8][from % 3] }); bend = bend * .92 + (rnd() - .5) * .16;
         const turn = [0, .18, -.18, .36, -.36, .5, -.5].find((q) => [.052, .13, .2].every((far, n) => free(x + Math.cos(a + bend + q * (1 + n * .7)) * far, z + Math.sin(a + bend + q * (1 + n * .7)) * far, k, i + 1 + n))); if (turn === undefined) break;
@@ -92,40 +147,32 @@ function mount(d) {
       }
       if (beads.length - from < 12) beads.length = from;
     }
-    small(grain(.03, { sides: 8, rings: 2, line: .008 }), beads);
+    small('dna', grain(.03, { sides: 10, rings: 2, line: .008 }), beads);
     for (let i = 0; i < 120; i++) { const h = 1 - (i + .5) / 100, w = Math.sqrt(Math.max(0, 1 - h * h)) * .33, a = i * 2.39996; if (h > -.1) core.push({ p: V(nx + .3 + Math.cos(a) * w, .5 + h * .24, nz - .12 + Math.sin(a) * w), c: i % 4 ? C.red : 0xdd8674 }); }
-    small(grain(.056, { line: .008 }), core);
+    small('nucleolus', grain(.056, { sides: 12, line: .008 }), core);
   }
 
-  // Folded sheets, each with an inside of its own and ribosomes on its outside.
-  function rough() {
-    const all = [], studs = [];
-    L.sheets.forEach(([from, to], k) => {
-      const rx = 1.8 + k * .38, rz = 1.56 + k * .29, half = k ? .1 : .13, f = (u) => { const a = mix(from, to, u); return [nx + Math.cos(a) * rx, nz + Math.sin(a) * rz]; }, line = strip(f, () => half, 64), tone = k % 2 ? C.sky : C.blue;
-      all.push([bag(line, upright(.4, .042, tone, C.pale, C.navy, .24))], [fill(line, .04, .25), C.navy]);
-      const long = Math.round((to - from) * rz / .125); for (let i = 1; i < long; i++) for (const side of [-1, 1]) { const u = (i + rnd() * .4) / long, [x, z] = f(u), [p, q] = f(u + .01), l = Math.hypot(p - x, q - z), out = side * (half + .02); studs.push({ p: V(x + (q - z) / l * out, .1 + rnd() * .24, z - (p - x) / l * out), c: 0xffffff }); }
-      for (let i = 0; i <= 12; i++) taken.push([...f(i / 12), .2]);
+  // The rough ER, folded sheets with ribosomes on their outside, goes on from the wall of the nucleus, and the smooth ER, a net of tubes, from the ends of the sheets. All of it is one inside.
+  function reticulum() {
+    const studs = [], last = (q) => { if (Array.isArray(q)) return q; const { x, z } = sheet(q, L.sheets[q][1]); return [x, z]; }, strands = L.sheets.map(([from, to,,, half], k) => [Array.from({ length: 41 }, (_, i) => { const { x, z } = sheet(k, mix(from, to, i / 40)); return [x, z]; }), [half, half], .001]);
+    const neck = [polar(3.62, nr - .04), sheet(0, 3.62)].map((p) => [p.x, p.z]), nets = L.net.map((p) => [walk(p.map(last), (p.length - 1) * 8), [L.sheets[p[0]]?.[4] ?? .085, .085], .14]), [outer, ...holes] = channels([...strands, [neck, [.07, .07], .16], ...nets]);
+    const tone = (x) => tint.set(C.blue).lerp(pale, clamp((x + 2) / .8)), tint = new T.Color(), pale = new T.Color(0xeaf0fc), wall = upright(.4, .042, tone, C.pale, C.navy, .24), all = [outer, ...holes].map((line) => [bag(line, wall)]);
+    const whole = glue([...all, [fill(outer, .04, .25, holes), C.navy]]), { array } = whole.index, x = whole.attributes.position, faces = [[], []]; for (let i = 0; i < array.length; i += 3) faces[+(x.getX(array[i]) > -1.45)].push(...array.slice(i, i + 3));
+    whole.setIndex(faces.flat()); whole.addGroup(0, faces[0].length, 0); whole.addGroup(faces[0].length, faces[1].length, 1); const both = ['rough', 'smooth'].map(skin); put('rough', new T.Mesh(whole, both.map((k) => k.paint)), { pens: { bold: both.map((k) => k.pens.bold) } });
+    L.sheets.forEach(([from, to, rx, rz, half], k) => {
+      const long = Math.round((to - from) * rz / .125); for (let i = 1; i < long; i++) for (const side of [-1, 1]) { const a = mix(from, to, (i + rnd() * .4) / long), p = sheet(k, a), w = V(Math.cos(a) * rz, 0, Math.sin(a) * rx).normalize(); if (k || side > 0 || Math.abs(a - 3.62) > .1) studs.push({ p: p.addScaledVector(w, side * (half + .02)).setY(.1 + rnd() * .24), c: 0xffffff }); }
     });
-    add(glue(all)); small(ribosome(), studs);
-  }
-
-  // A net of tubes that goes on from the rough ER; where one rises past the cut it stands open.
-  function smooth() {
-    const knots = L.net.map(([x, z, y]) => V(x, y, z)), pipes = [];
-    for (const [a, b] of L.ties) { const p = knots[a], q = knots[b], side = V(p.z - q.z, 0, q.x - p.x).multiplyScalar(.12 * (a % 2 ? 1 : -1)); pipes.push([tube([p, p.clone().lerp(q, .5).add(side).setY((p.y + q.y) / 2 + .03), q], (t) => .056 + .016 * Math.abs(t * 2 - 1) ** 3, { sides: 9, steps: 9 }), C.sky]); taken.push([(p.x + q.x) / 2, (p.z + q.z) / 2, .14]); }
-    for (const p of knots) { pipes.push([new T.SphereGeometry(.073, 12, 8).translate(p.x, p.y, p.z), C.sky]); taken.push([p.x, p.z, .16]); }
-    for (const [i, h] of L.open) { const { x, z, y } = knots[i], line = round(x, z, .066, 16); pipes.push([bag(line, upright(h, .02, C.sky, C.card, C.navy, h - .1, y))], [fill(line, .018, h - .09), SHADE]); }
-    add(glue(pipes));
+    for (const [line, [half]] of [...strands, ...nets]) line.forEach(([x, z], i) => { if (i % 4 === 0) taken.push([x, z, half + .06]); }); small('ribosome', ribosome(), studs);
   }
 
   // A stack of flat bags, wider at their rims, bowed towards the nucleus.
   function golgi() {
-    const [gx, gz, long] = L.golgi, all = [];
+    const [gx, gz, long, step, half] = L.golgi, all = [];
     for (let k = 0; k < 5; k++) {
-      const w = long - Math.abs(k - 1.8) * .07, line = strip((u) => { const t = u * 2 - 1; return [gx + k * .27 + t * t * .36, gz + t * w]; }, (u) => .092 + .05 * Math.abs(u * 2 - 1) ** 4, 40, 9), tone = new T.Color(C.straw).lerp(new T.Color(0xfbe7b0), k / 5);
+      const w = long - Math.abs(k - 1.8) * .07, line = strip((u) => { const t = u * 2 - 1; return [gx + k * step + t * t * .36, gz + t * w]; }, (u) => half + .035 * Math.abs(u * 2 - 1) ** 4, 40, 9), tone = new T.Color(C.straw).lerp(new T.Color(0xfbe7b0), k / 5);
       all.push([bag(line, upright(.44, .038, tone, C.cream, tone, .3))], [fill(line, .035, .31), 0xfdf6dd]); for (let i = 0; i < line.length; i += 6) taken.push([line[i][0], line[i][1], .1]);
     }
-    add(glue(all));
+    add('golgi', glue(all));
   }
 
   // Cut open: the outer wall, the inner one in deep folds, and small ribosomes of its own.
@@ -133,41 +180,121 @@ function mount(d) {
     const half = .46, r = .4, outer = strip((u) => [mix(-half, half, u), 0], () => r, 12, 12), edge = (p) => Math.sqrt(Math.max(0, (r - .085) ** 2 - Math.max(0, Math.abs(p) - half) ** 2)), folds = [], w = .034, n = 9, gap = .148;
     const fold = (p, side, way) => { const e = edge(p) * side; for (const [a, b] of [[-w, 1], [-w, -.2], [-w * .6, -.5], [w * .6, -.5], [w, -.2], [w, 1]]) folds.push([p + a * way, e * b]); };
     for (let i = 0; i < n; i += 2) fold((i - (n - 1) / 2) * gap, -1, 1); folds.push([half + r - .1, -.06], [half + r - .1, .06]); for (let i = n - 2; i > 0; i -= 2) fold((i - (n - 1) / 2) * gap, 1, -1); folds.push([-half - r + .1, .06], [-half - r + .1, -.06]);
-    const inner = walk(folds, 260), dots = Array.from({ length: 22 }, () => [grain(.016, { sides: 6, rings: 1, line: .006, x: (rnd() - .5) * 1.2, y: .4, z: (rnd() - .5) * .3 })]);
-    const all = [[bag(outer, belly(.36, .46, .05, C.red, C.rose, C.red, .3))], [fill(outer, .045, .3), C.rose], [bag(inner, upright(.47, .03, C.deep, 0xf0a795, C.deep, .33, .3))], [fill(inner, .028, .34), 0xfbe3da]];
-    crowd(glue(all), L.mitochondria.map(([x, z, turn, size]) => { for (const p of [-.5, 0, .5]) taken.push([x + Math.cos(turn) * p, z - Math.sin(turn) * p, .42]); return { p: V(x, 0, z), q: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), turn), s: size }; }));
+    const inner = outward(walk(folds, 260, true)), all = [[bag(outer, belly(.36, .46, .05, C.red, C.rose, C.red, .3))], [fill(outer, .045, .3), C.rose], [bag(inner, upright(.47, .03, C.deep, 0xf0a795, C.deep, .33, .3))], [fill(inner, .028, .34), 0xfbe3da]];
+    crowd('mito', glue(all), L.mitochondria.map(([x, z, turn, size]) => { for (const p of [-.5, 0, .5]) taken.push([x + Math.cos(turn) * p, z - Math.sin(turn) * p, .42]); return { p: V(x, 0, z), q: turned(turn), s: size }; }));
   }
 
-  // Round bags with what they carry: lysosomes with what they take apart, a peroxisome.
+  // Round bags: lysosomes, each with a worn-out mitochondrion and crumbs of other things in it, and a peroxisome.
   function sacs() {
-    const ball = (side, rim, inner) => { const line = round(0, 0, 1, 28); return glue([[bag(line, belly(1, 1.02, .15, side, rim, inner, .6)), 0], [fill(line, .14, .62), inner]]); }, bits = [];
-    const load = ([x, z, r], tones) => { taken.push([x, z, r + .05]); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = Math.sqrt((i + .4) / 13) * r * .68; bits.push({ p: V(x + Math.cos(a) * q, r * .74, z + Math.sin(a) * q), s: r * .19, c: tones[i % tones.length] }); } return { p: V(x, 0, z), s: r }; };
-    crowd(ball(C.green, C.mint, C.mint), L.lysosomes.map((s) => load(s, [C.red, C.straw, C.navy, C.mint, C.white]))); crowd(ball(C.sky, C.pale, C.pale), L.peroxisomes.map((s) => load(s, [C.navy, C.blue])));
-    small(grain(1, { sides: 8, rings: 2, line: .2 }), bits);
+    const bits = [], load = ([x, z, r], tones, first) => { taken.push([x, z, r + .05]); for (let i = first; i < 15; i++) { const a = i * 2.4 + x, q = Math.sqrt((i + .4) / 15) * r * .76; bits.push({ p: V(x + Math.cos(a) * q, r * .66, z + Math.sin(a) * q), s: r * (.075 + rnd() * .075), c: tones[i % tones.length] }); } return { p: V(x, 0, z), s: r }; };
+    crowd('lyso', ball(C.green, C.mint, C.mint), L.lysosomes.map((s) => load(s, [C.navy, C.red, C.white, C.green], 6))); crowd('perox', ball(C.sky, C.pale, C.pale), L.peroxisomes.map((s) => load(s, [C.navy, C.blue], 0))); small('lyso', grain(1, { sides: 12, line: .2 }), bits);
+    const old = strip((u) => [mix(-.2, .2, u), 0], () => .24, 6, 8), fold = [-.24, -.02, .2].map((x, k) => [new T.BoxGeometry(.035, .06, .26).translate(x, .7, k % 2 ? .07 : -.07), C.deep]); crowd('lyso', glue([[bag(old, upright(.7, .05, C.red, C.rose, C.red, .6, .55))], [fill(old, .04, .66), C.rose], ...fold]), L.lysosomes.map(([x, z, r], i) => ({ p: V(x, 0, z), q: turned(.5 + i), s: r })), { flat: true });
   }
 
   // Two centrioles, nine rows of three tubes each, and the tracks that start beside them.
   function threads() {
-    const hub = V(.28, .3, .38), rods = [], rails = []; taken.push([hub.x, hub.z, .35]);
+    const hub = V(L.hub[0], .3, L.hub[1]), rods = [];
     for (const [p, q] of [[hub, new T.Quaternion()], [hub.clone().add(V(.06, -.04, -.42)), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)]]) for (let i = 0; i < 27; i++) { const j = i % 3, a = Math.floor(i / 3) / 9 * TAU + j * .13, r = .15 + j * .035; rods.push([new T.CylinderGeometry(.021, .021, .44, 7), j === 1 ? 0x8fd0a8 : C.green, new T.Matrix4().compose(V(Math.cos(a) * r, 0, Math.sin(a) * r).applyQuaternion(q).add(p), q, V(1, 1, 1))]); }
-    add(glue(rods), { fine: true });
-    for (let k = 0; k < 13; k++) { const a = -1.25 + k * .29, end = V(Math.cos(a) * (A - .75) * .98, .02, Math.sin(a) * (B - .65)), start = V(hub.x + Math.cos(a) * .35, .02, hub.z + Math.sin(a) * .25); rails.push([tube([start, start.clone().lerp(end, .5).add(V(0, .02, (rnd() - .5) * .5)), end], () => .015, { steps: 24, sides: 5 }), 0xa4bfee]); }
-    add(glue(rails), { flat: true });
+    add('hub', glue(rods), { fine: true }); add('thread', glue(rails.map((r) => [tube(r.points, () => .017, { steps: 30, sides: 5 }), 0x9dbaf0])), { flat: true });
   }
 
   // Ribosomes that float free, spread evenly where there is room.
   function loose() {
-    const spots = []; for (let i = 0; i < 4000 && spots.length < 210; i++) { const x = (rnd() * 2 - 1) * A, z = (rnd() * 2 - 1) * B; if ((x / (A - .6)) ** 2 + (z / (B - .6)) ** 2 < 1 && taken.every(([p, q, r]) => Math.hypot(p - x, q - z) > r + .08) && spots.every((s) => Math.hypot(s.p.x - x, s.p.z - z) > .24)) spots.push({ p: V(x, .04, z), c: 0xffffff }); }
-    small(ribosome(), spots);
+    const spots = []; for (let i = 0; i < 5000 && spots.length < 200; i++) { const x = (rnd() * 2 - 1) * A, z = (rnd() * 2 - 1) * B; if ((x / (A - .6)) ** 2 + (z / (B - .6)) ** 2 < 1 && taken.every(([p, q, r]) => Math.hypot(p - x, q - z) > r + .08) && spots.every((s) => Math.hypot(s.p.x - x, s.p.z - z) > .24)) spots.push({ p: V(x, .04, z), c: 0xffffff }); }
+    return { spots, all: small('ribosome', ribosome(), spots) };
   }
-}
-const ribosome = () => glue([[grain(.042, { sides: 8, rings: 2, line: .009, tone: C.navy })], [grain(.03, { sides: 7, rings: 2, line: .009, x: .034, y: .036, tone: 0x6f95df })]]);
 
-const on = new T.Matrix4().compose(WIDE.at, new T.Quaternion(), V(WIDE.size, WIDE.size, WIDE.size)), label = (text, p, pos, phone) => ({ text, at: () => p.clone().applyMatrix4(on), pos, phone });
-export default {
-  question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 11.2,
-  labels: [
-    label('Nucleus', V(-2, .6, -.75), [-372, 24]), label('Rough ER', V(-3.42, .3, -1), [-462, 52]), label('Cell membrane', V(-5.3, .05, -1.45), [-540, 82]),
-    label('Golgi apparatus', V(1.96, .36, .02), [318, 24]), label('Mitochondrion', V(3.8, .4, -1.3), [440, 52]), label('Lysosome', V(4.95, .4, -.4), [536, 82]),
-  ],
-};
+  /* ---- The way of the protein: one line from the gene to the outside, and all that happens on it as a function of the time since it began ---- */
+  const soft = (t, a, b) => ease((t - a) / (b - a)), even = (t, a, b) => clamp((t - a) / (b - a)), line = (points) => { const c = new T.CatmullRomCurve3(points, false, 'centripetal'); c.arcLengthDivisions = (points.length - 1) * 16; const long = c.getLengths(); return { points, long: long.at(-1), mark: (i) => long[i * 16], at: (s, to) => c.getPointAt(clamp(s / long.at(-1)), to) }; };
+  const doorway = (L.pore + .3) / 16 * TAU, seat = (y, off) => sheet(0, L.seat, y, off), [gx, gz,, pitch] = L.golgi, at = {}, places = [], go = (name, ...more) => { places.push(...more); at[name] = places.length - 1; };
+  go('copied', ...[0, .25, .5, .75, 1].map((u) => polar(mix(...L.gene, u), nr * .6, .53))); go('read', polar(doorway + .14, nr * .74, .53), polar(doorway, nr - .095, HIGH + .01), polar(doorway + .03, nr + .1, .5), polar(mix(doorway, L.seat, .5), nr + .2, .45), seat(.42, .27));
+  const message = line([...places, polar(L.seat + .16, nr + .24, .4), polar(L.seat + .34, nr + .26, .36)]);
+  go('end', ...[.97, .8, .6, .4, .2, 0].map((u) => sheet(0, mix(L.sheets[0][0], L.seat, u), .42))); go('ride', ...rails[0].points.filter((_, i) => i % 4 === 2).map((p) => p.clone().setY(.32)));
+  for (let k = 0; k < 5; k++) go(`sac${k}`, V(gx + k * pitch, .48, gz)); go('bud', rails[1].points[0].clone().setY(.34)); go('near', ...rails[1].points.filter((_, i) => i % 6 === 5).map((p) => p.clone().setY(.32)), open.at(-.71, 0, .22)); go('door', open.at(.08, 0, .2));
+  const way = line(places); for (const k in at) at[k] = way.mark(at[k]); at.fold = at.read + .75;
+  const trip = [['fold', 'end', 4.8, 5.85], ['end', 'sac0', 6, 7.4], ['sac0', 'sac1', 7.55, 7.78], ['sac1', 'sac2', 7.88, 8.11], ['sac2', 'sac3', 8.21, 8.44], ['sac3', 'sac4', 8.54, 8.77], ['sac4', 'bud', 8.85, 9.1], ['bud', 'near', 9.1, 10.35], ['near', 'door', 10.7, 11.35]], where = (t) => trip.reduce((s, [a, b, from, to]) => s + (at[b] - at[a]) * soft(t, from, to), at.fold);
+  const N = 14, K = 12, gap = at.copied / N, slide = (t) => (at.read - at.copied) * soft(t, 1.7, 2.95) + (at.copied + .42) * even(t, 3.05, 4.7), nowhere = { p: V(0, -9, 0), s: 1e-4 }, shut = 1e-4;
+  const berry = Array.from({ length: K }, (_, i) => { const h = 1 - (i + .5) / K * 2, r = Math.sqrt(1 - h * h), a = i * 2.39996; return V(Math.cos(a) * r, h * .9, Math.sin(a) * r).multiplyScalar(.1); });   // the protein, folded
+  // The skin of a vesicle beside the membrane, x pointing out of the cell: a closed ring, then a mouth in the opening, then flat, as u runs from 0 to 1.
+  const pouch = (u) => {
+    const m = ease(u / .4), flat = ease((u - .35) / .65), deep = .46 * (1 - flat), wide = .28 * ease(u / .3);
+    const l = outward(Array.from({ length: 33 }, (_, i) => { const v = i / 32, q = v * TAU, side = v < .5 ? 1 : -1, w = Math.min(v, 1 - v), f = clamp((v - .18) / .64) * Math.PI, x = w < .18 ? mix(.7, .28, w / .18) : .28 - deep * Math.sin(f), z = w < .18 ? side * wide : Math.cos(f) * (wide + .1 * (1 - flat) * Math.sin(f)); return [mix(Math.cos(q) * .24, x, m), mix(Math.sin(q) * .24, z, m)]; }), false);
+    return glue([[bag(l, belly(mix(.23, .02, m), .25, .034, C.yellow, C.cream, C.cream, .1), false)], [fill(l, .02, .11), C.cream]]);
+  };
+  const thread = (points, r, steps, sides = 6) => { const m = cast(new T.Mesh(tube(points, () => r, { steps, sides }), mat(C.yellow)), { fine: true }); m.grow = (u) => { m.visible = u > 0; m.geometry.setDrawRange(0, (5 + Math.round(u * steps)) * sides * 6); }; return m; };
+  const trail = thread(way.points.map((p) => p.clone().setY(p.y - .05)), .021, 260), marker = cast(new T.Mesh(tube([0, .25, .5, .75, 1].map((u) => polar(mix(L.gene[1], L.gene[0], u), nr * .75)), () => .07, { steps: 40, sides: 8 }).scale(1, .06, 1).translate(0, .482, 0), mat(C.yellow, { roughness: 1 })), { flat: true });
+  const copy = cast(many(grain(.042, { sides: 12 }), gold, Array.from({ length: N }, () => nowhere)), { flat: true }), chain = cast(many(grain(.058, { sides: 14 }), gold, Array.from({ length: K * (1 + L.out.length) }, () => nowhere)), { flat: true }), sugar = cast(many(grain(.032, { sides: 10 }), gold, Array(3).fill(nowhere)), { flat: true });
+  const body = (...list) => cast(new T.Mesh(glue(list.map(([r, x, y, tone]) => [grain(r, { sides: 20, rings: 4, line: .012, x, y, tone })])), gold), { flat: true }), copier = body([.115, 0, 0, C.yellow], [.07, .1, .05, C.cream]), reader = body([.15, 0, 0, C.yellow], [.105, .12, .12, C.cream]), [carrier, last] = [0, 1].map(() => cast(new T.Mesh(pouch(0), gold), { fine: true }));
+  const shape = (m, geometry) => { m.geometry.dispose(); m.geometry = geometry; for (const o of m.children) o.geometry = geometry; }, exit = L.exit, touch = open.at(-.71), p = V(); let opened = 0;
+
+  function tell(t) {
+    const s = Math.min(1, t / END) && where(t), c = way.at(s), out = V(...L.out[sent % L.out.length].flatMap((v, i) => (i ? [.16, v] : [v]))); c.lerp(out, soft(t, 11.05, 11.65)); for (const [a, b] of [[7.55, 7.78], [7.88, 8.11], [8.21, 8.44], [8.54, 8.77]]) c.y += .1 * Math.sin(Math.PI * even(t, a, b));
+    const done = even(t, .25, 1.5), i = 1 - done; copier.position.copy(polar(mix(L.gene[1], L.gene[0], done), nr * .72, .57)); copier.scale.setScalar(Math.max(shut, soft(t, 0, .25) - soft(t, 1.55, 1.85))); marker.visible = done > 0; marker.geometry.setDrawRange(0, (5 + Math.round(done * 40)) * 48);
+    copy.set(Array.from({ length: N }, (_, k) => { const from = at.copied - k * gap + slide(t); return { p: message.at(from), s: Math.max(shut, clamp(done * N - k) * (1 - even(from, at.read + .16, at.read + .34))), c: C.yellow }; }));
+    reader.position.copy(seat(.42, .27)); reader.scale.setScalar(Math.max(shut, mix(.3, 1, soft(t, 2.45, 2.95)) * (1 - soft(t, 4.65, 5.1))) * (t > 2.4)); const fold = soft(t, 4.8, 5.45), lead = at.read + .8 * (Math.min(t, 4.8) - 3.2);
+    chain.set([...berry.map((b, k) => { const from = lead - k * .085; return { p: way.at(Math.max(at.read, from)).lerp(p.copy(b).add(c), fold), s: Math.max(shut, clamp((from - at.read) / .06)), c: C.yellow }; }), ...L.out.flatMap(([x, z], k) => berry.map((b) => (k < sent || sent >= L.out.length) && k !== sent % L.out.length ? { p: V(x, .16, z).add(b), c: C.cream } : nowhere))]);
+    sugar.set([[-.1, .06, .07], [.02, .13, .05], [.12, .05, .06]].map((b, k) => ({ p: V(...b).add(c), s: Math.max(shut, soft(t, 7.8 + k * .33, 7.98 + k * .33)), c: C.white })));
+    const one = soft(t, 5.75, 6.05) - soft(t, 7.3, 7.5), two = soft(t, 8.95, 9.2) * (t < 11.6); for (const [m, size] of [[carrier, one], [last, two]]) { m.visible = size > 0; m.scale.setScalar(Math.max(shut, size)); m.position.set(c.x, c.y - .19, c.z); }
+    const u = even(t, 10.35, 11.55); if (u > 0) { last.position.copy(touch).setY(mix(.03, -.2, even(u, .8, 1))); last.rotation.y = -exit; } if (u !== opened) { opened = u; shape(last, pouch(u)); open.part(.28 * ease(u / .3), even(u, .7, 1)); }
+    const tail = t < 4.6 ? Math.min(at.read, slide(t)) : mix(at.read, s - .1, soft(t, 4.6, 5.3)); trail.grow(tail / way.long);
+    return t < 1.7 ? copier.position : t < 3 ? message.at(at.copied + slide(t) - at.copied / 2) : t < 4.8 ? reader.position : c;
+  }
+
+  /* ---- At rest: vesicles creep along the tracks, a few ribosomes drift ---- */
+  const bubbles = crowd('vesicle', ball(C.sky, C.pale, C.card), L.traffic.map(() => nowhere)), loads = small('vesicle', glue([0, 1, 2, 3, 4].map((i) => [grain(.2, { sides: 10, rings: 2, line: .07, x: Math.cos(i * 2.4) * .16 * i, y: .68, z: Math.sin(i * 2.4) * .16 * i, tone: i % 2 ? C.blue : C.navy })])), L.traffic.map(() => nowhere)); d.dress(bubbles); bubbles.castShadow = false;
+  function rest(t, quiet) {
+    const list = L.traffic.map(([rail, a, b, time, shift]) => { const u = (t / time + shift) % 1; return { p: rails[rail].getPointAt(mix(a, b, u)).setY(.08), s: Math.max(shut, .135 * ease(u / .06) * ease((1 - u) / .06) * (rail < 2 ? quiet : 1)) }; }); bubbles.set(list); loads.set(list); bubbles.boundingSphere = loads.boundingSphere = null;
+    if (t) floating.all.set(floating.spots.map((e, i) => (i % 5 ? e : { ...e, p: p.clone().set(Math.sin(t * .23 + i) * .06, 0, Math.cos(t * .19 + i * 2) * .06).add(e.p) })));
+  }
+
+  /* ---- The hand and the labels: what is pointed at keeps its colour while the rest steps back, and its label says what it does ---- */
+  let now = null, playing = false, sent = 0, stage = -1, held = null, aim = null, other = null; const tip = V(), extra = document.createElement('div'), tags = {}, paper = new T.Color(.955, .968, 1), names = Object.keys(PARTS), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
+  // A place on a part that has no label of its own: of all its copies, the one nearest to the middle of them.
+  const somewhere = (part) => {
+    const m = solid.find((o) => o.userData.part === part), all = { smooth: [V(L.net[0][5][0], .4, L.net[0][5][1])], hub: [V(L.hub[0], .52, L.hub[1])], thread: [rails[5].getPointAt(.55)] }[part] ?? Array.from({ length: m.count }, (_, i) => V().fromArray(m.instanceMatrix.array, i * 16 + 12));
+    const middle = all.reduce((sum, v) => sum.add(v), V()).divideScalar(all.length).add(V(0, 0, -.3)); return all.reduce((a, v) => (v.distanceToSquared(middle) < a.distanceToSquared(middle) ? v : a)).applyMatrix4(on);
+  };
+  const light = (part, place) => { if (playing || (part === held && !place)) return; held = part; if (part && !tags[part]) tip.copy(place ?? somewhere(part)); mark(); d.wake(); };
+  const button = (part, name) => {
+    const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`; b.setAttribute('aria-label', PARTS[part].join(': '));
+    b.addEventListener('pointerenter', () => light(part)); b.addEventListener('pointerleave', () => light(null)); b.addEventListener('focus', () => light(part)); b.addEventListener('blur', () => light(null)); b.addEventListener('click', () => light(part)); b.addEventListener('pointermove', (e) => e.stopPropagation());
+    b.addEventListener('keydown', (e) => { if (e.key === 'Escape') light(null); if (!step[e.key]) return; e.preventDefault(); buttons[(names.indexOf(part) + step[e.key] + names.length) % names.length].focus(); }); return b;
+  };
+  for (const [part, [place, pos]] of Object.entries(L.labels)) { const tag = button(part, `name part${pos[0] < 0 ? ' left' : ''}`), leave = open.at(0, .3).applyMatrix4(on), home = V(...place).applyMatrix4(on); tags[part] = { tag, pos, at: () => (part === 'membrane' && now !== null && stage > 6 ? leave : home) }; }
+  // The parts without a label of their own are reached with the arrow keys from the ones that have one.
+  const buttons = names.map((part) => { if (tags[part]) return tags[part].tag; const b = d.names.appendChild(button(part, 'peek')); b.tabIndex = -1; return b; }); extra.className = 'name part'; extra.setAttribute('aria-hidden', 'true');
+  function mark() {
+    const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, riding = doing?.parts.includes('vesicle'), front = held ?? doing?.label ?? (riding ? 'vesicle' : null);
+    for (const [part, own] of Object.entries(tags)) { const n = over ? ROUTE.indexOf(part) + 1 : 0, dim = part !== front && (front || (over && !n)); own.look = dim ? 'dim' : ''; own.tag.classList.toggle('dim', !!dim); own.tag.classList.toggle('on', part === front); own.tag.classList.toggle('open', part === held); if (n && !held) own.tag.dataset.n = n; else delete own.tag.dataset.n; }
+    other = front && !tags[front] ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (other) extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`;
+    const out = now !== null && stage > 6, m = tags.membrane; if (m) { m.to = out ? L.leave : null; m.pos = out ? null : L.labels.membrane[1]; }
+  }
+  // What lies under the pointer. Small things are found a few pixels beside them, too.
+  const find = (x, y) => { let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const near = d.hit(x + a, y + b, fine); if (near) { hit = near; break; } } const part = hit?.face.materialIndex ? 'smooth' : hit?.object.userData.part ?? null; if (part && hit.instanceId !== undefined && part !== 'pore') hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12).applyMatrix4(on); return [part, hit?.point]; };
+  function fade(dt) {
+    const doing = now === null ? null : STAGES[stage]?.parts;
+    for (const [name, s] of Object.entries(skins)) {
+      const part = name === 'tails' ? 'membrane' : name, to = held ? (part === held ? 0 : .5) : now === null ? 0 : Math.max(STRAW[name] ?? 0, doing ? (doing.includes(part) ? 0 : .7) : ROUTE.includes(part) ? 0 : .5), v = d.still || Math.abs(to - s.veil) < .004 ? to : mix(s.veil, to, 1 - Math.exp(-dt * 7)); if (v === s.veil) continue;
+      s.veil = v; s.paint.color.setScalar(1 - v); s.paint.emissive.setRGB(1.02 * v, 1.06 * v, 1.16 * v); for (const [ink, full] of s.ink) ink.copy(full).lerp(paper, v);
+    }
+  }
+  const labels = [...Object.values(tags), { tag: extra, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
+  return {
+    labels,
+    act() {
+      held = null; players.visible = true;
+      if (d.still) { const next = now === null || now === END ? 0 : stage + 1; if (now === END) sent++; now = STAGES[next]?.pose ?? END; d.button(now === END ? 'Send another' : 'Next'); return; }
+      if (now === null || now === END) { if (now === END) sent++; now = 0; playing = false; } playing = !playing; d.button(playing ? 'Pause' : 'Go on'); mark();
+    },
+    tick(t, dt) {
+      if (playing && (now = Math.min(END, now + dt)) === END) { playing = false; d.button('Send another'); }
+      if (now !== null) { const i = now === END ? STAGES.length : STAGES.findLastIndex((x) => now >= x.from), who = tell(now); if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST); mark(); } if (other && !held) tip.copy(who).setY(who.y + .2).applyMatrix4(on); }
+      if (aim) { light(...find(...aim)); aim = null; }
+      if (other) { const [x, y] = d.spot(tip), k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (y - d.F > 96 ? -36 : 40) * k]; }
+      rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
+    },
+    move(x, y) { aim = [x, y]; }, tap(x, y) { aim = [x, y]; }, leave() { aim = null; light(null); },
+  };
+}
+
+export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 11.2 };
