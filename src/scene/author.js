@@ -47,17 +47,17 @@ export function mended(given) {
   if (!isTable(given) || ![given.parts, given.stages ?? []].every((l) => Array.isArray(l) && l.length <= 2 * L.parts && l.every(isTable))) return { scene: given, did: [], ...checkScene(given) };
   const did = [];
   let scene = { ...given, parts: sorted(given.parts) };
-  // The question and the answers name what has no letter yet.
-  if (isTable(given.guess)) {
+  /** The question and its answers with the names of what has no letter on the page yet. */
+  const inWords = (guess, isGone, why) => {
     const word = (t) => (typeof t !== 'string' ? t : t.replace(/\{([^}]*)\}/g, (all, id) => {
       const p = given.parts.find((q) => q.id === id);
-      if (typeof p?.name !== 'string' || !late(given.parts, p)) return all;
-      did.push(`${id} is not there yet when the student guesses, and has no letter: the text says "${p.name}" instead of {${id}}.`);
+      if (typeof p?.name !== 'string' || !isGone(p)) return all;
+      did.push(`${id} ${why} when the student guesses, and has no letter: the text says "${p.name}" instead of {${id}}.`);
       return p.name;
     }));
-    const { q, options } = given.guess;
-    scene.guess = { ...given.guess, q: word(q), options: Array.isArray(options) ? options.map(word) : options };
-  }
+    return { ...guess, q: word(guess.q), options: Array.isArray(guess.options) ? guess.options.map(word) : guess.options };
+  };
+  if (isTable(given.guess)) scene.guess = inWords(given.guess, (p) => late(given.parts, p), 'is not there yet');
   // One name too many: those that no text speaks of are not needed, the last in the list first.
   const named = scene.parts.filter((p) => typeof p.name === 'string');
   const texts = JSON.stringify([given.caption, given.simplified, given.guess, list(given.stages).map((t) => [t.do, t.then, t.say])]).toLowerCase();
@@ -88,7 +88,7 @@ export function mended(given) {
     if (!done) break;
     for (const [id, how] of done.sunk) {
       const all = list(done.next.parts.find((p) => p.id === id).in).map((k) => `"${k}"`);
-      if (how.on) did.push(`${id} goes on into ${how.in}, so it was given in: [${all.join(', ')}]. If it should end there, make it smaller.`);
+      if (how.on) did.push(`${id} goes on into ${how.in}, so it was given in: [${all.join(', ')}]. If it should end there, make it smaller or move it.`);
       else did.push(`${id} lies in ${how.in}${how.when}, so it was given in: "${how.in}". If you want them side by side, move one.`);
     }
     [scene, now] = [done.next, done.then];
@@ -114,6 +114,11 @@ export function mended(given) {
     for (const [id, { why, help }] of lost) did.push(`${id} ${why}, so ${done}. If the student needs it, ${help}`);
     [scene, now] = [next, then];
     break;
+  }
+  if (now.unseen?.size) {
+    const { unseen } = now;
+    scene = { ...scene, guess: inWords(scene.guess, (p) => unseen.has(p.id), "can't be seen on the page") };
+    now = checkScene(scene);
   }
   return { ...now, scene, did: [...new Set(did)] };
 }

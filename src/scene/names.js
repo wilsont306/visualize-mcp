@@ -223,6 +223,14 @@ export function prints(seen) {
   return { at: at.map((l) => l.filter((w) => !small.has(w.id))), small };
 }
 
+/** Whether an eye finds something of a part round a place on the page: more than half a pixel. What is to grow out of nothing is a
+ *  hair or a speck at first, and only by chance is the middle of a pixel on it. */
+function isThere(pieces, v, mine, [x, y]) {
+  const [wide, times] = [3, 8]; // three pixels each way, eight times as large
+  const px = (a, b) => v.px(a, b).map((c, i) => (c - [x, y][i] + wide / 2) * times);
+  const who = flatWho(pieces, { W: wide * times, H: wide * times, px });
+  return who.reduce((sum, w) => sum + mine[w], 0) > who.length / 6;
+}
 /** Where the lines can point: for every named part, at every moment, on the page and in 3D. */
 function points(m, v, seen, words) {
   const free = (got, s, side) => {
@@ -256,8 +264,10 @@ function points(m, v, seen, words) {
         const solid = free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid');
         // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the line passes.
         const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
-        return { page, solid, both: both.some((q) => !q[3]) ? both : [] };
+        return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !isThere(s.pieces, v, page.mine, page.out[0]) };
       });
+      // A hair of something that is larger at another moment: it is not there yet, or no longer, and has no name now.
+      if (when.some((w) => w?.page.most && !w.hair)) for (const w of when) if (w?.hair) [w.page, w.both] = [{ ...w.page, most: 0, out: [] }, []];
       return { p, when, first: when.findIndex((w) => w?.page.most) };
     });
 }

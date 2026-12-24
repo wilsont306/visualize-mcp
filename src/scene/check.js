@@ -8,7 +8,7 @@ import { stand, survey } from './near.js';
 import { isIn, spans } from './raster.js';
 import { spacesIn } from './solid.js';
 import { close, scaled } from './view.js';
-import { LIMITS as L, and, checkWords } from './words.js';
+import { LIMITS as L, and, checkWords, late } from './words.js';
 
 export const LIMITS = L;
 export const PHONE = 230; // the narrowest a picture gets, in pixels
@@ -144,10 +144,12 @@ function* looks(picture, notes) {
         if (!off) outs.set(piece.key, null);
         else if (!outs.has(piece.key)) outs.set(piece.key, [`out ${piece.id}`, `${name(piece)} is not in ${name(home)}: ${where}. Move it${piece.empty ? '' : ', or leave out in'}.`]);
         const much = [...across.values()].reduce((sum, count) => sum + count, 0);
-        const through = much > 4 && much > all[i] * 0.06;
-        if (home.empty && through && !sunk.has(piece.id)) sunk.set(piece.id, { in: pieces[ranked(across)[0][0]].id, when, on: true });
-        if (home.empty && through) once(`out ${piece.id}`, `${name(piece)} goes through the wall of ${name(home)}${when}: ${where}. Make it fit.`);
-        else if (!stage && !off && !home.empty && piece.empty && through) {
+        const through = (much > 4 && much > all[i] * 0.06) || (much > 1 && much > all[i] * 0.2);
+        const room = piece.empty || home.shape !== 'fill' ? home : home.home; // a fish may jump out of the water, but not into the ground
+        if (room.empty && through && !off) {
+          if (!sunk.has(piece.id)) sunk.set(piece.id, { in: pieces[ranked(across)[0][0]].id, when, on: true });
+          once(`out ${piece.id}`, `${name(piece)} goes through the wall of ${name(room)}${when}: ${name(piece)} is at ${place(piece)}, ${name(room)} at ${place(room)}. Make it fit.`);
+        } else if (!stage && !off && !home.empty && piece.empty && through) {
           const next = pieces[ranked(across)[0][0]].id;
           sunk.set(piece.id, { in: next, when, on: true });
           const into = [...list(piece.in).map(bare), next].map((id) => `"${id}"`).join(', ');
@@ -290,7 +292,15 @@ function* looks(picture, notes) {
   if (!proof && straight) notes.push('Everything goes straight back, so the 3D itself shows nothing new. If a stage shows the answer, name it in guess.after; if not, a diagram does it better.');
   if (proof && !m.at(proof).some((piece, i) => moved(first[i], piece)))
     notes.push('Up to the stage that shows the answer nothing moves, comes or goes: only colours or marks change. Show the answer by a place, a shape or a way; if a colour has to say it, name what it stands for on the part, with print.');
-  return { problems: [...out], m, sunk, tiny, hides };
+  // The question names by its letter what a phone shows nothing of yet: a hair that is to grow, or what lies under something else.
+  const asked = [scene.guess?.q, ...list(scene.guess?.options)].join(' ');
+  const unseen = new Set();
+  for (const { id, name: called, tips } of laid.names) {
+    if (tips[0]?.page || !asked.includes(`{${id}}`) || late(scene.parts, scene.parts.find((part) => part.id === id))) continue;
+    unseen.add(id);
+    out.add(`guess: {${id}} can't be seen on the page when the student guesses, so its letter isn't there. Say it in words: ${called}.`);
+  }
+  return { problems: [...out], m, sunk, tiny, hides, unseen };
 }
 
 /** Whether a part with a small name shows near some part that has a name from far. */
@@ -361,7 +371,7 @@ function shut(was, is) {
 
 /**
  * problems: everything wrong with it (an empty list: it can be shown). notes: what could be better. m: its model, when it could be drawn.
- * sunk, tiny, hides: what of it author.js knows how to put right.
+ * sunk, tiny, hides, unseen: what of it author.js knows how to put right.
  * wordsOnly: only the words and numbers are read, and nothing is laid out: for a server that has no time to look at the drawing.
  */
 export const checkScene = (picture, how) => whole(checking(picture, how));

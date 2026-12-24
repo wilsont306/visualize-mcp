@@ -347,6 +347,15 @@ test('eight names of two lines all find a place, clear of each other, at every w
   }
 });
 
+test('what is to grow out of nothing has no name before it is there, however wide the picture', () => {
+  const crust = (size) => ({ id: 'x', caption: '', guess: {}, parts: [box('pot', [0, 0], [12, 6], { name: 'Pot' }), box('crust', [0, 3 + size / 2], [8, size], { name: 'Crust' })], stages: [{ change: { crust: { at: [0, 4], size: [8, 2] } } }] });
+  for (let W = 230; W <= 900; W += 10) {
+    const at = (size) => layout(model(crust(size)), W, measure).names.find((name) => name.id === 'crust').tips.map((tip) => Boolean(tip?.page));
+    assert.deepEqual(at(0.004), [false, true], `${W}px: a hair`);
+    assert.deepEqual(at(0.3), [true, true], `${W}px: a thin crust`);
+  }
+});
+
 test('each fault of a picture is named, with the place where it is and the way to put it right', () => {
   const good = () => ({
     id: 'tank',
@@ -402,6 +411,7 @@ test('each fault of a picture is named, with the place where it is and the way t
     "guess: {water} is not there yet when the student guesses (hide, or level 0), so its letter isn't either. Say it in words: Water.": part('water', { level: 0 }),
     // The drawing.
     'ball goes through the wall of room: ball is at x 3.5 to 5.5, y 2 to 4, room at x -4 to 4, y 0.8 to 5.8. Make it fit.': add(oval('ball', [4.5, 3], [2, 2], { in: 'room' })),
+    'fish goes through the wall of room: fish is at x 2.8 to 4.4, y 1.6 to 2.4, room at x -4 to 4, y 0.8 to 5.8. Make it fit.': add(box('fish', [3.6, 2], [1.6, 0.8], { in: 'water' })),
     'stone is not in tank: stone is at x 8 to 10, y 0 to 2, tank at x -5 to 5, y 0 to 6. Move it, or leave out in.': add(box('stone', [9, 1], [2, 2], { in: 'tank' })),
     'stone lies inside tank: give stone in: "tank".': add(box('stone', [0, 0.4], [3, 0.6])),
     'The copies of post overlap: its step must be at least 1.': part('post', { row: { n: 3, step: 0.5 } }),
@@ -410,6 +420,11 @@ test('each fault of a picture is named, with the place where it is and the way t
     'post is never shown. Show it in a stage, or leave out hide.': part('post', { hide: true }),
     'ant is too small to see on a phone. Make it at least 0.5 long and 0.2 thick, or take its name away.': add(box('ant', [2, 7], [0.05, 0.05], { name: 'Ant' })),
     "coin can't be seen in 3D: pump is whole and round, and bulges out of the page before it. Give pump cut: true, or coin more room.": add(pump, box('coin', [9, 1.76], [2, 0.4], { name: 'Coin' })),
+    "guess: {crust} can't be seen on the page when the student guesses, so its letter isn't there. Say it in words: Crust.": (picture) => {
+      picture.parts.push(box('crust', [0, 0.81], [6, 0.02], { name: 'Crust', in: 'room' }));
+      picture.guess.q = 'The tap opens. What does {crust} do?';
+      picture.stages[0].change.crust = { at: [0, 1.3], size: [6, 1] };
+    },
     "ant: its small name never shows. ant can't be seen near any part that has a name. Make it larger, move it next to one, or leave out small.": add(box('ant', [2, 6.1], [0.02, 0.02], { small: 'Ant' })),
   };
   const notes = {
