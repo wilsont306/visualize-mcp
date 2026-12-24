@@ -530,6 +530,7 @@ const LIT = { ground: 'fill', words: 'text' }; // under the pointer, pressed, an
 
 test('the buttons are of five kinds with one set of states, and no state moves or resizes one', { timeout: 60000 }, async () => {
   await lessonIn({}, async ({ tab, frame }) => {
+    await steady(frame);
     // Its look at rest, under the pointer, with the keyboard on it (or on its input, for a segment), and pressed there.
     const states = async (kind, control, input = control) => {
       const seen = {};

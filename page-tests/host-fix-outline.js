@@ -132,6 +132,7 @@ async function onScreen(tab, part) {
 // A tap on a part of the page where it is on the screen (a click, with a mouse), as a student would: nothing scrolls to
 // reach it, so it has to show whole first.
 async function tap(tab, part, touch) {
+  await steady(tab.frames().at(-1));
   const p = await onScreen(tab, part);
   assert.ok(p.whole, `it shows whole, to tap: ${JSON.stringify(p)}`);
   if (touch) await tab.touchscreen.tap(p.x, p.y);

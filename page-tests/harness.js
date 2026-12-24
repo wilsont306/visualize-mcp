@@ -196,7 +196,11 @@ export const until = async (fn, ok, what, ms = 10000) => {
 export const now = (frame) => frame.locator('.step[data-state="now"]');
 export const primary = (frame) => now(frame).locator('[data-primary]');
 export const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
-export const press = (frame) => primary(frame).click();
+// The main button, pressed once the frame has the height the page asked for: as the frame changes, a press can miss.
+export async function press(frame) {
+  await answered.get(frame)?.();
+  await primary(frame).click();
+}
 export const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
 // The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.
 export async function shoot(tab, frame, name) {
