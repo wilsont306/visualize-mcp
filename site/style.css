@@ -228,7 +228,7 @@ main { background: var(--squares), var(--paper); }
 .box + .by-system { margin-top: 22px; }
 [data-system] + [data-system] { margin-top: 16px; }
 .then { margin: 20px 24px 0; padding: 16px 0 20px; border-top: 1px solid var(--hair); }
-.then .marked { background-position: 0 86%; }
+.then .marked { background-position: 0 86%; overflow-wrap: anywhere; }
 /* With the script, one way shows at a time and its tab names it. A link to a way stops above it, at the heading. */
 .tabbed .way:not(.open), .tabbed .way h3, .tabbed [data-system]:not(.open) { display: none; }
 .tabbed .way, .tabbed .way > span { scroll-margin-top: var(--to-heading, 150px); }
@@ -311,9 +311,11 @@ summary::-webkit-details-marker { display: none; }
   .which { flex-wrap: wrap; gap: 4px 22px; }
   /* Two ruled lines, and the button under them */
   .topic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 0; font-size: clamp(24px, calc(100cqi / max(var(--letters, 14), 12) / .47), 46px); }
+  .topic:focus-within { box-shadow: none; }
   .topic label { border-bottom: 1.5px solid var(--hair); font-size: 46px; }
   .topic .grow { position: relative; max-width: 100%; }
   .topic .grow::before { content: ''; position: absolute; left: 0; bottom: 0; width: 100cqi; border-bottom: 1.5px solid var(--ink); }
+  .topic:focus-within .grow::before { bottom: -1.5px; border-bottom: 3px solid var(--blue); }
   .topic .btn { width: 100%; margin-top: 18px; }
   .plate { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; margin-top: 30px; }
   .plate li, .plate button { font-size: 14px; line-height: 1.3; }

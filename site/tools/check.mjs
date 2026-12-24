@@ -370,7 +370,7 @@ const ownTopic = () => {
     assert.equal(await page.locator('.plate [aria-pressed=true]').count(), 0);
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie, location.search, location.hash]), [0, 0, '', '', ''], 'and kept nowhere');
     await field.fill('');
-    assert.equal(await last.textContent(), 'Teach me how tides work');
+    assert.equal(await last.textContent(), `Teach me ${await field.getAttribute('placeholder')}`, 'what stands on the empty line is what one copies');
   });
 
   check('a copy button says so for a moment, also to those who can’t see it', {}, async (page) => {
@@ -509,8 +509,10 @@ const wholePage = () => {
           return scrollWidth > clientWidth;
         }).map((pick) => pick.innerText));
         assert.deepEqual(cut, [], `cut off in the line for one’s own topic at ${width}`);
-        await page.locator('#topic').fill('how the bones, muscles and nerves of a hand work together when it plays a piano.');
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `with a long topic at ${width}`);
+        for (const long of ['how the bones, muscles and nerves of a hand work together when it plays a piano.', 'https://en.wikipedia.org/wiki/Fundamental_theorem_of_calculus']) {
+          await page.locator('#topic').fill(long);
+          assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], `with “${long}” at ${width}`);
+        }
         await page.locator('#topic').fill('');
       }
     });
@@ -549,7 +551,6 @@ const wholePage = () => {
   check('what comes in, comes once and quickly, and then all of it is there', {}, async (page) => {
     await page.waitForFunction(() => document.documentElement.classList.contains('scripted'));
     const slow = [];
-    page.on('console', () => {});
     await page.evaluate(() => { window.long = []; document.addEventListener('animationstart', ({ target }) => { if (!target.closest('.hero-first')) for (const one of target.getAnimations()) window.long.push(one.effect.getComputedTiming().endTime); }, true); });
     await through(page);
     await page.waitForFunction(() => document.querySelectorAll('.arrives:not(.here)').length === 0);
@@ -644,7 +645,7 @@ const wholePage = () => {
 
   it('the numbers in the words are true', () => {
     const words = html.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), first = LESSONS[SUBJECTS[0].subject];
-    assert.ok(words.includes(`Fewer than ${BRIEF_LIMITS.sources[0]} from ${BRIEF_LIMITS.domains} sites, and there is no lesson.`));
+    assert.ok(words.includes(`It needs at least ${BRIEF_LIMITS.sources[0]} from ${BRIEF_LIMITS.domains} sites, or it makes no lesson.`));
     assert.match(ours.engines.node, /^>=20\.6\.0$/, NODE);
     assert.equal(ours.license, 'MIT');
     assert.equal(Object.keys(WAYS).length, 8, 'it says eight ways');
