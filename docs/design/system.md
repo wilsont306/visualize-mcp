@@ -216,8 +216,8 @@ The layout follows the width the page gets, not the display mode. Three widths, 
   taller than the window, and the main button and the last line clear `safeAreaInsets.bottom` (Claude's message box) by
   16px. The rail or the outline stays in view beside the card.
 - The head sticks there too, on a phone and over the whole lesson, which goes on for many screens: Ask is in reach on every
-  card. Once the page is under it, it has `--ds-surface` behind it from side to side and a hairline under it, and what is
-  brought into view comes to rest 16px under it.
+  card. Once the page is under it, it has `--ds-surface` behind it from side to side and a hairline under it. What comes
+  into view there, brought by the page or by the keyboard, comes to rest 16px under it.
 - The rail and the outline never scroll inside themselves. Inline they are as tall as the card, or as ten rows beside a
   shorter one; in the side panel and full screen they end with the window. When their rows are taller than that, they show
   the ones around the current step and "+N" at each cut end. On the rail "+N" opens Contents, which shows every step, at

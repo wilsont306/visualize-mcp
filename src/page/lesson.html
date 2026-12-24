@@ -438,12 +438,12 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 :is(.settings-rows fieldset, .top-row) > .mode-note { flex: 1 0 100%; max-width: none; }
 .top-row > .mode-note { margin: 0; }
 .nb:has(.top-row > .mode-note:not([hidden])) { overflow-anchor: none; }
-/* What is brought into view comes to rest level with the steps beside it, under what covers the top of the view: the host's
- * top inset, and the head where it sticks (--bar-h, 0 where it doesn't). */
-.step, .panel, .map-row, .step :is(input, textarea, .try-it, .band, .acts, .room) { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
+/* What is brought into view, by the page or by the keyboard, comes to rest level with the steps beside it, under what covers
+ * the top of the view: the host's top inset, and the head where it sticks (--bar-h, 0 where it doesn't). */
+.step, .panel, .cell * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
 /* And clear of the foot where that sticks (--foot-h), or a little over the view's end. */
-.cell :is(a, button, input, textarea, select, summary) { scroll-margin-bottom: calc(var(--foot-h, 0px) + var(--ds-s2)); }
-.acts, .acts :is(a, button) { scroll-margin-bottom: var(--ds-s2); }
+.cell * { scroll-margin-bottom: calc(var(--foot-h, 0px) + var(--ds-s2)); }
+.acts, .acts * { scroll-margin-bottom: var(--ds-s2); }
 
 /* ---- The card --------------------------------------------------------------------------------------------------- */
 /* One step at a time: only the open step shows, and the outline of steps is the way around. Claude caps the height

@@ -349,6 +349,78 @@ test('the head that stays is one plain ground in every style: the title and the 
   }
 });
 
+// ---- By the keyboard, clear of what sticks ------------------------------------------------------------------------------
+// In the page: what the keyboard is on in a card or a panel, and how much of it the head and the foot hide where they stick,
+// or the view's ends (a choice's own button is hidden in its label). Null once it has left the cards.
+const keysOn = (frame) =>
+  frame.evaluate(() => {
+    const on = document.activeElement;
+    const card = on.closest('.cell');
+    if (!card) return null;
+    const part = on.closest('label') ?? on;
+    const [head, foot] = [document.getElementById('head'), card.querySelector(':scope > .acts')];
+    const sticks = (e) => e?.checkVisibility() && getComputedStyle(e).position === 'sticky';
+    const box = (e) => e.getBoundingClientRect();
+    const [top, end] = [sticks(head) ? box(head).bottom : 0, sticks(foot) && !foot.contains(on) ? box(foot).top : innerHeight];
+    const hidden = Math.round(Math.max(0, top - box(part).top) + Math.max(0, box(part).bottom - end));
+    return { card: card.closest('.step, .panel').id, name: (on.getAttribute('aria-label') ?? part.textContent.trim()) || on.id, hidden };
+  });
+// By this key from where the keyboard is, as far as it goes in the cards, or this many times: what it stopped at.
+async function byKeys({ tab, frame }, key, most = 200) {
+  const stops = [];
+  while (stops.length < most) {
+    // In a box of code Tab indents, until Esc lets it leave.
+    if (await frame.evaluate(() => document.activeElement.matches('textarea'))) await tab.keyboard.press('Escape');
+    await tab.keyboard.press(key);
+    await steady(frame);
+    const is = await keysOn(frame);
+    if (!is) break;
+    stops.push(is);
+  }
+  return stops;
+}
+const isHidden = (stop) => stop.hidden > 0;
+for (const [width, height] of [[620, 700], [1280, 800]]) {
+  test(`gone back through by Shift+Tab, the whole lesson at ${width} by ${height} shows each thing to press whole, under the head that sticks there`, { timeout: 240000 }, async () => {
+    for (const example of ['quicksort', 'balisong-y2k', 'python-basics']) {
+      await lessonIn({ width, height, full: true, touch: false, example }, async (host) => {
+        const { frame } = host;
+        await pick(frame, 'view', 'whole');
+        await frame.evaluate(() => [...document.querySelectorAll('#cards :is(a[href], button, input, textarea, select, summary)')].findLast((e) => e.checkVisibility() && !e.disabled && e.tabIndex >= 0).focus());
+        const stops = await byKeys(host, 'Shift+Tab');
+        assert.ok(stops.length >= 25 && stops.at(-1).card === 'step-goal', `${example}: ${stops.length} stops, the last in ${stops.at(-1).card}`);
+        assert.deepEqual(stops.filter(isHidden), [], example);
+      });
+    }
+  });
+}
+test('on a phone in full screen, over Claude’s message box, the run and the settings gone back through by Shift+Tab, and Contents by the arrows, show each thing to press whole, between the head and the foot', { timeout: 120000 }, async () => {
+  for (const [text, box, folds] of [['normal', 110, 'closed'], ['larger', 90, 'open']]) {
+    await lessonIn({ width: 420, height: 640, box, full: true, touch: false, lesson: quicksortOf(12) }, async (host) => {
+      const { frame } = host;
+      const what = `${text} text, the folds ${folds}`;
+      const backFrom = async (main) => {
+        await frame.locator(main).evaluate((b, open) => {
+          for (const fold of b.closest('.cell').querySelectorAll('details')) fold.open = open;
+          b.focus();
+        }, folds === 'open');
+        return byKeys(host, 'Shift+Tab');
+      };
+      await pick(frame, 'text', text);
+      await goTo(frame, 'run');
+      const run = await backFrom('#step-run [data-primary]');
+      assert.deepEqual([run.length >= 5, run.filter(isHidden)], [true, []], `${what}, the run: ${run.length} stops`);
+      await frame.locator('#settings-btn').click();
+      const settings = await backFrom('#settings-done');
+      assert.deepEqual([settings.length >= 8, settings.filter(isHidden)], [true, []], `${what}, the settings: ${settings.length} stops`);
+      await frame.locator('#segs').click();
+      const rows = [...(await byKeys(host, 'End', 1)), ...(await byKeys(host, 'ArrowUp', 13))];
+      assert.match(rows.at(-1).name, /^Goal/, `${what}: up Contents to its first row`);
+      assert.deepEqual(rows.filter(isHidden), [], what);
+    });
+  }
+});
+
 test('Settings is a card with a row a setting, the choices on one edge; Enter is Done; Start over asks first, and keeps the answers unless told to clear them', { timeout: 60000 }, async () => {
   for (const [width, full] of [[717, false], [390, false], [620, true], [1280, true]]) {
     await lessonIn({ width, full }, async ({ tab, frame }) => {
