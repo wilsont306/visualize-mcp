@@ -6,9 +6,13 @@ export const HALF = 115.17, TOP = 146.6, ROCK = 38.6;   // half a side, the heig
 export const wide = (h) => HALF * (1 - h / TOP);       // half its width at a height
 export const box = (n0, n1, h0, h1) => [[n0, h0], [n1, h0], [n1, h1], [n0, h1]];
 
-/* ---- Where a place lies in the picture: a metre is this long, and the pavement runs here ---- */
-const M = .034, FOOT = 1.9;
+/* ---- Where a place lies in the picture: a metre is this long, and the pavement runs here. How the reader looks at the whole of it, and how far off he stands (picture.js) ---- */
+const M = .034, FOOT = 1.9, FAR = 14.6;
 export const at = ([n, h]) => [-n * M, FOOT - h * M];
+export const eye = (phone) => (phone ? { at: [0, .05, .26], rise: 68 } : { at: [.06, .05, .33], rise: 62 });
+// Everything lies on the reader's lines of sight, so that it is seen just where the figure on the page has it, however high it stands: a place of the page, as it is at a height.
+export const sight = (phone) => { const { at: [x, y, z], rise } = eye(phone), a = rise * Math.PI / 180, up = y + Math.sin(a) * FAR, back = z + Math.cos(a) * FAR; return ([px, pz], h) => { const s = (up - h) / up; return [x + (px - x) * s, back + (pz - back) * s]; }; };
+export const hides = (phone, tall) => tall / Math.tan(eye(phone).rise * Math.PI / 180) / M;   // so many metres of what lies below it does a wall hide from him that is so tall
 
 /* ---- The ways and rooms. Each reaches a hand into the next, so that together they are one hollow. ---- */
 const lane = (n0, h0, n1, h1, tall = 1.3) => [[n1, h1], [n0, h0], [n0, h0 + tall], [n1, h1 + tall]];   // a sloping passage, down or up from north to south
@@ -17,7 +21,7 @@ const DOWN = [[101.86, 16.97], [7.71, -30]], UP = [[76.62, 4.4], [41.31, 21.67]]
 const down = (n) => slope(...DOWN, n), up = (n) => slope(...UP, n);
 export const GALLERY = { foot: 41.31, head: -1.56, tall: 8.6, floor: (n) => 42.08 - .494 * n };   // the steps in its walls run along with its floor
 export const HOLLOWS = {
-  down: lane(112, down(112), 7.4, down(7.4)), low: box(-1.3, 8.2, -30, -28.85), up: lane(77.9, up(77.9), 41, up(41)), level: box(2.3, 41.6, 21.67, 22.9), queen: [[-2.61, 21.19], [2.61, 21.19], [2.61, 25.88], [0, 27.42], [-2.61, 25.88]],
+  down: lane(112, down(112), 7.4, down(7.4)), low: box(-1.3, 8.2, -30, -28.85), up: lane(76.75, up(76.75), 41, up(41)), level: box(2.3, 41.6, 21.67, 22.9), queen: [[-2.61, 21.19], [2.61, 21.19], [2.61, 25.88], [0, 27.42], [-2.61, 25.88]],
   gallery: [[-1.56, 43], [0, 43], [0, 42.08], [41.31, 21.67], [41.31, 30.27], [-1.56, 51.45]], door: box(-3.1, -1.3, 43.01, 44.12), ante: box(-5.84, -2.88, 43, 46.8), sill: box(-8.7, -5.6, 43.02, 44.13), king: box(-13.63, -8.4, 43, 48.84),
   unfinished: [[-9.4, -30.6], [-6.6, -30.7], [-6.5, -32.7], [-4.1, -32.7], [-4, -30.4], [-1.1, -30.3], [-1.1, -26.8], [-9.4, -26.9]], blind: box(-24, -9.2, -30.5, -29.6),
 };
@@ -41,14 +45,16 @@ const AROUND = [HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLO
 export const nearest = (p) => { const [n, h] = p; let d = 1e9; for (const { line, n0, n1, h0, h1 } of AROUND) if (Math.max(n0 - n, n - n1, h0 - h, h - h1) < d) d = Math.min(d, apart(p, line)); return d; };
 
 /* ---- How high it all stands. The pyramid leans out of the page, its tip most; around the rooms the stone is taken away, step by step; the rock goes down into the page. ---- */
-const STEP = .085, FLOOR = .02;
-export const lean = (h) => .34 + .20 * h / TOP;
-export const stone = (p) => { const full = lean(p[1]), t = clamp((nearest(p) - 4) / 40), down = Math.round((1 - t) * (full - FLOOR) / STEP); return [Math.max(FLOOR, full - down * STEP), down]; };   // … and how many steps down that is
+const STEP = .19, FLOOR = .02;
+export const lean = (h) => .59 + .10 * h / TOP;
+// … and how many steps down that is. Along the outside the stone is left as it was, but for the place where the way goes in.
+export const stone = ([n, h]) => { const full = lean(h), far = nearest([n, h]), t = clamp((far - 4) / 40), down = Math.round((1 - t) * (full - FLOOR) / STEP); return [Math.max(FLOOR, full - down * STEP), down]; };
 export const LINED = .21, WAY = .175, HEART = .25;     // the white stone around the ways, the ways themselves, and the granite of the King's Chamber
-export const BEDS = [0, -3.4, -8.2, -12.6, -18.4, -23.4, -28.2, -33].map((h, i) => ({ h, y: -.03 - i * .046, wave: (n) => (i ? .35 * Math.sin(n * .031 + i * 1.7) + .22 * Math.sin(n * .21 + i * 2.3) + .16 * Math.sin(n * .53 + i) : 0) }));
+export const BEDS = [0, -10.6, -14.6, -18.6, -22.4, -26, -29.8, -34].map((h, i) => ({ h, y: -.03 - i * .046, wave: (n) => (i ? .35 * Math.sin(n * .031 + i * 1.7) + .22 * Math.sin(n * .21 + i * 2.3) + .16 * Math.sin(n * .53 + i) : 0) }));
 export const rock = ([n, h]) => BEDS.findLast((b) => h <= b.h + b.wave(n))?.y ?? BEDS[0].y;
 
 // The edge of the hole in the page through which one sees the rock
-const REACH = [146, -134], torn = (h, i) => 2.2 * Math.sin(h * .31 + i) + 1.3 * Math.sin(h * .83 + i * 2) + h * .12;
+export const REACH = [146, -134];
+const torn = (h, i) => 2.2 * Math.sin(h * .31 + i) + 1.3 * Math.sin(h * .83 + i * 2) + h * .12;
 const earth = () => { const p = []; for (let n = REACH[1]; n <= REACH[0]; n += 4) p.push([n, 0]); for (let h = -2; h > -ROCK; h -= 2) p.push([REACH[0] + torn(h, 1), h]); for (let n = REACH[0] - 4; n >= REACH[1] + 4; n -= 4) p.push([n, -ROCK + .9 * Math.sin(n * .07) + .5 * Math.sin(n * .19)]); for (let h = 2 - ROCK; h < 0; h += 2) p.push([REACH[1] - torn(h, 4), h]); return p.reverse(); };
 export const page = () => [...earth().filter(([, h]) => h < 0), [REACH[0], 0], [HALF, 0], [0, TOP], [-HALF, 0], [REACH[1], 0]];
