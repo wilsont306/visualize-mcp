@@ -61,6 +61,10 @@ function keyOf(url) {
   return url.href.slice(SRC.href.length);
 }
 
+// A module without the lines that are only a comment. They are for who reads the source: the page is a fifth of its own code
+// lighter without them. test/page.test.js holds that no line of code or text goes with them.
+export const withoutComments = (source) => source.replace(/^[ \t]*(?:\/\/.*|\/\*(?:(?!\*\/)[^])*\*\/[ \t]*)\n/gm, '');
+
 // One of our modules as a function that returns its exports. src/ uses only named imports from relative paths
 // and `export function|const|let|class`, so that is all this accepts: anything else fails the build, not the page.
 export function moduleFunction(key, source) {
@@ -94,7 +98,7 @@ async function pageModules(roots) {
     if (done.has(key)) return;
     if (visiting.has(key)) throw new Error(`import cycle through ${key}`);
     visiting.add(key);
-    const m = moduleFunction(key, await readFile(new URL(key, SRC), 'utf8'));
+    const m = moduleFunction(key, withoutComments(await readFile(new URL(key, SRC), 'utf8')));
     for (const dep of m.imports) await visit(dep);
     visiting.delete(key);
     done.add(key);
