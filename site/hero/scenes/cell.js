@@ -1,120 +1,174 @@
 // An animal cell, cut open and lying on the desk: what is at work in it, and where each part sits.
-// It is built 12.2 wide and 6.1 deep around its own middle, y up out of the cut, then laid on the desk as a whole.
-import { C, T, V, mat, random } from '../desk.js';
-import { between, dot, many, tube } from '../parts.js';
+// It is built around its own middle, y up out of the cut, then laid on the desk as a whole. Every bag in it is cut open near the same height.
+import { C, T, V, mat, mix, random } from '../desk.js';
+import { between, glue, grain, many, tube } from '../parts.js';
 
-const A = 6.1, B = 3.05, TAU = Math.PI * 2;
-const NUCLEUS = { x: -1.5, y: .55, z: -.12, r: 1.27 }, HUB = V(.28, .3, .38), TAIL = 0xe7cf86, SHADE = 0x5c83cf;
-const facing = (n) => new T.Quaternion().setFromUnitVectors(V(0, 0, 1), n), ball = dot(1, 32);
+const TAU = Math.PI * 2, SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff;
 
-function mount(d) {
-  const rnd = random(5), g = new T.Group(); g.position.set(0, .86, 4.42); g.scale.setScalar(.79); g.updateMatrix(); d.root.add(g);
-  const add = (geometry, material, p, to = g) => { const m = new T.Mesh(geometry, material); if (p) m.position.copy(p); to.add(m); return m; };
-  const crowd = (geometry, list, to = g) => { const m = many(geometry, mat(0xffffff), list); to.add(m); return m; };
-  const thin = (m) => { m.userData.fine = true; return m; };
+// Where things are: [x, z, …] from the middle of the cell.
+const WIDE = {
+  at: V(0, .86, 4.42), size: .79, cell: [6.1, 3.05], nucleus: [-1.5, -.12, 1.27],
+  sheets: [[1.6, 4.5], [1.95, 4.7], [2.85, 4.72], [2.98, 4.74]],                                                      // rough ER: the turn each sheet begins and ends at, seen from the nucleus
+  net: [[-1.42, -2.02, .2], [-1.36, -2.45, .2], [-.95, -1.98, .24], [-.86, -2.42, .16], [-.46, -2.2, .3], [-.02, -2.46, .18], [.02, -1.92, .2], [.42, -2.2, .32], [.46, -1.52, .18], [.9, -2.42, .18], [.95, -1.88, .3], [1.36, -2.16, .2], [.95, -1.28, .26], [1.4, -1.6, .18], [1.86, -1.84, .3], [1.86, -2.26, .2], [1.78, -1.22, .2]], // smooth ER
+  ties: [[0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 6], [4, 5], [5, 7], [6, 7], [6, 8], [7, 9], [7, 10], [8, 10], [8, 12], [9, 11], [10, 11], [10, 13], [12, 13], [11, 15], [13, 14], [14, 15], [13, 16]], open: [[5, .4], [12, .42], [15, .4], [16, .4], [3, .38]],
+  golgi: [1.42, .55, .98],
+  mitochondria: [[3.72, -1.22, .3, .98], [4.2, 1.28, .32, .95], [-4.25, 1, -.4, .92], [-.3, 2.12, -.12, .85]],
+  lysosomes: [[4.92, -.5, .3], [2.62, -2.05, .24], [-4.98, -.3, .25], [2.95, 1.98, .27], [-2.75, 1.96, .25]], peroxisomes: [[.72, -.8, .2]],
+};
 
-  membrane(); nucleus(); rough(); smooth(); golgi(); threads();
-  for (const [x, z, turn, size] of [[3.72, -1.22, .3, .98], [4.3, .85, -.7, .95], [-4.3, 1.02, .5, .92], [-.35, 2.08, -.15, .85]]) mitochondrion(x, z, turn, size);
-  for (const [x, z, r] of [[4.95, -.42, .3], [2.62, -2.05, .24], [-3.15, 1.98, .25], [3.05, 1.78, .29], [-4.95, -.2, .25]]) sac(x, z, r, C.green, [C.red, C.straw, C.navy, C.mint]);   // lysosomes, with what they take apart
-  sac(-3.75, -1.72, .2, C.sky, [C.navy, C.blue]);                                                                                                                                    // a peroxisome
-  for (const [x, z, r] of [[3.2, .3, .15], [3.6, 1.12, .14], [3.75, 1.75, .13], [4.5, 1.72, .13]]) sac(x, z, r, C.straw, [C.red, C.rose]);                                              // vesicles from the Golgi
-  for (const [x, z, r] of [[1.02, 1.62, .12], [.62, .98, .13], [.98, .12, .12]]) sac(x, z, r, C.sky, [C.navy, C.blue]);                                                               // vesicles from the ER
-
-  // Two rows of lipids, heads out and tails in, with a pair of proteins here and there; below it the outside of the cell.
-  function membrane() {
-    const heads = [], tails = [], gates = [], skin = [], gap = .108, places = [];
-    for (let i = 0, run = 0, last = V(A, 0, 0); i <= 6000; i++) { const t = i / 6000 * TAU, p = V(Math.cos(t) * A, 0, Math.sin(t) * B); run += p.distanceTo(last); last = p; if (run >= places.length * gap) places.push(t); }
-    places.forEach((t, i) => {
-      const out = V(Math.cos(t) * B, 0, Math.sin(t) * A).normalize(), along = V(-out.z, 0, out.x), outer = V(Math.cos(t) * A, .04, Math.sin(t) * B), inner = outer.clone().addScaledVector(out, -.4);
-      const by = (p, n, s) => p.clone().addScaledVector(out, n).addScaledVector(along, s);
-      if (i % 34 === 16 || i % 34 === 17) { for (const k of [-.09, .09]) gates.push({ ...between(by(outer, .13, k), by(inner, -.13, k)), s: 1, c: i % 2 ? C.green : C.straw }); return; }
-      heads.push({ p: outer, c: C.navy }, { p: inner, c: C.blue });
-      for (const k of [-.028, .028]) tails.push({ ...between(by(outer, 0, k), by(outer, -.185, k * 1.4), .01), c: TAIL }, { ...between(by(inner, 0, k), by(inner, .185, k * 1.4), .01), c: TAIL });
-    });
-    crowd(dot(.056), heads); crowd(new T.CylinderGeometry(1, 1, 1, 8), tails); crowd(new T.CapsuleGeometry(.06, .66, 6, 16), gates);
-    const shell = add(new T.SphereGeometry(1, 96, 40, 0, TAU, Math.PI / 2, Math.PI / 2), mat(C.navy, { side: T.DoubleSide })); shell.scale.set(A + .02, 1.06, B + .02);
-    for (let i = 0; i < 1900; i++) { const t = rnd() * 3.14, u = rnd() * .5, r = Math.cos(u); skin.push({ p: V(Math.cos(t) * (A + .03) * r, -Math.sin(u) * 1.06, Math.sin(t) * (B + .03) * r), c: 0x4667a8 }); }
-    crowd(dot(.05), skin);
-    const inside = add(new T.CylinderGeometry(1, 1, .06, 128), mat(0xfcfdff, { roughness: .7 }), V(0, -.05, 0)); inside.scale.set(A - .4, 1, B - .4);
-  }
-
-  // A double wall with pores through it, beaded threads of DNA, and the nucleolus.
-  function nucleus() {
-    const { x, y, z, r } = NUCLEUS, middle = V(x, y, z), round = (size, h) => Array.from({ length: 80 }, (_, i) => V(x + Math.cos(i / 80 * TAU) * size, h, z + Math.sin(i / 80 * TAU) * size)), pores = [], beads = [], core = [];
-    add(new T.SphereGeometry(r, 64, 40, 0, TAU, Math.PI / 2, Math.PI / 2), mat(C.navy, { side: T.DoubleSide }), middle); add(new T.CylinderGeometry(r - .15, r - .15, .04, 80), mat(0xb9cff5), V(x, y - .03, z));
-    for (const [size, color] of [[r, C.navy], [r - .13, SHADE]]) add(tube(round(size, y + .01), () => .042, { closed: true, steps: 180, sides: 12 }), mat(color));
-    for (let i = 0; i < 70; i++) { const u = .16 + rnd() * .8, t = rnd() * 3.3 - .1, n = V(Math.cos(t) * Math.cos(u), -Math.sin(u), Math.sin(t) * Math.cos(u)); pores.push({ p: middle.clone().addScaledVector(n, r), q: facing(n), c: 0x9fc0f5 }); }
-    for (let i = 0; i < 16; i++) { const t = i / 16 * TAU, n = V(Math.cos(t), 0, Math.sin(t)); pores.push({ p: V(x, y + .03, z).addScaledVector(n, r - .065), q: facing(n), s: 1.15, c: C.straw }); }
-    crowd(new T.TorusGeometry(.075, .026, 10, 20), pores);
-    for (let k = 0; k < 20; k++) {
-      let a = rnd() * TAU, at = [(rnd() - .5) * 1.5, (rnd() - .5) * 1.5];
-      for (let i = 0; i < 38; i++) { a += (rnd() - .5) * 1.5; const next = [at[0] + Math.cos(a) * .066, at[1] + Math.sin(a) * .066]; if (Math.hypot(...next) > r - .27) a += 2.2; else at = next; beads.push({ p: V(x + at[0], y + .04 + (i % 2) * .015, z + at[1]), c: k % 3 ? C.navy : SHADE }); }
-    }
-    crowd(dot(.028), beads);
-    for (let i = 0; i < 180; i++) { const h = 1 - (i + .5) / 150, w = Math.sqrt(1 - h * h) * .33, a = i * 2.39996; core.push({ p: V(x + .3 + Math.cos(a) * w, y + .05 + h * .26, z - .12 + Math.sin(a) * w), c: i % 4 ? C.red : 0xdd8674 }); }
-    crowd(dot(.045), core);
-  }
-
-  // Folded sheets, each with its own inside, with ribosomes on the outside; more ribosomes float free.
-  function rough() {
-    const { x, z } = NUCLEUS, places = [];
-    for (let k = 0; k < 4; k++) {
-      const r = 1.52 + k * .34, from = 1.72 - k * .05, to = 4.62 + k * .03, at = (u, size) => { const a = from + (to - from) * u; return V(x + Math.cos(a) * size * 1.13, 0, z + Math.sin(a) * Math.min(size, 2.42 + size - r) * (.97 - k * .02)); }, wall = [];
-      for (let i = 0; i <= 40; i++) wall.push(at(i / 40, r)); for (let i = 40; i >= 0; i--) wall.push(at(i / 40, r + .16));
-      const sheet = add(tube(wall, () => .036, { closed: true, steps: 260, sides: 10 }), mat(k % 2 ? C.sky : C.blue), V(0, .2, 0)); sheet.scale.y = 6.4;
-      for (let i = 0; i < 54; i++) for (const side of [-.06, .22]) { const p = at((i + rnd() * .5) / 54, r + side); places.push(p.setY(.16 + rnd() * .26)); }
-    }
-    for (let i = 0; i < 380; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * .92, p = V(Math.cos(a) * r * (A - .5), .04, Math.sin(a) * r * (B - .5)); if (Math.hypot(p.x - x, p.z - z) > 1.45) places.push(p); }
-    crowd(dot(.034), places.map((p) => ({ p, c: C.navy }))); crowd(dot(.025), places.map((p) => ({ p: p.clone().add(V(.03, .04, .01)), c: 0x6f95df })));
-  }
-
-  // A net of tubes.
-  function smooth() {
-    const knots = Array.from({ length: 17 }, (_, i) => V(.35 + rnd() * 1.75, .14 + rnd() * .1, -2.28 + rnd() * .95 + (i % 3) * .04));
-    knots.forEach((a, i) => { for (const b of knots.slice(i + 1).sort((p, q) => a.distanceTo(p) - a.distanceTo(q)).slice(0, 2)) thin(add(tube([a, a.clone().lerp(b, .5).add(V(rnd() * .1, .05, rnd() * .1)), b], () => .042, { steps: 14, sides: 10 }), mat(C.sky))); });
-    crowd(dot(.052), knots.map((p) => ({ p, c: C.sky })));
-  }
-
-  // A stack that swells at its rims, where vesicles leave.
-  function golgi() {
-    const buds = [];
-    for (let k = 0; k < 6; k++) {
-      const w = 1.02 - Math.abs(k - 2.4) * .08, color = new T.Color(C.straw).lerp(new T.Color(0xfbe7b0), k / 6), line = Array.from({ length: 17 }, (_, i) => { const t = i / 8 - 1; return V(1.5 + k * .225 + t * t * .36, .2, .72 + t * w * .86); });
-      const sheet = thin(add(tube(line, (t) => .072 + .055 * Math.abs(t * 2 - 1) ** 4, { steps: 60, sides: 14 }), mat(color), V(0, -.1, 0))); sheet.scale.y = 1.9;
-      for (const [end, side] of [[line[0], -1], [line[16], 1]]) { buds.push({ p: V(end.x, .32, end.z), s: V(.13, .16, .13), c: color }); if (k % 2) buds.push({ p: V(end.x + .1, .3, end.z + side * .24), s: .085, c: color }); }
-    }
-    crowd(ball, buds);
-  }
-
-  // Cut open: the outer wall, the folded inner one, and small ribosomes of its own.
-  function mitochondrion(x, z, turn, size) {
-    const m = new T.Group(), long = .72, folds = 9, wall = [], pill = (r) => new T.CapsuleGeometry(r, .92, 16, 40).rotateZ(Math.PI / 2), edge = (p) => Math.max(.08, Math.sqrt(Math.max(0, .29 ** 2 - Math.max(0, Math.abs(p) - .46) ** 2)));
-    m.position.set(x, .2, z); m.rotation.y = turn; m.scale.setScalar(size); g.add(m); add(pill(.4), mat(C.red), V(0, -.07, 0), m).scale.y = .7; add(pill(.335), mat(C.rose), V(0, .13, 0), m).scale.y = .3;
-    for (let i = 0; i <= folds; i++) { const p = -long + i / folds * 2 * long, e = edge(p), q = p + long / folds; wall.push(V(p - .035, 0, -e), V(p + .035, 0, -e)); if (i < folds) wall.push(V(q - .03, 0, e * .55), V(q + .03, 0, e * .55)); }
-    for (let i = folds; i >= 0; i--) { const p = -long + i / folds * 2 * long; wall.push(V(p, 0, edge(p))); }
-    thin(add(tube(wall, () => .021, { closed: true, steps: 420, sides: 8 }), mat(C.deep), V(0, .24, 0), m)).scale.y = 5;
-    crowd(dot(.018), Array.from({ length: 34 }, () => ({ p: V((rnd() - .5) * 1.3, .24, (rnd() - .5) * .44), c: C.navy })), m);
-  }
-
-  // A round bag, cut open at the top to show what it carries.
-  function sac(x, z, r, color, inside) {
-    add(new T.SphereGeometry(r, 32, 24, 0, TAU, .95, Math.PI - .95), mat(color, { side: T.DoubleSide }), V(x, r * .72, z)); add(new T.TorusGeometry(r * Math.sin(.95), .018, 10, 36), mat(color), V(x, r * .72 + r * Math.cos(.95), z)).rotation.x = Math.PI / 2;
-    crowd(dot(r * .17), Array.from({ length: 16 }, (_, i) => { const a = i * 2.4, w = Math.sqrt(i / 16) * r * .66; return { p: V(x + Math.cos(a) * w, r * .9, z + Math.sin(a) * w), c: inside[i % inside.length] }; }));
-  }
-
-  // Two centrioles, nine triplets each, and the tracks that start beside them.
-  function threads() {
-    const rods = (p, q) => crowd(new T.CylinderGeometry(.021, .021, .44, 8), Array.from({ length: 27 }, (_, i) => { const j = i % 3, a = Math.floor(i / 3) / 9 * TAU + j * .13, r = .15 + j * .035; return { p: V(Math.cos(a) * r, 0, Math.sin(a) * r).applyQuaternion(q).add(p), q, c: j === 1 ? 0x8fd0a8 : C.green }; }));
-    rods(HUB, new T.Quaternion()); rods(HUB.clone().add(V(.06, -.04, -.42)), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2));
-    for (let k = 0; k < 13; k++) { const a = -1.25 + k * .29, end = V(Math.cos(a) * (A - .75) * .98, .05, Math.sin(a) * (B - .65)), start = V(HUB.x + Math.cos(a) * .35, .07, HUB.z + Math.sin(a) * .25); add(tube([start, start.clone().lerp(end, .5).add(V(0, .02, (rnd() - .5) * .5)), end], () => .015, { steps: 40, sides: 6 }), mat(0xa4bfee)).userData.bare = true; }
-  }
+/* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */
+const round = (x, z, r, n = 48) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a); return [x + c * r, z + s * r, c, s]; });
+// A path f(u) fattened by half(u) on either side, round at both ends.
+function strip(f, half, steps = 48, turns = 7) {
+  const line = [], at = (u, a) => { const [x, z] = f(u), [p, q] = f(u - .004), [s, t] = f(u + .004), l = Math.hypot(s - p, t - q), dx = (s - p) / l, dz = (t - q) / l, nx = dz * Math.cos(a) + dx * Math.sin(a), nz = -dx * Math.cos(a) + dz * Math.sin(a), h = half(u); line.push([x + nx * h, z + nz * h, nx, nz]); };
+  for (let i = 0; i <= steps; i++) at(i / steps, 0); for (let i = 1; i < turns; i++) at(1, i / turns * Math.PI);
+  for (let i = steps; i >= 0; i--) at(i / steps, Math.PI); for (let i = 1; i < turns; i++) at(0, Math.PI + i / turns * Math.PI); return line;
+}
+// Any closed line through these places, walked in n even steps.
+function walk(places, n) {
+  const curve = new T.CatmullRomCurve3(places.map(([x, z]) => V(x, 0, z)), true, 'centripetal'); curve.arcLengthDivisions = n * 2; const all = curve.getSpacedPoints(n);
+  return all.slice(0, n).map((p, i) => { const a = all[(i + n - 1) % n], b = all[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); return [p.x, p.z, (b.z - a.z) / l, (a.x - b.x) / l]; });
 }
 
-const on = new T.Matrix4().compose(V(0, .86, 4.42), new T.Quaternion(), V(.79, .79, .79)), label = (text, p, pos, phone) => ({ text, at: () => p.clone().applyMatrix4(on), pos, phone });
+/* ---- Bags ---- */
+// A bag cut open: its outline, swept with the shape of its wall, [out, up, colour] from the foot over the rim and down inside.
+function bag(line, wall) {
+  const n = line.length, m = wall.length, place = [], normal = [], color = [], index = [], tint = new T.Color();
+  const lean = wall.map((w, j) => { let a = 0, b = 0; for (const [p, q] of [[wall[j - 1], w], [w, wall[j + 1]]]) if (p && q) { a += q[1] - p[1]; b += p[0] - q[0]; } const l = Math.hypot(a, b); return [a / l, b / l]; });
+  for (let i = 0; i <= n; i++) { const [x, z, nx, nz] = line[i % n]; wall.forEach(([out, up, tone], j) => { place.push(x + nx * out, up, z + nz * out); normal.push(nx * lean[j][0], lean[j][1], nz * lean[j][0]); tint.set(tone); color.push(tint.r, tint.g, tint.b); if (i < n && j < m - 1) { const k = i * m + j; index.push(k, k + 1, k + m, k + 1, k + m + 1, k + m); } }); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(place, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3)); g.setAttribute('color', new T.Float32BufferAttribute(color, 3)); g.setIndex(index); return g;
+}
+// What a bag is filled with, up to this height.
+const fill = (line, inset, up) => new T.ShapeGeometry(new T.Shape(line.map(([x, z, nx, nz]) => new T.Vector2(x - nx * inset, nz * inset - z)))).rotateX(-Math.PI / 2).translate(0, up, 0);
+// An upright wall with a cut edge, and a belly that curves in below.
+const upright = (high, thick, side, rim, inner, floor, foot = 0) => [[0, foot, side], [0, high - .014, side], [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
+const belly = (r, high, thick, side, rim, inner, floor) => [...[-1.05, -.78, -.52, -.26, 0].map((a) => [r * (Math.cos(a) - 1), high - .014 + Math.sin(a) * r, side]).filter(([, y]) => y > -.12), [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
+
+function mount(d) {
+  const L = WIDE, rnd = random(5), g = new T.Group(); g.position.copy(L.at); g.scale.setScalar(L.size); d.root.add(g);
+  const add = (geometry, use = {}) => { const m = new T.Mesh(geometry, mat(0xffffff, { vertexColors: true })); Object.assign(m.userData, use); g.add(m); return m; };
+  const crowd = (geometry, list, use = {}) => { const m = many(geometry, mat(0xffffff, { vertexColors: true }), list); Object.assign(m.userData, use); g.add(m); return m; };
+  const small = (geometry, list) => crowd(geometry, list, { flat: true });                                             // grains bring their own outline and throw no shadow
+  const [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = [[nx, nz, nr]];
+
+  membrane(); nucleus(); rough(); smooth(); golgi(); mitochondria(); sacs(); threads(); loose();
+
+  // Two rows of lipids, heads out and tails in, one tail of each with a kink; channels through it; below it the outside of the cell.
+  function membrane() {
+    const heads = [], tails = [], gates = [], skin = [], places = [], step = .108;
+    for (let i = 0, run = 0, last = V(A, 0, 0); i <= 6000; i++) { const t = i / 6000 * TAU, p = V(Math.cos(t) * A, 0, Math.sin(t) * B); run += p.distanceTo(last); last = p; if (run >= places.length * step) places.push(t); }
+    const face = (t) => { const x = Math.cos(t) * B, z = Math.sin(t) * A, l = Math.hypot(x, z); return [x / l, z / l]; };
+    places.forEach((t, i) => {
+      const [ox, oz] = face(t), at = (out, along = 0) => V(Math.cos(t) * A + ox * out - oz * along, .04, Math.sin(t) * B + oz * out + ox * along);
+      if (i % 34 === 16 || i % 34 === 17) { for (const k of [-.03, .06]) gates.push({ ...between(at(.12, k), at(-.52, k)), s: 1, c: i % 2 ? C.green : C.straw }); return; }
+      const q = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-oz, ox)), back = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(oz, -ox));
+      heads.push({ p: at(0), c: C.navy }, { p: at(-.4), c: C.blue }); tails.push({ p: at(0), q: back }, { p: at(-.4), q });
+    });
+    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? TAU, k % 2 / 2); if (Math.sin(a) > -.12) skin.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
+    small(grain(.056), heads); small(grain(.062, { sides: 8, rings: 2 }), skin);
+    small(glue([[[0, 0, .03], [.1, 0, .034], [.19, 0, .028]], [[0, 0, -.03], [.1, 0, -.024], [.185, 0, -.056]]].map((l) => [tube(l.map((p) => V(...p)), () => .0115, { sides: 4, steps: 2 }), TAIL])), tails);
+    crowd(glue([[new T.CapsuleGeometry(.056, .62, 3, 10)]]), gates);
+    const edge = places.map((t) => [Math.cos(t) * A, Math.sin(t) * B, ...face(t)]);
+    const shell = new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)); add(glue([[shell, 0x7391d0], [fill(edge, 0, -.045), 0x9fb7e6]]), { fine: true });
+    add(glue([[fill(edge, .42, -.02), PAPER]]), { flat: true });
+  }
+
+  // A double wall with pores through it, strands of DNA on their beads, and the nucleolus.
+  function nucleus() {
+    const line = round(nx, nz, nr, 96), high = .55, pores = [], beads = [], core = [];
+    add(glue([[bag(line, [...belly(nr, high, .055, C.navy, C.navy, SHADE, .49).slice(0, -1), [-.055, .5, SHADE], [-.14, .5, SHADE], [-.14, .53, SHADE], [-.152, .545, 0x86a6e8], [-.17, .545, 0x86a6e8], [-.18, .53, 0x9fb9ee], [-.18, .46, 0x9fb9ee]])], [fill(line, .17, .47), 0xbdd1f7]]));
+    const ring = (r, size) => glue([[new T.TorusGeometry(r, size, 6, 14)]]), facing = (v) => new T.Quaternion().setFromUnitVectors(V(0, 0, 1), v);
+    for (let i = 0; i < 16; i++) { const a = (i + .3) / 16 * TAU, v = V(Math.cos(a), 0, Math.sin(a)); pores.push({ p: V(nx, high + .01, nz).addScaledVector(v, nr - .095), q: facing(v), s: 1.12, c: C.straw }); }
+    for (let i = 0; i < 40; i++) { const u = .1 + (i % 3) * .12 + rnd() * .04, a = -.15 + i / 40 * 3.45, v = V(Math.cos(a) * Math.cos(u), -Math.sin(u), Math.sin(a) * Math.cos(u)); pores.push({ p: V(nx, high, nz).addScaledVector(v, nr), q: facing(v), c: 0x9fc0f5 }); }
+    crowd(ring(.075, .022), pores, { fine: true });
+    // Each strand goes on as straight as it can while it keeps clear of the others, of the wall and of the nucleolus.
+    const free = (x, z, k, i) => Math.hypot(x, z) < nr - .26 && Math.hypot(x - .3, z + .12) > .43 && beads.every((b) => (b.k === k && i - b.i < 7) || Math.hypot(b.x - x, b.z - z) > .1);
+    for (let k = 0; k < 90; k++) {
+      let x = (rnd() - .5) * 2, z = (rnd() - .5) * 2, a = rnd() * TAU, bend = 0; const from = beads.length; if (!free(x, z, -1, 0)) continue;
+      for (let i = 0; i < 90; i++) {
+        beads.push({ x, z, k, i, p: V(nx + x, .5, nz + z), c: [C.navy, SHADE, 0x86a6e8][from % 3] }); bend = bend * .92 + (rnd() - .5) * .16;
+        const turn = [0, .18, -.18, .36, -.36, .5, -.5].find((q) => [.052, .13, .2].every((far, n) => free(x + Math.cos(a + bend + q * (1 + n * .7)) * far, z + Math.sin(a + bend + q * (1 + n * .7)) * far, k, i + 1 + n))); if (turn === undefined) break;
+        a += bend + turn; if (turn) bend *= .5; x += Math.cos(a) * .052; z += Math.sin(a) * .052;
+      }
+      if (beads.length - from < 12) beads.length = from;
+    }
+    small(grain(.03, { sides: 8, rings: 2, line: .008 }), beads);
+    for (let i = 0; i < 120; i++) { const h = 1 - (i + .5) / 100, w = Math.sqrt(Math.max(0, 1 - h * h)) * .33, a = i * 2.39996; if (h > -.1) core.push({ p: V(nx + .3 + Math.cos(a) * w, .5 + h * .24, nz - .12 + Math.sin(a) * w), c: i % 4 ? C.red : 0xdd8674 }); }
+    small(grain(.056, { line: .008 }), core);
+  }
+
+  // Folded sheets, each with an inside of its own and ribosomes on its outside.
+  function rough() {
+    const all = [], studs = [];
+    L.sheets.forEach(([from, to], k) => {
+      const rx = 1.8 + k * .38, rz = 1.56 + k * .29, half = k ? .1 : .13, f = (u) => { const a = mix(from, to, u); return [nx + Math.cos(a) * rx, nz + Math.sin(a) * rz]; }, line = strip(f, () => half, 64), tone = k % 2 ? C.sky : C.blue;
+      all.push([bag(line, upright(.4, .042, tone, C.pale, C.navy, .24))], [fill(line, .04, .25), C.navy]);
+      const long = Math.round((to - from) * rz / .125); for (let i = 1; i < long; i++) for (const side of [-1, 1]) { const u = (i + rnd() * .4) / long, [x, z] = f(u), [p, q] = f(u + .01), l = Math.hypot(p - x, q - z), out = side * (half + .02); studs.push({ p: V(x + (q - z) / l * out, .1 + rnd() * .24, z - (p - x) / l * out), c: 0xffffff }); }
+      for (let i = 0; i <= 12; i++) taken.push([...f(i / 12), .2]);
+    });
+    add(glue(all)); small(ribosome(), studs);
+  }
+
+  // A net of tubes that goes on from the rough ER; where one rises past the cut it stands open.
+  function smooth() {
+    const knots = L.net.map(([x, z, y]) => V(x, y, z)), pipes = [];
+    for (const [a, b] of L.ties) { const p = knots[a], q = knots[b], side = V(p.z - q.z, 0, q.x - p.x).multiplyScalar(.12 * (a % 2 ? 1 : -1)); pipes.push([tube([p, p.clone().lerp(q, .5).add(side).setY((p.y + q.y) / 2 + .03), q], (t) => .056 + .016 * Math.abs(t * 2 - 1) ** 3, { sides: 9, steps: 9 }), C.sky]); taken.push([(p.x + q.x) / 2, (p.z + q.z) / 2, .14]); }
+    for (const p of knots) { pipes.push([new T.SphereGeometry(.073, 12, 8).translate(p.x, p.y, p.z), C.sky]); taken.push([p.x, p.z, .16]); }
+    for (const [i, h] of L.open) { const { x, z, y } = knots[i], line = round(x, z, .066, 16); pipes.push([bag(line, upright(h, .02, C.sky, C.card, C.navy, h - .1, y))], [fill(line, .018, h - .09), SHADE]); }
+    add(glue(pipes));
+  }
+
+  // A stack of flat bags, wider at their rims, bowed towards the nucleus.
+  function golgi() {
+    const [gx, gz, long] = L.golgi, all = [];
+    for (let k = 0; k < 5; k++) {
+      const w = long - Math.abs(k - 1.8) * .07, line = strip((u) => { const t = u * 2 - 1; return [gx + k * .27 + t * t * .36, gz + t * w]; }, (u) => .092 + .05 * Math.abs(u * 2 - 1) ** 4, 40, 9), tone = new T.Color(C.straw).lerp(new T.Color(0xfbe7b0), k / 5);
+      all.push([bag(line, upright(.44, .038, tone, C.cream, tone, .3))], [fill(line, .035, .31), 0xfdf6dd]); for (let i = 0; i < line.length; i += 6) taken.push([line[i][0], line[i][1], .1]);
+    }
+    add(glue(all));
+  }
+
+  // Cut open: the outer wall, the inner one in deep folds, and small ribosomes of its own.
+  function mitochondria() {
+    const half = .46, r = .4, outer = strip((u) => [mix(-half, half, u), 0], () => r, 12, 12), edge = (p) => Math.sqrt(Math.max(0, (r - .085) ** 2 - Math.max(0, Math.abs(p) - half) ** 2)), folds = [], w = .034, n = 9, gap = .148;
+    const fold = (p, side, way) => { const e = edge(p) * side; for (const [a, b] of [[-w, 1], [-w, -.2], [-w * .6, -.5], [w * .6, -.5], [w, -.2], [w, 1]]) folds.push([p + a * way, e * b]); };
+    for (let i = 0; i < n; i += 2) fold((i - (n - 1) / 2) * gap, -1, 1); folds.push([half + r - .1, -.06], [half + r - .1, .06]); for (let i = n - 2; i > 0; i -= 2) fold((i - (n - 1) / 2) * gap, 1, -1); folds.push([-half - r + .1, .06], [-half - r + .1, -.06]);
+    const inner = walk(folds, 260), dots = Array.from({ length: 22 }, () => [grain(.016, { sides: 6, rings: 1, line: .006, x: (rnd() - .5) * 1.2, y: .4, z: (rnd() - .5) * .3 })]);
+    const all = [[bag(outer, belly(.36, .46, .05, C.red, C.rose, C.red, .3))], [fill(outer, .045, .3), C.rose], [bag(inner, upright(.47, .03, C.deep, 0xf0a795, C.deep, .33, .3))], [fill(inner, .028, .34), 0xfbe3da]];
+    crowd(glue(all), L.mitochondria.map(([x, z, turn, size]) => { for (const p of [-.5, 0, .5]) taken.push([x + Math.cos(turn) * p, z - Math.sin(turn) * p, .42]); return { p: V(x, 0, z), q: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), turn), s: size }; }));
+  }
+
+  // Round bags with what they carry: lysosomes with what they take apart, a peroxisome.
+  function sacs() {
+    const ball = (side, rim, inner) => { const line = round(0, 0, 1, 28); return glue([[bag(line, belly(1, 1.02, .15, side, rim, inner, .6)), 0], [fill(line, .14, .62), inner]]); }, bits = [];
+    const load = ([x, z, r], tones) => { taken.push([x, z, r + .05]); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = Math.sqrt((i + .4) / 13) * r * .68; bits.push({ p: V(x + Math.cos(a) * q, r * .74, z + Math.sin(a) * q), s: r * .19, c: tones[i % tones.length] }); } return { p: V(x, 0, z), s: r }; };
+    crowd(ball(C.green, C.mint, C.mint), L.lysosomes.map((s) => load(s, [C.red, C.straw, C.navy, C.mint, C.white]))); crowd(ball(C.sky, C.pale, C.pale), L.peroxisomes.map((s) => load(s, [C.navy, C.blue])));
+    small(grain(1, { sides: 8, rings: 2, line: .2 }), bits);
+  }
+
+  // Two centrioles, nine rows of three tubes each, and the tracks that start beside them.
+  function threads() {
+    const hub = V(.28, .3, .38), rods = [], rails = []; taken.push([hub.x, hub.z, .35]);
+    for (const [p, q] of [[hub, new T.Quaternion()], [hub.clone().add(V(.06, -.04, -.42)), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)]]) for (let i = 0; i < 27; i++) { const j = i % 3, a = Math.floor(i / 3) / 9 * TAU + j * .13, r = .15 + j * .035; rods.push([new T.CylinderGeometry(.021, .021, .44, 7), j === 1 ? 0x8fd0a8 : C.green, new T.Matrix4().compose(V(Math.cos(a) * r, 0, Math.sin(a) * r).applyQuaternion(q).add(p), q, V(1, 1, 1))]); }
+    add(glue(rods), { fine: true });
+    for (let k = 0; k < 13; k++) { const a = -1.25 + k * .29, end = V(Math.cos(a) * (A - .75) * .98, .02, Math.sin(a) * (B - .65)), start = V(hub.x + Math.cos(a) * .35, .02, hub.z + Math.sin(a) * .25); rails.push([tube([start, start.clone().lerp(end, .5).add(V(0, .02, (rnd() - .5) * .5)), end], () => .015, { steps: 24, sides: 5 }), 0xa4bfee]); }
+    add(glue(rails), { flat: true });
+  }
+
+  // Ribosomes that float free, spread evenly where there is room.
+  function loose() {
+    const spots = []; for (let i = 0; i < 4000 && spots.length < 210; i++) { const x = (rnd() * 2 - 1) * A, z = (rnd() * 2 - 1) * B; if ((x / (A - .6)) ** 2 + (z / (B - .6)) ** 2 < 1 && taken.every(([p, q, r]) => Math.hypot(p - x, q - z) > r + .08) && spots.every((s) => Math.hypot(s.p.x - x, s.p.z - z) > .24)) spots.push({ p: V(x, .04, z), c: 0xffffff }); }
+    small(ribosome(), spots);
+  }
+}
+const ribosome = () => glue([[grain(.042, { sides: 8, rings: 2, line: .009, tone: C.navy })], [grain(.03, { sides: 7, rings: 2, line: .009, x: .034, y: .036, tone: 0x6f95df })]]);
+
+const on = new T.Matrix4().compose(WIDE.at, new T.Quaternion(), V(WIDE.size, WIDE.size, WIDE.size)), label = (text, p, pos, phone) => ({ text, at: () => p.clone().applyMatrix4(on), pos, phone });
 export default {
-  question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 11.2,
+  ground: WIDE.at.y - .02 * WIDE.size,
+  question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 12.6, deep: 4.75, phone: 10, head: .1,
   labels: [
     label('Nucleus', V(-2, .6, -.75), [-372, 24]), label('Rough ER', V(-3.42, .3, -1), [-462, 52]), label('Cell membrane', V(-5.3, .05, -1.45), [-540, 82]),
-    label('Golgi apparatus', V(1.96, .36, .02), [318, 24]), label('Mitochondrion', V(3.8, .4, -1.3), [440, 52]), label('Lysosome', V(4.95, .4, -.4), [536, 82]),
+    label('Golgi apparatus', V(1.96, .36, .02), [318, 24], { pos: [226, 36] }), label('Mitochondrion', V(3.8, .4, -1.3), [440, 52], false), label('Lysosome', V(4.95, .4, -.4), [536, 82], false),
   ],
 };
