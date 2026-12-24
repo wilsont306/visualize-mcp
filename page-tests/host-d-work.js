@@ -8,6 +8,7 @@
 // there is nothing too small to press. The first test does all of it from start to end, as a student would.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { ALGORITHMS, trace } from '../src/engines/algorithms.js';
 import { useHost, results, openHost, until, now, primary, label, press, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, loadClip, trackHands, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
 
@@ -774,34 +775,67 @@ test('without Python an answer is called sent where the chat took it and not che
   }
 });
 
-test('on a phone a line of 33 characters shows whole, in code to read, to change and in another language; a longer one scrolls and says so', { timeout: 60000 }, async () => {
+test('on a phone a line of 33 characters shows whole and on one row, in code to read, to change and in another language, in the worked solution and in the review; a longer one scrolls and says so', { timeout: 120000 }, async () => {
   const line = 'def most_common(words, limit=10):';
   assert.equal(line.length, 33);
-  const also = [{ language: 'Ruby', code: `${'x'.repeat(33)}\nend`, match: [{ python: 1, line: 1 }] }];
-  const bare = { also: undefined, notes: undefined, ask: undefined };
-  const change = { 'predict-list': { ...bare, code: `${line}\n    return words`, also }, 'predict-copy': { ...bare, code: `${line.slice(0, -2)}, rest=0):\n    pass` }, squares: { ...bare, code: `${line}\n    pass` } };
-  await lessonIn('python-basics', { place: 'phone', change }, async ({ frame, card }) => {
-    // The room there is for a line, in characters, and whether the box says there is more of it.
-    const fits = () =>
-      card.locator('.code-wrap:visible').evaluate((wrap) => {
-        const box = wrap.querySelector('.code-edit, .code-alt');
-        const one = Object.assign(document.createElement('span'), { textContent: '0'.repeat(100) });
-        one.style.font = getComputedStyle(box).font;
-        document.body.append(one);
-        const char = one.getBoundingClientRect().width / 100;
-        one.remove();
-        const { paddingLeft, paddingRight } = getComputedStyle(box);
-        return { room: Math.floor((box.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / char + 0.01) >= 33, whole: box.scrollWidth <= box.clientWidth, more: wrap.classList.contains('more') };
-      });
-    const whole = { room: true, whole: true, more: false };
+  const [short, long] = [line, `${line.slice(0, -2)}, rest=0):`].map((first) => `${first}\n    return words[:limit]\nprint(most_common(['a', 'b']))`);
+  const bare = { also: undefined, notes: undefined, ask: undefined, hint: undefined };
+  // Whether a box has room for a line of 33, its rows are the lines of its code, they show whole, and the box says there is
+  // more of them: by its fade, and by the note under it.
+  const fits = (box) =>
+    box.evaluate((e) => {
+      const style = getComputedStyle(e);
+      const one = Object.assign(document.createElement('span'), { textContent: '0'.repeat(100) });
+      one.style.font = style.font;
+      document.body.append(one);
+      const char = one.getBoundingClientRect().width / 100;
+      one.remove();
+      const [top, right, bottom, left] = ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(style[`padding${side}`]));
+      const rows = Math.round((e.scrollHeight - top - bottom) / parseFloat(style.lineHeight));
+      return { room: Math.floor((e.clientWidth - left - right) / char + 0.01) >= 33, rows: rows === (e.value ?? e.textContent).split('\n').length, whole: e.scrollWidth <= e.clientWidth, fade: e.closest('.code-wrap').classList.contains('more'), note: e.closest('.code-wrap').parentElement.querySelector('.code-more').checkVisibility() };
+    });
+  const whole = { room: true, rows: true, whole: true, fade: false, note: false };
+  const more = { ...whole, whole: false, fade: true, note: true };
+  const says = (box, how, what) => until(() => fits(box), (now) => isDeepStrictEqual(now, how), what);
+  const change = {
+    'predict-list': { ...bare, code: short, also: [{ language: 'Ruby', code: `${'x'.repeat(33)}\nend`, match: [{ python: 1, line: 1 }] }] },
+    'predict-copy': { ...bare, code: long },
+    squares: { ...bare, code: `${line}\n    pass`, solution: short },
+    total: { ...bare, solution: long },
+  };
+  await lessonIn('python-basics', { place: 'phone', python: 'runs', only: ['predict-list', 'predict-copy', 'squares', 'total'], change }, async ({ frame, card }) => {
+    const guessed = async () => {
+      await card.locator('.code-guess').fill('a');
+      await press(frame);
+      await until(() => label(frame), (words) => words === 'Continue', 'the guess checked', 40000);
+    };
     await goTo(frame, 'predict-list');
-    assert.deepEqual(await fits(), whole, 'code to read');
+    await says(card.locator('.code-edit'), whole, 'code to read');
     await card.getByRole('tab', { name: 'Ruby', exact: true }).click();
-    assert.deepEqual(await fits(), whole, 'code in another language');
+    await says(card.locator('.code-alt'), whole, 'code in another language');
+    await guessed();
     await goTo(frame, 'predict-copy');
-    await until(fits, ({ more }) => more, 'a line of 41 characters to say there is more of it');
+    await says(card.locator('.code-edit'), more, 'a line of 41 characters to read');
+    await guessed();
+    // The worked solution, after two misses and beside one's own that matched.
     await goTo(frame, 'squares');
-    assert.deepEqual(await fits(), whole, 'code to change');
+    await says(card.locator('.code-edit'), whole, 'code to change');
+    for (const last of ['Try once more.', 'The worked solution is there when you want it.']) {
+      await press(frame);
+      await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
+    }
+    await button(card, 'Show solution').click();
+    await says(card.locator('.code-show'), whole, 'the worked solution');
+    await goTo(frame, 'total');
+    await card.locator('.code-edit').fill(long);
+    await press(frame);
+    await card.locator('.band summary').click();
+    await says(card.locator('.code-show'), more, 'a line of 41 characters in the solution to compare with');
+    // The review asks why the program printed that.
+    for (const [id, how] of [['predict-list', whole], ['predict-copy', more]]) {
+      await goTo(frame, `${id}-0-review`);
+      await says(card.locator('.code-show'), how, `the program of ${id} in the review`);
+    }
   });
 });
 

@@ -758,9 +758,9 @@ tbody th { font-weight: var(--ds-strong); }
  * student can change has the edge of such a box. */
 .code-wrap { position: relative; display: flex; align-items: stretch; border: var(--ds-line) solid var(--ds-hair); border-radius: var(--ds-r-md); background: var(--ds-fill); overflow: hidden; }
 .code-wrap.edit { border-color: var(--ds-control); }
-.code-wrap:has(:is(.code-edit, .code-alt):focus-visible) { outline: var(--ds-rule) solid var(--ds-ring); outline-offset: var(--ds-ring-gap); }
-.code-edit, .code-alt { flex: 1; min-width: 0; min-height: 0; padding: var(--ds-s3) var(--ds-s4); border: 0; border-radius: 0; font: var(--ds-typed) var(--font-mono); white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; tab-size: 4; resize: none; }
-:is(.code-edit, .code-alt):focus-visible { outline: none; }
+.code-wrap:has(:is(.code-edit, .code-alt, .code-show):focus-visible) { outline: var(--ds-rule) solid var(--ds-ring); outline-offset: var(--ds-ring-gap); }
+.code-edit, .code-alt, .code-show { flex: 1; min-width: 0; min-height: 0; padding: var(--ds-s3) var(--ds-s4); border: 0; border-radius: 0; font: var(--ds-typed) var(--font-mono); white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; tab-size: 4; resize: none; }
+:is(.code-edit, .code-alt, .code-show):focus-visible { outline: none; }
 .code-gutter { flex: none; padding: var(--ds-s3) 0; display: flex; flex-direction: column; border-right: var(--ds-line) solid var(--ds-hair); overflow: hidden; }
 .ln { flex: none; height: var(--ds-code-row); padding: 0 var(--ds-s2) 0 calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent; border-radius: 0; font: var(--ds-typed) var(--font-mono); text-align: right; color: var(--ds-text-2); }
 .ln:is(.noted, .differs) { color: var(--ds-help); font-weight: var(--ds-strong); text-decoration: underline dotted; text-underline-offset: var(--ds-s1); }
@@ -770,15 +770,15 @@ tbody th { font-weight: var(--ds-strong); }
 /* On a phone the block runs to the card's edges and its numbers stand on the card's text edge, with the code right after
  * them and no rule between: a line of 33 characters shows whole at 390px, at the size a box to type in has on touch. */
 @media not all and (min-width: 600px) {
-  .code-wrap { margin-inline: calc(-1 * var(--ds-pad)); border-inline: 0; border-radius: 0; }
-  .code-wrap:has(:is(.code-edit, .code-alt):focus-visible) { outline-offset: calc(-1 * var(--ds-rule)); }
+  .lang-panel > .code-wrap { margin-inline: calc(-1 * var(--ds-pad)); border-inline: 0; border-radius: 0; }
+  .code-wrap:has(:is(.code-edit, .code-alt, .code-show):focus-visible) { outline-offset: calc(-1 * var(--ds-rule)); }
   .code-edit, .code-alt { padding-inline: 0; }
   .code-gutter { border: 0; }
   .ln { min-width: calc(var(--ds-pad) + 1ch + var(--ds-s2)); padding-left: calc(var(--ds-s1) - var(--ds-rule)); }
 }
 /* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. */
 .code-wrap.more::after { content: ''; position: absolute; inset: 0 0 0 auto; width: var(--ds-s6); pointer-events: none; background: linear-gradient(to right, transparent, var(--ds-fill)); }
-.lang-panel > .code-more, .lang-panel > .alt-note { margin-top: var(--ds-s1); }
+.code-wrap ~ :is(.code-more, .alt-note) { margin-top: var(--ds-s1); }
 /* On touch the numbers are labels, and the lines with a note have a button each under the code (codeview.js). */
 .line-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .lang-panel > .line-notes { margin-top: var(--ds-s2); }
@@ -795,11 +795,15 @@ tbody th { font-weight: var(--ds-strong); }
 .lang-panel:has(.code-edit[readonly]) .code-keys, :root[data-touch="on"] .code-keys { display: none; }
 .field-label + .code-guess { margin-top: 0; }
 .code-guess { resize: none; font: var(--ds-typed) var(--font-mono); }
-/* What the code printed, and code to read: the worked solution, or what it should print. */
-.code-out, .code-show { font: var(--ds-code) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A program to read by itself (the worked solution, the one a review asks about) is a block with no numbers. On a phone
+ * its lines run to its right edge, so there too 33 characters show whole. */
+.code-show { font: var(--ds-code) var(--font-mono); }
+@media not all and (min-width: 600px) { .code-show { padding-inline: var(--ds-s3) 0; } }
+/* What the code printed, and in a block what it should print: a line too long goes on below. */
+.code-out, .code-target { font: var(--ds-code) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-target { padding: var(--ds-s3) var(--ds-s4); }
 .code-out::before { content: 'Output'; display: block; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .code-out.has-error { --of: var(--ds-wrong); }
-.code-show { padding: var(--ds-s3) var(--ds-s4); border: var(--ds-line) solid var(--ds-hair); border-radius: var(--ds-r-md); background: var(--ds-fill); }
 /* About a line, about an error, and Python that did not load: each says what it is, then what there is to do. What went
  * wrong goes on from the output that says so, under one rule. */
 :is(.line-card, .err-card, .py-down) > * + * { margin-top: var(--ds-s1); }

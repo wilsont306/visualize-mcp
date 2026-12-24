@@ -12,7 +12,7 @@ import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
-import { codeBlock } from './codeview.js';
+import { codeBlock, codeShown } from './codeview.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, fenced, sentences, tidy } from './asks.js';
 import { holds } from './holds.js';
@@ -1933,7 +1933,7 @@ export function start() {
     c.body.append(
       el('p', { className: 'was' }, 'You predicted ', el('code', {}, o.said || '(nothing)'), '. Python printed ', el('code', {}, o.truth || '(nothing)'), '.'),
       el('p', { className: 'q' }, 'Why did it print that?'),
-      el('pre', { className: 'code-show' }, b.code),
+      codeShown(b.code),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
       box,
       boxFull,

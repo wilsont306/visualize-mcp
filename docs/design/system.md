@@ -458,6 +458,9 @@ Five kinds. One state set for all of them.
   tab to tab, or when a guess opens the code to change.
 - On a phone the block runs to the card's edges, and its numbers sit on the text edge, with no rule between them and the
   code, so 33 characters fit at 390px. A number of two digits hangs into the margin.
+- A program to read by itself (the worked solution, the one a review asks about) is the same block with no numbers, in
+  `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
+  program should print stands in such a block, and wraps.
 - On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
   the start, since the notes help with the guess. A second press closes the note.
 - A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about

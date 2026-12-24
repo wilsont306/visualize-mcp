@@ -80,6 +80,20 @@ function moreCue(box, wrap, note) {
   if (typeof ResizeObserver === 'function') new ResizeObserver(check).observe(box);
 }
 const moreNote = () => el('p', { className: 'small-note code-more', hidden: true }, 'Swipe the code sideways to see the rest.');
+// A program to read, in a block as the code to run is, beside its line numbers where it has them. The keyboard gets to it,
+// to scroll it. The code, its block, and the note under it.
+function toRead(code, { className, language = 'Python', numbers = null }) {
+  const pre = el('pre', { className, tabIndex: 0, ariaLabel: `${language} code, ${code.split('\n').length} lines` }, code);
+  const block = el('div', { className: 'code-wrap' }, numbers, pre);
+  const more = moreNote();
+  moreCue(pre, block, more);
+  return { pre, block, more };
+}
+// One by itself: a worked solution, the program a review asks about.
+export function codeShown(code) {
+  const { block, more } = toRead(code, { className: 'code-show' });
+  return el('div', {}, block, more);
+}
 
 // Python's error in plain words: the line it happened on (the last line of the student's own code in the traceback)
 // and what it means, for the errors beginners meet most. text is null for one this does not know.
@@ -329,14 +343,9 @@ export function codeBlock(b, ctx) {
     const told = [...new Set([...differs.keys(), ...(a.match ?? []).map((x) => x.line)])].sort((x, y) => x - y);
     const other = codeLines(ctx, () => ({ count: lines.length, marks: new Map([...differs.keys()].map((k) => [k, 'differs'])), told }), (k) => otherLine(k), closeCard);
     programs.push(other);
-    const pre = el('pre', { className: 'code-alt' }, a.code);
-    pre.setAttribute('aria-label', `${a.language} code, ${lines.length} lines`);
-    pre.tabIndex = 0;
-    pre.addEventListener('scroll', () => (other.node.scrollTop = pre.scrollTop));
-    const box = el('div', { className: 'code-wrap' }, other.node, pre);
-    const altMore = moreNote();
-    moreCue(pre, box, altMore);
-    panels.push(el('div', { className: 'lang-panel', hidden: true }, box, altMore, el('p', { className: 'alt-note' }, `The same program in ${a.language}, to compare. Only the Python runs here.`), other.notes));
+    const alt = toRead(a.code, { className: 'code-alt', language: a.language, numbers: other.node });
+    alt.pre.addEventListener('scroll', () => (other.node.scrollTop = alt.pre.scrollTop));
+    panels.push(el('div', { className: 'lang-panel', hidden: true }, alt.block, alt.more, el('p', { className: 'alt-note' }, `The same program in ${a.language}, to compare. Only the Python runs here.`), other.notes));
   }
   if (panels.length > 1) {
     const names = ['Python', ...b.also.map((a) => a.language)];
@@ -612,7 +621,7 @@ export function codeBlock(b, ctx) {
     if (right) {
       solved = true;
       settled = ran; // the attempt, which the student may have changed while it was checked
-      c.tell('right', 'Correct', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), el('pre', { className: 'code-show' }, b.solution)) : null);
+      c.tell('right', 'Correct', b.solution ? el('details', {}, el('summary', {}, 'Compare with the worked solution'), codeShown(b.solution)) : null);
       c.setOutcome(misses ? `output matched after ${misses + 1} tries` : 'output matched', misses ? 'miss' : 'ok');
       finish();
     } else {
@@ -621,7 +630,7 @@ export function codeBlock(b, ctx) {
         'wrong',
         'Not quite',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
-        mine.error ? null : el('pre', { className: 'code-show' }, target.out || '(nothing)'),
+        mine.error ? null : el('div', { className: 'code-wrap' }, el('pre', { className: 'code-target' }, target.out || '(nothing)')),
         misses === 1 ? (hintBtn ? 'Try once more, or take a hint.' : 'Try once more.') : solBtn ? 'The worked solution is there when you want it.' : null,
       );
       c.setOutcome(`not yet · ${misses} ${misses === 1 ? 'try' : 'tries'}`, 'miss');
@@ -670,7 +679,7 @@ export function codeBlock(b, ctx) {
     ctx.tell({ block: b.id, type: 'code', hint: true });
   });
   solBtn?.addEventListener('click', () => {
-    c.tell('hint', 'Worked solution', el('pre', { className: 'code-show' }, b.solution), 'Read it, then write it yourself without looking.');
+    c.tell('hint', 'Worked solution', codeShown(b.solution), 'Read it, then write it yourself without looking.');
     once(false, { said: null, truth: null });
     if (!misses) c.setOutcome('solution seen', 'miss');
     settled = ran?.code === ed.value ? ran : { code: ed.value };
