@@ -34,7 +34,7 @@ const PLACES = {   // for each way: how far along it a place ends, its name, wha
   ],
   queen: [
     [MILES.queen[3] - 1, '', `A level passage: ${metres(MILES.queen[3] - FOOTED)} long, 1.2 m high`],
-    [QUEEN - 1.5, 'Queen’s Chamber', 'Queen’s Chamber: no queen lay here'],
+    [QUEEN - 1.5, 'Queen’s Chamber', 'Queen’s Chamber: no queen buried here'],
     [Infinity, 'Shafts', SHAFT],
   ],
   pit: [[MILES.pit[3], '', `A passage down: ${metres(MILES.pit[2])}, into the rock`], [Infinity, 'Unfinished chamber', 'Unfinished chamber: begun, then left']],
@@ -53,11 +53,10 @@ const hollow = [...Object.entries(ROOMS).map(([name, p]) => area(p) * (ACROSS[na
 const STORY = [
   { next: 'Open it up', say: 'When new it was smooth and white', move: 1.3, rest: .6, shut: 1, way: 'king', s: 0, light: 0 },
   { next: 'Cut it in half', say: `Cut in half: rooms fill less than ${share}%`, move: 1.5, rest: .7, shut: 0 },
-  { next: 'Walk in', move: .3, rest: .9, s: 1 },
-  { next: 'Go down', move: 1.1, rest: .4, s: FORKED },
-  { next: 'Go up', move: 1.3, rest: .4, s: FOOTED },
+  { next: 'Walk in', move: .3, rest: 1.7, s: 1 },
+  { next: 'Go through', say: 'Down, then up: passages 1.2 m high', move: 2.4, rest: .3, s: FOOTED },
   { next: 'Go on up', move: 1.7, rest: .4, s: HEAD },
-  { next: 'Go on in', move: 1.3, s: SEAT, pause: true },
+  { next: 'Go on in', move: 1.1, s: SEAT, pause: true },
   { next: 'See the rest', move: 2, rest: 1.2, way: 'queen', s: MILES.queen[4], light: 0 },
   { next: 'Go deeper', move: 2.8, way: 'pit', s: PIT, pause: true },
   { next: 'Scan it', say: 'Cosmic rays rain in; stone stops most', move: 2.6, rest: .6, way: 'queen', s: MILES.queen[4], light: 1 },
@@ -194,27 +193,27 @@ function mount(d) {
     big.scale.setScalar(m); big.position.set(whole.x, ROCK * m, whole.z - c * m); face.position.z = open.position.z = c; open.visible = !closed();
     brow.visible = h > 0; brow.position.set(0, h, c); brow.scale.x = CUT + c; knife.constant = whole.z + .001; lid.constant = (ROCK + Math.max(0, h)) * m + .001; big.updateWorldMatrix(true, true); d.shade();
   }
-  // Where the height of somebody at n, h stands, clear of the rooms: right of the passage up, along over the gallery's roof, left of the King's Chamber, under the way to the Queen's, over the way down.
+  // Where the height of somebody at n, h stands, clear of the rooms and of the names' lines. In a room it keeps one place: over the gallery's roof, left of the King's Chamber, under the way to the Queen's. Over the passages it goes along.
   const beside = ([n, h]) => {
-    const on = branch(way, s).way; if (on === 'pit') return [Math.max(n, 6) + 8, h + 9, '-50%, -100%']; if (on === 'queen') return [Math.max(n, 21), h - 5, '-50%, 0']; if (s > SILL) return [n - 7, h - 3, '-100%, 0'];
-    if (s < FOOTED) return [Math.max(n, 79), h + 9, '-50%, -100%']; const c = mix(21, 79, clamp((n - 20) / 21)); return [c, Math.max(h + 9, 32 + (68 - c) * SLOPE), '-50%, -100%'];
+    const on = branch(way, s).way; if (on === 'pit') return [clamp(1.2 * n + 3, 15, 71), .9 * h + 6.5, '-50%, -100%']; if (on === 'queen') return [21, 17, '-50%, 0'];
+    return s > SILL ? [-17, 40.7, '-100%, 0'] : s > FOOTED + .01 ? [27, 52, '-50%, -100%'] : [73 + 11 * clamp((h - 8) / 13), h + 9, '-50%, -100%'];
   };
   // Draw the way as far as somebody has walked it, the pyramid as far as it is cut, and what there is to read about it.
   function settle() {
-    const now = [way, s, shut, light, told].join(); if (now === drawn) return; drawn = now; slice();
+    const now = [way, s, shut, light, told, ...Object.values(aim)].join(); if (now === drawn) return; drawn = now; slice();
     const p = [...WAYS[way].slice(0, MILES[way].findLastIndex((m) => m < s - 1e-6) + 1), spot(way, s)], here = p.at(-1), i = p.findIndex(([, h]) => h > H0 + .7), near = i > 0 && here[0] < P1 && !closed();
     far(s < .1 ? [] : p); close(near ? [along(p[i - 1], p[i], (H0 + .7 - p[i - 1][1]) / (p[i][1] - p[i - 1][1])), ...p.slice(i)] : []); dot.position.set(...here, 1.2); dot.scale.setScalar(told ? 1 : 1.5);
     const stoop = Math.max(...[door, sill].map(([[a], [b]]) => ease(1.5 + Math.min(here[0] - a, b - here[0]) * 2)));   // in the low passages before and after the antechamber
     walker.position.set(near ? here[0] : -9.2, near ? here[1] - .7 : 43, near ? -.5 - .55 * clamp((-8.4 - here[0]) / .8) : -1.05); walker.scale.y = near ? 1 - .4 * stoop : 1; figure.color.set(near ? C.yellow : C.white);
     rays.set(fall.map((f) => { const u = ease((light - f.late) / .5), c = f.through ? C.yellow : C.soft; return u ? { ...between(f.from, f.from.clone().lerp(f.to, u), f.through ? .9 : .6), c } : { ...none, c }; })); ring.visible = light > 1;
 
-    const [, name, line] = place(way, s), gaps = name === 'Relieving chambers', up = Math.round(here[1] - .65), title = light > 1 ? 'Shape unknown' : s > 0 && name;
-    for (const { tag, text } of labels) tag.classList.toggle('now', !!told && text === title); for (const [room, two] of lit) two.visible = name === 'Shafts' && room === way;
-    // How high that is; the gaps are higher up than whoever looks at them.
-    const [lowest, highest] = [GAPS[0][0][1], GAPS[4][3][1]], high = gaps ? `${Math.round(lowest)} to ${metres(highest)}` : metres(up), [n, h, hang] = gaps ? [-24, 69, '0, -100%'] : beside(here), [lx, ly] = d.spot(where(n, h));
-    level.hidden = closed() || s < 1 || light > 0; level.textContent = `${high} ${up < 0 ? 'down' : 'up'}`; level.style.transform = `translate(${lx}px, ${ly}px) translate(${hang})`;
+    // The yellow name and the lit shafts are those of the place he is going to, which is what is being said; the height is where he is by now. The gaps are higher up than whoever looks at them.
+    const [, name, line] = place(aim.way, aim.s), gaps = name === 'Relieving chambers', title = aim.light > 1 ? 'Shape unknown' : aim.s > 0 && name;
+    for (const { tag, text } of labels) tag.classList.toggle('now', !!told && text === title); for (const [room, two] of lit) two.visible = name === 'Shafts' && room === aim.way;
+    const high = ([, h], up, down) => { const m = Math.round(h - .65); return gaps ? `${Math.round(GAPS[0][0][1])} to ${metres(GAPS[4][3][1])} ${up}` : `${metres(m)} ${m < 0 ? down : up}`; };
+    const [n, h, hang] = gaps ? [-24, 69, '0, -100%'] : beside(here), [lx, ly] = d.spot(where(n, h)); level.hidden = closed() || s < 1 || light > 0; level.textContent = high(here, 'up', 'down'); level.style.transform = `translate(${lx}px, ${ly}px) translate(${hang})`;
     const { from, at: start } = branch(aim.way, aim.s), [x, y] = d.spot(where(...here)); slider.value = start + aim.s - from; slider.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-    slider.setAttribute('aria-valuetext', `${line}. ${gaps ? 'They' : 'You'} are ${high} ${up < 0 ? 'below' : 'above'} the ground`);
+    slider.setAttribute('aria-valuetext', `${line}. ${gaps ? 'They' : 'You'} are ${high(spot(aim.way, aim.s), 'above', 'below')} the ground`);
   }
 
   const say = (text) => { told = text; d.say(text?.replace(/ m\b/g, '\u00a0m')); }, finish = () => { ({ way, s, shut, light } = aim); }, rest = () => { playing = false; d.button(next().next); };
