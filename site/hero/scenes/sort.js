@@ -29,7 +29,7 @@ const near = (L, phone) => {
   const all = {
     merge(place) { const [r, x, z, R, h] = next(plates, place), s = Math.sign(Math.round(x)); return { at: [x, .35, z], r: phone ? [0, 1.2, 1.4, 1.9][r] : [0, .8, .95, 1.9][r], rise: 54, turn: -.16 * s, inner: !L.card ? [] : r === 3 ? [['code', lift(L.eye).to(x, z + .92 * R, h), [.1, .98]]] : [['code', lift(L.eye).to(x, z - .92 * R, h), [.45, -.98]]] }; },
     pile(place) { const [i] = next(Array.from({ length: MANY }, (_, i) => [i, across(L, 0, i), L.rows[0][0]]), place), [x, y, z] = spot(L, 0, i, 0, .3); return { at: [x, y * .7, z], r: phone ? .5 : .42, rise: 38, turn: -.2 }; },
-    place: () => ({ at: [across(L, LAST, 1), L.rows[LAST][5], deep - (phone ? .8 : .42)], r: phone ? .95 : .75, rise: 46 }), rest: () => ({ at: foot(MANY - 1), r: .7, rise: 44, turn: -.16 }), ...views,
+    place: () => ({ at: [across(L, LAST, phone ? .7 : 1), L.rows[LAST][5], deep - (phone ? .8 : .42)], r: phone ? .95 : .75, rise: 46 }), rest: () => ({ at: foot(MANY - 1), r: .7, rise: 44, turn: -.16 }), ...views,
   };
   return (part, place) => { const view = all[part]?.(place); return view && { turn: 0, inner: [], ...view }; };
 };
