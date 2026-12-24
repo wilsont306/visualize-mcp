@@ -1,14 +1,14 @@
 // What happens in the cell when a protein is sent out, step by step: where everything that moves is at each moment, and where one looks from. Times are in seconds.
 import { TAU, V, clamp, hyp, mix, smooth } from '../sheets.js';
-import { behind, carried, curve, door, gene, golgi, onNucleus, onRough, over, plan, rest, roughHigh, skin } from '../plans/cell.js';
+import { carried, curve, door, gene, golgi, onNucleus, onRough, plan, rest, roughHigh, skin } from '../plans/cell.js';
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const STEPS = [
   [0, 'A recipe in the DNA is copied', 2.2], [2.8, 'The copy, a message, leaves by a pore', 4], [4.8, 'A ribosome reads it and builds a protein', 6.7], [7.1, 'The protein folds inside the rough ER', 8.5],
-  [8.9, 'A small bag, a vesicle, carries it on', 10.2], [11.7, 'The Golgi finishes it and sorts it', 13], [13.9, 'A new vesicle takes it to the membrane', 15.2], [16.3, 'The two join, and the protein is out', 17.4],
+  [8.9, 'A small bag, a vesicle, carries it on', 10.6], [11.7, 'The Golgi finishes it and sorts it', 13], [13.9, 'A new vesicle takes it to the membrane', 15.1], [16.3, 'The two join, and the protein is out', 17.4],
   [18.5, ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'Digestive enzymes get out this way too', 'A real cell takes half an hour or more'], 19.6],
 ], END = 21;
-const LINKS = 40, BEADS = 22, BAG = .1, HERE = [{ p: V() }];   // how many links the message has and how many beads the protein; how large a bag is; and "where it was cut"
+const LINKS = 40, BEADS = 22, BAG = .1, LOW = V(0, -.035, 0), HERE = [{ p: V() }];   // how many links the message has and how many beads the protein; how large a bag is, and how far under the middle of the protein its own is; and "where it was cut"
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), between = (t, a, b, c, d) => soft(t, a, b) * (1 - soft(t, c, d));   // there from b to c
 
 export function story(phone) {
@@ -34,16 +34,20 @@ export function story(phone) {
   const chain = curve(Array.from({ length: 25 }, (_, i) => { const u = i / 24; return window.clone().addScaledVector(across, WIDE * mix(-1.05, .62, u)).addScaledVector(along, WIDE * .56 * Math.sin(u * TAU * 1.6) * smooth(0, .2, u)).setY(shelf + .095); })), long = chain.getLength(), fit = long / (BEADS + .5);
   const ball = Array.from({ length: BEADS }, (_, i) => { const u = (i + .5) / BEADS, a = u * TAU * 3.6, r = Math.sqrt(1 - (1 - 2 * u) ** 2) * .036; return V(Math.cos(a) * r, (.5 - u) * .066, Math.sin(a) * r); });
 
-  /* The two rides: out of the rough ER and along a track to the Golgi, and from there along another one up to the membrane. */
+  /* The two rides: out of the rough ER and along a track to the Golgi, and from there up to the membrane, along another track where one lies open. */
   const n = sacs.length - 1, sac = (q) => { const i = Math.min(n - 1, Math.floor(q)), u = q - i, a = mix(.24, .06, q / n), [p, r] = [i, i + 1].map((k) => on((a) => onSac(k, a), a, sacs[k].y + .05)); return p.lerp(r, u).setY(mix(sacs[i].y, sacs[i + 1].y, u) + .05 + .07 * Math.sin(Math.PI * u)); };
-  const up = (x, y, z) => V(x, Math.max(y, high([[x, z]], -1) + .15), z), rail = ([i, a, b], back) => Array.from({ length: 6 }, (_, k) => up(...carried(L, i, mix(a, b, k / 5), BAG, back).at)), first = sac(0), last = sac(n), step = (inn, y) => { const [x, z] = edge.at(middle, inn); return up(x, y, z); };
-  const toGolgi = curve([window.clone().setY(shelf + .115), on((a) => onRough(L, k, a, -.02), L.rough[k][0] + .12, shelf + .06), ...rail(L.ways[0], true), first.clone().add(V(-.16, .10, .03))]), toEdge = curve([last.clone().add(V(.18, .08, .02)), ...rail(L.ways[1]), step(.95, -.3), step(.72, -.1), step(.5, .24)]), [ox, oz] = edge.out[middle], doorway = (inn) => { const [x, z] = edge.at(middle, inn); return V(x, .25, z); };
-  const rides = [[toGolgi, 9.3, 11.7], [toEdge, 14.3, 16.3]], ride = ([line, a, b], t) => { const u = clamp(soft(t, a, b) * .75 + even(t, a, b) * .25); return { p: line.getPointAt(u), heading: line.getTangentAt(u), u }; };
+  const rail = ([i, a, b]) => Array.from({ length: 6 }, (_, k) => V(...carried(L, i, mix(a, b, k / 5), BAG, a > b).at).sub(LOW)), first = sac(0), last = sac(n), step = (inn, y) => { const [x, z] = edge.at(middle, inn); return V(x, Math.max(y, high([[x, z]], -1) + .15), z); };
+  const toGolgi = curve([window.clone().setY(shelf + .115), on((a) => onRough(L, k, a, -.02), L.rough[k][0] + .12, shelf + .06), ...rail(L.ways[0]), first.clone().add(V(-.16, .10, .03))]), toEdge = curve([last.clone().add(V(.18, .08, .02)), ...(L.ways[1] ? rail(L.ways[1]) : []), step(.95, -.3), step(.72, -.1), step(.5, .24)]), [ox, oz] = edge.out[middle], doorway = (inn) => { const [x, z] = edge.at(middle, inn); return V(x, .25, z); };
+  // `on`: from where to where of its line a ride has a track under it. A motor waits there for the vesicle, walks under it, and stays behind where the track ends.
+  const far = (line, k) => { const all = line.getLengths((line.points.length - 1) * 40); return all[k * 40] / all.at(-1); }, rides = [[toGolgi, 9.3, 11.7, L.ways[0], 2], [toEdge, 14.3, 16.3, L.ways[1], 1]].map(([line, a, b, way, k]) => ({ line, a, b, way, on: way && [far(line, k), far(line, k + 5)] }));
+  const ride = ({ a, b }, t) => clamp(soft(t, a, b) * .75 + even(t, a, b) * .25), motor = ({ a, way: [i, from, to], on: [first, last] }, t, u) => {
+    const q = even(u, first, last), { foot: [x, y, z], turn } = carried(L, i, mix(from, to, q), BAG, from > to), goes = clamp(9 * Math.min(q, 1 - q)), size = soft(t, a, a + .3) * (1 - soft(u, last + .03, last + .15)); return size > .01 ? [{ p: V(x, y + .012 * goes * Math.abs(Math.sin(t * 11)), z), turn: turn + .16 * goes * Math.sin(t * 11), size }] : null;
+  };
   const there = (t) => 1 - soft(t, END - .5, END);   // at the end it is gone
   // the middle of the protein
   function middleAt(t) {
-    if (t < 9.3) return window.clone().setY(shelf + .115); if (t < 11.7) return ride(rides[0], t).p; if (t < 12.1) return toGolgi.getPointAt(1).lerp(first, soft(t, 11.7, 12.1)); if (t < 13.8) return sac(even(t, 12.1, 13.8) * n);
-    if (t < 14.3) return last.clone().lerp(toEdge.getPointAt(0), soft(t, 13.8, 14.3)); if (t < 16.3) return ride(rides[1], t).p; return doorway(mix(.5, .17, soft(t, 16.3, 16.9))).lerp(doorway(-.55).setY(.2), soft(t, 17, 18.1)).lerp(doorway(-.75).setY(.2), soft(t, 18, 21));
+    if (t < 9.3) return window.clone().setY(shelf + .115); if (t < 11.7) return toGolgi.getPointAt(ride(rides[0], t)); if (t < 12.1) return toGolgi.getPointAt(1).lerp(first, soft(t, 11.7, 12.1)); if (t < 13.8) return sac(even(t, 12.1, 13.8) * n);
+    if (t < 14.3) return last.clone().lerp(toEdge.getPointAt(0), soft(t, 13.8, 14.3)); if (t < 16.3) return toEdge.getPointAt(ride(rides[1], t)); return doorway(mix(.5, .17, soft(t, 16.3, 16.9))).lerp(doorway(-.55).setY(.2), soft(t, 17, 18.1)).lerp(doorway(-.75).setY(.2), soft(t, 18, 21));
   }
   function protein(t) {
     const grown = even(t, 5.1, 7.1) * (BEADS + .5), list = [], c = middleAt(t); for (let i = 0; i < BEADS && i < grown; i++) { const f = soft(t, 7.3 + i * .025, 8.2 + i * .025), p = chain.getPointAt(clamp((grown - i) * fit / long)).lerp(ball[i].clone().add(c), t > 9 ? 1 : f); list.push({ p, size: mix(.0145, .019, f) * clamp(grown - i) * there(t) }); }
@@ -58,9 +62,9 @@ export function story(phone) {
     // Everything that moves, put where it is at `t`; without a time, as it is when nothing is told.
     put(light, t) {
       const told = t !== undefined; light.put('rider', told ? null : HERE); light.put('door', parting(told ? t : 0)); if (!told) { for (const name of ['message', 'protein', 'sugar', 'bag', 'open bag', 'legs', 'reader', 'copier', 'window']) light.put(name, null); light.balls = [[...carried(L, ...L.rider).at, L.rider[2]]]; return; }
-      const p = middleAt(t), now = rides.find(([, a, b]) => t >= a && t < b), { heading, u = 0 } = now ? ride(now, t) : {}, face = heading ? Math.atan2(heading.z, heading.x) : 0, size = BAG * (between(t, 8.9, 9.25, 11.8, 12.1) + between(t, 13.9, 14.25, 17.1, 17.8)), opens = t > 16.75, hung = p.clone().add(V(0, -.035, 0));
-      light.put('message', message(t)); light.put('protein', protein(t)); light.put('sugar', sugar(t)); light.put('bag', one(hung, opens ? 0 : size)); light.put('open bag', one(hung.lerp(doorway(.17).add(V(0, -.035, 0)), +opens), opens ? size : 0, tilt));
-      const walks = now && u > .1 && u < (now === rides[0] ? .9 : .72), h = behind(BAG); light.put('legs', walks ? [{ p: V(p.x - Math.sin(face) * h, p.y - over(BAG) + .012 * Math.abs(Math.sin(t * 11)), p.z + Math.cos(face) * h), turn: face + .16 * Math.sin(t * 11) }] : null);
+      const p = middleAt(t), now = rides.find(({ a, b }) => t >= a && t < b), size = BAG * (between(t, 8.9, 9.25, 11.8, 12.1) + between(t, 13.9, 14.25, 17.1, 17.8)), opens = t > 16.75, hung = p.clone().add(LOW);
+      light.put('message', message(t)); light.put('protein', protein(t)); light.put('sugar', sugar(t)); light.put('bag', one(hung, opens ? 0 : size)); light.put('open bag', one(hung.lerp(doorway(.17).add(LOW), +opens), opens ? size : 0, tilt));
+      light.put('legs', now?.way ? motor(now, t, ride(now, t)) : null);
       const made = way.getPointAt(mix(.94, .06, even(t, .8, 2.6))); light.put('copier', one(made.setY(-.215), between(t, .5, .8, 2.6, 2.9), 1.2)); light.put('reader', one(reader, 2 * between(t, 4.3, 4.6, 8.4, 8.8), turn + 2)); const wide = WIDE * between(t, 4.8, 5.2, 8.9, 9.3); light.put('window', one(window, wide));
       light.balls = [size ? [hung.x, hung.y + size * .3, hung.z, size] : t > 9 ? [p.x, p.y, p.z, .05 * there(t)] : [0, 0, 0, 0], [made.x, -.24, made.z, .045 * between(t, .5, .8, 2.6, 2.9)], [reader.x, shelf + .05, reader.z, .05 * between(t, 4.3, 4.6, 8.4, 8.8)], [window.x, shelf + .05, window.z, wide]];
     },
