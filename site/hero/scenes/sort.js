@@ -76,4 +76,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2, deep: 3.6, phone: 4.2 };
+export default { question: 'How does a computer sort a list?', action: 'Run it', mount, width: 11.2, phone: 4.2 };
