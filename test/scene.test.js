@@ -497,17 +497,17 @@ test('the words on a picture can be read, in both looks and where they are lit',
 });
 
 test('a picture in a lesson has the ink, the yellow, the paper and the shadow of the website’s first screen', async (t) => {
-  const site = new URL('../site/hero/', import.meta.url);
-  const [desk, css] = await Promise.all(['desk.js', 'hero.css'].map((file) => readFile(new URL(file, site), 'utf8').catch(() => null)));
-  if (!desk) return t.skip('the drawn first screen (site/hero/) is not on this branch yet: once it is, this test reads its colours');
-  const found = (text, where) => `#${text.match(where)?.[1].toLowerCase()}`;
+  const [style, hero] = await Promise.all(['style.css', 'hero/hero.css'].map((file) => readFile(new URL(`../site/${file}`, import.meta.url), 'utf8').catch(() => null)));
+  if (!hero) return t.skip('the drawn first screen (site/hero/) is not on this branch yet: once it is, this test reads its colours');
+  const found = (text, where) => text.match(where)?.[1].toLowerCase();
   const website = {
-    ink: found(desk, /\bink: 0x([0-9a-f]{6})/i),
-    yellow: found(desk, /\byellow: 0x([0-9a-f]{6})/i),
-    shadow: found(desk, /ShadowMaterial\(\{ color: 0x([0-9a-f]{6})/i),
-    paper: found(css, /\.hero-card \{[^}]*background: #([0-9a-f]{6})/i),
+    ink: found(style, /--ink: (#[0-9a-f]{6})/i),
+    yellow: found(hero, /\.seam i \{[^}]*background: (#[0-9a-f]{6})/i), // the grip of the line
+    paper: found(hero, /\.hero-card \{[^}]*background: (#[0-9a-f]{6})/i),
+    shadow: found(hero, /\.hero-card \{[^}]*box-shadow: [^;}]*rgb\((\d+ \d+ \d+)/i),
   };
-  assert.deepEqual({ ink: INK, yellow: NOW, shadow: LOOKS.light.shade, paper: LOOKS.light.paper }, website);
+  const shadow = [1, 3, 5].map((i) => parseInt(LOOKS.light.shade.slice(i, i + 2), 16)).join(' ');
+  assert.deepEqual({ ink: INK, yellow: NOW, paper: LOOKS.light.paper, shadow }, website);
 });
 
 // ---- As a block of a lesson ------------------------------------------------------------------------------------------------
