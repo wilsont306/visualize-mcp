@@ -32,7 +32,9 @@ function indoors(m) {
     const holds = [...list(p.on), ...list(p.under)].map(bare);
     if (!holds.length || !(p.at || p.points) || list(p.in).some((id) => !holds.includes(bare(id)))) continue;
     const [x0, y0, x1, y1] = p.points ? bounds([p.points]) : [...p.at, ...p.at];
-    const room = pieces.find((s) => s.empty && list(s.in).some((id) => holds.includes(bare(id))) && s.loops.some((l) => inside(l, (x0 + x1) / 2, (y0 + y1) / 2)));
+    const g = pieces.find((q) => q.id === p.id);
+    const fits = (s) => g.b[0] >= s.b[0] && g.b[2] <= s.b[2] && s.loops.some((l) => inside(l, (x0 + x1) / 2, (y0 + y1) / 2));
+    const room = pieces.find((s) => s.empty && list(s.in).some((id) => holds.includes(bare(id))) && fits(s));
     if (room) at.set(p.id, [room.key, holds.find((id) => list(room.in).some((k) => bare(k) === id))]);
   }
   return at;
@@ -75,16 +77,32 @@ export function mended(given) {
     now = checkScene(scene);
   }
   for (let tries = 0; now.sunk?.size && tries < 4; tries++) {
-    const { sunk } = now;
-    const next = { ...scene, parts: sorted(scene.parts.map((p) => (sunk.has(p.id) ? { ...p, in: [...list(p.in), sunk.get(p.id).in] } : p))) };
-    const then = checkScene(next);
-    if (then.problems.length >= now.problems.length) break;
-    for (const [id, how] of sunk) {
-      const all = list(next.parts.find((p) => p.id === id).in).map((k) => `"${k}"`);
+    // The smaller one is in the larger one; if that doesn't do it, the other way round: a long tube ends in its small valve.
+    const turned = new Map([...now.sunk].map(([id, how]) => (how.on ? [id, how] : [how.in, { ...how, in: id }])));
+    const tried = (sunk) => {
+      const next = { ...scene, parts: sorted(scene.parts.map((p) => (sunk.has(p.id) ? { ...p, in: [...list(p.in), sunk.get(p.id).in] } : p))) };
+      const then = checkScene(next);
+      return then.problems.length < now.problems.length && { sunk, next, then };
+    };
+    const done = tried(now.sunk) || tried(turned);
+    if (!done) break;
+    for (const [id, how] of done.sunk) {
+      const all = list(done.next.parts.find((p) => p.id === id).in).map((k) => `"${k}"`);
       if (how.on) did.push(`${id} goes on into ${how.in}, so it was given in: [${all.join(', ')}]. If it should end there, make it smaller.`);
       else did.push(`${id} lies in ${how.in}${how.when}, so it was given in: "${how.in}". If you want them side by side, move one.`);
     }
-    [scene, now] = [next, then];
+    [scene, now] = [done.next, done.then];
+  }
+  // What is whole and round bulges out of the page. When something that the page shows would be gone behind it, it is cut open too.
+  const whole = new Map([...(now.hides ?? [])].flatMap(([id, { over, when }]) => over.map((k) => [k, { id, when }])));
+  for (const p of scene.parts) if (p.cut !== undefined) whole.delete(p.id);
+  if (whole.size) {
+    const next = { ...scene, parts: scene.parts.map((p) => (whole.has(p.id) ? { ...p, cut: true } : p)) };
+    const then = checkScene(next);
+    if (then.problems.length <= now.problems.length && then.hides.size < now.hides.size) {
+      for (const [k, { id, when }] of whole) did.push(`${k} is round, and whole it would hide ${id} in 3D${when}. So it has cut: true now. If it should stay whole, give ${id} more room.`);
+      [scene, now] = [next, then];
+    }
   }
   // A name on something too small for a letter on a phone: it is read from near instead, or it goes. Not when a text needs the letter.
   const told = JSON.stringify([scene.guess, list(scene.stages)]);
@@ -93,7 +111,7 @@ export function mended(given) {
     const next = { ...scene, parts: scene.parts.map((p) => (lost.has(p.id) ? way(p) : p)) };
     const then = checkScene(next);
     if (then.problems.length >= now.problems.length) continue;
-    for (const [id, { why, size, more }] of lost) did.push(`${id} ${why}, so ${done}. If the student needs it, make it ${size}${more.startsWith('.') ? more : '.'}`);
+    for (const [id, { why, help }] of lost) did.push(`${id} ${why}, so ${done}. If the student needs it, ${help}`);
     [scene, now] = [next, then];
     break;
   }

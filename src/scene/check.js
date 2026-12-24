@@ -15,6 +15,8 @@ export const PHONE = 230; // the narrowest a picture gets, in pixels
 /** A number as an author writes it. */
 export const short = (value) => +value.toPrecision(3);
 const ENOUGH = 1.4; // how much of a part must show, in cells of 3 by 3 pixels, for a line to point at it
+/** Whether something that the page shows is as good as gone in 3D: there a last corner of it that looks out from behind a ball is nothing to point at. */
+const isGone = (page, solid) => solid < ENOUGH && (!solid || page > 3 * solid);
 const NARROW = 8; // a picture so many times as wide as it is high is a thin strip,
 const TALL = 6; // and so many times as high as it is wide
 
@@ -62,10 +64,11 @@ function* looks(picture, notes) {
   const page = new Map(); // id -> the most of it that ever shows on the page, in cells
   const solid = new Map(); // and in 3D
   const covers = new Map(); // id -> what lies over it on the page
-  const before = new Map(); // id -> what stands before it in 3D
+  const before = new Map(); // id -> what stands before it in 3D where it is first gone there: { over, when, there: whether the page shows it }
   const outs = new Map(); // key -> what to say of what is not where its in says, unless a later moment shows it there
   const sunk = new Map(); // what lies in something, or a space that goes on into it, and doesn't say so: id -> { in, when, on }
-  const tiny = new Map(); // what is too small or too thin for its name: id -> { why, size, more }
+  const tiny = new Map(); // what a name can't point at: id -> { why, help }
+  const hides = new Map(); // what is gone behind something whole and round in 3D: id -> { over, when }
 
   for (let stage = 0; stage <= m.count; stage++) {
     pieces = m.at(stage);
@@ -142,6 +145,7 @@ function* looks(picture, notes) {
         else if (!outs.has(piece.key)) outs.set(piece.key, [`out ${piece.id}`, `${name(piece)} is not in ${name(home)}: ${where}. Move it${piece.empty ? '' : ', or leave out in'}.`]);
         const much = [...across.values()].reduce((sum, count) => sum + count, 0);
         const through = much > 4 && much > all[i] * 0.06;
+        if (home.empty && through && !sunk.has(piece.id)) sunk.set(piece.id, { in: pieces[ranked(across)[0][0]].id, when, on: true });
         if (home.empty && through) once(`out ${piece.id}`, `${name(piece)} goes through the wall of ${name(home)}${when}: ${where}. Make it fit.`);
         else if (!stage && !off && !home.empty && piece.empty && through) {
           const next = pieces[ranked(across)[0][0]].id;
@@ -209,7 +213,7 @@ function* looks(picture, notes) {
         return [...new Set(ids)].filter((id) => id !== piece.id).slice(0, 3);
       };
       if (all[i] && !shows[i + 1] && !covers.has(piece.id)) covers.set(piece.id, hiders(flat));
-      if (all[i] && !stands[i + 1] && !before.has(piece.id)) before.set(piece.id, hiders(deep));
+      if (all[i] && isGone(shows[i + 1], stands[i + 1]) && !before.has(piece.id)) before.set(piece.id, { over: hiders(deep), when, there: shows[i + 1] > 0 });
     });
     [page, solid].forEach((most, k) => {
       for (const [id, count] of now[k]) most.set(id, Math.max(count, most.get(id) ?? 0));
@@ -231,30 +235,41 @@ function* looks(picture, notes) {
   const every = laid.seen.flatMap((_, stage) => m.at(stage)).filter(present);
   const larger = scene.simplified ? '' : ', and say in simplified that it is drawn larger';
   const [least, thick] = [L.long, L.thick].map((share) => own(Math.max(wide, high) / share));
+  /** What stands before a part and is whole and round: it bulges out of the page, before what is beside it or in it. */
+  const bulging = (id) => (before.get(id)?.over ?? []).filter((other) => every.some((piece) => piece.id === other && !piece.cut && !piece.empty && piece.way !== 'back'));
+  const lost = (id, over, when) => {
+    hides.set(id, { over, when });
+    const [are, bulge] = over.length > 1 ? ['are', 'bulge'] : ['is', 'bulges'];
+    return `${id} can't be seen in 3D${when}: ${and(over)} ${are} whole and round, and ${bulge} out of the page before it. Give ${over[0]} cut: true, or ${id} more room.`;
+  };
   for (const part of scene.parts) {
     const advised = [...told].some((key) => key.startsWith('both ') && key.split(' ').includes(part.id));
     if (!part.name || advised) continue;
     const { id } = part;
     const mine = every.filter((piece) => piece.id === id);
-    const faint = (why, enough, more) => {
-      tiny.set(id, { why, size: enough, more });
-      out.add(`${id} ${why}. Make it ${enough}${more}`);
+    const faint = (why, enough, hint, instead = '') => {
+      tiny.set(id, { why, help: `make it ${enough}${hint}` });
+      out.add(`${id} ${why}. Make it ${enough}${instead}${hint}`);
     };
     if (!mine.length) out.add(part.shape === 'fill' && !part.hide ? `${id} is never there: its level is 0 at every stage. Let it rise in one, or leave it out.` : `${id} is never shown. Show it in a stage, or leave out hide.`);
     else if (inked(part)) continue;
     else if (page.get(id) < ENOUGH) {
-      const hides = page.get(id) ? [] : covers.get(id) ?? [];
-      const [cover, one, them] = hides.length > 1 ? ['cover', 'one of them', 'them'] : ['covers', hides[0], hides[0]];
-      if (hides.length) out.add(`${id} can't be seen on the flat page: ${and(hides)} ${cover} all of it. Give the name to ${one}, or make ${them} smaller.`);
-      else faint('is too small to see on a phone', `at least ${least} long and ${thick} thick${larger}`, ', or take its name away.');
-    } else if (!solid.get(id)) {
-      // What is whole and round bulges out of the page, before what is beside it or in it. Else it is only too thin.
-      const hides = (before.get(id) ?? []).filter((other) => every.some((piece) => piece.id === other && !piece.cut && !piece.empty && piece.way !== 'back'));
-      const [are, bulge] = hides.length > 1 ? ['are', 'bulge'] : ['is', 'bulges'];
-      if (hides.length) out.add(`${id} can't be seen in 3D: ${and(hides)} ${are} whole and round, and ${bulge} out of the page before it. Give ${hides[0]} cut: true, or ${id} more room.`);
+      const over = page.get(id) ? [] : covers.get(id) ?? [];
+      const [cover, one, them] = over.length > 1 ? ['cover', 'one of them', 'them'] : ['covers', over[0], over[0]];
+      const why = `can't be seen on the flat page: ${and(over)} ${cover} all of it`;
+      if (over.length) {
+        tiny.set(id, { why, help: `make ${them} smaller.` });
+        out.add(`${id} ${why}. Give the name to ${one}, or make ${them} smaller.`);
+      } else faint('is too small to see on a phone', `at least ${least} long and ${thick} thick${larger}`, '.', ', or take its name away');
+    } else if (isGone(page.get(id), solid.get(id))) {
+      const over = bulging(id);
+      if (over.length) out.add(lost(id, over, ''));
       else faint('is too thin to see in 3D', `at least ${thick} thick${larger}`, '. If it only marks a place, like a level or an axis, use shape "line".');
     } else if (!part.empty && Math.max(...mine.map((piece) => Math.max(piece.w, piece.h))) < Math.max(wide, high) / L.long)
       notes.push(`On a phone ${id} is hardly larger than the dot of its letter. Better at least ${least} wide or high${larger}.`);
+    // It is there at some stage, but gone at another where the page shows it.
+    const gone = before.get(id);
+    if (!isGone(page.get(id), solid.get(id)) && gone?.there && bulging(id).length) notes.push(lost(id, bulging(id), gone.when || ' at first'));
   }
   for (const part of scene.parts)
     if (part.small && !(yield* near(m, laid, part))) out.add(`${part.id}: its small name never shows. ${part.id} can't be seen near any part that has a name. Make it larger, move it next to one, or leave out small.`);
@@ -275,7 +290,7 @@ function* looks(picture, notes) {
   if (!proof && straight) notes.push('Everything goes straight back, so the 3D itself shows nothing new. If a stage shows the answer, name it in guess.after; if not, a diagram does it better.');
   if (proof && !m.at(proof).some((piece, i) => moved(first[i], piece)))
     notes.push('Up to the stage that shows the answer nothing moves, comes or goes: only colours or marks change. Show the answer by a place, a shape or a way; if a colour has to say it, name what it stands for on the part, with print.');
-  return { problems: [...out], m, sunk, tiny };
+  return { problems: [...out], m, sunk, tiny, hides };
 }
 
 /** Whether a part with a small name shows near some part that has a name from far. */
@@ -321,7 +336,7 @@ function differs(was, is) {
   return is.pieces.some((piece, i) => {
     const old = was.pieces[i];
     if (piece.tone !== old.tone || piece.print !== old.print || piece.hidden !== old.hidden) return true;
-    return inked(piece) && piece.run.some(([x, y], j) => far(x, old.run[j][0]) || far(y, old.run[j][1]));
+    return inked(piece) && (piece.run.length !== old.run.length || piece.run.some(([x, y], j) => far(x, old.run[j][0]) || far(y, old.run[j][1])));
   });
 }
 
@@ -346,7 +361,7 @@ function shut(was, is) {
 
 /**
  * problems: everything wrong with it (an empty list: it can be shown). notes: what could be better. m: its model, when it could be drawn.
- * sunk, tiny: what of it author.js knows how to put right.
+ * sunk, tiny, hides: what of it author.js knows how to put right.
  * wordsOnly: only the words and numbers are read, and nothing is laid out: for a server that has no time to look at the drawing.
  */
 export const checkScene = (picture, how) => whole(checking(picture, how));
@@ -355,6 +370,6 @@ export function* checking(picture, { wordsOnly = false } = {}) {
   const { problems, notes, sound } = checkWords(picture);
   if (!sound || wordsOnly) return { problems, notes };
   yield;
-  const { problems: more, m, sunk, tiny } = yield* looks(picture, notes);
-  return { problems: [...problems, ...more], notes, m, sunk, tiny };
+  const { problems: more, ...rest } = yield* looks(picture, notes);
+  return { problems: [...problems, ...more], notes, ...rest };
 }

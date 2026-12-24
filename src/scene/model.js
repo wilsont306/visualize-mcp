@@ -14,11 +14,11 @@ export const inked = (p) => p.shape === 'arrow' || p.shape === 'line';
 /** Whether there is anything of it at this moment. A liquid at level 0 has no place, so no name points at it. */
 export const present = (g) => !g.hidden && !(g.shape === 'fill' && g.level <= 0);
 
-/** What is in a row of spaces, and has no place of its own, is there once in each of them. */
+/** What is in a row of spaces, and has no place of its own, is there once in each of them. So is a row that stands on or hangs from one. */
 export function repeated(parts) {
   const by = new Map();
   return parts.map((p) => {
-    const host = by.get(list(p.in)[0]);
+    const host = by.get(list(p.in ?? (p.row && (p.on ?? p.under)))[0]);
     const q = host?.row && !placed(p) && (!p.row || copies(p) === copies(host)) ? { ...p, row: host.row, each: true } : p;
     by.set(p.id, q);
     return q;
@@ -155,6 +155,18 @@ const gone = (g, was) => [0, 1].map((i) => {
 /** How high (end 1) or how low (end 0) outlines reach between two places. */
 const across = (loops, x0, x1, end) => [0.04, 0.27, 0.5, 0.73, 0.96].flatMap((t) => loops.map((l) => reach(l, mix(x0, x1, t))[end])).filter(Number.isFinite);
 
+/** A hole is cut square at its end. One that slants up to the surface would be shut on one side by a sliver: it goes on until both its
+ *  sides are out. run: its middle line; solid(x, y): whether there is matter. */
+function mouths(run, wide, solid) {
+  const end = (a, b) => {
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [dx, dy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    const free = (side, on) => !solid(b[0] + (dx * on - dy * side) * wide, b[1] + (dy * on + dx * side) * wide);
+    for (let on = 0; free(0, 0.1) && on <= 1.5; on += 0.05) if (free(0.49, on + 0.01) && free(-0.49, on + 0.01)) return [b[0] + dx * on * wide, b[1] + dy * on * wide];
+    return b;
+  };
+  return [end(run[1], run[0]), ...run.slice(1, -1), end(run.at(-2), run.at(-1))];
+}
 /** The room in q that something is in, home being what it is in. A lamp under a house hangs from the ceiling of its room, not below the house. */
 export function roomIn(q, home) {
   for (let h = home; h; h = h.home) if (h.empty && list(h.in).some((id) => id === q.key || bare(id) === q.id)) return h;
@@ -197,6 +209,12 @@ function lay(parts, before, fine) {
       const [mx, my] = middle(p.points);
       let pts = shifted(p.points, dx + (p.at ? p.at[0] - mx : p.x === undefined ? 0 : p.x - mx), dy + (p.at ? p.at[1] - my : 0));
       if (p.smooth) pts = p.shape === 'path' ? soft(pts, 6 * fine) : curve(pts, false, 6 * fine);
+      if (p.empty && p.shape === 'pipe') {
+        const walls = list(p.in).map((id) => get(id, p.i)).filter(Boolean);
+        const at = (x, y) => (g) => g.loops.some((l) => inside(l, x, y));
+        const rooms = out.filter((g) => g.empty && walls.some((q) => roomIn(q, g)));
+        pts = mouths(pts, p.wide, (x, y) => walls.some(at(x, y)) && !rooms.some(at(x, y)));
+      }
       const outline = () => wind(p.shape === 'path' ? pts : ribbon(pts, p.wide ?? 0));
       if (!inked(p) && (on.length || hang.length)) {
         // Its foot comes to the highest place under it, or its top to the lowest over it.
@@ -263,6 +281,17 @@ function kinds(scene, { out }) {
     const [x0, y0, x1, y1] = bounds(group.flatMap((q) => q.loops));
     return Math.min(4, Math.max(x1 - x0, y1 - y0));
   };
+  // A small thing on or in something that goes far back is only as deep as it is wide, with all that lies beside it: a child on a
+  // lawn is no wall. But a gate, which touches both sides of the space that it is in, is as deep as that, and so is what lies all in
+  // the ground: a sewer goes on under the street.
+  const small = (g, host, far) => {
+    const on = [[g.cx, g.b[1] - 0.1], [g.cx, g.b[3] + 0.1], [g.b[0] - 0.1, g.cy], [g.b[2] + 0.1, g.cy]].map(([x, y]) => host.loops.some((l) => inside(l, x, y)));
+    if (g.empty || (host.empty ? !(on[0] || on[1]) || !(on[2] || on[3]) : on.every(Boolean))) return far;
+    const group = [g];
+    for (const q of group) group.push(...out.filter((o) => o !== host && !o.empty && !inked(o) && o.shape !== 'fill' && !group.includes(o) && (o.home === host || o.on.includes(host) || o.on.some((k) => group.includes(k))) && touch(o, q)));
+    const [x0, y0, x1, y1] = bounds(group.flatMap((q) => q.loops));
+    return far > 1.5 * Math.max(x1 - x0, y1 - y0) && x1 - x0 <= 3 * (y1 - y0) ? x1 - x0 : far;
+  };
   for (const g of out) {
     const host = g.home ?? g.on[0] ?? g.lead ?? g.hang[0];
     const h = host && kind.get(host.key);
@@ -280,7 +309,7 @@ function kinds(scene, { out }) {
     else if (g.shape === 'oval') k.way = g.w > g.h * 1.02 ? 'lie' : 'stand';
     if (same && round(k.way) && g.shape !== 'fill') k.tied = h.tied ?? host.key;
     if (k.way === 'back')
-      k.far ??= g.deep ?? (g.behind ? Math.min(g.w, 0.8 * g.behind) : !h ? beside.get(g.key) ?? alone(g) : h.way === 'back' ? h.far * (g.empty ? 0.9 : 1) : h.about ? room(g, host, h) : h.way === 'pipe' ? host.wide * 0.4 : 4);
+      k.far ??= g.deep ?? (g.behind ? Math.min(g.w, 0.8 * g.behind) : !h ? beside.get(g.key) ?? alone(g) : h.way === 'back' ? small(g, host, h.far * (g.empty ? 0.9 : 1)) : h.about ? room(g, host, h) : h.way === 'pipe' ? host.wide * 0.4 : 4);
     if (round(k.way)) k.at = k.tied ? kind.get(k.tied)?.at ?? mid(k.way) : mid(k.way);
     // An upright or a level pipe is round about its line, too: what is in the middle of it is round with it.
     const upright = k.way === 'pipe' && [0, 1].map((i) => g.run.every((p) => Math.abs(p[i] - g.run[0][i]) < 1e-6));
@@ -367,12 +396,45 @@ function away(g, b) {
   const own = { left: [b[0] - g.b[2], 0], right: [b[2] - g.b[0], 0], above: [0, b[3] - g.b[1]], below: [0, b[1] - g.b[3]] }[g.hide];
   return own ?? g.home?.away ?? g.lead?.away ?? null;
 }
+/** Two outlines, or two lines, with as many points each, so that one can become the other. A corner that both have stays where it is.
+ *  Between two of those each gets the other's points too, as far along its own way. */
+function paired(a, b, closed) {
+  const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const same = (p, q) => apart(p, q) < 1e-6;
+  if (closed) {
+    const i = Math.max(0, a.findIndex((p) => b.some((q) => same(p, q))));
+    const j = b.reduce((best, q, n) => (apart(q, a[i]) < apart(b[best], a[i]) ? n : best), 0);
+    [a, b] = [[a, i], [b, j]].map(([l, n]) => [...l.slice(n), ...l.slice(0, n + 1)]);
+  }
+  const out = [[a[0]], [b[0]]];
+  for (let [i, j, m] = [0, 0, 1]; m < a.length; m++) {
+    const k = m === a.length - 1 ? b.length - 1 : b.findIndex((q, n) => n > j && n < b.length - 1 && same(a[m], q));
+    if (k < 0) continue;
+    const ways = [a.slice(i, m + 1), b.slice(j, k + 1)].map((l) => {
+      const far = l.map((_, n) => l.slice(0, n).reduce((sum, p, o) => sum + apart(p, l[o + 1]), 0));
+      return { l, far: far.map((d, n) => (far.at(-1) ? d / far.at(-1) : n / (l.length - 1))) };
+    });
+    const stops = [...new Set(ways.flatMap((w) => w.far))].filter((d) => d > 0).sort((x, y) => x - y);
+    ways.forEach(({ l, far }, side) => {
+      for (const d of stops) {
+        const n = far.findIndex((f) => f >= d);
+        const t = (d - far[n - 1]) / (far[n] - far[n - 1]);
+        out[side].push([mix(l[n - 1][0], l[n][0], t), mix(l[n - 1][1], l[n][1], t)]);
+      }
+    });
+    [i, j] = [m, k];
+  }
+  return out;
+}
 function between(from, to, t) {
   const by = new Map();
-  const blend = (a, b) => (a.length === b.length ? a.map((p, i) => [mix(p[0], b[i][0], t), mix(p[1], b[i][1], t)]) : t < 0.5 ? a : b);
+  const blend = (a, b, closed) => {
+    const [p, q] = a.length === b.length ? [a, b] : paired(a, b, closed);
+    return p.map(([x, y], i) => [mix(x, q[i][0], t), mix(y, q[i][1], t)]);
+  };
   return to.out.map((b) => {
     const a = from.by.get(b.key);
-    const g = { ...(t < 0.5 ? a : b), lit: b.lit, rise: 1, hidden: a.hidden && b.hidden, home: b.home && by.get(b.home.key), walls: b.walls?.map((w) => by.get(w.key)), loops: a.loops.map((l, i) => blend(l, b.loops[i] ?? l)), run: b.run && blend(a.run, b.run) };
+    const g = { ...(t < 0.5 ? a : b), lit: b.lit, rise: 1, hidden: a.hidden && b.hidden, home: b.home && by.get(b.home.key), walls: b.walls?.map((w) => by.get(w.key)), loops: a.loops.map((l, i) => blend(l, b.loops[i] ?? l, true)), run: b.run && blend(a.run, b.run) };
     for (const f of ['wide', 'far', 'axis', 'level']) if (a[f] !== undefined && b[f] !== undefined) g[f] = mix(a[f], b[f], t);
     if (a.hidden !== b.hidden) {
       const in_ = a.hidden ? t : 1 - t; // 0: out of sight, 1: in its place
@@ -421,8 +483,11 @@ export function model(given, fine = 1) {
     for (const g of out) {
       const k = kind.get(g.key);
       const deep = g.deep !== all[0].by.get(g.key).deep && g.deep; // a stage can change it
-      const tied = k.tied && by.get(k.tied);
-      Object.assign(g, k, { far: deep || k.far, axis: tied && tied !== g ? tied.axis : k.about === 'lie' ? g.cy : k.about === 'stand' ? g.cx : undefined, away: away(g, edge) });
+      // What is round with what holds it shares its middle line, as long as it lies there. Taken out and set down beside it, it has its own.
+      const own = k.about === 'lie' ? g.cy : k.about === 'stand' ? g.cx : undefined;
+      const host = k.tied && (g.home ?? g.on[0] ?? g.lead ?? g.hang[0]);
+      const along = host && (g.shape === 'fill' || Math.abs(own - host.axis) <= 0.04 * (k.about === 'lie' ? host.h : host.w));
+      Object.assign(g, k, { far: deep || k.far, axis: along ? host.axis : own, away: away(g, edge) });
       even(g);
       if (g.shape === 'fill' && g.home.evened) measured((filled(g), g));
     }

@@ -197,6 +197,12 @@ export function checkWords(picture) {
     const near = [...ids.keys()].find((other) => other.toLowerCase() === low || String(get(other).name).toLowerCase() === low);
     return `there is no part "${cut(id)}". ${near ? `Did you mean "${near}"?` : `The parts are ${and([...ids.keys()])}.`}`;
   };
+  /** The points of a part, in the list of parts and in a stage's change. There they can be more or fewer: one outline becomes the other. */
+  const drawn = (points, shape, me) => {
+    const least = shape === 'path' ? 3 : 2;
+    if (!Array.isArray(points) || points.length < least || !points.every(isPair)) say(`${me}points`, `must be a list of at least ${least} points [x, y] ${shape === 'path' ? 'round the outline' : 'along the line'}.`);
+    else if (points.length > L.points) say(`${me}points`, `has ${points.length} points. At most ${L.points}: smooth: true rounds a line through few points.`);
+  };
   /** What a part's place, size and look may be, in the list of parts and in a stage's change. part: the one it is about. */
   const values = (given, part, me) => {
     const { size, at, x, level, tone, print } = given;
@@ -243,11 +249,7 @@ export function checkWords(picture) {
       if (part.size === undefined) say(`${me}size`, 'is missing: [width, height].');
       if (part.at === undefined && ![part.in, part.on, part.under].some((others) => list(others).length)) say(`${me}at`, 'is missing: [x, y], the middle of the part. Or say what it stands on, with on and x.');
     }
-    if (own.includes('points')) {
-      const least = shape === 'path' ? 3 : 2;
-      if (!Array.isArray(points) || points.length < least || !points.every(isPair)) say(`${me}points`, `must be a list of at least ${least} points [x, y] ${shape === 'path' ? 'round the outline' : 'along the line'}.`);
-      else if (points.length > L.points) say(`${me}points`, `has ${points.length} points. At most ${L.points}: smooth: true rounds a line through few points.`);
-    }
+    if (own.includes('points')) drawn(points, shape, me);
     if (shape === 'pipe' && !(isNum(wide) && wide > 0)) say(`${me}wide`, 'is missing: how wide the pipe or wall is.');
     for (const key of ['empty', 'smooth']) if (part[key] !== undefined && typeof part[key] !== 'boolean') say(me + key, 'must be true, or left out.');
     if (open !== undefined && (typeof open !== 'boolean' || empty)) say(`${me}cut`, empty ? 'is for what is solid: a space is always open.' : 'must be true (cut open along the page) or false (whole), or left out.');
@@ -307,8 +309,7 @@ export function checkWords(picture) {
           else if (none(part.shape, key)) say(its + key, none(part.shape, key));
         }
         values(change, id.includes('.') ? { ...part, row: undefined } : part, its);
-        const { points } = change;
-        if (points !== undefined && Array.isArray(part.points) && !(Array.isArray(points) && points.length === part.points.length && points.every(isPair))) say(`${its}points`, `must be ${part.points.length} points, as many as the part has.`);
+        if (change.points !== undefined && SHAPES[part.shape]?.includes('points')) drawn(change.points, part.shape, its);
       }
     if (!stage.show && !stage.hide && !stage.lit && !stage.change) say(`stages[${i}]`, 'nothing happens. Give it show, hide, change or lit.');
   });
@@ -331,7 +332,7 @@ export function checkWords(picture) {
     else {
       const right = options[answer];
       if (right.length > 5 && String(picture.caption).toLowerCase().includes(said[answer])) read('caption', 'gives the answer away: the student reads it before the guess.');
-      if (options.every((option, i) => i === answer || option.length * 1.35 < right.length)) notes.push('The right answer is much longer than the others, and students pick the longest. Make them alike.');
+      if (options.every((option, i) => i === answer || Math.max(option.length * 1.35, option.length + 5) < right.length)) notes.push('The right answer is much longer than the others, and students pick the longest. Make them alike.');
     }
     const last = stages.length;
     if (proof !== undefined && !(Number.isInteger(proof) && proof >= 0 && proof <= last)) read('guess.after', last ? `must be the number of the stage that shows the answer, from 1 to ${last}, or 0: the 3D itself shows it.` : 'there are no stages: leave it out. The 3D itself must show the answer.');

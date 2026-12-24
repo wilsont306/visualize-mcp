@@ -7,6 +7,7 @@ import { isIn, order } from './raster.js';
 const HALF = Math.PI;
 const round = (way) => way === 'stand' || way === 'lie';
 const NEAR = 1e-3; // just inside or just outside a wall
+const PAST = 0.012; // so far the walls of two spaces go past each other where they meet: ending on the same line they would leave cracks
 
 /** Each side of an outline with the way its ends face: soft where the outline bends a little, sharp at a corner. */
 export function sides(l) {
@@ -65,12 +66,12 @@ function off(run, x, y) {
   }
   return least;
 }
-/** Whether a part goes through a place that lies so deep behind the page. */
-function reaches(q, x, y, deep) {
-  if (q.way === 'stand') return within(q, q.axis + Math.hypot(x - q.axis, deep), y);
-  if (q.way === 'lie') return within(q, x, q.axis + Math.hypot(y - q.axis, deep));
-  if (q.way === 'pipe') return Math.abs(deep) < q.wide / 2 && Math.hypot(off(q.run, x, y), deep) < q.wide / 2;
-  return q.way === 'back' && deep < q.far && within(q, x, y);
+/** Whether a part goes through a place that lies so deep behind the page. less: as if it were so much thinner. */
+function reaches(q, x, y, deep, less = 0) {
+  if (q.way === 'stand') return within(q, q.axis + Math.hypot(x - q.axis, deep) + less, y);
+  if (q.way === 'lie') return within(q, x, q.axis + Math.hypot(y - q.axis, deep) + less);
+  if (q.way === 'pipe') return Math.abs(deep) < q.wide / 2 - less && Math.hypot(off(q.run, x, y), deep) < q.wide / 2 - less;
+  return q.way === 'back' && deep + less < q.far && within(q, x, y);
 }
 /** Whether there is something of a part behind a place on the page: a straight one counts as if it had no end, for no wall is missing where a space is deeper than it. */
 const behind = (g, x, y, deep) => (g.way === 'back' ? within(g, x, y) : reaches(g, x, y, deep));
@@ -301,7 +302,7 @@ export function* solids(pieces, turns, close) {
       const about = [g, ...rest, ...walls];
       const gone = ([x, y, z, a, b, c]) => {
         const [px, py, deep] = [x + a * NEAR, y + b * NEAR, -z - c * NEAR];
-        return !behind(g, px, py, deep) || rest.some((o) => reaches(o, px, py, deep)) || walls.some((h) => behind(h, px, py, deep));
+        return !behind(g, px, py, deep) || rest.some((o) => reaches(o, px, py, deep, PAST)) || walls.some((h) => behind(h, px, py, deep));
       };
       if (q.way === 'pipe') sweep(q, false, true, about, gone);
       else if (round(q.way)) spin(q, whole, true, about, gone);

@@ -112,7 +112,7 @@ test('things go where a stage puts them, take along what belongs to them, are as
   const seen = (parts, ...changes) => {
     const m = model({ id: 'x', caption: '', guess: {}, parts, stages: changes.map((change) => (change.change || change.hide ? change : { change })) });
     const own = (value) => value && value / m.scene.unit;
-    return Object.fromEntries(m.at(m.count).map((g) => [g.key, { x: own(g.cx), y: own(g.cy), left: own(g.b[0]), foot: own(g.b[1]), right: own(g.b[2]), top: own(g.b[3]), far: own(g.far), cut: Boolean(g.cut), way: g.way, hidden: g.hidden }]));
+    return Object.fromEntries(m.at(m.count).map((g) => [g.key, { x: own(g.cx), y: own(g.cy), left: own(g.b[0]), foot: own(g.b[1]), right: own(g.b[2]), top: own(g.b[3]), far: own(g.far), cut: Boolean(g.cut), way: g.way, axis: own(g.axis), hidden: g.hidden }]));
   };
   const tank = [box('tank', [0, 5], [12, 10]), hole('room', [0, 5.5], [10, 9], { in: 'tank' }), water('sea', 'room', 0.5)]; // the water stands from 1 to 5.5
   const ship = path('ship', [[-2, 5], [2, 5], [2.5, 7], [-2.5, 7]], { in: 'sea' });
@@ -123,6 +123,10 @@ test('things go where a stage puts them, take along what belongs to them, are as
   const lift = [box('lift', [0, 0], [4, 1]), box('crate', undefined, [1, 1], { on: 'lift', x: 1 })];
   const wax = box('wax', [0, 5], [4, 10], { round: 'standing' });
   const standing = { round: 'standing' };
+  const lawn = box('lawn', [0, 0], [30, 4], { deep: 10 });
+  const rock = box('rock', [0, 5], [12, 10], { deep: 10 });
+  const doll = [box('large', [0, 5], [6, 10], standing), hole('inside', [0, 5], [5, 9], { in: 'large' }), box('small', [0, 4], [4, 7], { in: 'inside' })];
+  const cup = [hole('hollow', [0, 4.5], [3, 6], { in: 'small' }), water('tea', 'hollow', 0.5)];
   const rules = {
     // What goes with what.
     'a part drawn with points goes where a stage puts its middle': [seen([...tank, ship], { ship: { at: [1, 6] } }).ship, { x: 1, y: 6 }],
@@ -151,6 +155,18 @@ test('things go where a stage puts them, take along what belongs to them, are as
     'a house that stands alone is no long hall': [seen([hill, box('hut', [15, 0], [3, 3])]).hut, { far: 3 }],
     'what is held is as deep as what holds it': [seen([hill, box('coal', [2, 0], [6, 1], { in: 'hill' })]).coal, { far: 9 }],
     'what is in the middle of a round thing is round with it': [seen([box('can', [0, 0], [8, 9], standing), hole('room', [0, 0], [6, 7], { in: 'can' })]).room, { way: 'stand' }],
+    'a small thing on it is as deep as it is wide': [seen([lawn, box('child', undefined, [1.6, 5], { on: 'lawn', x: 3 })]).child, { far: 1.6 }],
+    'with all that lies beside it': [seen([lawn, box('left', undefined, [0.4, 3], { on: 'lawn', x: -2 }), box('right', undefined, [0.4, 3], { on: 'lawn', x: 2 }), path('roof', [[-2.4, 5], [0, 6], [2.4, 5]], { on: ['left', 'right'] })]).left, { far: 4.8 }],
+    'a wide one goes as far back as its ground': [seen([lawn, path('dyke', [[-6, 2], [0, 7], [6, 2]], { on: 'lawn' })]).dyke, { far: 10 }],
+    'so does what lies all in the ground': [seen([lawn, box('sewer', [0, 0], [2, 2], { in: 'lawn' })]).sewer, { far: 10 }],
+    'and a door, which shuts its passage': [seen([rock, hole('way', [0, 5], [10, 3], { in: 'rock' }), box('door', [0, 5], [0.5, 3], { in: 'way' })]).door, { far: 9 }],
+    // The line that a round thing is round about.
+    'what lies in the middle of a round thing shares its line': [seen(doll).small, { way: 'stand', axis: 0 }],
+    'taken out and set down beside it, it has its own': [seen(doll, { small: { at: [9, 4] } }).small, { way: 'stand', axis: 9 }],
+    'and so has what is in it': [seen([...doll, ...cup], { small: { at: [9, 4] } }).tea, { x: 9, axis: 9 }],
+    // Rows.
+    'a row that stands on a row is one on each': [seen([lawn, box('low', undefined, [1, 2], { on: 'lawn', row: { n: 3, step: 4 } }), box('high', undefined, [1, 1], { on: 'low', row: { n: 3, step: 4 } })])['high.3'], { x: 4, foot: 4 }],
+    'one beam on a row of posts stays one': [seen([lawn, box('post', undefined, [1, 2], { on: 'lawn', row: { n: 3, step: 4 } }), box('beam', [0, 4.5], [10, 1], { on: 'post' })]).beam, { x: 0, foot: 4 }],
     'what sticks out of its side is as deep as it is thick': [seen([box('trunk', [0, 0], [8, 9], standing), box('nail', [4, 0], [4, 0.5], { in: 'trunk' })]).nail, { far: 0.5 }],
     // Cut open or whole.
     'what has something in it is cut open': [seen([oval('egg', [0, 0], [6, 8]), oval('yolk', [0, 0], [3, 3], { in: 'egg' })]).egg, { cut: true }],
@@ -170,6 +186,30 @@ test('things go where a stage puts them, take along what belongs to them, are as
   };
   for (const [rule, [is, want]] of Object.entries(rules))
     for (const [what, value] of Object.entries(want)) assert.ok(typeof value === 'number' ? Math.abs(is[what] - value) < 0.06 : is[what] === value, `${rule}: ${what} is ${is[what]}, not ${value}`);
+});
+
+test('an outline becomes another with more corners or fewer, a slanting hole is open where it comes out, and where two holes cross nothing is torn', () => {
+  const scene = (parts, ...changes) => model({ id: 'x', caption: '', guess: {}, parts, stages: changes.map((change) => ({ change })) });
+  // Half-way from four corners to six: the four that both have stay, and what is new is half there.
+  const grown = scene([path('leaf', [[0, 0], [10, 0], [10, 6], [0, 6]])], { leaf: { points: [[0, 0], [10, 0], [14, 3], [10, 6], [5, 10], [0, 6]] } });
+  const [leaf] = grown.at(1, 0.5);
+  const own = (value) => value / grown.scene.unit;
+  const has = (x, y) => leaf.loops[0].some(([a, b]) => Math.hypot(own(a) - x, own(b) - y) < 0.1);
+  for (const [x, y] of [[0, 0], [10, 0], [10, 6], [0, 6]]) assert.ok(has(x, y), `the corner at ${x}, ${y} stays`);
+  assert.ok(Math.abs(own(leaf.b[2]) - 12) < 0.1 && Math.abs(own(leaf.b[3]) - 8) < 0.1, `half-way it goes to ${own(leaf.b[2])} and up to ${own(leaf.b[3])}`);
+
+  const ground = box('ground', [0, 0], [20, 10], { deep: 8 });
+  const mouth = scene([ground, { id: 'burrow', shape: 'pipe', points: [[-4, -2], [3, 5]], wide: 2, empty: true, in: 'ground' }]);
+  const end = mouth.at(0).find((piece) => piece.id === 'burrow').run[1][1] / mouth.scene.unit;
+  assert.ok(end > 5.6, `the hole ends at ${end}, and one side of it is still in the ground, which goes up to 5`);
+
+  // A shaft and a passage, as wide as each other, also through a seam: nobody sees the desk where they meet.
+  const mine = scene([box('rock', [0, 0], [36, 20], { deep: 8 }), box('seam', [0, -6], [36, 1.6], { in: 'rock' }), hole('shaft', [-6, 1.4], [2, 17.2], { in: ['rock', 'seam'], round: 'standing' }), hole('passage', [0, -6], [26, 2], { in: ['rock', 'seam'], round: 'lying' })]);
+  const { v } = frame(mine, 620, measure);
+  const pieces = mine.at(0);
+  const [flat, deep] = [print(pieces, v, {}), draw(pieces, v, {})].map(({ who }) => who);
+  const torn = [...flat].filter((k, o) => k && pieces[k - 1].id === 'passage' && !deep[o]).length;
+  assert.equal(torn, 0, 'dots of the desk seen through the passage');
 });
 
 test('near a part things are two to six times as large, all of it is in view if it fits, and the names there are clear of each other', () => {
@@ -351,6 +391,11 @@ test('each fault of a picture is named, with the place where it is and the way t
     'parts[3] (post).tone: the list needs 3 values, one for each copy: the front row first, from left to right.': part('post', { tone: ['grey', 'red'] }),
     'parts: make 93 things with all their copies. At most 60: show fewer, and say so in simplified.': part('post', { row: { n: 30, step: 0.3, rows: 3 } }),
     'stages[0].lit: there is no "post.9". post has 3 copies: "post.1" is the first.': stage({ lit: 'post.9' }),
+    'stages[0].change.post.points: a box has none. It has size, corner, round, deep and cut.': stage({ change: { post: { points: [[0, 0], [1, 1]] } } }),
+    'stages[0].change.leaf.points: must be a list of at least 3 points [x, y] round the outline.': (picture) => {
+      picture.parts.push(path('leaf', [[7, 0], [9, 0], [8, 3]]));
+      picture.stages[0].change.leaf = { points: [[7, 0], [9, 0]] };
+    },
     'stages[0].change.water.size: a fill has none: it fills the space it is in, from its foot up to level.': stage({ change: { water: { size: [8, 2] } } }),
     'guess.after: is missing: which stage shows the answer, from 1 to 1? 0: the 3D itself shows it, before any stage.': (picture) => delete picture.guess.after,
     'guess: {room} has no name: only a part with a name has a letter.': guess({ q: 'What is {room} for?' }),
