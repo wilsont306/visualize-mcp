@@ -10,10 +10,11 @@ export function slider(stage, d, calm) {
   seam.innerHTML = '<b class="seam-from"></b><b class="seam-to">In 3D</b><i><svg viewBox="0 0 22 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M16 2l4.5 5-4.5 5"/></svg></i>'; Object.assign(range, { type: 'range', min: 0, max: 100, step: 1 }); range.setAttribute('aria-label', 'From the page to 3D');
   let at = 1, wave = 0, book, way = null, held = null, asked = 0, last = 0, moved = 0;
 
-  const least = () => (d.phone ? 14 : 30) / d.W;
+  // While the book covers part of the desk, nothing under it can be reached; a touch on the desk slides the book away first.
+  const least = () => (d.phone ? 14 : 30) / d.W, split = () => at > least() + .001;
   const set = (to) => {
     at = clamp(to, least(), 1); const x = at * d.W; page.style.clipPath = `inset(0 ${(d.W - x).toFixed(1)}px 0 0)`; seam.style.transform = `translateX(${x.toFixed(1)}px)`;
-    seam.classList.toggle('at-start', at < .16); seam.classList.toggle('at-end', at > .84); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
+    d.names.inert = split(); stage.classList.toggle('split', split()); seam.classList.toggle('at-start', at < .16); seam.classList.toggle('at-end', at > .84); range.value = Math.round(100 - at * 100); range.setAttribute('aria-valuetext', at < .1 ? 'All in 3D' : at > .95 ? 'All in the book' : `${Math.round(100 - at * 100)} per cent in 3D`); d.part(x, wave);
   };
   // One loop for the crossing and for the wave that dies down behind the line.
   const turn = (t) => {
@@ -30,13 +31,15 @@ export function slider(stage, d, calm) {
   seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e) }; seam.setPointerCapture(e.pointerId); seam.classList.add('held'); range.focus({ preventScroll: true }); e.preventDefault(); });
   seam.addEventListener('pointermove', (e) => { if (held?.id === e.pointerId) take(where(e) + held.off); });
   for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id === e.pointerId) { held = null; seam.classList.remove('held'); } });
+  stage.addEventListener('pointerdown', (e) => { if (split() && !e.button && e.target.closest('canvas, .names')) { e.stopImmediatePropagation(); clear(); } }, true);
   range.addEventListener('input', () => take(1 - range.value / 100));
 
+  const clear = () => { if (split()) go(0, 700); };
   const draw = () => { if (!book) return; stage.style.setProperty('--fold', `${d.F - 9}px`); stage.style.setProperty('--foot', `${d.bar.offsetHeight}px`); page.innerHTML = book.draw(d); set(at); };
   return {
     draw,
     open(next) { book = next; seam.firstChild.textContent = next.kind; at = 1; wave = 0; draw(); go(next.rest, CROSS, HOLD); },
     // out of the way, when the scene is played
-    clear() { if (at > least()) go(0, 700); },
+    clear,
   };
 }
