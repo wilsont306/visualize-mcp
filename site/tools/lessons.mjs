@@ -42,6 +42,7 @@ const [{ html, style, body, script }] = found, names = [...new Set([...script.ma
 const small = async (code, loader) => (await transform(code, { loader, minifyWhitespace: true, minifySyntax: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
 await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
 await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
+execFileSync('node', [join(SITE, 'tools/vendor.mjs')], { stdio: 'inherit' }); // the site's three.js has only the names that are used somewhere: now those of these lessons too
 
 /* ---- The photos, kept with the site ---- */
 const webp = (bytes, file, wide) => sharp(bytes).resize({ width: wide, withoutEnlargement: true }).webp({ quality: 50, effort: 6, smartSubsample: true }).toFile(join(to, file)).then(({ size }) => { console.log(file, `${Math.round(size / 1000)} kB`); });
