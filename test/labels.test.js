@@ -143,6 +143,18 @@ test('in drawings of real lessons each name is by its own shape, no line runs th
   }
 });
 
+// Owners on the left, dogs on the right, a line for each match: a name beside its box can have another box in between.
+test('in the joins drawing no pointer line runs through another box, in a narrow column or a wide one', () => {
+  const joins = drawings.find((b) => b.id === 'joins');
+  for (const width of [330, 390, 470, 530, 560, 760]) {
+    for (const height of [CHAT, HIGH]) {
+      const L = fitLabels(joins, { width, height });
+      assertClear(L, `${width} by ${height}`);
+      assertOwn(L, `${width} by ${height}`);
+    }
+  }
+});
+
 test('as numbers of a question, and in Larger text, the names of those drawings are clear of each other and their lines', () => {
   const { type } = fitLabels(FUNCTION_CALL, { width: 324, height: CHAT });
   const larger = { ...type, line: type.line * 1.25, width: (words) => type.width(words) * 1.25 };
