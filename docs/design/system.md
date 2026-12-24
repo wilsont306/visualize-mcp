@@ -347,7 +347,8 @@ Five kinds. One state set for all of them.
   1px `--ds-control`, letter `--ds-cap`/600 `--ds-text-2`; answer `--ds-body`/400. 16px under the question.
 - An answer to type is one field, 44 tall, `--ds-body`, half the measure wide at most; under 600px as wide as the card
   lets it. A number's unit (`--ds-cap`, `--ds-text-2`) stands 8px after the field while that leaves it room for eight
-  digits (four times `--ds-num`) and a mark, else on a line 8px under it.
+  digits (four times `--ds-num`) and a mark, else on a line 8px under it. The note that the field is full goes 8px under
+  both.
 - Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
   and one to move it down; one that would move it nowhere does not show.
 - Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
