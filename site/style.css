@@ -63,7 +63,8 @@ h1 .line { display: block; }
 .marked { background: var(--marker) 0 78% / 100% 34% no-repeat; }
 
 /* A copy button swaps its two icons for a moment once the text is copied. */
-.copy:not(.btn) { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; }
+.copy { display: inline-flex; align-items: center; justify-content: center; }
+.copy:not(.btn) { gap: 9px; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; }
 .copy .done, .copy.copied .i { display: none; }
 .copy.copied .done { display: block; }
 
@@ -145,11 +146,11 @@ main { background: var(--squares), var(--paper); }
 /* ---------- Your own topic: a line to write on, whose type gets smaller as it gets longer (--letters, from main.js) ---------- */
 
 #topics { container-type: inline-size; }
-.topic { display: flex; align-items: baseline; gap: .25em; border-bottom: 1.5px solid var(--ink); font: 500 clamp(26px, calc((100cqi - 160px) / (var(--letters) + 9) / .43), 68px)/1.32 var(--serif); letter-spacing: -.028em; white-space: nowrap; }
+.topic { display: flex; align-items: baseline; gap: .25em; border-bottom: 1.5px solid var(--ink); font: 500 clamp(26px, calc((100cqi - 160px) / (var(--letters, 14) + 9) / .43), 68px)/1.32 var(--serif); letter-spacing: -.028em; white-space: nowrap; }
 .topic:focus-within { border-color: var(--blue); box-shadow: 0 1.5px var(--blue); }
 .topic label { cursor: text; }
 .grow { display: inline-grid; min-width: 0; margin-right: auto; background: var(--marker) 0 74% / 100% 27% no-repeat; }
-.grow::after { content: attr(data-words); visibility: hidden; white-space: pre; }
+.grow::after { content: attr(data-words); visibility: hidden; overflow: hidden; white-space: pre; }
 .grow::after, .grow input { grid-area: 1 / 1; min-width: 1ch; }
 .grow input { width: 0; min-width: 100%; padding: 0; border: 0; outline: 0; background: none; letter-spacing: inherit; }
 .topic .btn { align-self: center; gap: 10px; min-width: 122px; font: 560 16.5px var(--sans); letter-spacing: 0; }
@@ -275,6 +276,7 @@ summary::-webkit-details-marker { display: none; }
   .part { padding-top: 96px; }
   .beside { grid-template-columns: minmax(0, 1fr); row-gap: 26px; }
   .head p { max-width: 560px; }
+  .kit { --to-heading: 280px; }
   /* Four tabs to a row, or two on a phone, all in sight */
   .tabs { padding: 4px 8px; }
   [role=tablist] { display: grid; grid-template-columns: repeat(4, 1fr); }
@@ -304,9 +306,9 @@ summary::-webkit-details-marker { display: none; }
   .lesson { height: auto; }
   .which { flex-wrap: wrap; gap: 4px 22px; }
   /* Two ruled lines, and the button under them */
-  .topic { display: grid; gap: 0; border: 0; font-size: clamp(24px, calc(100cqi / max(var(--letters), 12) / .47), 46px); }
+  .topic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 0; font-size: clamp(24px, calc(100cqi / max(var(--letters, 14), 12) / .47), 46px); }
   .topic label { border-bottom: 1.5px solid var(--hair); font-size: 46px; }
-  .topic .grow { position: relative; justify-self: start; margin: 0; }
+  .topic .grow { position: relative; justify-self: start; max-width: 100%; margin: 0; }
   .topic .grow::before { content: ''; position: absolute; left: 0; bottom: 0; width: 100cqi; border-bottom: 1.5px solid var(--ink); }
   .topic .btn { width: 100%; margin-top: 18px; }
   .plate { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; margin-top: 30px; }
@@ -333,6 +335,7 @@ summary::-webkit-details-marker { display: none; }
   [role=tab][aria-selected=true] { background-position: 0 26px; background-size: 100% 8px; }
   .way { padding: 18px 16px 0; }
   .then { margin-inline: 16px; }
+  .kit { --to-heading: 350px; }
   .box { flex-direction: column; align-items: stretch; padding: 14px; }
   .box .btn { width: 100%; margin: 0; }
   .file { text-align: center; }
@@ -343,15 +346,18 @@ summary::-webkit-details-marker { display: none; }
   .foot nav a { padding: 11px 0; }
 }
 
+@media (max-width: 359px) { .pill-link .i { display: none; } }
+
 /* ---------- Without the script: no buttons that do nothing ---------- */
 
 @media (scripting: none) {
-  .copy, .pill-tool, .pill code { display: none; }
+  .copy, .go .btn, .pill-tool, .pill code { display: none; }
   .pill { flex: none; width: auto; padding: 0 20px; }
   .pill-link[hidden] { display: flex !important; }
   .way { padding-bottom: 22px; }
   .way + .way { border-top: 1px solid var(--hair); }
   .then { margin-top: 0; }
+  .first { pointer-events: none; }
 }
 
 /* ---------- Motion ---------- */

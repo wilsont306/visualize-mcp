@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { transform } from 'esbuild';
+import { domainOf } from '../../src/research/brief.js';
 import { chromium, serve, SITE } from './serve.mjs';
 
 // The subject of the first screen, its lesson, and the words that ask for it
@@ -109,7 +110,7 @@ for (const { subject, name, ask, data } of found) {
     says ??= await lesson.evaluate(() => document.querySelector('.plan-h').textContent);
     const bytes = await webp(await page.screenshot(), 'image/png', .7); await writeFile(join(to, `${name}${end}.webp`), bytes); console.log(`${name}${end}.webp`, `${Math.round(bytes.length / 1000)} kB`); await page.close();
   }
-  const { sources } = data.brief, siteOf = ({ url }) => new URL(url).hostname, sites = [...new Set(sources.map(siteOf))], read = sources.filter(({ type }) => type !== 'docs');
+  const { sources } = data.brief, siteOf = ({ url }) => domainOf(url), sites = [...new Set(sources.map(siteOf))], read = sources.filter(({ type }) => type !== 'docs');
   const sent = await Promise.all(['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(to, file)), { level: 9 }).length)), pictures = await Promise.all(Object.values(data.media).map(async ({ src }) => (await readFile(join(to, src))).length));
   facts[subject] = {
     page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, sources: sources.length, sites: sites.length,

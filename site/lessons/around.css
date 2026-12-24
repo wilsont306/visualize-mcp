@@ -3,7 +3,7 @@
 :root { --font-sans: Geist, system-ui, 'Segoe UI', Roboto, sans-serif; }
 
 .around { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 28px; padding: 8px 20px; border-bottom: 1px solid #1d2433; background: #fcfdff; color: #565b66; font: 420 15px/1.45 var(--font-sans); }
-.around p { flex: 1; margin: 0; }
+.around p { flex: 1; max-width: none; margin: 0; }
 .around a { display: flex; align-items: center; height: 44px; color: #1d2433; text-decoration: none; }
 .around :focus-visible { outline: 2px solid #2b4a8b; outline-offset: 3px; }
 .around-home { gap: 9px; font-size: 20px; font-weight: 620; letter-spacing: -.01em; }

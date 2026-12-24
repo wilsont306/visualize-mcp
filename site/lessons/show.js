@@ -31,7 +31,7 @@ function settle() { const frame = frames[shown]; first.hidden = Boolean(frame); 
 function start(e) {
   if (phone.matches || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
   const subject = shown, lesson = LESSONS[subject], frame = Object.assign(element('iframe', { src: `${lesson.page}#go`, title: `Lesson: ${lesson.title}` }), { tall: TALL }); frames[subject] = frame; box.append(frame); settle();
-  const top = box.getBoundingClientRect().top; if (top < 62 || top > innerHeight / 2) box.scrollIntoView(); // 62: the bar over the page
+  const top = box.getBoundingClientRect().top; if (top < 62 || top > innerHeight / 2) box.scrollIntoView({ behavior: 'instant' }); // 62: the bar over the page. In one go, so that nothing still moves when the step's heading gets the focus (below)
   frame.addEventListener('load', () => {
     const page = frame.contentDocument, main = page.querySelector('main'); if (document.activeElement !== frame) frame.focus({ preventScroll: true });
     // The frame is as high as the step that is open, so a lesson has no scroll bar of its own: it grows with the step, and gets shorter only for a new one.
@@ -40,7 +40,7 @@ function start(e) {
     // That also means a lesson can't tell that the top of its next step is above the screen. A step that opens gives its heading the focus, and what gets the focus is brought into view from here.
     page.addEventListener('focusin', ({ target }) => {
       if (target.tabIndex < 0) { frame.tall = TALL; settle(); fit(); }
-      new IntersectionObserver(([{ isIntersecting }], look) => { look.disconnect(); if (!isIntersecting) target.scrollIntoView({ block: 'nearest' }); }, { rootMargin: '-70px 0px 0px' }).observe(target);
+      new IntersectionObserver(([{ isIntersecting }], look) => { look.disconnect(); if (!isIntersecting) target.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }, { rootMargin: '-70px 0px 0px' }).observe(target);
     });
   });
 }
