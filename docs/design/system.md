@@ -226,6 +226,9 @@ out again as a step grows past that height.
 - The head sticks there too, on a phone and over the whole lesson, which goes on for many screens: Ask is in reach on every
   card. Once the page is under it, it has `--ds-surface` behind it from side to side and a hairline under it. What comes
   into view there, brought by the page or by the keyboard, comes to rest 16px under it.
+- A step opens from the page's top: the head, the rail and the card's corner stay where they are, with its heading under
+  them. The next question of a card opens the same way, however far down the last one's comment had the page. A second try
+  has the question's words back in view, with its answers.
 - A text box the student goes to there comes into view whole, clear of the head and the foot. As a phone's keyboard takes
   part of the view it stays, with the card's buttons where both fit, until they scroll. The line they type stays in view
   too, with a line to spare after it. Where the host leaves less than 550px of the view clear, as with a phone's keyboard
@@ -492,7 +495,8 @@ Five kinds. One state set for all of them.
 
 - One caption line at the end of the step's text: "Sources 1, 4", each number an underlined link with the source's title
   as its tooltip. 16px under the text, 16px over the foot's rule.
-- A question shows it once it is settled, in the comment (above).
+- A question shows it once it is settled, in the comment (above). Code and a run show it from the start: it says where the
+  rules they follow come from, not what they print or do.
 - Must not: use brackets, or say the sources' names (the recap lists them).
 
 ### The opening page
@@ -656,12 +660,12 @@ Five kinds. One state set for all of them.
 ### Steps to follow, and the 3D model
 
 - How to do it is a list of rows, a number and a step's words. The one in play has the margin rule, with its tip, its
-  common mistake, its why and its photo under it, on its words' edge.
+  common mistake and its why under it, and 8px under those its photo, all on its words' edge.
 - The drawing stands over the list, and beside it at 1050px+. The 3D model stands beside it at 600px+, square. On a phone it
   is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
-  fit. A step pressed in the list stays where it is.
+  fit. A step pressed in the list stays where it is. One gone over again after Try it has its picture in view beside it.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
 - Try it is a comment with a `--ds-text-2` rule: what to do, the target, and one field for the count, with "of 10" after it.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.

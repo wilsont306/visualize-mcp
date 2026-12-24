@@ -447,6 +447,56 @@ test('with motion on, a card that comes to rest with its heading a few pixels ab
   }
 });
 
+// ---- the next question, in the same card --------------------------------------------------------------------------
+
+// Next question stands under the last one's comment, which can be long: the page is far down the card when it is pressed.
+for (const [where, start, pace] of [
+  ['inline on a phone', () => inChat({ below: 900, scroll: 'box' })],
+  ['inline on a phone, in a chat that caps the frame at 600px', () => inChat({ below: 900, scroll: 'box', cap: 600 })],
+  ['inline at 717px', () => inChat({ screen: { width: 760, height: 700 }, width: 717, touch: false, below: 900 })],
+  ["in full screen on a phone, under Claude's header and message box", () => fullScreen({ insets: CLAUDE_BARS })],
+  ["in the whole lesson, in full screen on a phone, under Claude's header and message box", () => fullScreen({ insets: CLAUDE_BARS }), 'page'],
+]) {
+  test(`${where}, the next question opens with its words in sight, and so does a second try at one`, { timeout: 90000 }, async () => {
+    const h = await start();
+    try {
+      const { lesson } = results['balisong-y2k'].result.structuredContent;
+      const blocks = ['parts', 'check'].map((id) => lesson.blocks.find((b) => b.id === id));
+      await teach(h, 'balisong-y2k', { lesson: { ...lesson, blocks, ...(pace ? { pace } : {}) } });
+      if (!pace) await walkTo(h, 'step-check');
+      const main = '#step-check > .cell > .acts [data-primary]';
+      const press = async (words) => {
+        assert.equal(await h.frame.locator(`${main} .go-label`).textContent(), words);
+        await thumb(h, main);
+      };
+      const seen = async (what, parts = { count: '.eyebrow:has(+ * .q)', words: '.q' }) => {
+        const s = await inSight(h, parts);
+        assert.deepEqual(s.out, [], `${what}: ${JSON.stringify(s)}`);
+      };
+      await thumb(h, '#step-check .opt:nth-child(2)');
+      await press('Check');
+      await press('Try again');
+      await seen('a second try at the first', { words: '.q' });
+      await thumb(h, '#step-check .opt:nth-child(3)');
+      await press('Check');
+      await press('Next question');
+      await seen('the second question');
+      await thumb(h, '#step-check .moves button:not(:disabled)');
+      await press('Check');
+      await thumb(h, '#step-check > .cell > .acts .sec button'); // Show answer
+      await press('Next question');
+      await seen('the third question');
+      for (const list of await h.frame.locator('#step-check select').all()) await list.selectOption({ index: 1 });
+      await press('Check');
+      await press('Try again');
+      await seen('a second try at the third', { words: '.q' });
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  });
+}
+
 // ---- back from Contents and the settings, in the chat -----------------------------------------------------------
 
 // Where the chat gives the frame all of the page's height, the end of a long Contents is further down the chat than the
@@ -656,6 +706,23 @@ for (const [chat, options] of [
     }
   });
 }
+
+test('inline at 717px, a step gone over again, from the list of where it went wrong, has the model in sight beside it, and the way on', { timeout: 60000 }, async () => {
+  const h = await inChat({ screen: { width: 760, height: 800 }, width: 717, touch: false, below: 900 });
+  try {
+    await teach(h, 'balisong-y2k');
+    await walkTo(h, 'step-how');
+    for (let i = 0; i < 4; i++) await tap(h, ['main']);
+    await h.frame.locator('#step-how .try-it input').fill('5');
+    await tap(h, ['main']);
+    await tap(h, ['wrong:3']);
+    const s = await inSight(h, { model: '.rig-stage', step: '.step-list button[aria-current="step"]', next: '.acts [data-primary]' });
+    assert.deepEqual(s.out, [], JSON.stringify(s));
+    assert.deepEqual(errors(h), []);
+  } finally {
+    await h.tab.close();
+  }
+});
 
 test('inline on a phone, a step taller than the view, with a photo of its own, shows from its model and its words down', { timeout: 60000 }, async () => {
   const media = { 'how:2': { ...PHOTO.lesson, width: 600, height: 800 } };

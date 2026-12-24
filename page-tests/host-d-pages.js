@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { useHost, client, load, results, openHost, until, now, at, primary, label, press, checkAs, back, opened, steady, setWidth, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, picture, mediaFor, show, fitted, lowContrast } from './harness.js';
+import { useHost, client, load, results, openHost, until, now, at, primary, press, checkAs, back, opened, steady, setWidth, goTo, blockOf, recapOf, SHOTS, snap, saveSheet, claude, CHATS, paintChat, PHOTOS, picture, mediaFor, show, fitted, lowContrast } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -768,7 +768,7 @@ test('what became of a message comes into view as it is sent, with the way back 
 test('on a phone the recap says what became of an explanation in the room of the line that was there, so nothing under it moves; and in full screen, where the chat is out of sight, gives the way back to it right under', { timeout: 60000 }, async () => {
   for (const full of [false, true]) {
     await inPlace('phone', 'dark', async (host) => {
-      const { tab, frame, seen, setContext } = host;
+      const { frame, seen, setContext } = host;
       await show(host, { lesson: { blocks: [blockOf('quicksort', 'note'), blockOf('quicksort', 'quiz')] } });
       await press(frame);
       await goTo(frame, 'recap');
@@ -822,7 +822,7 @@ for (const place of ['chat', 'phone']) {
     test(`what stands in for a lesson, beside a normal step (${place}, Claude's ${theme} look): the opening page filling in as Claude writes it, or in its card what happened, in two short sentences and one thing to do; a recap with nothing to go over, and a message the chat did not take`, { timeout: 120000 }, async () => {
       const sheet = `d-pages-states-${place}-${theme}`;
       await inPlace(place, theme, async (host) => {
-        const { tab, frame, bridge, seen } = host;
+        const { frame, bridge, seen } = host;
         const { args, result } = results.quicksort;
         const { topic, level, goal } = args.lesson;
         // A name for each step that takes one line, as a bar does, however narrow the card.

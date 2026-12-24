@@ -714,7 +714,7 @@ export function start() {
         photo(media[`${b.id}:${i}`]),
       );
       const open = el('button', { type: 'button', className: 'btn-row' }, el('span', {}, rich(s.text)));
-      open.addEventListener('click', () => show(i, { pressed: open }));
+      open.addEventListener('click', () => show(i, { beside: [open] }));
       return { li: el('li', {}, open, extra.childElementCount ? extra : null), open, extra };
     });
     const prev = btn('Previous');
@@ -725,7 +725,7 @@ export function start() {
       // goes. show has brought the step into view, with their row where both fit.
       (prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]')).focus({ preventScroll: true });
     });
-    function show(i, { quiet = false, pressed = c.acts } = {}) {
+    function show(i, { quiet = false, beside = [c.acts] } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
@@ -747,7 +747,7 @@ export function start() {
       if (!quiet) {
         say(`${i + 1} of ${n}: ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
-        inView(() => bring(pressed));
+        inView(() => bring(beside));
       }
     }
     // The parts a step is about, lit on the model or the diagram; none lights none.
@@ -801,8 +801,8 @@ export function start() {
     // What the student is on, in view with the model and with what they press next: the step in play, or Try it while it
     // is open. Where they don't all fit, the model and the step's words come first, and the count's field, which has the
     // keyboard. With the count in, it is what the page says of it, and where it went wrong. A step pressed in the list
-    // stays where it is, with what it opened.
-    function bring(pressed = c.acts) {
+    // stays where it is, with what it opened; one gone over again comes with the picture of it too (beside).
+    function bring(beside = [c.acts]) {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
@@ -812,7 +812,7 @@ export function start() {
         else showWithActs(box);
         showPart(box.querySelector('input'));
       } else if (stuck()) reveal(li);
-      else showInTurn(pressed, li, open);
+      else showInTurn(...beside, li, open);
     }
     // The step in play opens; k = -1 closes them all.
     function mark(k) {
@@ -884,7 +884,7 @@ export function start() {
             const pick = el('button', { type: 'button', className: 'btn-row' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, rich(s.text)));
             pick.addEventListener('click', () => {
               tell({ block: b.id, type: 'tries', worked, of: times, target, wentWrong: i + 1, text: s.text });
-              show(i);
+              show(i, { beside: [c.acts, figure] });
               items[i].open.focus({ preventScroll: true });
             });
             return pick;
@@ -1172,7 +1172,7 @@ export function start() {
         setLocked(true);
         showTried();
       },
-      focus: () => (shown.find((o) => o.radio.checked && !o.radio.disabled) ?? shown.find((o) => !o.radio.disabled)).radio.focus(),
+      focus: (how) => (shown.find((o) => o.radio.checked && !o.radio.disabled) ?? shown.find((o) => !o.radio.disabled)).radio.focus(how),
       // A hint after a miss: the question's own, or else one more wrong option ruled out, with why (only with four or
       // more options, so the hint never leaves just the answer).
       canHint: () => Boolean(q.hint) || q.options.length >= 4,
@@ -1239,7 +1239,7 @@ export function start() {
         locked = true;
         render();
       },
-      focus: () => list.querySelector('button:not(:disabled)')?.focus(),
+      focus: (how) => list.querySelector('button:not(:disabled)')?.focus(how),
       onChange: null,
     };
     function render(focusIdx = -1, dir = '') {
@@ -1327,7 +1327,7 @@ export function start() {
           p.lock(false);
         }),
       lock: () => picks.forEach((p) => p.lock(true)),
-      focus: () => picks.find((p) => !p.select.disabled)?.select.focus(),
+      focus: (how) => picks.find((p) => !p.select.disabled)?.select.focus(how),
       onChange: null,
     };
     for (const p of picks) {
@@ -1365,7 +1365,7 @@ export function start() {
       reveal: () => {},
       reset: typed.reset,
       lock: () => (field.readOnly = true),
-      focus: () => field.focus(),
+      focus: (how) => field.focus(how),
       onChange: null,
     };
     typed.row.after(holds(field, HOLDS.answer)); // under the answer and its unit
@@ -1431,7 +1431,8 @@ export function start() {
       v.reset();
       c.clear({ keepHint: true });
       pose();
-      v.focus();
+      v.focus({ preventScroll: true });
+      inView(() => showWithActs(v.node));
     }
     function finish(state) {
       over = true;
@@ -1541,7 +1542,8 @@ export function start() {
     // Over the question: which of several it is, its kind where that changes what to do, and how each one went.
     const over = eyebrow();
     const holder = el('div');
-    c.body.append(el('div', {}, over, holder));
+    const asked = el('div', {}, over, holder);
+    c.body.append(asked);
     let k = 0;
     let kindNow = '';
     const right = () => [...results.values()].filter(Boolean).length;
@@ -1605,7 +1607,11 @@ export function start() {
         const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
         return { ...a, sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
-      if (j > 0) v.focus();
+      if (j === 0) return;
+      // The next one opens as a step does, from the page's top, where the last one's comment had the page further down. In
+      // the whole lesson it comes into view in its card.
+      v.focus({ preventScroll: true });
+      inView(() => (paced ? land(c.step) : showWithActs(asked)));
     }
     show(0);
   }
