@@ -1,6 +1,7 @@
 // Puts the chosen subject in the box, and what one could ask about it in the headline. The words, the buttons and a still picture are there before this arrives, and without it.
 const SCENES = { biology: ['drawn', 'cell'], cs: ['desk', 'sort'], chemistry: ['desk', 'salt'], maths: ['desk', 'area'], history: ['desk', 'pyramid'] };
-const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], asks = document.querySelector('.asks'), calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
+const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], asks = document.querySelector('.asks'), quiet = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
+const calm = { matches: quiet.matches };   // whether the visitor wants less movement. Pictures ask for this in every frame, and never `quiet` itself: a browser tells of no change that somebody has already seen.
 const ANYTHING = 1100;                  // how long the headline says "anything", before it says what is in the box
 const element = (tag, name) => Object.assign(document.createElement(tag), { className: name });
 
@@ -43,5 +44,5 @@ const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.a
 for (const tab of tabs) tab.addEventListener('click', () => { show(tab.dataset.subject); ask(words()); });
 const fit = () => made[chosen]?.resize(), sharpen = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); sharpen(); }, { once: true });   // `sharpen`: the browser's zoom, or another screen, gives a pixel more dots or fewer
 new ResizeObserver(fit).observe(box); sharpen(); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
-calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { for (const [subject, [kit]] of Object.entries(SCENES)) if (kit === 'drawn') { made[subject]?.off(); delete made[subject]; } show(chosen); });
+quiet.addEventListener('change', () => { calm.matches = quiet.matches; for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { for (const [subject, [kit]] of Object.entries(SCENES)) if (kit === 'drawn') { made[subject]?.off(); delete made[subject]; } show(chosen); });
 show(chosen); setTimeout(() => ask(words()), ANYTHING);
