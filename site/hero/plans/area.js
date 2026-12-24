@@ -47,5 +47,5 @@ export function written({ a, b }) { const [p, q] = [a, Math.abs(b)].map((v) => S
 // The two sums are W wide, TALL for each unit of area and THICK, and stand at SUMS. On a narrow page they lie behind the hill, one on the other, there is no upright ruler, and the knife comes from outside. REST is where it waits.
 export const FOOT = .2;
 const WIDE = { U: .84, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .16, W: 1, TALL: .375, THICK: .85, SUMS: [3.33, .2, 4.65], REST: [1.36, .062, 3.3] };
-const NARROW = { U: .65, FRONT: 4.72, DEEP: .53, LEFT: -1.95, POST: 0, TYPE: .17, W: .33, TALL: .93, THICK: .13, SUMS: [-2.457, .33, .88], REST: [3.8, 1.2, 4.2] };
+const NARROW = { U: .65, FRONT: 4.72, DEEP: .53, LEFT: -1.95, POST: 0, TYPE: .17, W: .33, TALL: .88, THICK: .13, SUMS: [-2.457, .33, .88], REST: [3.8, 1.2, 4.2] };
 export function places(phone) { const L = phone ? NARROW : WIDE; return { ...L, X: 2 * L.U, wide: (x) => L.LEFT + x * 2 * L.U, high: (y) => FOOT + y * L.U }; }

@@ -103,8 +103,8 @@ function mount(d) {
   const named = (words, kind) => { const tag = d.names.appendChild(document.createElement('b')); tag.className = 'name'; tag.append(words, ' '); return [tag, tag.appendChild(text(kind))]; };
   const [offBy, off] = named('Off by', 'share off'), [less, missed] = named('Missed', 'share off below'), [more, over] = named('Too much', 'share below');
   const labels = [
-    { tag: less, at: () => spots.missed, pos: [-417, 40], phone: { pos: [-158, 77] } }, { tag: more, at: () => spots.over, pos: [138, 88], phone: { pos: [228, 91] } },
-    { text: 'Drag the curve', at: () => (used || busy() ? null : spots.top), pos: [34, 25], phone: { pos: [81, 91] } }, ...(d.phone ? [] : [{ tag: offBy, at: () => spots.off, pos: [404, 0] }]),
+    { tag: less, at: () => spots.missed, pos: [-417, 40], phone: { pos: [-158, 77] } }, { tag: more, at: () => spots.over, pos: [138, 88], phone: { pos: [220, 96] } },
+    { text: 'Drag the curve', at: () => (used || busy() ? null : spots.top), pos: [34, 25], phone: { pos: [50, 77] } }, ...(d.phone ? [] : [{ tag: offBy, at: () => spots.off, pos: [404, 0] }]),
   ];
 
   // The hand: a grip on the top of the curve, with an arrowhead for each way it can go. Two sliders do the same from the keyboard.
@@ -143,8 +143,8 @@ function mount(d) {
       own.push({ p: V(middle, FOOT + tall / 2, MIDDLE), s: V(w * X + .002, tall, DEEP), c }); if (cut) cuts.push({ p: V(middle, FOOT + tall + .01 - long / 2, MIDDLE), s: V(Math.min(.026, w * X * .15), long, DEEP + .012) });
       if (t) stack.push({ p: V(-W / 2, from + t / 2, -THICK / 2), s: V(W, t, THICK), c }); from += t;
       if (i && size <= 24 && (size <= 12 || now)) for (const [r, z, c] of [[1, .014, C.ink], [.6, .016, now ? C.yellow : 0xffffff]]) touch.push({ p: V(wide(x), high(f(x)) + .014, FRONT + z), s: Math.min(.036, w * X * .16) * r, c });
-      // The labels point into the gap between slice and curve, as long as it can be seen.
-      for (const [key, to] of [['missed', .9], ['over', 2.9]]) if (x <= to && x + w > to) spots[key] = n < MOST ? V(wide(to), high((h + f(to)) / 2), FRONT) : null;
+      // The labels point into the gap between slice and curve, as long as it can be seen: near a right edge, where it is widest, and clear of the grip.
+      for (const [key, to] of [['missed', top.x < 1.2 ? .72 : .96], ['over', 2.85]]) if (x <= to && x + w > to) spots[key] = n < MOST ? V(wide(to), high((h + f(to)) / 2), FRONT) : null;
       // The first six say how large they are, on themselves and in the stack, where there is room.
       if (i < FIRST) for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, from - t / 2)), t * d.k > 11 && !d.phone]]) { el.hidden = !room || size > FIRST || doing === 'cut'; el.textContent = share({ w, h }); pin(el, p); }
     });
@@ -228,4 +228,4 @@ function mount(d) {
   };
 }
 
-export default { question: 'How do you find the area under a curve?', action: 'Cut it thinner', mount, width: 12.4, phone: 4.88, deep: 3.44, head: .3, ground: FOOT };
+export default { question: 'How do you find the area under a curve?', action: 'Cut it thinner', mount, width: 12.4, phone: 4.88, deep: 3.44, head: .36, ground: FOOT };
