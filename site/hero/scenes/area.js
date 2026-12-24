@@ -177,7 +177,8 @@ function mount(d) {
     for (const [el, words] of [[count, `${size} slices`], [sum, now.sum], [exact, now.all], [off, now.off], [missed, now.missed], [over, now.over], [formula, written(curve)]]) el.textContent = words;
     if (d.phone) {
       // The numbers are at the end of the bars where there is room beside the names, and after them where there is none. Last comes what the sum is off by.
-      const fits = count.offsetWidth + sum.offsetWidth + 14 < part * d.k; sum.classList.toggle('on-blue', fits);
+      // Words on the slices hold back the lines behind them, but never what is yellow.
+      const fits = count.offsetWidth + sum.offsetWidth + 14 < part * d.k, blue = !list.some((one) => one.now); count.classList.toggle('on-blue', blue); sum.classList.toggle('on-blue', blue && fits);
       for (const [name, el, x] of [[count, sum, -W / 2], [same, exact, W / 2]]) { put(name, x, 0, 0, 0, -50, 4); put(el, x, fits ? part : end, 0, fits ? -100 : 0, -50, fits ? -4 : 3); }
       put(offBy, -W / 2, end, 0, 0, -50, fits ? 4 : 1 + sum.offsetWidth);
     } else { for (const [name, el, x] of [[count, sum, -W / 2], [same, exact, W / 2]]) { put(name, x, -FOOT / 2, .083); put(el, x, end + .06, -THICK, -50, -100); } spots.off = sums.localToWorld(V(-.13, (part + end) / 2, .004)); }
