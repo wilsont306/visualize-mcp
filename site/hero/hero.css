@@ -44,7 +44,7 @@
 
 /* The cell */
 .part { border: 1px solid #0000; border-radius: 4px; background: none; text-align: left; transition: opacity .25s; } .part.left { text-align: right; }
-.part b { font-weight: inherit; } .part.on b { background: linear-gradient(#ffe27a, #ffe27a) 0 88% / 100% 44% no-repeat; } .part.dim, .marks .dim { opacity: .3; } .part.gone:not(:focus-visible), .marks .gone { opacity: 0; }
+.part b { font-weight: inherit; } .part.on b { background: linear-gradient(#ffe27a, #ffe27a) 0 88% / 100% 44% no-repeat; } .part.dim, .marks .dim { opacity: .3; } .part.gone:not(:focus-visible), .marks .gone { opacity: 0; pointer-events: none; }
 .part span { display: none; color: var(--ink-2); font-size: 13px; font-weight: 450; line-height: 17px; white-space: pre-line; }
 .part.open { z-index: 1; padding: 4px 9px 6px; border-color: var(--ink); background: #fff; text-shadow: none; } .part.open span { display: block; } .names:has(.part.open) { z-index: 1; } .part:focus-visible { outline-offset: -2px; }
 .part[data-n]::before { content: attr(data-n); display: inline-block; width: 18px; margin-right: 6px; border: 1px solid var(--ink); border-radius: 50%; background: #ffe27a; font-size: 12px; line-height: 16px; text-align: center; text-shadow: none; }

@@ -14,10 +14,10 @@ const PARTS = {
   smooth: ['Smooth ER', 'Makes fats and\nstores calcium'], vesicle: ['Vesicle', 'Carries cargo\naround the cell'], thread: ['Microtubule', 'A track that\nvesicles ride on'], hub: ['Centrioles', 'Sit where\nthe tracks begin'],
   perox: ['Peroxisome', 'Breaks down fats\nand poisons'], gate: ['Channel protein', 'A gate through\nthe membrane'],
 };
-// The way of a protein: when each stage begins, its most telling moment, the parts at work, the part that is named, what is said.
+// The way of a protein: when each stage begins, its most telling moment, the parts at work, the part that is named (and whose own label that name lies `over`), what is said.
 const STAGES = [
   { from: 0, pose: 1.35, parts: ['nucleus', 'dna'], label: 'nucleus', line: 'A recipe in the DNA is copied' },
-  { from: 1.7, pose: 2.3, parts: ['nucleus', 'pore'], label: 'pore', line: 'The copy, a message, leaves by a pore' },
+  { from: 1.7, pose: 2.3, parts: ['nucleus', 'pore'], label: 'pore', over: 'nucleus', line: 'The copy, a message, leaves by a pore' },
   { from: 3, pose: 4.2, parts: ['rough'], label: 'ribosome', line: 'A ribosome reads it and builds a protein' },
   { from: 4.75, pose: 5.6, parts: ['rough'], label: 'rough', line: 'The protein folds inside the rough ER' },
   { from: 5.95, pose: 6.75, parts: ['thread'], label: 'vesicle', line: 'A small bag, a vesicle, carries it on' },
@@ -268,10 +268,10 @@ function mount(d) {
       const n = over && !d.phone && !held ? ROUTE.indexOf(part) + 1 : 0; if (n) tag.dataset.n = n; else delete tag.dataset.n;   // the stations of the way are numbered when it has been told
       tag.classList.toggle('open', part === held); tag.style.translate = part === held && pos ? `${inside(tag, pos)}px ${d.phone ? 0 : 'calc(50% - 13px)'}` : '';
     }
-    // The others step back, and are gone where the open slip lies over them.
-    const slip = tags[held]?.tag.getBoundingClientRect(), under = (tag) => (d.phone ? held : slip && meet(slip, tag.getBoundingClientRect()));
+    // The others step back, and are gone where the open slip or the name of what is at work lies over them. A phone shows one name at a time.
+    const slip = tags[held]?.tag.getBoundingClientRect(), under = (part) => (d.phone ? front : part === doing?.over || (slip && meet(slip, tags[part].tag.getBoundingClientRect())));
     for (const [part, own] of Object.entries(tags)) {
-      own.look = part === front ? 'on' : (now !== null && !ROUTE.includes(part)) || under(own.tag) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look);
+      own.look = part === front ? 'on' : (now !== null && !ROUTE.includes(part)) || under(part) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look);
     }
     other = (held ? beside : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (!other) return;
     extra.innerHTML = words(front); extra.hidden = false; extra.style.translate = held && d.phone ? `${inside(extra, row(tip))}px 0` : '';
