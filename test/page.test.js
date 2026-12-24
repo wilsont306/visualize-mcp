@@ -1,4 +1,4 @@
-// How the page is put together (src/page.js): its own modules go in without the lines that are only a comment.
+// How the page is put together (src/page.js): its own modules go in without their comments.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,6 +16,6 @@ test('the page is lighter without comments, and its code is the same without the
     const source = await readFile(new URL(`../src/${key}`, import.meta.url), 'utf8');
     assert.equal(await code(withoutComments(source)), await code(source), `${key}: a line of code or text looks like a comment`);
   }
-  const lines = withoutComments("const a = 1; // stays\n  // goes\n/** goes\n * too */\n/* stays */ const b = `\n`;\n/* goes */\nconst c = 2;\n");
-  assert.equal(lines, 'const a = 1; // stays\n/* stays */ const b = `\n`;\nconst c = 2;\n');
+  const lines = withoutComments("const a = 1; // goes\n  // goes\n/** goes\n * too */\n/* stays */ const b = `\n`;\n/* goes */\nconst c = '7 // 2';\n");
+  assert.equal(lines, "const a = 1;\n/* stays */ const b = `\n`;\nconst c = '7 // 2';\n");
 });
