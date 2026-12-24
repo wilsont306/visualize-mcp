@@ -1,6 +1,6 @@
 // Cuts an animal cell, open at the page, out of sheets. Runs in the worker; the plan says where everything lies.
 import { T, TAU, V, Pile, clamp, crowd, cut, disc, even, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
-import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned, wall } from '../plans/cell.js';
+import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, ledge, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned, wall } from '../plans/cell.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in. NEAR: things too small for the whole picture are only drawn when a unit is at least so many pixels large.
 const NEAR = 250, INK = 0x1f2f57, P = {
@@ -18,7 +18,7 @@ export function* parts(phone) {
   const line = wall(L), edge = edgeOf(L), nuc = nucleus(L), core = L.core, taken = [], A = L.cell[0] + .4, B = L.cell[1] + .4;   // `taken`: fields of what already stands on the floor
 
   /* The bowl: a rim of the page's own white, then sheets going down and in, each a step deeper in colour. */
-  const whole = field(edge, [-A, -B, A, B], .05), hollow = (d, out) => cut(whole.map((v, x, z) => Math.max(v - out, -(v + d + .15 * (d - .33) * (Math.sin(x * 1.9 + d * 6) + Math.cos(z * 2.6 - x * .8 - d * 5))))));
+  const whole = field(edge, [-A, -B, A, B], .05), hollow = (d, out) => cut(whole.map((v, x, z) => Math.max(v - out, -(v + ledge(d, x, z)))));
   {
     const rim = pile(), bowl = pile(), tone = steps(P.cell[1], P.cell[0], LEDGES.length + 1);
     for (const [out, y] of [[.13, .055], [.085, .11], [.035, .165]]) rim.sheet(hollow(.1, out), { y, t: .045, top: P.rim, side: 0xd3def2, print: 0xeef3fc, pen: [P.cellInk, .55, 0], inside: false });
@@ -49,7 +49,7 @@ export function* parts(phone) {
       const c = curve(points), n = Math.round(c.getLength() / .072), l = c.getSpacedPoints(n * 2); thread.rod(l.map((v, i) => [v.x, v.y + (i % 2 ? 0 : .012), v.z]), .0066, { top: P.dna, sides: 4 }); line.pen(l.map((v) => [v.x, v.y + .021, v.z]), [P.dna, 1, 1.3]);
       for (let i = 1; i < l.length; i += 2) { const d = l[i].clone().sub(l[i - 1]), a = Math.atan2(d.z, d.x); list.push({ p: l[i], q: new T.Quaternion().setFromAxisAngle(V(0, 1), -a).multiply(new T.Quaternion().setFromAxisAngle(V(1), .30 * Math.sin(i * 1.7))) }); }
     };
-    const far = [.73, .635, .54, .445, .35, .255], own = phone ? [[3.5, 4.66, far], [4.82, 6.05, far.slice(0, 4)], [6.2, 7.3, far.slice(0, 2)], [1.02, 1.98, far]] : [[3.5, 4.62, far], [4.76, 6.02, far.slice(0, 4)], [6.16, 7.32, far.slice(0, 3)], [1.02, 2, far]];
+    const far = [.73, .635, .54, .445, .35, .255], behind = [.54, .635, .73], own = phone ? [[3.5, 4.66, far], [4.82, 6.05, behind], [6.2, 7.3, far.slice(0, 3)], [1.02, 1.98, far]] : [[3.5, 4.62, far], [4.76, 6.02, behind], [6.16, 7.32, far.slice(0, 4)], [1.02, 2, far]];   // `behind`: the last row runs behind the nucleolus
     own.forEach(([a0, a1, radii], k) => string(runs(L)(a0, a1, radii, k).flat()));
 
     /* On its last thread one gene lies open, so that one sees what the thread is: two strands around each other, and the steps between them, ten to a turn. */
@@ -203,7 +203,7 @@ export function* parts(phone) {
 
   /* Free ribosomes on the floor, with room between them. */
   {
-    const spots = [], rnd = random(9); for (let i = 0; i < 4000 && spots.length < (phone ? 40 : 90); i++) { const x = (rnd() * 2 - 1) * L.cell[0], z = (rnd() * 2 - 1) * L.cell[1]; if (edge(x, z) < -1.27 && taken.every((f) => f(x, z) > .06) && spots.every((q) => hyp(q.p.x - x, q.p.z - z) > .17)) spots.push({ p: V(x, FLOOR + .015, z), turn: rnd() * TAU, size: 1.1 }); }
+    const spots = [], rnd = random(9); for (let i = 0; i < 4000 && spots.length < (phone ? 40 : 90); i++) { const x = (rnd() * 2 - 1) * L.cell[0], z = (rnd() * 2 - 1) * L.cell[1]; if (edge(x, z) < -Math.max(1.27, ledge(LEDGES.at(-1)[0], x, z) + .06) && taken.every((f) => f(x, z) > .06) && spots.every((q) => hyp(q.p.x - x, q.p.z - z) > .17)) spots.push({ p: V(x, FLOOR + .015, z), turn: rnd() * TAU, size: 1.1 }); }
     yield* both('free', [0x4a68b4, 0x7f9ddf, 0x2b4a9e], spots);
   }
   /* What moves in the story, each cut in the middle of everything. What is new, the message and the protein, has the yellow of the marker; nothing else in the cell has it. */
