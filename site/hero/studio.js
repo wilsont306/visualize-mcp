@@ -56,7 +56,7 @@ void main() {
   vec2 q = place.xz / square, w = fwidth(q) * .62, d = abs(fract(q - .5) - .5), l = 1. - smoothstep(w * .6, w * 1.6, d); float rule = max(l.x, l.y) * .9; vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), rule);
   onPage = vec4(${BLACK ? 'mix(PAPER, INK, rule * .10)' : 'shown(c)'}, 1.); inLight = vec4(shown(mix(lit(c, vec3(0., 1., 0.)), c, ${PRINT.toFixed(2)})), 1.);
 }`;
-// A line from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. \`thick\`: how many pixels it is on the page and in the light, and how far off its middle one is.
+// A line from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
 const LINE = `attribute vec3 a, b; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; ${COLOUR}
 vec4 nearer(vec3 p) { vec4 v = modelViewMatrix * vec4(p, 1.); v.xyz *= 1. - .010 / -v.z; return projectionMatrix * v; }
 void main() {
@@ -71,7 +71,7 @@ void main() {
   onPage = vec4(mix(${BLACK ? 'INK' : 'shown(tone * .5)'}, PAPER, faint), a); inLight = vec4(shown(mix(tone, vec3(.6, .66, .78), faint)), b);
 }`;
 const FULL = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-// The page at the left of the line, the light at its right. \`passed\` says of every column of the picture how far it has come up since the line passed it.
+// The page at the left of the line, the light at its right. `passed` says of every column of the picture how far it has come up since the line passed it.
 const JOIN = `uniform sampler2D page, light, passed; uniform float line; varying vec2 at;
 void main() {
   float n = ${COLUMNS}., next = (floor(line * n + .5) + .5) / n, u = texture2D(passed, vec2(at.x > line ? max(at.x, next) : min(at.x, next - 1. / n), .5)).r; ivec2 p = ivec2(gl_FragCoord.xy);

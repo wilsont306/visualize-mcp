@@ -1,6 +1,6 @@
 // Cuts an animal cell, open at the page, out of sheets. Runs in the worker; the plan says where everything lies.
-import { T, TAU, V, Pile, clamp, crowd, cut, disc, even, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
-import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, ledge, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned, wall } from '../plans/cell.js';
+import { T, TAU, V, Pile, clamp, crowd, cut, disc, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
+import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, ledge, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned } from '../plans/cell.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in. NEAR: things too small for the whole picture are only drawn when a unit is at least so many pixels large.
 const NEAR = 250, INK = 0x1f2f57, P = {
@@ -15,7 +15,7 @@ const around = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i));
 export function* parts(phone) {
   const L = plan(phone), [nx, nz, nr] = L.nucleus, pile = () => new Pile();
   const thing = (part, p, use) => ({ part, ...p.arrays, ...use }), many = (part, p, list, use) => ({ part, ...crowd(p, list), ...use });
-  const line = wall(L), edge = edgeOf(L), nuc = nucleus(L), core = L.core, taken = [], A = L.cell[0] + .4, B = L.cell[1] + .4;   // `taken`: fields of what already stands on the floor
+  const edge = edgeOf(L), nuc = nucleus(L), core = L.core, taken = [], A = L.cell[0] + .4, B = L.cell[1] + .4;   // `taken`: fields of what already stands on the floor
 
   /* The bowl: a rim of the page's own white, then sheets going down and in, each a step deeper in colour. */
   const whole = field(edge, [-A, -B, A, B], .05), hollow = (d, out) => cut(whole.map((v, x, z) => Math.max(v - out, -(v + ledge(d, x, z)))));
@@ -44,7 +44,7 @@ export function* parts(phone) {
   {
     const thread = pile(), line = pile(), bead = pile(), helix = pile(), list = [], paler = (from, to) => steps(from, to, 7).slice(1), tops = paler(0xb43d50, P.bead), sides = paler(0x7d1f35, 0xe9a79c), prints = paler(P.dna, P.bead);
     bead.sheet(disc(0, 0, .026, 12), { y: .021, t: .042, top: 0xb43d50, side: 0x7d1f35, lip: 0xc9606c, print: P.dna, ink: .92, bevel: .007 });
-    const wound = (i) => pile().sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: tops[i], side: sides[i], print: prints[i], bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
+    const wound = (step) => pile().sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: tops[step], side: sides[step], print: prints[step], bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
     const string = (points) => {
       const c = curve(points), n = Math.round(c.getLength() / .072), l = c.getSpacedPoints(n * 2); thread.rod(l.map((v, i) => [v.x, v.y + (i % 2 ? 0 : .012), v.z]), .0066, { top: P.dna, sides: 4 }); line.pen(l.map((v) => [v.x, v.y + .021, v.z]), [P.dna, 1, 1.3]);
       for (let i = 1; i < l.length; i += 2) { const d = l[i].clone().sub(l[i - 1]), a = Math.atan2(d.z, d.x); list.push({ p: l[i], q: new T.Quaternion().setFromAxisAngle(V(0, 1), -a).multiply(new T.Quaternion().setFromAxisAngle(V(1), .30 * Math.sin(i * 1.7))) }); }
@@ -195,7 +195,7 @@ export function* parts(phone) {
       const way = Array.from({ length: 21 }, (_, k) => track(L, i, k / 20)).filter(([x, , z]) => edge(x, z) < -.75 && nuc(x, z) > .05); if (way.length < 3) continue; tracks.rod(way, .014, { top: P.bone, print: 0x8fa6d3, sides: 8, pen: [P.boneInk, 0, .8] });
       for (const a of [.5, 1.05, 1.57, 2.1, 2.64]) threads.pen(way.map(([x, y, z], k) => { const [px, , pz] = way[Math.max(0, k - 1)], [qx, , qz] = way[Math.min(way.length - 1, k + 1)], d = hyp(qx - px, qz - pz); return [x - (qz - pz) / d * Math.cos(a) * .0145, y + Math.sin(a) * .0145, z + (qx - px) / d * Math.cos(a) * .0145]; }), [0x8b98bd, .5, 0]);
     }
-    const blade = (a, r, w) => { const c = Math.cos(a), s = Math.sin(a), tubes = [0, 1, 2].map((j) => { const b = a + j * .25, q = r + j * .012; return [Math.cos(b) * q, Math.sin(b) * q]; }); return cut(field((x, z) => tubes.reduce((d, [q, t]) => smin(d, hyp(x - q, z - t) - w, .012), 9), [Math.min(...tubes.map((t) => t[0])) - .05, Math.min(...tubes.map((t) => t[1])) - .05, Math.max(...tubes.map((t) => t[0])) + .05, Math.max(...tubes.map((t) => t[1])) + .05], .008), 0, { soft: 1 }).concat([]).map((q) => ({ ...q, tubes, c, s })); };
+    const blade = (a, r, w) => { const tubes = [0, 1, 2].map((j) => { const b = a + j * .25, q = r + j * .012; return [Math.cos(b) * q, Math.sin(b) * q]; }); return cut(field((x, z) => tubes.reduce((d, [q, t]) => smin(d, hyp(x - q, z - t) - w, .012), 9), [Math.min(...tubes.map((t) => t[0])) - .05, Math.min(...tubes.map((t) => t[1])) - .05, Math.max(...tubes.map((t) => t[0])) + .05, Math.max(...tubes.map((t) => t[1])) + .05], .008), 0, { soft: 1 }).map((q) => ({ ...q, tubes })); };
     hub.at(cx, 0, cz).sheet(disc(0, 0, .19, 30), { y: -.60, t: .06, top: 0xb7c6e6, print: P.floor });
     for (const q of around(9, (a) => blade(a, .13, .021)).flat()) { hub.sheet(q, { y: -.34, t: .27, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .7, .9], bevel: .005 }); for (const [x, z] of q.tubes) hub.sheet(disc(x, z, .010, 8), { y: -.337, t: .002, top: 0x8fa3d0, print: 0x8fa6d3, bevel: 0 }); }
     for (const [c, s] of around(9, (a) => [Math.cos(a), Math.sin(a)])) hub.rod([[c * .03, -.40, s * .03], [c * .115, -.40, s * .115]], .006, { top: P.bone, sides: 4 }); hub.sheet(disc(0, 0, .034, 14), { y: -.385, t: .1, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .5, .7] });
