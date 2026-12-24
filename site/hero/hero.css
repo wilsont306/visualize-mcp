@@ -1,10 +1,9 @@
 /* The first screen: words in the middle, and under them a card: the question, its picture, and the subjects. */
-.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; background: linear-gradient(#dfe6f3 1px, #fff0 1px) 50% -1px / 28px 28px, linear-gradient(90deg, #dfe6f3 1px, #fff0 1px) 50% 0 / 28px 28px, #fcfdff; }
+.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; }
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; }
 /* Its first line with the longest question is a little over 11 times as wide as its letters are large: so it stands on one line whatever is asked. */
 .hero-words h1 { font-size: min(76px, max(34px, 8.5svh), (100vw - 40px) / 11.4); } .hero-words .line { white-space: nowrap; }
 .hero-words .lede { margin-top: 14px; } .hero-words .ways-in { margin-top: 16px; } .hero-words .fine { margin-top: 9px; }
-.hero-first .btn, .hero-first .pill, .top .btn-small { border-radius: 6px; }
 
 /* The box with the picture, and under it the subjects */
 .hero-card { position: relative; display: flex; flex: 1; flex-direction: column; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: 14px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
