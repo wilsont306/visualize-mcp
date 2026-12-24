@@ -108,11 +108,11 @@ const hole = (id, at, size, more = {}) => box(id, at, size, { empty: true, ...mo
 const water = (id, room, level, more = {}) => ({ id, shape: 'fill', in: room, level, tone: 'blue', ...more });
 
 test('things go where a stage puts them, take along what belongs to them, are as deep as they should be, and are cut open where the inside counts', () => {
-  /** The picture after all its stages, in the author's own numbers: id -> its middle, its edges, how far back it goes, and how. */
+  /** The picture after all its stages, in the author's own numbers: id -> its middle, its edges, how far back it begins and how far it goes, and how. */
   const seen = (parts, ...changes) => {
     const m = model({ id: 'x', caption: '', guess: {}, parts, stages: changes.map((change) => (change.change || change.hide ? change : { change })) });
     const own = (value) => value && value / m.scene.unit;
-    return Object.fromEntries(m.at(m.count).map((g) => [g.key, { x: own(g.cx), y: own(g.cy), left: own(g.b[0]), foot: own(g.b[1]), right: own(g.b[2]), top: own(g.b[3]), far: own(g.far), cut: Boolean(g.cut), way: g.way, axis: own(g.axis), hidden: g.hidden }]));
+    return Object.fromEntries(m.at(m.count).map((g) => [g.key, { x: own(g.cx), y: own(g.cy), left: own(g.b[0]), foot: own(g.b[1]), right: own(g.b[2]), top: own(g.b[3]), far: own(g.far), back: g.back && own(g.back), cut: Boolean(g.cut), way: g.way, axis: own(g.axis), hidden: g.hidden }]));
   };
   const tank = [box('tank', [0, 5], [12, 10]), hole('room', [0, 5.5], [10, 9], { in: 'tank' }), water('sea', 'room', 0.5)]; // the water stands from 1 to 5.5
   const ship = path('ship', [[-2, 5], [2, 5], [2.5, 7], [-2.5, 7]], { in: 'sea' });
@@ -127,6 +127,11 @@ test('things go where a stage puts them, take along what belongs to them, are as
   const rock = box('rock', [0, 5], [12, 10], { deep: 10 });
   const doll = [box('large', [0, 5], [6, 10], standing), hole('inside', [0, 5], [5, 9], { in: 'large' }), box('small', [0, 4], [4, 7], { in: 'inside' })];
   const cup = [hole('hollow', [0, 4.5], [3, 6], { in: 'small' }), water('tea', 'hollow', 0.5)];
+  const tray = box('tray', [0, 2], [16, 4]);
+  const cells = hole('cell', [-5, 2.5], [3.8, 3], { in: 'tray', row: { n: 3, step: 5, rows: 3 } });
+  const egg = oval('egg', undefined, [2, 2], { in: 'cell.4' });
+  const twice = { row: { n: 3, step: 4, rows: 2 } };
+  const pots = (more) => [box('pot', [-4, 3], [3, 4], { ...standing, ...twice, ...more }), hole('soup', [-4, 3.3], [2.4, 3.4], { in: 'pot', ...twice })];
   const rules = {
     // What goes with what.
     'a part drawn with points goes where a stage puts its middle': [seen([...tank, ship], { ship: { at: [1, 6] } }).ship, { x: 1, y: 6 }],
@@ -170,6 +175,16 @@ test('things go where a stage puts them, take along what belongs to them, are as
     'a row that stands on a row is one on each': [seen([lawn, box('low', undefined, [1, 2], { on: 'lawn', row: { n: 3, step: 4 } }), box('high', undefined, [1, 1], { on: 'low', row: { n: 3, step: 4 } })])['high.3'], { x: 4, foot: 4 }],
     'one beam on a row of posts stays one': [seen([lawn, box('post', undefined, [1, 2], { on: 'lawn', row: { n: 3, step: 4 } }), box('beam', [0, 4.5], [10, 1], { on: 'post' })]).beam, { x: 0, foot: 4 }],
     'what sticks out of its side is as deep as it is thick': [seen([box('trunk', [0, 0], [8, 9], standing), box('nail', [4, 0], [4, 0.5], { in: 'trunk' })]).nail, { far: 0.5 }],
+    'a block is as deep as the rows of holes in it need': [seen([tray, cells]).tray, { far: 15 }],
+    'even where the author says less': [seen([{ ...tray, deep: 3 }, cells]).tray, { far: 15 }],
+    'and as deep as he says where they have room': [seen([{ ...tray, deep: 14 }, cells]).tray, { far: 14 }],
+    'so is the floor that they stand on': [seen([box('floor', [0, 0], [30, 1]), box('post', undefined, [1, 4], { on: 'floor', x: -4, row: { n: 3, step: 8, rows: 3 } })]).floor, { far: 24 }],
+    'and a house with rows in its hall': [seen([...house, box('post', [-3, 5], [1, 8], { in: 'hall', ...standing, row: { n: 3, step: 3, rows: 6 } })]).hall, { far: 18 }],
+    'what is in a hole of the second row is in the middle of that hole': [seen([tray, cells, egg]).egg, { x: -5, back: 6.9 }],
+    'a round hole has its middle in its row': [seen([tray, { ...cells, ...standing }, egg]).egg, { x: -5, back: 5 }],
+    'what lies all behind the cut is whole': [seen([tray, { ...cells, ...standing }, water('ink', 'cell', 0.5)])['ink.4'], { cut: false, back: 5 }],
+    'so is a pot in a hall behind the first row': [seen([...house, ...pots({ in: 'hall' })])['pot.4'], { cut: false }],
+    'of pots that stand free the second row is cut like the first': [seen(pots())['pot.4'], { cut: true }],
     // Cut open or whole.
     'what has something in it is cut open': [seen([oval('egg', [0, 0], [6, 8]), oval('yolk', [0, 0], [3, 3], { in: 'egg' })]).egg, { cut: true }],
     'what has nothing in it stays whole': [seen([oval('egg', [0, 0], [6, 8]), oval('yolk', [0, 0], [1.6, 1.6], { in: 'egg' })]).yolk, { cut: false }],
@@ -212,6 +227,95 @@ test('an outline becomes another with more corners or fewer, a slanting hole is 
   const [flat, deep] = [print(pieces, v, {}), draw(pieces, v, {})].map(({ who }) => who);
   const torn = [...flat].filter((k, o) => k && pieces[k - 1].id === 'passage' && !deep[o]).length;
   assert.equal(torn, 0, 'dots of the desk seen through the passage');
+
+  // A hole only takes away. In something round nothing of its walls stands out, though the round is lower behind the page.
+  const shafts = { shape: 'pipe', points: [[-4, 5], [-4, 12]], wide: 1.6, row: { n: 3, step: [4, 2], rows: 2 } };
+  const slots = { shape: 'box', at: [-4, 9], size: [2, 7], row: { n: 3, step: [4, 2.4], rows: 2 } };
+  const window = { shape: 'box', at: [7, 5], size: [8, 3] };
+  for (const round of ['lying', 'standing'])
+    for (const [name, space] of Object.entries({ shafts, slots, window })) {
+      const log = scene([box('log', [0, 5], [16, 10], { round }), { id: 'hole', empty: true, in: 'log', ...space }]);
+      const all = log.at(0);
+      const view = frame(log, 620, measure).v;
+      const [holed, solid] = [all, all.slice(0, 1)].map((some) => draw(some, view, {}).who);
+      const out = holed.filter((k, o) => k && !solid[o]).length;
+      assert.ok(out < 5, `${name} in a ${round} log: ${out} dots of their walls stand out of it`);
+    }
+});
+
+test('rows of holes that go back: seen from above there is a hole where one is, with what is in it, and the block where none is', () => {
+  const standing = { round: 'standing' };
+  const top = { at: [0, 2], size: [16, 4] };
+  const blocks = { straight: top, 'said to be too thin': { ...top, deep: 2 }, 'round and cut': { ...top, ...standing }, 'round and whole': { ...top, ...standing, cut: false } };
+  const holes = {
+    round: hole('hole', [-4, 2.5], [2.4, 3], { ...standing, row: { n: 3, step: [4, 3], rows: 2 } }),
+    straight: hole('hole', [-3, 2.5], [2, 3], { row: { n: 3, step: 3, rows: 2 } }),
+    'a shaft': { id: 'hole', shape: 'pipe', points: [[-4, 1], [-4, 4.5]], wide: 1.6, empty: true, row: { n: 5, step: [2, 2], rows: 3 } },
+  };
+  for (const [kind, block] of Object.entries(blocks))
+    for (const [form, space] of Object.entries(holes)) {
+      const m = model({ id: 'x', caption: '', guess: {}, parts: [{ id: 'block', name: 'Block', shape: 'box', ...block }, { ...space, in: 'block' }, water('water', 'hole', 0.6)] });
+      const pieces = m.at(0);
+      const [solid, ...rest] = pieces;
+      const view = scaled(frame(m, 500, measure).v, 1);
+      const { who } = draw(pieces, view, {});
+      const far = solid.way === 'back' ? solid.far : solid.w / 2;
+      /** How far a place is from the rim of a hole; below 0 it is in there. */
+      const rim = (g, x, z) => (g.way === 'back' ? Math.max(Math.abs(x - g.cx) - g.w / 2, Math.abs(z - g.back - g.far / 2) - g.far / 2) : Math.hypot(x - g.cx, z - g.back) - g.w / 2);
+      const spaces = rest.filter((g) => g.empty);
+      let tried = 0;
+      for (let x = solid.b[0] + 0.15; x < solid.b[2]; x += 0.17)
+        for (let z = 0.15; z < far - 0.1; z += 0.17) {
+          if (solid.way !== 'back' && Math.hypot(x - solid.axis, z) > far - 0.15) continue;
+          const near = spaces.reduce((a, g) => (rim(g, x, z) < rim(a, x, z) ? g : a));
+          if (Math.abs(rim(near, x, z)) < 0.12) continue;
+          const [column, line] = view.px(x, solid.b[3], -z).map(Math.floor);
+          const there = pieces[who[line * view.W + column] - 1];
+          const right = rim(near, x, z) < 0 ? there?.id !== 'block' && there?.i === near.i : there?.id === 'block';
+          assert.ok(right, `${kind} block, ${form} holes, at ${x.toFixed(1)} and ${z.toFixed(1)} back: ${there?.key}`);
+          tried++;
+        }
+      assert.ok(tried > 500, `${kind} block, ${form} holes: ${tried} places`);
+    }
+
+  // What sticks out of something round, or is open at its edge, has room behind the page as long as the rest of it has.
+  const rows = { row: { n: 3, step: [3.5, 2.4], rows: 2 } };
+  const guess = { q: 'What is this?', options: ['This', 'That'], answer: 0, because: 'It is this.' };
+  const names = [{ name: 'Whole' }, { name: 'Part' }];
+  for (const [name, parts] of Object.entries({
+    'candles in a cake': [box('cake', [0, 2], [12, 4], standing), box('candle', [-3.5, 5], [0.7, 5], { in: 'cake', ...standing, ...rows })],
+    'shafts in a log': [box('log', [0, 5], [16, 10], { round: 'lying' }), { id: 'shaft', shape: 'pipe', points: [[-3.5, 5], [-3.5, 11]], wide: 1.4, in: 'log', empty: true, ...rows }],
+  }))
+    assert.deepEqual(checkScene({ id: 'x', caption: 'Something cut open.', guess, parts: parts.map((part, i) => ({ ...part, ...names[i] })) }).problems, [], name);
+});
+
+test('the top of a liquid is level in a barrel and an egg that lie on their side too: it goes back to the wall of its room, and no further', () => {
+  const lying = { round: 'lying' };
+  const inside = { in: 'vessel', empty: true };
+  const vessels = {
+    barrel: { parts: [box('vessel', [0, 4], [14, 8], lying), box('room', [0, 4], [12, 6.6], inside)], wall: () => 3.3 },
+    egg: { parts: [oval('vessel', [0, 4], [14, 8]), oval('room', [0, 4], [12, 6.6], inside)], wall: (x) => 3.3 * Math.sqrt(1 - (x / 6) ** 2) },
+  };
+  for (const [name, { parts, wall }] of Object.entries(vessels))
+    for (const level of [0.3, 0.7]) {
+      const m = model({ id: 'x', caption: '', guess: {}, parts: [...parts, water('wine', 'room', level)] });
+      const pieces = m.at(0);
+      const view = frame(m, 620, measure).v;
+      const { who } = draw(pieces, view, {});
+      const { unit } = m.scene;
+      const y = 6.6 * level - 3.3; // how high it stands, from the middle of the room
+      let tried = 0;
+      for (let x = -5.7; x < 5.7; x += 0.21)
+        for (let z = 0.1; z < 4; z += 0.11) {
+          const end = Math.sqrt(Math.max(0, wall(x) ** 2 - y ** 2));
+          if (Math.abs(z - end) < 0.16) continue;
+          const [column, line] = view.px(x * unit, (y + 4) * unit, -z * unit).map(Math.floor);
+          const there = pieces[who[line * view.W + column] - 1]?.id;
+          assert.equal(there === 'wine', z < end, `${name}, filled to ${level}, at ${x.toFixed(1)} and ${z.toFixed(1)} back: ${there}`);
+          tried++;
+        }
+      assert.ok(tried > 1000, `${name}: ${tried} places`);
+    }
 });
 
 test('near a part things are two to six times as large, or a little less where all of it fits then, and the names there are clear of each other', () => {
@@ -442,6 +546,11 @@ test('each fault of a picture is named, with the place where it is and the way t
     'stone is not in tank: stone is at x 8 to 10, y 0 to 2, tank at x -5 to 5, y 0 to 6. Move it, or leave out in.': add(box('stone', [9, 1], [2, 2], { in: 'tank' })),
     'stone lies inside tank: give stone in: "tank".': add(box('stone', [0, 0.4], [3, 0.6])),
     'The copies of post overlap: its step must be at least 1.': part('post', { row: { n: 3, step: 0.5 } }),
+    'The rows of post overlap behind the page: they are 0.5 apart and need 1. Give it step: [3, 1].': part('post', { round: 'standing', row: { n: 3, step: [3, 0.5], rows: 2 } }),
+    'cup.4 and cup.6 have no room in pan: pan is round, and behind the page narrower than in the cut. Take fewer in a row or fewer rows, a smaller step, or make pan larger.': add(
+      box('pan', [20, 1], [10, 2], { round: 'standing' }),
+      hole('cup', [16.5, 1.3], [2.4, 1.4], { in: 'pan', row: { n: 3, step: 3.5, rows: 2 } }),
+    ),
     'post does not stand on tank: it is at x 8.5 to 9.5, and tank at x -5 to 5. Give it another x.': part('post', { x: 9, row: undefined }),
     'stages[0] changes nothing you can see. Change it more, or light up a part with lit.': stage({ change: { water: { level: 0.9 } } }),
     'post is never shown. Show it in a stage, or leave out hide.': part('post', { hide: true }),
@@ -455,6 +564,10 @@ test('each fault of a picture is named, with the place where it is and the way t
     "ant: its small name never shows. ant can't be seen near any part that has a name. Make it larger, move it next to one, or leave out small.": add(box('ant', [2, 6.1], [0.02, 0.02], { small: 'Ant' })),
   };
   const notes = {
+    'egg.4 and egg.6 stand beside plate, in the air: plate is round, and behind the page narrower than in the cut. Take fewer in a row or fewer rows, a smaller step, or make plate larger.': add(
+      box('plate', [10, 0.5], [8, 1], { round: 'standing' }),
+      box('egg', undefined, [1, 1], { on: 'plate', x: 7.2, row: { n: 3, step: 2.8, rows: 2 } }),
+    ),
     'The right answer is much longer than the others, and students pick the longest. Make them alike.': guess({ options: ['It falls until it is as low as the tap', 'It stays'] }),
     '"Wait" has no say: the student sees what happens there, but doesn\'t read why. One line each, if the picture doesn\'t tell it.': (picture) => picture.stages.push({ do: 'Wait', then: 'It runs dry', change: { water: { level: 0.1 } } }),
     'On a phone the word on post has no room and is left out. Make post larger or the word shorter, or give post a name instead.': part('post', { print: 'post office' }),

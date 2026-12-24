@@ -1,6 +1,6 @@
 // What lies where on the flat page, in dots.
 import { inside, mix } from './shape.js';
-import { inked, list, present } from './model.js';
+import { inked, isIn, present } from './model.js';
 
 /** For each row of dots: where a set of outlines begins and ends. */
 export function spans(loops, W, H, f) {
@@ -29,8 +29,6 @@ export function spans(loops, W, H, f) {
   }
 }
 
-/** Whether a part is in another: in the one it goes with, or in one more that it names. Of two rows each copy is in its own. */
-export const isIn = (q, g) => q.home === g || list(q.in).slice(1).some((id) => id === g.key || (id === g.id && (!g.copy || !q.copy || g.i === q.i)));
 const has = (g, x, y) => x >= g.b[0] && x <= g.b[2] && y >= g.b[1] && y <= g.b[3] && g.loops.some((l) => inside(l, x, y));
 /** Whether two outlines cross where there is a wall round the second, which is a space. walls: what that space is in. */
 function through(g, q, walls) {

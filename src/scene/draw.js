@@ -2,7 +2,8 @@
 // all use this. For every dot it knows whose part is there, how near it is and which way it faces; ink runs where that changes.
 import { CORNERS, INK, LAMP, LOOKS, NOW, TONES, WIDTHS } from './look.js';
 import { mix } from './shape.js';
-import { flatWho, isIn, spans } from './raster.js';
+import { isIn } from './model.js';
+import { flatWho, spans } from './raster.js';
 import { solids } from './solid.js';
 import { wider } from './view.js';
 
@@ -54,7 +55,7 @@ export const print = (pieces, view, how) => whole(printing(pieces, view, how));
 
 /** One flat three-sided piece into a depth picture. X, Y, Q: place and nearness of its corners; N: which way each faces. */
 function fill(t, X, Y, Q, N, a, b, c, who, paint) {
-  const { W, H, near, front = -1, close } = t;
+  const { W, H, near, front = -1 } = t;
   const [ax, ay, bx, by, cx, cy] = [X[a], Y[a], X[b], Y[b], X[c], Y[c]];
   const den = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
   if (den > -1e-7 && den < 1e-7) return;
@@ -71,11 +72,11 @@ function fill(t, X, Y, Q, N, a, b, c, who, paint) {
   const [ub, uc] = [(cy - ay) / den, -(cx - ax) / den];
   const [vb, vc] = [-(by - ay) / den, (bx - ax) / den];
   const [q0, qu, qv] = [Q[a], Q[b] - Q[a], Q[c] - Q[a]];
-  // Each side reaches a hair further, so that no crack shows. From near the third side is measured by itself: at the end of a
-  // long thin facet it would be two dots.
+  // Each side reaches a hair further, so that no crack shows. Each has its own measure: at the end of a long thin facet that of
+  // the others would be two dots.
   const eu = -0.02 * (Math.abs(ub) + Math.abs(uc));
   const ev = -0.02 * (Math.abs(vb) + Math.abs(vc));
-  const et = close ? 1 + 0.02 * (Math.abs(ub + vb) + Math.abs(uc + vc)) : 1 - eu - ev;
+  const et = 1 + 0.02 * (Math.abs(ub + vb) + Math.abs(uc + vc));
   const { who: whose, face, paint: painted } = t;
   const [ia, ib, ic] = [a * 3, b * 3, c * 3];
   for (let y = top; y <= low; y++) {

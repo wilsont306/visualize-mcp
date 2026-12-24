@@ -14,6 +14,9 @@ export const inked = (p) => p.shape === 'arrow' || p.shape === 'line';
 /** Whether there is anything of it at this moment. A liquid at level 0 has no place, so no name points at it. */
 export const present = (g) => !g.hidden && !(g.shape === 'fill' && g.level <= 0);
 
+/** Whether a part is in another: in the one it goes with, or in one more that it names. Of two rows each copy is in its own. */
+export const isIn = (q, g) => q.home === g || list(q.in).slice(1).some((id) => id === g.key || (id === g.id && (!g.copy || !q.copy || g.i === q.i)));
+
 /** What is in a row of spaces, and has no place of its own, is there once in each of them. So is a row that stands on or hangs from one. */
 export function repeated(parts) {
   const by = new Map();
@@ -206,7 +209,8 @@ function lay(parts, before, fine) {
     const since = p.own ? (before[p.own] ?? { by }).by : start;
     const then = guide && p.own ? since.get(guide.key).moved : [0, 0];
     const [dx, dy] = guide ? [0, 1].map((i) => guide.moved[i] - then[i] + left(i, guide.moved[i] - then[i], since?.get(p.key), guide === home && since?.get(home.key), home)) : [0, 0];
-    const g = { ...p, home, on, hang, lead, hidden: p.hidden || Boolean(home?.hidden) || Boolean(lead?.hidden), rise: 1 };
+    const back = Math.max(p.back, (base ?? lead)?.back ?? 0); // the egg in a cup of the second row is as far behind as its cup
+    const g = { ...p, home, on, hang, lead, back, hidden: p.hidden || Boolean(home?.hidden) || Boolean(lead?.hidden), rise: 1 };
     if (p.points) {
       const [mx, my] = middle(p.points);
       let pts = shifted(p.points, dx + (p.at ? p.at[0] - mx : p.x === undefined ? 0 : p.x - mx), dy + (p.at ? p.at[1] - my : 0));
@@ -294,6 +298,17 @@ function kinds(scene, { out }) {
     const [x0, y0, x1, y1] = bounds(group.flatMap((q) => q.loops));
     return far > 1.5 * Math.max(x1 - x0, y1 - y0) && x1 - x0 <= 3 * (y1 - y0) ? x1 - x0 : far;
   };
+  const outer = (g) => (g.home ? outer(g.home) : g);
+  // Rows that go back have to have room: what holds them, or what they stand on, is as deep as they need, even where the author says less.
+  const behind = out.some((q) => q.back);
+  const holding = (g) => out.filter((q) => q !== g && (isIn(q, g) || q.on.includes(g) || q.hang.includes(g)));
+  // From where a part begins to where the last row ends. wall: with as much behind that one as there is between two.
+  const need = (g, wall) =>
+    Math.max(0, ...holding(g).map((q) => {
+      const own = wall && q.behind ? q.behind : q.round || q.shape === 'oval' ? q.w / 2 : q.deep ?? Math.min(q.w, 0.8 * (q.behind || q.w));
+      return q.back - g.back + Math.max(q.back > g.back ? own : 0, need(q, wall) / (q.empty ? 0.9 : 1));
+    }));
+  const roomy = (g, far) => (behind && need(g, false) > far + 1e-6 ? need(g, true) : far);
   for (const g of out) {
     const host = g.home ?? g.on[0] ?? g.lead ?? g.hang[0];
     const h = host && kind.get(host.key);
@@ -312,6 +327,13 @@ function kinds(scene, { out }) {
     if (same && round(k.way) && g.shape !== 'fill') k.tied = h.tied ?? host.key;
     if (k.way === 'back')
       k.far ??= g.deep ?? (g.behind ? Math.min(g.w, 0.8 * g.behind) : !h ? beside.get(g.key) ?? alone(g) : h.way === 'back' ? small(g, host, h.far * (g.empty ? 0.9 : 1)) : h.about ? room(g, host, h) : h.way === 'pipe' ? host.wide * 0.4 : 4);
+    if (k.way === 'back' && g.shape !== 'fill') k.far = roomy(g, k.far);
+    // What is in a hole that lies all behind the cut stands in the middle of it. A straight hole begins at its row, a round one has its middle there.
+    if (host && host === g.home && g.back === host.back && outer(host).back !== host.back) {
+      k.back = h.back ?? host.back;
+      if (g.shape !== 'fill' && h.about && k.way === 'back') k.back -= (k.far = Math.min(g.w, 2 * k.far)) / 2;
+      else if (g.shape !== 'fill' && h.way === 'back') k.back += Math.max(0, h.far - (k.way === 'back' ? k.far : 0)) / 2;
+    }
     if (round(k.way)) k.at = k.tied ? kind.get(k.tied)?.at ?? mid(k.way) : mid(k.way);
     // An upright or a level pipe is round about its line, too: what is in the middle of it is round with it.
     const upright = k.way === 'pipe' && [0, 1].map((i) => g.run.every((p) => Math.abs(p[i] - g.run[0][i]) < 1e-6));
@@ -342,9 +364,10 @@ function kinds(scene, { out }) {
   // An outline that leaves its own middle line free is a bowl: it is cut open too.
   const hollow = (g, k) =>
     round(k.way) && g.shape === 'path' && [0.15, 0.35, 0.5, 0.65, 0.85].filter((t) => g.loops.some((l) => (k.way === 'lie' ? inside(l, mix(g.b[0], g.b[2], t), k.at) : inside(l, k.at, mix(g.b[1], g.b[3], t))))).length < 4;
+  // The cut goes along the page. What stands further back in something that begins at the page is whole; of two pots, one behind the other, both are cut.
   for (const g of out) {
     const k = kind.get(g.key);
-    k.cut = !g.empty && (g.shape === 'fill' || (g.cut ?? (hollow(g, k) || large(g, k) || layer(g, k) || (holds.has(g.id) && !ring(g, k)))));
+    k.cut = !g.empty && outer(g).back === g.back && (g.shape === 'fill' || (g.cut ?? (hollow(g, k) || large(g, k) || layer(g, k) || (holds.has(g.id) && !ring(g, k)))));
   }
   // A lid, a floor, a sheet that closes something cut is cut with it: large, flat, on the same middle line, and touching it.
   const lid = (g, k) => {
@@ -437,7 +460,7 @@ function between(from, to, t) {
   return to.out.map((b) => {
     const a = from.by.get(b.key);
     const g = { ...(t < 0.5 ? a : b), lit: b.lit, rise: 1, hidden: a.hidden && b.hidden, home: b.home && by.get(b.home.key), walls: b.walls?.map((w) => by.get(w.key)), loops: a.loops.map((l, i) => blend(l, b.loops[i] ?? l, true)), run: b.run && blend(a.run, b.run) };
-    for (const f of ['wide', 'far', 'axis', 'level']) if (a[f] !== undefined && b[f] !== undefined) g[f] = mix(a[f], b[f], t);
+    for (const f of ['wide', 'far', 'axis', 'level', 'back']) if (a[f] !== undefined && b[f] !== undefined) g[f] = mix(a[f], b[f], t);
     if (a.hidden !== b.hidden) {
       const in_ = a.hidden ? t : 1 - t; // 0: out of sight, 1: in its place
       const move = b.away;

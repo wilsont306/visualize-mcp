@@ -1,11 +1,11 @@
 // What is wrong with a picture, each thing with where it is and how to put it right. First its words and numbers (words.js), then
 // the drawing itself: it is laid out as the lesson will lay it out, on the narrowest phone, and looked at.
-import { area } from './shape.js';
-import { bare, inked, list, lopsided, model, present } from './model.js';
+import { area, inside } from './shape.js';
+import { bare, inked, isIn, list, lopsided, model, present } from './model.js';
 import { whole } from './draw.js';
 import { cells, frame, placing } from './names.js';
 import { stand, survey } from './near.js';
-import { isIn, spans } from './raster.js';
+import { spans } from './raster.js';
 import { spacesIn } from './solid.js';
 import { close, scaled } from './view.js';
 import { LIMITS as L, and, checkWords, late } from './words.js';
@@ -25,6 +25,24 @@ const add = (map, key, value = 1) => map.set(key, (map.get(key) ?? 0) + value);
 const ranked = (map) => [...map].sort((a, b) => b[1] - a[1]);
 const isOf = (piece, id) => id === piece.key || bare(id) === piece.id;
 const size = (piece) => Math.abs(piece.loops.reduce((sum, loop) => sum + area(loop), 0));
+
+/** How far a part goes from front to back. */
+const depthOf = (piece) => ({ back: piece.far, pipe: piece.wide, lie: piece.h })[piece.way] ?? piece.w;
+/** Whether something round is still wide enough for what is in it in a row behind the page, or for the middle of what stands on it: there it is narrower than in the cut. */
+function roomBehind(piece, holder) {
+  if (!holder.about) return true; // a straight one is as deep as its rows need
+  const lie = holder.about === 'lie' ? 1 : 0;
+  const [from, to] = [0, 2].map((i) => piece.b[i + lie] - holder.axis);
+  const [back, half] = [piece.back - holder.back + (piece.way === 'back' ? piece.far / 2 : 0), depthOf(piece) / 2];
+  const middle = Math.hypot((from + to) / 2, back);
+  // Where along its line to ask: in the middle of what the two share, or where it stands.
+  const shared = (Math.max(piece.b[1 - lie], holder.b[1 - lie]) + Math.min(piece.b[3 - lie], holder.b[3 - lie])) / 2;
+  const along = piece.home || lie ? shared : holder.b[3] - 0.01;
+  const fits = (far) => holder.loops.some((l) => (lie ? inside(l, along, holder.axis + far * 0.98) : inside(l, holder.axis + far * 0.98, along)));
+  if (!piece.home) return fits(middle);
+  const ends = [from, to].map(Math.abs).filter(fits); // what sticks out of it on the page, like a shaft that is open at the top, may do so behind it
+  return fits(piece.about === holder.about ? middle + (ends.length > 1 ? half : 0) : Math.hypot(Math.max(0, ...ends), back + half));
+}
 
 /** The drawing itself, on the flat page and in 3D. Goes on in short stretches. */
 function* looks(picture, notes) {
@@ -109,6 +127,7 @@ function* looks(picture, notes) {
     };
 
     // Whether each is where it should be: in what it is in, on what it stands on, and not over anything else.
+    const tight = new Map(); // something round -> what has no room in it, or on it, behind the page
     pieces.forEach((piece, i) => {
       if (!present(piece) || inked(piece)) return;
       const home = piece.home && !piece.hang.length ? piece.home : null;
@@ -125,7 +144,7 @@ function* looks(picture, notes) {
         const wall = j >= 0 && !pieces[j].empty;
         if (home && !(mask[o] & HOME)) {
           outside++;
-          if (wall) add(across, j);
+          if (wall && !piece.back) add(across, j); // what stands behind has the front row before it on the page, and not a wall
         }
         if (wall && !piece.empty && !(mask[o] & SPACE)) add(meets, j);
         if (!piece.back) on[o] = i + 1;
@@ -184,11 +203,29 @@ function* looks(picture, notes) {
       if (base && shared < 0.2 * Math.min(piece.w, base.w))
         once(`on ${piece.id}`, `${name(piece)} does not stand on ${name(base)}${when}: it is at x ${own(piece.b[0])} to ${own(piece.b[2])}, and ${name(base)} at x ${own(base.b[0])} to ${own(base.b[2])}. Give it another x.`);
       if (base && piece.hang.length && piece.h < 1e-3) once(`room ${piece.id}`, `${name(piece)} has no room between ${name(base)} and ${name(piece.hang[0])}${when}.`);
+      // In a row behind something can be amiss that the page doesn't show: it stands in the row before it (two spaces that meet just become one), or beside a round thing, which is narrower there.
+      const next = !piece.empty && piece.behind && pieces.find((q) => q.id === piece.id && q.i === piece.i + piece.row.n);
+      const apart = next && (piece.way === 'back' ? piece.far : (depthOf(piece) + depthOf(next)) / 2);
+      if (apart > piece.behind * 1.02) once(`rows ${piece.id}`, `The rows of ${piece.id} overlap behind the page: they are ${own(piece.behind)} apart and need ${own(apart)}. Give it step: [${own(list(piece.row.step)[0])}, ${own(apart)}].`);
+      const holder = piece.home ?? base;
+      if (holder && piece.back > holder.back && !off && !roomBehind(piece, holder)) tight.set(holder, [...(tight.get(holder) ?? []), piece]);
       if (!stage && ['stand', 'lie'].includes(piece.way) && piece.shape === 'path' && lopsided(piece)) {
         const [sides, line] = piece.way === 'lie' ? ['above and below', 'y'] : ['left and right of', 'x'];
         out.add(`${name(piece)} is round, but its outline is not the same ${sides} its middle line (${line} = ${own(piece.axis)}). Draw both sides of the cut in one outline; what is hollow is an empty part in it.`);
       }
     });
+    for (const [{ id }, all] of tight) {
+      const key = `tight ${all[0].id}`;
+      if (told.has(key)) continue;
+      const who = all.length > 3 ? `${name(all[0])} and ${all.length - 1} more of them` : and(all.map(name));
+      const many = all.length > 1;
+      const why = `${id} is round, and behind the page narrower than in the cut. Take fewer in a row or fewer rows, a smaller step, or make ${id} larger.`;
+      if (all[0].home) once(key, `${who} ${many ? 'have' : 'has'} no room in ${id}${when}: ${why}`);
+      else {
+        told.add(key);
+        notes.push(`${who} ${many ? 'stand' : 'stands'} beside ${id}${when}, in the air: ${why}`);
+      }
+    }
 
     // How much of each shows, and what is in its way.
     const flat = laid.seen[stage].page;
@@ -238,7 +275,7 @@ function* looks(picture, notes) {
   const larger = scene.simplified ? '' : ', and say in simplified that it is drawn larger';
   const [least, thick] = [L.long, L.thick].map((share) => own(Math.max(wide, high) / share));
   /** What stands before a part and is whole and round: it bulges out of the page, before what is beside it or in it. */
-  const bulging = (id) => (before.get(id)?.over ?? []).filter((other) => every.some((piece) => piece.id === other && !piece.cut && !piece.empty && piece.way !== 'back'));
+  const bulging = (id) => (before.get(id)?.over ?? []).filter((other) => every.some((piece) => piece.id === other && !piece.cut && !piece.empty && !piece.back && piece.way !== 'back'));
   const lost = (id, over, when) => {
     hides.set(id, { over, when });
     const [are, bulge] = over.length > 1 ? ['are', 'bulge'] : ['is', 'bulges'];
