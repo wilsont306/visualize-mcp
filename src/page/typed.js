@@ -1,4 +1,4 @@
-// An answer that is typed: its box, with the unit after it, in one row (CSS: .typed). Once checked it has what a picked
+// An answer that is typed: its box, then a number's unit, in one row (CSS: .typed). Once checked it has what a picked
 // option has, its mark, at the box's end, and the rule at the row's side in the result's colour, until the student
 // changes the answer or has another try. disc(kind) draws the mark (lesson.js). Returns the row; mark(r), r as the answer
 // was graded; and reset(), for another try: the mark goes, and what was typed is selected, to type over.

@@ -646,12 +646,14 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .pick .disc { margin-block: calc((var(--row) - var(--ds-mark)) / 2); }
 .pick .tag { align-self: center; margin-block: var(--ds-s1); }
 
-/* An answer to type. Checked, its mark stands in the end of its box. */
+/* An answer to type. Checked, its mark stands in the end of its box. A number's unit comes after the box while that leaves
+ * it room for eight digits (--ds-num holds two) and the mark, else on a line under it. */
 .answer-row { display: flex; align-items: center; gap: var(--ds-s2); }
 .answer { width: 100%; }
 @media (min-width: 600px) { .answer, .answer-box { max-width: calc(var(--ds-measure) / 2); } }
-.typed { position: relative; margin-inline: calc(-1 * var(--ds-s3)); padding-inline: var(--ds-s3); }
-.answer-box { position: relative; flex: 1; }
+.typed { position: relative; flex-wrap: wrap; margin-inline: calc(-1 * var(--ds-s3)); padding-inline: var(--ds-s3); }
+.typed > .unit { min-width: 0; }
+.answer-box { position: relative; flex: 1 1 calc(4 * var(--ds-num) + var(--ds-mark) + 4 * var(--ds-s2)); }
 .answer-box .verdict { position: absolute; inset-block: 0; right: var(--ds-s2); display: grid; place-content: center; }
 .typed:is(.right, .wrong) .answer { padding-right: calc(var(--ds-mark) + 2 * var(--ds-s2)); }
 .status { display: flex; align-items: center; gap: var(--ds-s2); }

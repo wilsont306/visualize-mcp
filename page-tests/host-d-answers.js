@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, openHost, until, now, primary, press, label, goTo, blockOf, steady, fitted, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
+import { LIMITS } from '../src/lesson/check.js';
 
 useHost(['quicksort', 'balisong-y2k']);
 
@@ -41,8 +42,9 @@ const beside = (frame, name) => now(frame).locator('.acts .sec').getByRole('butt
 // In the page: rows, each row of its answers in words: the letter or number in its ring ("filled" once it is picked) or
 // "field" for a box to type in, the mark, the rule at the row's side, and what its words say; comments, the word at the
 // head of each and its colour; sure, the segments of How sure, the picked one in brackets; and off, what is not where
-// the system puts it, not its size, or not its colour, a line each. least: the smallest a control may be.
-function drawn({ phone, least }) {
+// the system puts it, not its size, or not its colour, a line each. least: the smallest a control may be; k: how many
+// times Normal the text is.
+function drawn({ phone, least, k: scale = 1 }) {
   const card = document.querySelector('.step[data-state="now"] .cell');
   const box = (e) => e.getBoundingClientRect();
   const shown = (e) => Boolean(e?.checkVisibility({ visibilityProperty: true }) && box(e).width > 1);
@@ -69,6 +71,45 @@ function drawn({ phone, least }) {
     return [...words.getClientRects()].filter((r) => r.width > 1);
   };
   const firstLine = (node) => lines(node)[0] ?? new DOMRect(); // no words, no place: nothing is level with it
+  // How long these words are on one line, in this part's font.
+  const pen = document.createElement('canvas').getContext('2d');
+  const long = (words, part) => {
+    pen.font = getComputedStyle(part).font;
+    return pen.measureText(words).width;
+  };
+
+  // What is typed shows whole, beside its mark once it has one. The box is as wide as its row lets it, from 600px half the
+  // measure at most. A number's unit stands after the box where that leaves it room for ten digits and the mark, on a line
+  // under it where it would have less than eight: all of it in its row, and no word broken that fits on a line.
+  const typedWhole = (row, field, what) => {
+    const style = getComputedStyle(field);
+    const sides = ['borderLeftWidth', 'paddingLeft', 'paddingRight', 'borderRightWidth'].reduce((sum, side) => sum + parseFloat(style[side]), 0);
+    if (long(field.value, field) > box(field).width - sides) off.push(`"${field.value}" is cut in the box of ${what}`);
+    const unit = row.querySelector('.unit');
+    const after = Boolean(unit) && box(unit).top < box(field).bottom; // the unit is after its box, not under it
+    const beside = unit && right - left - 8 - long(unit.textContent, unit); // the room for a box with the unit after it
+    is(`the box of ${what}, across`, box(field).width, Math.min(after ? beside : right - left, phone ? Infinity : 17 * parseFloat(style.fontSize)));
+    if (!unit) return;
+    const about = `the unit "${unit.textContent}"`;
+    // How many digits a box this wide has room for beside the mark: its edges, its padding and the mark take 54px.
+    const digits = (width) => Math.round(((width - 54) / long('0', field)) * 10) / 10;
+    if (after) {
+      is(`${about}, from its box`, box(unit).left - box(field).right, 8);
+      is(`${about}, level with its box`, middle(box(unit)), middle(box(field)));
+      if (digits(box(field).width) < 8) off.push(`${about} leaves its box room for ${digits(box(field).width)} digits, not 8`);
+    } else {
+      is(`${about}, under its box`, box(unit).top - box(field).bottom, 8);
+      is(`${about}, from the text's edge`, box(unit).left, left);
+      if (digits(beside) > 10) off.push(`${about} is under its box, which would have room for ${digits(beside)} digits beside it`);
+    }
+    if (lines(unit).some((r) => r.right > right + 1) || box(unit).bottom > box(row).bottom + 1) off.push(`${about} runs out of its row`);
+    const word = document.createRange();
+    for (const { 0: letters, index } of unit.textContent.matchAll(/\S+/g)) {
+      word.setStart(unit.firstChild, index);
+      word.setEnd(unit.firstChild, index + letters.length);
+      if (new Set([...word.getClientRects()].map((r) => r.top)).size > 1 && long(letters, unit) <= right - left) off.push(`${about} has a word broken: "${letters}"`);
+    }
+  };
 
   // An eyebrow's icon stands beside its words, level with the first line, however many they take.
   for (const sign of [...card.querySelectorAll('.eyebrow > .ic')].filter(shown)) {
@@ -130,9 +171,10 @@ function drawn({ phone, least }) {
       is(`the words of ${what}`, named(getComputedStyle(words).color), 'text-2');
     }
     if (shown(tag) && tag.innerText) said.push(tag.innerText.trim());
-    if (field) is(`the box of ${what}, down`, box(field).height, 44);
+    if (field) is(`the box of ${what}, down`, box(field).height, Math.max(44, 26 * scale + 18));
     if (field?.matches('select')) is(`the tooltip of ${what}`, field.title, field.value); // a list may have no room for all of a name
     if (words && (words.scrollWidth > words.clientWidth || box(words).bottom > box(row).bottom)) off.push(`the words of ${what} run out of it`);
+    if (field?.matches('input')) typedWhole(row, field, what);
     return said.join(', ');
   });
 
@@ -194,7 +236,7 @@ function drawn({ phone, least }) {
 // to the worked solution, and right, and options, missed twice. The questions are the examples' own; the first has no hint
 // of its own, so its hint rules an option out.
 const PICK = () => ({ ...blockOf('quicksort', 'quiz').questions[0], hint: undefined });
-const [NUMBER, WORDS] = [0, 1].map((k) => () => ({ ...blockOf('quicksort', 'practice').problems[k], ...(k ? {} : { unit: 'comparisons' }) }));
+const [NUMBER, WORDS] = [0, 1].map((k) => () => ({ ...blockOf('quicksort', 'practice').problems[k], ...(k ? {} : { unit: 'comparisons with a pivot' }) }));
 const TRIED = () => {
   const { q, options, answer, why } = PICK();
   return { kind: 'choice', q, options, answer, why, solution: ['Each partition compares every other item in its range with the pivot: 7, then 6, and so on.', '7 + 6 + 5 + 4 + 3 + 2 + 1 = 28.'] };
@@ -739,4 +781,48 @@ test('on a narrow phone a long name is whole once it is checked, and the words o
     });
   }
   assert.deepEqual([lines[0], lines.at(-1)], [2, 1], 'two lines on the narrowest, one where there is room');
+});
+
+test('a number is whole in its box beside a unit of any length, as it is typed and once it is marked, in practice and on its review card', { timeout: 180000 }, async () => {
+  // Three words, six, a long one, and all the format takes, in words and in one.
+  const UNITS = ['kilometres per second', 'grams of carbon dioxide per kilometre', 'misclassifications', 'milligrams of paracetamol per kilogram of body weight over the whole of each day', 'x'.repeat(LIMITS.short)];
+  assert.equal(UNITS.at(-2).length, LIMITS.short);
+  const off = [];
+  for (const width of [320, 390]) {
+    for (const [size, k] of [['Normal', 1], ['Larger', 1.25]]) {
+      const lesson = { blocks: results.quicksort.result.structuredContent.lesson.blocks.map((b) => (b.type === 'practice' ? { ...b, problems: UNITS.map((unit) => ({ ...NUMBER(), unit, again: undefined })) } : b)) };
+      await lessonIn({ width, lesson }, async ({ tab, frame, seen }) => {
+        const card = now(frame);
+        const look = async (state, rows, comments) => {
+          await fitted(tab, frame, seen);
+          const is = await frame.evaluate(drawn, { phone: true, least: 44, k });
+          assert.deepEqual([is.rows, is.comments], [rows, comments], state);
+          off.push(...is.off.map((what) => `${width}px, ${size}, ${state}: ${what}`));
+        };
+        const missed = async (where) => {
+          await card.locator('.answer').fill('250000');
+          await look(`${where}, typed`, ['field'], []);
+          await press(frame); // Check
+          await look(`${where}, missed`, ['field ✗, wrong rule'], ['Not quite (wrong)']);
+        };
+        await press(frame);
+        await frame.locator('#settings-btn').click();
+        await frame.locator('label.seg', { hasText: new RegExp(`^${size}$`) }).click();
+        await frame.locator('#settings-btn').click();
+        await goTo(frame, 'practice');
+        for (const unit of UNITS) {
+          await missed(unit);
+          await beside(frame, 'Need a hint?').click();
+          await beside(frame, 'Show solution').click();
+          await press(frame); // Next problem
+        }
+        for (const [n, unit] of UNITS.entries()) {
+          await goTo(frame, `practice-${n}-review`);
+          assert.equal(await card.locator('.unit').innerText(), unit);
+          await missed(`the review of ${unit}`);
+        }
+      });
+    }
+  }
+  assert.deepEqual(off, []);
 });
