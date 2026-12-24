@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fitLabels } from '../src/page/doodle.js';
+import { checkLesson, LIMITS } from '../src/lesson/check.js';
 
 // The columns a drawing stands in: a card in a 360px, a 375px and a 390px phone, in Claude's side panel, in the chat and
 // on a wide screen. A picture is at most 360px tall, and 280px in the chat.
@@ -307,4 +308,40 @@ test('a label of the quiz is a number in a disc of its own size, and takes no ro
   const discs = on.map((id) => L.labels.find((l) => l.on === id));
   assert.deepEqual(discs.map(({ lines, box: [x0, y0, x1, y1] }) => [lines, Math.round(x1 - x0), Math.round(y1 - y0)]), ['1', '2', '3'].map((n) => [[n], 24, 24]));
   assert.ok(L.H < fitLabels(parts, { width: 324, height: HIGH }).H, 'less tall than with its names');
+});
+
+// How long a drawing keeps the page from answering is how much its labels are held against each other and the shapes.
+// It is counted here, as a clock would tell more of the machine.
+test('the biggest drawing a lesson may hold is laid out in so many comparisons, and those of real lessons in far fewer', async () => {
+  const { lesson } = await read('../docs/examples/balisong-y2k.json');
+  const all = Array.from({ length: LIMITS.shapes }, (_, i) => i);
+  // Parts in rows, with short names; and curves of as many points as they may have, all across each other, each with a
+  // label as long as it may be.
+  const parts = {
+    view: [160, 110],
+    shapes: all.map((i) => ({ id: `s${i}`, kind: 'circle', at: [10 + (i % 8) * 20, 11 + Math.floor(i / 8) * 22], r: 3 })),
+    labels: all.map((i) => ({ on: `s${i}`, text: `part ${i}` })),
+  };
+  const star = (cx, cy, turn) => Array.from({ length: LIMITS.points }, (_, k) => [cx + (k % 2 ? 55 : 18) * Math.cos(turn + (k * Math.PI) / 20), cy + (k % 2 ? 55 : 18) * Math.sin(turn + (k * Math.PI) / 20)]);
+  const stars = {
+    view: [200, 200],
+    shapes: all.map((i) => ({ id: `s${i}`, kind: 'path', closed: true, curve: true, points: star(60 + (i % 8) * 11, 60 + Math.floor(i / 8) * 16, i / 7) })),
+    labels: all.map((i) => ({ on: `s${i}`, text: `${i} is a part with a long name in a drawing that has as many as there may be`.padEnd(LIMITS.short, '.') })),
+  };
+  for (const [name, b] of Object.entries({ parts, stars })) {
+    assert.deepEqual(checkLesson({ ...lesson, blocks: [{ type: 'diagram', id: name, title: name, ...b }] }), [], `a lesson may hold the ${name}`);
+    for (const width of COLUMNS) {
+      for (const height of [CHAT, HIGH]) {
+        const L = fitLabels(b, { width, height });
+        assert.equal(L.labels.length, LIMITS.shapes);
+        assert.ok(L.compared <= 2000000, `${name} at ${width} by ${height}: ${L.compared} comparisons`);
+      }
+    }
+  }
+  for (const b of drawings) {
+    for (const width of COLUMNS) {
+      const { compared } = fitLabels(b, { width, height: CHAT });
+      assert.ok(compared < 100000, `${b.id} at ${width}px: ${compared} comparisons`);
+    }
+  }
 });

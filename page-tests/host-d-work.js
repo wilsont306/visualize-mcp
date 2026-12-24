@@ -1197,6 +1197,33 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
   });
 });
 
+test('a deck lays a drawing that its cards share out once, however many cards there are, and not again as one is turned', { timeout: 60000 }, async () => {
+  const [drawing] = DRAWINGS.filter((d) => d.id === 'cell-three');
+  const measured = {};
+  for (const many of [1, 20]) {
+    const cards = Array.from({ length: many }, (_, i) => ({ front: `Part ${i + 1}?`, back: 'This one.', diagram: drawing.id, highlight: [drawing.labels[i % drawing.labels.length].on] }));
+    await lessonIn('quicksort', { blocks: [drawing, { type: 'flashcards', id: 'deck', title: 'Its parts', cards, sources: [1] }] }, async ({ frame, card, settled }) => {
+      // Each time it is laid out its words are measured.
+      await frame.evaluate(() => {
+        const measure = CanvasRenderingContext2D.prototype.measureText;
+        globalThis.__measured = 0;
+        CanvasRenderingContext2D.prototype.measureText = function (words) {
+          globalThis.__measured += 1;
+          return measure.call(this, words);
+        };
+      });
+      await goTo(frame, 'deck');
+      await settled();
+      await press(frame); // Show the back
+      await until(() => card.locator('svg.doodle:visible .label').count(), (n) => n === drawing.labels.length, 'the drawing on the back');
+      await settled();
+      measured[many] = await frame.evaluate(() => globalThis.__measured);
+    });
+  }
+  assert.ok(measured[1] > drawing.labels.length, `its words are measured: ${JSON.stringify(measured)}`);
+  assert.equal(measured[20], measured[1]);
+});
+
 test('what a press changes keeps the button under the finger: the main button does not move from card to card, front or back, nor the pose buttons from pose to pose', { timeout: 60000 }, async () => {
   const place = (part) => part.evaluate((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().top].map(Math.round));
   await lessonIn('python-basics', { place: 'panel' }, async ({ frame, card, settled }) => {
