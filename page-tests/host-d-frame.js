@@ -16,9 +16,10 @@ useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 const STYLES = ['claude', 'paper', 'bold'];
 // Opens an example in a frame this wide. full: in the side panel or full screen (the page can't tell them apart), this
-// tall, with this much of its end under Claude's message box (box); else in the chat, which lets it be as tall as the cap.
-async function lessonIn({ width, height = 900, full = false, box = 0, cap = null, theme = 'dark', touch = width < 600, example = 'quicksort', photo = null, lesson }, use) {
-  const context = { ...claude(theme), displayMode: full ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...(box ? { safeAreaInsets: { top: 0, right: 0, bottom: box, left: 0 } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) };
+// tall, with this much of its end under Claude's message box (box), and of its start under what a phone has there (top);
+// else in the chat, which lets it be as tall as the cap.
+async function lessonIn({ width, height = 900, full = false, box = 0, top = 0, cap = null, theme = 'dark', touch = width < 600, example = 'quicksort', photo = null, lesson }, use) {
+  const context = { ...claude(theme), displayMode: full ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...(box || top ? { safeAreaInsets: { top, right: 0, bottom: box, left: 0 } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) };
   const host = await openHost(CAPS, context, { width, touch });
   const { tab, frame, seen } = host;
   tab.setDefaultTimeout(10000);
@@ -583,22 +584,29 @@ test('code typed in a box that grows with it stays in view, over the foot and Cl
   }
 });
 
+// How much of the view the host leaves clear of what it lays over its two ends.
+const clear = (frame) => frame.evaluate(() => ['top', 'bottom'].reduce((height, side) => height - (parseFloat(document.documentElement.style.getPropertyValue(`--safe-${side}`)) || 0), innerHeight));
+// A phone's keyboard takes this many pixels of a view this tall, whose end is under Claude's message box (box). An app may
+// say so either way: the frame gets shorter, or the inset at its end deeper.
+const KEYBOARDS = {
+  'a shorter frame': async ({ tab, setContext }, { height }, px) => {
+    await tab.setViewportSize({ width: 390, height: height - px });
+    setContext({});
+  },
+  'a deeper inset': async ({ setContext }, { box, top = 0 }, px) => setContext({ safeAreaInsets: { top, right: 0, bottom: box + px, left: 0 } }),
+};
+async function keyboardUp(host, how, view, px) {
+  await KEYBOARDS[how](host, view, px);
+  await until(() => clear(host.frame), (h) => h === view.height - view.box - (view.top ?? 0) - px, how);
+  await steady(host.frame);
+}
 test('on a phone in full screen, a text box tapped stays in view, with the main button, as the phone’s keyboard takes half the view, until the student scrolls; tapped again it is back', { timeout: 120000 }, async () => {
+  const phone = { width: 390, height: 780, box: 90 };
   for (const [example, id, field, view] of [['python-basics', 'predict-list', '.code-guess', 'steps'], ['quicksort', 'practice', '.answer', 'steps'], ['quicksort', 'practice', '.answer', 'whole']]) {
-    for (const [how, take] of [
-      ['a shorter frame', async ({ tab, setContext }, px) => {
-        await tab.setViewportSize({ width: 390, height: 780 - px });
-        setContext({});
-      }],
-      ['a deeper inset', async ({ setContext }, px) => setContext({ safeAreaInsets: { top: 0, right: 0, bottom: 90 + px, left: 0 } })],
-    ]) {
-      await lessonIn({ width: 390, height: 780, box: 90, full: true, example }, async (host) => {
+    for (const how of Object.keys(KEYBOARDS)) {
+      await lessonIn({ ...phone, full: true, example }, async (host) => {
         const { tab, frame } = host;
-        const keyboard = async (px) => {
-          await take(host, px);
-          await until(() => frame.evaluate(() => innerHeight - parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom'))), (h) => h === 690 - px, `${how}`);
-          await steady(frame);
-        };
+        const keyboard = (px) => keyboardUp(host, how, phone, px);
         const y = () => frame.evaluate(() => scrollY);
         const step = frame.locator(`#step-${id}`);
         const shows = async (what) => {
@@ -628,34 +636,36 @@ test('on a phone in full screen, a text box tapped stays in view, with the main 
   }
 });
 
-test('on a phone in full screen, the box for the count is in view as Try it opens under the 3D model, and stays in view as the phone’s keyboard comes up and a count is typed', { timeout: 120000 }, async () => {
-  for (const [height, keyboard, box] of [[640, 260, 90], [780, 300, 90], [844, 320, 0]]) {
-    await lessonIn({ width: 390, height, box, full: true, example: 'balisong-y2k' }, async ({ tab, frame, setContext }) => {
-      await goTo(frame, 'how');
-      const count = now(frame).locator('.try-it input');
-      while (!(await count.isVisible())) await press(frame);
-      // The box has the keyboard, and shows whole: nothing is over it, from one end to the other. The model is over it in
-      // the view, but for a view with no room for both.
-      const shows = async (what) => {
-        await steady(frame);
-        const { over, model } = await count.evaluate((field) => {
-          const r = field.getBoundingClientRect();
-          const rig = field.closest('.steps-body').querySelector('.steps-rig').getBoundingClientRect();
-          const end = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom')) || 0);
-          const at = [r.top + 2, (r.top + r.bottom) / 2, r.bottom - 2].map((y) => (y < end ? document.elementFromPoint(r.left + r.width / 2, y) : null));
-          return { over: at.map((e) => (e === field ? 'the box' : e?.className ?? 'nothing')), model: rig.top >= document.getElementById('head').getBoundingClientRect().bottom && rig.bottom <= r.top };
-        });
-        assert.ok(await count.evaluate((field) => field === document.activeElement), what);
-        assert.deepEqual({ over, model }, { over: ['the box', 'the box', 'the box'], model: (await frame.evaluate(() => innerHeight)) >= 550 }, what);
-      };
-      await shows(`${height}px as Try it opens`);
-      await tab.setViewportSize({ width: 390, height: height - keyboard });
-      setContext({});
-      await until(() => frame.evaluate(() => innerHeight), (h) => h === height - keyboard, 'a shorter frame');
-      await shows(`${height}px less the keyboard`);
-      await tab.keyboard.type('7');
-      await shows(`${height}px less the keyboard, with a count`);
-    });
+test('on a phone in full screen, the box for the count is in view as Try it opens under the 3D model, and stays in view as the phone’s keyboard comes up and a count is typed; with less than 550px of the view clear the model gives it its room', { timeout: 240000 }, async () => {
+  for (const [height, px, box, top = 0] of [[560, 220, 90], [640, 260, 90], [650, 260, 90, 47], [780, 300, 90], [844, 320, 0]]) {
+    for (const how of Object.keys(KEYBOARDS)) {
+      await lessonIn({ width: 390, height, box, top, full: true, example: 'balisong-y2k' }, async (host) => {
+        const { tab, frame } = host;
+        await goTo(frame, 'how');
+        const count = now(frame).locator('.try-it input');
+        while (!(await count.isVisible())) await press(frame);
+        // The box has the keyboard, and shows whole: nothing is over it, from one end to the other. The model is over it in
+        // the view, or is gone from it.
+        const shows = async (what) => {
+          await steady(frame);
+          const { over, model } = await count.evaluate((field) => {
+            const r = field.getBoundingClientRect();
+            const rig = field.closest('.steps-body').querySelector('.steps-rig').getBoundingClientRect();
+            const head = document.getElementById('head').getBoundingClientRect();
+            const end = innerHeight - (parseFloat(document.documentElement.style.getPropertyValue('--safe-bottom')) || 0);
+            const at = [r.top + 2, (r.top + r.bottom) / 2, r.bottom - 2].map((y) => (y < end ? document.elementFromPoint(r.left + r.width / 2, y) : null));
+            return { over: at.map((e) => (e === field ? 'the box' : e?.className ?? 'nothing')), model: rig.top >= head.bottom && rig.bottom <= r.top ? 'over the box' : rig.bottom <= head.top ? 'gone' : 'in the way' };
+          });
+          assert.ok(await count.evaluate((field) => field === document.activeElement), what);
+          assert.deepEqual({ over, model }, { over: ['the box', 'the box', 'the box'], model: (await clear(frame)) < 550 ? 'gone' : 'over the box' }, `${height}px, ${how}: ${what}`);
+        };
+        await shows('as Try it opens');
+        await keyboardUp(host, how, { height, box, top }, px);
+        await shows('over the keyboard');
+        await tab.keyboard.type('7');
+        await shows('over the keyboard, with a count');
+      });
+    }
   }
 });
 
