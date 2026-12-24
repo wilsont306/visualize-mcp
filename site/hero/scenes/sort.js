@@ -7,10 +7,16 @@ const WIDE = [[16, 24, 31, 35, 44, 50], [12, 20, 27, 38, 41, 47]], NARROW = [[16
 const CODE = ['<b>def</b> merge(<i>left</i>, <u>right</u>):', '    merged = []', '    <b>while</b> <i>left</i> <b>and</b> <u>right</u>:', '        <b>if</b> <i>left</i>[0] &lt;= <u>right</u>[0]:', '            merged.append(<i>left</i>.pop(0))', '        <b>else</b>:', '            merged.append(<u>right</u>.pop(0))', '    <b>return</b> merged + <i>left</i> + <u>right</u>'];
 const GAP = .452, SLOT = .468, SIDE = .36, TALL = .0295, BACK = 2.92, FRONT = 4.4, LOOK = .34, MOVE = .42, TOP = .073;
 
+// Where every number stands, on the desk and in the book.
+export function places(phone) {
+  const halves = phone ? NARROW : WIDE, half = halves[0].length, left = phone ? [-1.86, .5] : [-4.52, -1.469], first = phone ? -1.64 : -4.16;
+  return { halves, half, all: half * 2, left, first, home: (b) => left[b.side] + b.i * GAP, place: (k) => first + k * SLOT, BACK, FRONT, SIDE };
+}
+
 function mount(d) {
-  const halves = d.phone ? NARROW : WIDE, half = halves[0].length, all = half * 2, left = d.phone ? [-1.86, .5] : [-4.52, -1.469], first = d.phone ? -1.64 : -4.16;
+  const { halves, half, all, left, first, home, place } = places(d.phone);
   const add = (geometry, material, p, more = {}) => { const m = new T.Mesh(geometry, material); m.position.copy(p); Object.assign(m.userData, more); d.root.add(m); return m; };
-  const tint = [mat(C.blue), mat(C.red)], tray = mat(C.card), slot = mat(C.pale), home = (b) => left[b.side] + b.i * GAP, place = (k) => first + k * SLOT;
+  const tint = [mat(C.blue), mat(C.red)], tray = mat(C.card), slot = mat(C.pale);
 
   for (const [x, z, n, gap, name] of [[left[0], BACK, half, GAP, 'left half'], [left[1], BACK, half, GAP, 'right half'], [first, FRONT, all, SLOT, 'merged, in order']]) {
     add(cut((n - 1) * gap + .52, .07, .76, .01), tray, V(x + (n - 1) * gap / 2, .035, z + .1));
@@ -23,6 +29,7 @@ function mount(d) {
   const hint = d.names.appendChild(document.createElement('b')); hint.className = 'name hint'; hint.append('Take the', document.createElement('br'), 'smaller one');
   const W = 3.12, H = 2.2, sheet = d.phone ? null : add(cut(W, H, .05, .012), mat(C.white), V(), { clean: true }), code = sheet && d.names.appendChild(document.createElement('pre'));
   if (code) { code.className = 'code-sheet'; code.innerHTML = `${CODE.map((line) => `<span>${line}</span>`).join('')}<span class="count"></span>`; }
+  if (sheet) { const s = 1.226; sheet.position.set(5.6 / s - W / 2, H / 2, 23 - 23 / s); }
   const lines = code ? [...code.children].slice(0, -1) : [], over = [0, 0];
 
   // `done` numbers stand in front; `move` is what is under way: look at the pair, then carry one over.
@@ -41,16 +48,16 @@ function mount(d) {
   }
   // Puts everything back, all at once.
   function clear() { rewind = clock; for (const b of bars) { b.from = b.v; b.k = 0; } done = compared = 0; line = 3; move = null; d.say(); if (d.still) { bars.forEach((b) => { b.v = 0; }); rewind = null; } names(); d.shade(); }
-  for (let k = 0; k < half - 1; k++) { const b = smaller(); b.k = ++done; b.v = 1; compared++; } names();   // the picture at rest: under way, with a pair to choose from
+  for (let k = 0; k < Math.floor(half / 2); k++) { const b = smaller(); b.k = ++done; b.v = 1; compared++; } names();   // the picture at rest: under way, with a pair to choose from
 
-  const pin = (el, p, dx = 0, dy = 0, size = 1) => { const [x, y, s] = d.spot(p), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k}px) scale(${k * size})`; };
+  // Writing on a thing: it stands up with it.
+  const pin = (el, p, on, dx = 0, dy = 0, size = 1) => { const up = d.up(on), [x, y, s] = d.spot(p, up), k = s * d.k / 100; el.style.transform = `translate(${x + dx * k}px, ${y + dy * k * up}px) scale(${k * size}, ${k * size * up})`; };
   return {
     act() {
       if (d.still) { if (done === all) clear(); fresh = false; carry(true); if (done < all) d.button('Next'); return; }
       if (running) { running = false; d.button('Go on'); names(); return; }
       if (fresh || done === all) clear(); fresh = false; running = true; d.button('Pause'); names(); if (!move && rewind === null) carry(true);
     },
-    size() { if (!sheet) return; const s = 1.226; sheet.position.set(5.6 / s - W / 2, H / 2, 23 - 23 / s); pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03)); },
     tick(t, dt) {
       clock = t; let moved = false;
       if (rewind !== null) { const u = ease((t - rewind) / .6); for (const b of bars) b.v = b.from * (1 - u); moved = true; if (u === 1) { rewind = null; if (running) carry(true); } }
@@ -59,9 +66,10 @@ function mount(d) {
       for (const b of bars) {
         const up = two?.includes(b) && over[b.side] && !running ? .1 : 0; if (b.lift !== up) { b.lift = d.still ? up : Math.abs(up - b.lift) < .004 ? up : mix(b.lift, up, Math.min(1, dt * 14)); moved = true; }
         const slotted = b.k || b.last || 1; if (b.k) b.last = b.k; const x = mix(home(b), place(slotted - 1), b.v), y = TOP + Math.sin(b.v * Math.PI) * .5 + b.lift, z = mix(BACK, FRONT, b.v); b.block.position.set(x, y + b.h / 2, z);
-        pin(b.tag, V(x, y + b.h, z + SIDE / 2), -9.6, 9, .94);
+        pin(b.tag, V(x, y + b.h, z + SIDE / 2), b.block.position, -9.6, 9, .94);
       }
-      hint.hidden = !fresh; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
+      if (code) pin(code, V(sheet.position.x - W / 2, H, sheet.position.z + .03), sheet.position);
+      hint.hidden = !fresh || d.up(V(-1.4, 0, BACK)) < 1; const [hx, hy] = d.spot(V((home(bars[half - 1]) + home(front(1) ?? bars[half])) / 2, .62, BACK)); hint.style.transform = `translate(${hx}px, ${hy}px) translate(-50%, -50%)`;
       const shown = move?.two ?? pair(); marks.forEach((m, side) => { m.visible = !!shown; if (!shown) return; const b = shown[side]; m.position.x = home(b); const [x, y, s] = d.spot(V(home(b), TOP, BACK + SIDE / 2)), w = Math.max(44, SIDE * d.k * s), h = Math.max(44, b.h * d.k * s); Object.assign(picks[side].style, { transform: `translate(${x - w / 2}px, ${y - h}px)`, width: `${w}px`, height: `${h}px` }); });
       lines.forEach((el, j) => el.classList.toggle('now', j === line)); if (code) code.lastChild.textContent = `${compared} comparison${compared === 1 ? '' : 's'}`; if (moved) d.shade();
     },

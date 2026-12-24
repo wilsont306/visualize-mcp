@@ -13,28 +13,50 @@ export const C = {
   yellow: 0xffe27a, straw: 0xf8e6a8, cream: 0xfaf0cd,
   green: 0xb7d8c6, mint: 0xe0efe6, grey: 0xc9d1e0,
 };
+const EYE = 12.5, FAR = 23, SQUARE = 28;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const mat = (color, more = {}) => new T.MeshStandardMaterial({ color, roughness: .78, envMapIntensity: .55, ...more });
+// While the line between book and desk moves, what it has just passed stands up out of the page: `line` is where it is
+// (-1 left to 1 right), `wave` how far behind it things are still rising. At rest the wave is 0 and everything stands.
+const rise = { line: { value: -2 }, wave: { value: 0 } };
+// A thing with a `pivot` (w = 2) stands up as one piece, anything else point by point.
+const RISING = `uniform float line, wave; attribute vec4 pivot;
+float risen(vec4 q) {
+  if (wave < .0001) return 1.;
+  if (pivot.w > 1.5) {
+    q = vec4(pivot.xyz, 1.);
+    #ifdef USE_INSTANCING
+      q = instanceMatrix * q;
+    #endif
+    q = modelViewMatrix * q;
+  }
+  vec4 c = projectionMatrix * q; return smoothstep(0., wave, c.x / c.w - line);
+}
+`;
+export const mat = (color, more = {}) => {
+  const m = new T.MeshStandardMaterial({ color, roughness: .78, envMapIntensity: .55, ...more });
+  m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, rise); shader.vertexShader = shader.vertexShader.replace('void main() {', `${RISING}void main() {`).replace('#include <project_vertex>', `#include <project_vertex>\n mvPosition.y = mix(${-EYE.toFixed(1)}, mvPosition.y, risen(mvPosition)); gl_Position = projectionMatrix * mvPosition;`); };
+  return m;
+};
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const mix = (a, b, u) => a + (b - a) * u;
 export const ease = (u) => (u = clamp(u), u * u * (3 - 2 * u));
 export const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-const EYE = 12.5, FAR = 23, SQUARE = 28;
-
 /* ---- The pen: the same shape a hair larger, seen from the inside ---- */
 const pen = (width, color) => new T.ShaderMaterial({
-  side: T.BackSide, uniforms: { width: { value: width }, color: { value: new T.Color(color) } },
-  vertexShader: `uniform float width;
+  side: T.BackSide, uniforms: { ...rise, width: { value: width }, color: { value: new T.Color(color) } },
+  vertexShader: `uniform float width; ${RISING}
     void main() {
       vec4 p = vec4(position, 1.); vec3 n = normal;
       #ifdef USE_INSTANCING
         p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
       #endif
-      vec4 q = modelViewMatrix * p; q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
+      vec4 q = modelViewMatrix * p; q.y = mix(${-EYE.toFixed(1)}, q.y, risen(q)); q.xyz += normalize(normalMatrix * n) * width * -q.z; gl_Position = projectionMatrix * q;
     }`,
   fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.); }',
 });
+
+const whole = (g) => { if (g.attributes.pivot) return; g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), n = g.attributes.position.count, all = new Float32Array(n * 4); for (let i = 0; i < n; i++) all.set([c.x, c.y, c.z, 2], i * 4); g.setAttribute('pivot', new T.BufferAttribute(all, 4)); };
 
 /* ---- The desk ---- */
 export function desk(stage, { still }) {
@@ -66,7 +88,11 @@ export function desk(stage, { still }) {
   const d = {
     still, stage, names, scene, root: new T.Group(), k: 100, W: 0, H: 0, F: 0, phone: false,
     // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there
-    spot(p) { const s = FAR / (FAR - p.z); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - p.y) * d.k * s - EYE * d.k, s]; },
+    spot(p, up = d.up(p)) { const s = FAR / (FAR - p.z); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - p.y * up) * d.k * s - EYE * d.k, s]; },
+    // how far a thing at p has stood up out of the page, 0 to 1
+    up(p) { return rise.wave.value > .0001 ? ease((p.x * d.k * FAR / (FAR - p.z) / d.W * 2 - rise.line.value) / rise.wave.value) : 1; },
+    // the line between book and desk, in pixels, and how much things behind it are still rising
+    part(x, wave) { rise.line.value = x / d.W * 2 - 1; rise.wave.value = wave; d.wake(); },
     // the place at height y that lies under a pixel of the stage
     under(x, y, height = 0) { const s = (y - d.F + EYE * d.k) / ((EYE - height) * d.k); return V((x - d.W / 2) / d.k / s, height, FAR - FAR / s); },
     // the first of these things under a pixel of the stage
@@ -75,7 +101,7 @@ export function desk(stage, { still }) {
     dress(thing) {
       const all = []; thing.traverse((m) => { if (m.isMesh && !m.userData.quiet && !m.userData.dressed) all.push(m); });
       for (const m of all) {
-        const { fine, bare, flat: lies, clean } = m.userData; m.userData.dressed = true; m.castShadow = !lies; m.receiveShadow = !clean; if (bare || lies) continue;
+        const { fine, bare, flat: lies, clean } = m.userData; m.userData.dressed = true; if (m.geometry.userData.whole) whole(m.geometry); m.castShadow = !lies; m.receiveShadow = !clean; if (bare || lies) continue;
         const o = m.isInstancedMesh ? new T.InstancedMesh(m.geometry, thin, m.count) : new T.Mesh(m.geometry, fine ? thin : bold); if (m.isInstancedMesh) { o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; }
         o.userData.quiet = true; o.raycast = () => {}; m.add(o);
       }

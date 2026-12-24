@@ -2,8 +2,8 @@
 import { RoundedBoxGeometry } from '../vendor/three.js';
 import { T, V } from './desk.js';
 
-// A block cut from board: the edge only catches the light.
-export const cut = (w, h, d, r = .014) => new RoundedBoxGeometry(w, h, d, 2, r);
+// A block cut from board: the edge only catches the light. It stands up out of the book in one piece.
+export const cut = (w, h, d, r = .014) => { const g = new RoundedBoxGeometry(w, h, d, 2, r); g.userData.whole = true; return g; };
 export const dot = (r, detail = 16) => new T.SphereGeometry(r, detail, Math.round(detail * .75));
 export const ngon = (n, r, x = 0, turn = 0) => Array.from({ length: n }, (_, i) => { const a = turn + i / n * Math.PI * 2; return [x + Math.cos(a) * r, Math.sin(a) * r]; });
 // A flat shape of some thickness, standing upright and facing the reader.

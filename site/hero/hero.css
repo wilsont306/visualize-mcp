@@ -33,3 +33,13 @@
 .code-sheet { box-sizing: border-box; width: 312px; margin: 0; padding: 16px 0 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: pre; transform-origin: 0 0; }
 .code-sheet span { display: block; padding: 0 18px; } .code-sheet .now { background: #ffe98a; } .code-sheet b { font-weight: 700; } .code-sheet i { color: #3c66bd; font-style: normal; } .code-sheet u { color: #b8402d; text-decoration: none; }
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
+
+/* The book: the same thing flat on a printed page, up to the line that brings it onto the desk. */
+.book { z-index: 1; pointer-events: auto; } .book svg { display: block; } .book .leaf { fill: #f5f3ec; stroke: #2b2a28; stroke-width: 1.2; }
+.book text { fill: #2b2a28; font-family: Newsreader, Georgia, serif; white-space: pre; } .book .bold { font-weight: 700; } .book .slant { font-style: italic; } .book .rules { font-family: var(--mono); }
+/* the line, its handle, and what is on either side */
+.hero-stage > .seam { z-index: 2; inset: var(--fold) auto var(--foot) -22px; width: 44px; height: auto; cursor: ew-resize; touch-action: pan-y; }
+.seam::before { content: ''; position: absolute; inset: 0 auto 0 21px; width: 2px; background: var(--ink); }
+.seam i { position: absolute; left: 50%; bottom: 34%; display: grid; place-items: center; width: 40px; height: 32px; margin-left: -20px; border: 1.5px solid var(--ink); border-radius: 6px; background: #ffe27a; transition: background .15s; } .seam:hover i, .seam.held i { background: #ffd84d; } .seam svg { width: 22px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.seam b { position: absolute; bottom: 14px; padding: 3px 8px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: opacity .2s; } .seam-from { right: 32px; } .seam-to { left: 32px; } .seam.at-start .seam-from, .seam.at-end .seam-to { opacity: 0; }
+.hero-stage > .seam-range { inset: auto auto 0 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; } .hero-stage:has(.seam-range:focus-visible) .seam i { outline: 3px solid var(--blue); outline-offset: 3px; }
