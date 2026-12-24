@@ -26,8 +26,9 @@ const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: 
 // choose: what the student picks in the settings, by its words there. change: other values for some of the lesson's
 // blocks, by their id. python: the page gets Python from a local copy ('runs'), is refused it ('fails'), or is left
 // loading it. photo: a step's photo, by the step's id, in this shape. cap: how tall the chat lets the view be. only: the
-// ids of the blocks the lesson has, if not all. chat: what becomes of its messages (TAKES).
-async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, python, photo, cap, only, chat = 'takes' }, use) {
+// ids of the blocks the lesson has, if not all. chat: what becomes of its messages (TAKES). start: the button of the first
+// card that begins the lesson, if not the main one.
+async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACES[place].width, full = PLACES[place].full ?? false, height = 900, choose = [], change = {}, python, photo, cap, only, chat = 'takes', start }, use) {
   const { touch = false } = PLACES[place];
   const context = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...(cap ? { containerDimensions: { maxHeight: cap } } : {}) };
   const host = await openHost(TAKES[chat], context, { width, touch });
@@ -53,7 +54,7 @@ async function lessonIn(example, { theme = 'dark', place = 'chat', width = PLACE
       await frame.locator('#full-top:visible, #full-btn:visible').click();
       await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
     }
-    await press(frame);
+    await (start ? button(now(frame), start) : primary(frame)).click();
     if (choose.length) {
       await frame.locator('#settings-btn').click();
       for (const words of choose) await frame.locator('#settings').getByRole('radio', { name: words, exact: true }).check();
@@ -589,6 +590,40 @@ test('nothing under the caption and the count moves from move to move, however l
     }
   }
   assert.deepEqual([...grew], ['full', 'panel', 'phone'], 'the count comes to take another line in each place');
+});
+
+test('before the first move the caption sends the student only to buttons that are on the card: with the run at the foot and with its practice, whichever of the two the step opened on, and nothing over the folds moves between them', { timeout: 120000 }, async () => {
+  for (const [i, place] of Object.keys(PLACES).entries()) {
+    for (const start of [undefined, 'I can already: test me']) {
+      await lessonIn('quicksort', { place, start, theme: ['dark', 'light'][i % 2] }, async ({ frame, card, settled }) => {
+        if (!start) await goTo(frame, 'run');
+        await settled();
+        const seen = () =>
+          card.evaluate((step) => {
+            const from = step.querySelector('.bars').getBoundingClientRect().top;
+            return {
+              says: step.querySelector('.algo-note').innerText,
+              ready: [...step.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.disabled).map((b) => b.innerText.trim()),
+              places: ['.algo-caption', '.algo-key', '.algo-controls', '.algo-folds'].map((part) => Math.round(step.querySelector(part).getBoundingClientRect().top - from)),
+            };
+          });
+        const states = [await seen()];
+        for (const press of start ? ['Back to the run', 'Back to the practice'] : ['Try one yourself', 'Back to the run']) {
+          await button(card, press).click();
+          await settled();
+          states.push(await seen());
+        }
+        // Every name a button has in one of them, the longest first: "Back to the run" is not Back.
+        const names = [...new Set(states.flatMap((s) => s.ready))].filter(Boolean).sort((a, b) => b.length - a.length);
+        for (const { says, ready, places } of states) {
+          const named = says.match(new RegExp(`\\b(${names.join('|')})\\b`, 'g')) ?? [];
+          assert.ok(named.length > 0 && named.every((name) => ready.includes(name)), `${place}: the caption says "${says}", and the card has ${ready.join(', ')}`);
+          assert.deepEqual(places, states[0].places, `${place}: what is over the folds stays where it is`);
+        }
+        assert.equal(states[2].says, states[0].says);
+      });
+    }
+  }
 });
 
 test("where the run's words wrap on a narrow phone, no line of its counts starts with the dot between two, in the line under the bars and in the comparisons each order of the same numbers took, and each mark of the key is level with the first line of what it means", { timeout: 60000 }, async () => {

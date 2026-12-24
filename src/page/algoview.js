@@ -44,7 +44,9 @@ const ORDERS = ['shuffled', 'in order', 'reversed'];
 const ascending = (a) => [...a].sort((x, y) => x - y);
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const orderOf = (a) => (same(a, ascending(a)) ? 'in order' : same(a, ascending(a).reverse()) ? 'reversed' : 'shuffled');
+// What the caption says before the first move: with the run's buttons at the foot, and with the practice's.
 const START = 'Press Next move to see the first move, or Play to watch them all.';
+const WAITING = 'Press Back to the run to see how these numbers are sorted.';
 // What Predict asks, once per round after the first.
 const PREDICT = {
   bubble: 'Predict what each pass carries to the end',
@@ -204,7 +206,7 @@ export function algorithmBlock(b, ctx) {
     const writes = sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0);
     const compares = sofar.filter((x) => x.op === 'compare').length;
     count.replaceChildren(...counts(k + 1, compares, writes));
-    note.replaceChildren(...moveWords(!s ? START : end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
+    if (s) note.replaceChildren(...moveWords(end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
     back.disabled = k < 0;
     turnTo();
     runs.hidden = took.size < 2 && !reordered();
@@ -238,7 +240,7 @@ export function algorithmBlock(b, ctx) {
   // totals are left out of the caption: the practice comes up with them.
   const unseen = (tag, words) => el(tag, { className: 'sizer', ariaHidden: 'true' }, ...words);
   function hold() {
-    caption.replaceChildren(note, ...[...new Set([START, ...run.steps.map((s) => s.note)])].map((words) => unseen('p', moveWords(words))));
+    caption.replaceChildren(note, ...[...new Set([START, WAITING, ...run.steps.map((s) => s.note)])].map((words) => unseen('p', moveWords(words))));
     tally.replaceChildren(count, unseen('span', counts(run.steps.length, run.comparisons, run.writes)));
   }
 
@@ -259,10 +261,12 @@ export function algorithmBlock(b, ctx) {
     c.primary('Next move', nextMove);
     turnTo();
   }
-  // What the button under the run turns the foot to. At the run's end there is no move to go back to.
+  // What the button under the run turns the foot to. At the run's end there is no move to go back to. Before the first
+  // move the caption names the button that leads to it, which is this one while the practice has the foot.
   function turnTo() {
     turn.textContent = practising ? 'Back to the run' : problem ? 'Back to the practice' : 'Try one yourself';
     turn.hidden = Boolean(practising) && k === run.steps.length - 1;
+    if (k < 0) note.textContent = practising ? WAITING : START;
   }
 
   function stop() {
