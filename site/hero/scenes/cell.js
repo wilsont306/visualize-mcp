@@ -3,7 +3,7 @@
 import { C, T, V, clamp, ease, mat, mix, pens, random } from '../desk.js';
 import { between, glue, grain, many, print, tube } from '../parts.js';
 
-const TAU = Math.PI * 2, SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff;
+const TAU = Math.PI * 2, SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff, INK = { thin: new T.Color(C.soft), bold: new T.Color(C.line) }, FAINT = new T.Color(.93, .95, 1);
 
 // What the parts are called and what each does, in at most six words. The first six have a label of their own.
 const PARTS = {
@@ -13,17 +13,17 @@ const PARTS = {
   smooth: ['Smooth ER', 'Makes fats and stores calcium'], vesicle: ['Vesicle', 'Carries cargo around the cell'], thread: ['Microtubule', 'A track that vesicles ride on'], hub: ['Centrioles', 'Sit where the tracks begin'],
   perox: ['Peroxisome', 'Breaks down fats and poisons'], gate: ['Channel protein', 'A gate through the membrane'],
 };
-// The way of a protein: when each stage begins, its most telling moment, the parts at work, whose label comes forward, what is said.
+// The way of a protein: when each stage begins, its most telling moment, the parts at work, the part that is named, what is said.
 const STAGES = [
   { from: 0, pose: 1.35, parts: ['nucleus', 'dna'], label: 'nucleus', line: 'A recipe in the DNA is copied' },
-  { from: 1.7, pose: 2.75, parts: ['nucleus', 'pore'], label: 'nucleus', line: 'The copy, a message, leaves by a pore' },
-  { from: 3, pose: 4.2, parts: ['rough'], label: 'rough', line: 'A ribosome reads it and builds a protein' },
+  { from: 1.7, pose: 2.75, parts: ['nucleus', 'pore'], label: 'pore', line: 'The copy, a message, leaves by a pore' },
+  { from: 3, pose: 4.2, parts: ['rough'], label: 'ribosome', line: 'A ribosome reads it and builds a protein' },
   { from: 4.75, pose: 5.6, parts: ['rough'], label: 'rough', line: 'The protein folds inside the rough ER' },
-  { from: 5.95, pose: 6.75, parts: ['thread', 'vesicle'], line: 'A small bag, a vesicle, carries it on' },
+  { from: 5.95, pose: 6.75, parts: ['thread'], label: 'vesicle', line: 'A small bag, a vesicle, carries it on' },
   { from: 7.4, pose: 8.45, parts: ['golgi'], label: 'golgi', line: 'The Golgi finishes it and sorts it' },
-  { from: 8.95, pose: 9.75, parts: ['thread', 'vesicle'], line: 'Another vesicle takes it to the membrane' },
+  { from: 8.95, pose: 9.75, parts: ['thread'], label: 'vesicle', line: 'Another vesicle takes it to the membrane' },
   { from: 10.3, pose: 10.95, parts: ['membrane'], label: 'membrane', line: 'The two join, and the protein is out' },
-], END = 11.7, LAST = 'Insulin leaves your cells this way', ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
+], END = 11.7, LAST = 'This is how insulin leaves a cell', ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
 const STRAW = { golgi: .4, pore: .4, tails: .6 };   // straw is close to yellow, so these stay a little back while the way is told
 
 // Where things are: [x, z, …] from the middle of the cell. Turns are seen from the nucleus, or for the exit from the middle of the cell.
@@ -36,12 +36,13 @@ const WIDE = {
     [[-.06, -2.14], [-.06, -1.82]], [[.82, -2.09], [.82, -1.77]], [[1.6, -1.92], [1.6, -1.6]], [[-.48, -2.28], [-.5, -2.02], [-.86, -1.86]], [[-.5, -1.68], [-.42, -1.38], [-.02, -1.3], [.3, -1.42], [.4, -1.7]], [[1.2, -1.54], [1.1, -1.24], [.72, -1.16], [.3, -1.42]],
   ],
   golgi: [1.42, .55, .98, .3, .1],                                                                                                        // … half length, step from sac to sac, half width
-  mitochondria: [[3.6, -1.12, .3, .95], [4.05, 1.17, .36, .92], [-4.4, 1.02, -.5, .88], [-.28, 2.08, -.1, .85]],
-  lysosomes: [[4.86, -.42, .29], [2.72, -1.95, .23], [-4.95, -.3, .25], [2.72, 1.93, .26], [-3.05, 1.9, .21]], peroxisomes: [[1.02, -.72, .19]],
-  tracks: [[[1.2, -.35], [2.2, -.95], [2.6, -1.4]], [[1.3, -.15], [2.9, -.5], [4.2, -.3]], [[1.6, .8], [2.6, 1.3], [3.2, 1.72], [3.75, 1.86]], [[.9, .95], [1.5, 1.75], [2.2, 2.2]], [[.5, 1.1], [.75, 1.8], [1, 2.4]], [[-.3, .98], [-.75, 1.5], [-1.4, 1.95], [-1.9, 2.3]], [[.1, -.4], [-.1, -.75], [.05, -1.02]]],
+  mitochondria: [[3.85, -1.2, .3, .95], [4.05, 1.17, .36, .92], [-4.4, 1.02, -.5, .88], [-.28, 2.08, -.1, .85]],
+  lysosomes: [[4.86, -.42, .29], [2.52, -1.92, .21], [-4.95, -.3, .25], [2.72, 1.93, .26], [-3.05, 1.9, .21]], peroxisomes: [[1.02, -.72, .19]],
+  tracks: [[[1.2, -.35], [2.2, -.95], [2.6, -1.4]], [[1.3, -.15], [2.9, -.5], [4.2, -.3]], [[1.6, .8], [2.6, 1.3], [3.2, 1.72], [3.75, 1.86]], [[.9, .95], [1.5, 1.75], [2.2, 2.2]], [[.5, 1.1], [.75, 1.8], [1, 2.4]], [[-.3, .98], [-.75, 1.5], [-1.4, 1.95], [-1.9, 2.3]]],
   rides: [[[-1.55, 1.57], [-.85, 1.42], [-.05, 1.12], [.65, .8], [1.12, .6]], [[2.95, .52], [3.5, .33], [4.2, .2], [4.9, .1], [5.44, 0]]],   // the two tracks the protein is carried along
   traffic: [[0, .1, .96, 34, .55], [1, .04, .97, 38, .42], [2, .1, 1, 30, .7], [3, .66, 1, 30, .35], [4, .64, 1, 34, .5], [5, .12, 1, 36, .62], [6, .1, .9, 32, .25], [7, 1, .12, 40, .45]],   // vesicles at rest: which track, from where to where, seconds, head start
-  labels: { nucleus: [[-2.15, .55, -.62], [-330, 18]], rough: [[-3.86, .4, -.84], [-438, 48]], membrane: [[-5.3, .05, -1.45], [-540, 82]], golgi: [[1.72, .44, -.18], [300, 18]], mito: [[3.75, .46, -1.35], [438, 48]], lyso: [[4.9, .3, -.5], [528, 76]] }, leave: [6, -74],
+  gates: [223, 20, 116, 141],                                                                                                             // where channels stand in the membrane, counted in lipids from the exit
+  labels: { nucleus: [[-2.05, .5, -.78], [-250, 12]], rough: [[-3.86, .4, -.84], [-392, 37]], membrane: [[-5.42, .06, -1.13], [-524, 68]], golgi: [[2.66, .44, -.33], [290, 12]], mito: [[4.16, .46, -1.42], [414, 37]], lyso: [[4.9, .3, -.5], [524, 68]] }, leave: [6, -52],
   gene: [3.85, 2.75], pore: 6, seat: 3, exit: 0, out: [[6.72, 0], [6.62, .5], [6.7, -.42], [6.42, .95], [6.94, .24]],                    // the gene's turns, which pore, where the ribosome sits, where the protein leaves and floats
 };
 
@@ -72,34 +73,44 @@ function channels(strands, step = .05) {
     const n = j * w + i, inside = [n, n + 1, n + w + 1, n + w].map((q) => field[q] < 0);
     for (let k = 0; k < 4; k++) if (inside[k] && !inside[(k + 1) % 4]) { let m = k + 1; while (inside[m % 4] || !inside[(m + 1) % 4]) m++; next.set(side(i, j, k), side(i, j, m % 4)); }
   }
-  const slope = (n) => [field[n + 1] - field[n - 1], field[n + w] - field[n - w]];
-  const at = (id) => { const n = id >> 1, down = id % 2, m = n + (down ? w : 1), u = field[n] / (field[n] - field[m]), [a, b] = slope(n), [p, q] = slope(m), nx = mix(a, p, u), nz = mix(b, q, u), l = Math.hypot(nx, nz); return [low[0] + (n % w + (down ? 0 : u)) * step, low[1] + (Math.floor(n / w) + (down ? u : 0)) * step, nx / l, nz / l]; };
-  const loops = []; while (next.size) { const loop = []; let id = next.keys().next().value; while (next.has(id)) { loop.push(at(id)); const to = next.get(id); next.delete(id); id = to; } loops.push(loop); }
+  const at = (id) => { const n = id >> 1, down = id % 2, m = n + (down ? w : 1), u = field[n] / (field[n] - field[m]); return [low[0] + (n % w + (down ? 0 : u)) * step, low[1] + (Math.floor(n / w) + (down ? u : 0)) * step]; };
+  const loops = []; while (next.size) { const loop = []; let id = next.keys().next().value; while (next.has(id)) { const p = at(id), to = next.get(id), last = loop.at(-1); if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > step * .6) loop.push(p); next.delete(id); id = to; } if (Math.hypot(loop[0][0] - loop.at(-1)[0], loop[0][1] - loop.at(-1)[1]) < step * .6) loop.pop(); loops.push(outward(loop)); }
   return loops.sort((a, b) => b.length - a.length);
 }
 
 /* ---- Bags ---- */
-// A bag cut open: its outline, swept with the shape of its wall, [out, up, colour] from the foot over the rim and down inside.
+// A bag cut open: its outline, swept with the shape of its wall, [out, up, colour] from the foot over the rim and down inside; `wall` may be a function of x and z.
 function bag(line, wall, closed = true) {
-  const n = line.length, m = wall.length, place = [], normal = [], color = [], index = [], tint = new T.Color();
-  const lean = wall.map((w, j) => { let a = 0, b = 0; for (const [p, q] of [[wall[j - 1], w], [w, wall[j + 1]]]) if (p && q) { a += q[1] - p[1]; b += p[0] - q[0]; } const l = Math.hypot(a, b); return [a / l, b / l]; });
-  for (let i = 0; i < n + closed; i++) { const [x, z, nx, nz] = line[i % n]; wall.forEach(([out, up, tone], j) => { place.push(x + nx * out, up, z + nz * out); normal.push(nx * lean[j][0], lean[j][1], nz * lean[j][0]); tint.set(typeof tone === 'function' ? tone(x) : tone); color.push(tint.r, tint.g, tint.b); if (i < n + closed - 1 && j < m - 1) { const k = i * m + j; index.push(k, k + 1, k + m, k + 1, k + m + 1, k + m); } }); }
+  const n = line.length, place = [], normal = [], color = [], index = [], tint = new T.Color(); let shape, lean;
+  for (let i = 0; i < n + closed; i++) {
+    const [x, z, nx, nz] = line[i % n], now = typeof wall === 'function' ? wall(x, z) : wall, m = now.length;
+    if (now !== shape) { shape = now; lean = now.map((w, j) => { let a = 0, b = 0; for (const [p, q] of [[now[j - 1], w], [w, now[j + 1]]]) if (p && q) { a += q[1] - p[1]; b += p[0] - q[0]; } const l = Math.hypot(a, b); return [a / l, b / l]; }); }
+    now.forEach(([out, up, tone], j) => { place.push(x + nx * out, up, z + nz * out); normal.push(nx * lean[j][0], lean[j][1], nz * lean[j][0]); tint.set(tone); color.push(tint.r, tint.g, tint.b); if (i < n + closed - 1 && j < m - 1) { const k = i * m + j; index.push(k, k + 1, k + m, k + 1, k + m + 1, k + m); } });
+  }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(place, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3)); g.setAttribute('color', new T.Float32BufferAttribute(color, 3)); g.setIndex(index); return g;
 }
-// What a bag is filled with, up to this height.
+// What a bag is filled with, up to this height, maybe a function of x and z.
 function fill(line, inset, up, holes = []) {
-  const flat = (l) => l.map(([x, z, nx, nz]) => new T.Vector2(x - nx * inset, nz * inset - z)), s = new T.Shape(flat(line)); s.holes = holes.map((hole) => new T.Path(flat(hole))); return new T.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, up, 0);
+  const flat = (l) => l.map(([x, z, nx, nz]) => new T.Vector2(x - nx * inset, nz * inset - z)), s = new T.Shape(flat(line)); s.holes = holes.map((hole) => new T.Path(flat(hole)));
+  const g = new T.ShapeGeometry(s).rotateX(-Math.PI / 2), place = g.attributes.position; for (let i = 0; i < place.count; i++) place.setY(i, typeof up === 'function' ? up(place.getX(i), place.getZ(i)) : up); return g;
 }
 // An upright wall with a cut edge, and a belly that curves in below.
 const upright = (high, thick, side, rim, inner, floor, foot = 0) => [[0, foot, side], [0, high - .014, side], [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
 const belly = (r, high, thick, side, rim, inner, floor) => [...[-1.05, -.78, -.52, -.26, 0].map((a) => [r * (Math.cos(a) - 1), high - .014 + Math.sin(a) * r, side]).filter(([, y]) => y > -.12), [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
 const ball = (side, rim, inner) => { const line = round(0, 0, 1, 32); return glue([[bag(line, belly(1, 1.02, .15, side, rim, inner, .6))], [fill(line, .14, .62), inner]]); };
+// Paint that turns to plain paper: by veil.x, and where the rough ER has become the smooth one by veil.y.
+const paper = (veil) => {
+  const m = mat(0xffffff, { vertexColors: true }); m.onBeforeCompile = (s) => {
+    s.uniforms.veil = { value: veil }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float across;').replace('#include <begin_vertex>', '#include <begin_vertex>\nacross = position.z < 0. ? position.x : -9.;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 veil; varying float across;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, 1.), mix(veil.x, veil.y, smoothstep(-2.2, -1.1, across)));');
+  }; return m;
+};
 const ribosome = (k = 1) => glue([[grain(.042 * k, { sides: 12, line: .009, tone: C.navy })], [grain(.03 * k, { sides: 10, line: .009, x: .034 * k, y: .036 * k, tone: 0x6f95df })]]);
 
 function mount(d) {
   const L = WIDE, rnd = random(5), g = new T.Group(), on = new T.Matrix4().compose(L.at, new T.Quaternion(), V(L.size, L.size, L.size)), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = [[...L.hub, .35]]; g.applyMatrix4(on); d.root.add(g);
-  // Every part has paint and pens of its own, so that it can step back towards the paper while another one is looked at.
-  const skins = {}, solid = [], skin = (name) => { if (!skins[name]) { const own = pens(); skins[name] = { paint: mat(0xffffff, { vertexColors: true }), pens: own, ink: Object.values(own).map((pen) => [pen.uniforms.color.value, pen.uniforms.color.value.clone()]), veil: 0 }; } return skins[name]; };
+  // Every part has paint and pens of its own, so that it can turn to plain paper while another one is looked at.
+  const skins = {}, solid = [], pale = (pen, full, v) => pen.uniforms.color.value.copy(full).lerp(FAINT, v), skin = (name) => (skins[name] ??= (() => { const veil = new T.Vector2(), own = pens(); return { veil: 0, paint: paper(veil), pens: own, show(v) { veil.set(v, v); for (const k in own) pale(own[k], INK[k], v); } }; })());
   const put = (part, m, use) => { Object.assign(m.userData, { part, pens: skin(part).pens }, use); g.add(m); solid.push(m); return m; };   // `part` in `use`: what it belongs to, if only its paint is its own
   const add = (part, geometry, use) => put(part, new T.Mesh(geometry, skin(part).paint), use), crowd = (part, geometry, list, use) => put(part, many(geometry, skin(part).paint, list), use);
   const small = (part, geometry, list, use) => crowd(part, geometry, list, { flat: true, ...use });                                 // grains bring their own outline and throw no shadow
@@ -114,18 +125,18 @@ function mount(d) {
     const gates = [], skins = [], places = [], step = .108, face = (t) => { const x = Math.cos(t) * B, z = Math.sin(t) * A, l = Math.hypot(x, z); return [x / l, z / l]; };
     const at = (t, out, along = 0, y = .04) => { const [ox, oz] = face(t); return V(Math.cos(t) * A + ox * out - oz * along, y, Math.sin(t) * B + oz * out + ox * along); };
     for (let i = 0, run = 0, last = at(L.exit, 0); i <= 6000; i++) { const t = L.exit + i / 6000 * TAU, p = at(t, 0); run += p.distanceTo(last); last = p; if (run >= (places.length + .5) * step) places.push(t); }
-    const n = places.length, lipids = places.map((t, i) => { const [ox, oz] = face(t); return { t, from: i < n / 2 ? i + .5 : i - n + .5, gate: i % 34 > 14 && i % 34 < 20, q: turned(Math.atan2(-oz, ox)), back: turned(Math.atan2(oz, -ox)) }; });   // `from`: how many places from the exit
-    for (const { t, gate } of lipids.filter((l, i) => i % 34 === 17)) for (const k of [-.185, -.066, .066, .185]) gates.push({ ...between(at(t, .12, k), at(t, -.52, k)), s: 1, c: Math.abs(k) > .1 ? C.green : C.mint });
+    const n = places.length, lipids = places.map((t, i) => { const [ox, oz] = face(t); return { t, from: i < n / 2 ? i + .5 : i - n + .5, gate: L.gates.some((k) => Math.abs(i - k) < 3), q: turned(Math.atan2(-oz, ox)), back: turned(Math.atan2(oz, -ox)) }; });   // `from`: how many places from the exit
+    for (const i of L.gates) for (const k of [-.186, -.062, .062, .186]) gates.push({ ...between(at(places[i], .12, k), at(places[i], -.52, k)), s: 1, c: Math.abs(k) > .1 ? C.green : C.mint });
     const row = lipids.filter((l) => !l.gate), push = (gap, i) => Math.sign(i) * gap * Math.exp(-Math.abs(i) / 9), lay = (gap) => [row.flatMap(({ t, from }) => [{ p: at(t, 0, push(gap, from)), c: C.navy }, { p: at(t, -.4, push(gap, from)), c: C.blue }]), row.flatMap(({ t, from, q, back }) => [{ p: at(t, 0, push(gap, from)), q: back }, { p: at(t, -.4, push(gap, from)), q }])];
     for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) skins.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
     const tail = glue([[[0, 0, .028], [.1, 0, .03], [.19, 0, .026]], [[0, 0, -.028], [.1, 0, -.024], [.188, 0, -.046]]].map((l) => [tube(l.map((p) => V(...p)), () => .0105, { sides: 4, steps: 2 }), TAIL])), [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' }); small('membrane', grain(.062, { sides: 10, rings: 2 }), skins);
-    crowd('gate', glue([[new T.CapsuleGeometry(.054, .62, 3, 12)]]), gates);
+    crowd('gate', glue([[new T.CapsuleGeometry(.056, .62, 3, 12)]]), gates);
     const edge = places.map((t) => { const { x, z } = at(t, 0); return [x, z, ...face(t)]; });
     add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)), 0x7391d0], [fill(edge, 0, -.045), 0x9fb7e6]]), { fine: true });
     add('inside', glue([[fill(edge, .42, -.02), PAPER]]), { flat: true, part: null });
     // The exit: the lipids part by `gap` on either side of it, and the skin of a vesicle fills in.
-    const patch = [heads, tails].map((m) => cast(many(m.geometry, gold, Array.from({ length: 10 }, () => ({ p: V() }))), { flat: true }));
-    return { at: (out, along, y) => at(L.exit, out, along, y), part(gap, grown) { const [h, s] = lay(gap); heads.set(h); tails.set(s); const five = [-2, -1, 0, 1, 2].flatMap((i) => [0, -.4].map((out) => ({ out, p: at(L.exit, out, i * step), s: Math.max(1e-4, grown), c: C.yellow }))); patch[0].set(five); patch[1].set(five.map((e) => ({ ...e, q: e.out ? lipids[0].q : lipids[0].back, c: 0xffffff }))); } };
+    const patch = [grain(.056, { sides: 14, tone: C.yellow }), tail].map((shape) => cast(many(shape, gold, Array.from({ length: 10 }, () => ({ p: V(), s: 1e-4 }))), { flat: true }));
+    return { at: (out, along, y) => at(L.exit, out, along, y), part(gap, grown) { const [h, s] = lay(gap); heads.set(h); tails.set(s); const five = [-2, -1, 0, 1, 2].flatMap((i) => [0, -.4].map((out) => ({ out, p: at(L.exit, out, i * step), s: Math.max(1e-4, grown) }))); patch[0].set(five); patch[1].set(five.map((e) => ({ ...e, q: e.out ? lipids[0].q : lipids[0].back }))); } };
   }
 
   // A double wall with pores through it, strands of DNA on their beads, and the nucleolus.
@@ -156,9 +167,13 @@ function mount(d) {
   function reticulum() {
     const studs = [], last = (q) => { if (Array.isArray(q)) return q; const { x, z } = sheet(q, L.sheets[q][1]); return [x, z]; }, strands = L.sheets.map(([from, to,,, half], k) => [Array.from({ length: 41 }, (_, i) => { const { x, z } = sheet(k, mix(from, to, i / 40)); return [x, z]; }), [half, half], .001]);
     const neck = [polar(3.62, nr - .04), sheet(0, 3.62)].map((p) => [p.x, p.z]), nets = L.net.map((p) => [walk(p.map(last), (p.length - 1) * 8), [L.sheets[p[0]]?.[4] ?? .085, .085], .14]), [outer, ...holes] = channels([...strands, [neck, [.07, .07], .16], ...nets]);
-    const tone = (x) => tint.set(C.blue).lerp(pale, clamp((x + 2) / .8)), tint = new T.Color(), pale = new T.Color(0xeaf0fc), wall = upright(.4, .042, tone, C.pale, C.navy, .24), all = [outer, ...holes].map((line) => [bag(line, wall)]);
-    const whole = glue([...all, [fill(outer, .04, .25, holes), C.navy]]), { array } = whole.index, x = whole.attributes.position, faces = [[], []]; for (let i = 0; i < array.length; i += 3) faces[+(x.getX(array[i]) > -1.45)].push(...array.slice(i, i + 3));
-    whole.setIndex(faces.flat()); whole.addGroup(0, faces[0].length, 0); whole.addGroup(faces[0].length, faces[1].length, 1); const both = ['rough', 'smooth'].map(skin); put('rough', new T.Mesh(whole, both.map((k) => k.paint)), { pens: { bold: both.map((k) => k.pens.bold) } });
+    const smooth = (x, z) => ease((x + 2.2) / 1.1) * (z < 0), tone = (x, z) => new T.Color(C.blue).lerp(new T.Color(0xeaf0fc), smooth(x, z)), wall = (x, z) => upright(mix(.4, .27, smooth(x, z)), .042, tone(x, z), C.pale, C.navy, mix(.24, .13, smooth(x, z)));
+    // One thing with two names: its paint and its ink change over from the one to the other in small steps.
+    const both = new T.Vector2(), inks = Array.from({ length: 6 }, () => pens().bold), ink = () => inks.forEach((pen, k) => pale(pen, INK.bold, mix(both.x, both.y, k / 5))), coat = paper(both), lay = (geometry, use) => { const m = new T.Mesh(geometry, coat); Object.assign(m.userData, { part: 'rough' }, use); g.add(m); solid.push(m); };
+    skins.rough = { veil: 0, show(v) { both.x = v; ink(); } }; skins.smooth = { veil: 0, show(v) { both.y = v; ink(); } };
+    const walls = glue([outer, ...holes].map((line) => [bag(line, wall)])), steps = inks.map(() => []), { array } = walls.index, { position } = walls.attributes;
+    for (let i = 0; i < array.length; i += 3) steps[Math.round(5 * smooth(position.getX(array[i]), position.getZ(array[i])))].push(...array.slice(i, i + 3)); walls.setIndex(steps.flat()); steps.reduce((from, list, k) => { walls.addGroup(from, list.length, k); return from + list.length; }, 0);
+    lay(walls, { pens: { bold: inks } }); lay(glue([[fill(outer, .04, (x, z) => mix(.25, .14, smooth(x, z)), holes), C.navy]]), { flat: true });
     L.sheets.forEach(([from, to, rx, rz, half], k) => {
       const long = Math.round((to - from) * rz / .125); for (let i = 1; i < long; i++) for (const side of [-1, 1]) { const a = mix(from, to, (i + rnd() * .4) / long), p = sheet(k, a), w = V(Math.cos(a) * rz, 0, Math.sin(a) * rx).normalize(); if (k || side > 0 || Math.abs(a - 3.62) > .1) studs.push({ p: p.addScaledVector(w, side * (half + .02)).setY(.1 + rnd() * .24), c: 0xffffff }); }
     });
@@ -217,27 +232,27 @@ function mount(d) {
   const berry = Array.from({ length: K }, (_, i) => { const h = 1 - (i + .5) / K * 2, r = Math.sqrt(1 - h * h), a = i * 2.39996; return V(Math.cos(a) * r, h * .9, Math.sin(a) * r).multiplyScalar(.1); });   // the protein, folded
   // The skin of a vesicle beside the membrane, x pointing out of the cell: a closed ring, then a mouth in the opening, then flat, as u runs from 0 to 1.
   const pouch = (u) => {
-    const m = ease(u / .4), flat = ease((u - .35) / .65), deep = .46 * (1 - flat), wide = .28 * ease(u / .3);
-    const l = outward(Array.from({ length: 33 }, (_, i) => { const v = i / 32, q = v * TAU, side = v < .5 ? 1 : -1, w = Math.min(v, 1 - v), f = clamp((v - .18) / .64) * Math.PI, x = w < .18 ? mix(.7, .28, w / .18) : .28 - deep * Math.sin(f), z = w < .18 ? side * wide : Math.cos(f) * (wide + .1 * (1 - flat) * Math.sin(f)); return [mix(Math.cos(q) * .24, x, m), mix(Math.sin(q) * .24, z, m)]; }), false);
-    return glue([[bag(l, belly(mix(.23, .02, m), .25, .034, C.yellow, C.cream, C.cream, .1), false)], [fill(l, .02, .11), C.cream]]);
+    const m = ease(u / .4), flat = ease((u - .35) / .65), deep = .46 * (1 - flat), wide = .25 * ease(u / .3);
+    const l = outward(Array.from({ length: 41 }, (_, i) => { const v = i / 40, q = v * TAU, side = v < .5 ? 1 : -1, w = Math.min(v, 1 - v), f = clamp((v - .15) / .7) * Math.PI, x = w < .15 ? mix(.72, .28, w / .15) : .28 - deep * Math.sin(f), z = w < .15 ? side * wide : Math.cos(f) * (wide + .1 * (1 - flat) * Math.sin(f)); return [mix(Math.cos(q) * .24, x, m), mix(Math.sin(q) * .24, z, m)]; }), false);
+    return glue([[bag(l, belly(.23, .25, .034, C.yellow, C.yellow, C.cream, .1), false)], [fill(l, .02, mix(.11, .19, m)), C.cream]]);
   };
   const thread = (points, r, steps, sides = 6) => { const m = cast(new T.Mesh(tube(points, () => r, { steps, sides }), mat(C.yellow)), { fine: true }); m.grow = (u) => { m.visible = u > 0; m.geometry.setDrawRange(0, (5 + Math.round(u * steps)) * sides * 6); }; return m; };
   const trail = thread(way.points.map((p) => p.clone().setY(p.y - .05)), .021, 260), marker = cast(new T.Mesh(tube([0, .25, .5, .75, 1].map((u) => polar(mix(L.gene[1], L.gene[0], u), nr * .75)), () => .07, { steps: 40, sides: 8 }).scale(1, .06, 1).translate(0, .482, 0), mat(C.yellow, { roughness: 1 })), { flat: true });
-  const copy = cast(many(grain(.042, { sides: 12 }), gold, Array.from({ length: N }, () => nowhere)), { flat: true }), chain = cast(many(grain(.058, { sides: 14 }), gold, Array.from({ length: K * (1 + L.out.length) }, () => nowhere)), { flat: true }), sugar = cast(many(grain(.032, { sides: 10 }), gold, Array(3).fill(nowhere)), { flat: true });
+  const copy = cast(many(grain(.042, { sides: 12, tone: C.yellow }), gold, Array.from({ length: N }, () => nowhere)), { flat: true }), chain = cast(many(grain(.058, { sides: 14, tone: C.yellow }), gold, Array(K).fill(nowhere)), { flat: true }), gone = cast(many(grain(.058, { sides: 14, tone: C.cream }), gold, Array(K * L.out.length).fill(nowhere)), { flat: true }), sugar = cast(many(grain(.032, { sides: 10 }), gold, Array(3).fill(nowhere)), { flat: true });
   const body = (...list) => cast(new T.Mesh(glue(list.map(([r, x, y, tone]) => [grain(r, { sides: 20, rings: 4, line: .012, x, y, tone })])), gold), { flat: true }), copier = body([.115, 0, 0, C.yellow], [.07, .1, .05, C.cream]), reader = body([.15, 0, 0, C.yellow], [.105, .12, .12, C.cream]), [carrier, last] = [0, 1].map(() => cast(new T.Mesh(pouch(0), gold), { fine: true }));
   const shape = (m, geometry) => { m.geometry.dispose(); m.geometry = geometry; for (const o of m.children) o.geometry = geometry; }, exit = L.exit, touch = open.at(-.71), p = V(); let opened = 0;
 
   function tell(t) {
     const s = Math.min(1, t / END) && where(t), c = way.at(s), out = V(...L.out[sent % L.out.length].flatMap((v, i) => (i ? [.16, v] : [v]))); c.lerp(out, soft(t, 11.05, 11.65)); for (const [a, b] of [[7.55, 7.78], [7.88, 8.11], [8.21, 8.44], [8.54, 8.77]]) c.y += .1 * Math.sin(Math.PI * even(t, a, b));
     const done = even(t, .25, 1.5), i = 1 - done; copier.position.copy(polar(mix(L.gene[1], L.gene[0], done), nr * .72, .57)); copier.scale.setScalar(Math.max(shut, soft(t, 0, .25) - soft(t, 1.55, 1.85))); marker.visible = done > 0; marker.geometry.setDrawRange(0, (5 + Math.round(done * 40)) * 48);
-    copy.set(Array.from({ length: N }, (_, k) => { const from = at.copied - k * gap + slide(t); return { p: message.at(from), s: Math.max(shut, clamp(done * N - k) * (1 - even(from, at.read + .16, at.read + .34))), c: C.yellow }; }));
+    copy.set(Array.from({ length: N }, (_, k) => { const from = at.copied - k * gap + slide(t); return { p: message.at(from), s: Math.max(shut, clamp(done * N - k) * (1 - even(from, at.read + .16, at.read + .34))) }; }));
     reader.position.copy(seat(.42, .27)); reader.scale.setScalar(Math.max(shut, mix(.3, 1, soft(t, 2.45, 2.95)) * (1 - soft(t, 4.65, 5.1))) * (t > 2.4)); const fold = soft(t, 4.8, 5.45), lead = at.read + .8 * (Math.min(t, 4.8) - 3.2);
-    chain.set([...berry.map((b, k) => { const from = lead - k * .085; return { p: way.at(Math.max(at.read, from)).lerp(p.copy(b).add(c), fold), s: Math.max(shut, clamp((from - at.read) / .06)), c: C.yellow }; }), ...L.out.flatMap(([x, z], k) => berry.map((b) => (k < sent || sent >= L.out.length) && k !== sent % L.out.length ? { p: V(x, .16, z).add(b), c: C.cream } : nowhere))]);
-    sugar.set([[-.1, .06, .07], [.02, .13, .05], [.12, .05, .06]].map((b, k) => ({ p: V(...b).add(c), s: Math.max(shut, soft(t, 7.8 + k * .33, 7.98 + k * .33)), c: C.white })));
+    chain.set(berry.map((b, k) => { const from = lead - k * .085; return { p: way.at(Math.max(at.read, from)).lerp(p.copy(b).add(c), fold), s: Math.max(shut, clamp((from - at.read) / .06)) }; }));
+    sugar.set([[-.1, .06, .07], [.02, .13, .05], [.12, .05, .06]].map((b, k) => ({ p: V(...b).add(c), s: Math.max(shut, soft(t, 7.8 + k * .33, 7.98 + k * .33)) })));
     const one = soft(t, 5.75, 6.05) - soft(t, 7.3, 7.5), two = soft(t, 8.95, 9.2) * (t < 11.6); for (const [m, size] of [[carrier, one], [last, two]]) { m.visible = size > 0; m.scale.setScalar(Math.max(shut, size)); m.position.set(c.x, c.y - .19, c.z); }
-    const u = even(t, 10.35, 11.55); if (u > 0) { last.position.copy(touch).setY(mix(.03, -.2, even(u, .8, 1))); last.rotation.y = -exit; } if (u !== opened) { opened = u; shape(last, pouch(u)); open.part(.28 * ease(u / .3), even(u, .7, 1)); }
+    const u = even(t, 10.35, 11.55); if (u > 0) { last.position.copy(touch).setY(.03 - .18 * ease(u / .4) - .16 * even(u, .8, 1)); last.rotation.y = -exit; } if (u !== opened) { opened = u; shape(last, pouch(u)); open.part(.3 * ease(u / .3), even(u, .7, 1)); }
     const tail = t < 4.6 ? Math.min(at.read, slide(t)) : mix(at.read, s - .1, soft(t, 4.6, 5.3)); trail.grow(tail / way.long);
-    return t < 1.7 ? copier.position : t < 3 ? message.at(at.copied + slide(t) - at.copied / 2) : t < 4.8 ? reader.position : c;
+    return t < 3 ? polar(doorway, nr - .095, HIGH + .1) : t < 4.75 ? reader.position : c;
   }
 
   /* ---- At rest: vesicles creep along the tracks, a few ribosomes drift ---- */
@@ -248,7 +263,7 @@ function mount(d) {
   }
 
   /* ---- The hand and the labels: what is pointed at keeps its colour while the rest steps back, and its label says what it does ---- */
-  let now = null, playing = false, sent = 0, stage = -1, held = null, aim = null, other = null; const tip = V(), extra = document.createElement('div'), tags = {}, paper = new T.Color(.955, .968, 1), names = Object.keys(PARTS), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
+  let now = null, playing = false, sent = 0, stage = -1, held = null, aim = null, other = null; const tip = V(), extra = document.createElement('div'), tags = {}, names = Object.keys(PARTS), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
   // A place on a part that has no label of its own: of all its copies, the one nearest to the middle of them.
   const somewhere = (part) => {
     const m = solid.find((o) => o.userData.part === part), all = { smooth: [V(L.net[0][5][0], .4, L.net[0][5][1])], hub: [V(L.hub[0], .52, L.hub[1])], thread: [rails[5].getPointAt(.55)] }[part] ?? Array.from({ length: m.count }, (_, i) => V().fromArray(m.instanceMatrix.array, i * 16 + 12));
@@ -260,31 +275,33 @@ function mount(d) {
     b.addEventListener('pointerenter', () => light(part)); b.addEventListener('pointerleave', () => light(null)); b.addEventListener('focus', () => light(part)); b.addEventListener('blur', () => light(null)); b.addEventListener('click', () => light(part)); b.addEventListener('pointermove', (e) => e.stopPropagation());
     b.addEventListener('keydown', (e) => { if (e.key === 'Escape') light(null); if (!step[e.key]) return; e.preventDefault(); buttons[(names.indexOf(part) + step[e.key] + names.length) % names.length].focus(); }); return b;
   };
-  for (const [part, [place, pos]] of Object.entries(L.labels)) { const tag = button(part, `name part${pos[0] < 0 ? ' left' : ''}`), leave = open.at(0, .3).applyMatrix4(on), home = V(...place).applyMatrix4(on); tags[part] = { tag, pos, at: () => (part === 'membrane' && now !== null && stage > 6 ? leave : home) }; }
+  for (const [part, [place, pos]] of Object.entries(L.labels)) { const tag = button(part, `name part${pos[0] < 0 ? ' left' : ''}`), leave = open.at(-.2, -.5).applyMatrix4(on), home = V(...place).applyMatrix4(on); tags[part] = { tag, pos, at: () => (part === 'membrane' && now !== null && stage > 6 ? leave : home) }; }
   // The parts without a label of their own are reached with the arrow keys from the ones that have one.
   const buttons = names.map((part) => { if (tags[part]) return tags[part].tag; const b = d.names.appendChild(button(part, 'peek')); b.tabIndex = -1; return b; }); extra.className = 'name part'; extra.setAttribute('aria-hidden', 'true');
   function mark() {
-    const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, riding = doing?.parts.includes('vesicle'), front = held ?? doing?.label ?? (riding ? 'vesicle' : null);
+    const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, front = held ?? doing?.label ?? null;
     for (const [part, own] of Object.entries(tags)) { const n = over ? ROUTE.indexOf(part) + 1 : 0, dim = part !== front && (front || (over && !n)); own.look = dim ? 'dim' : ''; own.tag.classList.toggle('dim', !!dim); own.tag.classList.toggle('on', part === front); own.tag.classList.toggle('open', part === held); if (n && !held) own.tag.dataset.n = n; else delete own.tag.dataset.n; }
     other = front && !tags[front] ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (other) extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`;
     const out = now !== null && stage > 6, m = tags.membrane; if (m) { m.to = out ? L.leave : null; m.pos = out ? null : L.labels.membrane[1]; }
   }
   // What lies under the pointer. Small things are found a few pixels beside them, too.
-  const find = (x, y) => { let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const near = d.hit(x + a, y + b, fine); if (near) { hit = near; break; } } const part = hit?.face.materialIndex ? 'smooth' : hit?.object.userData.part ?? null; if (part && hit.instanceId !== undefined && part !== 'pore') hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12).applyMatrix4(on); return [part, hit?.point]; };
+  const find = (x, y) => { let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const near = d.hit(x + a, y + b, fine); if (near) { hit = near; break; } } let part = hit?.object.userData.part ?? null; if (part === 'rough' && hit.point.z < L.at.z && (hit.point.x - L.at.x) / L.size > -1.65) part = 'smooth'; if (part && hit.instanceId !== undefined && part !== 'pore') hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12).applyMatrix4(on); return [part, hit?.point]; };
   function fade(dt) {
     const doing = now === null ? null : STAGES[stage]?.parts;
     for (const [name, s] of Object.entries(skins)) {
-      const part = name === 'tails' ? 'membrane' : name, to = held ? (part === held ? 0 : .5) : now === null ? 0 : Math.max(STRAW[name] ?? 0, doing ? (doing.includes(part) ? 0 : .7) : ROUTE.includes(part) ? 0 : .5), v = d.still || Math.abs(to - s.veil) < .004 ? to : mix(s.veil, to, 1 - Math.exp(-dt * 7)); if (v === s.veil) continue;
-      s.veil = v; s.paint.color.setScalar(1 - v); s.paint.emissive.setRGB(1.02 * v, 1.06 * v, 1.16 * v); for (const [ink, full] of s.ink) ink.copy(full).lerp(paper, v);
+      const part = name === 'tails' ? 'membrane' : name, to = held ? (part === held ? 0 : .6) : now === null ? 0 : Math.max(STRAW[name] ?? 0, (doing ?? ROUTE).includes(part) ? 0 : doing ? .8 : .6);
+      const v = d.still || Math.abs(to - s.veil) < .004 ? to : mix(s.veil, to, 1 - Math.exp(-dt * 7)); if (v !== s.veil) s.show(s.veil = v);
     }
   }
+  // The next one: those sent before stay outside, in a paler tone.
+  const send = () => { sent++; gone.set(L.out.flatMap(([x, z], k) => berry.map((b) => ((k < sent || sent >= L.out.length) && k !== sent % L.out.length ? { p: V(x, .16, z).add(b) } : nowhere)))); };
   const labels = [...Object.values(tags), { tag: extra, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
   return {
     labels,
     act() {
       held = null; players.visible = true;
-      if (d.still) { const next = now === null || now === END ? 0 : stage + 1; if (now === END) sent++; now = STAGES[next]?.pose ?? END; d.button(now === END ? 'Send another' : 'Next'); return; }
-      if (now === null || now === END) { if (now === END) sent++; now = 0; playing = false; } playing = !playing; d.button(playing ? 'Pause' : 'Go on'); mark();
+      if (d.still) { const next = now === null || now === END ? 0 : stage + 1; if (now === END) send(); now = STAGES[next]?.pose ?? END; d.button(now === END ? 'Send another' : 'Next'); return; }
+      if (now === null || now === END) { if (now === END) send(); now = 0; playing = false; } playing = !playing; d.button(playing ? 'Pause' : 'Go on'); mark();
     },
     tick(t, dt) {
       if (playing && (now = Math.min(END, now + dt)) === END) { playing = false; d.button('Send another'); }
