@@ -532,13 +532,26 @@ same thing stands in 3D. `src/scene/` works the picture out and knows no page; `
 - **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
-  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now.
+  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A part that
+  only the page or only the 3D shows has its name on that side of the line alone.
 - **The line** can be pulled with a mouse, a finger or the arrow keys, from edge to edge; `--ds-tap-main` wide to a hand.
   "Textbook" and "3D" stand beside its grip where there is room. One finger on the picture scrolls the page.
-- **Movement:** the line waits 600ms and crosses in 1600ms; a step takes 700ms. On a device too slow to draw it, a step is
-  there at once. With reduced motion both always are. The words change first, before anything is drawn.
+- **Near a part.** From the proof on, a press on a part goes near it, on either side of the line, and so does a press on its
+  name, which is a button (in the list under a narrow picture it is `--ds-tap` high). The caption of a lesson's first
+  picture ends with "Press a part to go nearer." The part gets 2 to 6 times as large, and all of it is in view if it fits.
+  A slip of paper at the foot says its name and what it is or does; what else is in view keeps its name, on a scrap of
+  paper, and small names show that are not there from far. A press on any of them goes on to it. "Whole picture"
+  (secondary, compact) at the top left, Esc, or a press beside the thing leads back; the next step and Back go back first,
+  and then begin. The line is out of the way meanwhile, and comes back to where it was.
+- **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
+  that moved 5px is none: it was for the line, or for the page.
+- **Movement:** the line waits 600ms and crosses in 1600ms; a step takes 700ms, and so do the ways to a part and back (260ms
+  before a step). On a device too slow to draw it, a step is there at once. With reduced motion everything is. The words
+  change first, before anything is drawn.
 - **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when
-  the line rests, and each step's words. The drawing itself is silent.
+  the line rests, and each step's words. From the proof on the names are buttons, in reading order: down the left, then down
+  the right. Near a part it hears the name and the line about it, and the focus is on "Whole picture"; on the way back it is
+  on the name it left from. The drawing itself is silent.
 - **A picture that can't be drawn** has the note for a part that couldn't be shown in its place, and Continue works.
 
 A picture has one look in every style, that of the website's first screen: a sheet of squared paper with ink lines, or the
@@ -561,6 +574,7 @@ properties of its own, and no rule outside `.scene` uses them:
 | Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
 | Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px, the line 2px |
 | The grip | 34 × 28px, edge 1.5px, radius `--ds-r-md` |
+| The slip near a part | name `--ds-body`/600, line `--ds-cap`, edge 1px, radius `--ds-r-md`; at most a third of the width. Where only letters have room, one text of `--ds-cap` across the whole foot |
 
 A part has one of ten tones, the same for one material all through a picture. In 3D it is the colour; on the flat page, which
 is printed in black and white, it is a grey:
@@ -578,8 +592,8 @@ is printed in black and white, it is a grey:
 | `violet` | #C6C0EC | #57519A | 18% | what is like none of the others |
 | `grey` | #CBD3E2 | #3F4A63 | 28% | metal, stone |
 
-- Must not: show a name, the line or a verdict early; use green or red to say right or wrong on a picture; move anything
-  else on the card.
+- Must not: show a name, the line or a verdict early; let a part be pressed before the proof; use green or red to say right
+  or wrong on a picture; move anything else on the card.
 
 ### The review card
 
