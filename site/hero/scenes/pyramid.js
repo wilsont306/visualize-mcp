@@ -32,7 +32,7 @@ const wide = (spot) => ({
   names: [['gallery', spot(36.5, 28.2, LINED), [-3.35, -1.62]], ['mouth', spot(99.3, 16.9, LINED), [-5.0, .1]], ['casing', spot(-39.5, 93.6, .46), [2.95, -2.05]], ['king', spot(-14.4, 47.2, HEART), [3.85, -.98]], ['queen', spot(-3.6, 23.6, LINED), [4.6, .1]], ['pit', spot(-5.2, -29.4, -.3), [4.95, 2.05], .17]],
 });
 const small = (spot) => { const from = near(spot); return {
-  eye: eye(true), fit: { tall: 6.9, wide: 9.3, words: 0 }, rest: -.75,
+  eye: eye(true), fit: { tall: 6.9, wide: 9.3, words: 0 }, rest: -.6,
   names: [['king', spot(-13.2, 55.2, HEART), [1.35, -2.35]], ['gallery', spot(36.5, 28.2, LINED), [-1.5, -2.3]], ['mouth', spot(99.3, 16.9, LINED), [-3.5, -1.35]], ['pit', spot(-5.2, -29.4, -.3), [.62, 3.3], .17]],
   // … a little further to the left there, so that the names have room beside it, and without the person outside, who does not come into the picture
   near: { ...from, mouth: { ...from.mouth, inner: from.mouth.inner.slice(0, 4) }, king: { ...from.king, at: spot(-13.4, 53.6, .2) }, pit: { at: spot(7, -19, -.2), r: .8, rise: 60, inner: [['rock', spot(-2.5, -15.5, -.2), [.55, -.36]], ['well', spot(23.7, -15.4, -.2), [-.16, -.62]]] } },
