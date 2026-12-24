@@ -1,12 +1,12 @@
 // The line in the box: at its left a page out of a book, at its right the same thing in 3D. It comes in by itself once, then a mouse, a finger or the arrow keys move it.
 // What either side looks like is not its business: `moved` is told where the line is, from 0 at the left edge to 1 at the right one, and sees to it that `turn` is called with every frame while the line goes somewhere by itself.
 const WAIT = 600, CROSS = 1600, ASIDE = 560;   // how long the whole page lies there at first, how long the line then takes to its place, and out of the way
-const LOW = 360;                         // in a box lower than this the handle and what stands beside it are one row at the foot
+export const LOW = 360, ROW = 32;       // in a box lower than this the handle and what stands beside it are one row at the foot, and so many pixels there are left free for it
 const ease = (u) => u * u * (3 - 2 * u), NEAR = 4;   // a hand that has moved less than this many pixels has not moved the line
 
-// `page`: what the left side is called; `rest`: a function that says where the line comes to rest; `grip`: how far down its handle stands; `through`: gets a click on what lies under the line
+// `page`: what the left side is called; `rest`: a function that says where the line comes to rest; `grip`: how many pixels its handle stands above the lower edge; `through`: gets a click on what lies under the line
 export function slider(stage, { calm, page, rest, grip, moved, through }) {
-  const seam = stage.appendChild(document.createElement('div')), range = stage.appendChild(document.createElement('input')); seam.className = 'seam'; range.className = 'seam-range'; seam.hidden = range.hidden = true; seam.style.setProperty('--grip', grip);
+  const seam = stage.appendChild(document.createElement('div')), range = stage.appendChild(document.createElement('input')); seam.className = 'seam'; range.className = 'seam-range'; seam.hidden = range.hidden = true; seam.style.setProperty('--grip', `calc(100% - ${grip}px)`);
   seam.innerHTML = '<b class="seam-page"></b><b class="seam-solid">3D</b><i><svg viewBox="0 0 22 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M16 2l4.5 5-4.5 5"/></svg></i>'; seam.firstChild.textContent = page;
   Object.assign(range, { type: 'range', min: 0, max: 100, step: 1 }); range.setAttribute('aria-label', `Line between the ${page.toLowerCase()} and 3D`);
   let at = 1, way = null, held = null, home = null, own = false, low = false;   // `way`: where the line is going by itself; `home`: where it comes back to when it has gone out of the way; `own`: the visitor has put it somewhere
@@ -31,7 +31,7 @@ export function slider(stage, { calm, page, rest, grip, moved, through }) {
   range.addEventListener('keydown', () => seam.classList.remove('by-hand')); range.addEventListener('input', () => take(range.value / 100));
 
   return {
-    turn, get foot() { return low ? 75 : 52; },   // how many pixels at its right what stands at its foot needs
+    turn, get foot() { return low ? { high: 47, aside: 75 } : { high: grip + 20, aside: 52 }; },   // how many pixels what stands at its foot needs: up from the lower edge, and at its right
     // Shows the whole page, then comes in. `then` is called when it has come to rest.
     open(then) { seam.hidden = range.hidden = false; own = false; home = null; set(1); go(rest(), CROSS, WAIT, then); },
     // out of the way, to the left, so that all is in 3D; and back to where it stood

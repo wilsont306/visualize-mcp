@@ -8,11 +8,11 @@
 
 /* The box with the picture, and under it the subjects */
 .hero-card { position: relative; display: flex; flex: 1; flex-direction: column; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: 14px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
-.hero-frame { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; container-type: inline-size; } .hero-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-frame { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; container-type: size; } .hero-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-stage.drawn { position: absolute; inset: 0; touch-action: auto; }
 /* The textbook page as a picture, made by tools/still.mjs, which says how far it reaches: what one sees first, and without scripts or 3D. It is as large as the drawing that takes its place; `--words`: how many pixels the names need beside that (`fit` in its scene). */
 .still { --words: 234px; position: absolute; inset: 0; overflow: hidden; } [data-of=maths] .still { --words: 130px; } [data-of=history] .still { --words: 200px; }
-.still img { position: absolute; left: 50%; top: 50%; width: calc((100% - var(--words)) * 2.2); height: 130%; max-width: none; object-fit: contain; transform: translate(-50%, -50%); }
+.still img { position: absolute; left: 50%; top: 50%; width: calc((100% - var(--words)) * 2.2); height: 130%; max-width: none; object-fit: contain; transform: translate(-50%, -50%); } @container (max-height: 359.9px) { .still img { top: calc(50% - 16px); height: calc((100% - 32px) * 1.3); } }
 .subjects { display: flex; justify-content: center; gap: 26px; margin-top: 11px; } .subjects:not(.live) { visibility: hidden; }
 .subjects button { padding: 3px 2px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; cursor: pointer; } .subjects button:hover, .subjects [aria-pressed=true] { color: var(--ink); } .subjects [aria-pressed=true] { background: linear-gradient(#ffe27a, #ffe27a) 0 92% / 100% 38% no-repeat; }
 

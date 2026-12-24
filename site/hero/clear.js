@@ -1,0 +1,51 @@
+// Names keep clear of each other and of what else stands in the box, and go no further for it than they have to.
+import { clamp } from './sheets.js';
+
+const HIGH = 24, ASIDE = 8, OVER = 2, EDGE = 16;   // how high a name is, how far apart two of them stand side by side and one over the other, and how near to the upper and lower edge the middle of one may come
+const ACROSS = 80;                      // so many pixels further may a name go to stand on the same side of the slider's line as its part
+
+// Names in a line, from the left to the right, between two places: each as near as it goes to where it would like to stand; or nothing, if there is no room for all.
+function line(names, from, upto) {
+  const at = names.map(({ x }) => x); at.forEach((x, i) => { at[i] = Math.max(x, i ? at[i - 1] + names[i - 1].wide + ASIDE : from); });
+  for (let i = at.length - 1; i >= 0; i--) at[i] = Math.min(at[i], (i < at.length - 1 ? at[i + 1] - ASIDE : upto) - names[i].wide);
+  return at.length && at[0] < from ? null : { at, far: at.reduce((s, x, i) => s + Math.abs(x - names[i].x), 0) };
+}
+// … on both sides of the slider's line, if that is there: from `gap[0]` to `gap[1]` none may stand
+function row(names, W, [gap]) {
+  if (!gap) return line(names, ASIDE, W - ASIDE); let best = null; const wrong = (l, side) => l.filter(({ px }) => (px > gap[0]) !== side).length * ACROSS;
+  for (let i = 0; i <= names.length; i++) { const l = names.slice(0, i), r = names.slice(i), a = line(l, ASIDE, gap[0]), b = line(r, gap[1], W - ASIDE); if (!a || !b) continue; const far = a.far + b.far + wrong(l, false) + wrong(r, true); if (!best || far < best.far) best = { at: [...a.at, ...b.at], far }; }
+  return best;
+}
+// The names over a picture stand in one row. If there is no room for that, some of them stand in a second one above it, as few as it takes.
+function rows(names, W, gaps) {
+  const all = [...names].sort((a, b) => a.x + a.wide / 2 - b.x - b.wide / 2); let best = null;
+  for (let up = 0; up < 2 ** all.length; up++) {
+    const two = [0, 1].map((k) => all.filter((_, i) => (up >> i & 1) === k)), [low, high] = two.map((l) => row(l, W, gaps)), far = low && high && two[1].length * 1e4 + low.far + high.far; if (far !== null && (!best || far < best.far)) best = { far, two, at: [low.at, high.at] };
+  }
+  if (!best) return; const y = Math.max(all[0].y, best.two[1].length ? EDGE + HIGH + OVER : EDGE); best.two.forEach((l, k) => l.forEach((n, i) => { n.x = best.at[k][i]; n.y = y - k * (HIGH + OVER); }));
+}
+
+// `names`: { x, y, wide } each: its left end and its middle, where it would like to stand, and how wide it is; `px`: where across the box its part is; `left`: how far to the left it may go; `row`: it is one of those over the picture.
+// `blocks`: [x0, y0, x1, y1] of what stands there already. In the end the names say where they stand.
+export function clear(names, blocks, W, H) {
+  const free = names.filter((n) => !n.row), over = names.filter((n) => n.row); if (over.length) rows(over, W, blocks.filter(([, a, , b]) => a <= 0 && b >= H).map(([a, , b]) => [a, b]));
+  const box = ({ x, y, wide }) => [x, y - HIGH / 2, x + wide, y + HIGH / 2], lap = (a, b) => [Math.min(a[2], b[2]) - Math.max(a[0], b[0]), Math.min(a[3], b[3]) - Math.max(a[1], b[1])], hold = (n) => { n.x = clamp(n.x, n.left, Math.max(n.left, W - ASIDE - n.wide)); n.y = clamp(n.y, EDGE, H - EDGE); };
+  free.forEach(hold);
+  for (let turn = 0, busy = true; busy && turn < 40; turn++) {
+    busy = false;
+    for (const [i, a] of free.entries()) for (const b of [...free.slice(i + 1), ...over]) { const [x, y] = lap(box(a), box(b)), far = (y + OVER) * (a.y <= b.y ? 1 : -1); if (x + ASIDE < .1 || y + OVER < .1) continue; busy = true; if (b.row) a.y -= far; else { a.y -= far / 2; b.y += far / 2; } }
+    for (const n of free) {
+      for (const b of blocks) {
+        const [x, y] = lap(box(n), b); if (x < .1 || y < .1) continue; busy = true;   // the shortest way out that does not lead out of the box
+        const ways = [[b[0] - n.wide - n.x, 0], [b[2] - n.x, 0], [0, b[1] - HIGH / 2 - n.y], [0, b[3] + HIGH / 2 - n.y]].filter(([u, v]) => n.x + u >= n.left && n.x + u + n.wide <= W - ASIDE && n.y + v >= EDGE && n.y + v <= H - EDGE), [u, v] = ways.sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]))[0] ?? [0, 0]; n.x += u; n.y += v;
+      }
+      hold(n);
+    }
+  }
+}
+// Where the line of a name over the picture begins: under its middle, or where no other name stands under it; and how far down it has to go straight on.
+export function under(name, names) {
+  const low = names.filter((n) => n !== name && n.y > name.y && n.x < name.x + name.wide && n.x + n.wide > name.x), from = name.x + 6, upto = name.x + name.wide - 6, middle = (from + upto) / 2;
+  const free = low.reduce((all, n) => all.flatMap(([a, b]) => [[a, Math.min(b, n.x - 4)], [Math.max(a, n.x + n.wide + 4), b]].filter(([a, b]) => b > a)), [[from, upto]]).map(([a, b]) => clamp(middle, a, b)).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  return [free[0] ?? middle, Math.max(name.y + 20, ...low.map((n) => n.y + 14))];
+}

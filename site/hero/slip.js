@@ -4,8 +4,8 @@ export function slip(stage, back) {
   about.innerHTML = '<button type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5"/></svg>Whole picture</button><div><b></b><span></span></div>';
   const button = about.firstChild, [name, line] = about.lastChild.children; button.addEventListener('click', back); let came = null;   // the name on the picture that the keyboard went in by
   return {
-    // how far it reaches from the left
-    get wide() { return about.lastChild.offsetLeft + about.lastChild.offsetWidth; },
+    // how far it reaches from the left, and what stands in the box now: the way back, and what is said
+    get wide() { return about.lastChild.offsetLeft + about.lastChild.offsetWidth; }, get there() { return about.classList.contains('told') ? [button, about.lastChild] : [button]; },
     // `names`: the layer the names stand in
     tell(what, says, names) {
       const at = document.activeElement, focusVisible = at.matches(':focus-visible'); if (about.inert) came = names.contains(at) ? at : null;   // the ring goes along to the button, if the keyboard had one
