@@ -77,17 +77,17 @@ function mount(d) {
 
   // Two rows of lipids, heads out and tails in, one tail of each with a kink; channels through it; below it the outside of the cell.
   function membrane() {
-    const gates = [], skins = [], places = [], step = .108;
+    const gates = [], hull = [], places = [], step = .108;
     const at = (t, out, along = 0, y = .04) => { const [ox, oz] = face(t); return V(Math.cos(t) * A + ox * out - oz * along, y, Math.sin(t) * B + oz * out + ox * along); };
     for (let i = 0, run = 0, last = at(L.exit, 0); i <= 6000; i++) { const t = L.exit + i / 6000 * TAU, p = at(t, 0); run += p.distanceTo(last); last = p; if (run >= (places.length + .5) * step) places.push(t); }
     const n = places.length, lipids = places.map((t, i) => { const [ox, oz] = face(t); return { t, from: i < n / 2 ? i + .5 : i - n + .5, gate: L.gates.some((k) => Math.abs(i - k) < 3), q: turned(Math.atan2(-oz, ox)), back: turned(Math.atan2(oz, -ox)) }; });   // `from`: how many places from the exit
     for (const i of L.gates) for (const k of [-.186, -.062, .062, .186]) gates.push({ ...between(at(places[i], .12, k), at(places[i], -.52, k)), s: 1, c: Math.abs(k) > .1 ? C.green : C.mint });
-    const row = lipids.filter((l) => !l.gate), push = (gap, i) => Math.sign(i) * gap * Math.exp(-Math.abs(i) / 9), lay = (gap) => [row.flatMap(({ t, from }) => [{ p: at(t, 0, push(gap, from)), c: C.navy }, { p: at(t, -.4, push(gap, from)), c: C.blue }]), row.flatMap(({ t, from, q, back }) => [{ p: at(t, 0, push(gap, from)), q: back }, { p: at(t, -.4, push(gap, from)), q }])];
-    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) skins.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
+    const bare = lipids.filter((l) => !l.gate), push = (gap, i) => Math.sign(i) * gap * Math.exp(-Math.abs(i) / 9), lay = (gap) => [bare.flatMap(({ t, from }) => [{ p: at(t, 0, push(gap, from)), c: C.navy }, { p: at(t, -.4, push(gap, from)), c: C.blue }]), bare.flatMap(({ t, from, q, back }) => [{ p: at(t, 0, push(gap, from)), q: back }, { p: at(t, -.4, push(gap, from)), q }])];
+    for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) hull.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
     // a lipid: a head and two tails, one of them with a kink
     const legs = [[[0, 0, .028], [.1, 0, .03], [.19, 0, .026]], [[0, 0, -.028], [.1, 0, -.024], [.188, 0, -.046]]], tail = glue(legs.map((l) => [tube(l.map((p) => V(...p)), () => .0105, { sides: 4, steps: 2 }), TAIL]));
     const [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' });
-    small('membrane', grain(.062, { sides: 10, rings: 2 }), skins);
+    small('membrane', grain(.062, { sides: 10, rings: 2 }), hull);
     aloft(crowd('gate', glue([[new T.CapsuleGeometry(.056, .62, 3, 12)]]), gates));
     add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)), 0x7391d0], [fill(rim, 0, -.045), 0x9fb7e6]]), { fine: true });
     add('inside', glue([[fill(rim, .42, -.02), PAPER]]), { flat: true, part: null });
@@ -181,16 +181,16 @@ function mount(d) {
   /* ---- The way of the protein: one line from the gene to the outside, and all that happens on it as a function of the time since it began ---- */
   const soft = (t, a, b) => ease((t - a) / (b - a)), even = (t, a, b) => clamp((t - a) / (b - a));
   // A smooth line and its length: `mark` tells how far along it the i-th of its points lies, `at` the place that far along.
-  const line = (points) => {
+  const course = (points) => {
     const c = new T.CatmullRomCurve3(points, false, 'centripetal'); c.arcLengthDivisions = (points.length - 1) * 16;
     const far = c.getLengths(), long = far.at(-1); return { points, long, mark: (i) => far[i * 16], at: (s) => c.getPointAt(clamp(s / long)) };
   };
   const doorway = (L.pore + .3) / 16 * TAU, seat = (y, off) => sheet(0, L.seat, y, off), [gx, gz,, pitch] = L.golgi, at = {}, places = [], go = (name, ...more) => { places.push(...more); at[name] = places.length - 1; };
   go('copied', ...[0, .25, .5, .75, 1].map((u) => polar(mix(...L.gene, u), nr * .6, .53))); go('read', polar(doorway + .14, nr * .74, .53), polar(doorway, nr - .095, HIGH + .01), polar(doorway + .03, nr + .1, .5), polar(mix(doorway, L.seat, .5), nr + .2, .45), seat(.42, .27));
-  const message = line([...places, polar(L.seat + .16, nr + .24, .4), polar(L.seat + .34, nr + .26, .36)]);
+  const message = course([...places, polar(L.seat + .16, nr + .24, .4), polar(L.seat + .34, nr + .26, .36)]);
   go('end', ...[.97, .8, .6, .4, .2, 0].map((u) => sheet(0, mix(L.sheets[0][0], L.seat, u), .42))); go('ride', ...rails[0].points.filter((_, i) => i % 4 === 2).map((p) => p.clone().setY(.32)));
   for (let k = 0; k < 5; k++) go(`sac${k}`, V(gx + k * pitch, .48, gz)); go('bud', rails[1].points[0].clone().setY(.34)); go('near', ...rails[1].points.filter((_, i) => i % 6 === 5).map((p) => p.clone().setY(.32)), open.at(-.71, 0, .22)); go('door', open.at(.08, 0, .2));
-  const way = line(places); for (const k in at) at[k] = way.mark(at[k]); at.fold = at.read + .75;
+  const way = course(places); for (const k in at) at[k] = way.mark(at[k]); at.fold = at.read + .75;
   const trip = [['fold', 'end', 4.8, 5.85], ['end', 'sac0', 6, 7.4], ['sac0', 'sac1', 7.55, 7.78], ['sac1', 'sac2', 7.88, 8.11], ['sac2', 'sac3', 8.21, 8.44], ['sac3', 'sac4', 8.54, 8.77], ['sac4', 'bud', 8.85, 9.1], ['bud', 'near', 9.1, 10.35], ['near', 'door', 10.7, 11.35]], where = (t) => trip.reduce((s, [a, b, from, to]) => s + (at[b] - at[a]) * soft(t, from, to), at.fold);
   const N = 14, K = 12, gap = at.copied / N, slide = (t) => (at.read - at.copied) * soft(t, 1.7, 2.95) + (at.copied + .42) * even(t, 3.05, 4.7), nowhere = { p: V(0, -9, 0), s: 1e-4 }, shut = 1e-4;
   const berry = Array.from({ length: K }, (_, i) => { const h = 1 - (i + .5) / K * 2, r = Math.sqrt(1 - h * h), a = i * 2.39996; return V(Math.cos(a) * r, h * .9, Math.sin(a) * r).multiplyScalar(.1); });   // the protein, folded
@@ -206,8 +206,8 @@ function mount(d) {
   };
   const thread = (points, r, steps, sides = 6) => { const m = cast(new T.Mesh(tube(points, () => r, { steps, sides }), mat(C.yellow)), { fine: true }); m.grow = (u) => { m.visible = u > 0; m.geometry.setDrawRange(0, (5 + Math.round(u * steps)) * sides * 6); }; return m; };
   const trail = thread(way.points.map((p) => p.clone().setY(p.y - .05)), .021, 260), marker = cast(new T.Mesh(tube([0, .25, .5, .75, 1].map((u) => polar(mix(L.gene[1], L.gene[0], u), nr * .75)), () => .07, { steps: 40, sides: 8 }).scale(1, .06, 1).translate(0, .482, 0), mat(C.yellow, { roughness: 1 })), { flat: true });
-  const beads = (r, n, tone) => cast(many(grain(r, { sides: 14, tone }), gold, Array(n).fill(nowhere)), { flat: true });
-  const copy = beads(.042, N, C.yellow), chain = beads(.058, K, C.yellow), gone = beads(.058, K * L.out.length, C.cream), sugar = beads(.032, 3);
+  const string = (r, n, tone) => cast(many(grain(r, { sides: 14, tone }), gold, Array(n).fill(nowhere)), { flat: true });
+  const copy = string(.042, N, C.yellow), chain = string(.058, K, C.yellow), gone = string(.058, K * L.out.length, C.cream), sugar = string(.032, 3);
   const body = (...list) => cast(new T.Mesh(glue(list.map(([r, x, y, tone]) => [grain(r, { sides: 20, rings: 4, line: .012, x, y, tone })])), gold), { flat: true }), copier = body([.115, 0, 0, C.yellow], [.07, .1, .05, C.cream]), reader = body([.15, 0, 0, C.yellow], [.105, .12, .12, C.cream]), [carrier, last] = [0, 1].map(() => cast(new T.Mesh(pouch(0), gold), { fine: true }));
   const shape = (m, geometry) => { m.geometry.dispose(); m.geometry = geometry; for (const o of m.children) o.geometry = geometry; }, exit = L.exit, touch = open.at(-.71), p = V(); let opened = 0;
 
@@ -312,7 +312,9 @@ function mount(d) {
         if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST[sent % LAST.length]); mark(); } if (other && !held) page(tip.copy(who));
       }
       if (aim) { light(...find(...aim)); aim = null; }
-      if (other) { const [x, y] = d.spot(tip), k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (y > (held ? 100 : 62) ? -36 : 40) * k]; }
+      if (other) {   // its words stand above the place where there is room for them, below it otherwise
+        const [x, y] = d.spot(tip), room = y - extra.offsetHeight - 3, k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (room > 26 ? -Math.min(36, room) : 40) * k];
+      }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
     },
     move(x, y) { aim = [x, y]; }, tap(x, y) { aim = [x, y]; }, leave() { aim = null; light(null); },

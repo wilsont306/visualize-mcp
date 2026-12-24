@@ -11,7 +11,7 @@
 .turn { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-width: 44px; height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 520; white-space: nowrap; cursor: pointer; } .turn:last-child { justify-self: end; } .turn:first-child .i { transform: scaleX(-1); } .turn:hover { color: var(--ink); } .turn[hidden], .act[hidden] { display: none; }
 /* what the scene does, once the page is out of its way */
 .hero-foot { display: flex; align-items: center; justify-content: center; gap: 16px; height: 44px; } .hero-stage.split ~ .hero-foot { visibility: hidden; }
-.act { min-width: 124px; height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; } .act:hover { background: #ffe27a; }
+.act { min-width: 124px; height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; } @media (hover: hover) { .act:hover { background: #ffe27a; } }
 .say { margin: 0; font-size: 16px; } .say:empty { display: none; }
 .hero-stage { position: relative; flex: 1; min-height: 300px; margin-top: 8px; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; } .hero-stage > img { object-fit: cover; object-position: 50% 100%; }
 .names, .marks { pointer-events: none; } .names button, .names [data-touch] { pointer-events: auto; }

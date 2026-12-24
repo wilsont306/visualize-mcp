@@ -21,14 +21,14 @@ const WIDE = {
   traffic: [[0, .1, .96, 34, .55], [1, .04, .97, 38, .42], [2, .1, 1, 30, .7], [3, .66, 1, 30, .35], [4, .64, 1, 34, .5], [5, .12, 1, 36, .62], [6, .1, .9, 32, .25], [7, 1, .12, 40, .45]],   // vesicles at rest: which track, from where to where, seconds, head start
   gates: [223, 20, 116, 141],                                                                                                             // where channels stand in the membrane, counted in lipids from the exit
   labels: { nucleus: [[-2.05, .5, -.78], [-240, -5]], rough: [[-3.86, .4, -.84], [-410, 28]], membrane: [[-4.6, .06, -1.8], [-476, 60]], golgi: [[2.66, .44, -.33], [265, -5]], mito: [[4.16, .46, -1.42], [390, 28]], lyso: [[4.9, .3, -.5], [510, 60]] }, leave: [6, -42],
-  gene: [3.85, 2.75], pore: 6, seat: 3, exit: 0, out: [[.62, 0], [.5, .52], [.56, -.5], [.98, .22], [.3, 1]],                         // the gene's turns, which pore, where the ribosome sits, where the protein leaves and how far out it floats
+  gene: [3.85, 2.75], pore: 6, seat: 3, exit: 0, out: [[.62, 0], [.46, .72], [.52, -.72], [1.06, .34], [.2, 1.36]],                         // the gene's turns, which pore, where the ribosome sits, where the protein leaves and how far out it floats
 };
 // On a phone a rounder cell with only what the way of the protein needs, so that each of it is large.
 const PHONE = {
   at: V(-.3, .86, 4.45), size: .74, cell: [3.4, 3.04], nucleus: [-.3, -.95, 1.08], sheets: [[1.5, 3.75, 1.49, 1.38, .13], [1.6, 3.55, 1.84, 1.7, .095], [1.9, 3.35, 2.17, 2, .085]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
   golgi: [1.14, .42, .85, .18, .08], mitochondria: [[.25, 1.9, -.12, .9]], lysosomes: [[-1.5, 1.72, .27], [1.24, -1.6, .25]], peroxisomes: [], tracks: [],
   rides: [[[-.02, .45], [.5, .5], [1, .42]], [[2.02, .42], [2.3, .38], [2.62, .32]]], traffic: [[0, .1, .96, 26, .5], [1, .04, .97, 30, .2]], gates: [27, 66, 150],
-  labels: { nucleus: [[-.62, .5, -1.7], [-190, 6]], golgi: [[1.62, .44, -.32], [140, 6]], membrane: [[3.09, .06, .76], [254, 428]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.42, .42], [.45, -.4], [.3, .8], [.62, .2]],
+  labels: { nucleus: [[-.62, .5, -1.7], [-190, 6]], golgi: [[1.41, .44, -.32], [124, 6]], membrane: [[3.09, .06, .76], [246, 428]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.4, .6], [.42, -.6], [.22, 1.2], [.24, -1.2]],
 };
 
 /* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */
