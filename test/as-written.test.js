@@ -49,15 +49,38 @@ test('a time, a space, a hyphen, an article or a backtick typed another way is t
   ]);
 });
 
-test('an answer that is all signs is the same only as itself', () => {
+test('an answer that is all signs may have its spaces and a mark after it, and is no other sign', () => {
+  const signs = ['+', '*', '/', '%', '**', '//', '++', '=', '==', '===', '!=', '<', '>', '<=', '>=', '<>', '=>', '->', '<-', '&', '&&', '|', '||', '^', '~', '+=', '-=', ':=', '$', '#', '##', '@', '_', '<<', '>>', '()', '[]', '{}', '[[]]', '()=>{}', '?->', '?=', '</>', '\\\\', '€', '°', '√'];
+  const eachCounts = ['-', '--', '---', '.', '..', '...', '.-', '-.', '... --- ...', './', '../', ':', '::', ';', ';;', ',', '!', '!!', '?', '??', '?.', '?:', "'", '"', '"""'];
+  const all = [...signs, ...eachCounts];
+  for (const sign of all) assertMarks([[sign, [` ${sign} `, `\`${sign}\``], ['', ' ', ...all.filter((other) => other !== sign)]]]);
+  for (const sign of signs) assertMarks([[sign, [`"${sign}"`, `'${sign}'.`, `"${sign}`, `${sign}"`, `\`${sign}\`.`, ...[...'.,;:!?'].flatMap((mark) => [sign + mark, `${sign} ${mark}`])], []]]);
+  for (const sign of eachCounts) assertMarks([[sign, [], [...'.,;:!?'].map((mark) => sign + mark).filter((typed) => !all.includes(typed))]]);
   assertMarks([
-    [';', [' ; ', '";"', '`;`'], [':', '.', ',', ';;', '!', '', ' ']],
-    ['"', ['”'], ["'", '""', '']],
-    ["'", ['’'], ['"', '']],
-    ["''", [], ["' '", '"', '']],
-    ['"""', [], ['"', '""']], // Python
-    ['!=', ['`!=`'], ['=', '==', '! =']],
-    ['.-', [], ['-', '-.']], // Morse
+    ['[]', ['[ ]', '[ ].', '[];'], ['[', '[.]']],
+    ['{}', ['{ }', '{};'], ['{', '{{}}', '{[]}']],
+    ['()', ['( )', '().'], ['(', '(())']],
+    ['[[]]', ['[ [ ] ]', '[[ ]]'], ['[[]', '[][]']],
+    ['({})', ['( { } )'], ['{}', '()']],
+    ['() => {}', ['()=>{}', '() => { }', '()=>  {};', '() => {}.'], ['() -> {}', '() = > {}', '() => ()', '{} => ()']],
+    ['{};', ['{}', '{ };', '{}.'], ['}', '{;}', ';']],
+    ['!=', ['`!=`', '!=.'], ['! =', '!', '!!=']],
+    ['==', [], ['= =', '=']],
+    // A mark of its own, at the end or after a backslash, is no sentence's.
+    ['$?', ['$?.'], ['$', '$!', '$ ?', '?']],
+    ['*?', ['*?.'], ['*', '*.', '* ?']],
+    ['\\.', ['\\.!'], ['\\', '\\?', '.', '\\..']],
+    ['\\;', [], ['\\']],
+    ['):', ['):.'], [')', ');', '(:']],
+    ['- [ ]', ['- [ ].'], ['- []', '-[ ]', '[ ]']], // Markdown
+    ['{{ }}', ['{{}}'], ['{ { } }', '{ }', '{{ }']], // a template
+    [';', ['";"'], ['";;"', "';'."]],
+    ['"', ['”'], ['""']],
+    ["'", ['’'], ["'''"]],
+    ["''", ['""'], ["' '", '``', '', ' ']],
+    ['``', [], ["''", '""']],
+    ["', '", ['", "'], ["','", ',']],
+    [', ', ["', '", ','], [';']],
   ]);
 });
 
@@ -154,13 +177,16 @@ test('the marks round an answer do not count, but its own do', () => {
     ['Oui !', ['oui'], ['non !', '!']],
     ["don't", ['don’t', "'don't'"], ['dont', 'do not']],
     ["'don't'", ["don't"], ['dont']],
-    ["dogs'", ['dogs’'], ['dogs', "dog's"]],
-    ['.5', ['.5.'], ['5', '.55']],
+    ["dogs'", ['dogs’', "dogs'!", "'dogs''"], ['dogs', "dog's", 'dogs"', "dogs''"]],
+    ['.5', ['.5.', '.5!', '.5?', '".5"!'], ['5', '.55']],
     ['.py', ['py'], ['.txt']],
-    ['...list', ['... list', '`...list`'], ['list', '..list', '.list']],
+    ['...list', ['... list', '`...list`', '...list !'], ['list', '..list', '.list']],
     ['...and so on', ['and so on'], []],
     ['blue', ['...blue', '... blue'], []],
-    ['n!', ['n !', '"n!"', 'n!.'], ['n', '!n']],
+    ['n!', ['n !', '"n!"', 'n!.', 'n!?'], ['n', '!n', 'n!!']],
+    ['5!!', ['5!!.'], ['5!', '5']],
+    ['5!', ['5 !'], ['5!!', '5']],
+    ['(n-1)!', ['(n-1) !'], ['(n-1)']],
     ['!x', ['! x'], ['x', 'x!']],
     ['-5 °C', ['-5°C', '−5 °C'], ['5 °C']],
     ['it’s', ["it's"], ['its']],
@@ -179,7 +205,14 @@ test('the marks round an answer do not count, but its own do', () => {
     ['page=2', ['?page=2', 'page = 2'], []],
     ['J. K. Rowling', ['J.K. Rowling', 'J.K.Rowling'], ['K. J. Rowling']],
     ['J.K. Rowling', ['J. K. Rowling'], ['K.J. Rowling']],
-    ['git add .', [], ['git add', 'git add.']],
+    ['git add .', ['git add .!'], ['git add', 'git add.', 'git add ..']],
+    ['sudo !!', ['sudo !!.'], ['sudo', 'sudo !', 'sudo!!']],
+    ['end\\.', ['end\\.!'], ['end\\', 'end\\?', 'end.']],
+    // A quote or a mark after code that ends in a quote.
+    ["WHERE city = 'Rome'", ["WHERE city = 'Rome';", "'WHERE city = 'Rome'", "'WHERE city = 'Rome''"], ["WHERE city = 'Rome", "WHERE city = 'Rome'';", 'WHERE city = Rome']],
+    ['f"{x:.2f}"', ['f"{x:.2f}"!', 'f"{x:.2f}""'], ['f"{x:.2f}', '"{x:.2f}"']],
+    ['"3" + "4"', ['""3" + "4""', '"3" + "4"!'], ['3" + "4', '"3" + "4', '3 + 4']],
+    ['gold', ['`gold` .', '`gold`!'], []],
     ["' '.join(words)", [], ["''.join(words)", 'join(words)']],
     ['`Hello ${name}`', [], ['Hello ${name}', '"Hello ${name}"']],
   ]);
@@ -253,6 +286,10 @@ test('in code a space counts, but for the places where one changes nothing', () 
     ['void f(vector<int>& v) { }', ['void f(vector<int>& v) {}'], ['void f(vector<int> v) { }']],
     ['{a},{b}.c + d', ['{a}, {b}.c+d'], ['{a,b}.c + d']],
     ['/{a}/{b}, c', ['/{a}/{b},c'], []],
+    ['{{1}, {2}}', ['{ {1}, {2} }', '{{1}, {2} }'], ['{1}, {2}']],
+    ['{{ name }}', ['{{name}}'], ['{ { name } }', '{ {name}}', '{{name} }', '{ name }']], // a template
+    ['style={{margin: 0}}', ['style={ { margin: 0 } }'], ['style={margin: 0}']], // React
+    ['int a[1][2] = {{1, 2}};', ['int a[1][2] = { {1, 2} }'], ['int a[1][2] = {1, 2}']], // C
     ['=SUM(A1:A5)', ['= SUM( A1 : A5 )'], ['SUM(A1:A5)', '=SUM(A1;A5)']],
     ['std::max(a, b)', ['std::max (a,b)'], ['std: :max(a, b)']],
     ['x?y==2:z', ['x?y == 2:z'], ['x?y=2:z']],
@@ -316,6 +353,7 @@ test("in a shell's command a space counts, but round | && and > and beside a ;",
     ['chmod +x run.sh', [], ['chmod+x run.sh', 'chmod + x run.sh', 'chmod x run.sh']],
     ['export X=5', [], ['export X = 5', 'export X5']],
     ['export const add = (a, b) => a + b;', ['export const add=(a,b)=>a+b'], []], // JavaScript
+    ['ls = [1, 2]', ['ls=[1,2]'], ['ls = [12]']], // Python
     ["alias ll='ls -la'", [], ["alias ll = 'ls -la'", "alias ll='ls-la'"]],
     ["name='Ana'", [], ["name = 'Ana'", "name ='Ana'", "name= 'Ana'"]],
     ['name="Ana"', ['name="Ana";'], ['name = "Ana"']],
@@ -389,6 +427,8 @@ test('in a regular expression every space counts, and so in a web address that a
     ['.{8,20}', [], ['.{8, 20}', '{8,20}']],
     ['.*\\.txt', [], ['*\\.txt', '. *\\.txt']],
     ['.+a', [], ['+a']],
+    ['a?', ['a?.'], ['a', 'a!']],
+    ['\\d\\.', ['\\d\\.!'], ['\\d\\', '\\d.', '\\d\\?']],
     // Beside it, a space is as free as ever.
     ["re.split(r', ', s)", ["re.split(r', ',s)"], ["re.split(r',', s)"]],
     ["re.split(r',', s)", ["re.split(r',',s)"], ["re.split(r', ', s)"]],
@@ -414,7 +454,7 @@ test('a long paste is compared at once', () => {
   const parts = ['the moon pulls the sea, and 12 h 25 min later it is 6:35 pm. ', 'a', ' ', '.', "a'", '1 ', 'x.', 'a-'];
   const pastes = ['', 'x', '"', "'"].flatMap((start) => parts.map((s) => start + s.repeat(100000 / s.length)));
   const began = performance.now();
-  for (const paste of pastes) assert.ok(!sameText(paste, 'left join'));
+  for (const paste of pastes) for (const accepted of ['left join', '[]', `5'10"`]) assert.ok(!sameText(paste, accepted));
   assert.ok(performance.now() - began < 2000, `${Math.round(performance.now() - began)} ms`);
 });
 
@@ -446,6 +486,11 @@ test('no text is slow to compare, typed or accepted', () => {
     ['', 'ab-', '(x'],
     ['[ "', 'a$', ' x'],
     ['--', 'a-', '=x'],
+    ['', '!', 'x'],
+    ["5'", "1'", 'x'],
+    ['5°', " 1'", '='],
+    ["5'", '1 ', '"'],
+    ['5"', '"\'', 'x'],
   ];
   // The processor's own time, so that a busy machine does not count.
   const spent = () => process.cpuUsage().user / 1000;

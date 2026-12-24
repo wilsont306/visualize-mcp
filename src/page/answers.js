@@ -29,27 +29,34 @@ function tidyOut(s) {
 // The same answer is right however it was typed. But in code, a sum or a time, one sign or one space can be all that a
 // wrong answer has wrong, so each rule names what it must not let through.
 
-// An answer that is all signs, such as ; or !=, has only the quotes round it taken off.
-const signs = (s) => s.trim().replace(/^(['"`])((?:(?!\1).)*)\1$/, '$2');
-
 // The text as a plain keyboard types it, whichever apostrophe or dash is in it: "it’s", "1914–1918", "−5".
 const plain = (s) => straighten(s, '').replace(/[‐‑–−]/g, '-').toLowerCase().replace(/\s+/g, ' ');
 // The text without the quotes or backticks it stands in. Quotes that close before its end are its own, as in
 // ' '.join(words), and so are a space just inside them and the backticks of a JavaScript template, `Hi ${name}`.
 // Each quote has a half of the pattern to itself, so that a character fits in one way only. (In one for both, an apostrophe
 // fitted in two, and a text with n of them took 2^n tries.)
-const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(?:"(?! )([^"]+)(?<! )"?|'(?! )((?:[^']|'(?=\p{L}))+)(?<! )'?)$/u, '$1$2');
+const unwrapped = (s) => s.trim().replace(/^`((?!.*\$\{)[^`]+)`$/, '$1').replace(/^(?:"(?! )([^"]+)(?<! )"?|'(?! )((?:[^']|(?<=\p{L})'(?=\p{L}))+)(?<! )'?)$/u, '$1$2');
 // Nor a sentence's marks round it. Its own stay: ".5" is not "5", "!x" is not "x", "./a" is not "/a", ".*a" is not "*a",
-// "...list" is not "list", "?a=1" is not "a=1", "cd .." is not "cd", and where there is no word, "n!" is not "n".
+// "...list" is not "list", "?a=1" is not "a=1", "cd .." is not "cd", "sudo !!" is not "sudo", "a\." is not "a\?", and where
+// there is no word, "n!" is not "n".
 const START = /^(?:[\s;:]|[.,](?!\d|\.?\/|[*+{]|\.\. ?\p{L}\S*$))+/u;
-const END = /( \.+|\/\.\.)?[\s.,;:!?]*$/;
-const END_OF_SUM = /( ?[!?])?[\s.,;:!?]*$/;
+const END = /( \.+| !!|\/\.\.|\\.)?[\s.,;:!?]*$/;
+const END_OF_SUM = /( ?(?:!!?|\?)|\\.)?[\s.,;:!?]*$/;
 function bare(s) {
-  const t = unwrapped(s).replace(START, '').replace(/\p{L}{2}/u.test(s) ? END : END_OF_SUM, '$1');
+  const t = unwrapped(s).replace(/\p{L}{2}/u.test(s) ? END : END_OF_SUM, '$1').replace(START, '');
   return t === s ? s : bare(t);
 }
-// What is left of them round a typed answer, where the lesson's has none.
-const LEFT = /^(?:['"?]|\.{3} ?)+|(?:[\s.,;:!?]|(?<! )['"])+$/g;
+// What a typed answer still has round it goes too, where it is not the lesson's own: quotes, "?" or "..." in front, and marks
+// after it, even after a mark of the lesson's own: "n!?" is "n!". But the same mark again is another answer: "n!!", or "x''"
+// for "x'".
+const BEFORE = /^(?:['"](?! )|(?:\?|\.{3})(?=.*[\p{L}\p{N}]))+/u;
+const AFTER = /(?:[\s.,;:!?]|(?<! )['"])*$/;
+function stripped(t, a) {
+  if (!/^[.,!?'"]/.test(a)) t = t.replace(BEFORE, '');
+  const own = a.match(AFTER)[0];
+  const again = own.match(/['.!]$/)?.[0];
+  return unwrapped(t.replace(AFTER, (marks) => (marks.startsWith(own) && marks[own.length] !== again ? own : marks)));
+}
 
 const anyOf = (...parts) => `(?:${parts.map((part) => part.source ?? part).join('|')})`;
 // The words in front that one of the two may leave out: "the far bulge" is "far bulge". But the "a" of "a 1" is a letter.
@@ -119,15 +126,15 @@ const FREE = new RegExp(
     // Beside a comma, and round the colon of "a: b" and the bar of "P(A|B)".
     / ?[,;] ?| ?: |(?<=pr?\([^()]*) ?\| ?(?=[^()]*\)(?![\p{L}+*?{]))/,
     // Inside brackets, and before them: "print (x)". But "[link] (address)" is no link, nor "a [href]" the CSS "a[href]", nor
-    // ":nth-child (2)" its ":nth-child(2)".
-    /(?<=[({]) ?| ?(?=[)}])|(?<=\[)|(?=\])|(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\[(?!\p{L}{2}))|(?<=[\p{L}\p{M}\p{N}_)}\]]) ?(?=\{)/,
+    // ":nth-child (2)" its ":nth-child(2)", nor "{ { name } }" the "{{ name }}" of a template.
+    /(?<=[({])(?<!(?<!= ?)\{(?=\{[^{}]*\}\})) ?|(?<!(?<!= ?)\{\{[^{}]*\}) ?(?=[)}])|(?<=\[)|(?=\])|(?<=[\p{L}\p{M}\p{N}_)}]) ?(?=\[(?!\p{L}{2}))|(?<=[\p{L}\p{M}\p{N}_)}\]]) ?(?=\{)/,
     `${NOT_IN_CSS}${/(?<=[\p{L}\p{M}\p{N}_)}])(?<!\p{L}{2}-\p{L}+) ?(?=\()/.source}`,
     // CSS wants its numbers as they are, too: "12px", "0 auto".
     `${NOT_IN_CSS}${NUMBER_AND_UNIT}`,
     // After the sign of a number, "$ 5" or "- 3" (but "(+ 1 2)" is Lisp), after one at the start, "=SUM(A1:A5)", "!x" or "+ C",
     // and before one at the end, "n!" or "i++".
     /(?<=[\p{Sc}√]) ?(?=\p{N})|(?<=(?:^|[([,;=<>*/+] ?)[-+±]) ?(?=[\p{N}.(])(?<!\([-+] )/,
-    /(?<=^(?:[=!>]|\.{3})) ?(?=[\p{L}\p{N}(])|(?<=^[-+]) ?(?=\p{L}(?!\p{L}))| ?(?=[!?]$)|(?<=[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$)/,
+    /(?<=^(?:[=!>]|\.{3})) ?(?=[\p{L}\p{N}(])|(?<=^[-+]) ?(?=\p{L}(?!\p{L}))|(?<=[\p{L}\p{N})]) ?(?=[!?]$)|(?<=[\p{L}\p{N}])(?=(?:\+\+?|--?|#)$)/,
     // In a tag before its end, and just inside or between tags: "<br />", "<h1> Title </h1>".
     /(?<=<\/?\p{L}[^<>&|]*) ?(?=\/?>)|(?<=<\p{L}[^<>&|]*>)|(?=<\/\p{L})|(?<=>)(?=<)/,
     // In a comment: "//note", "/* note */", or HTML's. (The page takes no code with an HTML comment's start in it.)
@@ -138,12 +145,12 @@ const FREE = new RegExp(
   'gu',
 );
 // But in a shell's command a space ends a word, so it counts everywhere except round "|", "&&" or ">" and beside ";":
-// "export X = 5", "chmod u + x a.sh", "head -n 5a.txt" and "cd my app" are all wrong. A command is known by its first word,
-// by an option ("ls -l", "ls --color=auto"), by a test ([ "$a" = "$b" ]), by "2>" or ">&2", or by a list in braces that
-// belongs to a word: "{a,b}.txt", "src/{a,b}", "{1..5}".
+// "export X = 5", "chmod u + x a.sh", "head -n 5a.txt" and "cd my app" are all wrong. A command is known by its first word
+// (but "ls = [1, 2]" is Python), by an option ("ls -l", "ls --color=auto"), by a test ([ "$a" = "$b" ]), by "2>" or ">&2",
+// or by a list in braces that belongs to a word: "{a,b}.txt", "src/{a,b}", "{1..5}".
 const SHELL = new RegExp(
   anyOf(
-    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt(?:-get)?|sudo|docker|chmod|alias|kill|sleep|exit) |^export \S+=/,
+    /^(?:cd|ls|git|mkdir|rm|mv|cp|npm|npx|pip3?|brew|apt(?:-get)?|sudo|docker|chmod|alias|kill|sleep|exit) (?!=)|^export \S+=/,
     /(?<=(?:\p{L}\p{N}*|[./~"'[!]) )--?\p{L}|\[ "?\w*\$| [12]>|>&\d/,
     /[./]\{[^\s(}]*,|\{(?:[\p{L}\p{N}]+\.\.|[^\s(}]*,[^\s(}]*\}[./\p{L}][^\s(]*(?!\S))/,
   ),
@@ -189,14 +196,23 @@ function hasNames(t, want) {
   return (want.match(NAMES) ?? []).every((name) => (from = t.indexOf(name.toLowerCase(), from) + 1));
 }
 
+// An answer that is all signs, such as != or [], may have other spaces too, and quotes or a mark round it: "[ ]." is "[]". But
+// where it is all marks, or dots and dashes as in Morse, each one counts: ";;" is not ";", nor "-." "-".
+const EACH_COUNTS = /^(?:[\s.,;:!?'"]*|(?=.*[.-])[\s./-]*)$/;
+function sameSigns(typed, accepted) {
+  const [t, a] = [typed, accepted].map((s) => s.trim().replace(/^(?:(['"])((?:(?!\1).)*)\1|`([^`]+)`)$/, '$2$3'));
+  if (t === a || t === accepted) return typed.trim() !== '';
+  if (EACH_COUNTS.test(a)) return false;
+  const own = a.replace(/(?<!\\);$/, '');
+  return same(stripped(t.replace(/\s+/g, ' '), own), own, false);
+}
+
 export function sameText(typed, accepted) {
   const want = String(accepted);
-  if (!/[\p{L}\p{N}]/u.test(want)) {
-    const said = straighten(typed, want);
-    return said.trim() !== '' && signs(said) === signs(want);
-  }
+  if (!/[\p{L}\p{N}]/u.test(want)) return sameSigns(straighten(typed, want), want);
   let [t, a] = [typed, want].map((s) => bare(plain(s)));
-  if (!/^[.,!?'"]|[.!?'"]$/.test(a)) t = t.replace(LEFT, '');
+  if (t === `'${a}'` || t === `"${a}"`) return true;
+  t = stripped(t, a);
   const [at, due] = [clock(asClock(t)), clock(a)];
   if (at !== null && due !== null) return at === due;
   if (!hasNames(t, want)) return false;
