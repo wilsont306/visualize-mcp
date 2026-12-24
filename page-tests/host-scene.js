@@ -578,17 +578,17 @@ async function answered(frame) {
   return at(frame, 0);
 }
 // How much of two screenshots of a picture is different, by more than that, of 255, in one of the colours: the share of
-// its dots, but for the strip at its foot where the switch comes.
+// its pixels, but for the strip at its foot where the switch comes.
 const differs = (tab, one, other, more) =>
   tab.evaluate(
     async ([pngs, more]) => {
       const [a, b] = await Promise.all(
         pngs.map(async (png) => {
           const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
-          const [wide, high] = [image.width, image.height - 44 * devicePixelRatio];
-          const pen = new OffscreenCanvas(wide, high).getContext('2d');
-          pen.drawImage(image, 0, 0);
-          return pen.getImageData(0, 0, wide, high).data;
+          const [wide, high] = [image.width, image.height].map((dots) => dots / devicePixelRatio);
+          const pen = new OffscreenCanvas(wide, high - 44).getContext('2d');
+          pen.drawImage(image, 0, 0, wide, high);
+          return pen.getImageData(0, 0, wide, high - 44).data;
         }),
       );
       const other = (p) => [0, 1, 2].some((c) => Math.abs(a[p + c] - b[p + c]) > more);
@@ -597,7 +597,7 @@ const differs = (tab, one, other, more) =>
     [[one, other].map((png) => png.toString('base64')), more],
   );
 
-for (const [theme, width] of [['light', 717], ['dark', 390]]) {
+for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark', 717], ['light', 390]] : [])]) {
   test(`the thing grows out of the page it was, and back into it; pressed on the way it turns round where it is, and then all is still: ${theme}, ${width}px`, { timeout: 120000 }, async () => {
     await lessonIn({ theme, width, moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
       const scene = now(frame).locator('.scene');
@@ -629,12 +629,17 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
         await scene.evaluate(over);
       };
 
+      const sheet = [];
+      const keep = async (name) => SHOTS && sheet.push([{ name: `lock, ${name}`, png: await snap(tab, frame) }]);
+
       // The press: the first frame is the page itself, each next one is close to the one before, and the last is the picture in 3D.
       const shots = [await shot()];
+      await keep('answered');
       await press(frame);
       while ((await side()) !== 'solid') {
         await frames(2);
         shots.push(await shot());
+        if ((await watched(frame)).grown.at(-1) > sheet.length / 3 - 0.02 && sheet.length < 3) await keep(`${sheet.length} of 3 on the way to 3D`);
       }
       const { grown } = await seen();
       assert.ok(grown.length >= 60 && grown.length <= 72, `1.1 seconds of 60 frames: ${grown.length}`);
@@ -650,6 +655,8 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
       await settle(0);
       const solid = await shot();
       assert.ok((await differs(tab, shots.at(-1), solid, 40)) < 0.0005, 'it ends at what stands there');
+      await keep('in 3D');
+      if (SHOTS) await saveSheet(`scene-change-${width < 600 ? 'phone-' : ''}${theme}`, sheet, width);
 
       // Back to the page, which is the page it was. It takes half as long.
       await frame.evaluate(() => (window.__seen.grown = [1]));
