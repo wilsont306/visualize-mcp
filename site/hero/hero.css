@@ -28,3 +28,8 @@
 .code-sheet { box-sizing: border-box; width: 312px; margin: 0; padding: 16px 0 0; color: var(--ink); font: 500 12px/20px var(--mono); white-space: pre; transform-origin: 0 0; }
 .code-sheet span { display: block; padding: 0 18px; } .code-sheet .now { background: #ffe98a; } .code-sheet b { font-weight: 700; } .code-sheet i { color: #3c66bd; font-style: normal; } .code-sheet u { color: #b8402d; text-decoration: none; }
 .code-sheet .count { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dde3ee; color: var(--ink-2); font: 500 14px/20px var(--sans); }
+
+
+/* The pyramid */
+.name.now, .level { background: #ffe98a; text-shadow: none; }
+.walk { box-sizing: border-box; width: 44px; height: 44px; margin: 0; appearance: none; background: none; pointer-events: none; } .walk::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; } .walk::-moz-range-thumb { visibility: hidden; } .walk::-moz-range-track { background: none; } .walk:focus-visible { outline: 2px solid var(--blue); outline-offset: -8px; border-radius: 50%; }
