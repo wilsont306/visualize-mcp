@@ -17,6 +17,7 @@ const EYE = 12.5, FAR = 23, SQUARE = 28;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // While the line between book and desk moves, what it has just passed stands up out of the page: `line` is where it is
 // (-1 left to 1 right), `wave` how far behind it things are still rising. At rest the wave is 0 and everything stands.
+// Under the page things stand as well, for a part of it may be open: they lie down only where the line is about to come.
 // What still lies in the page keeps a twenty-fifth of its height, so that what is on top stays on top.
 const rise = { line: { value: -2 }, wave: { value: 0 }, ground: { value: 0 } };
 // A thing with a `pivot` (w = 2) stands up as one piece, anything else point by point.
@@ -30,7 +31,7 @@ float risen(vec4 q) {
     #endif
     q = modelViewMatrix * q;
   }
-  vec4 c = projectionMatrix * q; return mix(.04, 1., smoothstep(0., wave, c.x / c.w - line));
+  vec4 c = projectionMatrix * q; float x = c.x / c.w - line; return mix(.04, 1., smoothstep(0., wave, x > 0. ? x : -x - min(.16, wave)));
 }
 // Things stand up from the ground, which is the table top or the floor of what the scene has cut open. What lies lower stays.
 float stand(vec4 q) { float high = q.y + ${EYE.toFixed(1)} - ground; return high > 0. ? q.y - high * (1. - risen(q)) : q.y; }
@@ -96,7 +97,7 @@ export function desk(stage, { still }) {
     // where a place on the desk is on the page, in pixels of the stage, and how much larger things are there
     spot(p, up = d.up(p)) { const s = FAR / (FAR - p.z), y = p.y - Math.max(0, p.y - rise.ground.value) * (1 - up); return [d.W / 2 + p.x * d.k * s, d.F + (EYE - y) * d.k * s - EYE * d.k, s]; },
     // how far a thing at p has stood up out of the page, 0 to 1
-    up(p) { return rise.wave.value > .0001 ? mix(.04, 1, ease((p.x * d.k * FAR / (FAR - p.z) / d.W * 2 - rise.line.value) / rise.wave.value)) : 1; },
+    up(p) { const w = rise.wave.value, x = p.x * d.k * FAR / (FAR - p.z) / d.W * 2 - rise.line.value; return w > .0001 ? mix(.04, 1, ease((x > 0 ? x : -x - Math.min(.16, w)) / w)) : 1; },
     // the line between book and desk, in pixels, and how much things behind it are still rising
     part(x, wave) { rise.line.value = x / d.W * 2 - 1; rise.wave.value = wave; d.wake(); },
     // the place at height y that lies under a pixel of the stage
@@ -116,7 +117,9 @@ export function desk(stage, { still }) {
     shade() { renderer.shadowMap.needsUpdate = true; },
     // draw once more, for a scene that stands still
     wake() { stale = true; if (!asked) asked = requestAnimationFrame(turn); },
-    // what is happening now, in the question's place (nothing: the question again), and what the button does next
+    // the scene itself, for the page that shows the same; `changed` when the page has to be printed again; how much of the stage the page covers
+    get now() { return now; }, changed() { d.onchange?.(); }, get covered() { return (rise.line.value + 1) / 2 * d.W; },
+    // what is happening now, in the bar (nothing: what one can do), and what the button does next
     say(text) { d.onsay?.(text); }, button(text) { d.onbutton?.(text); },
     show(next) {
       now?.off?.(); if (now) { scene.remove(d.root); d.root.traverse((m) => { m.geometry?.dispose(); for (const one of [m.material].flat()) if (one && one !== shared.thin && one !== shared.bold) { one.map?.dispose(); one.dispose(); } if (m.isInstancedMesh) m.dispose(); }); names.replaceChildren(); marks.replaceChildren(); }

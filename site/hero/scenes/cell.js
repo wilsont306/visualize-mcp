@@ -7,7 +7,7 @@ import { FLOOR, TAU, outward, plan, ring, strip, walk } from '../plans/cell.js';
 const SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff, INK = { thin: new T.Color(C.soft), bold: new T.Color(C.line) }, FAINT = new T.Color(.93, .95, 1);
 
 // What the parts are called and what each does, in at most six words on two lines. The first six have a label of their own.
-const PARTS = {
+export const PARTS = {
   nucleus: ['Nucleus', 'Keeps the\ncell’s DNA safe'], rough: ['Rough ER', 'Builds and\nfolds proteins'], membrane: ['Cell membrane', 'Decides what\ngets in and out'],
   golgi: ['Golgi apparatus', 'Finishes, sorts\nand packs proteins'], mito: ['Mitochondrion', 'Turns food into\nusable energy'], lyso: ['Lysosome', 'Breaks down\nworn-out parts'],
   dna: ['DNA', 'The recipes for\nevery protein'], nucleolus: ['Nucleolus', 'Makes the parts\nof ribosomes'], pore: ['Nuclear pore', 'Lets messages\nout of the nucleus'], ribosome: ['Ribosome', 'Builds proteins\nfrom a message'],
