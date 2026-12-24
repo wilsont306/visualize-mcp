@@ -40,9 +40,12 @@ const WAYS = {
 };
 const OLD_LINKS = { 'install-oneclick': 'desktop', 'install-npx': 'desktop', 'install-code': 'code', 'install-hosted': 'web' };
 
-// The subjects in the row under the box, what each puts into the headline, and whether its drawing is there.
-const drawings = Object.fromEntries([...hero.matchAll(/(\w+): \['drawn', '(\w+)'\]/g)].map(([, subject, name]) => [subject, `${name}.js`]));
-const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => ({ subject, asks, there: scenes.includes(drawings[subject]) }));
+// The subjects in the row under the box, what each puts into the headline, and whether its drawing is there: hero.js names it, alone or after its kit.
+const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => {
+  const [, kit = 'drawn', name] = hero.match(new RegExp(`\\b${subject}: (?:\\['(\\w+)', )?'(\\w+)'`)) ?? [];
+  assert.ok(name, `hero.js does not say which picture ${subject} has`);
+  return { subject, asks, there: kit === 'drawn' && scenes.includes(`${name}.js`) };
+});
 
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 360, height: 640 }; // the less there is to draw, the quicker
@@ -232,7 +235,7 @@ const firstScreen = () => {
       do {
         await act.tap();
         heard.push(await box.locator('.tell p').innerText());
-      } while (await act.innerText() !== label && heard.length < 20);
+      } while (await act.innerText() !== label && heard.length < 40);
       assert.ok(heard.length > 2 && heard.slice(0, -1).every(Boolean), `step by step it says ${heard.join(' | ')}`);
     });
   });
