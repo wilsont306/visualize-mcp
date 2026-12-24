@@ -6,7 +6,7 @@
 // anything. Misses come back in the review, as a new case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went, steady } from './harness.js';
 
 useHost();
 
@@ -352,6 +352,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await frame.locator('#settings-btn').click();
     await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
+    await steady(frame); // in a frame as tall as the whole lesson
     const quiz = frame.locator('#step-check');
     const recap = frame.locator('#step-recap');
     assert.match(await recap.locator('.tally').textContent(), /Answered 0 of 4/);

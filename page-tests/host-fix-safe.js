@@ -5,7 +5,7 @@
 // round it; every message is one Claude takes, and a box whose text is sent stops at what it holds, with a note.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, client, until, now, at, press, label, opened, shoot } from './harness.js';
+import { useHost, results, load, openHost as open, client, until, now, at, press, label, opened, shoot, steady } from './harness.js';
 import { photoRefs } from '../src/media/commons.js';
 
 useHost();
@@ -452,8 +452,10 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     for (let k = 1; k < rows; k++) await frame.locator('.chip').nth(k).click();
     const quiz = lesson.blocks.findIndex((b) => b.id === 'check');
     await frame.locator('.chip').nth(quiz + 1).click();
+    await steady(frame);
     const q = lesson.blocks[quiz].questions[0];
     await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
+    await steady(frame);
     await now(frame).locator('.btn-sure[data-sure="sure"]').click();
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
     await frame.locator('.chip').last().click();

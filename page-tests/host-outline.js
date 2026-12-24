@@ -10,7 +10,7 @@
 // in full in the row's tooltip. page-tests/host-d-frame.js measures the places and sizes of all this.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, innerScrolls, SHOTS } from './harness.js';
+import { useHost, results, client, load, browser, openHost as open, until, now, label, press, opened, shoot, at, setWidth, steady, innerScrolls, SHOTS } from './harness.js';
 
 useHost();
 
@@ -114,6 +114,7 @@ const row = (frame, k) => frame.locator('#map-list .map-row').nth(k);
 const focused = (frame) => frame.evaluate(() => ({ id: document.activeElement.id, step: document.activeElement.dataset.step ?? null, here: document.activeElement.getAttribute('aria-current') === 'step' }));
 // To step k (0 is the goal), as a student would: by its number, or from Contents where the rail is cut short of it.
 async function goTo(frame, k) {
+  await steady(frame);
   if (await chip(frame, k).isVisible()) return chip(frame, k).click();
   await toggle(frame).click();
   await row(frame, k).click();
@@ -477,11 +478,13 @@ test('at 390px the head has a track of marks in place of the rail, and Contents 
     await opened(frame);
     await press(frame);
     await press(frame);
+    await steady(frame);
     const bar = await outline(frame);
     assert.deepEqual([bar.mode, bar.box, bar.bar], [null, null, true], 'the track of marks, and nothing down the side');
     assert.equal(bar.next, `Next 3 ${lesson.blocks[2].title}`);
 
     await frame.locator('#segs').click();
+    await steady(frame);
     const o = await outline(frame);
     assert.ok(o.contents);
     assert.equal(o.card, null, 'Contents is in place of the card');
@@ -671,6 +674,7 @@ test('marks, "You are here", Esc and focus: Contents and the outline show each s
     await press(frame);
     // Step 1 read, the run skipped past, the quiz missed twice, the comparison read, a practice problem right.
     await chip(frame, quiz + 1).click();
+    await steady(frame);
     const wrong = blocks[quiz].questions[0].answer === 0 ? 1 : 0;
     await now(frame).locator('.opt').nth(wrong).click();
     await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();

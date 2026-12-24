@@ -6,7 +6,7 @@
 // inline settings leave out what does nothing there; and the head's buttons are big enough to tap.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions, onward, hostColours } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, press, opened, shoot, at, client, toQuestions, onward, hostColours, steady } from './harness.js';
 
 useHost();
 
@@ -339,10 +339,9 @@ test('on a phone the step gets the room: the title is in the 44px of the bar, no
     assert.deepEqual(spill, [0, 0, 0], 'each label fits its button');
     await shoot(tab, frame, 'fit-phone');
 
-    // On a phone the bar opens Contents, wherever on it the tap lands: on the title too, which is where it stays once the
-    // chat has made the frame as tall as the card, grown by the answer.
-    const { asked } = await fitted(frame, seen);
-    await until(() => frame.evaluate(() => innerHeight), (h) => Math.abs(h - asked) <= 1, 'the frame to take the height asked for');
+    // On a phone the bar opens Contents, wherever on it the tap lands: on the title too, once the chat has made the frame as
+    // tall as the card, which the answer made taller.
+    await steady(frame);
     const title = await frame.locator('#title').boundingBox();
     await tab.touchscreen.tap(title.x + 20, title.y + title.height / 2);
     await frame.locator('#step-map .map-row').first().click();
@@ -429,6 +428,7 @@ test("the head's buttons and the rail's are 44px tall to tap, and so is a phone'
     const height = async () => Math.round((await frame.locator('#head').boundingBox()).height);
 
     // Wider than a phone: Ask, full screen and settings beside the title, and the button over the rail that opens Contents.
+    await steady(frame);
     const wide = await reach();
     assert.deepEqual(wide.map((b) => b.button), ['Ask about this step', 'Expand', 'Settings', 'Contents'], JSON.stringify(wide));
     assert.deepEqual(wide.filter((b) => !b.in || b.out), [], 'every button 44px tall to tap');
@@ -436,6 +436,7 @@ test("the head's buttons and the rail's are 44px tall to tap, and so is a phone'
     // On a phone the title over the track of marks opens Contents: one bar, no taller than what there is to tap.
     await tab.evaluate(() => (document.getElementById('f').style.width = '390px'));
     await until(() => frame.evaluate(() => innerWidth), (w) => w === 390, 'the phone width');
+    await steady(frame);
     assert.equal(await height(), 44, 'the bar is one row');
     const phone = await reach();
     assert.deepEqual(phone.map((b) => b.button), ['Contents', 'Ask about this step', 'Expand', 'Settings'], JSON.stringify(phone));

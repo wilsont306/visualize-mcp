@@ -797,7 +797,7 @@ test('About this view, at the foot of the settings, lists what the host told the
     // The host moves the view beside the chat and its window narrows: the rows follow.
     await frameWidth(tab, 620);
     setContext({ ...beside(620), safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 8 } });
-    await until(() => about(frame), (r) => r['Display mode'] === 'fullscreen' && r.Window.startsWith('620 '), 'the rows after the move');
+    await until(() => about(frame), (r) => r['Display mode'] === 'fullscreen' && r.Window === `620 × ${HEIGHT}`, 'the rows after the move');
     const moved = await about(frame);
     assert.equal(moved.Container, `width 620 · height ${HEIGHT}`);
     assert.equal(moved['Safe area'], 'top 0 · right 0 · bottom 0 · left 8');

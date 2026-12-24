@@ -604,6 +604,7 @@ test('a main button that waits for the student says for what beside it, and a pr
   // The main button is off: grey under the pointer or not, no ↵, with what is missing right beside it, and a press goes
   // there and does nothing else.
   const waits = async ({ tab, frame }, words, missing) => {
+    await steady(frame);
     const [card, main] = [now(frame), primary(frame)];
     assert.equal(await main.getAttribute('aria-disabled'), 'true');
     for (const point of [() => tab.mouse.move(0, 0), () => main.hover()]) {
@@ -658,6 +659,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     await goTo(frame, 'predict-list');
     await now(frame).locator('.code-guess').fill('4 pear');
     await tab.mouse.move(0, 0);
+    await steady(frame);
     const ready = await drawn(main);
     await main.press('Enter'); // Python is still on its way
     await until(() => main.getAttribute('aria-busy'), (busy) => busy === 'true', 'the button to be at work');

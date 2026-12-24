@@ -816,6 +816,7 @@ test('under the pointer each button in the head and beside the card says what it
   for (const [width, view] of [[420, 'Back to the chat'], [620, 'Back to the chat'], [717, 'Expand'], [1280, 'Back to the chat']]) {
     await lessonIn({ width, height: 400, full: view !== 'Expand', touch: false, lesson: { topic, ...quicksortOf(20) } }, async ({ frame }) => {
       await press(frame);
+      await steady(frame);
       const tips = await frame.locator('#title, #head button, #ol-box button').evaluateAll((all) =>
         Object.fromEntries(all.filter((e) => e.checkVisibility()).map((e) => {
           const r = e.getBoundingClientRect();

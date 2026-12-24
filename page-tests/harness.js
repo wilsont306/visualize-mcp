@@ -101,6 +101,9 @@ function cspHeader() {
   ].join('; ');
 }
 
+// Each frame's wait for its chat's answer (steady).
+const answered = new WeakMap();
+
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
@@ -126,12 +129,13 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab. A test of a slow
   // chat keeps it from doing so (seen.held), and gives the frame its heights itself.
   let context = hostContext;
+  let fitting = null; // done once the frame has the last height given
   const fit = () => {
     const asked = seen.sizes.at(-1);
     const px = context.displayMode === 'fullscreen' ? tab.viewportSize().height : (height ?? Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity));
     if (px === Infinity || seen.held) return;
     // A size can arrive as the test closes the tab.
-    tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
+    fitting = tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
   };
   bridge.addEventListener('sizechange', ({ height: asked }) => {
     if (asked === undefined) return;
@@ -167,6 +171,12 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const quiet = new Promise((_, reject) => setTimeout(() => reject(new Error(`the lesson never finished the MCP Apps handshake: ${seen.errors.concat(seen.violations).join(' | ') || 'no error shown'}`)), 15000));
   await Promise.race([initialized, quiet]);
   const frame = tab.frames().find((f) => f.url() === FRAME);
+  // In a chat that answers, the page has to have asked first, for the height it has now.
+  answered.set(frame, async () => {
+    const asks = async () => [await frame.evaluate(() => Math.ceil(document.documentElement.getBoundingClientRect().height)), seen.sizes.at(-1)];
+    if (context.displayMode === 'inline' && !seen.held) await until(asks, ([has, asked]) => asked === has, 'the page to ask for the height it has');
+    await fitting;
+  });
   return { tab, frame, bridge, seen, setContext };
 }
 
@@ -266,7 +276,12 @@ export async function stopped() {
   }
   throw new Error('the page was still moving after 5 seconds');
 }
-export const steady = (frame) => frame.evaluate(stopped);
+// Waits until nothing on the page moves by itself: the chat has given the frame the height the page asks for, and the page
+// has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
+export async function steady(frame) {
+  await answered.get(frame)?.();
+  await frame.evaluate(stopped);
+}
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself
 // out for it: the frame is that wide inside, and the page has stopped moving.
 export async function setWidth(tab, frame, px) {

@@ -105,6 +105,7 @@ const toggle = (frame) => frame.locator('#map-btn');
 // To step k (0 is the goal), as a student would: by its row down the side, or where that is cut short of it, from Contents,
 // or from the end of the outline, pressed until it shows.
 async function goTo(frame, k) {
+  await steady(frame);
   const chip = frame.locator('#chips .chip').nth(k);
   const { mode, contents } = await outline(frame);
   while (mode === 'side' && !(await chip.isVisible())) {
@@ -410,9 +411,11 @@ test('one layer at a time: the settings and Contents each take the card’s plac
       await teach(bridge, 'quicksort');
       await opened(frame);
       await press(frame);
+      await steady(frame);
       const { card, mode } = await outline(frame);
       const lit = () => frame.evaluate((ids) => ids.map((id) => document.querySelector(id).getAttribute('aria-expanded')), [opener, '#settings-btn']);
       const shows = async (part, what) => {
+        await steady(frame);
         const o = await outline(frame);
         assert.deepEqual([o.contents, o.settings, o.card].map(Boolean), ['contents', 'settings', 'card'].map((p) => p === part), `${width}px, ${what}`);
         for (const edge of ['left', 'top', 'right']) assert.ok(Math.abs(o[part][edge] - card[edge]) < 1, `${width}px, ${what}: in the card's place`);
@@ -795,7 +798,9 @@ test('in the chat the rail does not scroll: it shows the numbers round the step 
       // The end that says how many more opens Contents in the card's place, with every step to pick, and the keyboard on
       // the first of those it counts. Two taps, nothing scrolled.
       const opens = async (end, on, what) => {
+        await steady(frame);
         await tap(tab, frame.locator(end), touch);
+        await steady(frame);
         const o = await outline(frame);
         assert.deepEqual([Boolean(o.contents), o.rows.length], [true, total], what);
         const shown = await rowsInView(tab, frame);
@@ -967,6 +972,7 @@ test('in the chat a number or an end of the rail that is held down stays under t
           if ((await outline(frame)).contents) await tab.keyboard.press('Escape');
           if ((await stepOn(frame)) !== k) await goTo(frame, k);
           await roomier(px);
+          await steady(frame);
           return strip();
         };
         const { first, last, ends } = await lay(room);
@@ -1013,6 +1019,7 @@ test('in a chat that slides the frame to its height, a number pressed while it s
     await opened(frame);
     await press(frame);
     await fitted(frame, seen);
+    await steady(frame);
     // The chat slides the frame to each height the page asks for: here as far along its way as the test says, so that it
     // makes no difference how busy the machine is.
     await tab.evaluate(() => (document.getElementById('f').style.transition = 'height 60s linear'));
@@ -1035,7 +1042,8 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       if (slides) for (const part of [0.4, 0.6, 0.8]) await slid(part);
       await tab.mouse.up();
       assert.equal(await stepOn(frame), k, `number ${k} opens its step`);
-      await fitted(frame, seen); // the page has asked for the new step's height
+      const { asked } = await fitted(frame, seen); // the page has asked for the new step's height
+      await until(() => tab.evaluate(() => parseFloat(document.getElementById('f').style.height)), (h) => h === asked, 'the chat to set off for it');
       await slid(0.2);
       slides = true;
     }
@@ -1256,9 +1264,12 @@ test('the whole lesson opens at the card the student is on, and each way back op
       };
       bridge.onrequestdisplaymode = async ({ mode }) => {
         const [width, height] = mode === 'fullscreen' ? [1280, 800] : [760, 500];
+        seen.held = true; // the frame gets this size, and none that the page asked for before
+        await steady(frame);
         if (sized) await size(width, height);
         setContext({ displayMode: mode });
         if (!sized) await size(width, height);
+        seen.held = false;
         return { mode };
       };
       // A lesson that opens whole in full screen; the first, step by step there too, opens whole from the settings.
@@ -1477,6 +1488,7 @@ test('in the whole lesson, steps that were not on the screen are not marked done
       await drawnTwice(frame);
       assert.deepEqual(await marksOf(frame), picked, `opened again, time ${round}: as it was`);
     }
+    await steady(frame);
     // The recap, by its row, then the Home key: the page goes to its top at once, over the cards between. From there the
     // settings, by the keyboard, go back to the recap, one step at a time and in the whole lesson.
     const between = async (what) => assert.deepEqual((await marksOf(frame)).slice(1, 6), ['none', 'none', 'none', 'none', 'none'], `${what}: the steps between, not on the screen yet, are not marked done`);
@@ -1843,7 +1855,7 @@ const titleAt = (frame) => frame.evaluate(() => ({ title: document.querySelector
 async function tapList(tab, frame, open) {
   await tap(tab, frame.locator('#segs'), true);
   await until(async () => Boolean((await outline(frame)).contents), (shows) => shows === open, open ? 'Contents to open' : 'Contents to close');
-  await drawnTwice(frame);
+  await steady(frame);
 }
 // To step k by its row there.
 async function tapStep(tab, frame, k) {
@@ -1853,13 +1865,13 @@ async function tapStep(tab, frame, k) {
   for (let p = await onScreen(tab, row); !p.whole; p = await onScreen(tab, row)) await wheel(tab, p.y < tab.viewportSize().height / 2 ? -100 : 100, y);
   await tap(tab, row, true);
   await until(() => stepOn(frame), (on) => on === k, `step ${k}`);
-  await drawnTwice(frame);
+  await steady(frame);
 }
 // The settings opened or closed by a tap on their button in the head.
 async function tapSettings(tab, frame, open) {
   await tap(tab, frame.locator('#settings-btn'), true);
   await until(() => frame.locator('#settings').isVisible(), (shows) => shows === open, open ? 'the settings to open' : 'the settings to close');
-  await drawnTwice(frame);
+  await steady(frame);
 }
 // They show from their top, in the card's place under the head, and nothing else does. done: Done is in view too, as it
 // is wherever the page has a height of its own; in a chat that caps it they may go on below.

@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, steady, SHOTS } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -1231,6 +1231,7 @@ test('panel-5: “I can already: test me” is offered where it goes a way of it
       lesson.blocks = ids.map((id) => lesson.blocks.find((b) => b.id === id));
       await bridge.sendToolResult(withLesson(lesson));
       await until(() => frame.locator('#title').textContent(), (t) => t === lesson.topic, 'the lesson');
+      await steady(frame);
       assert.equal(await at(frame), 'step-goal');
     };
     const testMe = () => now(frame).getByRole('button', { name: 'I can already: test me' });
