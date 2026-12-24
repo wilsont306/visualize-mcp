@@ -26,7 +26,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `docs/handoff-t3-code.md` | The handoff for an agent on the owner's computer (T3 Code): first jobs, checks, gotchas, open items |
 | `docs/releases/` | Release notes, for `gh release create --notes-file` |
 | `docs/examples/` | Worked examples: balisong Y2K, quicksort, Python first steps (with code exercises) |
-| `site/` | Static install website, live at https://learn-mcp.pages.dev |
+| `site/` | The website, live at https://learn-mcp.pages.dev: `index.html`, `style.css` and `main.js`, the drawn pictures of the first screen in `hero/`, five real lessons in `lessons/`, and in `tools/` its checks and what makes some of its files |
 | `docs/design/` | Five UI redesign options and a comparison (`README.md`): calm focus here, the other four in `variants/`, with tools to check and screenshot them (see Open decisions) |
 | `docs/business/plan.md` | Positioning, business model, pricing, launch plan and risks |
 
@@ -40,7 +40,10 @@ SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's scr
 npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: the first screen, the lessons, every way to install, layout from 320 to 1920
+node site/tools/hero.mjs    # its five pictures: names, near views, stories, still pictures (or only some: cell sort salt area pyramid)
 ```
+
+The website has no build step, but some of its files are made from others by `site/tools/`. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`), run `still.mjs <name>` for the still picture that stands there first and where there is no 3D, `share.mjs` if it was the cell, for the picture that goes along with a shared link, and `vendor.mjs`, for three.js cut down to the names that are used. `lessons.mjs` takes in new lessons, and runs `vendor.mjs` itself. Run again without a change, they change nothing.
 
 Playwright is not a dependency: the page tests find it locally or in the global npm folder. [`FEATURES.md`](../FEATURES.md) lists each feature of the page with the test that drives it and its screenshot. `page-tests/harness.js` is the stand-in host: it sizes the frame as Claude does (as tall as the page asks, up to `containerDimensions.maxHeight`), so tests can check what is in view under the chat's cap.
 
