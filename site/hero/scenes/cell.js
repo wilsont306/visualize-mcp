@@ -9,7 +9,7 @@ const PARTS = {
   golgi: ['Golgi apparatus', 'Finishes, sorts and packs proteins'], mito: ['Mitochondrion', 'Turns food into usable energy'], lyso: ['Lysosome', 'Breaks down worn-out parts'], smooth: ['Smooth ER', 'Makes fats and stores calcium'],
   dna: ['DNA', 'The recipes for every protein'], nucleolus: ['Nucleolus', 'Makes the parts of ribosomes'], pore: ['Nuclear pore', 'Lets messages out of the nucleus'], ribosome: ['Ribosome', 'Builds proteins from a message'], free: ['Free ribosome', 'Builds proteins that stay in the cell'],
   vesicle: ['Vesicle', 'Carries cargo around the cell'], motor: ['Motor protein', 'Walks along the track with its load'], thread: ['Microtubule', 'A track that vesicles ride on'], hub: ['Centrioles', 'Sit where the tracks begin'],
-  gate: ['Channel protein', 'A gate through the membrane'], lipid: ['Lipids', 'Two rows of fat that water can’t cross'], atp: ['ATP synthase', 'Makes ATP, the cell’s fuel'],
+  gate: ['Channel protein', 'A gate through the membrane'], lipid: ['Lipids', 'Two rows of fat that keep most things out'], atp: ['ATP synthase', 'Makes ATP, the cell’s fuel'],
 };
 // From far the small parts count as the one they belong to.
 const OWN = { dna: 'nucleus', nucleolus: 'nucleus', pore: 'nucleus', ribosome: 'rough', gate: 'membrane', lipid: 'membrane', atp: 'mito', motor: 'vesicle' };
@@ -46,6 +46,7 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'cell', parts: PARTS, own: OWN, story, action: 'Send a protein out', layout: (phone) => ({ ...LAYOUTS[phone ? 'phone' : 'wide'], near: near(plan(phone), phone) }),
+  name: 'cell', parts: PARTS, own: OWN, story, action: 'Send a protein out',
+  layout(phone) { let views; return { ...LAYOUTS[phone ? 'phone' : 'wide'], near: (...asked) => (views ??= near(plan(phone), phone))(...asked) }; },
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, hole: [even(wall(L), .06).reverse()] }; },
 };
