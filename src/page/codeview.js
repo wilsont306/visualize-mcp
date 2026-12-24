@@ -81,7 +81,7 @@ function moreCue(box, wrap, note) {
   box.addEventListener('input', check);
   if (typeof ResizeObserver === 'function') new ResizeObserver(check).observe(box);
 }
-const moreNote = () => el('p', { className: 'small-note code-more', hidden: true }, 'Swipe the code sideways to see the rest.');
+const moreNote = () => el('p', { className: 'small-note code-more', hidden: true }, 'Scroll the code sideways to see the rest.');
 // A program to read, in a block as the code to run is, beside its line numbers where it has them. The keyboard gets to it,
 // to scroll it. The code, its block, and the note under it.
 function toRead(code, { className, language = 'Python', numbers = null }) {

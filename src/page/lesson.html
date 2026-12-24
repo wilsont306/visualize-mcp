@@ -1002,6 +1002,8 @@ progress { width: 100%; }
   :is(.opening, .many) > .photo { display: grid; grid-template-columns: var(--ds-photo) minmax(0, 1fr); column-gap: var(--ds-s5); }
   :is(.opening, .many) > .photo > figcaption { margin-top: 0; }
   .many .plan { display: block; columns: 2; column-gap: var(--ds-s5); }
+  /* A name on two lines starts level with a name on one, across from it. */
+  .many .plan .btn-row { padding-block: max(var(--ds-s1), (var(--ds-tap) - var(--ds-body-row)) / 2); }
 }
 /* A step's row: its number level with the first line of its name, which shows whole. */
 .plan .btn-row { display: grid; grid-template-columns: var(--ds-num) minmax(0, 1fr) auto; align-items: start; align-content: center; gap: 0 var(--ds-s2); padding-block: var(--ds-s1); }

@@ -4,14 +4,16 @@
 // the screen can say where a card opened: here the frame sits in a chat with messages above and below it, scrolled as
 // the window (a phone's browser) or as a box (Claude's chat column), and the student presses each button where a thumb
 // reaches it. A chat may cap the view (Claude does, at a height the page may not reach) and may slide the frame to its
-// new height. Every new card opens with its heading on the screen, on a phone and in a 717px chat, and has it there again
-// from the end of Contents or the settings; in full screen it opens under the head, as a step picked in the whole lesson
-// does, and the steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with
-// the step in play; under a cap the main button is in reach, and Try it shows its Check; going to full screen and back
-// keeps the student's place, and the field being typed in; once the frame has its size, the chat stays where the student
-// scrolls it; the practice page says a long step goes on and keeps to one step at a time; the buttons that change the
-// view are named for what they do in any host, and a request the host turns down says so by its button, wherever the card
-// is scrolled to; and in full screen on a phone a question sent to the chat offers the way back to it.
+// new height. Every new card opens with its heading on the screen, on a phone and in a 717px chat, and has it there
+// again from the end of Contents or the settings; the next question of a card, and a second try at one, open with the
+// question's words there; in full screen a card opens under the head, as a step picked in the whole lesson does, and the
+// steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with the step in
+// play, and a step gone over again has it in sight; under a cap the main button is in reach, and Try it shows its Check;
+// going to full screen and back keeps the student's place, and the field being typed in; once the frame has its size,
+// the chat stays where the student scrolls it; the practice page says a long step goes on and keeps to one step at a
+// time; the buttons that change the view are named for what they do in any host, and a request the host turns down says
+// so by its button, wherever the card is scrolled to; and in full screen on a phone a question sent to the chat offers
+// the way back to it.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';

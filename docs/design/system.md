@@ -728,11 +728,12 @@ Five kinds. One state set for all of them.
 
 All use the card, the type and the spacing above, at most two short sentences and one action.
 
-- Loading: the head and the card's edge at once; inside, bars with radius 4 where the goal (two, as tall together as its
-  two lines), the photo (248 × 138; on a phone the full width, 240 tall), its caption (one) and credit (two), the count
-  line and the steps (five, 16 tall, 36 apart) will be; the main button's outline. The head's buttons keep their room and
-  are not seen until there is a lesson. The eyebrow says "Writing your lesson". No spinner. The bars are `--ds-hair`: `--ds-fill` is itself one of the grounds a
-  chat may have, and would not show on it. In the reader's own colours each is an outline in `GrayText`.
+- Loading: the head and the card's edge at once; inside, bars with radius 4 where the goal (two, as tall together as
+  its two lines), the photo (248 × 138; on a phone the full width, 240 tall), its caption (one) and credit (two), the
+  count line and the steps (five, 16 tall, 36 apart) will be; the main button's outline. The head's buttons keep their
+  room and are not seen until there is a lesson. The eyebrow says "Writing your lesson". No spinner. The bars are
+  `--ds-hair`: `--ds-fill` is itself one of the grounds a chat may have, and would not show on it. In the reader's own
+  colours each is an outline in `GrayText`.
 - What Claude has written takes its bar's place as soon as it is whole, though the step or the lesson it is in is not: the
   topic in the head, the goal, the photo's caption, each step's name. A sixth step adds a row, a seventh makes two columns.
 - Once it is all there the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will

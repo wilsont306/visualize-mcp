@@ -111,7 +111,7 @@ const phone = (tab, width = 390) => tab.evaluate((w) => (document.getElementById
 // Python is left loading: these tests are about the code, not running it.
 const pythonLoading = (tab) => tab.route(/cdn\.jsdelivr\.net/, () => {});
 
-test('code wider than its box shows a fade at the right edge and a note to swipe, at any width; in a narrow frame code is 15px, as everywhere with a mouse, its line numbers level', { timeout: 60000 }, async () => {
+test('code wider than its box shows a fade at the right edge and a note to scroll, at any width; in a narrow frame code is 15px, as everywhere with a mouse, its line numbers level', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     await pythonLoading(tab);
@@ -132,7 +132,7 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     await step.getByRole('tab', { name: 'Java', exact: true }).click();
     // The page measures the code once the tab shows it.
     await until(cue, (c) => c.fade && c.note, 'the fade and the note, once the Java shows');
-    assert.match(await panel.locator('.code-more').textContent(), /^Swipe the code sideways/);
+    assert.match(await panel.locator('.code-more').textContent(), /^Scroll the code sideways/);
     // At the end of the line, nothing is hidden: the fade goes, the note stays.
     await panel.locator('.code-alt').evaluate((pre) => pre.scrollTo({ left: pre.scrollWidth }));
     await until(cue, (c) => !c.fade && c.note, 'the fade to go at the end');

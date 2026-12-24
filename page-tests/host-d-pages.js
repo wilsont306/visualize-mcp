@@ -255,6 +255,7 @@ test('from 3 steps to 20 each shows by name: in one column to six, and past six 
         for (const column of columns) {
           assert.ok(column.length > 0, `${what}: a column with nothing in it`);
           assert.ok(Math.abs(rows[column[0]].top - rows[0].top) <= 1, `${what}: the columns start level`);
+          close(names[column[0]].top, names[0].top, `${what}: their first names too`);
           for (const [k, i] of column.entries()) {
             assert.ok(!k || Math.abs(rows[i].top - rows[column[k - 1]].bottom) <= 1, `${what}: row ${i + 1} under row ${i}`);
             close(names[i].left, numbers[i].left + 32, `${what}: name ${i + 1}`);
