@@ -3,10 +3,9 @@
 // each went ("you said 3 pear · Python said 4 pear"). Its look is built to docs/design/system.md. Diagrams are drawn by
 // hand (doodle.js); a flat page turns into a picture in 3D that answers a question (scene.js); a 3D rig plays a move
 // (rigview.js); the algorithm engine runs for real (algoview.js); footage of the student is tracked and compared with a
-// pro's (footage.js); Python runs in the page (codeview.js). Every written block
-// shows the research sources it came from. What the student does is kept in the host's model context, and their
-// questions go to the chat from a short list under Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE
-// the inlined three.js (classic scripts before this).
+// pro's (footage.js); Python runs in the page (codeview.js). Every written block shows the research sources it came from.
+// What the student does is kept in the host's model context, and their questions go to the chat from a short list under
+// Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
 import { drawDiagram } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
@@ -3666,9 +3665,10 @@ export function start({ font }) {
 
   // ---- Keys --------------------------------------------------------------------------------------------------------
   // The page's own keys work from the open card or from the page itself: Enter presses the card's main button (Ctrl or
-  // Cmd+Enter in a text box of lines), A to H pick an option (beside a picture, whose parts have the letters, 1 to 4), and Alt+← → go to the step before or after. A key pressed
-  // in a control acts on that control only: a choice in the settings, a box, a clip, the 3D model, a button other than
-  // the main one, the outline, Ask's list. Esc closes what is open, the innermost first. A key held down acts once.
+  // Cmd+Enter in a text box of lines), A to H pick an option (1 to 4 beside a picture, whose parts have the letters), and
+  // Alt+← → go to the step before or after. A key pressed in a control acts on that control only: a choice in the
+  // settings, a box, a clip, the 3D model, a button other than the main one, the outline, Ask's list. Esc closes what is
+  // open, the innermost first. A key held down acts once.
   //
   // What a key pressed on t is pressed on, for the page's keys: the open card, and t's part in it: 'option' for an option,
   // or how sure the student is of it, 'main' for the card's main button, 'box' for a one-line answer, which the main
