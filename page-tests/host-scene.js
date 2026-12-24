@@ -211,21 +211,24 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
       const { tab, frame } = host;
       const how = new Map(names.map((name, j) => [name, ['right', 'wrong', 'unsure', 'seen'][(j + k) % 4]]));
       const results = { right: '1 of 1 right first time', wrong: '0 of 1 right first time · 1 back in Review', unsure: '1 of 1 right first time · 1 back in Review', seen: '1 skipped · 1 back in Review' };
-      const keep = (name, again = '') => async (state) => {
+      const picture = async (name, state) => SHOTS && shots.get(name).push({ name: `${name}, ${state}`, png: await snap(tab, frame) });
+      const keep = (name, pictured = []) => async (state) => {
         await steady(frame);
         const { low } = await lowContrast(frame, '.step[data-state="now"] .cell :is(.cell-h, .q, .scene-tag, .caption, .scene-names, .answers, .scene-told, .band, .acts)', CHATS[theme]);
         assert.deepEqual(low, [], `${name}, ${state}: every text round the drawing can be read`);
-        if (SHOTS) shots.get(name).push({ name: `${name}${again}, ${state}`, png: await snap(tab, frame) });
+        if (pictured.includes(state)) await picture(name, state);
       };
       for (const name of names) {
-        await play(host, name, how.get(name), { keep: keep(name) });
+        await play(host, name, how.get(name), { keep: keep(name, ['question', 'proof', `step ${PICTURES[name].stages.length}`]) });
+        await now(frame).locator('.scene-range').fill('50');
+        await picture(name, 'the line in the middle');
         assert.equal(await label(frame), 'Continue');
         await press(frame);
         assert.equal(await went(frame, `step-${name}`), results[how.get(name)]);
       }
       // Then the review: those that were not right and sure, flat again and with the answers in another order.
       for (const name of names.filter((n) => how.get(n) !== 'right')) {
-        await play(host, name, 'right', { review: true, keep: keep(name, ' again') });
+        await play(host, name, 'right', { review: true, keep: keep(name) });
         await press(frame);
         assert.match(await went(frame, `step-${name}-0-review`), /^right this time/);
       }
@@ -400,6 +403,7 @@ test('a picture keeps its step, its line and its names when the theme, the width
     await press(frame);
     const step = await at(frame, 1);
     const rests = await drawing(frame);
+    const shots = [];
     for (const [change, ok, what] of [
       [() => setContext(claude('dark')), (d) => d.paper === LOOKS.dark.paper, 'dark, after the answer'],
       [() => setWidth(tab, frame, 640), (d) => d.wide < rests.wide, 'narrower'],
@@ -409,7 +413,9 @@ test('a picture keeps its step, its line and its names when the theme, the width
       const { state, line } = await after(1, change, ok, what);
       assert.deepEqual([state.told, state.said, state.buttons], [step.told, step.said, step.buttons], `${what}: the step is the same`);
       assert.ok(line > 0 && line < 0.3, `${what}: the line still rests left of the thing: ${line}`);
+      if (SHOTS) shots.push([{ name: `lock, ${what}`, png: await snap(tab, frame) }]);
     }
+    if (SHOTS) await saveSheet('scene-large', shots.slice(2), 640); // the two in larger text
     assert.deepEqual((await look(frame)).list, wordsOf('lock').list(1), 'its names stand under it now');
     await choose(frame, 'Normal');
     await setWidth(tab, frame, 717);
