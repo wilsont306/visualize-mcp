@@ -2,8 +2,9 @@
 // It is built around its own middle, y up out of the cut, then laid on the desk as a whole. Every bag in it is cut open near the same height.
 import { C, T, V, clamp, ease, mat, mix, pens, random } from '../desk.js';
 import { between, glue, grain, many, tube } from '../parts.js';
+import { FLOOR, TAU, outward, plan, ring, strip, walk } from '../plans/cell.js';
 
-const TAU = Math.PI * 2, SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff, INK = { thin: new T.Color(C.soft), bold: new T.Color(C.line) }, FAINT = new T.Color(.93, .95, 1);
+const SHADE = 0x5c83cf, TAIL = 0xe7cf86, PAPER = 0xfcfdff, INK = { thin: new T.Color(C.soft), bold: new T.Color(C.line) }, FAINT = new T.Color(.93, .95, 1);
 
 // What the parts are called and what each does, in at most six words. The first six have a label of their own.
 const PARTS = {
@@ -26,90 +27,6 @@ const STAGES = [
 ], END = 11.7, LAST = 'This is how insulin leaves a cell', ROUTE = ['nucleus', 'rough', 'golgi', 'membrane'];
 const STRAW = { golgi: .4, pore: .4, tails: .6 };   // straw is close to yellow, so these stay a little back while the way is told
 
-// Where things are: [x, z, …] from the middle of the cell. Turns are seen from the nucleus, or for the exit from the middle of the cell.
-const WIDE = {
-  at: V(-.25, .86, 4.42), size: .79, cell: [6.1, 3.05], nucleus: [-1.5, .02, 1.25], hub: [.26, .3],
-  sheets: [[1.62, 4.4, 1.86, 1.55, .15], [2.08, 4.55, 2.28, 1.85, .1], [2.92, 4.56, 2.66, 2.11, .095], [3.05, 4.46, 3.03, 2.35, .09]],   // rough ER: first and last turn, half axes, half width
-  neck: 3.62, change: [-2.2, -1.1],                                                                                                       // where the ER leaves the nucleus; from where to where the rough ER becomes the smooth one
-  net: [                                                                                                                                  // smooth ER: each tube goes on from the end of a sheet, or from place to place
-    [3, [-1.72, -2.28], [-1.3, -2.27], [-.88, -2.14], [-.48, -2.28], [-.06, -2.14], [.38, -2.27], [.82, -2.09], [1.22, -2.14], [1.6, -1.92], [1.98, -1.9]], [2, [-1.3, -2.07], [-.88, -2.15]],
-    [1, [-1.25, -1.78], [-.86, -1.86], [-.5, -1.68], [-.06, -1.82], [.4, -1.7], [.82, -1.77], [1.2, -1.54], [1.6, -1.6], [1.86, -1.36]], [0, [-1.55, -1.5], [-1.25, -1.78]],
-    [[-.06, -2.14], [-.06, -1.82]], [[.82, -2.09], [.82, -1.77]], [[1.6, -1.92], [1.6, -1.6]], [[-.48, -2.28], [-.5, -2.02], [-.86, -1.86]], [[-.5, -1.68], [-.42, -1.38], [-.02, -1.3], [.3, -1.42], [.4, -1.7]], [[1.2, -1.54], [1.1, -1.24], [.72, -1.16], [.3, -1.42]],
-  ],
-  golgi: [1.42, .55, .98, .3, .1],                                                                                                        // … half length, step from sac to sac, half width
-  mitochondria: [[3.85, -1.2, .3, .95], [4.05, 1.17, .36, .92], [-4.4, 1.02, -.5, .88], [-.28, 2.08, -.1, .85]],
-  lysosomes: [[4.86, -.42, .29], [2.52, -1.92, .21], [-4.95, -.3, .25], [2.72, 1.93, .26], [-3.05, 1.9, .21]], peroxisomes: [[1.02, -.72, .19]],
-  tracks: [[[1.2, -.35], [2.2, -.95], [2.6, -1.4]], [[1.3, -.15], [2.9, -.5], [4.2, -.3]], [[1.6, .8], [2.6, 1.3], [3.2, 1.72], [3.75, 1.86]], [[.9, .95], [1.5, 1.75], [2.2, 2.2]], [[.5, 1.1], [.75, 1.8], [1, 2.4]], [[-.3, .98], [-.75, 1.5], [-1.4, 1.95], [-1.9, 2.3]]],
-  rides: [[[-1.55, 1.57], [-.85, 1.42], [-.05, 1.12], [.65, .8], [1.12, .6]], [[2.95, .52], [3.5, .33], [4.2, .2], [4.9, .1], [5.44, 0]]],   // the two tracks the protein is carried along
-  traffic: [[0, .1, .96, 34, .55], [1, .04, .97, 38, .42], [2, .1, 1, 30, .7], [3, .66, 1, 30, .35], [4, .64, 1, 34, .5], [5, .12, 1, 36, .62], [6, .1, .9, 32, .25], [7, 1, .12, 40, .45]],   // vesicles at rest: which track, from where to where, seconds, head start
-  gates: [223, 20, 116, 141],                                                                                                             // where channels stand in the membrane, counted in lipids from the exit
-  labels: { nucleus: [[-2.05, .5, -.78], [-240, -5]], rough: [[-3.86, .4, -.84], [-410, 28]], membrane: [[-4.87, .06, -1.66], [-490, 60]], golgi: [[2.66, .44, -.33], [265, -5]], mito: [[4.16, .46, -1.42], [390, 28]], lyso: [[4.9, .3, -.5], [510, 60]] }, leave: [6, -42],
-  gene: [3.85, 2.75], pore: 6, seat: 3, exit: 0, out: [[.62, 0], [.52, .5], [.6, -.42], [.32, .95], [.84, .24]],                         // the gene's turns, which pore, where the ribosome sits, where the protein leaves and how far out it floats
-};
-// On a phone only what the way of the protein needs, and large: the screen's edge cuts off the rest.
-const PHONE = {
-  at: V(-.67, .86, 4.45), size: .71, cell: [3.5, 3], nucleus: [-.4, -1.25, 1.3], sheets: [[1.3, 3.5, 1.88, 1.66, .14], [1.5, 3.5, 2.3, 2, .1], [1.85, 3.5, 2.68, 2.32, .095]], neck: 3.1, change: [8, 9], net: [[0, 1], [1, 2]],
-  golgi: [1.3, .35, .95, .2, .085], mitochondria: [[.65, 1.75, -.15, .95]], lysosomes: [[1.35, -1.3, .25]], peroxisomes: [], tracks: [],
-  rides: [[[.2, .42], [.65, .5], [1.1, .4]], [[2.25, .35], [2.5, .34], [2.77, .3]]], traffic: [[0, .1, .96, 26, .5]], gates: [28, 149],
-  labels: { nucleus: [[-.65, .5, -2], [-166, -7]], golgi: [[2.04, .44, -.5], [108, -7]], membrane: [[3.05, .06, 1.08], [203, 405]] }, gene: [3.1, 2], pore: 5, seat: 2.45, exit: .1, out: [[.5, 0], [.42, .42], [.45, -.4], [.3, .8], [.62, .2]],
-};
-
-/* ---- Lines seen from above: places [x, z] with the way out of the line at each ---- */
-const round = (x, z, r, n = 48) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a); return [x + c * r, z + s * r, c, s]; });
-// A path f(u) fattened by half(u) on either side, round at both ends.
-function strip(f, half, steps = 48, turns = 7) {
-  const line = [], at = (u, a) => { const [x, z] = f(u), [p, q] = f(u - .004), [s, t] = f(u + .004), l = Math.hypot(s - p, t - q), dx = (s - p) / l, dz = (t - q) / l, nx = dz * Math.cos(a) + dx * Math.sin(a), nz = -dx * Math.cos(a) + dz * Math.sin(a), h = half(u); line.push([x + nx * h, z + nz * h, nx, nz]); };
-  for (let i = 0; i <= steps; i++) at(i / steps, 0); for (let i = 1; i < turns; i++) at(1, i / turns * Math.PI);
-  for (let i = steps; i >= 0; i--) at(i / steps, Math.PI); for (let i = 1; i < turns; i++) at(0, Math.PI + i / turns * Math.PI); return line;
-}
-// A smooth line through these places, in n even steps.
-const walk = (places, n, closed = false) => new T.CatmullRomCurve3(places.map(([x, z]) => V(x, 0, z)), closed, 'centripetal').getSpacedPoints(n).slice(0, closed ? n : n + 1).map((p) => [p.x, p.z]);
-const outward = (line, closed = true) => line.map(([x, z], i) => { const n = line.length, a = line[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = line[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [x, z, (b[1] - a[1]) / l, (a[0] - b[0]) / l]; });
-// Channels that run into each other, each [places, half its width at either end, how softly it joins the ones before it]: the outline of them all, then of the holes in it.
-function channels(strands, step = .05) {
-  const all = strands.flatMap(([line]) => line), low = [0, 1].map((k) => Math.min(...all.map((p) => p[k])) - .4), [w, h] = [0, 1].map((k) => Math.ceil((Math.max(...all.map((p) => p[k])) + .4 - low[k]) / step)), field = new Float32Array(w * h).fill(1);
-  for (const [line, [wide, end], soft] of strands) {   // how far each point of a fine grid is from the edge of the channels
-    const own = new Map();
-    for (let s = 1; s < line.length; s++) {
-      const [ax, az] = line[s - 1], ex = line[s][0] - ax, ez = line[s][1] - az, range = (k) => [Math.min(line[s - 1][k], line[s][k]) - .35, Math.max(line[s - 1][k], line[s][k]) + .35].map((v) => Math.round((v - low[k]) / step)), [i0, i1] = range(0), [j0, j1] = range(1);
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = low[0] + i * step - ax, z = low[1] + j * step - az, u = clamp((x * ex + z * ez) / (ex * ex + ez * ez)), q = Math.hypot(x - ex * u, z - ez * u) - mix(wide, end, Math.min(1, (s - 1 + u) / 12)), n = j * w + i; if (!(own.get(n) <= q)) own.set(n, q); }
-    }
-    for (const [n, q] of own) { const near = Math.max(0, 1 - Math.abs(field[n] - q) / soft); field[n] = Math.min(field[n], q) - near * near * soft / 4; }
-  }
-  const next = new Map(), side = (i, j, k) => 2 * ((j + (k === 2)) * w + i + (k === 1)) + k % 2;   // where the edge crosses the grid, square by square
-  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
-    const n = j * w + i, inside = [n, n + 1, n + w + 1, n + w].map((q) => field[q] < 0);
-    for (let k = 0; k < 4; k++) if (inside[k] && !inside[(k + 1) % 4]) { let m = k + 1; while (inside[m % 4] || !inside[(m + 1) % 4]) m++; next.set(side(i, j, k), side(i, j, m % 4)); }
-  }
-  const at = (id) => { const n = id >> 1, down = id % 2, m = n + (down ? w : 1), u = field[n] / (field[n] - field[m]); return [low[0] + (n % w + (down ? 0 : u)) * step, low[1] + (Math.floor(n / w) + (down ? u : 0)) * step]; };
-  const loops = []; while (next.size) { const loop = []; let id = next.keys().next().value; while (next.has(id)) { const p = at(id), to = next.get(id), last = loop.at(-1); if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > step * .6) loop.push(p); next.delete(id); id = to; } if (Math.hypot(loop[0][0] - loop.at(-1)[0], loop[0][1] - loop.at(-1)[1]) < step * .6) loop.pop(); loops.push(outward(loop)); }
-  return loops.sort((a, b) => b.length - a.length);
-}
-
-/* ---- The plan: the parts seen from above. The scene raises them from these lines, and the page of the book prints them flat ---- */
-const MITO = (() => {
-  const half = .46, r = .4, folds = [], w = .034, n = 9, gap = .148, edge = (p) => Math.sqrt(Math.max(0, (r - .085) ** 2 - Math.max(0, Math.abs(p) - half) ** 2));
-  const fold = (p, side, way) => { const e = edge(p) * side; for (const [a, b] of [[-w, 1], [-w, -.2], [-w * .6, -.5], [w * .6, -.5], [w, -.2], [w, 1]]) folds.push([p + a * way, e * b]); };
-  for (let i = 0; i < n; i += 2) fold((i - (n - 1) / 2) * gap, -1, 1); folds.push([half + r - .1, -.06], [half + r - .1, .06]); for (let i = n - 2; i > 0; i -= 2) fold((i - (n - 1) / 2) * gap, 1, -1); folds.push([-half - r + .1, .06], [-half - r + .1, -.06]);
-  return { outer: strip((u) => [mix(-half, half, u), 0], () => r, 12, 12), inner: outward(walk(folds, 260, true)) };
-})();
-const plans = {};
-export const plan = (phone) => (plans[phone] ??= (() => {
-  const L = phone ? PHONE : WIDE, [A, B] = L.cell, [nx, nz, nr] = L.nucleus, [gx, gz, long, step, half] = L.golgi, flat = ({ x, z }) => [x, z];
-  const face = (t) => { const x = Math.cos(t) * B, z = Math.sin(t) * A, l = Math.hypot(x, z); return [x / l, z / l]; }, rim = Array.from({ length: 160 }, (_, i) => { const t = i / 160 * TAU; return [Math.cos(t) * A, Math.sin(t) * B, ...face(t)]; });   // which way is out of the cell, and its edge
-  const polar = (a, r, y = 0) => V(nx + Math.cos(a) * r, y, nz + Math.sin(a) * r), sheet = (k, a, y = 0, off = 0) => V(nx + Math.cos(a) * (L.sheets[k][2] - off), y, nz + Math.sin(a) * (L.sheets[k][3] - off));
-  // The sheets of the rough ER, the neck that joins them to the nucleus, and the tubes of the smooth ER, which go on from the ends of the sheets: all of it is one inside.
-  const sheets = L.sheets.map(([from, to,,, wide], k) => [Array.from({ length: 41 }, (_, i) => flat(sheet(k, mix(from, to, i / 40)))), [wide, wide], .001]), neck = [[polar(L.neck, nr - .04), sheet(0, L.neck)].map(flat), [.07, .07], .16];
-  const net = L.net.map((p) => [walk(p.map((q) => (Array.isArray(q) ? q : flat(sheet(q, L.sheets[q][1])))), (p.length - 1) * 8), [L.sheets[p[0]]?.[4] ?? .085, .085], .14]);
-  // The stack of the Golgi: wider at the rims, bowed towards the nucleus.
-  const golgi = Array.from({ length: 5 }, (_, k) => strip((u) => { const t = u * 2 - 1; return [gx + k * step + t * t * .36, gz + t * (long - Math.abs(k - 1.8) * .07)]; }, (u) => half + .035 * Math.abs(u * 2 - 1) ** 4, 40, 9));
-  return { L, face, rim, polar, sheet, strands: [...sheets, ...net], er: channels([...sheets, neck, ...net]), golgi, mito: MITO };
-})());
-// Where the cell lies on the desk. A wide phone shows more of the desk but not more of the cell, which keeps to the left edge that cuts it.
-const beside = (d) => (d.phone ? Math.max(0, d.W / d.k - 5.8) / 2 : 0);
-export const place = (d) => { const { at, size } = plan(d.phone).L; return new T.Matrix4().compose(V(at.x - beside(d), at.y, at.z), new T.Quaternion(), V(size, size, size)); };
-export const shoulder = (d, [x, y]) => [x - beside(d) * 118, y];   // where a name stands
-
 /* ---- Bags ---- */
 // A bag cut open: its outline, swept with the shape of its wall, [out, up, colour] from the foot over the rim and down inside; `wall` may be a function of x and z.
 function bag(line, wall, closed = true) {
@@ -129,7 +46,7 @@ function fill(line, inset, up, holes = []) {
 // An upright wall with a cut edge, and a belly that curves in below.
 const upright = (high, thick, side, rim, inner, floor, foot = 0) => [[0, foot, side], [0, high - .014, side], [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
 const belly = (r, high, thick, side, rim, inner, floor) => [...[-1.05, -.78, -.52, -.26, 0].map((a) => [r * (Math.cos(a) - 1), high - .014 + Math.sin(a) * r, side]).filter(([, y]) => y > -.12), [-.012, high, rim], [.012 - thick, high, rim], [-thick, high - .014, inner], [-thick, floor, inner]];
-const ball = (side, rim, inner) => { const line = round(0, 0, 1, 32); return glue([[bag(line, belly(1, 1.02, .15, side, rim, inner, .6))], [fill(line, .14, .62), inner]]); };
+const ball = (side, rim, inner) => { const line = ring(0, 0, 1, 32); return glue([[bag(line, belly(1, 1.02, .15, side, rim, inner, .6))], [fill(line, .14, .62), inner]]); };
 // Paint that turns to plain paper: by veil.x, and at the back, where the rough ER becomes the smooth one between veil.z and veil.w, by veil.y.
 const paper = (veil) => {
   const m = mat(0xffffff, { vertexColors: true }), kit = m.onBeforeCompile; m.onBeforeCompile = (s) => {
@@ -137,10 +54,10 @@ const paper = (veil) => {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 veil; varying float across;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .95, 1.), mix(veil.x, veil.y, smoothstep(veil.z, veil.w, across)));');
   }; return m;
 };
-const ribosome = (k = 1) => glue([[grain(.042 * k, { sides: 12, line: .009, tone: C.navy })], [grain(.03 * k, { sides: 10, line: .009, x: .034 * k, y: .036 * k, tone: 0x6f95df })]]);
+const ribosome = () => glue([[grain(.042, { sides: 12, line: .009, tone: C.navy })], [grain(.03, { sides: 10, line: .009, x: .034, y: .036, tone: 0x6f95df })]]);
 
 function mount(d) {
-  const { L, face, rim, polar, sheet, strands, er: [outer, ...holes], golgi: stack, mito } = plan(d.phone), rnd = random(5), g = new T.Group(), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = L.hub ? [[...L.hub, .35]] : []; d.root.add(g);
+  const { L, on, face, rim, polar, sheet, strands, er: [outer, ...holes], golgi: stack, mito } = plan(d.phone), rnd = random(5), g = new T.Group(), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = L.hub ? [[...L.hub, .35]] : []; g.applyMatrix4(on); g.updateMatrixWorld(true); d.root.add(g);
   // Every part has paint and pens of its own, so that it can turn to plain paper while another one is looked at.
   const skins = {}, solid = [], pale = (pen, full, v) => pen.uniforms.color.value.copy(full).lerp(FAINT, v), skin = (name) => (skins[name] ??= (() => { const veil = new T.Vector4(), own = pens(); return { veil: 0, paint: paper(veil), pens: own, show(v) { veil.x = veil.y = v; for (const k in own) pale(own[k], INK[k], v); } }; })());
   const put = (part, m, use) => { Object.assign(m.userData, { part, pens: skin(part).pens }, use); g.add(m); solid.push(m); return m; };   // `part` in `use`: what it belongs to, if only its paint is its own
@@ -173,7 +90,7 @@ function mount(d) {
 
   // A double wall with pores through it, strands of DNA on their beads, and the nucleolus.
   function nucleus() {
-    const line = round(nx, nz, nr, 96), pores = [], beads = [], core = [];
+    const line = ring(nx, nz, nr, 96), pores = [], beads = [], core = [];
     add('nucleus', glue([[bag(line, [...belly(nr, HIGH, .055, C.navy, C.navy, SHADE, .49).slice(0, -1), [-.055, .5, SHADE], [-.14, .5, SHADE], [-.14, .53, SHADE], [-.152, .545, 0x86a6e8], [-.17, .545, 0x86a6e8], [-.18, .53, 0x9fb9ee], [-.18, .46, 0x9fb9ee]])], [fill(line, .17, .47), 0xbdd1f7]]));
     for (let i = 0; i < 16; i++) { const a = (i + .3) / 16 * TAU; pores.push({ p: polar(a, nr - .095, HIGH + .01), q: facing(polar(a, 1).sub(polar(0, 0))), s: 1.12, c: C.straw }); }
     for (let i = 0; i < 40; i++) { const u = .1 + (i % 3) * .12 + rnd() * .04, a = -.15 + i / 40 * 3.45, v = V(Math.cos(a) * Math.cos(u), -Math.sin(u), Math.sin(a) * Math.cos(u)); pores.push({ p: V(nx, HIGH, nz).addScaledVector(v, nr), q: facing(v), c: 0x9fc0f5 }); }
@@ -269,7 +186,7 @@ function mount(d) {
 
   function tell(t) {
     const s = Math.min(1, t / END) && where(t), c = way.at(s), out = open.at(...L.out[sent % L.out.length], .16); c.lerp(out, soft(t, 11.05, 11.65)); for (const [a, b] of [[7.55, 7.78], [7.88, 8.11], [8.21, 8.44], [8.54, 8.77]]) c.y += .1 * Math.sin(Math.PI * even(t, a, b));
-    const done = even(t, .25, 1.5), i = 1 - done; copier.position.copy(polar(mix(L.gene[1], L.gene[0], done), nr * .72, .57)); copier.scale.setScalar(Math.max(shut, soft(t, 0, .25) - soft(t, 1.55, 1.85))); marker.visible = done > 0; marker.geometry.setDrawRange(0, (5 + Math.round(done * 40)) * 48);
+    const done = even(t, .25, 1.5); copier.position.copy(polar(mix(L.gene[1], L.gene[0], done), nr * .72, .57)); copier.scale.setScalar(Math.max(shut, soft(t, 0, .25) - soft(t, 1.55, 1.85))); marker.visible = done > 0; marker.geometry.setDrawRange(0, (5 + Math.round(done * 40)) * 48);
     copy.set(Array.from({ length: N }, (_, k) => { const from = at.copied - k * gap + slide(t); return { p: message.at(from), s: Math.max(shut, clamp(done * N - k) * (1 - even(from, at.read + .16, at.read + .34))) }; }));
     reader.position.copy(seat(.42, .27)); reader.scale.setScalar(Math.max(shut, mix(.3, 1, soft(t, 2.45, 2.95)) * (1 - soft(t, 4.65, 5.1))) * (t > 2.4)); const fold = soft(t, 4.8, 5.45), lead = at.read + .8 * (Math.min(t, 4.8) - 3.2);
     chain.set(berry.map((b, k) => { const from = lead - k * .085; return { p: way.at(Math.max(at.read, from)).lerp(p.copy(b).add(c), fold), s: Math.max(shut, clamp((from - at.read) / .06)) }; }));
@@ -288,13 +205,14 @@ function mount(d) {
   }
 
   /* ---- The hand and the labels: what is pointed at keeps its colour while the rest steps back, and its label says what it does ---- */
-  let now = null, playing = false, sent = 0, stage = -1, held = null, aim = null, other = null; const tip = V(), extra = document.createElement('div'), tags = {}, names = Object.keys(PARTS).filter((part) => solid.some((m) => m.userData.part === part && m.count !== 0) || part === 'smooth' && !d.phone), page = (v) => g.localToWorld(v), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
+  let now = null, playing = false, sent = 0, stage = -1, held = null, beside = false, aim = null, other = null; const tip = V(), extra = document.createElement('div'), tags = {}, names = Object.keys(PARTS).filter((part) => solid.some((m) => m.userData.part === part && m.count !== 0) || part === 'smooth' && !d.phone), page = (v) => g.localToWorld(v), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
   // A place on a part that has no label of its own: of all its copies, the one nearest to the middle of them.
   const somewhere = (part) => {
     const m = solid.find((o) => o.userData.part === part), all = { smooth: [V(L.net[0][5][0], .4, L.net[0][5][1])], hub: [V(L.hub[0], .52, L.hub[1])], thread: [rails[5].getPointAt(.55)] }[part] ?? Array.from({ length: m.count }, (_, i) => V().fromArray(m.instanceMatrix.array, i * 16 + 12));
     const middle = all.reduce((sum, v) => sum.add(v), V()).divideScalar(all.length).add(V(0, 0, -.3)); return page(all.reduce((a, v) => (v.distanceToSquared(middle) < a.distanceToSquared(middle) ? v : a)));
   };
-  const light = (part, place) => { if (playing || (part === held && !place)) return; held = part; if (part && !tags[part]) tip.copy(place ?? somewhere(part)); mark(); d.wake(); };
+  // A part without a label of its own, or whose label is still under the page of the book, is named beside the place that is pointed at.
+  const light = (part, place) => { if (playing || (part === held && !place)) return; held = part; beside = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (beside) tip.copy(place ?? somewhere(part)); mark(); d.wake(); };
   const button = (part, name) => {
     const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`; b.setAttribute('aria-label', PARTS[part].join(': '));
     b.addEventListener('pointerenter', () => light(part)); b.addEventListener('pointerleave', () => light(null)); b.addEventListener('focus', () => light(part)); b.addEventListener('blur', () => light(null)); b.addEventListener('click', () => light(part)); b.addEventListener('pointermove', (e) => e.stopPropagation());
@@ -302,7 +220,7 @@ function mount(d) {
   };
   // The standing labels. The membrane's own goes to the exit when the protein does.
   const away = (part) => L.leave && part === 'membrane' && now !== null && stage > 6;
-  for (const [part, [place, pos]] of Object.entries(L.labels)) tags[part] = { tag: button(part, `name part${pos[0] < 0 ? ' left' : ''}`), to: L.leave, get pos() { return away(part) ? null : shoulder(d, pos); }, at: () => page(away(part) ? open.at(-.2, -.5) : V(...place)) };
+  for (const [part, [place, pos]] of Object.entries(L.labels)) tags[part] = { tag: button(part, `name part${pos[0] < 0 ? ' left' : ''}`), to: L.leave, get pos() { return away(part) ? null : pos; }, at: () => page(away(part) ? open.at(-.2, -.5) : V(...place)) };
   // The parts without a label of their own are reached with the arrow keys from the ones that have one.
   const buttons = names.map((part) => { if (tags[part]) return tags[part].tag; const b = d.names.appendChild(button(part, 'peek')); b.tabIndex = -1; return b; }); extra.className = 'name part'; extra.setAttribute('aria-hidden', 'true');
   // How far an open slip has to move to stay on the page.
@@ -310,7 +228,7 @@ function mount(d) {
   function mark() {
     const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, front = held ?? doing?.label ?? null;
     for (const [part, own] of Object.entries(tags)) { const n = over && !d.phone ? ROUTE.indexOf(part) + 1 : 0; own.look = part === front ? 'on' : now !== null && !ROUTE.includes(part) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look); own.tag.classList.toggle('open', part === held); own.tag.style.translate = part === held ? `${aside(own)}px calc(50% - 13px)` : ''; if (n && !held) own.tag.dataset.n = n; else delete own.tag.dataset.n; }
-    other = front && !tags[front] ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (other) extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`;
+    other = (held ? beside : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (other) extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`;
   }
   // What lies under the pointer. Small things are found a few pixels beside them, too.
   const find = (x, y) => { let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const near = d.hit(x + a, y + b, fine); if (near) { hit = near; break; } } let part = hit?.object.userData.part ?? null; if (part === 'rough') { const { x, z } = g.worldToLocal(hit.point.clone()); if (z < 0 && x > (L.change[0] + L.change[1]) / 2) part = 'smooth'; } if (part && hit.instanceId !== undefined && part !== 'pore') page(hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12)); return [part, hit?.point]; };
@@ -335,12 +253,11 @@ function mount(d) {
       if (playing && (now = Math.min(END, now + dt)) === END) { playing = false; d.button('Send another'); }
       if (now !== null) { const i = now === END ? STAGES.length : STAGES.findLastIndex((x) => now >= x.from), who = tell(now); if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST); mark(); } if (other && !held) page(tip.copy(who)); }
       if (aim) { light(...find(...aim)); aim = null; }
-      if (other) { const [x, y] = d.spot(tip), k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (y > 100 ? -36 : 40) * k]; }
+      if (other) { const [x, y] = d.spot(tip), k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (y > (held ? 100 : 62) ? -36 : 40) * k]; }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);
     },
-    size() { place(d).decompose(g.position, g.quaternion, g.scale); g.updateMatrixWorld(true); }, move(x, y) { aim = [x, y]; }, tap(x, y) { aim = [x, y]; }, leave() { aim = null; light(null); },
+    move(x, y) { aim = [x, y]; }, tap(x, y) { aim = [x, y]; }, leave() { aim = null; light(null); },
   };
 }
 
-// `ground` is the floor of the cell, which everything in it stands up from.
-export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.45, head: .3, phone: 4.9, ground: WIDE.at.y - .02 * WIDE.size };
+export default { question: 'What is going on inside a cell?', action: 'Send a protein out', mount, width: 13, deep: 4.45, head: .3, phone: 4.9, ground: FLOOR };

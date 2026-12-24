@@ -1,10 +1,10 @@
 // The same cell as a figure in a biology textbook: flat, grey, with letters to name. It is printed from the scene's own plan.
 import { mix } from '../desk.js';
-import { place, plan, shoulder } from '../scenes/cell.js';
+import { plan } from '../plans/cell.js';
 import { GREY, printer } from './print.js';
 
 function draw(d) {
-  const { L, rim, polar, sheet, er: [outer, ...holes], golgi, mito } = plan(d.phone), p = printer(d, place(d)), { at } = p, [nx, nz, nr] = L.nucleus, INK = '#2b2a28';
+  const { L, on, rim, polar, sheet, er: [outer, ...holes], golgi, mito } = plan(d.phone), p = printer(d, on), { at } = p, [nx, nz, nr] = L.nucleus, INK = '#2b2a28';
   const grey = (tone, shape) => { shape({ fill: GREY[tone] }); shape({ fill: 'url(#dots)', ink: 'none' }); }, ring = (x, z, r, more, n) => p.ring(x, 0, z, r, r, more, 0, n);
   // a line of the plan, set down at x and z, turned and sized
   const shape = (line, more, x = 0, z = 0, turn = 0, size = 1) => { const c = Math.cos(turn) * size, s = Math.sin(turn) * size; p.line(line.map(([a, b]) => at(x + a * c + b * s, 0, z - a * s + b * c)), { closed: true, fill: GREY[0], ...more }); };
@@ -21,11 +21,11 @@ function draw(d) {
   if (L.hub) { const [x, z] = L.hub; ring(x, z, .22, { fill: GREY[3] }, 24); shape([[-.22, -.2], [.22, -.2], [.22, .2], [-.22, .2]], { fill: GREY[3] }, x + .06, z - .42); }
   // letters where the names of the scene stand, from left to right
   const parts = Object.values(L.labels).sort(([, a], [, b]) => a[0] - b[0]);
-  parts.forEach(([[x, , z], pos], i) => { const [a, b] = shoulder(d, pos), left = d.W / 2 + a * p.u, top = d.F + b * p.u, end = at(x, 0, z); p.line([[left + Math.sign(end[0] - left) * 9, top], end], { wide: 1 }); p.text(left, top + 5, 'ABCDEF'[i], { size: 15, from: 'middle', name: 'bold' }); });
-  const figure = '<tspan class="bold">Figure 4.2</tspan>', name = `parts A to ${'ABCDEF'[parts.length - 1]}.`;
-  if (d.phone) p.text(12, d.H - 24, [figure, `Name the ${name}`], { size: 12.5 });
-  else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell.`, `Name the ${name}`], { size: 13 });
-  else { p.text(24, 34, [figure, 'An animal cell.', 'Name the', name], { size: 15 }); p.text(24, d.H - 18, '61', { size: 13 }); }
+  parts.forEach(([[x, , z], [a, b]], i) => { const left = d.W / 2 + a * p.u, top = d.F + b * p.u, end = at(x, 0, z); p.line([[left + Math.sign(end[0] - left) * 9, top], end], { wide: 1 }); p.text(left, top + 5, 'ABCDEF'[i], { size: 15, from: 'middle', name: 'bold' }); });
+  const figure = '<tspan class="bold">Figure 4.2</tspan>', name = `A to ${'ABCDEF'[parts.length - 1]}.`;
+  if (d.phone) p.text(12, d.H - 24, [figure, `Name ${name}`], { size: 12.5 });
+  else if (d.W < 900) p.text(24, d.H - 42, [`${figure}  An animal cell.`, `Name the parts ${name}`], { size: 13 });
+  else { p.text(24, 34, [figure, 'An animal cell.', 'Name the', `parts ${name}`], { size: 15 }); p.text(24, d.H - 18, '61', { size: 13 }); }
   return p.page;
 }
 
