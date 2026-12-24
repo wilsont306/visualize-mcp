@@ -34,7 +34,7 @@ export const LEVELS = Array.from({ length: 48 }, (_, k) => 136 * k / 47 * (1.36 
 /* ---- The ways in, as somebody walks them. In the King's Chamber two steps more to look up and two to look at the walls, in the Queen's two for its walls. ---- */
 const DOOR = [101.86, 17.65], FORK = [76.62, 5.05], FOOT = [41.31, 22.35];
 export const WAYS = {
-  king: [DOOR, FORK, FOOT, [.5, 42.7], [-.4, 43.7], [-9.2, 43.7], [-12.4, 43.7]],
+  king: [DOOR, FORK, FOOT, [.3, 42.7], [.25, 43.7], [-9.2, 43.7], [-11.9, 43.7]],
   queen: [DOOR, FORK, FOOT, [2.4, 22.35], [.4, 22], [-1.4, 22]],
   pit: [DOOR, FORK, [7.71, -29.35], [-1.1, -29.35], [-3.4, -29.6]],
 };
@@ -66,7 +66,7 @@ const PLACES = {   // for each way: how far along it a place ends, its name, wha
 };
 export const place = (way, s) => PLACES[branch(way, s).way].find(([end]) => s <= end);
 // What can be pointed at: a line from a to b, the way and how far along it that is, and how many pixels nearer than the ways themselves it has to be.
-const above = SEAT + 1.8;
+const above = SEAT + 1.2;
 export const TARGETS = [
   ...Object.entries(WAYS).flatMap(([way, p]) => p.slice(1, way === 'pit' ? 5 : -1).map((b, i) => [p[i], b, way, MILES[way][i], MILES[way][i + 1], 0])), [[-11, 51], [-11, 64], 'king', above, above, 0],
   ...Object.entries(SHAFTS).flatMap(([way, two]) => two.map(([a, b]) => [a, b, way, MILES[way].at(-1), MILES[way].at(-1), 6])),

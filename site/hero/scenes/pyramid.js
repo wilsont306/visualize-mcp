@@ -101,7 +101,7 @@ function mount(d) {
   const S = d.phone ? 60 : 48, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = (two, width, color, z) => add(pen(two.map((l) => l.flat()), width, color, z), open);
   add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); shafts(Object.values(SHAFTS).flat(), .4, INK, .07); const lit = Object.entries(SHAFTS).map(([room, two]) => [room, shafts(two, 1.8, C.yellow, .065)]);
   add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 25, foot + 8, .5);
-  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -5.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
+  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -6.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
 
   /* The heart of it, larger: a piece of masonry broken out, each room cut where it shows most */
   const low = [H0]; while (low.at(-1) < H1 - .5) low.push(low.at(-1) + .6 + rnd() * .2);
@@ -121,9 +121,11 @@ function mount(d) {
 
   /* The way in and whoever walks it, in both. They throw no shadow, so that a walk costs little to draw. */
   const none = { p: V(), s: 0 }, seven = (one) => Array.from({ length: 7 }, (_, i) => one(i) ?? none), light1 = (m, to) => { add(m, to); d.dress(m); m.castShadow = false; return m; };
+  // The way he has come: a strip of yellow on a wider one of ink.
   const trail = (to, thick, z, sunk = 0) => {
-    const [rods, bends] = [new T.BoxGeometry(1, 1, .5, 1, 12), new T.CylinderGeometry(.5, .5, .5, 20).rotateX(Math.PI / 2)].map((g) => light1(many(g, yellow, seven(() => none)), to)), on = ([n, h]) => V(n, h - sunk, z);
-    return (p) => { rods.set(seven((i) => p[i + 1] && between(on(p[i]), on(p[i + 1]), thick))); bends.set(seven((i) => p[i] && { p: on(p[i]), s: thick })); };
+    const shapes = [new T.BoxGeometry(1, 1, .01, 1, 12), new T.CylinderGeometry(.5, .5, .01, 20).rotateX(Math.PI / 2)];
+    const strips = [[ink, thick * 1.42, z - thick * .05], [yellow, thick, z]].map(([color, width, z]) => ({ width, on: ([n, h]) => V(n, h - sunk, z), parts: shapes.map((g) => light1(bare(many(g, color, seven(() => none))), to)) }));
+    return (p) => { for (const { width, on, parts: [rods, bends] } of strips) { rods.set(seven((i) => p[i + 1] && between(on(p[i]), on(p[i + 1]), width))); bends.set(seven((i) => p[i] && { p: on(p[i]), s: width })); } };
   };
   const far = trail(open, 2.1, .9), close = trail(heart, .4, -.5, .45), dot = light1(new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 1, 28).rotateX(Math.PI / 2), yellow), open), figure = mat(C.white), walker = light1(bare(new T.Mesh(plate(PERSON, .05, .01), figure)), heart); add(pen(edges(PERSON), .1, INK, .1), walker);
 
@@ -161,7 +163,7 @@ function mount(d) {
     const p = [...WAYS[way].slice(0, MILES[way].findLastIndex((m) => m < s - 1e-6) + 1), spot(way, s)], here = p.at(-1), i = p.findIndex(([, h]) => h > H0 + .7), near = i > 0 && here[0] < P1 && !closed();
     far(s < .1 ? [] : p); close(near ? [along(p[i - 1], p[i], (H0 + .7 - p[i - 1][1]) / (p[i][1] - p[i - 1][1])), ...p.slice(i)] : []); dot.position.set(...here, 1.2); dot.scale.setScalar(told ? 1 : 1.5);
     const stoop = Math.max(...[door, sill].map(([[a], [b]]) => ease(1.5 + Math.min(here[0] - a, b - here[0]) * 2)));   // in the low passages before and after the antechamber
-    walker.position.set(near ? here[0] : -9.2, near ? here[1] - .7 : 43, near ? -.5 - .55 * clamp((-8.4 - here[0]) / .8) : -1.05); walker.scale.y = near ? 1 - .4 * stoop : 1; figure.color.set(near ? C.yellow : C.white);
+    walker.position.set(near ? here[0] : -9.2, near ? here[1] - .7 : 43, near ? .38 * stoop - .5 - .55 * clamp((-8.4 - here[0]) / .8) : -1.05); walker.scale.y = near ? 1 - .4 * stoop : 1; figure.color.set(near ? C.yellow : C.white);
     rays.set(fall.map((f) => { const u = ease((light - f.late) / .5), c = f.through ? C.yellow : C.soft; return u ? { ...between(f.from, f.from.clone().lerp(f.to, u), f.through ? .9 : .6), c } : { ...none, c }; })); ring.visible = light > 1;
 
     // The yellow name and the lit shafts are those of the place he is going to, which is what is being said; the height is where he is by now. The gaps are higher up than whoever looks at them.
