@@ -1,10 +1,11 @@
 // Merge sort: what the parts of the picture are called and do, where their names stand, and how near one can go.
-import { LAST, ROWS, frames, lift, plan, sign, spot } from '../plans/sort.js';
+import { COMPARED, LAST, frames, lift, plan, sign, spot } from '../plans/sort.js';
+import { story } from './sort-story.js';
 
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
   list: ['Unsorted list', 'Eight numbers, in any order'], single: ['Single numbers', 'Halved until each one stands alone'], pair: ['Sorted pairs', 'Two at a time, the smaller one first'], half: ['Sorted halves', 'Each half is in order by itself'],
-  sorted: ['Sorted list', `All in order, after ${ROWS.reduce((n, { compared }) => n + compared, 0)} comparisons`], merge: ['Merge', 'The smaller of the two in front goes first'], code: ['The code', 'These lines do every one of the merges'],
+  sorted: ['Sorted list', `All in order, after ${COMPARED} comparisons`], merge: ['Merge', 'The smaller of the two in front goes first'], code: ['The code', 'These lines do every one of the merges'],
 };
 const OWN = { way: 'merge' };                                                  // from far the ways count as the merging
 const [WIDE, PHONE] = [plan(false), plan(true)];
@@ -28,4 +29,4 @@ const phone = {
   },
 };
 
-export default { name: 'sort', parts: PARTS, own: OWN, action: 'Run it', layout: (small) => { const { near, ...all } = small ? phone : wide; return { ...all, near: (part) => near[part] && { inner: [], turn: 0, ...near[part] } }; }, ground: (small) => ({ bounds: plan(small).bounds, heights: [0, .8], hole: [] }) };
+export default { name: 'sort', parts: PARTS, own: OWN, action: 'Run it', story, layout: (small) => { const { near, ...all } = small ? phone : wide; return { ...all, near: (part) => near[part] && { inner: [], turn: 0, ...near[part] } }; }, ground: (small) => ({ bounds: plan(small).bounds, heights: [0, .8], hole: [] }) };
