@@ -96,7 +96,7 @@ async function inChat({ screen = PHONE, width = screen.width, cap = null, contex
     },
     [above, below, scroll === 'box', touch, slides, smooth],
   );
-  return { ...host, screen, width, touch, cap: context.containerDimensions?.maxHeight ?? Infinity };
+  return { ...host, screen, width, touch, smooth, cap: context.containerDimensions?.maxHeight ?? Infinity };
 }
 // The lesson in full screen on a phone, or in a side panel on a computer (touch: false): the frame is the screen.
 // insets: the host's bars over it.
@@ -126,7 +126,8 @@ async function teach(h, name, { lesson = results[name].result.structuredContent.
   await opened(h.frame);
   await settled(h);
 }
-// Drawn, with the frame as tall as the page is now (up to the cap), as the chat sizes it once the page has asked.
+// Drawn, with the frame as tall as the page is now (up to the cap), as the chat sizes it once the page has asked; and a
+// chat that scrolls smoothly has come to rest, since a press can miss a button that still moves.
 async function settled(h) {
   await frames(h.frame);
   if (h.full) return frames(h.frame, 3);
@@ -136,6 +137,16 @@ async function settled(h) {
     'the frame to take the height the page asks for',
   );
   await frames(h.frame, 3);
+  if (!h.smooth) return;
+  await h.tab.evaluate(async () => {
+    let [still, last] = [0, -1];
+    while (still < 10) {
+      await new Promise(requestAnimationFrame);
+      const now = window.__chat().scrollTop;
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+  });
 }
 // Where a part of the page is on the screen: its top and bottom past the chat's scroll, and its middle across. null if
 // it isn't shown.
