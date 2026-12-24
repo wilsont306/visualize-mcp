@@ -39,3 +39,9 @@
 .tag { color: var(--ink); font: 560 14.5px/1 var(--sans); white-space: nowrap; transform-origin: 0 0; }
 .off { color: #b8402d; }
 .share { color: #243f7a; font: 600 13.5px/1 var(--mono); transform-origin: 0 0; }
+.formula { color: var(--ink); font: italic 500 19px/1 var(--serif); white-space: nowrap; transform-origin: 0 0; }
+.grip { width: 44px; height: 44px; cursor: grab; touch-action: none; }
+.grip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.grip i { position: absolute; inset: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; } .grip:hover i { inset: 10px; }
+.grip input:focus-visible ~ i { outline: 3px solid var(--blue); outline-offset: 3px; }
+.holding, .holding .grip { cursor: grabbing; } .holding .grip i { background: #ffe27a; }
