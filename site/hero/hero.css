@@ -10,6 +10,8 @@
 .hero-card { position: relative; display: flex; flex: 1; flex-direction: column; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: 14px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
 .hero-frame { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; container-type: inline-size; } .hero-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-stage.drawn { position: absolute; inset: 0; touch-action: auto; }
+/* Where something else has just come up nothing can be pressed yet (`FRESH` in picture.js). */
+.hero-stage.fresh :not(.tell) { pointer-events: none; }
 /* The textbook page as a picture, made by tools/still.mjs: what one sees first, and without scripts or 3D. It is as large as the drawing that takes its place (`fit` in scenes/cell.js). */
 .still { position: absolute; inset: 0; overflow: hidden; } .still img { position: absolute; left: 50%; top: 50%; width: calc((100% - 234px) * 20 / 10.06); height: calc(100% * 7.6 / 5.67); max-width: none; object-fit: contain; transform: translate(-50%, -50%); }
 .subjects { display: flex; justify-content: center; gap: 26px; margin-top: 11px; } .subjects:not(.live) { visibility: hidden; }
@@ -51,7 +53,7 @@
 /* What happens in a drawing: its button low at the right, and beside it what is said while it plays */
 .hero-stage > .tell { z-index: 2; inset: auto 14px 12px auto; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: auto; height: auto; border: 1px solid var(--ink); border-radius: 6px; background: #fff; transition: opacity .2s, visibility .2s; } .near:not(.telling) > .tell, .hero-stage > .covered { opacity: 0; visibility: hidden; }
 .tell p { padding-left: 13px; font-size: 16px; line-height: 1.3; text-wrap: balance; } .tell p:empty { display: none; } .telling > .tell { min-width: 400px; } .hero-stage.telling > canvas { cursor: pointer; }
-.tell button { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } @media (hover: hover) { .tell button:hover { background: #ffe98a; } }
+.tell button { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } @media (hover: hover) { .tell button:hover, .fresh > .tell:hover button { background: #ffe98a; } }
 .tell svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .tell svg path:last-child, .tell .goes path:first-child { display: none; } .tell .goes path:last-child { display: inline; }
 @media (max-width: 700px) { .hero-stage > .tell { inset: auto 10px 28px auto; } .hero-stage.telling > .tell { bottom: 10px; left: 10px; min-width: 0; min-height: 49px; } .tell p { padding-block: 4px; font-size: 15px; } .tell button { height: 28px; padding: 0 9px 0 6px; font-size: 13px; } .telling > .tell button { height: 34px; } }
 
@@ -79,7 +81,7 @@
 .seam b { position: absolute; bottom: 12px; padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: opacity .2s; } .seam-page { right: calc(50% + 11px); } .seam-solid { left: calc(50% + 11px); } .no-page > .seam-page, .no-solid > .seam-solid { opacity: 0; }
 .seam.parked { pointer-events: none; } .seam.parked::before { opacity: 0; } .seam.parked i { pointer-events: auto; }
 .hero-stage > .seam-range { inset: auto auto 0 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; } .hero-stage:has(.seam-range:focus-visible) .seam:not(.by-hand) i { outline: 3px solid var(--blue); outline-offset: 3px; }
-.near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; } @media (prefers-reduced-motion: no-preference) { .near > .seam, .near > .seam-range { transition: opacity .2s .35s, visibility 0s .55s; } }
+.near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; pointer-events: none; } @media (prefers-reduced-motion: no-preference) { .near > .seam, .near > .seam-range { transition: opacity .2s .35s, visibility 0s .55s; } }
 @media (max-width: 700px) { .seam i { width: 40px; height: 28px; margin: -14px 0 0 -20px; } .seam b { bottom: 5px; padding: 1px 7px 2px; font-size: 11.5px; line-height: 16px; } }
 /* In a drawing the names stand in front of the line, and behind its handle. */
 .drawn > .seam { z-index: auto; } .drawn > .seam i { z-index: 3; }

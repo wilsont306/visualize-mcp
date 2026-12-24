@@ -7,6 +7,7 @@ import { studio } from './studio.js';
 const THERE = 820, ON = 640;            // how long the way up to a part takes, and from one to the next
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
 const BESIDE = 16;                      // what moves in a story is hard to hit: a click so many pixels beside it still counts
+const FRESH = 400;                      // so long after something else has come up nothing there can be pressed: a second press in that time was meant for what stood there before
 const CLEAR = [26, 52];                 // how many pixels the handle of the line, and what stands at its foot, need beside the button: on a phone, and else
 const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
@@ -40,12 +41,13 @@ export function picture(frame, scene, { calm, phone }) {
     view = { at: all(from.at, to.at), far, rise: mix(from.rise, to.rise, u), turn: mix(from.turn, to.turn, u), aside: all(from.aside, to.aside) }; look(); if (glide.t === 1) { glide = null; show(); }
   };
   const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; hide(); } wake(); };
+  let fresh = 0, soon; const renew = () => { fresh = performance.now() + FRESH; stage.classList.add('fresh'); clearTimeout(soon); soon = setTimeout(() => stage.classList.remove('fresh'), FRESH); };   // `fresh`: until when that is so
   // Near by all is in 3D: the line goes out of the way, and comes back when one goes back.
   function visit(part, place) {
     const to = near(part, place); if (!to || (part === close?.part && V(...to.at).distanceTo(V(...close.at)) < to.r / 2)) return leave();
-    begin(true); stop(); const long = close ? ON : THERE; about.tell(...parts[part], layer); for (const { b, g } of named.splice(names.length)) { b.remove(); g.remove(); } close = { ...to, part }; for (const n of to.inner) named.push(name(...n, true)); point(null); line.aside(); go(beside(to), long);
+    renew(); begin(true); stop(); const long = close ? ON : THERE; about.tell(...parts[part], layer); for (const { b, g } of named.splice(names.length)) { b.remove(); g.remove(); } close = { ...to, part }; for (const n of to.inner) named.push(name(...n, true)); point(null); line.aside(); go(beside(to), long);
   }
-  function leave() { if (!close && !tale) return; stop(); close = null; home = about.close(); point(null); line.back(); go(whole, THERE); }
+  function leave() { if (!close && !tale) return; renew(); stop(); close = null; home = about.close(); point(null); line.back(); go(whole, THERE); }
 
   /* ---- Names: real buttons, each with a line to a dot on its part ---- */
   // `at`: the place its line goes to; `to`: where it stands, counted from the middle of what one looks at: in units from far, and up close, for `inner` names, in parts of what one sees
@@ -69,7 +71,7 @@ export function picture(frame, scene, { calm, phone }) {
   /* ---- What happens in it, told in steps (`story` of the scene): one button low at the right, there as long as the page does not lie over its place, and beside it what is said. Where one looks from goes along ---- */
   let tale = null, times = 0;   // `tale`: { t: the moment, step, goes: whether it plays }; `times`: how often it was told
   const says = html('p', ''), act = html('button', ''), word = (text, label = 'Pause') => { if (text !== null) says.textContent = Array.isArray(text) ? text[times % text.length] : text; act.lastChild.textContent = label; act.classList.toggle('goes', label === 'Pause'); };
-  function start() { begin(true); close = null; point(null); about.back(); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); hide(); if (calm.matches) return next(); word(null); go(beside(told.view(0)), THERE); }
+  function start() { renew(); begin(true); close = null; point(null); about.back(); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); hide(); if (calm.matches) return next(); word(null); go(beside(told.view(0)), THERE); }
   function stop() { if (!tale) return; tale = null; stage.classList.remove('telling'); told.put(light); word('', scene.action); }
   // Without movement: one step after the other, each at the moment that shows it best.
   function next() { const step = told.steps[++tale.step]; if (!step) return end(); tale.t = step.still; told.put(light, tale.t); view = beside(told.view(tale.t)); look(); word(step.says, told.steps[tale.step + 1] ? 'Next' : 'Back'); wake(); }
@@ -96,7 +98,10 @@ export function picture(frame, scene, { calm, phone }) {
     if (tale && (!it || it.part === 'story' || around())) act.click(); else if (it) visit(it.part, it.at); else leave();
   };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); });
-  canvas.addEventListener('pointerdown', (e) => { down = place(e); }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (e.detail < 2 && (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM)) press(e); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
+  canvas.addEventListener('pointerdown', (e) => { down = place(e); }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM) press(e); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
+  // A press made too soon does nothing at all, also where a slow computer hears of it later: it marks no words and takes no focus. Nor does the second one of a double click, however slow, or a key that is held down; only "Next" may be pressed as fast as one likes.
+  for (const type of ['pointerdown', 'mousedown', 'click']) stage.addEventListener(type, (e) => { if ((e.detail || type === 'pointerdown') && (e.timeStamp < fresh || (e.detail > 1 && !(calm.matches && act.contains(e.target))))) { e.preventDefault(); e.stopPropagation(); } }, true);
+  stage.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 
   /* ---- Drawing: only while something moves. A computer that cannot keep up gets a softer picture until everything stands still again. ---- */
   const draw = () => { stale = cut = false; if (glide) lay(); light.draw(scale()); };
