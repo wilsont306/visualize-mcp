@@ -7,7 +7,8 @@ import { cut, many, plate, print } from '../parts.js';
 const END = 3, FIRST = 6, MOST = 96, FINE = 384, SMOOTH = 128, RED = 0xc4513c, BLUE = 0x4a6fbe, MISSED = [-404, 70], EXTRA = [160, 92];
 // Seconds into a cut: the knife is at the first slice; every line has run down; the new slices start to move; they stand; all are blue again. JOIN puts six together again.
 const GO = .6, CUT = 2.8, FIND = 3.6, MEET = 6.1, DONE = 6.5, JOIN = 1.1;
-// U is 1 up, and ½ across, in units of the desk. The two sums stand beside the hill; on a narrow page they lie behind it, and the knife comes from outside.
+// Two arrangements, in units of the desk. U is 1 up, and ½ across; the ruler is FOOT high, and the slices stand on it from FRONT back by DEEP, with 0 at LEFT; POST is the upright ruler, TYPE the size of the digits.
+// The two sums are W wide, TALL for each unit of area and THICK; `glow` lies behind the name of the exact one, the knife waits at `rest`. On a narrow page the sums lie behind the hill and the knife comes from outside.
 const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.92, .56, .37], rest: [1.36, .062, 3.3] };
 const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.87, .995], rest: [3.6, 1.2, 4.2] };
 const spots = {};                                                        // what the labels point at just now
@@ -46,13 +47,14 @@ function sign(high) {
 }
 
 function mount(d) {
-  const L = d.phone ? NARROW : WIDE, { U, FOOT, FRONT, DEEP, LEFT, POST, W, TALL, THICK } = L, X = 2 * U, SQUARE = U / 4, BACK = FRONT - DEEP, MIDDLE = FRONT - DEEP / 2, LIP = FRONT + .083;   // four squares of the paper are 1 up and ½ across
-  const wide = (x) => LEFT + x * X, high = (y) => FOOT + y * U, sums = new T.Group(), knife = new T.Group(); d.root.add(sums, knife);
-  let a = 0, b = .5; const f = (x) => Math.max(0, x * (END - x) * (a + b * x)), exact = () => 4.5 * a + 6.75 * b;
-  const into = (group) => (geometry, material, p, more = {}) => { const m = new T.Mesh(geometry, material); m.position.copy(p); Object.assign(m.userData, more); group.add(m); return m; }, add = into(d.root), beside = into(sums), part = into(knife);
+  const L = d.phone ? NARROW : WIDE, { U, FOOT, FRONT, DEEP, LEFT, POST, W, TALL, THICK } = L, X = 2 * U, SQUARE = U / 4, BACK = FRONT - DEEP, MIDDLE = FRONT - DEEP / 2, LIP = FRONT + .083;
+  const wide = (x) => LEFT + x * X, high = (y) => FOOT + y * U; let a = 0, b = .5; const f = (x) => Math.max(0, x * (END - x) * (a + b * x)), exact = () => 4.5 * a + 6.75 * b;
+
+  const sums = new T.Group(), knife = new T.Group(), flat = { flat: true }, quiet = { quiet: true }, both = { side: T.DoubleSide }; d.root.add(sums, knife);
+  const into = (group) => (geometry, material, p, more = {}) => { const m = new T.Mesh(geometry, material); m.position.copy(p); Object.assign(m.userData, more); group.add(m); return m; };
+  const add = into(d.root), beside = into(sums), part = into(knife), plain = (color) => new T.MeshBasicMaterial({ color, toneMapped: false, ...both });
   const crowd = (geometry, material, count, more = {}, group = d.root) => { const m = many(geometry, material, Array.from({ length: count }, () => ({ p: V(), c: 0xffffff }))); Object.assign(m.userData, more); group.add(m); return m; };
   const fill = (m, list) => { m.set(list); m.visible = list.length > 0; m.count = list.length; for (const o of m.children) o.count = list.length; };
-  const plain = (color) => new T.MeshBasicMaterial({ color, toneMapped: false, side: T.DoubleSide }), both = { side: T.DoubleSide }, flat = { flat: true }, quiet = { quiet: true };
   // Drawn as if a little further back, the more so the more edge-on: a side seen edge-on is thinner than a pixel and would show through what covers it.
   const back = (factor) => ({ polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: factor });
 
@@ -95,12 +97,13 @@ function mount(d) {
   const round = (r, from, to, color, more) => part(new T.CylinderGeometry(r, r, to - from, 28), mat(color), V(0, (from + to) / 2, 0), more);
   part(plate([[.04, 0], [.04, .4], [-.03, .4], [-.03, .33], [-.054, .3], [-.054, .21]], .03, .008), mat(C.white), V()); round(.05, .37, .43, C.white); round(.06, .43, .73, C.navy); round(.051, .73, 1.32, C.sky);
   for (let i = 0; i < 4; i++) round(.0615, .475 + i * .062, .5 + i * .062, C.white, flat);
+  const reach = part(new T.CylinderGeometry(.16, .16, 1.5), plain(C.ink), V(0, .68, 0), quiet); reach.visible = false;   // what a pointer has to touch: a little more than the knife
   const pose = (along, face) => { const y = V(...along).normalize(), x = y.clone().cross(V(...face)).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
   const lying = pose([.36, 0, .93], [0, 1, 0]), held = pose([.62, .62, .4], [.3, -.3, -1]), rest = V(...L.rest);
 
   const text = (kind, words = '') => { const el = d.names.appendChild(document.createElement('span')); el.className = kind; el.textContent = words; el.setAttribute('aria-hidden', 'true'); return el; };
   const pin = (el, p, ax = -50, ay = -50) => { const [x, y, s] = d.spot(p); el.style.transform = `translate(${x}px, ${y}px) scale(${d.phone ? 1 : Math.max(.82, s * d.k / 125)}) translate(${ax}%, ${ay}%)`; };
-  const sum = text('sum on-blue'), all = text('sum'), count = text('tag on-blue'), off = text('tag off'), same = text('tag', 'exact'), formula = text('formula'), less = text('share off'), more = text('share'), shares = Array.from({ length: FIRST * 2 }, () => text('share'));
+  const sum = text('sum on-blue'), right = text('sum'), count = text('tag on-blue'), off = text('tag off'), same = text('tag', 'exact'), formula = text('formula'), less = text('share off'), more = text('share'), shares = Array.from({ length: FIRST * 2 }, () => text('share'));
 
   // The hand: a grip on the top of the curve. Two sliders do the same from the keyboard.
   const grip = d.names.appendChild(document.createElement('div')), top = { x: 2, y: 2 }; grip.className = 'grip'; grip.dataset.touch = '';
@@ -132,49 +135,64 @@ function mount(d) {
     return list;
   }
 
+  // The slices, the lines that cut them, the marks where they have to touch the curve, and the stack. Each reaches a hair into the next, so that no crack is left between them. Gives back how tall they stand.
   const blue = new T.Color(C.blue), yellow = new T.Color(C.yellow);
-  function paint() {
-    const list = slices(), size = list.length, seen = size < MOST || time >= 0, total = list.reduce((s, one) => s + one.w * one.h, 0), gone = exact() - total, own = [], lines = [], stack = [], touch = []; let up = 0, brow = top.x, over = 0;
-    // Each slice reaches a hair into the next, so that no crack is left between them.
+  function setSlices(list, seen) {
+    const own = [], lines = [], touch = [], stack = [], size = list.length; let up = 0;
     list.forEach(({ x, w, h, cut, mark, now }, i) => {
-      const tall = Math.max(.004, h * U), t = w * h * TALL, c = now ? blue.clone().lerp(yellow, now).getHex() : C.blue;
+      const tall = Math.max(.004, h * U), t = w * h * TALL, c = now ? blue.clone().lerp(yellow, now).getHex() : C.blue, end = x + w;
       own.push({ p: V(wide(x + w / 2), FOOT + tall / 2, MIDDLE), s: V(w * X + .002, tall, DEEP), c }); if (t) stack.push({ p: V(-W / 2, up + t / 2, .002), s: V(W, t, 1), c }); up += t;
-      if (cut || mark) { const l = (cut || 1) * (tall + .01); lines.push({ p: V(wide(x + (cut ? w / 2 : w)), FOOT + tall + .01 - l / 2, MIDDLE), s: V(Math.min(.026, w * X * .3) * (cut ? 1 : mark), l, DEEP + .012) }); }
+      if (cut || mark) { const l = (cut || 1) * (tall + .01); lines.push({ p: V(wide(cut ? x + w / 2 : end), FOOT + tall + .01 - l / 2, MIDDLE), s: V(Math.min(.026, w * X * .3) * (cut ? 1 : mark), l, DEEP + .012) }); }
       if (i && size <= 24 && (size <= 12 || now)) for (const [r, z, c] of [[1, .014, C.ink], [.6, .016, now ? C.yellow : 0xffffff]]) touch.push({ p: V(wide(x), high(f(x)) + .014, FRONT + z), s: Math.min(.036, w * X * .16) * r, c });
-      const middle = V(wide(x + w * .72), high((h + f(x + w * .72)) / 2), FRONT); if (Math.abs(x + w - 1) < 1e-6) spots.missed = seen ? middle : null; if (i === size - 1) spots.extra = seen ? middle : null;
-      if (i >= FIRST) return;
+      // The labels point into the gap over the slice that ends at 1, and into the one under the last.
+      const inside = seen ? V(wide(x + w * .72), high((h + f(x + w * .72)) / 2), FRONT) : null; if (Math.abs(end - 1) < 1e-6) spots.missed = inside; if (i === size - 1) spots.extra = inside;
       // The first six say how large they are, on themselves and in the stack, where there is room.
-      for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !room || size > FIRST || time >= 0; el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p); }
+      if (i < FIRST) for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !room || size > FIRST || time >= 0; el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p); }
     });
-    fill(boards, own); fill(blades, lines); fill(layers, stack); fill(dots, touch);
+    fill(boards, own); fill(blades, lines); fill(dots, touch); fill(layers, stack); return own.map((one) => one.s.y);
+  }
 
-    // What is missed and what is too much, between the tops of the slices and the curve. The paper ends at the brow, where the slices come to stand above it.
+  // What is missed and what is too much, between the tops of the slices and the curve; and the paper, which ends at the brow, where the slices come to stand above it. Gives back how much is too much.
+  function setCurve(list) {
+    let brow = top.x, over = 0;
     for (let i = 0, k = 0; i < FINE; i++) {
       const x1 = i / FINE * END, x2 = (i + 1) / FINE * END; while (list[k].x + list[k].w < x2 - 1e-6) k++;
       const h = high(list[k].h), y1 = high(f(x1)), y2 = high(f(x2)), l = wide(x1), r = wide(x2); if (y2 > h + 1e-4) brow = Math.max(brow, x2); over += Math.max(0, h - (y1 + y2) / 2) / U * END / FINE;
       missed.position.array.set([l, h, 0, l, Math.max(h, y1), 0, r, h, 0, r, Math.max(h, y2), 0], i * 12); extra.position.array.set([l, Math.min(h, y1), 0, l, h, 0, r, Math.min(h, y2), 0, r, h, 0], i * 12);
     }
-    const at = (x) => { const e = 1e-3; return [wide(x), high(f(x)) + .014, V(-(f(x + e) - f(x - e)) * U, X * e * 2, 0).normalize()]; }, line = (to, i, [x, y, way], r) => to.array.set([x - way.x * r, y - way.y * r, 0, x + way.x * r, y + way.y * r, 0], i * 6);
+    const at = (x) => { const e = 1e-3; return [wide(x), high(f(x)) + .014, V(-(f(x + e) - f(x - e)) * U, X * e * 2, 0).normalize()]; };
+    const line = (to, i, [x, y, way], r) => to.array.set([x - way.x * r, y - way.y * r, 0, x + way.x * r, y + way.y * r, 0], i * 6);
     for (let i = 0; i <= SMOOTH; i++) {
-      const here = at(i / SMOOTH * brow), [x, y, way] = here; sheet.position.array.set([x, y, FRONT + .002, x, y, BACK], i * 6); sheet.normal.array.set([way.x, way.y, 0, way.x, way.y, 0], i * 6);
-      line(far, i, here, .0055); line(near, i, at(i / SMOOTH * END), .018);
+      const here = at(i / SMOOTH * brow), [x, y, way] = here; line(far, i, here, .0055); line(near, i, at(i / SMOOTH * END), .018);
+      sheet.position.array.set([x, y, FRONT + .002, x, y, BACK], i * 6); sheet.normal.array.set([way.x, way.y, 0, way.x, way.y, 0], i * 6);
     }
-    for (const one of [missed.position, extra.position, sheet.position, sheet.normal, near, far]) one.needsUpdate = true;
+    for (const one of [missed.position, extra.position, sheet.position, sheet.normal, near, far]) one.needsUpdate = true; return over;
+  }
 
-    const stand = (m, from, to) => { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }; stand(pile, 0, total); stand(whole, 0, exact()); stand(short, total, exact());
-    const k = places(gone), long = exact() * TALL, put = (el, words, x, y, z, ax, ay) => { el.textContent = words; pin(el, sums.localToWorld(V(x, y, z)), ax, ay); }, slim = [total, exact()].map((v) => v.toFixed(k));
-    if (d.phone) { put(count, `${size} slices`, -W / 2, .1, 0, 0); put(sum, slim[0], -W / 2, 1.14, 0, 0); put(same, 'exact', W / 2, .1, 0, 0); put(all, slim[1], W / 2, 1.14, 0, 0); put(off, `off by ${gone.toFixed(k)}`, -W / 2, long + .12, 0, 0); }
-    else { put(sum, slim[0], -W / 2, long + .07, -THICK, -50, -100); put(all, slim[1], W / 2, long + .07, -THICK, -50, -100); put(count, `${size} slices`, -W - .05, -.1, .083, 0); put(off, `off by ${gone.toFixed(k)}`, .08, -.1, .083); put(same, 'exact', W + .05, -.1, .083, -100); }
+  // The two sums side by side, and everything that is said in words and numbers.
+  function setWords(size, total, over, seen) {
+    const all = exact(), gone = all - total, k = places(gone), long = all * TALL, [ours, real, wrong] = [total, all, gone].map((v) => v.toFixed(k));
+    for (const [m, from, to] of [[pile, 0, total], [whole, 0, all], [short, total, all]]) { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }
+    const put = (el, words, x, y, z, ax, ay) => { el.textContent = words; pin(el, sums.localToWorld(V(x, y, z)), ax, ay); };
+    if (d.phone) { put(count, `${size} slices`, -W / 2, .1, 0, 0); put(sum, ours, -W / 2, 1.14, 0, 0); put(same, 'exact', W / 2, .1, 0, 0); put(right, real, W / 2, 1.14, 0, 0); put(off, `off by ${wrong}`, -W / 2, long + .12, 0, 0); }
+    else { put(sum, ours, -W / 2, long + .07, -THICK, -50, -100); put(right, real, W / 2, long + .07, -THICK, -50, -100); put(count, `${size} slices`, -W - .05, -.1, .083, 0); put(off, `off by ${wrong}`, .08, -.1, .083); put(same, 'exact', W + .05, -.1, .083, -100); }
     // Under the two labels, how much: the one less the other is what the sum is off by.
     for (const [el, v, [x, y], way] of [[less, over + gone, MISSED, -1], [more, over, EXTRA, 1]]) { el.hidden = !seen || d.phone; el.textContent = v.toFixed(k); el.style.transform = `translate(${d.W / 2 + x * d.k / 100 + way * 8}px, ${d.F + y * d.k / 100 + 11}px) translate(${way < 0 ? -100 : 0}%, 0)`; }
     formula.hidden = d.phone && used; formula.textContent = written(); pin(formula, V(LEFT + (POST ? .2 : 0), high(d.phone ? 2.45 : 2.62), FRONT), 0);
-    spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); spots.hint = used ? null : spots.top; const [gx, gy] = d.spot(spots.top); grip.style.transform = `translate(${gx}px, ${gy}px) translate(-50%, -50%)`;
-    for (const [el, v, where] of [[across, top.x, 'at '], [upward, top.y, 'height ']]) { el.value = v; el.setAttribute('aria-valuetext', `${where}${v.toFixed(2)}. Exact area ${exact().toFixed(3)}, ${size} slices make ${total.toFixed(3)}`); }
+    spots.top = V(wide(top.x), high(f(top.x)) + .014, FRONT); spots.hint = used ? null : spots.top; const [x, y] = d.spot(spots.top); grip.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    for (const [el, v, where] of [[across, top.x, 'at '], [upward, top.y, 'height ']]) { el.value = v; el.setAttribute('aria-valuetext', `${where}${v.toFixed(2)}. Exact area ${all.toFixed(3)}, ${size} slices make ${total.toFixed(3)}`); }
+  }
 
-    // The knife is over each slice's middle when that is cut, so the height it wants there is the curve's half a slice back.
+  // The knife is over each slice's middle when that is cut, so the height it wants there is the curve's half a slice back. Gives back what moved it.
+  function setKnife() {
     const lift = time < 0 ? 0 : ease(time / GO) * (1 - ease((time - CUT + .4) / .9)), x = clamp((time - GO) / (CUT - GO - .5)) * END;
-    knife.position.lerpVectors(rest, V(wide(x), high(f(x - END / n / 2)) + .02, FRONT + .04), lift); knife.position.y += Math.sin(lift * Math.PI) * .4; knife.quaternion.slerpQuaternions(lying, held, lift);
-    const form = [lift, x, ...own.map((one) => one.s.y)].map(num).join(); if (form !== cast) { cast = form; d.shade(); }
+    knife.position.lerpVectors(rest, V(wide(x), high(f(x - END / n / 2)) + .02, FRONT + .04), lift); knife.position.y += Math.sin(lift * Math.PI) * .4; knife.quaternion.slerpQuaternions(lying, held, lift); return [lift, x];
+  }
+
+  function paint() {
+    const list = slices(), size = list.length, seen = size < MOST || time >= 0, total = list.reduce((s, one) => s + one.w * one.h, 0);
+    const form = [...setSlices(list, seen), ...setKnife()].map(num).join(); setWords(size, total, setCurve(list), seen);
+    if (form !== cast) { cast = form; d.shade(); }   // the shadows are thrown again only when what throws them has moved
   }
 
   // One press cuts every slice in two; after the finest it starts again.
@@ -188,9 +206,9 @@ function mount(d) {
   return {
     size() { stale = true; },
     act() {
-      if (time >= 0) { settle(); if (n === MOST) return; } if (merge >= 0) begin();   // a press while something is under way finishes that first
-      if (n === MOST) { after = -1; glow.visible = false; stale = true; if (d.still) return begin(); merge = 0; return say('Six thick slices again'); }
-      last = gap(); if (!d.still) { time = 0; pace = n === FIRST ? 1 : 1.35; return; } settle(); if (n === MOST) finest();
+      if (merge >= 0) begin(); else if (time >= 0) { settle(); if (n === MOST) return; }   // a press while something is under way finishes that first
+      if (n === MOST) { after = -1; glow.visible = false; stale = true; if (d.still) begin(); else { merge = 0; say('Six thick slices again'); } return; }
+      last = gap(); if (d.still) { settle(); if (n === MOST) finest(); } else { time = 0; pace = n === FIRST ? 1 : 1.35; }
     },
     tick(t, dt) {
       if (time >= 0 && dt) { time += dt * pace; stale = true; if (time >= DONE) settle(); else say(time < CUT ? 'Cut every slice in two' : 'Each left edge must touch the curve'); }
@@ -198,10 +216,10 @@ function mount(d) {
       if (after >= 0 && dt) { after += dt; if (after > 6) finest(); else if (after > 3) say('Thinner slices, smaller mistakes'); }
       if (stale) { stale = false; paint(); }
     },
-    move(x, y) { d.stage.classList.toggle('on-knife', !!d.hit(x, y, [knife])); },
+    move(x, y) { d.stage.classList.toggle('on-knife', !!d.hit(x, y, [reach])); },
     leave() { d.stage.classList.remove('on-knife'); },
     // Pressing the knife cuts too.
-    press(x, y) { const [gx, gy] = d.spot(spots.top); if (Math.hypot(x - gx, y - gy) > 26) { if (d.hit(x, y, [knife])) d.act(); return false; } hold = [gx - x, gy - y]; d.stage.classList.add('holding'); return true; },
+    press(x, y) { const [gx, gy] = d.spot(spots.top); if (Math.hypot(x - gx, y - gy) > 26) { if (d.hit(x, y, [reach])) d.act(); return false; } hold = [gx - x, gy - y]; d.stage.classList.add('holding'); return true; },
     drag(x, y) { const [ox, oy, s] = d.spot(V(LEFT, FOOT, FRONT)); bend((x + hold[0] - ox) / X / d.k / s, (oy - y - hold[1]) / U / d.k / s); },
     drop() { hold = null; d.stage.classList.remove('holding'); if (idle()) say(); },
     off() { d.stage.classList.remove('holding', 'on-knife'); },
