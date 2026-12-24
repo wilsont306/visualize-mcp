@@ -77,7 +77,7 @@ export function* parts(phone) {
       const l = cut(x + GAP, x + w - GAP, high), front = l.filter(([, z]) => Math.abs(z - FRONT) < 1e-3).map(([a]) => a).sort((a, b) => a - b); short.pen(l.map(([a, b]) => [a, high, b]), [INK, 1.1, 0], true); for (const a of front) short.pen([[a, high, FRONT + FACE], [a, AXIS, FRONT + FACE]], [INK, .9, 0]); upon(p, front, high, FRONT + FACE, P.sliceSide, P.grey);
       squares(rules, on, [END, 2], ([a, b]) => a > x + GAP * 2 && a < x + w - GAP * 2 && b < end(a) - GAP * 2 && on(a, b, high)[1] < FRONT, high, grid);
       printed(tall, on, [[x, 0], [x, h - STUD / U]], 1.2); printed(tall, on, [[x + STUD / U, h], [x + w, h], [x + w, down && x + w < END ? height(x + w) + STUD / U : 0]], 1.2);
-      const c = free(x, Math.min(x + w, END - (phone ? .1 : .06))); stamp(words, told(w * h), c, Z - .036 * U, (phone ? .33 : .3) * S); stamp(fine, `½ × ${h}`, c, Z - .17 * U, .085 * S);
+      const c = free(x, Math.min(x + w, END - (phone ? .1 : .06))); stamp(words, told(w * h), c, Z - .036 * U, (phone ? .3 : .27) * S); stamp(fine, `½ × ${h}`, c, Z - .17 * U, .085 * S);
     });
     stamp(words, '0', X + .37 * U, Z - .02 * U, .24 * S); squares(tall, on, [END, 2], ([x, y]) => y < Math.min(height(x), all.find((q) => x <= q.x + q.w).h) && all.every((q) => hyp(q.x - x, q.h - y) * U > STUD), PRINT, [INK, 0, P.squares]);
     yield thing('slice', short, { player: 'six' }); yield thing('slice', tall); yield thing('slice', rules, { player: 'squares', bare: true }); yield thing('slice', words, { player: 'heights', bare: true }); yield thing('slice', fine, { bare: true, from: NEAR }); yield thing('slice', leaves, { from: NEAR });

@@ -79,7 +79,7 @@ export function story(phone) {
     view: () => (phone ? null : { farther: 1.18, aside: [.055, 0] }),
     // The two names beside the tray stay, and one of them counts along.
     names(t) {
-      const { n, y } = cut(t), all = [...LEAF.keys()].reduce((s, j) => s + one * y(j), 0), lies = t < CUT[0][0] ? copies(t).reduce((s, { w, h, u }) => s + w * h * soft(u, .9, 1), all * (1 - soft(t, .05, EMPTY))) : all;
+      const { n, y } = cut(t), full = all.reduce((s, j) => s + one * y(j), 0), lies = t < CUT[0][0] ? copies(t).reduce((s, { w, h, u }) => s + w * h * soft(u, .9, 1), full * (1 - soft(t, .05, EMPTY))) : full;   // what lies in the tray
       return [{ part: 'sum', says: `${n === FIRST ? 'Six' : n} slices ${told(lies)}`, lit: true }, { part: 'exact' }];
     },
   };
