@@ -52,8 +52,8 @@ function assertClear(L, where = '') {
   return L.labels;
 }
 
-// Each label is read as its own shape's: it is in no other. Of those with a label, its line runs through none, and it is
-// right by one (within a line's height) only if its own is as near.
+// Each label is read as its own shape's: it is in no other. Of those with a label, its line runs through none and along
+// the edge of none, and it is right by one (within a line's height) only if its own is as near.
 function assertOwn(L, where) {
   const drawn = outlines(L);
   for (const l of L.labels) {
@@ -62,7 +62,7 @@ function assertOwn(L, where) {
       if (id === l.on || !L.forms.get(id).closed || own.some((p) => inside(p, other))) continue;
       assert.ok(!inside(middle(l.box), other), `${where}: "${l.text}" stands in "${id}"`);
       if (!l.leader || !L.labels.some((o) => o.on === id)) continue;
-      assert.ok(!dense(l.leader).some((p) => inside(p, other)), `${where}: the line of "${l.text}" runs through "${id}"`);
+      assert.ok(!dense(l.leader).some((p) => inside(p, other) || gap([...p, ...p], drawn.get(id)) < 2), `${where}: the line of "${l.text}" runs through "${id}", or along it`);
       const near = gap(l.box, drawn.get(id));
       assert.ok(near > 20 || gap(l.box, drawn.get(l.on)) < near + 2, `${where}: "${l.text}" is right by "${id}"`);
     }
@@ -128,8 +128,8 @@ test('in every column the labels of the example lessons keep their size, and are
 });
 
 // The shapes keep nine tenths of the size they would have with no labels, but where names stand beside a drawing as wide
-// as the column: five names by five rows, and seven names of two words by two rows of boxes.
-const SMALLEST = { 'sort-picture': 0.65, joins: 0.75 };
+// as the column: five names by five rows, seven names of two words by two rows of boxes, and the name of a lane.
+const SMALLEST = { 'sort-picture': 0.65, joins: 0.75, 'swim-lanes': 0.85 };
 test('in drawings of real lessons each name is by its own shape, no line runs through a word, and the shapes stay big', () => {
   for (const b of drawings) {
     for (const [width, height] of [...[294, 309, 324, 475].flatMap((w) => [[w, CHAT], [w, HIGH]]), [572, CHAT]]) {
@@ -192,6 +192,21 @@ test('four boxes of one size have their names all in them or all outside', () =>
   for (const width of COLUMNS) {
     const sides = assertClear(fitLabels(row, { width, height: CHAT }), `${width}px`).map((l) => l.side === 'in');
     assert.equal(new Set(sides).size, 1, `${width}px: ${sides}`);
+  }
+});
+
+test('the line of a name ends where only its own shape is', () => {
+  // Two circles that share more than half of themselves, and a house drawn round its rooms.
+  const circles = { view: [120, 80], shapes: [['a', 53], ['b', 67]].map(([id, x]) => ({ id, kind: 'circle', at: [x, 40], r: 30 })), labels: [{ on: 'a', text: 'Mammals' }, { on: 'b', text: 'Swimmers' }] };
+  const house = drawings.find((b) => b.id === 'house');
+  const end = (l) => l.leader?.[1] ?? middle(l.box);
+  for (const width of COLUMNS) {
+    const L = fitLabels(circles, { width, height: HIGH });
+    const [a, b] = assertClear(L, `circles at ${width}px`);
+    assert.ok(!inside(end(a), L.ideal.get('b')) && !inside(end(b), L.ideal.get('a')), `${width}px: a name points at what both circles share`);
+    const rooms = fitLabels(house, { width, height: CHAT });
+    const whole = rooms.labels.find((l) => l.text === 'The whole house');
+    assert.ok(gap([...end(whole), ...end(whole)], outlines(rooms).get(whole.on)) < 1, `${width}px: the house is named at its edge, not between its rooms`);
   }
 });
 

@@ -543,9 +543,11 @@ Five kinds. One state set for all of them.
 - A label stands in its own shape where its words fit, with no line, and hatching stops behind it: the number in a tree's
   circle, the name in a box. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
-  be: between the shapes, beside them, or over and under them.
-- No line runs through a word. While there is another way, none runs through another shape with a label either, and a label
-  right by such a shape (within a line's height) is as near its own. The shapes get smaller for that, never the words.
+  be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
+  where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+- No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
+  either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
+  never the words.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
 - Must not: shrink the words with the drawing, or say in its name what the question asks.

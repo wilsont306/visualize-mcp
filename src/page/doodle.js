@@ -224,8 +224,9 @@ const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const boxesMeet = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 const grow = ([x0, y0, x1, y1], dx, dy = dx) => [x0 - dx, y0 - dy, x1 + dx, y1 + dy];
 const apart = (a, b) => Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3]));
-// Does the line a-b run through a closed outline, and not just by its edge?
-const through = (a, b, pts) => [1, 2, 3, 4, 5, 6, 7, 8, 9].some((k) => inside([a[0] + ((b[0] - a[0]) * k) / 10, a[1] + ((b[1] - a[1]) * k) / 10], pts));
+// Does the line a-b run through a shape, or along its edge?
+const through = ([ax, ay], [bx, by], { mid: [mx, my], rough }) =>
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].some((k) => inside([(ax + ((bx - ax) * k) / 10) * 0.97 + mx * 0.03, (ay + ((by - ay) * k) / 10) * 0.97 + my * 0.03], rough));
 // Do the lines a-b and c-d cross?
 function cross([a, b], [c, d]) {
   const turn = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
@@ -239,7 +240,7 @@ function cross([a, b], [c, d]) {
 const LAID = 10000; // a label on top of another
 const STRUCK = 4000; // a line through a label, and each px that they are too wide for the column
 const ASTRAY = 400; // a label in a shape that isn't its own
-const THROUGH = 240; // a line through another labelled shape
+const THROUGH = 240; // a line through another labelled shape, or along its edge
 const NEARER = 40; // a label right by another labelled shape, and farther from its own
 const CROSSED = 40; // two lines that cross
 const ASKED = 40; // a label on another side than its lesson asked for
@@ -270,9 +271,10 @@ function inkMap(outlines, view) {
 
 // What the labels go by, in the drawing's own units: every shape with its outline (pts), its box and its middle, and the
 // shapes it stands in; for one with a label, also the points round it that the label stands off (rim), by side. The
-// label's line runs to the middle of a closed shape. Where that is in another one (a case drawn round its parts) or not
-// well inside it, and for an open line, seen is false, and it runs to the rim itself, but not where another shape is, or
-// it would be unclear which is meant.
+// label's line runs to the middle of a closed shape if that is clear (seen): well inside it, and neither near the edge of
+// another shape nor in one that it stands in only partly. A shape more than twice its size is its ground, and does not
+// count. Else, as in a case drawn round its parts, and for an open line, it runs to the rim itself, but not where another
+// shape is, or it would be unclear which is meant.
 function survey({ shapes, labels = [], view }) {
   const parts = shapes.map((s) => {
     const { pts: open, closed } = outline(s, 1);
@@ -296,7 +298,8 @@ function survey({ shapes, labels = [], view }) {
     const others = parts.filter((q) => q !== p);
     p.holds = others.some((q) => q.outer.has(p));
     const covers = (q, a) => q.closed && q.area < p.area && inside(a, q.rough);
-    p.seen = p.closed && inside(p.mid, p.rough) && distance(nearest(p.pts, p.mid), p.mid) > Math.min(p.w, p.h) / 8 && !others.some((q) => covers(q, p.mid));
+    const clear = (q) => distance(nearest(q.pts, p.mid), p.mid) > Math.min(p.w, p.h) / 8;
+    p.seen = p.closed && inside(p.mid, p.rough) && clear(p) && others.every((q) => !q.closed || q.area > 2 * p.area || (clear(q) && (p.outer.has(q) || !inside(p.mid, q.rough))));
     const close = Math.max(...view) / 40;
     const alone = (points) => {
       const free = points.filter((a) => !others.some((q) => covers(q, a) || (apart([...a, ...a], q.box) < close && distance(nearest(q.pts, a), a) < close)));
@@ -409,7 +412,7 @@ function priced({ part, near, past }, { parts }, S, line) {
     for (const p of others) {
       if (isIn(p)) place.cost += ASTRAY;
       if (!p.named || part.over.has(p)) continue;
-      if (segmentHitsBox(from, to, p.box) && through(from, to, p.rough)) place.cost += THROUGH;
+      if (segmentHitsBox(from, to, p.box) && through(from, to, p)) place.cost += THROUGH;
       if (apart(box, p.box) < Math.min(line / S, apart(box, part.box))) place.cost += NEARER;
     }
     places.push(place);
