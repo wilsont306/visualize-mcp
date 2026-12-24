@@ -1,12 +1,12 @@
 // What happens in the cell when a protein is sent out, step by step: where everything that moves is at each moment, and where one looks from. Times are in seconds.
-import { TAU, V, clamp, hyp, mix, smooth } from '../sheets.js';
+import { TAU, V, clamp, mix, smooth } from '../sheets.js';
 import { behind, carried, curve, door, gene, golgi, onNucleus, onRough, over, plan, rest, roughHigh, skin } from '../plans/cell.js';
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const STEPS = [
   [0, 'A recipe in the DNA is copied', 2.2], [2.8, 'The copy, a message, leaves by a pore', 4], [4.8, 'A ribosome reads it and builds a protein', 6.7], [7.1, 'The protein folds inside the rough ER', 8.5],
   [8.9, 'A small bag, a vesicle, carries it on', 10.2], [11.7, 'The Golgi finishes it and sorts it', 13], [13.9, 'A new vesicle takes it to the membrane', 15.2], [16.3, 'The two join, and the protein is out', 17.4],
-  [18.5, ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'So do the enzymes that digest food', 'A real cell takes half an hour or more'], 19.6],
+  [18.5, ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'Digestive enzymes get out this way too', 'A real cell takes half an hour or more'], 19.6],
 ], END = 21;
 const LINKS = 40, BEADS = 22, BAG = .1, HERE = [{ p: V() }];   // how many links the message has and how many beads the protein; how large a bag is; and "where it was cut"
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), between = (t, a, b, c, d) => soft(t, a, b) * (1 - soft(t, c, d));   // there from b to c
@@ -18,7 +18,7 @@ export function story(phone) {
   const way = gene(L).way, from = (j) => mix(.94, .06, j / (LINKS - 1)), lifted = (j) => { const p = way.getPointAt(from(j)); return V(p.x + (nx - p.x) * .07, -.11 + .012 * Math.sin(j * .9), p.z + (nz - p.z) * .07 + .02); };
   const [k, turn] = [0, L.rough[0][0] + .46], shelf = roughHigh(k), reader = on((a) => onRough(L, k, a, .25), turn, shelf), inside = on((a) => onRough(L, k, a, .02), turn, shelf), ring = (q, out, y) => on((a) => onNucleus(L)(a, out), (q + .5) / L.gaps * TAU, y);
   const gap = Array.from({ length: L.gaps }, (_, q) => q).reduce((a, b) => (ring(b, -.33, 0).distanceTo(reader) < ring(a, -.33, 0).distanceTo(reader) ? b : a)), start = Array.from({ length: 9 }, (_, i) => lifted((8 - i) / 8 * (LINKS - 1)));
-  const out = curve([...start, ring(gap, -.47, .07), ring(gap, -.335, .165), ring(gap, -.18, .10), reader.clone().setY(shelf + .043), ...[.09, .2, .32].map((a, i) => on((b) => onRough(L, k, b, .27), turn + a, shelf + .03))]), rolled = curve(start).getLength(), whole = out.getLength(), space = rolled / (LINKS - 1);
+  const out = curve([...start, ring(gap, -.47, .07), ring(gap, -.335, .165), ring(gap, -.18, .10), reader.clone().setY(shelf + .043), ...[.09, .2, .32].map((a) => on((b) => onRough(L, k, b, .27), turn + a, shelf + .03))]), rolled = curve(start).getLength(), whole = out.getLength(), space = rolled / (LINKS - 1);
   let met = 0; for (let i = 0, best = 9; i <= 300; i++) { const d = out.getPointAt(i / 300).distanceTo(reader); if (d < best) { best = d; met = i / 300 * whole; } }   // how far along the ribosome sits
   function message(t) {
     const made = even(t, .8, 2.6) * (LINKS - 1), gone = soft(t, 2.9, 4.8) * (met - rolled) + even(t, 4.9, 7.3) * .62, list = [];

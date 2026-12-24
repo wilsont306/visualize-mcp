@@ -1,6 +1,6 @@
 // Cuts an animal cell, open at the page, out of sheets. Runs in the worker; the plan says where everything lies.
-import { T, TAU, V, Pile, clamp, crowd, cut, disc, even, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
-import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned, wall } from '../plans/cell.js';
+import { T, TAU, V, Pile, clamp, crowd, cut, disc, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
+import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, ledge, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned } from '../plans/cell.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in. NEAR: things too small for the whole picture are only drawn when a unit is at least so many pixels large.
 const NEAR = 250, INK = 0x1f2f57, P = {
@@ -15,10 +15,10 @@ const around = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i));
 export function* parts(phone) {
   const L = plan(phone), [nx, nz, nr] = L.nucleus, pile = () => new Pile();
   const thing = (part, p, use) => ({ part, ...p.arrays, ...use }), many = (part, p, list, use) => ({ part, ...crowd(p, list), ...use });
-  const line = wall(L), edge = edgeOf(L), nuc = nucleus(L), core = L.core, taken = [], A = L.cell[0] + .4, B = L.cell[1] + .4;   // `taken`: fields of what already stands on the floor
+  const edge = edgeOf(L), nuc = nucleus(L), core = L.core, taken = [], A = L.cell[0] + .4, B = L.cell[1] + .4;   // `taken`: fields of what already stands on the floor
 
   /* The bowl: a rim of the page's own white, then sheets going down and in, each a step deeper in colour. */
-  const whole = field(edge, [-A, -B, A, B], .05), hollow = (d, out) => cut(whole.map((v, x, z) => Math.max(v - out, -(v + d + .15 * (d - .33) * (Math.sin(x * 1.9 + d * 6) + Math.cos(z * 2.6 - x * .8 - d * 5))))));
+  const whole = field(edge, [-A, -B, A, B], .05), hollow = (d, out) => cut(whole.map((v, x, z) => Math.max(v - out, -(v + ledge(d, x, z)))));
   {
     const rim = pile(), bowl = pile(), tone = steps(P.cell[1], P.cell[0], LEDGES.length + 1);
     for (const [out, y] of [[.13, .055], [.085, .11], [.035, .165]]) rim.sheet(hollow(.1, out), { y, t: .045, top: P.rim, side: 0xd3def2, print: 0xeef3fc, pen: [P.cellInk, .55, 0], inside: false });
@@ -40,16 +40,16 @@ export function* parts(phone) {
     p.sheet(cut(f, -.38), { y: -.32, t: .03, top: deep.at(-1), print: 0xf6d3c8, ink: .02 }); taken.push((x, z) => nuc(x, z) - .05); yield thing('nucleus', p);
   }
 
-  /* DNA: one long thread to each part of the nucleus. Every few steps it is wound around a bead, one turn and two thirds; from far one only sees that there are beads. */
+  /* DNA: one long thread to each part of the nucleus. Every few steps it is wound around a bead, one turn and two thirds; from far one only sees that there are beads. As one comes nearer they go from the red of the thread to the pale of their protein. */
   {
-    const thread = pile(), line = pile(), bead = pile(), wound = pile(), helix = pile(), list = [];
+    const thread = pile(), line = pile(), bead = pile(), helix = pile(), list = [], paler = (from, to) => steps(from, to, 7).slice(1), tops = paler(0xb43d50, P.bead), sides = paler(0x7d1f35, 0xe9a79c), prints = paler(P.dna, P.bead);
     bead.sheet(disc(0, 0, .026, 12), { y: .021, t: .042, top: 0xb43d50, side: 0x7d1f35, lip: 0xc9606c, print: P.dna, ink: .92, bevel: .007 });
-    wound.sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: P.bead, side: 0xe9a79c, print: P.bead, bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
+    const wound = (step) => pile().sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: tops[step], side: sides[step], print: prints[step], bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
     const string = (points) => {
       const c = curve(points), n = Math.round(c.getLength() / .072), l = c.getSpacedPoints(n * 2); thread.rod(l.map((v, i) => [v.x, v.y + (i % 2 ? 0 : .012), v.z]), .0066, { top: P.dna, sides: 4 }); line.pen(l.map((v) => [v.x, v.y + .021, v.z]), [P.dna, 1, 1.3]);
       for (let i = 1; i < l.length; i += 2) { const d = l[i].clone().sub(l[i - 1]), a = Math.atan2(d.z, d.x); list.push({ p: l[i], q: new T.Quaternion().setFromAxisAngle(V(0, 1), -a).multiply(new T.Quaternion().setFromAxisAngle(V(1), .30 * Math.sin(i * 1.7))) }); }
     };
-    const far = [.73, .635, .54, .445, .35, .255], own = phone ? [[3.5, 4.66, far], [4.82, 6.05, far.slice(0, 4)], [6.2, 7.3, far.slice(0, 2)], [1.02, 1.98, far]] : [[3.5, 4.62, far], [4.76, 6.02, far.slice(0, 4)], [6.16, 7.32, far.slice(0, 3)], [1.02, 2, far]];
+    const far = [.73, .635, .54, .445, .35, .255], behind = [.54, .635, .73], own = phone ? [[3.5, 4.66, far], [4.82, 6.05, behind], [6.2, 7.3, far.slice(0, 3)], [1.02, 1.98, far]] : [[3.5, 4.62, far], [4.76, 6.02, behind], [6.16, 7.32, far.slice(0, 4)], [1.02, 2, far]];   // `behind`: the last row runs behind the nucleolus
     own.forEach(([a0, a1, radii], k) => string(runs(L)(a0, a1, radii, k).flat()));
 
     /* On its last thread one gene lies open, so that one sees what the thread is: two strands around each other, and the steps between them, ten to a turn. */
@@ -57,7 +57,9 @@ export function* parts(phone) {
     const turns = 7, at = (u, turn) => { const p = c.getPointAt(u), t = c.getTangentAt(u), r = .038 * smooth(0, .07, u) * smooth(1, .93, u), a = u * turns * TAU + turn; return [p.x + t.z * Math.cos(a) * r, p.y + .03 + Math.sin(a) * r, p.z - t.x * Math.cos(a) * r]; };   // a right-handed screw
     for (const [turn, top] of [[0, P.dna], [Math.PI, 0xc64a5a]]) helix.rod(Array.from({ length: turns * 18 + 1 }, (_, i) => at(i / turns / 18, turn)), .010, { top, ink: .92, sides: 5 });
     for (let i = 1; i < turns * 10; i++) { const e = at(i / turns / 10, 0), g = at(i / turns / 10, Math.PI), m = e.map((v, k) => (v + g[k]) / 2), [one, two] = i % 2 ? [0xf3c14d, 0x7fc0b0] : [0x6f9fd8, 0xf4b7a8]; helix.rod([e, m], .005, { top: one, sides: 3 }).rod([m, g], .005, { top: two, sides: 3 }); }
-    yield thing('dna', helix); yield thing('dna', thread, { from: NEAR }); yield thing('dna', line, { upto: NEAR }); yield many('dna', bead, list, { upto: NEAR }); yield many('dna', wound, list, { from: NEAR, bare: true });
+    const near = tops.map((_, i) => (.8 + i / 10) * NEAR);
+    yield thing('dna', helix); yield thing('dna', thread, { from: near[0] }); yield thing('dna', line, { upto: near[0] }); yield many('dna', bead, list, { upto: near[0] });
+    for (const i of tops.keys()) yield many('dna', wound(i), list, { from: near[i], upto: near[i + 1], bare: true });
   }
 
   /* The nucleolus: three kinds of ground, as under the microscope: grains outside, a dense part, and in it the small centres where the work begins. */
@@ -193,7 +195,7 @@ export function* parts(phone) {
       const way = Array.from({ length: 21 }, (_, k) => track(L, i, k / 20)).filter(([x, , z]) => edge(x, z) < -.75 && nuc(x, z) > .05); if (way.length < 3) continue; tracks.rod(way, .014, { top: P.bone, print: 0x8fa6d3, sides: 8, pen: [P.boneInk, 0, .8] });
       for (const a of [.5, 1.05, 1.57, 2.1, 2.64]) threads.pen(way.map(([x, y, z], k) => { const [px, , pz] = way[Math.max(0, k - 1)], [qx, , qz] = way[Math.min(way.length - 1, k + 1)], d = hyp(qx - px, qz - pz); return [x - (qz - pz) / d * Math.cos(a) * .0145, y + Math.sin(a) * .0145, z + (qx - px) / d * Math.cos(a) * .0145]; }), [0x8b98bd, .5, 0]);
     }
-    const blade = (a, r, w) => { const c = Math.cos(a), s = Math.sin(a), tubes = [0, 1, 2].map((j) => { const b = a + j * .25, q = r + j * .012; return [Math.cos(b) * q, Math.sin(b) * q]; }); return cut(field((x, z) => tubes.reduce((d, [q, t]) => smin(d, hyp(x - q, z - t) - w, .012), 9), [Math.min(...tubes.map((t) => t[0])) - .05, Math.min(...tubes.map((t) => t[1])) - .05, Math.max(...tubes.map((t) => t[0])) + .05, Math.max(...tubes.map((t) => t[1])) + .05], .008), 0, { soft: 1 }).concat([]).map((q) => ({ ...q, tubes, c, s })); };
+    const blade = (a, r, w) => { const tubes = [0, 1, 2].map((j) => { const b = a + j * .25, q = r + j * .012; return [Math.cos(b) * q, Math.sin(b) * q]; }); return cut(field((x, z) => tubes.reduce((d, [q, t]) => smin(d, hyp(x - q, z - t) - w, .012), 9), [Math.min(...tubes.map((t) => t[0])) - .05, Math.min(...tubes.map((t) => t[1])) - .05, Math.max(...tubes.map((t) => t[0])) + .05, Math.max(...tubes.map((t) => t[1])) + .05], .008), 0, { soft: 1 }).map((q) => ({ ...q, tubes })); };
     hub.at(cx, 0, cz).sheet(disc(0, 0, .19, 30), { y: -.60, t: .06, top: 0xb7c6e6, print: P.floor });
     for (const q of around(9, (a) => blade(a, .13, .021)).flat()) { hub.sheet(q, { y: -.34, t: .27, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .7, .9], bevel: .005 }); for (const [x, z] of q.tubes) hub.sheet(disc(x, z, .010, 8), { y: -.337, t: .002, top: 0x8fa3d0, print: 0x8fa6d3, bevel: 0 }); }
     for (const [c, s] of around(9, (a) => [Math.cos(a), Math.sin(a)])) hub.rod([[c * .03, -.40, s * .03], [c * .115, -.40, s * .115]], .006, { top: P.bone, sides: 4 }); hub.sheet(disc(0, 0, .034, 14), { y: -.385, t: .1, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .5, .7] });
@@ -203,7 +205,7 @@ export function* parts(phone) {
 
   /* Free ribosomes on the floor, with room between them. */
   {
-    const spots = [], rnd = random(9); for (let i = 0; i < 4000 && spots.length < (phone ? 40 : 90); i++) { const x = (rnd() * 2 - 1) * L.cell[0], z = (rnd() * 2 - 1) * L.cell[1]; if (edge(x, z) < -1.27 && taken.every((f) => f(x, z) > .06) && spots.every((q) => hyp(q.p.x - x, q.p.z - z) > .17)) spots.push({ p: V(x, FLOOR + .015, z), turn: rnd() * TAU, size: 1.1 }); }
+    const spots = [], rnd = random(9); for (let i = 0; i < 4000 && spots.length < (phone ? 40 : 90); i++) { const x = (rnd() * 2 - 1) * L.cell[0], z = (rnd() * 2 - 1) * L.cell[1]; if (edge(x, z) < -Math.max(1.27, ledge(LEDGES.at(-1)[0], x, z) + .06) && taken.every((f) => f(x, z) > .06) && spots.every((q) => hyp(q.p.x - x, q.p.z - z) > .17)) spots.push({ p: V(x, FLOOR + .015, z), turn: rnd() * TAU, size: 1.1 }); }
     yield* both('free', [0x4a68b4, 0x7f9ddf, 0x2b4a9e], spots);
   }
   /* What moves in the story, each cut in the middle of everything. What is new, the message and the protein, has the yellow of the marker; nothing else in the cell has it. */
