@@ -47,6 +47,17 @@ const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)]
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 320, height: 640 }; // the less there is to draw, the quicker
 
+// Python for the lessons that run some is 6 MB from elsewhere. In its place the lesson gets this, which prints 20 whatever it is to run.
+const PYTHON = /^https:\/\/cdn\.jsdelivr\.net\/npm\/pyodide@[\d.]+\/pyodide\.mjs$/, PRINTS_20 = {
+  contentType: 'text/javascript',
+  headers: { 'access-control-allow-origin': '*' },
+  body: `let print;
+    export const loadPyodide = async () => ({
+      setStdin() {}, setStderr() {}, setStdout({ batched }) { print = batched; }, globals: { get: () => () => ({ destroy() {} }) },
+      runPython: () => () => {}, runPythonAsync: async (code) => { if (code) print('20'); },
+    });`,
+};
+
 // Two browsers: one draws the box in 3D, without a graphics card and so slowly; the other has no 3D, and is quick.
 const site = await serve(), solid = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), flat = await chromium.launch({ args: ['--disable-3d-apis'] });
 after(async () => {
@@ -59,11 +70,12 @@ function check(name, { path = '', before, three = false, skip, ...options }, run
     const context = await (three ? solid : flat).newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     context.setDefaultTimeout(three ? 40000 : 5000);
     if (before) await context.addInitScript(before);
+    await context.route(PYTHON, (route) => route.fulfill(PRINTS_20));
     const page = await context.newPage(), trouble = [];
     page.on('pageerror', (error) => trouble.push(error.message));
     page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) trouble.push(message.text()); });
     page.on('response', (response) => { if (response.status() >= 400) trouble.push(`${response.status()} for ${response.url()}`); });
-    page.on('request', (request) => { if (!request.url().startsWith(site.address) && !/^(blob|data):/.test(request.url())) trouble.push(`a request to ${request.url()}`); });
+    page.on('request', (request) => { if (!request.url().startsWith(site.address) && !/^(blob|data):/.test(request.url()) && !PYTHON.test(request.url())) trouble.push(`a request to ${request.url()}`); });
     let failed;
     try {
       await page.goto(site.address + path);
@@ -256,6 +268,7 @@ const lessons = () => {
       for (const { src, page, license } of photos) assert.ok(credits.includes(`${src}\n`) && credits.includes(page) && credits.includes(license), `no credit for ${src}`);
       const sent = await Promise.all([...['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(SITE, 'lessons', file))).length), ...photos.map(async ({ src }) => (await readFile(join(SITE, 'lessons', src))).length)]);
       assert.ok(Math.abs(sent.reduce((a, b) => a + b) / 1e6 - Number.parseFloat(one.size)) < .06, `it says ${one.size}`);
+      assert.equal(one.size.includes('Python'), lesson.blocks.some(({ type }) => type === 'code'), `it says ${one.size}`);
     });
 
     check(`the ${name} lesson opens on a page of its own, light, and says the same`, { path: one.page, colorScheme: 'dark' }, async (page) => {
@@ -300,6 +313,19 @@ const lessons = () => {
     assert.equal(await box.locator('iframe:visible').count(), 1);
     assert.equal(await box.locator('iframe').count(), Object.keys(LESSONS).length, 'the others are kept');
   });
+
+  for (const { page: path, size, title } of Object.values(LESSONS)) {
+    if (size.includes('Python')) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
+      const step = page.locator('.step[data-state=now]'), program = step.locator('.code-edit'), guess = step.locator('.code-guess');
+      while (!await program.count()) {
+        await step.getByRole('button', { name: /^(Skip|Continue)/ }).first().click();
+        await page.evaluate(frame);
+      }
+      if (await guess.count()) await guess.fill('20');
+      await step.getByRole('button', { name: /^Run/ }).click();
+      await step.getByText('20', { exact: true }).last().waitFor();
+    });
+  }
 
   check('on a phone, or in a new tab, it opens on its own page', PHONE, async (page, t, context) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -474,6 +500,12 @@ const wholePage = () => {
           const [wide, wrong] = [await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)];
           assert.deepEqual([wide, wrong], [width, []], `at ${width} with ${WAYS[way].tab} open`);
         }
+        const cut = await page.locator('.plate button').evaluateAll((picks) => picks.filter((pick) => {
+          pick.click();
+          const { scrollWidth, clientWidth } = document.querySelector('#topic');
+          return scrollWidth > clientWidth;
+        }).map((pick) => pick.innerText));
+        assert.deepEqual(cut, [], `cut off in the line for one’s own topic at ${width}`);
         await page.locator('#topic').fill('how the bones, muscles and nerves of a hand work together when it plays a piano.');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `with a long topic at ${width}`);
         await page.locator('#topic').fill('');

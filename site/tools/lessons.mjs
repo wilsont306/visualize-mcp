@@ -18,6 +18,7 @@ const LESSONS = [
 ];
 const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
 const WIKIMEDIA = 6000; // one request to its servers in so many milliseconds
+const PYTHON = { version: '314.0.8', weighs: 'about 6 MB' }; // Pyodide, gzipped: what a lesson that runs some Python fetches of it as it opens
 const [from, shelf] = process.argv.slice(2).map((folder) => resolve(folder)), to = join(SITE, 'lessons');
 
 const between = (text, start, end) => { const at = text.indexOf(start); if (at < 0) throw new Error(`no ${start} in the lesson`); return text.slice(at + start.length, text.indexOf(end, at + start.length)); };
@@ -34,7 +35,8 @@ for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((o
 /* ---- What they share ---- */
 await mkdir(to, { recursive: true });
 const [{ html, style, body, script }] = found, names = [...new Set([...script.matchAll(/\bTHREE\.([A-Z]\w*)/g)].map(([, name]) => name))].sort().join(', ');
-const small = async (code, loader) => (await transform(code, { loader, minify: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
+// Names stay as they are: the page hands the functions that run Python to a worker as text, by name
+const small = async (code, loader) => (await transform(code, { loader, minifyWhitespace: true, minifySyntax: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
 await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
 await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
 
@@ -64,11 +66,12 @@ await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site.
 
 /* ---- A page for each ---- */
 const home = await readFile(join(SITE, 'index.html'), 'utf8'), book = between(home, '<symbol id="i-book-open" viewBox="0 0 24 24">', '</symbol>');
-// Python, where a lesson runs some, comes from its own address and only once it is asked for. Nothing else leaves the site.
-const cdn = script.indexOf('/npm/pyodide@'), PYTHON = cdn > 0 && `https://cdn.jsdelivr.net/npm/pyodide@${script.slice(0, cdn).match(/.*VERSION = '([\d.]+)'/s)[1]}/`;
+// Python, where a lesson runs some, comes from its own address. Nothing else leaves the site.
+const cdn = `https://cdn.jsdelivr.net/npm/pyodide@${PYTHON.version}/`, runsSome = (data) => data.lesson.blocks.some((block) => block.type === 'code');
+if (!script.includes(`VERSION = '${PYTHON.version}'`)) throw new Error('The lessons run another version of Python: weigh that one, and write it down at the top.');
 for (const { name, data } of found) {
-  const runs = data.lesson.blocks.some((block) => block.type === 'code');
-  const policy = [`default-src 'none'`, `script-src 'self'${runs ? ` blob: 'wasm-unsafe-eval' ${PYTHON}` : ''}`, `style-src 'self'`, `img-src 'self'`, `font-src 'self'`, ...(runs ? [`worker-src blob:`, `connect-src ${PYTHON}`] : []), `base-uri 'none'`, `form-action 'none'`].join('; ');
+  const runs = runsSome(data);
+  const policy = [`default-src 'none'`, `script-src 'self'${runs ? ` blob: 'wasm-unsafe-eval' ${cdn}` : ''}`, `style-src 'self'`, `img-src 'self'`, `font-src 'self'`, ...(runs ? [`worker-src blob:`, `connect-src ${cdn}`] : []), `base-uri 'none'`, `form-action 'none'`].join('; ');
   await writeFile(join(to, `${name}-words.js`), `// What this lesson says: made by learn, put here by site/tools/lessons.mjs.\nwindow.__PARAMS__ = ${JSON.stringify(data)};\n`);
   await writeFile(join(to, `${name}.html`), `<!doctype html>
 <html${html}>
@@ -104,9 +107,9 @@ const facts = {};
 for (const { subject, name, ask, data } of found) {
   let says;
   for (const { end, wide, tall, dots } of STILLS) {
-    const page = await browser.newPage({ viewport: { width: wide, height: tall }, deviceScaleFactor: dots, bypassCSP: true });
+    const page = await browser.newPage({ viewport: { width: wide, height: tall }, deviceScaleFactor: dots, bypassCSP: true, reducedMotion: 'reduce' });
     await page.goto(`${site.address}lessons/lesson.css`); await page.setContent(`<style>body { margin: 0; } iframe { display: block; width: ${wide}px; height: ${tall}px; border: 0; }</style><iframe src="/lessons/${name}.html"></iframe>`);
-    const lesson = page.frames()[1]; await lesson.waitForFunction(() => { const start = document.querySelector('.plan-h'), photo = document.querySelector('.goal-text ~ * img, .cell img'); return start && document.fonts.status === 'loaded' && (!photo || photo.complete); });
+    const lesson = page.frames()[1]; await lesson.locator('.plan-h').waitFor(); if (data.lesson.image) await lesson.locator('.photo img').first().evaluate((img) => img.decode()); await lesson.evaluate(() => document.fonts.ready.then(() => {}));
     says ??= await lesson.evaluate(() => document.querySelector('.plan-h').textContent);
     const bytes = await webp(await page.screenshot(), 'image/png', .7); await writeFile(join(to, `${name}${end}.webp`), bytes); console.log(`${name}${end}.webp`, `${Math.round(bytes.length / 1000)} kB`); await page.close();
   }
@@ -114,7 +117,7 @@ for (const { subject, name, ask, data } of found) {
   const sent = await Promise.all(['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(to, file)), { level: 9 }).length)), pictures = await Promise.all(Object.values(data.media).map(async ({ src }) => (await readFile(join(to, src))).length));
   facts[subject] = {
     page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, sources: sources.length, sites: sites.length,
-    read: sites.map((host) => read.find((one) => siteOf(one) === host)).filter(Boolean).slice(0, 3).map(({ title, url }) => ({ title, url })), steps: data.lesson.blocks.length, minutes: Number(says.match(/(\d+) min/)[1]), size: `${([...sent, ...pictures].reduce((a, b) => a + b) / 1e6).toFixed(1)} MB`,
+    read: sites.map((host) => read.find((one) => siteOf(one) === host)).filter(Boolean).slice(0, 3).map(({ title, url }) => ({ title, url })), steps: data.lesson.blocks.length, minutes: Number(says.match(/(\d+) min/)[1]), size: `${([...sent, ...pictures].reduce((a, b) => a + b) / 1e6).toFixed(1)} MB${runsSome(data) ? `, and ${PYTHON.weighs} to run Python` : ''}`,
   };
 }
 await writeFile(join(to, 'lessons.js'), `// The lessons on this site, by the subject of the first screen. Made by site/tools/lessons.mjs out of the lessons themselves.\nexport default ${JSON.stringify(facts, null, 2)};\n`);

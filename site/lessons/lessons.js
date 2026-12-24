@@ -52,7 +52,7 @@ export default {
     ],
     "steps": 7,
     "minutes": 8,
-    "size": "0.2 MB"
+    "size": "0.2 MB, and about 6 MB to run Python"
   },
   "chemistry": {
     "page": "lessons/salt.html",
@@ -102,7 +102,7 @@ export default {
     ],
     "steps": 7,
     "minutes": 8,
-    "size": "0.1 MB"
+    "size": "0.2 MB, and about 6 MB to run Python"
   },
   "history": {
     "page": "lessons/pyramid.html",

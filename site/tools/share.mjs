@@ -1,5 +1,6 @@
 // Makes share.png, the picture that goes along when someone shares the page's address, out of the first screen itself: its headline over its box. Run it again when either changes: node site/tools/share.mjs
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { chromium, serve, SITE } from './serve.mjs';
 
 const LAYOUT = `
@@ -18,6 +19,7 @@ await page.goto(site.address);
 await page.waitForFunction(() => document.documentElement.dataset.ready && document.querySelector('.asks').textContent !== 'anything'); // the box is drawn, and the headline has said its last
 await page.locator('.asks').evaluate((asks) => { asks.textContent = 'anything'; });
 await page.waitForFunction(() => document.getAnimations().length === 0);
-await page.screenshot({ path: join(SITE, 'share.png') });
+const { size } = await sharp(await page.screenshot()).png({ palette: true, effort: 10 }).toFile(join(SITE, 'share.png'));
+console.log(`share.png ${Math.round(size / 1000)} kB`);
 await browser.close();
 site.close();

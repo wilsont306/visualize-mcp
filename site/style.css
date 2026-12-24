@@ -129,7 +129,7 @@ main { background: var(--squares), var(--paper); }
 .back text { fill: var(--ink-2); stroke: none; font: 500 13px var(--sans); text-anchor: middle; }
 .go .btn { width: 100%; height: 56px; font-size: 18px; }
 .go .fine { margin-top: 10px; }
-.loads { white-space: nowrap; }
+.loads { display: inline-block; }
 .own .btn { width: 100%; margin-top: 14px; }
 .other { display: block; width: fit-content; margin-top: 6px; padding: 10px 0; font-size: 15px; text-decoration-color: #b9c0cf; text-underline-offset: 4px; }
 .other:hover { text-decoration-color: currentColor; }
@@ -146,7 +146,7 @@ main { background: var(--squares), var(--paper); }
 /* ---------- Your own topic: a line to write on, whose type gets smaller as it gets longer (--letters, from main.js) ---------- */
 
 #topics { container-type: inline-size; }
-.topic { display: flex; align-items: baseline; gap: .25em; border-bottom: 1.5px solid var(--ink); font: 500 clamp(26px, calc((100cqi - 160px) / (var(--letters, 14) + 9) / .43), 68px)/1.32 var(--serif); letter-spacing: -.028em; white-space: nowrap; }
+.topic { display: flex; align-items: baseline; gap: .25em; border-bottom: 1.5px solid var(--ink); font: 500 clamp(26px, calc((100cqi - 160px) / (var(--letters, 14) + 9) / .48), 68px)/1.32 var(--serif); letter-spacing: -.028em; white-space: nowrap; }
 .topic:focus-within { border-color: var(--blue); box-shadow: 0 1.5px var(--blue); }
 .topic label { cursor: text; }
 .grow { display: inline-grid; min-width: 0; margin-right: auto; background: var(--marker) 0 74% / 100% 27% no-repeat; }
@@ -159,7 +159,7 @@ main { background: var(--squares), var(--paper); }
 .plate li, .plate button { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 500; line-height: 1.35; text-align: center; }
 .plate button { padding: 8px 6px 12px; border-radius: 6px; }
 .plate button:hover, .plate [aria-pressed=true] { color: var(--ink); }
-.says { display: block; margin-top: 6px; }
+.says { display: block; margin-top: 6px; text-wrap: balance; }
 
 /* The figures, drawn with the pen of the first screen: black ink and light greys, as a textbook prints them. The one that is picked, or under the pointer, rises out of the page in colour. A figure is a few layers: what is flat stays on the page, what is .up rises, and its edge is that layer's outline moved down a few times. */
 .fig { position: relative; display: block; aspect-ratio: 4 / 3; }
@@ -250,8 +250,8 @@ summary::-webkit-details-marker { display: none; }
 .last h2 { font-size: clamp(40px, 6vw, 72px); }
 .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
 
-.foot { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; gap: 14px 40px; padding: 30px 0 40px; border-top: 1px solid var(--hair); }
-.foot nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.foot { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px 40px; padding: 30px 0 40px; border-top: 1px solid var(--hair); }
+.foot nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 28px; }
 .foot p { grid-column: 1 / -1; color: var(--ink-2); font-size: 14.5px; }
 .foot p a { text-decoration-color: #b9c0cf; text-underline-offset: 3px; }
 .foot p a:hover { text-decoration-color: currentColor; }
@@ -268,8 +268,14 @@ summary::-webkit-details-marker { display: none; }
   .which { grid-column: 1; margin-top: -8px; }
   .beside { grid-template-columns: 220px minmax(0, 1fr); }
   .plate { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  [role=tab] { padding: 0 8px; }
-  [role=tab][aria-selected=true] { background-size: calc(100% - 14px) 8px; }
+  [role=tab] { padding: 0 6px; }
+  [role=tab][aria-selected=true] { background-size: calc(100% - 10px) 8px; }
+}
+
+/* Four tabs to a row, or two on a phone, all in sight */
+@media (max-width: 1023px) {
+  .tabs { padding: 4px 8px; }
+  [role=tablist] { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
 }
 
 @media (max-width: 860px) {
@@ -277,9 +283,6 @@ summary::-webkit-details-marker { display: none; }
   .beside { grid-template-columns: minmax(0, 1fr); row-gap: 26px; }
   .head p { max-width: 560px; }
   .kit { --to-heading: 280px; }
-  /* Four tabs to a row, or two on a phone, all in sight */
-  .tabs { padding: 4px 8px; }
-  [role=tablist] { display: grid; grid-template-columns: repeat(4, 1fr); }
 }
 
 @media (max-width: 740px) {
@@ -294,6 +297,7 @@ summary::-webkit-details-marker { display: none; }
   .btn-small, .system button { height: 44px; }
   .system button[aria-pressed=true] { background-position: 50% 33px; }
   .which button { min-height: 44px; }
+  .which [aria-pressed=true] { background-position: 0 24px; background-size: 100% 11px; }
   .pill select { font-size: 16px; } /* an iPhone zooms the page in on a picker with smaller type */
   .tabbed .by-system .how { min-height: 44px; padding-top: 9px; }
 }
@@ -301,9 +305,10 @@ summary::-webkit-details-marker { display: none; }
 @media (max-width: 700px) {
   /* The lesson opens on a page of its own; here is its first step, and the way to it. */
   .story { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .loads { display: none; }
   .taken { padding: calc(65px + var(--to-line, 0px)) 0 72px; }
   .lesson { height: auto; }
+  .first { mask-image: linear-gradient(#000 80%, #0000); }
+  .go .btn { width: 100%; }
   .which { flex-wrap: wrap; gap: 4px 22px; }
   /* Two ruled lines, and the button under them */
   .topic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 0; font-size: clamp(24px, calc(100cqi / max(var(--letters, 14), 12) / .47), 46px); }
@@ -343,6 +348,7 @@ summary::-webkit-details-marker { display: none; }
   .tabbed .by-system .how { min-height: 0; padding-top: 0; }
   .last { padding-block: 104px 96px; }
   .foot { grid-template-columns: minmax(0, 1fr); }
+  .foot nav { justify-content: flex-start; }
   .foot nav a { padding: 11px 0; }
 }
 
