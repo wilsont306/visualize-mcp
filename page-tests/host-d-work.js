@@ -1344,6 +1344,25 @@ test("in the footage step a refused camera says why under the button pressed, wi
   }
 });
 
+test('with no clip in yet, a refused camera brings its line into view with Load my clip, which it names and which is the main button then', { timeout: 60000 }, async () => {
+  for (const [place, height] of [['chat', 700], ['phone', 620]]) {
+    await lessonIn('balisong-y2k', { place }, async ({ tab, frame, card, settled }) => {
+      await tab.setViewportSize({ width: PLACES[place].width + 20, height }); // with room for a scrollbar
+      await camera(frame);
+      await frame.evaluate(() => (navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }));
+      await goTo(frame, 'you-vs-pro');
+      await settled();
+      assert.equal(await label(frame), 'Film my try');
+      await card.locator(MAIN).evaluate((b) => b.scrollIntoView({ block: 'end' }));
+      await press(frame);
+      await until(() => label(frame), (words) => words === 'Load my clip', 'the clip to be loaded instead');
+      await settled();
+      assert.match(await card.locator('.try-note').innerText(), /Load my clip/);
+      assert.deepEqual(await outOfSight({ tab, card }, ['.try-note', MAIN]), [], `${place}: out of sight`);
+    });
+  }
+});
+
 test("in the footage step a file that can't be played leaves a line that says so and no player, on the student's side and the pro's, and a clip after it plays", { timeout: 60000 }, async () => {
   await lessonIn('balisong-y2k', {}, async (host) => {
     const { frame, card } = host;

@@ -187,6 +187,7 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
       you.note.textContent = camera;
       foot();
       say(camera);
+      if (!you.clip) reveal(you.note); // it names the main button, and has moved it down
     } finally {
       asking = false;
     }
