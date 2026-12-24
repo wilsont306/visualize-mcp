@@ -9,8 +9,8 @@ const END = 3, FIRST = 6, MOST = 96, FINE = 384, SMOOTH = 128, RED = 0xc4513c, B
 const GO = .6, CUT = 2.8, FIND = 3.6, MEET = 6.1, DONE = 6.5, JOIN = 1.1;
 // Two arrangements, in units of the desk. U is 1 up, and ½ across; the ruler is FOOT high, and the slices stand on it from FRONT back by DEEP, with 0 at LEFT; POST is the upright ruler, TYPE the size of the digits.
 // The two sums are W wide, TALL for each unit of area and THICK; `glow` lies behind the name of the exact one, the knife waits at `rest`. On a narrow page the sums lie behind the hill and the knife comes from outside.
-const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.92, .56, .37], rest: [1.36, .062, 3.3] };
-const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.87, .995], rest: [3.6, 1.2, 4.2] };
+const WIDE = { U: .84, FOOT: .2, FRONT: 4.65, DEEP: .85, LEFT: -4.18, POST: .27, TYPE: .125, W: 1, TALL: .43, THICK: .85, at: [3.33, .2, 4.65], glow: [.82, .56, .55, .35], rest: [1.36, .062, 3.3] };
+const NARROW = { U: .61, FOOT: .24, FRONT: 5.25, DEEP: .56, LEFT: -1.83, POST: 0, TYPE: .155, W: .33, TALL: .86, THICK: .13, at: [-1.8, .33, 1.72], glow: [.25, 1.87, .165, .995], rest: [3.6, 1.2, 4.2] };
 const spots = {};                                                        // what the labels point at just now
 
 // Board or paper with something printed on it: `on` is how much ink there is `at` a place on the desk, or at `own` place on a thing one unit large, on a side that faces `way`.
@@ -91,7 +91,7 @@ function mount(d) {
   beside(cut(W * 2 + .24, .2, THICK + .16, .012), mat(C.white), V(0, -.1, -THICK / 2));
   const pile = beside(cut(W, 1, THICK), mat(C.blue), V(-W / 2, 0, -THICK / 2)), whole = beside(cut(W, 1, THICK), printed(C.white, BLUE, `squares((at.xy - vec2(${num(L.at[0])}, ${num(L.at[1])})) / ${num(TALL / 4)}) * step(.5, way.z) * .7`), V(W / 2, 0, -THICK / 2));
   const short = beside(new T.PlaneGeometry(W, 1), printed(C.rose, RED, 'hatch((at.x - at.y) / .06)'), V(-W / 2, 0, .004), flat), layers = crowd(new T.BoxGeometry(1, 1, 1), printed(0xffffff, BLUE, 'min(.85, rim(own.y) * (1. + 2. * abs(way.x))) * step(abs(way.y), .5)'), MOST, flat, sums);
-  const glow = beside(new T.PlaneGeometry(L.glow[0], L.glow[1]), mat(C.yellow, { roughness: 1 }), V(W / 2, L.glow[2], .003), flat); glow.visible = false;
+  const glow = beside(new T.PlaneGeometry(L.glow[0], L.glow[1]), mat(C.yellow, { roughness: 1 }), V(L.glow[2], L.glow[3], .003), flat); glow.visible = false;
   const scale = d.phone ? [] : [1, 2, 3].map((i) => { const word = print(String(i), .1, { color: '#4a6fbe' }); word.position.set(.025, i * TALL + .05, .006); sums.add(word); return word; });   // the units of area, on their lines
   if (!d.phone) { const name = sign(.5); name.position.set(W / 2 + .03, .33, .006); sums.add(name); }
 
