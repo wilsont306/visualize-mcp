@@ -17,6 +17,8 @@ class Relief extends Pile {
   // a place of the plan at a height, and a line drawn along such places
   spot(place, y) { return this.lifted(...at(place), y); }
   line(list, y) { return list.map((p) => this.spot(p, y)); }
+  // … and along the edge of a sheet at that height, where it bends down
+  edge(list, y, bevel) { return this.line(list, y).map(([x, , z]) => [x, y - bevel, z]); }
   // a strip along places [n, h, y], so many metres broad
   way(list, broad, use) { return this.strip(list.map(([n, h, y]) => this.spot([n, h], y)), broad * METRE, use); }
   sheet(shapes, use) {
@@ -118,7 +120,7 @@ export function* parts(phone) {
     for (const [to, shape] of [...rooms.map(([to, l]) => [to, within(out, l)]), [p, apiece(.5).reduce((rest, l) => less(rest, [l]), out)]]) {
       to.sheet(shapes(shape), { y: LINED, t: .26, top: P.white, side: P.whiteSide, print: 0xffffff, bevel: .008 }); const low = shape.flat().filter(([, h]) => Math.abs(h) < 1e-6).map(([n]) => n); if (low.length) to.front(Math.max(...low), Math.min(...low), LINED, P.whiteSide);
     }
-    for (const l of broken(out, edges)) whose(middle(l)).pen(p.line(l, LINED - .008), [P.roomInk, .9, 1]);
+    for (const l of broken(out, edges)) whose(middle(l)).pen(p.edge(l, LINED, .008), [P.roomInk, .9, 1]);
     for (const k of ways) if (k !== 'gallery') { const l = [foot, beyond].reduce(less, [HOLLOWS[k]]); for (const [to, shape] of k === 'down' ? [[e, within(l, edges[0])], [p, less(l, [edges[0]])]] : [[k === 'queen' ? q : p, l]]) to.sheet(shapes(shape), { y: WAY, t: .24, top: P.room[0], side: P.room[0], print: 0xd46a58, ink: .8, bevel: 0 }); }
     // … laid in long blocks
     for (const k of ['down', 'up', 'level', 'gallery']) {

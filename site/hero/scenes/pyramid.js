@@ -17,7 +17,7 @@ const OWN = { spaces: 'king', roof: 'king', coffin: 'king', crack: 'king', niche
 
 /* ---- The whole picture, and from near: the middle of what is seen, how much around it, how steeply, and the smaller parts with a name there. `spot`: a place of the plan as it is at a height ---- */
 const near = (spot) => ({
-  king: { at: spot(-9, 53.6, .2), r: .44, rise: 54, inner: [['roof', spot(-15.4, 63.4, .3), [.56, -.42]], ['spaces', spot(-12.9, 58.45, HEART), [.56, -.17]], ['crack', spot(-12.6, 49.7, HEART), [.56, .1]], ['coffin', spot(-11.2, 43.7, HEART), [.56, .37]]] }, crack: { at: spot(-11, 49.2, .25), r: .16, rise: 48 },
+  king: { at: spot(-9, 53.6, .2), r: .44, rise: 54, inner: [['roof', spot(-15.4, 63.4, .3), [.68, -.42]], ['spaces', spot(-12.9, 58.45, HEART), [.68, -.17]], ['crack', spot(-12.6, 49.7, HEART), [.68, .1]], ['coffin', spot(-11.2, 43.7, HEART), [.68, .37]]] }, crack: { at: spot(-11, 49.2, .25), r: .16, rise: 48 },
   roof: { at: spot(-11, 62.5, .3), r: .24 }, spaces: { at: spot(-11, 55.4, .25), r: .26 }, coffin: { at: spot(-10.6, 45.4, .22), r: .15 },
   gallery: { at: spot(17, 40, .2), r: .95, rise: 54, inner: [['unseen', spot(10, 62.5, .3), [1.1, -.85]], ['steps', spot(9, 44, .2), [.33, .84]], ['person', spot(22, 32.2, LINED), [-.3, .8], .055]] }, steps: { at: spot(16, 39, .2), r: .25, rise: 48 }, unseen: { at: spot(21, 58, .25), r: .62, rise: 54 }, person: { at: spot(22, 34, .16), r: .2, rise: 48 },
   queen: { at: spot(0, 25.2, .2), r: .24, inner: [['niche', spot(-1, 22.4, .18), [.32, .12]]] }, niche: { at: spot(-.6, 23.8, .18), r: .12 },
