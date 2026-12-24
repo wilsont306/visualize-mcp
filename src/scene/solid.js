@@ -132,6 +132,14 @@ function ring(q, way, axis, back) {
   return { far: corners.map(([x, z]) => Math.hypot(x, z)), turn: corners.map(([x, z]) => Math.atan2(z, x)) };
 }
 
+export const WINDINGS = 6;
+/** The wire of a spring. thick: half as much as it is; at(w): the middle of it, w windings from where it begins. */
+export function wire(g) {
+  const thick = Math.min(g.w * 0.07, g.h / 16);
+  const r = g.w / 2 - thick;
+  return { thick, at: (w) => [g.cx + r * Math.cos(w * 2 * HALF), g.b[1] + thick + ((g.h - 2 * thick) * w) / WINDINGS, r * Math.sin(w * 2 * HALF)] };
+}
+
 /** pieces: one moment of the model. turns(r): facets to a half circle. close: from near, with springs finer. Goes on part by part. Gives the walls (four corners each, with the way they face), the flat faces, and whose each is. */
 export function* solids(pieces, turns, close) {
   let size = 512;
@@ -326,20 +334,19 @@ export function* solids(pieces, turns, close) {
     }
   }
   function coil(g) {
-    const [windings, steps, sidesOf] = [6, ...(close ? [32, 9] : turns(1) > 5 ? [10, 5] : [5, 3])];
-    const wire = Math.min(g.w * 0.07, g.h / 16);
-    const r = g.w / 2 - wire;
+    const [steps, sidesOf] = close ? [32, 9] : turns(1) > 5 ? [10, 5] : [5, 3];
+    const { thick, at } = wire(g);
     const ring = (i) => {
       const k = (i / steps) * 2 * HALF;
-      const c = [g.cx + r * Math.cos(k), g.b[1] + wire + ((g.h - 2 * wire) * i) / (windings * steps), r * Math.sin(k)];
+      const c = at(i / steps);
       return Array.from({ length: sidesOf }, (_, j) => {
         const m = (j / sidesOf) * 2 * HALF;
         const d = [Math.cos(k) * Math.cos(m), Math.sin(m), Math.sin(k) * Math.cos(m)];
-        return [c.map((v, q) => v + d[q] * wire), d];
+        return [c.map((v, q) => v + d[q] * thick), d];
       });
     };
     let last = ring(0);
-    for (let i = 1; i <= windings * steps; i++) {
+    for (let i = 1; i <= WINDINGS * steps; i++) {
       const now = ring(i);
       for (let j = 0; j < sidesOf; j++) {
         const four = [last[j], last[(j + 1) % sidesOf], now[(j + 1) % sidesOf], now[j]];
@@ -347,7 +354,7 @@ export function* solids(pieces, turns, close) {
       }
       last = now;
     }
-    const end = [g.cx + r, g.b[3] - wire, 0];
+    const end = at(WINDINGS);
     if (close) last.forEach(([p], j) => quad(end, p, last[(j + 1) % sidesOf][0], end, ...Array(4).fill([0, 0, 1]))); // else one looks into the wire
   }
 

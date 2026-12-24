@@ -15,7 +15,7 @@ const LAST = 12000; // what a place costs that is only taken when another dot li
 const LETTERS = 'ABCDEFGH';
 const ROW = 28; // two letters above each other don't touch
 const STEP = 7; // how finely the places for names lie, from top to bottom
-const HEEL = 44; // the strip at the foot, for the grip of the line and its two tags
+const HEEL = 44; // the strip at the foot, for the switch between the page and 3D
 const FOOT = HEEL - 8; // names may reach this far into it
 const HIGH = 340; // a picture with names beside it is no higher than this
 
@@ -113,7 +113,7 @@ export function own(pieces, id, who, W, H) {
   }
 }
 /** The point a share t of the way along a line. */
-export function onLine(run, t) {
+export function pointAlong(run, t) {
   const far = run.slice(1).map((p, i) => Math.hypot(p[0] - run[i][0], p[1] - run[i][1]));
   let left = t * far.reduce((a, b) => a + b, 0);
   for (let i = 0; i < far.length; i++) {
@@ -197,7 +197,7 @@ function fits(text, mine, who, W, { n, x, y, x0, x1, y0, y1 }, clear) {
 export function prints(seen) {
   const small = new Set();
   const at = seen.map((s) => {
-    const far = (run) => Array.from({ length: 41 }, (_, k) => onLine(run, k / 40));
+    const far = (run) => Array.from({ length: 41 }, (_, k) => pointAlong(run, k / 40));
     const along = s.arrows.flatMap(({ run }) => far(run));
     const sizes = {};
     const clear = (x, y) => along.every((p) => Math.abs(p[0] - x) > 26 || Math.abs(p[1] - y) > 14);
@@ -248,7 +248,7 @@ function points(m, v, seen, words) {
         const there = s.pieces.filter((g) => g.id === p.id && present(g));
         if (!there.length) return null;
         if (inked(p)) {
-          const both = { most: 4, out: there.flatMap((g) => [0.3, 0.4, 0.5, 0.6].map((t) => [...onLine(g.run.map(([x, y]) => v.px(x, y)), t), 3])) };
+          const both = { most: 4, out: there.flatMap((g) => [0.3, 0.4, 0.5, 0.6].map((t) => [...pointAlong(g.run.map(([x, y]) => v.px(x, y)), t), 3])) };
           return { page: both, solid: both, both: both.out };
         }
         const page = free(own(s.pieces, p.id, s.page, s.W, s.H), n, 'page');
@@ -264,7 +264,7 @@ function points(m, v, seen, words) {
           }
         }
         const solid = free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid');
-        // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the line passes.
+        // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the one turns into the other.
         const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
         return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !isThere(s.pieces, v, page.mine, page.out[0]) };
       });
@@ -275,8 +275,8 @@ function points(m, v, seen, words) {
 }
 /** How high a name is with the room round it. tall: how many usual lines it takes. */
 const rowOf = (tall) => Math.max(ROW, 7 + 17 * tall);
-/** wide, tall: of each name, in pixels and in lines. small: only letters stand here, the names are a list under the picture. */
-function* put(m, v, seen, words, { small, rim, wide, tall }) {
+/** tall: how many lines each name takes. small: only letters stand here, the names are a list under the picture. */
+function* put(m, v, seen, words, { small, rim, tall }) {
   const info = points(m, v, seen, words);
   const shown = info.filter((i) => i.first >= 0);
   const n = shown.length;
@@ -401,9 +401,8 @@ function columns(rows) {
 export function frame(m, W, measure, text = 1) {
   const by = letters(m);
   const named = m.scene.parts.filter((p) => by.has(p.id)).map((p) => [p.id, measure(p.name)]);
-  const wide = new Map(named.map(([id, s]) => [id, s.wide]));
   const tall = new Map(named.map(([id, s]) => [id, s.lines * text]));
-  const column = Math.max(56, ...wide.values()) + 28;
+  const column = Math.max(56, ...named.map(([, s]) => s.wide)) + 28;
   const names = columns([...tall.values()].map(rowOf)) + FOOT;
   // Names stand beside the drawing where there is room for both; else letters do, and the names are a list under it.
   const small = W < 480 || W - 2 * column < 0.42 * W || names > HIGH;
@@ -412,7 +411,7 @@ export function frame(m, W, measure, text = 1) {
   const { edge } = view(m, W, 1000, room);
   const need = ((edge[3] - edge[1]) * (W - 2 * side)) / (edge[2] - edge[0]) + 58;
   const H = Math.round(small ? clamp(need, 190, 300) : clamp(Math.max(need, names), 250, HIGH));
-  return { v: view(m, W, H, room), W, H, small, wide, tall, rim: small ? Math.min(30, side - 12) : column - 18 };
+  return { v: view(m, W, H, room), W, H, small, tall, rim: small ? Math.min(30, side - 12) : column - 18 };
 }
 /** What stands where in it: the names with their lines, and the words printed on parts. Goes on in short stretches. */
 export function* placing(m, f) {

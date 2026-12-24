@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { checkLesson, readLesson } from '../src/lesson/check.js';
 import { checkScene } from '../src/scene/check.js';
-import { draw, drawing, print, printing, whole } from '../src/scene/draw.js';
+import { draw, drawing, growing, print, printing, rgb, whole } from '../src/scene/draw.js';
 import { INK, LOOKS, NOW, TONES } from '../src/scene/look.js';
 import { inked, model, present } from '../src/scene/model.js';
 import { CELL, frame, layout, placing } from '../src/scene/names.js';
 import { nearby, stand, survey } from '../src/scene/near.js';
+import { mix } from '../src/scene/shape.js';
 import { solids } from '../src/scene/solid.js';
 import { scaled } from '../src/scene/view.js';
 
@@ -98,6 +99,48 @@ test('the flat page is the cut: the points of a cut face, and the front edges of
     }
   }
   assert.ok(points > 1000 && edges > 1000, `${points} points and ${edges} edges were looked at`);
+});
+
+// ---- From the page to 3D ---------------------------------------------------------------------------------------------------
+test('a thing grows out of its page: the change is the page itself at its start and the 3D picture itself at its end, dot for dot, and jumps nowhere', () => {
+  /** What one sees of a drawing on its paper: three numbers for each dot. */
+  const laid = ({ rgba }, paper) => {
+    const seen = new Float32Array((rgba.length / 4) * 3);
+    for (let p = 0, q = 0; p < rgba.length; p += 4) for (let c = 0; c < 3; c++) seen[q++] = mix(paper[c], rgba[p + c], rgba[p + 3] / 255);
+    return seen;
+  };
+  /** What share of the dots differs by more than that, of 255. */
+  const share = (a, b, more) => {
+    let dots = 0;
+    for (let i = 0; i < a.length; i += 3) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > more) dots += 1;
+    return dots / (a.length / 3);
+  };
+  const same = (a, b) => a.rgba.length === b.rgba.length && a.rgba.every((value, i) => value === b.rgba[i]);
+  for (const [name, picture] of PICTURES) {
+    const m = model(picture);
+    for (const [W, look, stages] of [[345, LOOKS.light, [...Array(m.count + 1).keys()]], [620, LOOKS.dark, [m.count]]]) {
+      const { v } = layout(m, W, measure);
+      for (const stage of stages) {
+        const what = `${name}, ${W}px, stage ${stage}`;
+        const pieces = m.at(stage);
+        const how = { look, lit: stage > 0 };
+        const at = whole(growing(pieces, v, how));
+        assert.ok(same(at(0), print(pieces, v, how)), `${what}: it begins at the page`);
+        assert.ok(same(at(1), draw(pieces, v, { ...how, quick: true })), `${what}: it ends in 3D`);
+        // Once it moves, the first and the last frame are still those two: at the page nothing but its first trace of colour.
+        const seen = (grown) => laid(at(grown), rgb(look.paper));
+        assert.equal(share(seen(0), seen(0.0005), 3), 0, `${what}: its first frame is the page`);
+        const last = share(seen(0.9999), seen(1), 40);
+        assert.ok(last < 0.0005, `${what}: its last frame is the 3D picture, but for ${last} of the dots`);
+        if (stage) continue;
+        // On the way each frame is close to the one before, and the frame at a share is the same however one came to it.
+        const way = Array.from({ length: 41 }, (_, i) => seen(i / 40));
+        const most = Math.max(...way.slice(1).map((frame, i) => share(way[i], frame, 40)));
+        assert.ok(most < 0.04, `${what}: between two frames ${most} of the dots change at a stroke`);
+        assert.equal(share(way[13], seen(13 / 40), 0), 0, `${what}: the way back is the same`);
+      }
+    }
+  }
 });
 
 // ---- What an author can count on ------------------------------------------------------------------------------------------
@@ -423,9 +466,15 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
   const middle = (work) => [1, 2, 3].map(() => longest(work())).sort((a, b) => a - b)[1];
   for (const [name, picture] of PICTURES) {
     const m = model(picture);
-    const v = scaled(layout(m, 620, measure).v, 2);
+    const once = layout(m, 620, measure).v;
+    const v = scaled(once, 2);
     const last = m.at(m.count);
-    const works = { 'the names': () => placing(m, frame(m, 620, measure)), 'the page': () => printing(last, v), '3D': () => drawing(last, v, { lit: true }) };
+    const works = {
+      'the names': () => placing(m, frame(m, 620, measure)),
+      'the page': () => printing(last, v),
+      '3D': () => drawing(last, v, { lit: true }),
+      'the change': () => growing(last, once, { lit: true }),
+    };
     for (const [what, work] of Object.entries(works)) {
       const most = middle(work);
       assert.ok(most < 60, `${name}, ${what}: ${Math.round(most)} ms without a pause`);

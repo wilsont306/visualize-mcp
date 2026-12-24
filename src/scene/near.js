@@ -1,6 +1,6 @@
 // Going near a part: whose name each piece goes by, where to stand to see a part well, and the names there. The eye never
 // moves, so near is a piece of the same picture, larger. The page and the check both use this.
-import { CELL, cells, cross, onLine, spots } from './names.js';
+import { CELL, cells, cross, pointAlong, spots } from './names.js';
 import { inked, present } from './model.js';
 import { bounds, clamp, mix } from './shape.js';
 import { close } from './view.js';
@@ -52,7 +52,7 @@ function showing(pieces, s, v, is) {
   const { out } = spots(mine, s.solid, s.W, s.H, 0.4);
   for (const q of out) q[2] -= 5 * deep(pieces[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)] - 1]);
   const run = pieces.find((g, i) => is(i) && inked(g))?.run.map(([x, y]) => v.px(x, y));
-  return { mine, out: run ? Array.from({ length: 39 }, (_, i) => [...onLine(run, (i + 1) / 40), 1]) : out };
+  return { mine, out: run ? Array.from({ length: 39 }, (_, i) => [...pointAlong(run, (i + 1) / 40), 1]) : out };
 }
 /** What going near needs to know of the whole picture after n stages, so that a press doesn't wait for it: s, the picture in cells; whose
  *  and small, from known() without and with small names; and of each piece how many cells show it and the box round them. */
@@ -228,7 +228,7 @@ export function* nearby(m, n, it, to, { view, slip, back, sizes, far = { whose: 
   const ink = new Uint8Array(s.solid.length);
   for (const { run } of s.arrows)
     for (let t = 0; t <= 1; t += 0.005) {
-      const q = onLine(run, t);
+      const q = pointAlong(run, t);
       if (!outside(q)) ink[cell(q)] = 12;
     }
   const hidden = adding(s, (k, o) => worth[k] + ink[o]);
