@@ -72,6 +72,7 @@ function mount(d) {
 
   // The slices, printed with the grid they were cut from; the lines that cut them; and a mark where each left edge has to touch the curve.
   const boards = crowd(new T.BoxGeometry(1, 1, 1), printed(0xffffff, BLUE, `max(squares((at.xy - vec2(${num(LEFT)}, ${num(FOOT)})) / ${num(SQUARE)}) * step(.5, way.z), rim(own.x) * step(abs(way.x), .5))`, back(1)), MOST);
+  const cores = crowd(new T.BoxGeometry(1, 1, 1), mat(C.soft, back(1)), MOST, flat);   // a little smaller, behind the slits while they stand apart
   const blades = crowd(new T.BoxGeometry(1, 1, 1), mat(C.yellow, { roughness: 1 }), MOST / 2, flat), dots = crowd(new T.CircleGeometry(1, 24), plain(0xffffff), 48, quiet);
 
   // A flat shape that is worked out again whenever the curve or the slices change: `rows` pairs of points, joined up.
@@ -89,7 +90,7 @@ function mount(d) {
   sums.position.set(...L.at); sums.rotation.z = d.phone ? -Math.PI / 2 : 0; sums.updateMatrixWorld();
   beside(cut(W * 2 + .24, .2, THICK + .16, .012), mat(C.white), V(0, -.1, -THICK / 2));
   const pile = beside(cut(W, 1, THICK), mat(C.blue), V(-W / 2, 0, -THICK / 2)), whole = beside(cut(W, 1, THICK), printed(C.white, BLUE, `squares((at.xy - vec2(${num(L.at[0])}, ${num(L.at[1])})) / ${num(TALL / 4)}) * step(.5, way.z) * .7`), V(W / 2, 0, -THICK / 2));
-  const short = beside(new T.PlaneGeometry(W, 1), printed(C.rose, RED, 'hatch((at.x - at.y) / .06)'), V(-W / 2, 0, .004), flat), layers = crowd(new T.PlaneGeometry(1, 1), printed(0xffffff, BLUE, 'rim(own.y)'), MOST, flat, sums);
+  const short = beside(new T.PlaneGeometry(W, 1), printed(C.rose, RED, 'hatch((at.x - at.y) / .06)'), V(-W / 2, 0, .004), flat), layers = crowd(new T.BoxGeometry(1, 1, 1), printed(0xffffff, BLUE, 'min(.85, rim(own.y) * (1. + 2. * abs(way.x))) * step(abs(way.y), .5)'), MOST, flat, sums);
   const glow = beside(new T.PlaneGeometry(L.glow[0], L.glow[1]), mat(C.yellow, { roughness: 1 }), V(W / 2, L.glow[2], .003), flat); glow.visible = false;
   if (!d.phone) { const name = sign(.5); name.position.set(W / 2, .36, .006); sums.add(name); }
 
@@ -138,10 +139,10 @@ function mount(d) {
   // The slices, the lines that cut them, the marks where they have to touch the curve, and the stack. Each reaches a hair into the next, so that no crack is left between them. Gives back how tall they stand.
   const blue = new T.Color(C.blue), yellow = new T.Color(C.yellow);
   function setSlices(list, seen) {
-    const own = [], lines = [], touch = [], stack = [], size = list.length; let up = 0;
+    const own = [], inner = [], lines = [], touch = [], stack = [], size = list.length; let up = 0;
     list.forEach(({ x, w, h, cut, mark, now }, i) => {
       const tall = Math.max(.004, h * U), t = w * h * TALL, c = now ? blue.clone().lerp(yellow, now).getHex() : C.blue, end = x + w;
-      own.push({ p: V(wide(x + w / 2), FOOT + tall / 2, MIDDLE), s: V(w * X + .002, tall, DEEP), c }); if (t) stack.push({ p: V(-W / 2, up + t / 2, .002), s: V(W, t, 1), c }); up += t;
+      own.push({ p: V(wide(x + w / 2), FOOT + tall / 2, MIDDLE), s: V(w * X + .002 - now * Math.min(.04, w * X * .16), tall, DEEP), c }); if (time > CUT) inner.push({ p: V(wide(x + w / 2), FOOT + tall / 2 - .01, MIDDLE - .005), s: V(w * X, Math.max(.001, tall - .02), DEEP - .01) }); if (t) stack.push({ p: V(-W / 2, up + t / 2, -THICK / 2), s: V(W + .004, t, THICK + .004), c }); up += t;
       if (cut || mark) { const l = (cut || 1) * (tall + .01); lines.push({ p: V(wide(cut ? x + w / 2 : end), FOOT + tall + .01 - l / 2, MIDDLE), s: V(Math.min(.026, w * X * .3) * (cut ? 1 : mark), l, DEEP + .012) }); }
       if (i && size <= 24 && (size <= 12 || now)) for (const [r, z, c] of [[1, .014, C.ink], [.6, .016, now ? C.yellow : 0xffffff]]) touch.push({ p: V(wide(x), high(f(x)) + .014, FRONT + z), s: Math.min(.036, w * X * .16) * r, c });
       // The labels point into the gap over the slice that ends at 1, and into the one under the last.
@@ -149,7 +150,7 @@ function mount(d) {
       // The first six say how large they are, on themselves and in the stack, where there is room.
       if (i < FIRST) for (const [el, p, room] of [[shares[i], V(wide(i ? x + w * .48 : .16), FOOT + .13, FRONT), i ? Math.min(h, f(x + w * .8)) > .3 : f(.25) < .1], [shares[i + FIRST], sums.localToWorld(V(-W / 2, up - t / 2)), t > .115 && !d.phone]]) { el.hidden = !room || size > FIRST || time >= 0; el.textContent = h ? (w * h).toFixed(3) : '0'; pin(el, p); }
     });
-    fill(boards, own); fill(blades, lines); fill(dots, touch); fill(layers, stack); return own.map((one) => one.s.y);
+    fill(boards, own); fill(cores, inner); fill(blades, lines); fill(dots, touch); fill(layers, stack); return own.map((one) => one.s.y);
   }
 
   // What is missed and what is too much, between the tops of the slices and the curve; and the paper, which ends at the brow, where the slices come to stand above it. Gives back how much is too much.
@@ -172,7 +173,7 @@ function mount(d) {
   // The two sums side by side, and everything that is said in words and numbers.
   function setWords(size, total, over, seen) {
     const all = exact(), gone = all - total, k = places(gone), long = all * TALL, [ours, real, wrong] = [total, all, gone].map((v) => v.toFixed(k));
-    for (const [m, from, to] of [[pile, 0, total], [whole, 0, all], [short, total, all]]) { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }
+    for (const [m, from, to] of [[pile, 0, total - .01], [whole, 0, all], [short, total, all]]) { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }
     const put = (el, words, x, y, z, ax, ay) => { el.textContent = words; pin(el, sums.localToWorld(V(x, y, z)), ax, ay); };
     if (d.phone) { put(count, `${size} slices`, -W / 2, .1, 0, 0); put(sum, ours, -W / 2, 1.14, 0, 0); put(same, 'exact', W / 2, .1, 0, 0); put(right, real, W / 2, 1.14, 0, 0); put(off, `off by ${wrong}`, -W / 2, long + .12, 0, 0); }
     else { put(sum, ours, -W / 2, long + .07, -THICK, -50, -100); put(right, real, W / 2, long + .07, -THICK, -50, -100); put(count, `${size} slices`, -W - .05, -.1, .083, 0); put(off, `off by ${wrong}`, .08, -.1, .083); put(same, 'exact', W + .05, -.1, .083, -100); }
