@@ -59,7 +59,12 @@ const ribosome = () => glue([[grain(.042, { sides: 12, line: .009, tone: C.navy 
 function mount(d) {
   const { L, on, face, rim, polar, sheet, strands, er: [outer, ...holes], golgi: stack, mito } = plan(d.phone), rnd = random(5), g = new T.Group(), [A, B] = L.cell, [nx, nz, nr] = L.nucleus, taken = L.hub ? [[...L.hub, .35]] : []; g.applyMatrix4(on); g.updateMatrixWorld(true); d.root.add(g);
   // Every part has paint and pens of its own, so that it can turn to plain paper while another one is looked at.
-  const skins = {}, solid = [], pale = (pen, full, v) => pen.uniforms.color.value.copy(full).lerp(FAINT, v), skin = (name) => (skins[name] ??= (() => { const veil = new T.Vector4(), own = pens(); return { veil: 0, paint: paper(veil), pens: own, show(v) { veil.x = veil.y = v; for (const k in own) pale(own[k], INK[k], v); } }; })());
+  const skins = {}, solid = [], pale = (pen, full, v) => pen.uniforms.color.value.copy(full).lerp(FAINT, v);
+  const skin = (name) => {
+    if (skins[name]) return skins[name];
+    const veil = new T.Vector4(), own = pens();
+    return (skins[name] = { veil: 0, paint: paper(veil), pens: own, show(v) { veil.x = veil.y = v; for (const k in own) pale(own[k], INK[k], v); } });
+  };
   const put = (part, m, use) => { Object.assign(m.userData, { part, pens: skin(part).pens }, use); g.add(m); solid.push(m); return m; };   // `part` in `use`: what it belongs to, if only its paint is its own
   const add = (part, geometry, use) => put(part, new T.Mesh(geometry, skin(part).paint), use), crowd = (part, geometry, list, use) => put(part, many(geometry, skin(part).paint, list), use);
   const small = (part, geometry, list, use) => crowd(part, geometry, list, { flat: true, ...use });                                 // grains bring their own outline and throw no shadow
@@ -79,7 +84,10 @@ function mount(d) {
     for (const i of L.gates) for (const k of [-.186, -.062, .062, .186]) gates.push({ ...between(at(places[i], .12, k), at(places[i], -.52, k)), s: 1, c: Math.abs(k) > .1 ? C.green : C.mint });
     const row = lipids.filter((l) => !l.gate), push = (gap, i) => Math.sign(i) * gap * Math.exp(-Math.abs(i) / 9), lay = (gap) => [row.flatMap(({ t, from }) => [{ p: at(t, 0, push(gap, from)), c: C.navy }, { p: at(t, -.4, push(gap, from)), c: C.blue }]), row.flatMap(({ t, from, q, back }) => [{ p: at(t, 0, push(gap, from)), q: back }, { p: at(t, -.4, push(gap, from)), q }])];
     for (let k = 1; k < 8; k++) places.forEach((t, i) => { const u = k * .13, a = mix(t, places[i + 1] ?? L.exit + TAU, k % 2 / 2); if (Math.sin(a) > -.12) skins.push({ p: V(Math.cos(a) * A * Math.cos(u), .04 - Math.sin(u) * 1.1, Math.sin(a) * B * Math.cos(u)), c: k < 2 ? 0x86a3dd : k < 3 ? 0x6f8fd2 : SHADE }); });
-    const tail = glue([[[0, 0, .028], [.1, 0, .03], [.19, 0, .026]], [[0, 0, -.028], [.1, 0, -.024], [.188, 0, -.046]]].map((l) => [tube(l.map((p) => V(...p)), () => .0105, { sides: 4, steps: 2 }), TAIL])), [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' }); small('membrane', grain(.062, { sides: 10, rings: 2 }), skins);
+    // a lipid: a head and two tails, one of them with a kink
+    const legs = [[[0, 0, .028], [.1, 0, .03], [.19, 0, .026]], [[0, 0, -.028], [.1, 0, -.024], [.188, 0, -.046]]], tail = glue(legs.map((l) => [tube(l.map((p) => V(...p)), () => .0105, { sides: 4, steps: 2 }), TAIL]));
+    const [h, s] = lay(0), heads = small('membrane', grain(.056, { sides: 14 }), h), tails = small('tails', tail, s, { part: 'membrane' });
+    small('membrane', grain(.062, { sides: 10, rings: 2 }), skins);
     aloft(crowd('gate', glue([[new T.CapsuleGeometry(.056, .62, 3, 12)]]), gates));
     add('membrane', glue([[new T.SphereGeometry(1, 64, 10, 0, TAU, Math.PI / 2, Math.PI / 2).applyMatrix4(new T.Matrix4().makeScale(A, 1.06, B)), 0x7391d0], [fill(rim, 0, -.045), 0x9fb7e6]]), { fine: true });
     add('inside', glue([[fill(rim, .42, -.02), PAPER]]), { flat: true, part: null });
@@ -122,7 +130,11 @@ function mount(d) {
     for (let i = 0; i < array.length; i += 3) steps[Math.round(5 * smooth(position.getX(array[i]), position.getZ(array[i])))].push(...array.slice(i, i + 3)); walls.setIndex(steps.flat()); steps.reduce((from, list, k) => { walls.addGroup(from, list.length, k); return from + list.length; }, 0);
     lay(walls, { pens: { bold: inks } }); lay(glue([[fill(outer, .04, (x, z) => mix(.25, .14, smooth(x, z)), holes), C.navy]]), { flat: true });
     L.sheets.forEach(([from, to, rx, rz, half], k) => {
-      const long = Math.round((to - from) * rz / .125); for (let i = 1; i < long; i++) for (const side of [-1, 1]) { const a = mix(from, to, (i + rnd() * .4) / long), p = sheet(k, a), w = V(Math.cos(a) * rz, 0, Math.sin(a) * rx).normalize(); if (k || side > 0 || Math.abs(a - L.neck) > .1) studs.push({ p: p.addScaledVector(w, side * (half + .02)).setY(.1 + rnd() * .24), c: 0xffffff }); }
+      const long = Math.round((to - from) * rz / .125);
+      for (let i = 1; i < long; i++) for (const side of [-1, 1]) {
+        const a = mix(from, to, (i + rnd() * .4) / long), p = sheet(k, a), out = V(Math.cos(a) * rz, 0, Math.sin(a) * rx).normalize();
+        if (k || side > 0 || Math.abs(a - L.neck) > .1) studs.push({ p: p.addScaledVector(out, side * (half + .02)).setY(.1 + rnd() * .24), c: 0xffffff });
+      }
     });
     for (const [line, [half]] of strands) line.forEach(([x, z], i) => { if (i % 4 === 0) taken.push([x, z, half + .06]); }); small('ribosome', ribosome(), studs);
   }
@@ -144,14 +156,19 @@ function mount(d) {
       const bits = []; crowd(part, ball(...coat), list.map(([x, z, r]) => { taken.push([x, z, r + .05]); for (let i = first; i < 15; i++) { const a = i * 2.4 + x, q = Math.sqrt((i + .4) / 15) * r * .76; bits.push({ p: V(x + Math.cos(a) * q, r * .66, z + Math.sin(a) * q), s: r * (.075 + rnd() * .075), c: tones[i % tones.length] }); } return { p: V(x, 0, z), s: r }; }));
       small(part, grain(1, { sides: 12, line: .2 }), bits);
     }
-    const old = strip((u) => [mix(-.2, .2, u), 0], () => .24, 6, 8), fold = [-.24, -.02, .2].map((x, k) => [new T.BoxGeometry(.035, .06, .26).translate(x, .7, k % 2 ? .07 : -.07), C.deep]); crowd('lyso', glue([[bag(old, upright(.7, .05, C.red, C.rose, C.red, .6, .55))], [fill(old, .04, .66), C.rose], ...fold]), L.lysosomes.map(([x, z, r], i) => ({ p: V(x, 0, z), q: turned(.5 + i), s: r })), { flat: true });
+    // the worn-out mitochondrion
+    const old = strip((u) => [mix(-.2, .2, u), 0], () => .24, 6, 8), folds = [-.24, -.02, .2].map((x, k) => [new T.BoxGeometry(.035, .06, .26).translate(x, .7, k % 2 ? .07 : -.07), C.deep]);
+    crowd('lyso', glue([[bag(old, upright(.7, .05, C.red, C.rose, C.red, .6, .55))], [fill(old, .04, .66), C.rose], ...folds]), L.lysosomes.map(([x, z, r], i) => ({ p: V(x, 0, z), q: turned(.5 + i), s: r })), { flat: true });
   }
 
   // Two centrioles, nine rows of three tubes each, and the tracks that start beside them.
   function threads() {
     add('thread', glue(rails.map((r) => [tube(r.points, () => .017, { steps: 30, sides: 5 }), 0x9dbaf0])), { flat: true }); if (!L.hub) return;
-    const hub = V(L.hub[0], .3, L.hub[1]), rods = [];
-    for (const [p, q] of [[hub, new T.Quaternion()], [hub.clone().add(V(.06, -.04, -.42)), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)]]) for (let i = 0; i < 27; i++) { const j = i % 3, a = Math.floor(i / 3) / 9 * TAU + j * .13, r = .15 + j * .035; rods.push([new T.CylinderGeometry(.021, .021, .44, 7), j === 1 ? 0x8fd0a8 : C.green, new T.Matrix4().compose(V(Math.cos(a) * r, 0, Math.sin(a) * r).applyQuaternion(q).add(p), q, V(1, 1, 1))]); }
+    const rods = [], hub = V(L.hub[0], .3, L.hub[1]), pair = [[hub, new T.Quaternion()], [hub.clone().add(V(.06, -.04, -.42)), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)]];
+    for (const [p, q] of pair) for (let i = 0; i < 27; i++) {
+      const j = i % 3, a = Math.floor(i / 3) / 9 * TAU + j * .13, r = .15 + j * .035;
+      rods.push([new T.CylinderGeometry(.021, .021, .44, 7), j === 1 ? 0x8fd0a8 : C.green, new T.Matrix4().compose(V(Math.cos(a) * r, 0, Math.sin(a) * r).applyQuaternion(q).add(p), q, V(1, 1, 1))]);
+    }
     add('hub', glue(rods), { fine: true });
   }
 
@@ -162,7 +179,12 @@ function mount(d) {
   }
 
   /* ---- The way of the protein: one line from the gene to the outside, and all that happens on it as a function of the time since it began ---- */
-  const soft = (t, a, b) => ease((t - a) / (b - a)), even = (t, a, b) => clamp((t - a) / (b - a)), line = (points) => { const c = new T.CatmullRomCurve3(points, false, 'centripetal'); c.arcLengthDivisions = (points.length - 1) * 16; const long = c.getLengths(); return { points, long: long.at(-1), mark: (i) => long[i * 16], at: (s, to) => c.getPointAt(clamp(s / long.at(-1)), to) }; };
+  const soft = (t, a, b) => ease((t - a) / (b - a)), even = (t, a, b) => clamp((t - a) / (b - a));
+  // A smooth line and its length: `mark` tells how far along it the i-th of its points lies, `at` the place that far along.
+  const line = (points) => {
+    const c = new T.CatmullRomCurve3(points, false, 'centripetal'); c.arcLengthDivisions = (points.length - 1) * 16;
+    const far = c.getLengths(), long = far.at(-1); return { points, long, mark: (i) => far[i * 16], at: (s) => c.getPointAt(clamp(s / long)) };
+  };
   const doorway = (L.pore + .3) / 16 * TAU, seat = (y, off) => sheet(0, L.seat, y, off), [gx, gz,, pitch] = L.golgi, at = {}, places = [], go = (name, ...more) => { places.push(...more); at[name] = places.length - 1; };
   go('copied', ...[0, .25, .5, .75, 1].map((u) => polar(mix(...L.gene, u), nr * .6, .53))); go('read', polar(doorway + .14, nr * .74, .53), polar(doorway, nr - .095, HIGH + .01), polar(doorway + .03, nr + .1, .5), polar(mix(doorway, L.seat, .5), nr + .2, .45), seat(.42, .27));
   const message = line([...places, polar(L.seat + .16, nr + .24, .4), polar(L.seat + .34, nr + .26, .36)]);
@@ -175,12 +197,17 @@ function mount(d) {
   // The skin of a vesicle beside the membrane, x pointing out of the cell: a closed ring, then a mouth in the opening, then flat, as u runs from 0 to 1.
   const pouch = (u) => {
     const m = ease(u / .4), flat = ease((u - .35) / .65), deep = .46 * (1 - flat), wide = .25 * ease(u / .3);
-    const l = outward(Array.from({ length: 41 }, (_, i) => { const v = i / 40, q = v * TAU, side = v < .5 ? 1 : -1, w = Math.min(v, 1 - v), f = clamp((v - .15) / .7) * Math.PI, x = w < .15 ? mix(.72, .28, w / .15) : .28 - deep * Math.sin(f), z = w < .15 ? side * wide : Math.cos(f) * (wide + .1 * (1 - flat) * Math.sin(f)); return [mix(Math.cos(q) * .24, x, m), mix(Math.sin(q) * .24, z, m)]; }), false);
+    const l = outward(Array.from({ length: 41 }, (_, i) => {
+      const v = i / 40, a = v * TAU, side = v < .5 ? 1 : -1, w = Math.min(v, 1 - v), f = clamp((v - .15) / .7) * Math.PI;
+      const [x, z] = w < .15 ? [mix(.72, .28, w / .15), side * wide] : [.28 - deep * Math.sin(f), Math.cos(f) * (wide + .1 * (1 - flat) * Math.sin(f))];
+      return [mix(Math.cos(a) * .24, x, m), mix(Math.sin(a) * .24, z, m)];
+    }), false);
     return glue([[bag(l, belly(.23, .25, .034, C.yellow, C.yellow, C.cream, .1), false)], [fill(l, .03, mix(.14, .19, m)), C.cream]]);
   };
   const thread = (points, r, steps, sides = 6) => { const m = cast(new T.Mesh(tube(points, () => r, { steps, sides }), mat(C.yellow)), { fine: true }); m.grow = (u) => { m.visible = u > 0; m.geometry.setDrawRange(0, (5 + Math.round(u * steps)) * sides * 6); }; return m; };
   const trail = thread(way.points.map((p) => p.clone().setY(p.y - .05)), .021, 260), marker = cast(new T.Mesh(tube([0, .25, .5, .75, 1].map((u) => polar(mix(L.gene[1], L.gene[0], u), nr * .75)), () => .07, { steps: 40, sides: 8 }).scale(1, .06, 1).translate(0, .482, 0), mat(C.yellow, { roughness: 1 })), { flat: true });
-  const copy = cast(many(grain(.042, { sides: 12, tone: C.yellow }), gold, Array.from({ length: N }, () => nowhere)), { flat: true }), chain = cast(many(grain(.058, { sides: 14, tone: C.yellow }), gold, Array(K).fill(nowhere)), { flat: true }), gone = cast(many(grain(.058, { sides: 14, tone: C.cream }), gold, Array(K * L.out.length).fill(nowhere)), { flat: true }), sugar = cast(many(grain(.032, { sides: 10 }), gold, Array(3).fill(nowhere)), { flat: true });
+  const beads = (r, n, tone) => cast(many(grain(r, { sides: 14, tone }), gold, Array(n).fill(nowhere)), { flat: true });
+  const copy = beads(.042, N, C.yellow), chain = beads(.058, K, C.yellow), gone = beads(.058, K * L.out.length, C.cream), sugar = beads(.032, 3);
   const body = (...list) => cast(new T.Mesh(glue(list.map(([r, x, y, tone]) => [grain(r, { sides: 20, rings: 4, line: .012, x, y, tone })])), gold), { flat: true }), copier = body([.115, 0, 0, C.yellow], [.07, .1, .05, C.cream]), reader = body([.15, 0, 0, C.yellow], [.105, .12, .12, C.cream]), [carrier, last] = [0, 1].map(() => cast(new T.Mesh(pouch(0), gold), { fine: true }));
   const shape = (m, geometry) => { m.geometry.dispose(); m.geometry = geometry; for (const o of m.children) o.geometry = geometry; }, exit = L.exit, touch = open.at(-.71), p = V(); let opened = 0;
 
@@ -205,18 +232,25 @@ function mount(d) {
   }
 
   /* ---- The hand and the labels: what is pointed at keeps its colour while the rest steps back, and its label says what it does ---- */
-  let now = null, playing = false, sent = 0, stage = -1, held = null, beside = false, aim = null, other = null; const tip = V(), extra = document.createElement('div'), tags = {}, names = Object.keys(PARTS).filter((part) => solid.some((m) => m.userData.part === part && m.count !== 0) || part === 'smooth' && !d.phone), page = (v) => g.localToWorld(v), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
+  let now = null, playing = false, stage = -1, sent = 0;                    // the story's clock (null: not begun), the stage it is at, how many went out before
+  let held = null, beside = false, aim = null, other = null; const tip = V();   // the part that is lit, whether it is named beside `tip`, where the hand points, the part that the free label names
+  const extra = document.createElement('div'), tags = {}, page = (v) => g.localToWorld(v), fine = solid.filter((m) => ['ribosome', 'thread', 'gate', 'vesicle', 'dna', 'pore'].includes(m.userData.part));
+  const names = Object.keys(PARTS).filter((part) => solid.some((m) => m.userData.part === part && m.count !== 0) || (part === 'smooth' && !d.phone));
   // A place on a part that has no label of its own: of all its copies, the one nearest to the middle of them.
   const somewhere = (part) => {
     const m = solid.find((o) => o.userData.part === part), all = { smooth: [V(L.net[0][5][0], .4, L.net[0][5][1])], hub: [V(L.hub[0], .52, L.hub[1])], thread: [rails[5].getPointAt(.55)] }[part] ?? Array.from({ length: m.count }, (_, i) => V().fromArray(m.instanceMatrix.array, i * 16 + 12));
     const middle = all.reduce((sum, v) => sum.add(v), V()).divideScalar(all.length).add(V(0, 0, -.3)); return page(all.reduce((a, v) => (v.distanceToSquared(middle) < a.distanceToSquared(middle) ? v : a)));
   };
   // A part without a label of its own, or whose label is still under the page of the book, is named beside the place that is pointed at.
-  const light = (part, place) => { if (playing || (part === held && !place)) return; held = part; beside = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (beside) tip.copy(place ?? somewhere(part)); mark(); d.wake(); };
+  const light = (part, place) => {
+    if (playing || (part === held && !place)) return; held = part;
+    beside = !!part && (!tags[part] || tags[part].tag.classList.contains('waits')); if (beside) tip.copy(place ?? somewhere(part)); mark(); d.wake();
+  };
+  const words = (part) => `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`;
   const button = (part, name) => {
-    const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = `<b>${PARTS[part][0]}</b><span>${PARTS[part][1]}</span>`; b.setAttribute('aria-label', PARTS[part].join(': ').replace('\n', ' '));
-    b.addEventListener('pointerenter', () => light(part)); b.addEventListener('pointerleave', () => light(null)); b.addEventListener('focus', () => light(part)); b.addEventListener('blur', () => light(null)); b.addEventListener('click', () => light(part)); b.addEventListener('pointermove', (e) => e.stopPropagation());
-    b.addEventListener('keydown', (e) => { if (e.key === 'Escape') light(null); if (!step[e.key]) return; e.preventDefault(); buttons[(names.indexOf(part) + step[e.key] + names.length) % names.length].focus(); }); return b;
+    const b = document.createElement('button'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; b.type = 'button'; b.className = name; b.innerHTML = words(part); b.setAttribute('aria-label', PARTS[part].join(': ').replace('\n', ' '));
+    for (const on of ['pointerenter', 'focus', 'click']) b.addEventListener(on, () => light(part)); for (const off of ['pointerleave', 'blur']) b.addEventListener(off, () => light(null));
+    b.addEventListener('pointermove', (e) => e.stopPropagation()); b.addEventListener('keydown', (e) => { if (e.key === 'Escape') light(null); if (!step[e.key]) return; e.preventDefault(); buttons[(names.indexOf(part) + step[e.key] + names.length) % names.length].focus(); }); return b;
   };
   // The standing labels. The membrane's own goes to the exit when the protein does.
   const away = (part) => L.leave && part === 'membrane' && now !== null && stage > 6;
@@ -230,15 +264,26 @@ function mount(d) {
   const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   function mark() {
     const doing = now === null ? null : STAGES[stage], over = now !== null && !doing, front = held ?? doing?.label ?? null;
-    for (const [part, { tag, pos }] of Object.entries(tags)) { const n = over && !d.phone && !held ? ROUTE.indexOf(part) + 1 : 0; tag.classList.toggle('open', part === held); tag.style.translate = part === held && pos ? `${inside(tag, pos)}px ${d.phone ? 0 : 'calc(50% - 13px)'}` : ''; if (n) tag.dataset.n = n; else delete tag.dataset.n; }
+    for (const [part, { tag, pos }] of Object.entries(tags)) {
+      const n = over && !d.phone && !held ? ROUTE.indexOf(part) + 1 : 0; if (n) tag.dataset.n = n; else delete tag.dataset.n;   // the stations of the way are numbered when it has been told
+      tag.classList.toggle('open', part === held); tag.style.translate = part === held && pos ? `${inside(tag, pos)}px ${d.phone ? 0 : 'calc(50% - 13px)'}` : '';
+    }
     // The others step back, and are gone where the open slip lies over them.
     const slip = tags[held]?.tag.getBoundingClientRect(), under = (tag) => (d.phone ? held : slip && meet(slip, tag.getBoundingClientRect()));
-    for (const [part, own] of Object.entries(tags)) { own.look = part === front ? 'on' : (now !== null && !ROUTE.includes(part)) || under(own.tag) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look); }
+    for (const [part, own] of Object.entries(tags)) {
+      own.look = part === front ? 'on' : (now !== null && !ROUTE.includes(part)) || under(own.tag) ? 'gone' : front ? 'dim' : ''; for (const look of ['on', 'dim', 'gone']) own.tag.classList.toggle(look, look === own.look);
+    }
     other = (held ? beside : front && !tags[front]) ? front : null; extra.className = `name part on${held ? ' open' : ''}`; if (!other) return;
-    extra.innerHTML = `<b>${PARTS[front][0]}</b><span>${PARTS[front][1]}</span>`; extra.hidden = false; extra.style.translate = held && d.phone ? `${inside(extra, row(tip))}px 0` : '';
+    extra.innerHTML = words(front); extra.hidden = false; extra.style.translate = held && d.phone ? `${inside(extra, row(tip))}px 0` : '';
   }
   // What lies under the pointer. Small things are found a few pixels beside them, too.
-  const find = (x, y) => { let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const near = d.hit(x + a, y + b, fine); if (near) { hit = near; break; } } let part = hit?.object.userData.part ?? null; if (part === 'rough') { const { x, z } = g.worldToLocal(hit.point.clone()); if (z < 0 && x > (L.change[0] + L.change[1]) / 2) part = 'smooth'; } if (part && hit.instanceId !== undefined && part !== 'pore') page(hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12)); return [part, hit?.point]; };
+  function find(x, y) {
+    let hit = d.hit(x, y, solid); if (!hit?.object.userData.part) hit = [[5, 0], [-5, 0], [0, 5], [0, -5]].map(([a, b]) => d.hit(x + a, y + b, fine)).find(Boolean) ?? hit;
+    let part = hit?.object.userData.part ?? null; if (!part) return [null];
+    if (part === 'rough') { const { x: across, z } = g.worldToLocal(hit.point.clone()); if (z < 0 && across > (L.change[0] + L.change[1]) / 2) part = 'smooth'; }
+    if (hit.instanceId !== undefined && part !== 'pore') page(hit.point.fromArray(hit.object.instanceMatrix.array, hit.instanceId * 16 + 12));   // one of many: the label's line ends on its middle
+    return [part, hit.point];
+  }
   function fade(dt) {
     const doing = now === null ? null : STAGES[stage]?.parts;
     for (const [name, s] of Object.entries(skins)) {
@@ -247,18 +292,25 @@ function mount(d) {
     }
   }
   // The next one: those sent before stay outside, in a paler tone.
-  const send = () => { sent++; gone.set(L.out.flatMap(([x, z], k) => berry.map((b) => ((k < sent || sent >= L.out.length) && k !== sent % L.out.length ? { p: open.at(x, z, .16).add(b) } : nowhere)))); };
+  const send = () => {
+    sent++; const full = L.out.length, there = (k) => (k < sent || sent >= full) && k !== sent % full;
+    gone.set(L.out.flatMap(([x, z], k) => berry.map((b) => (there(k) ? { p: open.at(x, z, .16).add(b) } : nowhere))));
+  };
   const labels = [...Object.values(tags), { tag: extra, get pos() { return held && d.phone ? row(tip) : null; }, at: () => (other ? tip : null) }], floats = labels.at(-1); mark();
   return {
     labels,
     act() {
       held = null; players.visible = true;
-      if (d.still) { const next = now === null || now === END ? 0 : stage + 1; if (now === END) send(); now = STAGES[next]?.pose ?? END; d.button(now === END ? 'Send another' : 'Next'); return; }
-      if (now === null || now === END) { if (now === END) send(); now = 0; playing = false; } playing = !playing; d.button(playing ? 'Pause' : 'Go on'); mark();
+      const anew = now === null || now === END; if (now === END) send();
+      if (d.still) { now = STAGES[anew ? 0 : stage + 1]?.pose ?? END; d.button(now === END ? 'Send another' : 'Next'); return; }
+      if (anew) now = 0; playing = !playing; d.button(playing ? 'Pause' : 'Go on'); mark();
     },
     tick(t, dt) {
       if (playing && (now = Math.min(END, now + dt)) === END) { playing = false; d.button('Send another'); }
-      if (now !== null) { const i = now === END ? STAGES.length : STAGES.findLastIndex((x) => now >= x.from), who = tell(now); if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST[sent % LAST.length]); mark(); } if (other && !held) page(tip.copy(who)); }
+      if (now !== null) {
+        const i = now === END ? STAGES.length : STAGES.findLastIndex((x) => now >= x.from), who = tell(now);
+        if (i !== stage) { stage = i; d.say(STAGES[i]?.line ?? LAST[sent % LAST.length]); mark(); } if (other && !held) page(tip.copy(who));
+      }
       if (aim) { light(...find(...aim)); aim = null; }
       if (other) { const [x, y] = d.spot(tip), k = 100 / d.k; floats.to = [(x < 130 ? 14 : x > d.W - 130 ? -14 : 0) * k, (y > (held ? 100 : 62) ? -36 : 40) * k]; }
       rest(d.still ? 0 : t, now === null ? 1 : 1 - soft(now, 0, .5)); fade(dt);

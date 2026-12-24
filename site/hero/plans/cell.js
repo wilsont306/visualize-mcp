@@ -59,7 +59,12 @@ function channels(strands, step = .05) {
     for (let k = 0; k < 4; k++) if (inside[k] && !inside[(k + 1) % 4]) { let m = k + 1; while (inside[m % 4] || !inside[(m + 1) % 4]) m++; next.set(side(i, j, k), side(i, j, m % 4)); }
   }
   const at = (id) => { const n = id >> 1, down = id % 2, m = n + (down ? w : 1), u = field[n] / (field[n] - field[m]); return [low[0] + (n % w + (down ? 0 : u)) * step, low[1] + (Math.floor(n / w) + (down ? u : 0)) * step]; };
-  const loops = []; while (next.size) { const loop = []; let id = next.keys().next().value; while (next.has(id)) { const p = at(id), to = next.get(id), last = loop.at(-1); if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > step * .6) loop.push(p); next.delete(id); id = to; } if (Math.hypot(loop[0][0] - loop.at(-1)[0], loop[0][1] - loop.at(-1)[1]) < step * .6) loop.pop(); loops.push(outward(loop)); }
+  const loops = [];
+  while (next.size) {
+    const loop = []; let id = next.keys().next().value;
+    while (next.has(id)) { const p = at(id), to = next.get(id), last = loop.at(-1); if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > step * .6) loop.push(p); next.delete(id); id = to; }
+    if (Math.hypot(loop[0][0] - loop.at(-1)[0], loop[0][1] - loop.at(-1)[1]) < step * .6) loop.pop(); loops.push(outward(loop));
+  }
   return loops.sort((a, b) => b.length - a.length);
 }
 
