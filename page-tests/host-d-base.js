@@ -23,8 +23,9 @@ const STILL = {
 };
 // Filled from the figures' palette (palette.js), or a drawing's own ground.
 const FIGURES = '.bars .bar, .sw, .rig-stage, .clip-stage';
-// What there is to press or to fill in. Its shape shows by its edge, or by its fill where it has no edge.
-const CONTROLS = '.btn, .seg, .opt, .key, .order-list li, .stage-card, .code-wrap.edit, .chip, .disc, .slot, select, textarea:not(.code-edit), input[type="text"], input[type="number"]';
+// What there is to press or to fill in. Its shape shows by its edge, or by its fill where it has no edge. (A row has
+// neither.)
+const CONTROLS = '.btn, .seg, .opt, .key, .order-list li, .stage-card, .code-wrap.edit, .disc, .slot, select, textarea:not(.code-edit), input[type="text"], input[type="number"]';
 // A colour nothing else has for each of Claude's variables.
 const DYES = Object.fromEntries(Object.keys(TOKENS).map((name, i) => [name, `rgb(${i + 1}, 2, 3)`]));
 
@@ -147,24 +148,31 @@ function offSystem(found, { style = 'claude', k = 1, kf = 1, touch = false } = {
 }
 
 // ---- Where the parts of the card stand --------------------------------------------------------------------------------
-// In the page: the distances the system gives in the open card, in pixels, and what each is.
+// In the page: the distances the system gives in the open card, in pixels, and what each is. In a frame that scrolls, they
+// are measured at the page's end, where the foot is in its own place at the card's end.
 function placed() {
   const card = document.querySelector('.step[data-state="now"] .cell');
   const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) ? e.getBoundingClientRect() : null);
+  if (!box(card)) return null; // Contents and Settings open in its place
+  const was = scrollY;
+  scrollTo(0, document.documentElement.scrollHeight);
   const c = box(card);
-  if (!c) return null; // on a phone the list of steps opens in its place
   const px = (v) => Math.round(v * 10) / 10;
-  const [title, body, acts] = ['.card-title', '.body', '.acts'].map((part) => card.querySelector(`:scope > ${part}, :scope > .cell-h > ${part}`));
+  const [title, room, body, acts] = ['.card-title', '.room', '.body', '.acts'].map((part) => card.querySelector(`:scope > ${part}, :scope > .cell-h > ${part}`));
   const [main, second] = [acts.querySelector('.btn-go[data-primary]'), acts.querySelector('.sec .btn')].map(box);
   const above = Math.max(...[...card.querySelectorAll(':scope > :not(.acts), :scope > :not(.acts) *')].map(box).filter((r) => r?.height > 1).map((r) => r.bottom));
-  return {
+  // Between them is the line that says the step needs more room, where it does.
+  const under = [title, room, body].map(box).filter((r) => r?.height > 1);
+  const parts = {
     'the heading from the corner': [px(box(title).left - c.left), px(box(title).top - c.top)],
-    'under the heading': px(box(body).top - box(title).bottom),
+    'under the heading': under.slice(1).map((r, i) => px(r.top - under[i].bottom)),
     'the rule over the foot from the card’s sides': [px(box(acts).left - c.left), px(c.right - box(acts).right)],
     'over that rule': px(box(acts).top - above),
     ...(second ? { 'the second action from the side': px(second.left - c.left) } : {}),
     ...(main ? { 'the main button from the corner': [px(c.right - main.right), px(c.bottom - main.bottom)] } : {}),
   };
+  scrollTo(0, was);
+  return parts;
 }
 // Section 4: the card's edge and its padding, 24px or 16 under 600px; 12px under the heading; a rule that reaches 12px
 // into the padding, 16px under what is over it.
@@ -173,7 +181,7 @@ function misplaced(parts, { width, style = 'claude' }) {
   const edge = line + (width < 600 ? 16 : 24);
   const system = {
     'the heading from the corner': [edge, edge],
-    'under the heading': 12,
+    'under the heading': [12, 12],
     'the rule over the foot from the card’s sides': [edge - 12, edge - 12],
     'over that rule': 16,
     'the second action from the side': edge,
@@ -182,11 +190,10 @@ function misplaced(parts, { width, style = 'claude' }) {
   return Object.entries(parts ?? {}).filter(([what, px]) => [px].flat().some((v, i) => Math.abs(v - [system[what]].flat()[i]) > 0.5)).map(([what, px]) => `${what}: ${[px].flat().join(', ')}px, not ${[system[what]].flat().join(', ')}`);
 }
 
-// In the page: what there is to press that is smaller than this, across or down. Left out: a link in a line of text; the
-// numbers beside code and in the folded outline, which are packed as the lines and the steps are (d-work and d-frame
-// give them their own parts).
+// In the page: what there is to press that is smaller than this, across or down. Left out: a link in a line of text, and
+// the numbers beside code, which are packed as the lines are (d-work gives them their own part).
 function small(least) {
-  const parts = 'button:not(.ln, .chip), summary, select, textarea, input[type="text"], input[type="number"], .seg, .opt, .order-list li';
+  const parts = 'button:not(.ln), summary, select, textarea, input[type="text"], input[type="number"], .seg, .opt, .order-list li';
   return [...document.querySelectorAll(parts)]
     .filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[inert]'))
     .map((e) => [e, e.getBoundingClientRect()])
@@ -239,7 +246,7 @@ function cutOff() {
 // In the page: the signs, letters and numbers that are not in the middle of their disc or ring, or do not fit in it.
 function offCentre() {
   const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
-  return [...document.querySelectorAll('.disc, .opt .key, .label-picks .n, .chip, .nb[data-outline] .map-list .n')].flatMap((e) => {
+  return [...document.querySelectorAll('.disc, .opt .key, .label-picks .n')].flatMap((e) => {
     if (!e.checkVisibility({ visibilityProperty: true })) return [];
     const inside = document.createRange();
     inside.selectNodeContents(e);
@@ -253,12 +260,20 @@ function offCentre() {
   });
 }
 
-// In the page: the lists whose words do not start on one edge after their numbers.
+// In the page: the lists whose words do not start on one edge after their numbers, and the numbers that reach into what is
+// beside them: the words, or a mark.
 function ragged() {
-  return [...document.querySelectorAll('.plan, .map-list, .step-list, .went-wrong')].flatMap((list) => {
-    const words = [...list.querySelectorAll('.what, .btn-row > span:not(.n), .step-extra')].filter((e) => e.checkVisibility({ visibilityProperty: true }));
+  const shows = (e) => e?.checkVisibility({ visibilityProperty: true });
+  return [...document.querySelectorAll('.plan, .map-list, .chips, .step-list, .went-wrong')].flatMap((list) => {
+    const words = [...list.querySelectorAll('.btn-row > span:not(.n), .step-extra, .t')].filter(shows);
     const starts = [...new Set(words.map((e) => Math.round(e.getBoundingClientRect().left)))];
-    return starts.length > 1 ? [`the lines of ${list.className} start at ${starts.join(', ')}px`] : [];
+    const wide = [...list.querySelectorAll('.n')].filter(shows).filter((n) => {
+      const [number, row] = [document.createRange(), n.parentElement];
+      number.selectNodeContents(n);
+      const beside = [...row.querySelectorAll('.t, .disc')].filter(shows).map((e) => e.getBoundingClientRect().left);
+      return number.getBoundingClientRect().left < row.getBoundingClientRect().left || number.getBoundingClientRect().right > Math.min(...beside, row.getBoundingClientRect().right) + 0.5;
+    });
+    return [...(starts.length > 1 ? [`the lines of ${list.className} start at ${starts.join(', ')}px`] : []), ...wide.map((n) => `the number ${n.textContent} of ${list.className} has no room`)];
   });
 }
 
@@ -372,7 +387,7 @@ async function lessonIn({ theme = 'dark', width = 717, full = false, example = '
 }
 async function expand({ tab, frame }, width) {
   await tab.setViewportSize({ width, height: 900 });
-  await frame.locator('#full-top:visible, #full-btn:visible').click();
+  await frame.locator('#full-btn').click();
   await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
 }
 // These colours as the page draws them, [red, green, blue, alpha] each from 0 to 1, by name.
@@ -515,6 +530,7 @@ const LIT = { ground: 'fill', words: 'text' }; // under the pointer, pressed, an
 
 test('the buttons are of five kinds with one set of states, and no state moves or resizes one', { timeout: 60000 }, async () => {
   await lessonIn({}, async ({ tab, frame }) => {
+    await steady(frame);
     // Its look at rest, under the pointer, with the keyboard on it (or on its input, for a segment), and pressed there.
     const states = async (kind, control, input = control) => {
       const seen = {};
@@ -558,11 +574,11 @@ test('the buttons are of five kinds with one set of states, and no state moves o
     };
     const card = now(frame);
     await states('main', primary(frame));
-    for (const [kind, control] of [['secondary', card.getByRole('button', { name: 'I can already: test me' })], ['tool', frame.locator('#full-top')], ['compact', card.locator('.ask')]]) {
+    for (const [kind, control] of [['secondary', card.getByRole('button', { name: 'I can already: test me' })], ['tool', frame.locator('#full-btn')], ['compact', frame.locator('#ask-btn')]]) {
       await off(kind, control);
       await states(kind, control);
     }
-    await open(card.locator('.ask'));
+    await open(frame.locator('#ask-btn'));
     await off('row', card.locator('.ask-list .btn-row').nth(1));
     await states('row', card.locator('.ask-list .btn-row').nth(1));
     await press(frame);
@@ -589,6 +605,7 @@ test('a main button that waits for the student says for what beside it, and a pr
   // The main button is off: grey under the pointer or not, no ↵, with what is missing right beside it, and a press goes
   // there and does nothing else.
   const waits = async ({ tab, frame }, words, missing) => {
+    await steady(frame);
     const [card, main] = [now(frame), primary(frame)];
     assert.equal(await main.getAttribute('aria-disabled'), 'true');
     for (const point of [() => tab.mouse.move(0, 0), () => main.hover()]) {
@@ -643,6 +660,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     await goTo(frame, 'predict-list');
     await now(frame).locator('.code-guess').fill('4 pear');
     await tab.mouse.move(0, 0);
+    await steady(frame);
     const ready = await drawn(main);
     await main.press('Enter'); // Python is still on its way
     await until(() => main.getAttribute('aria-busy'), (busy) => busy === 'true', 'the button to be at work');
@@ -694,11 +712,11 @@ test('a mark is a disc with a sign of its own for each result, in three sizes, a
     await card.locator('.opt').nth(q.answer).click();
     await press(frame);
     seen.push(await marked(frame));
-    // Done, with nothing to mark: the same ✓, in grey.
+    // Done, with nothing to mark: the same ✓ in a ring, told from a right answer's without its colour.
     const done = card.locator('.band-h .disc');
     await done.evaluate((e) => (e.className = 'disc done'));
-    const { ground, words } = await drawn(done);
-    assert.deepEqual({ ground, words }, { ground: 'control', words: 'on-mark' });
+    const { ground, words, edge, box } = await drawn(done);
+    assert.deepEqual({ ground, words, edge, size: box.slice(2) }, { ground: 'none', words: 'text-2', edge: '1px control', size: [24, 24] });
   });
   await lessonIn({ example: 'balisong-y2k' }, async ({ frame }) => {
     await press(frame);
@@ -780,9 +798,11 @@ test('a number of two digits fits its ring, or its column, at every size of text
         await holds('the opening card', card.locator('.plan .map-row'), 12);
         assert.deepEqual(await card.evaluate((e) => [...new Set([e.querySelector('h2'), ...e.querySelectorAll('.plan .n')].map((part) => Math.round(part.getBoundingClientRect().left)))].length), 1, 'its numbers stand on the card’s text edge');
         await press(frame);
-        if (phone) await frame.locator('#segs').click();
-        if (phone || full) await holds('the list of steps', frame.locator('#map-list .map-row'), 14);
-        if (phone) await frame.locator('#segs').click();
+        if (!full) {
+          await frame.locator(phone ? '#segs' : '#map-btn').click();
+          await holds('Contents', frame.locator('#map-list .map-row'), 14);
+          await frame.locator('#map-back').click();
+        }
         await goTo(frame, how.id);
         await card.locator('.step-list .btn-row').nth(11).click();
         await holds('a how-to', card.locator('.step-list .btn-row'), 12);
@@ -793,7 +813,8 @@ test('a number of two digits fits its ring, or its column, at every size of text
         await goTo(frame, quiz.id);
         await holds('a label question', card.locator('.label-picks .n'), 10);
         await goTo(frame, last);
-        if (!phone && !full) await holds('the end of the strip', frame.locator('.chip', { hasText: /^1[012]$/ }), 3);
+        const tens = frame.locator('.chip').filter({ has: frame.locator('.n', { hasText: /^1[012]$/ }) });
+        if (!phone) await holds(full ? 'the end of the outline' : 'the end of the rail', tens, 3);
       });
     }
   }
@@ -920,7 +941,11 @@ function lost() {
     else check('any other button', ![ground, grey].includes(edge) && style.backgroundColor !== highlight && style.color !== grey, e);
   }
   for (const [e, style] of all('.seg:is([aria-selected="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .chip[aria-current="step"], .ln.on')) check('what is chosen', style.backgroundColor === highlight && style.color === onHighlight, e);
-  for (const [e, style] of all('.pseudo li, .step-list .btn-row, .map-row')) check('the rule of the row in play', (style.borderLeftColor !== ground) === e.matches('.on, [aria-current="step"]'), e);
+  for (const [e, style] of all('.pseudo li, .step-list .btn-row, .map-row')) {
+    const rule = e.matches('.map-row') ? getComputedStyle(e, '::before') : style; // in Contents it is drawn over the row
+    const ruled = rule.content !== 'none' && parseFloat(rule.borderLeftWidth) > 0 && rule.borderLeftColor !== ground;
+    check('the rule of the row in play', ruled === e.matches('.on, [aria-current="step"]'), e);
+  }
   const key = all('.sw');
   for (const [e, style] of key) check('a colour in a key', key.filter(([, other]) => other.backgroundColor === style.backgroundColor).length === 1, e.parentElement);
   for (const [e, style] of all('.bars .bar')) {
@@ -985,9 +1010,6 @@ function rulesOf(css, within = []) {
 // Lengths a rule still has of its own, by the build that replaces the part, or by why they are no size of a part.
 const LENGTHS = {
   'words for a screen reader alone, in a box of one pixel': ['.sr-only'],
-  'd-frame: the old outline and the settings': [
-    '.nb.hugged[data-outline] .ol-cell', '.nb[data-outline] .ol-box', '.nb.hugged[data-outline] .ol-box', '.nb[data-outline="over"] .ol-cell, .nb.hugged[data-outline="side"] .ol-cell', '.settings legend',
-  ],
   'd-pages: how tall the opening card’s photo may be': ['#cell-goal .photo img'],
   'd-work: the drawings, the run, the cycle, the flashcards, the 3D model, the clips and the photos': [
     '.doodle', '.doodle text', '.steps-rig .rig-stage', '.stage-card', '.card-face', '.card-face .doodle', '.bars', '.rig-stage', '.body > .rig-stage', ':root[data-display="inline"] .body > .rig-stage', '.secs', '.photo img', '.step-extra .photo img',

@@ -101,12 +101,16 @@ function cspHeader() {
   ].join('; ');
 }
 
+// Each frame's wait for its chat's answer (steady).
+const answered = new WeakMap();
+
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
 // touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
 export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource } = {}) {
-  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
+  // The window holds the whole frame, as a host's does: the browser loads no photo that is off the screen.
+  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
@@ -122,14 +126,16 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext });
 
   // The frame's height, as a chat sets it: inline, the height the page asks for (seen.sizes), up to the cap the host
-  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab.
+  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab. A test of a slow
+  // chat keeps it from doing so (seen.held), and gives the frame its heights itself.
   let context = hostContext;
+  let fitting = null; // done once the frame has the last height given
   const fit = () => {
     const asked = seen.sizes.at(-1);
     const px = context.displayMode === 'fullscreen' ? tab.viewportSize().height : (height ?? Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity));
-    if (px === Infinity) return;
+    if (px === Infinity || seen.held) return;
     // A size can arrive as the test closes the tab.
-    tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
+    fitting = tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
   };
   bridge.addEventListener('sizechange', ({ height: asked }) => {
     if (asked === undefined) return;
@@ -165,6 +171,12 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const quiet = new Promise((_, reject) => setTimeout(() => reject(new Error(`the lesson never finished the MCP Apps handshake: ${seen.errors.concat(seen.violations).join(' | ') || 'no error shown'}`)), 15000));
   await Promise.race([initialized, quiet]);
   const frame = tab.frames().find((f) => f.url() === FRAME);
+  // In a chat that answers, the page has to have asked first, for the height it has now.
+  answered.set(frame, async () => {
+    const asks = async () => [await frame.evaluate(() => Math.ceil(document.documentElement.getBoundingClientRect().height)), seen.sizes.at(-1)];
+    if (context.displayMode === 'inline' && !seen.held) await until(asks, ([has, asked]) => asked === has, 'the page to ask for the height it has');
+    await fitting;
+  });
   return { tab, frame, bridge, seen, setContext };
 }
 
@@ -184,7 +196,11 @@ export const until = async (fn, ok, what, ms = 10000) => {
 export const now = (frame) => frame.locator('.step[data-state="now"]');
 export const primary = (frame) => now(frame).locator('[data-primary]');
 export const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
-export const press = (frame) => primary(frame).click();
+// The main button, pressed once the frame has the height the page asked for: as the frame changes, a press can miss.
+export async function press(frame) {
+  await answered.get(frame)?.();
+  await primary(frame).click();
+}
 export const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
 // The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.
 export async function shoot(tab, frame, name) {
@@ -219,10 +235,11 @@ figure { margin: 0 0 24px; } figcaption { font: 600 15px/28px sans-serif; color:
   }
 }
 export const at = (frame) => now(frame).getAttribute('id');
-// A step's row in the list of steps (step-<id> for a block's), which is drawn whether or not the list shows, and how that
-// step went, as its row says it: nothing for the step you are on, whose row says "you are here".
-export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${await frame.locator('#steps > .step').evaluateAll((all, id) => all.findIndex((s) => s.id === id), step)}"]`);
-export const went = async (frame, step) => (await (await rowOf(frame, step)).locator('.o').textContent()).replace(/^next(, after the review)?( · )?/, '');
+// A step's row in Contents (step-<id> for a block's), which is drawn whether or not it shows, and how that step went, as
+// its row has it in full: the tooltip's last line, after the step's name and what it is for. Nothing for the step you are
+// on, whose row says "You are here".
+export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${step.replace(/^step-/, '')}"]`);
+export const went = async (frame, step) => (await rowOf(frame, step)).evaluate((row) => row.title.split('\n').slice(row.querySelector('.s') ? 2 : 1).join('\n'));
 // What the page says aloud next, once the browser has drawn: the step you are on, how a check went.
 export const said = (frame) => until(() => frame.locator('#announce').textContent(), Boolean, 'the page to say something');
 // The Next line as it reads: "Next", the step's number and its name. Null where it does not show.
@@ -263,7 +280,12 @@ export async function stopped() {
   }
   throw new Error('the page was still moving after 5 seconds');
 }
-export const steady = (frame) => frame.evaluate(stopped);
+// Waits until nothing on the page moves by itself: the chat has given the frame the height the page asks for, and the page
+// has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
+export async function steady(frame) {
+  await answered.get(frame)?.();
+  await frame.evaluate(stopped);
+}
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself
 // out for it: the frame is that wide inside, and the page has stopped moving.
 export async function setWidth(tab, frame, px) {
@@ -271,13 +293,17 @@ export async function setWidth(tab, frame, px) {
   await until(() => frame.evaluate(() => innerWidth), (w) => w === px, `the frame to be ${px}px wide`);
   await steady(frame);
 }
-// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing.
-// A phone's bar has arrows for it. At 600px and wider the steps are down the side instead: the number beside the one
-// you are on in the strip, or its row when the outline is open.
+// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing:
+// by the row beside the one you are on, down the side or, on a phone, in Contents. The review cards share one row, so
+// where there are any it goes by the keys, Alt and an arrow.
 async function beside(frame, by) {
-  const arrow = frame.locator(by > 0 ? '#onward' : '#prev');
-  if (await arrow.isVisible()) return arrow.click();
-  const steps = frame.locator((await frame.locator('#chips').isVisible()) ? '#chips .chip' : '#map-list .map-row');
+  if (await frame.locator('#steps > [id$="-review"]').count()) {
+    await frame.evaluate(() => document.activeElement?.blur());
+    return frame.locator('body').press(by > 0 ? 'Alt+ArrowRight' : 'Alt+ArrowLeft');
+  }
+  const side = await frame.locator('#chips').isVisible();
+  if (!side) await frame.locator('#segs').click();
+  const steps = frame.locator(side ? '#chips .chip' : '#map-list .map-row');
   const k = await steps.evaluateAll((all) => all.findIndex((s) => s.getAttribute('aria-current') === 'step'));
   await steps.nth(k + by).click();
 }
@@ -391,6 +417,10 @@ export const content = (frame) =>
     return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
   });
 export const frameHeight = async (tab) => (await tab.locator('#f').boundingBox()).height;
+// The parts of the page that scroll up and down in themselves, with something out of sight to scroll to. Only a box to
+// type in may.
+export const innerScrolls = (frame) =>
+  frame.evaluate(() => [...document.querySelectorAll('#nb, #nb *')].filter((e) => e.checkVisibility() && !e.matches('textarea') && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => e.id || e.className || e.localName));
 // Waits until the page has asked the host for the height it shows, and the chat has made the frame that tall (or as
 // tall as its cap allows).
 export const fitted = async (tab, frame, seen, cap = Infinity) => {
@@ -497,6 +527,15 @@ export async function goTo(frame, id) {
   assert.equal(await at(frame), `step-${id}`);
 }
 export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
+// quicksort's five steps, over and over, each time with names of their own: a lesson of n steps, for show. (teach takes 12
+// at most; the page takes what it gets.)
+export const quicksortOf = (n) => ({
+  blocks: Array.from({ length: n }, (_, k) => {
+    const block = results.quicksort.result.structuredContent.lesson.blocks[k % 5];
+    const round = Math.floor(k / 5) + 1;
+    return round === 1 ? block : { ...block, id: `${block.id}-${round}`, title: `${block.title}, part ${round}` };
+  }),
+});
 
 // A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
 const recordClip = async (tab) =>
@@ -560,10 +599,10 @@ export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) 
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
 // with the Next line under it, a run under way, the question it asks before a round (one with a bar set aside), its end
-// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, the Steps list, a
-// review card, a diagram, code with a line's note, the same code in another language, a cycle, flashcards front and
-// back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage step, the 3D model's own
-// card, a lucky guess with its reason, a put-in-order and a label question.
+// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, Contents (from 1050px
+// the outline, folded) and Settings in the card's place, a review card, a diagram, code with a line's note, the same code
+// in another language, a cycle, flashcards front and back, the how-to steps beside their 3D model with a mistake, a why
+// and Try it, the footage step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
 const WALKS = {
   quicksort: async ({ frame, card, look }) => {
     await look('the opening card');
@@ -601,9 +640,11 @@ const WALKS = {
     await look('practice, after a miss');
     await goTo(frame, 'recap');
     await look('the recap');
-    await frame.locator('[aria-controls="step-map"]:visible').click();
-    await look('the Steps list');
-    await frame.locator('[aria-controls="step-map"]:visible').click();
+    for (const [scene, opener] of [['Contents', '#segs:visible, #map-btn:visible'], ['Settings', '#settings-btn']]) {
+      await frame.locator(opener).click();
+      await look(scene);
+      await frame.locator(opener).click();
+    }
     await press(frame); // Review the 2 I missed
     await look('a review card');
   },
@@ -685,7 +726,7 @@ export async function everyStep({ theme, context = claude(theme), choose = [], e
       await show(host, { example, photo: example === 'quicksort' ? 'landscape' : null });
       if (full) {
         await tab.setViewportSize({ width, height: 900 });
-        await frame.locator('#full-top').click();
+        await frame.locator('#full-btn').click();
         await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
       }
       if (choose.length) {

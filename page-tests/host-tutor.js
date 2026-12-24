@@ -39,7 +39,7 @@ const copyShown = (frame) => frame.evaluate(() => !document.getElementById('copy
 
 // Ask in the open card opens its list of questions, and a tap on the first sends it: the one for where the student is.
 async function askFirst(frame) {
-  await now(frame).locator('.ask').click();
+  await frame.locator('#ask-btn').click();
   await now(frame).locator('.ask-list button').first().click();
 }
 // Sends Ask's first question in the open card and returns the one message that went.
@@ -164,7 +164,7 @@ test('after a send the page says to check the chat; a message turned down or not
     assert.equal(words, seen.messages.at(-1), 'the copy box holds what was sent, nothing more');
     assertRequest(words, 'the text to copy');
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
-    assert.equal(await now(frame).locator('.ask').getAttribute('aria-disabled'), null);
+    assert.equal(await frame.locator('#ask-btn').getAttribute('aria-disabled'), null);
     await askFirst(frame);
     await until(() => seen.messages, (m) => m.length === 2, 'a second try');
 
@@ -191,7 +191,7 @@ test('after a send the page says to check the chat; a message turned down or not
     const waited = seen.messages.at(-1);
     await press(frame);
     assert.equal(await at(frame), `step-${result.structuredContent.lesson.blocks[0].id}`);
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     assert.ok(await now(frame).locator('.ask-list').isHidden(), 'Ask waits while a message is on its way: no list');
     assert.equal(await now(frame).locator('.cell-h + #tutor').count(), 0, 'and nothing under the header');
     decline(new Error('declined'));

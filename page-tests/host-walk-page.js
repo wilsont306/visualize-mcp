@@ -1,6 +1,7 @@
 // npm run test:host (with the other page-tests/host*.js files)
 //
-// What learners hit on the lesson page, put right. The run's columns pass under a phone's bar, which stays on top.
+// What learners hit on the lesson page, put right. The run's columns pass under what sticks to the view's ends, which stays
+// on top.
 // Under the chat's cap, How sure and the answer after a check come into view, and the "needs more room" line moves
 // nothing. A "Try these again" row gives a fresh try. A practice problem offers its worked solution where the band says
 // so. The recap asks for the goal itself, and counts in plain words. A round to trace always changes the list. A reason
@@ -12,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, SHOTS, toQuestions, went } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, SHOTS, steady, toQuestions, went } from './harness.js';
 import { trace, freshArray } from '../src/engines/algorithms.js';
 import { rng, hashSeed } from '../src/page/sketch/random.js';
 import { PYTHON } from '../src/page/python.js';
@@ -57,6 +58,7 @@ const blockOf = (name, type) => lessonOf(name).blocks.find((b) => b.type === typ
 // The step's number in the lesson, and its chip (the goal's chip is 0).
 const n = (name, id) => lessonOf(name).blocks.findIndex((b) => b.id === id) + 1;
 const chip = (frame, k) => frame.locator('#chips .chip').nth(k);
+const markOf = async (frame, k) => (await chip(frame, k).locator('.disc').getAttribute('class')).trim();
 // To step k (-1 is the recap), as a student would: its number, else (one the strip leaves out beside a short card in
 // the chat) its row in the outline, opened for it.
 async function toStep(frame, k) {
@@ -116,18 +118,16 @@ async function settled({ tab, frame, seen }, cap = CAP) {
   );
 }
 // Where parts of the open card are in the frame ({ top, bottom }, or null when not shown), and what of the frame the
-// student sees: down to the frame's foot, from its top, or from under the bar where it sticks there (a phone).
+// student sees: all of it, in the chat, where nothing sticks.
 const where = (frame, parts) =>
   frame.evaluate((parts) => {
     const card = document.querySelector('.step[data-state="now"]');
-    const bar = document.getElementById('bar');
-    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
     const box = (node) => {
       if (!node || !node.getClientRects().length) return null;
       const r = node.getBoundingClientRect();
       return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
     };
-    return { seen: { top: stuck ? Math.round(bar.getBoundingClientRect().bottom) : 0, foot: innerHeight }, ...Object.fromEntries(Object.entries(parts).map(([name, sel]) => [name, box(card.querySelector(sel))])) };
+    return { seen: { top: 0, foot: innerHeight }, ...Object.fromEntries(Object.entries(parts).map(([name, sel]) => [name, box(card.querySelector(sel))])) };
   }, parts);
 const inSight = (w, ...names) => {
   for (const name of names) assert.ok(w[name] && w[name].top >= w.seen.top - 1 && w[name].bottom <= w.seen.foot + 1, `${name} in view: ${JSON.stringify(w[name])}, where the student sees ${w.seen.top} to ${w.seen.foot}`);
@@ -156,42 +156,60 @@ async function missTwice(frame, q) {
 const tally = async (frame) => words(await now(frame).locator('.tally').textContent());
 const lists = (frame) => now(frame).locator('.look-again ul');
 
-test("what stays in view as the run scrolls stays on top: a phone's bar over the columns, and the outline beside them; their buttons still answer", { timeout: 90000 }, async () => {
-  for (const [width, context] of SIZES) {
-    const host = await show('quicksort', { context, width });
-    const { tab, frame, seen } = host;
+test("what stays in view as the run scrolls stays on top: in a side panel the card's foot over the columns and the rail beside them, on a phone the head and the foot over them; their buttons still answer", { timeout: 90000 }, async () => {
+  const filled = { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] };
+  for (const [width, context] of [[620, filled], [390, { ...filled, platform: 'mobile', deviceCapabilities: { touch: true, hover: false } }]]) {
+    const { tab, frame, seen, setContext } = await show('quicksort', { context, width });
     try {
       await press(frame); // Show me step 1
       await press(frame); // Watch it run
       assert.equal(await at(frame), 'step-run');
-      await settled(host);
-      // Scrolled until the tallest column is at the top of the view, as when stepping through the run under the cap.
-      // On a phone it reaches up behind the bar, which sticks there; wider, nothing is over the columns, and the
-      // outline's strip of numbers stays in view beside them.
-      const hit = await frame.evaluate(() => {
-        const phone = innerWidth < 600;
-        const kept = document.getElementById(phone ? 'bar' : 'ol-box');
+      // A view that ends just under the middle of the tallest column.
+      const height = await frame.evaluate(() => {
+        const tallest = [...document.querySelectorAll('.step[data-state="now"] .bars .bar')].map((e) => e.getBoundingClientRect()).reduce((a, b) => (b.height > a.height ? b : a));
+        return Math.round((tallest.top + tallest.bottom) / 2 + scrollY + 40);
+      });
+      await tab.setViewportSize({ width, height });
+      setContext({});
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === height, 'the frame to fill the view');
+      await steady(frame);
+      // The column goes behind the foot from the page's top, and once scrolled up, behind a phone's head. Points across
+      // what sticks there, or down the rail beside the columns, are its own, and not a column's.
+      const hits = await frame.evaluate(() => {
         const cols = [...document.querySelectorAll('.step[data-state="now"] .bars .bar')];
         const tallest = cols.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a));
-        scrollBy(0, tallest.getBoundingClientRect().top - 4);
-        const b = kept.getBoundingClientRect();
-        const t = tallest.getBoundingClientRect();
-        // Points across the bar, or down the strip: each is the bar's or the strip's own, not a column's.
-        const points = Array.from({ length: 40 }, (_, k) => (phone ? [b.left + 2 + ((b.width - 4) * k) / 39, b.top + b.height / 2] : [b.left + b.width / 2, b.top + 2 + ((b.height - 4) * k) / 39]));
-        return {
-          scrolled: scrollY,
-          kept: b.top >= 0 && b.bottom <= innerHeight,
-          under: phone ? t.top < b.bottom - 10 && t.bottom > b.bottom : t.top < 10 && b.right < t.left,
-          missed: points.filter(([x, y]) => !kept.contains(document.elementFromPoint(x, y))).length,
+        const phone = innerWidth < 600;
+        const foot = document.querySelector('.step[data-state="now"] .acts');
+        const hit = (kept, down) => {
+          scrollTo(0, down);
+          const [b, t] = [kept, tallest].map((e) => e.getBoundingClientRect());
+          const rail = kept.id === 'ol-box';
+          const points = Array.from({ length: 40 }, (_, k) => (rail ? [b.left + b.width / 2, b.top + 2 + ((b.height - 4) * k) / 39] : [b.left + 2 + ((b.width - 4) * k) / 39, b.top + b.height / 2]));
+          return {
+            what: kept.id || kept.className,
+            scrolled: scrollY,
+            kept: b.top >= 0 && b.bottom <= innerHeight,
+            meets: rail ? t.top < 10 && b.right < t.left : t.top < b.bottom && t.bottom > b.top,
+            missed: points.filter(([x, y]) => !kept.contains(document.elementFromPoint(x, y))).length,
+          };
         };
+        return [hit(foot, 0), hit(document.getElementById(phone ? 'head' : 'ol-box'), tallest.getBoundingClientRect().top + scrollY - 4)];
       });
-      assert.ok(hit.scrolled > 100, `${width}px: the page scrolled under the cap`);
-      assert.ok(hit.kept, `${width}px: ${width < 600 ? 'the bar' : 'the outline'} is still in view`);
-      assert.ok(hit.under, `${width}px: ${width < 600 ? 'a column reaches up behind the bar' : 'the column is at the top of the view, beside the outline'}`);
-      assert.equal(hit.missed, 0, `${width}px: every point there answers for it, not for a column (${hit.missed} of 40 did not)`);
-      // The rows open from there: from the segments on a phone, from the outline's own button wider.
+      assert.ok(hits[1].scrolled > 100, `${width}px: the page scrolled`);
+      for (const { what, kept, meets, missed } of hits) {
+        const said = `${width}px, ${what}`;
+        assert.ok(kept, `${said}: still in view`);
+        assert.ok(meets, `${said}: ${what === 'ol-box' ? 'the column is at the top of the view, beside it' : 'the column goes behind it'}`);
+        assert.equal(missed, 0, `${said}: every point there answers for it, not for a column (${missed} of 40 did not)`);
+      }
+      const main = await primary(frame).evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+      assert.ok(main, `${width}px: the main button is there to press`);
+      // Contents opens from there: from the head's track on a phone, from the rail's own button wider.
       await frame.locator(width < 600 ? '#segs' : '#map-btn').click({ timeout: 3000 });
-      assert.ok(await frame.locator('#step-map').isVisible(), `${width}px: the rows open`);
+      assert.ok(await frame.locator('#step-map').isVisible(), `${width}px: Contents opens`);
       assert.deepEqual(errors(seen), []);
     } finally {
       await tab.close();
@@ -267,7 +285,7 @@ test('under the cap, a code step shows what its check says, and Check, without s
   }
 });
 
-test('under the cap, an answer taller than the view shows from its top, just under the step bar', { timeout: 90000 }, async () => {
+test('under the cap, an answer taller than the view shows from its top', { timeout: 90000 }, async () => {
   const lesson = structuredClone(lessonOf('quicksort'));
   const problem = lesson.blocks.find((b) => b.type === 'practice').problems[1];
   delete problem.hint;
@@ -287,7 +305,7 @@ test('under the cap, an answer taller than the view shows from its top, just und
     await settled(host);
     const w = await where(frame, { band: '.band' });
     assert.ok(w.band.bottom - w.band.top > w.seen.foot - w.seen.top, `the band is taller than the view: ${JSON.stringify(w)}`);
-    assert.ok(w.band.top >= w.seen.top && w.band.top <= w.seen.top + 16, `its top is just under the step bar: ${JSON.stringify(w)}`);
+    assert.ok(w.band.top >= w.seen.top && w.band.top <= w.seen.top + 16, `its top is at the top of the view: ${JSON.stringify(w)}`);
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -335,7 +353,7 @@ test('Try these again gives a fresh try at what is still to put right, a skipped
     // Put right: the recap and the marks follow, as after any review.
     assert.equal(await tally(frame), '2 of 4 right first time 1 put right in the review');
     assert.deepEqual(await now(frame).locator('.look-again h3').allTextContents(), ['Not tried yet']);
-    assert.equal(await chip(frame, n('quicksort', 'check')).getAttribute('class'), 'chip unsure');
+    assert.equal(await markOf(frame, n('quicksort', 'check')), 'disc unsure');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -385,7 +403,7 @@ test('a question missed again in the review comes back fresh from the recap, the
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
     assert.equal(await tally(frame), '2 of 12 right first time 2 put right in the review');
-    assert.equal(await chip(frame, n('python', 'check')).getAttribute('class'), 'chip unsure');
+    assert.equal(await markOf(frame, n('python', 'check')), 'disc unsure');
     assert.match(await went(frame, 'step-check'), /2 of 4 right first time · 2 put right in review/);
     await until(() => seen.context, (c) => c.some((t) => /"review":\["quiz in \\"check\\" #1: right"/.test(t)), 'the review in the context');
     assert.deepEqual(errors(seen), []);

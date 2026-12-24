@@ -1,12 +1,12 @@
 // node --test page-tests/host-progress.js (npm run test:host runs it with the others)
 //
 // Marks and the recap tell the truth. Each step's mark shows what the student did there, whatever order they went in:
-// grey not tried, amber skipped or not sure, red answered wrong, green right. The recap names the goal, counts what was
-// answered, lists what needs another look, and asks before clearing anything. Misses come back in the review, as a new
-// case where the lesson gives one (`again`).
+// none not tried, a ✓ in a ring read or seen, amber skipped or not sure, red answered wrong, green right. The recap names
+// the goal, counts what was answered and lists what needs another look, and Start over, in Settings, asks before clearing
+// anything. Misses come back in the review, as a new case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went, steady } from './harness.js';
 
 useHost();
 
@@ -39,28 +39,32 @@ async function show(name, lesson = null) {
   await opened(host.frame);
   return host;
 }
-// The step bar's chips: each one's mark (its class after "chip") and what it says to a screen reader.
-const bar = (frame) => frame.evaluate(() => [...document.querySelectorAll('#chips .chip')].map((c) => ({ mark: c.className.replace(/^chip\s*/, ''), said: c.getAttribute('aria-label') })));
+// The steps down the side: each one's mark (right, wrong, unsure, done, or none), what it says to a screen reader, and
+// whether it is the one they are on.
+const bar = (frame) => frame.evaluate(() => [...document.querySelectorAll('#chips .chip')].map((c) => ({ mark: c.querySelector('.disc')?.classList[1] ?? 'none', said: c.getAttribute('aria-label'), here: c.getAttribute('aria-current') === 'step' })));
 const chip = (frame, k) => frame.locator('#chips .chip').nth(k);
 const reviewIds = (frame) => frame.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id).filter((id) => id.endsWith('-review')));
 // Errors on the page, apart from Python failing to load here.
 const errors = (seen) => seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource|dynamically imported module/i.test(e));
 
-test("walking on with the bar's arrow and answering nothing leaves every check grey, not tried, and the recap says so", { timeout: 90000 }, async () => {
+test('walking on by the steps down the side and answering nothing leaves every check with no mark, not tried, and the recap says so', { timeout: 90000 }, async () => {
   for (const name of ['quicksort', 'python']) {
     const { tab, frame, seen } = await show(name);
     try {
       const lesson = lessonOf(name);
-      await press(frame); // Show me step 1: the step bar appears
+      await press(frame); // Show me step 1
       for (let k = 0; k < 30 && (await at(frame)) !== 'step-recap'; k++) await onward(frame);
       assert.equal(await at(frame), 'step-recap');
       const marks = await bar(frame);
       lesson.blocks.forEach((b, k) => {
         const { mark, said } = marks[k + 1];
         if (ACTS.has(b.type)) {
-          assert.equal(mark, 'todo', `${name} step ${k + 1} (${b.type}) is grey`);
+          assert.equal(mark, 'none', `${name} step ${k + 1} (${b.type}) has no mark`);
           assert.match(said, /, not tried$/, `${name} step ${k + 1} says it was not tried`);
-        } else assert.equal(mark, 'ok', `${name} step ${k + 1} (${b.type}) was seen`);
+        } else {
+          assert.equal(mark, 'done', `${name} step ${k + 1} (${b.type}) was seen`);
+          assert.match(said, /, (read|seen|watched)$/, `${name} step ${k + 1} says it was`);
+        }
       });
       // Nothing answered or skipped on purpose, so nothing comes back in the review: questions jumped past do not.
       assert.deepEqual(await reviewIds(frame), []);
@@ -83,7 +87,7 @@ test("walking on with the bar's arrow and answering nothing leaves every check g
   }
 });
 
-test('each mark shows what was done there: skipped amber, wrong red, right green, untouched grey; going back keeps them', { timeout: 90000 }, async () => {
+test('each mark shows what was done there: skipped amber, wrong red, right green, read a ring, untouched none; going back keeps them', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await show('python');
   try {
     const lesson = lessonOf('python');
@@ -116,7 +120,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     await now(frame).getByRole('button', { name: 'Skip the cards' }).click();
     // Past the last step: the exercise skipped on purpose and the missed problem come back, nothing else.
     assert.deepEqual(await reviewIds(frame), ['step-predict-list-0-review', 'step-practice-0-review']);
-    const expected = { intro: 'ok', indexes: 'ok', 'predict-list': 'unsure', alias: 'ok', 'predict-copy': 'todo', strlist: 'ok', loop: 'ok', squares: 'todo', check: 'ok', practice: 'miss', total: 'todo', cards: 'unsure' };
+    const expected = { intro: 'done', indexes: 'done', 'predict-list': 'unsure', alias: 'done', 'predict-copy': 'none', strlist: 'done', loop: 'done', squares: 'none', check: 'right', practice: 'wrong', total: 'none', cards: 'unsure' };
     const marks = async () => Object.fromEntries((await bar(frame)).slice(1, lesson.blocks.length + 1).map((c, k) => [lesson.blocks[k].id, c.mark]));
     assert.deepEqual(await marks(), expected);
     // In words: never opened is "not started", opened and passed by is "not tried".
@@ -124,11 +128,14 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     assert.match(said[n('squares')].said, /, not started$/);
     assert.match(said[n('predict-copy')].said, /, not tried$/);
     assert.match(said[n('practice')].said, /, not quite$/);
-    assert.match(said[n('check')].said, /, done$/);
-    // Going back keeps every later mark.
+    assert.match(said[n('check')].said, /, correct$/);
+    assert.match(said[n('predict-list')].said, /, skipped$/);
+    assert.match(said[n('intro')].said, /, read$/);
+    // Going back keeps every mark, that of the step gone back to with them.
     await chip(frame, n('indexes')).click();
     assert.equal(await at(frame), 'step-indexes');
-    assert.deepEqual(await marks(), { ...expected, indexes: '' });
+    assert.deepEqual((await bar(frame)).map((c, k) => (c.here ? k : null)).filter((k) => k !== null), [n('indexes')], 'they are on it');
+    assert.deepEqual(await marks(), expected);
     await shoot(tab, frame, 'progress-bar');
 
     // A code exercise's own reset button says what it does.
@@ -153,7 +160,7 @@ test('a question skipped on purpose is amber, its chip and its mark over the nex
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the first problem
     const quiz = (await bar(frame))[3];
     assert.equal(quiz.mark, 'unsure');
-    assert.match(quiz.said, /, not sure$/);
+    assert.match(quiz.said, /, skipped$/);
     assert.match(await now(frame).locator('.body .eyebrow').textContent(), /^Problem 2 of 2/);
     assert.deepEqual(await now(frame).locator('.body .eyebrow .marks > *').evaluateAll((marks) => marks.map((m) => m.className)), ['disc unsure track', 'disc now track'], 'the skipped problem amber, the next one in play');
     assert.equal(await went(frame, 'step-check'), '1 skipped · 1 back in Review');
@@ -226,18 +233,23 @@ test('the recap names the goal, counts what was answered, lists what needs anoth
     assert.equal(await at(frame), 'step-check-0-review');
     await chip(frame, -1).click();
 
-    // Start over asks first, and keeping the answers changes nothing.
-    await recap.getByRole('button', { name: 'Start over' }).click();
-    assert.equal(await recap.locator('.confirm p').textContent(), 'Clear your answers and start again?');
-    await recap.getByRole('button', { name: 'Keep my answers' }).click();
-    assert.ok(await recap.locator('.confirm').isHidden());
+    // Start over, in Settings, asks first, and keeping the answers changes nothing.
+    const over = frame.locator('#restart');
+    await frame.locator('#settings-btn').click();
+    await over.getByRole('button', { name: 'Start over' }).click();
+    assert.match(await over.innerText(), /^Clear your answers and start again\?/);
+    await over.getByRole('button', { name: 'Keep my answers' }).click();
+    assert.ok(await over.getByRole('button', { name: 'Clear and start again' }).isHidden());
+    await frame.locator('#settings-done').click();
+    assert.equal(await at(frame), 'step-recap');
     assert.match(await recap.locator('.tally').textContent(), /1 of 4\s*right first time/);
-    await recap.getByRole('button', { name: 'Start over' }).click();
-    await recap.getByRole('button', { name: 'Clear and start again' }).click();
+    await frame.locator('#settings-btn').click();
+    await over.getByRole('button', { name: 'Start over' }).click();
+    await over.getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
     assert.equal(await at(frame), 'step-goal');
     await press(frame);
-    assert.deepEqual((await bar(frame)).map((c) => c.mark), ['ok', '', 'todo', 'todo', 'todo', 'todo', 'todo'], 'every answer cleared');
+    assert.deepEqual((await bar(frame)).map((c) => c.mark), ['done', 'none', 'none', 'none', 'none', 'none', 'none'], 'every answer cleared');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -338,8 +350,9 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     const wrong = q.answer === 0 ? 1 : 0;
     await press(frame);
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
+    await steady(frame); // in a frame as tall as the whole lesson
     const quiz = frame.locator('#step-check');
     const recap = frame.locator('#step-recap');
     assert.match(await recap.locator('.tally').textContent(), /Answered 0 of 4/);
@@ -360,9 +373,8 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await recap.locator('[data-primary]').click();
     const review = frame.locator('#step-check-0-review');
     assert.ok(await review.isVisible(), 'the review question shows in the whole lesson');
-    assert.equal((await bar(frame))[3].mark, 'miss', 'left for the review, the question has turned red');
-    const title = lesson.blocks.find((b) => b.type === 'quiz').title;
-    assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), `Review: ${title} (question 1)`);
+    assert.equal((await bar(frame))[3].mark, 'wrong', 'left for the review, the question has turned red');
+    assert.equal(await frame.locator('#chips .chip[aria-current="step"]').getAttribute('aria-label'), 'Review, 1 to go over', 'they are on the review, one row for all of it');
     // The review asks the question's new case.
     await review.locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await review.getByRole('button', { name: 'Think so' }).click();

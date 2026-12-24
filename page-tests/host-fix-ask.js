@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, SHOTS } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, steady, SHOTS } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -107,7 +107,7 @@ async function picture(tab, frame, seen, name) {
 // The open card's list of questions, its questions as the student reads them, and Ask.
 const list = (frame) => now(frame).locator('.ask-list');
 const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
-const askButton = (frame) => now(frame).locator('.ask');
+const askButton = (frame) => frame.locator('#ask-btn');
 // Presses Ask on the open card and gives the questions its list shows.
 async function ask(frame) {
   await askButton(frame).click();
@@ -370,11 +370,11 @@ test('one name in any host: the button reads Ask and is called “Ask about this
       if (step !== 'the opening card') await press(frame);
       const button = askButton(frame);
       assert.equal((await button.textContent()).trim(), 'Ask', step);
-      assert.equal(await button.getAttribute('aria-label'), NAME, `${step}: closed`);
-      assert.equal(await button.getAttribute('title'), null);
+      // Its tooltip too, for a panel so narrow that it is its icon alone.
+      const names = () => button.evaluate((b) => [b.getAttribute('aria-label'), b.title]);
+      assert.deepEqual(await names(), [NAME, NAME], `${step}: closed`);
       await ask(frame);
-      assert.equal(await button.getAttribute('aria-label'), NAME, `${step}: open, the same name`);
-      assert.equal(await button.getAttribute('title'), null);
+      assert.deepEqual(await names(), [NAME, NAME], `${step}: open, the same name`);
       assert.equal(await list(frame).getAttribute('aria-label'), 'Questions to ask');
       assert.equal(await list(frame).locator('p').textContent(), FOOT);
       assert.doesNotMatch(await list(frame).evaluate((l) => `${l.getAttribute('aria-label')} ${l.textContent}`), /Claude|tutor/, 'nothing names one host');
@@ -409,14 +409,15 @@ test('phone-11: a tap outside the open list only closes it: it picks no answer, 
     assert.ok(await list(frame).isHidden(), 'the tap closes the list');
     assert.equal(await picked(frame), -1, 'and picks no answer');
     assert.ok(await now(frame).locator('.sure').isHidden(), 'How sure does not come');
-    // Skip, and the bar's arrow to the next step, do nothing either.
+    // Skip, and the head's track of steps, do nothing either.
     await openList();
     await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).tap();
     assert.ok(await list(frame).isHidden());
     assert.equal(await at(frame), `step-${blocks[quiz].id}`, 'the question is not skipped');
     await openList();
-    await frame.locator('#onward').tap();
+    await frame.locator('#segs').tap();
     assert.ok(await list(frame).isHidden());
+    assert.ok(await frame.locator('#step-map').isHidden(), 'Contents stays closed');
     assert.equal(await at(frame), `step-${blocks[quiz].id}`, 'and the step is still the same');
     // Closed, the next tap does what it is for; and a tap on a question in the list sends it.
     await now(frame).locator('.opt').nth(1).tap();
@@ -812,8 +813,9 @@ test('content-4: for a code exercise, More practice says what the student predic
     ]);
     // Started over: a guess typed on a phone, whose keyboard curls the quotes; code that prints the wrong thing; and a
     // loop that never ends, which the page stops.
-    await now(frame).getByRole('button', { name: 'Start over' }).click();
-    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#restart').getByRole('button', { name: 'Start over' }).click();
+    await frame.locator('#restart').getByRole('button', { name: 'Clear and start again' }).click();
     await until(() => at(frame), (id) => id === 'step-goal', 'the opening card');
     await missed([
       ['predict-copy', '“[70, 85]”', 'I predicted “"[70, 85]"”'],
@@ -869,9 +871,11 @@ test('content-4: in the whole lesson on one page, the opening card says the stud
     await bridge.sendToolResult(withLesson(lesson));
     await opened(frame);
     assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2, 'every card is open');
+    // Ask is for the card they are on: the opening card, once they pick it.
     const goalAsk = async () => {
       const before = seen.messages.length;
-      await frame.locator('#step-goal .ask').click();
+      await toStep(frame, 0);
+      await frame.locator('#ask-btn').click();
       await frame.locator('#step-goal .ask-list').getByRole('button', { name: 'Can you explain this goal?', exact: true }).click();
       await until(() => seen.messages.length, (n) => n === before + 1, 'the question about the goal');
       return seen.messages.at(-1);
@@ -1129,7 +1133,7 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
     const host = await openHost(BOTH, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('dark') }, { width: 1200 });
     const { tab, frame, bridge, seen, setContext } = host;
     try {
-      await tab.setViewportSize({ width: 1200, height: 800 });
+      await tab.setViewportSize({ width: 1200, height: 1000 }); // room for the 14 rows of the longest
       setContext({});
       await inChat(tab, 'dark');
       await tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
@@ -1138,7 +1142,7 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
       await opened(frame);
       await press(frame);
       const rows = await frame.evaluate(() =>
-        [...document.querySelectorAll('#step-map .map-row .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
+        [...document.querySelectorAll('#chips .chip .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
       );
       const { blocks } = result.structuredContent.lesson;
       assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: the open outline shows every summary`);
@@ -1227,6 +1231,7 @@ test('panel-5: “I can already: test me” is offered where it goes a way of it
       lesson.blocks = ids.map((id) => lesson.blocks.find((b) => b.id === id));
       await bridge.sendToolResult(withLesson(lesson));
       await until(() => frame.locator('#title').textContent(), (t) => t === lesson.topic, 'the lesson');
+      await steady(frame);
       assert.equal(await at(frame), 'step-goal');
     };
     const testMe = () => now(frame).getByRole('button', { name: 'I can already: test me' });

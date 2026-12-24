@@ -101,18 +101,13 @@ const reach = async (id) => {
   for (let k = 0; k < 20 && (await now().getAttribute('id')) !== `step-${id}`; k++) await primary().click();
   assert.equal(await now().getAttribute('id'), `step-${id}`);
 };
-// Straight to a step by its chip in the step bar, which shows once past the opening card.
+// Straight to a step by its number beside the card. The review cards have one row, which opens the first of them.
 const jump = async (id, p = page) => {
-  if (await p.locator('#bar').isHidden()) await primary(p).click();
-  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
-  await p.locator('.chip').nth(ids.indexOf(`step-${id}`)).click();
+  await p.locator(`#chips [data-step="${id.endsWith('-review') ? '.review' : id}"]`).click();
   assert.equal(await now(p).getAttribute('id'), `step-${id}`);
 };
-// How a step went, as its row in the outline says it once another step is open.
-const went = async (id, p = page) => {
-  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
-  return p.locator(`#map-list [data-step="${ids.indexOf(`step-${id}`)}"] .o`).textContent();
-};
+// How a step went, in full, once another step is open: its row's tooltip in Contents, after the name and what it is for.
+const went = (id, p = page) => p.locator(`#map-list [data-step="${id}"]`).evaluate((row) => row.title.split('\n').slice(row.querySelector('.s') ? 2 : 1).join('\n'));
 const band = () => now().locator('.band');
 const out = (p = page) => now(p).locator('.code-out');
 // Waits for a run to finish: the primary is no longer busy and the status line is clear.
@@ -215,13 +210,13 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   const predict = block('predict-list');
   await jump(predict.id);
   await now().getByRole('button', { name: 'Reset code' }).click();
-  await now().locator('.ask').click();
+  await page.locator('#ask-btn').click();
   assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
   assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   // The one that did not: the prediction and what Python printed, side by side.
   const copied = block('predict-copy');
   await jump(copied.id);
-  await now().locator('.ask').click();
+  await page.locator('#ask-btn').click();
   assert.equal(
     await pick('Why does it print that?'),
     `${where(copied)} The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
@@ -230,7 +225,7 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   // The change-it exercise, matched on the third try: the code that worked and what it printed go with the question.
   const modify = block('squares');
   await jump(modify.id);
-  await now().locator('.ask').click();
+  await page.locator('#ask-btn').click();
   assert.deepEqual(await questions(), ['Can you explain why this works?', ...modify.ask.map(plain), 'Is there a better way to write it?', 'Can you ask me another one like this?']);
   assert.equal(
     await pick('Can you explain why this works?'),
@@ -367,7 +362,7 @@ test('in the review and at the recap, Ask says which step a card came from, what
   const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
   const copied = lesson.blocks.find((b) => b.id === 'predict-copy');
   const pick = async (words) => {
-    await now().locator('.ask').click();
+    await page.locator('#ask-btn').click();
     await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
     return page.locator('#copy-text').inputValue();
   };
@@ -420,16 +415,16 @@ test('after the guess, another language’s note on a line opens; once the code 
       return tab.locator('#copy-text').inputValue();
     };
     const changed = `${where} The code exercise: “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now:\n\`\`\`python\n`;
-    await now(tab).locator('.ask').click();
+    await tab.locator('#ask-btn').click();
     assert.equal(await asked('Why does it print that?'), `${changed}${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5 fig\n\`\`\`\nWhy does it print that?`);
     // Changed again and not run: it says so, and asks about the code, not about an output it has not printed.
     await now(tab).locator('.code-edit').fill(`${mine}\nprint(fruits)`);
-    await now(tab).locator('.ask').click();
+    await tab.locator('#ask-btn').click();
     assert.deepEqual(await list.locator('button > span:first-child').allTextContents(), ['What does this code do?', predict.ask[0].replace(/`/g, ''), 'Can you explain it line by line?', 'What should I try changing?']);
     assert.equal(await asked('What does this code do?'), `${changed}${mine}\nprint(fruits)\n\`\`\`\nI haven’t run it since I changed it. What does this code do?`);
     // Back to the lesson's code: the prediction and what it printed, as before any change.
     await now(tab).getByRole('button', { name: 'Reset code' }).click();
-    await now(tab).locator('.ask').click();
+    await tab.locator('#ask-btn').click();
     assert.equal(await asked('Why does it print that?'), `${where} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   } finally {
     await tab.close();
@@ -447,7 +442,7 @@ async function alone(html = null) {
   return tab;
 }
 async function asked(tab) {
-  await now(tab).locator('.ask').click();
+  await tab.locator('#ask-btn').click();
   const questions = await now(tab).locator('.ask-list button > span:first-child').allTextContents();
   await now(tab).locator('.ask-list button').first().click();
   return { questions, message: await tab.locator('#copy-text').inputValue() };

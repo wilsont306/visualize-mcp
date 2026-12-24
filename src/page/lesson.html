@@ -45,7 +45,8 @@
   --ds-icon: 16px; --ds-icon-tool: 20px; --ds-stroke: 1.75; --ds-stroke-mark: 2.25;
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
-  --ds-rail: 48px; --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
+  --ds-rail: calc(28px + 20px * var(--k) * var(--kf)); /* 48px: a number, in 20px that grow with the text, and its mark */
+  --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -116,6 +117,8 @@
  * zooms in on a box with text under 16px when it is tapped, so code in one is no smaller. */
 :root[data-touch="on"] { --ds-tap: 44px; --ds-typed: max(16px, 15px * var(--k)) / var(--ds-code-row); }
 :root[data-touch="on"] .acts { --ds-tap-main: 48px; }
+/* A phone's bar is as tall to press with a mouse, in a narrow side panel. */
+@media not all and (min-width: 600px) { .top-row { --ds-tap: var(--ds-tap-main); } }
 
 /* The page goes by the width it gets, whatever the display mode, at two widths: 600 and 1050px. The narrowest frames
  * (Claude's side panel can be about 320px wide) give a little more of it to the step. */
@@ -155,7 +158,7 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 /* The eyebrow: one line over what it names, in sentence case. */
 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); margin-bottom: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .eyebrow:empty { display: none; }
-:is(h1, h2, .eyebrow, .caption, .small-note, .cites, .srcs, .credit, .mode-note, .map-row) code { font-size: inherit; }
+:is(h1, h2, .eyebrow, .caption, .small-note, .cites, .srcs, .credit, .mode-note, .chip, .map-row) code { font-size: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* The focus ring: outside a button, inside a row or an answer, which a list or a card's edge would cut. */
@@ -165,9 +168,9 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 /* ---- Icons and marks -------------------------------------------------------------------------------------------- */
 .ic { flex: none; width: var(--ds-icon); height: var(--ds-icon); fill: none; stroke: currentColor; stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .ic .fill { fill: currentColor; stroke: none; }
-/* The mark: a disc in the colour of the result with its sign cut in it, ✓ right, ✗ wrong, ? not sure, and a grey ✓ for
- * done with nothing to mark (lesson.js, disc). 24px in the card and the lists, 20 in the rail, 16 in the phone's track.
- * Its edge shows where the reader's own colours take the fill away. What is in it, or in a ring, is centred as a whole
+/* The mark: a disc in the colour of the result with its sign cut in it, ✓ right, ✗ wrong, ? not sure (lesson.js, disc).
+ * Done with nothing to mark is a ✓ in a ring with no fill: in greys, its fill would be a right answer's. 24px in the card
+ * and the lists, 20 in the rail, 16 in the phone's track. What is in it, or in a ring, is centred as a whole
  * (place-content): a line of larger text can be taller than either. */
 .disc { --size: var(--ds-mark); flex: none; display: inline-grid; place-content: center; width: var(--size); height: var(--size); border: var(--ds-line) solid transparent; border-radius: var(--ds-r-round);
   background: var(--of); color: var(--ds-on-mark); }
@@ -178,7 +181,7 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 .wrong { --of: var(--ds-wrong); }
 .unsure { --of: var(--ds-unsure); }
 .hint { --of: var(--ds-help); }
-.disc.done { --of: var(--ds-control); }
+.disc.done { border-color: var(--ds-control); background: none; color: var(--ds-text-2); }
 /* How each of several went, in a row: a disc for each, a small ring for one not tried, and the one in play as its number
  * on the text's colour, in a disc that grows with the text and is wider for two digits. */
 .marks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1); }
@@ -255,202 +258,163 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .actions .inline { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .actions select { min-height: var(--ds-tap); padding-block: var(--ds-s1); }
 
-/* ---- One column ------------------------------------------------------------------------------------------------- */
-/* The host's safe area (a phone's notch, or the chat's box over the page) pads the column: lesson.js sets --safe-*.
- * --aside is the room the outline of steps takes beside the cards, so they keep their width where the frame has it.
- * The column keeps its children's margins inside it (flow-root): under 600px the bar is its first box past the opening
- * card, and the bar's top margin would otherwise push the whole column down, past the foot of a frame it fills. It is
- * centred in the frame's whole width (100vw), its scrollbar's too: centred in what a scrollbar leaves, it would move
- * sideways between a step shorter than the frame and a taller one. */
-.nb { --col: calc(var(--ds-card-max) + 2 * var(--ds-page) + var(--aside, 0px)); display: flow-root; position: relative; max-width: var(--col); margin: 0 auto 0 max(0px, (100vw - var(--col)) / 2);
+/* ---- The page ---------------------------------------------------------------------------------------------------- */
+/* The head over two columns: the steps down the side (--side: the rail from 600px, the outline from 1050px, nothing on a
+ * phone), and the card. The columns go by the frame's width alone, so the card's corner is in one place whatever shows:
+ * the opening card, a step, Contents, Settings or a lesson on its way. The page is no wider than its side column and a
+ * whole card, and centred in the frame's whole width (100vw), its scrollbar's too. The host's safe area (a phone's notch,
+ * or the chat's box over the page) pads it: lesson.js sets --safe-*. */
+.nb { --side: 0px; --aside: 0px; --col: calc(var(--aside) + var(--ds-card-max) + 2 * var(--ds-page)); position: relative; flex: 1; min-width: 0; max-width: var(--col); margin: 0 auto 0 max(0px, (100vw - var(--col)) / 2);
   padding: calc(var(--ds-page) + var(--safe-top, 0px)) calc(var(--ds-page) + var(--safe-right, 0px)) calc(var(--ds-page) + var(--safe-bottom, 0px)) calc(var(--ds-page) + var(--safe-left, 0px)); }
-/* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A column as tall as the
- * frame would hold the frame at its tallest, so only fullscreen fills it. */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: var(--ds-s4); }
+.cards, .panel { min-width: 0; align-self: start; }
+@media (min-width: 600px) {
+  .nb { --side: var(--ds-rail); --aside: calc(var(--side) + var(--ds-gap)); }
+  .cols { grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--ds-gap); }
+  .cards, .panel { grid-area: 1 / 2; }
+}
+@media (min-width: 1050px) { .nb { --side: var(--ds-outline); } }
+/* Where the page scrolls in its own frame, a scrollbar that takes room (15px on Windows) comes with a step taller than the
+ * frame and goes with a shorter one. The page leaves it that room either way, so nothing moves sideways: at its end is a
+ * hidden box with a scrollbar of its own, as wide, less what the frame's takes while it shows. (What scrollbar-gutter keeps
+ * is not the page's to paint: it would show what is behind the frame.) */
+:root:not([data-display="inline"]) body { display: flex; }
+:root:not([data-display="inline"]) body::after { content: ''; margin-left: calc(100% - 100vw); overflow-y: scroll; visibility: hidden; }
+/* Inline, the chat sizes the frame to what the page asks for, which is the page's height. A page as tall as the frame
+ * would hold the frame at its tallest, so only fullscreen fills it. */
 :root[data-display="fullscreen"] .nb { min-height: 100vh; }
 
-/* The top of the page: the lesson's title, and the bar. At 600px and wider the bar is two tools beside the title, full
- * screen and settings, and the steps are down the side (the outline, below). On a phone the bar is a row of its own that
- * sticks to the top: back and on, a bar of segments that opens the list of steps, and the same two tools. Scoped to its
- * id: the run's columns are .bar too (algoview.js). */
+/* ---- The head ---------------------------------------------------------------------------------------------------- */
+/* The lesson's title, from the side column's left edge, and the tools, up to the card's right edge: Ask, the view and the
+ * settings. Nothing in it changes as the student moves. A title too long for its line ends in "…". On a screen in place
+ * of a lesson, and while one is on its way, it is the page's heading, and shows whole. */
 .top-row { display: flex; align-items: flex-start; gap: var(--ds-s2); }
 .title-block { flex: 1; min-width: 0; }
-/* The title is a running head, level with the tools. The row holds the full screen button while the opening card shows,
- * before the bar does. On a screen in place of a lesson, and while one is on its way, the title is the page's heading. */
-.title-row { display: flex; align-items: flex-start; gap: var(--ds-s2); }
-.title-row h1 { flex: 1; min-width: 0; padding-block: calc((var(--ds-tap) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.title-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+.title-row > * { grid-area: 1 / 1; }
+.title-row h1 { padding-block: calc((var(--ds-tap) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+#title { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title-row:has(~ .msg:not([hidden])) h1 { padding-block: calc((var(--ds-tap) - var(--ds-head-row)) / 2); font: var(--ds-strong) var(--ds-head) var(--font-ui); color: var(--ds-text); }
-/* On a phone the step gets the room: past the opening card, the title gives way (the step bar and the card's own
- * heading say where you are). */
-@media not all and (min-width: 600px) { .nb.past-goal .title-block { display: none; } }
+.title-row:has(~ .msg:not([hidden])) #title { white-space: normal; }
+#bar { flex: none; display: flex; align-items: center; gap: var(--ds-s1); }
+#bar .ask { padding-block: 0; }
 /* While the lesson is on its way, its goal under the topic; on a screen in place of a lesson, the button that asks
  * Claude to make it again, and what went wrong folded under it. */
 .goal, .msg, .msg-acts { margin-top: var(--ds-s3); }
 .goal:not([hidden]) + .msg { color: var(--ds-text-2); }
-/* Words that stand on the page itself, here and under the card, have its plain colour behind them: a line of Paper's
- * squares would run through them. */
-#title, .goal, .msg, .nb > .mode-note { background-color: var(--ds-behind); }
-#title { margin-inline: calc(-1 * var(--ds-s1)); padding-inline: var(--ds-s1); }
 .msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
+/* What stands on the page itself, here and under the card, has its plain colour behind it: a line of Paper's squares
+ * would run through it. The head that sticks has a plain ground of its own. (:where, so that a button's states still show.) */
+.top-row:not(.stuck) #title, .goal, .msg, .top-row + .mode-note, :where(.top-row:not(.stuck)) button { background-color: var(--ds-behind); }
 
-#bar { flex: none; display: flex; align-items: center; gap: var(--ds-s1); }
-#prev, #onward, .segs { display: none; }
-.segs { position: relative; flex: 1; min-width: 0; height: var(--ds-tap); padding: 0 var(--ds-s2); gap: var(--ds-s2); align-items: center; color: var(--ds-text-2); }
-.segs > .ic { width: var(--ds-icon-tool); height: var(--ds-icon-tool); }
-/* One segment a step, coloured by how it went, the open one taller, and a dot at each end for the goal and the recap.
- * The gaps shrink with the room each step gets (layoutBar sets --n, the number of steps), so the bar holds any number of
- * steps; the open one keeps a width you can see. */
-.seg-track { flex: 1; min-width: 0; display: flex; align-items: center; column-gap: min(var(--ds-s1), 100% / var(--n, 1) / 3); }
-.seg-step { flex: 1 1 0; min-width: 0; height: var(--ds-s2); border-radius: var(--ds-r-sm); background: var(--ds-edge); }
-.seg-step.end { flex: 0 1 var(--ds-s2); }
-.seg-step.ok { background: var(--ds-right); }
-.seg-step.miss { background: var(--ds-wrong); }
-.seg-step.unsure { background: var(--ds-unsure); }
-.seg-step.now { min-width: var(--ds-s1); height: var(--ds-s4); background: var(--ds-text); }
-/* Under 600px is written "not 600px and wider", here and below, so that a width between 599 and 600 (a zoomed page)
- * gets one of the two layouts, the same one lesson.js picks (ROOMY). */
+/* A phone's bar: the title over the track, how each step went in a row of marks, are one button that opens Contents
+ * (.segs, with the title laid over it). Its slots stand 4px apart, and where they don't all fit, those around the step you
+ * are on show, with how many more at each end cut short (lesson.js, fitTrack). Under 360px Ask is its icon alone.
+ * "Under 600px" is written "not 600px and wider" here and below, so that a width between 599 and 600 (a zoomed page) gets
+ * one of the two layouts, the same one lesson.js picks (ROOMY). */
+.segs { display: none; }
 @media not all and (min-width: 600px) {
-  .top-row { display: contents; }
-  #bar { position: sticky; top: var(--safe-top, 0px); z-index: 4; flex-wrap: wrap; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-surface); }
-  .title-block + #bar { margin-top: var(--ds-s3); }
-  .nb.past-goal .title-block + #bar { margin-top: 0; }
-  #prev, #onward { display: inline-grid; }
-  .segs { display: flex; }
+  .title-row:has(> .segs:not([hidden])) h1 { position: relative; align-self: start; padding-block: calc((var(--ds-tap) - var(--ds-cap-row) - var(--ds-s1) - var(--ds-mark-track)) / 2) 0; pointer-events: none; }
+  .title-row:has(> .segs:not([hidden])) #title { background: none; }
+  .segs { display: grid; align-content: center; min-height: var(--ds-tap); margin-inline-start: calc(-1 * var(--ds-s2)); padding: calc(var(--ds-cap-row) + var(--ds-s1)) 0 0 var(--ds-s2); }
+  .seg-track { flex-wrap: nowrap; min-width: 0; min-height: var(--ds-mark-track); }
+  .seg-track .slot { flex: none; margin: 0; }
+  .seg-track .more { margin-block: calc((var(--ds-mark-track) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
 }
+@media not all and (min-width: 360px) {
+  #bar .ask { width: var(--ds-tap); padding-inline: 0; }
+  #bar .ask .word { display: none; }
+}
+/* Where the host gives the page its height (the side panel and full screen), a phone's bar stays at the top of the view,
+ * and so does the head over the whole lesson, which goes on for many screens: Ask is in reach on every card. Once the page
+ * has gone up under it (.stuck, from lesson.js) it has the plain ground behind it, from one side of the window to the other,
+ * and a hairline under it. --bar-h is what it covers of the view there, from lesson.js: what is brought into view, the
+ * steps down the side and the 3D model stay clear of it. */
+@media not all and (min-width: 600px) { .nb { --head: sticky; } }
+.nb.whole { --head: sticky; }
+:root:not([data-display="inline"]) .top-row { position: var(--head, static); top: calc(var(--safe-top, 0px) + var(--ds-s2)); z-index: 4; flex-wrap: wrap; }
+.top-row.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * (var(--safe-top, 0px) + var(--ds-s2))) 0 calc(-1 * var(--ds-s2));
+  border-image: linear-gradient(to top, var(--ds-hair) var(--ds-line), var(--ds-surface) 0) fill 0 / 0 / 0 100vw; }
 
-/* ---- The outline: the steps down the side, at 600px and wider (lesson.js sets data-outline on .nb) ----------------
- * Folded ("strip"), it is a strip of the steps' numbers, each coloured by how the step went, under a button that opens
- * it. Open, each step is a row: its number, its name, a line that says what it is for, and its mark. It opens beside
- * the cards and pushes them ("side") where both have their room, the outline its width and the open card 520px
- * (lesson.js, fitsBeside); with less room it opens over the card ("over"), as wide, until a step is picked. On a phone
- * there is no outline: the bar's segments open the same rows in place of the open card (.listing). The box is a card
- * itself, so it takes each style's look. When something above the view changes height, the browser holds the page still
- * by a card, not by the outline (overflow-anchor), which stays in view whatever the cards do. */
-.cols { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: var(--ds-s3); }
-.cards { min-width: 0; }
+/* ---- The steps down the side -------------------------------------------------------------------------------------- */
+/* A button a step: its number or its sign, its name, what it is for, and how it went (lesson.js, stepButton). From 600px it is
+ * the rail (data-outline="strip"): the numbers, each with its mark beside it, under the tool that opens Contents. From
+ * 1050px it is the outline ("side"), with the names, which folds to the rail and opens again by the tool, in the same
+ * place both ways: folded, the rail stands at the end of the outline's column, by the card, which stays where it is. It
+ * never scrolls in itself: where there are more steps than have room, the ones around the step you are on show, and a
+ * button at each end cut short says how many more there are (.more; lesson.js, fitSteps). Where the page scrolls, it stays
+ * in view beside the card; when something over the view changes height, the browser holds the page still by a card, not by
+ * the steps (overflow-anchor). */
 .ol-cell { display: none; min-width: 0; overflow-anchor: none; }
-.ol-head, .chips { display: none; }
-.cell.ol-box { padding: var(--ds-s1); }
-.nb.listing .ol-cell { display: block; }
-.nb.listing .cards, .nb.listing .room, .nb.listing > .tutor { display: none; }
-.nb[data-outline] { --ol: var(--ds-rail); --aside: calc(var(--ol) + var(--ds-gap)); }
-.nb[data-outline="side"] { --ol: var(--ds-outline); }
-.nb[data-outline] .cols { grid-template-columns: var(--ol) minmax(0, 1fr); column-gap: var(--ds-gap); }
-.nb[data-outline] .ol-cell { display: block; grid-area: 1 / 1; }
-.nb[data-outline] .cards { grid-area: 1 / 2; }
-@media (min-width: 600px) { .cols { margin-top: var(--ds-s4); } }
-/* The outline never makes the page taller than the cards need: its cell adds nothing to the row's height, the box is
- * no taller than the cell, and the steps scroll inside the box. The box also fits in the view from where the columns
- * start (--from, which lesson.js measures, leaving out the settings while they are open: they come and go above the
- * columns, and take no room from the outline), and stays in view while the cards scroll. It is never less than its
- * head and two numbers or a row. Inline in a chat the frame is as tall as the page (.hugged, from lesson.js), so the
- * cell is as tall as the open card, or as a least height (--least) beside a shorter one. Where the frame has a height
- * of its own (full screen, a side panel, a browser tab) the page fills it, and the columns take what is left under the
- * title. */
-.nb[data-outline]:not(.hugged) { display: flex; flex-direction: column; min-height: 100vh; }
-.nb[data-outline]:not(.hugged) .cols { flex: 1 0 auto; }
-.nb[data-outline] .ol-cell { contain: size; }
-.nb.hugged[data-outline] .ol-cell { min-height: var(--least, 232px); }
-.nb[data-outline] .ol-box { position: sticky; top: calc(var(--safe-top, 0px) + var(--ds-s2)); display: flex; flex-direction: column; padding-inline: 0;
-  max-height: min(100%, max(140px, calc(100vh - var(--from, 68px) - var(--safe-bottom, 0px) - var(--ds-s2)))); }
-/* In a chat the page sets the frame's height, and the view is as tall as the page only once the chat has heard it: there
- * the box goes by the card beside it, and by the height the chat lets a view be, where it says (--cap, from lesson.js). */
-.nb.hugged[data-outline] .ol-box { max-height: min(100%, max(140px, calc(var(--cap, 9999px) - var(--from, 68px) - var(--safe-bottom, 0px) - var(--ds-s2)))); }
-.nb[data-outline] .ol-head { flex: none; display: flex; align-items: center; justify-content: center; }
-.nb[data-outline="strip"] .ol-head { margin: 0 var(--ds-s1); padding-bottom: var(--ds-s1); border-bottom: var(--ds-line) solid var(--ds-hair); }
-.ol-title { display: none; margin: 0; }
-.nb[data-outline="side"] .ol-head, .nb[data-outline="over"] .ol-head { justify-content: space-between; padding: 0 var(--ds-s1) 0 var(--ds-s3); }
-.nb[data-outline="side"] .ol-title, .nb[data-outline="over"] .ol-title { display: block; }
-.ol-cell .map-btn[aria-expanded="true"]:not(:hover) { background: none; }
-/* The strip. A tap anywhere between two numbers goes to the nearer (::after, placed from the number's list item, so from
- * the outside of its ring), and from one to the next is as far as a thing to press is tall. The room round them is for
- * the focus ring, and for all of the first and the last number's tap area: past the list's edge, it would give the list
- * a pixel to scroll. In the chat it does not scroll: where its numbers do not all fit beside the card, lesson.js shows
- * the ones round the step you are on, and at each end with more, a button that says how many more and opens the outline
- * (.more). */
-.nb[data-outline="strip"] .chips { --chip-gap: calc(var(--ds-tap) - var(--ds-num)); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--chip-gap); list-style: none;
-  padding: max(var(--chip-gap) / 2, var(--ds-rule) + var(--ds-ring-gap)) 0; overflow: hidden auto; scrollbar-width: none; }
-.chips > li { position: relative; display: flex; }
-.chip::after { content: ""; position: absolute; inset: calc(var(--chip-gap) / -2) calc((var(--ds-num) - var(--ds-tap)) / 2); }
-/* A step's number, in the strip and in the outline's rows, is coloured by how the step went, and filled for the step
- * you are on. */
-.chip, .nb[data-outline] .map-list .n { flex: none; display: inline-grid; place-content: center; width: var(--ds-num); height: var(--ds-num); border: var(--ds-line) solid var(--of, var(--ds-control)); border-radius: var(--ds-r-round);
-  font: var(--ds-strong) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--of, var(--ds-text-2)); }
-:is(.chip, .n).ok { --of: var(--ds-right); }
-:is(.chip, .n).miss { --of: var(--ds-wrong); }
-.chip[aria-current="step"], .nb[data-outline] .map-list .n.now { background: var(--ds-text); border-color: var(--ds-text); color: var(--ds-on-mark); }
-.ol-cell .more { align-self: center; font: var(--ds-strong) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; }
-/* Open: the list scrolls in the box. Over the card, the box is as wide as the outline is where it has room, and has a
- * ground of its own, whatever the cards have where they sit on the page; the card behind it waits (lesson.js makes it
- * inert). Inline, open over the card or beside it, the frame grows to show the box: as tall as its rows need (--rows,
- * which lesson.js measures), up to 640px, and to the height the chat lets a view be, where it says (--cap, from
- * lesson.js, less the page's own padding under the columns). */
-.nb[data-outline] .step-map { flex: 0 1 auto; min-height: 0; padding: 0 var(--ds-s1); overflow: hidden auto; scrollbar-width: thin; }
-/* Where the numbers or the rows go on past the top or the bottom of their box, they fade out at that end, so it shows
- * there is more to scroll to. lesson.js sets how deep, --above and --below: up to the scroll padding, and no more than
- * is out of sight past that end. The step you are on, and one the keyboard moves to, come to rest clear of the fade. */
-.nb[data-outline] :is(.chips, .step-map) { --above: 0px; --below: 0px; scroll-padding-block: var(--ds-s4);
-  --fade: linear-gradient(transparent, currentColor var(--above), currentColor calc(100% - var(--below)), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-.nb[data-outline="over"] .ol-box { width: var(--ds-outline); z-index: 6; background: var(--ds-surface); }
-.nb[data-outline="over"] .ol-cell, .nb.hugged[data-outline="side"] .ol-cell { --least: min(640px, var(--rows, 440px), calc(var(--cap, 9999px) - var(--from, 68px) - var(--safe-bottom, 0px) - var(--ds-page))); }
-.nb[data-outline="over"] .cards { opacity: .45; }
+.nb[data-outline] .ol-cell { display: block; }
+.ol-box { border-radius: var(--ds-r-md); background: var(--ds-card); }
+:root:not([data-display="inline"]) .ol-box { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
+.nb[data-outline="strip"] .ol-box { --n: calc(var(--ds-rail) - var(--ds-s2) - var(--ds-mark-rail)); width: var(--ds-rail); margin-left: auto; }
+@media (min-width: 1050px) { .nb[data-outline="strip"] .ol-box { margin-right: calc(var(--ds-tap) / 2 + var(--ds-s2) + var(--n) / 2 - var(--ds-rail)); } }
+.ol-head { display: flex; align-items: center; margin-bottom: var(--ds-s1); }
+.ol-title { flex: 1; margin: 0; padding-left: var(--ds-s3); }
+.nb[data-outline="strip"] .ol-title { display: none; }
+.nb[data-outline="strip"] .map-btn { grid-template-columns: var(--n); width: 100%; padding-left: var(--ds-s2); }
+/* What it opened is all there to see, so the tool that folds it is lit under the pointer alone. */
+.nb[data-outline="side"] .map-btn:not(:hover, :active) { background: none; color: var(--ds-text-2); }
+.chips { padding: 0; list-style: none; }
+.chip, .ol-box .more { --row: var(--ds-cap-row); position: relative; display: grid; align-items: center; width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ds-text-2); }
+.chip .o { display: none; }
+.nb[data-outline="strip"] .ol-box :is(.chip, .more) { grid-template-columns: var(--n) var(--ds-mark-rail); padding-left: var(--ds-s2); }
+.nb[data-outline="strip"] .ol-box :is(.n, .due) { justify-self: center; }
+.nb[data-outline="strip"] .ol-box :is(.t, .s) { display: none; }
+.nb[data-outline="strip"] .chip .disc { --size: var(--ds-mark-rail); }
+.nb[data-outline="side"] .ol-box :is(.chip, .more) { grid-template-columns: var(--ds-num) minmax(0, 1fr) var(--ds-mark); align-content: center; column-gap: var(--ds-s2); padding: var(--ds-s2) var(--ds-s2) var(--ds-s2) var(--ds-s3); }
+.nb[data-outline="side"] .chip { min-height: calc(2 * var(--ds-cap-row) + 2 * var(--ds-s2)); }
+.nb[data-outline="side"] .chip .t { font-weight: var(--ds-strong); color: var(--ds-text); }
+.nb[data-outline="side"] .chip .s { grid-area: 2 / 2; }
+.nb[data-outline="side"] .chip .disc { grid-area: 1 / 3 / span 2; align-self: start; }
+.nb[data-outline="side"] .chip .due { display: none; }
+.nb[data-outline="side"] .chip[aria-current="step"] { background-color: var(--ds-fill); }
+.nb[data-outline="strip"] .chip[aria-current="step"] .n { font-weight: var(--ds-strong); color: var(--ds-text); }
 
-/* A list of steps to jump from: the opening card's, the one a phone's bar opens, and the open outline. A row is the
- * step's mark, its number, its name with how it went beside it, and under them a line that says what the step is for.
- * The mark and the number sit level with the name's first line (--row: its height). The name and how it went share a
- * line, each no wider than its words. Where both are long and there is not a fifth of the measure for each (a narrow
- * frame, larger text), how it went goes under the name. */
-.plan, .map-list { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); }
-.map-row { --row: var(--ds-body-row); display: flex; align-items: flex-start; gap: var(--ds-s2); width: 100%; min-height: var(--ds-tap); padding: var(--ds-s2) var(--ds-s3) var(--ds-s2) calc(var(--ds-s3) - var(--ds-rule)); border-left: var(--ds-rule) solid transparent;
-  font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
-.map-row[aria-current="step"] { background-color: var(--ds-fill); }
-.map-row .mk { flex: none; display: grid; place-items: center; width: var(--ds-icon); height: var(--row); }
-.mk { color: var(--of, var(--ds-text-2)); }
-.mk.ok { --of: var(--ds-right); }
-.mk.miss { --of: var(--ds-wrong); }
-.map-row .n { height: var(--row); display: grid; align-items: center; }
-.map-row .what { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.map-row .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-s3); }
-.map-row :is(.t, .o) { flex: 1 1 calc(var(--ds-measure) / 5); max-width: max-content; }
-.map-row :is(.t, .s, .o) { overflow-wrap: anywhere; }
-.map-row .t { font: var(--ds-regular) var(--ds-body) var(--font-ui); }
+/* ---- Contents and Settings, in the card's place --------------------------------------------------------------------- */
+/* One at a time, each a card with its heading and a main button that goes back to the step. */
+.panel { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
+.panel .cell-h { flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-s3); margin-bottom: var(--ds-s4); }
+/* Contents, and the opening card's list: a ruled row a step, reaching 12px into the card's margins. Its number or its sign,
+ * its name over what it is for, and level with the name how it went, in a word and its mark. The list's last line is the
+ * foot's rule. On a phone the name takes the lines it needs beside the mark, and the word goes under it. */
+.plan, .map-list { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--ds-s3)); }
+.map-list + .acts { margin-top: 0; }
+.map-row { --row: var(--ds-body-row); position: relative; display: grid; grid-template-columns: calc(var(--ds-num) + var(--ds-s1)) minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--ds-s2); width: 100%; min-height: var(--ds-tap); padding: var(--ds-s2) var(--ds-s3);
+  border-top: var(--ds-line) solid var(--ds-hair); border-radius: 0; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.map-row .n { font: var(--ds-regular) var(--ds-body) var(--font-ui); }
+.map-row .t { font: var(--ds-regular) var(--ds-body) var(--font-ui); color: var(--ds-text); }
 .map-row[aria-current="step"] .t { font-weight: var(--ds-strong); }
-.map-row .o { margin-left: auto; text-align: right; text-wrap: balance; color: var(--ds-text-2); }
-.map-row .s { color: var(--ds-text-2); text-align: start; }
-/* The outline's rows (.map-list where lesson.js sets data-outline; a phone's list and the opening card's keep the row
- * above). A row starts with its number in a ring, coloured as in the strip, so the numbers stay where they are when
- * the outline opens, and its mark is at its end, level with the name, which stops short of it; the lines under the
- * name run to the row's end. A step not tried yet has no mark, and the one you are on is the row picked out. Under its
- * name and its summary a row says "you are here", where Continue goes, and how its step went (.how), all of it, where
- * there is a result to tell (.went, from lesson.js). For any other step the mark says it, and the words are in the
- * row's name for a screen reader and under the pointer. */
-.nb[data-outline] .map-list .map-row { --row: var(--ds-num); display: grid; grid-template-columns: var(--ds-num) minmax(0, 1fr) var(--ds-icon); column-gap: var(--ds-s2); padding: var(--ds-s2) var(--ds-s2) var(--ds-s2) calc(var(--ds-s2) - var(--ds-rule)); }
-.nb[data-outline] .map-list .map-row[aria-current="step"] { border-left-color: var(--ds-text); }
-.nb[data-outline] .map-list .n { grid-area: 1 / 1; }
-.nb[data-outline] .map-list .what { grid-area: 1 / 2 / auto / -1; padding-top: calc((var(--ds-num) - var(--ds-cap-row)) / 2); }
-.nb[data-outline] .map-list .name { display: contents; }
-.nb[data-outline] .map-list .t { grid-row: 1; padding-right: calc(var(--ds-icon) + var(--ds-s2)); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
-.nb[data-outline] .map-list .s { grid-row: 2; }
-.nb[data-outline] .map-list .o { grid-row: 3; display: none; margin: 0; text-align: left; }
-.nb[data-outline] .map-list :is([aria-current="step"], .upnext, .went) .o { display: block; }
-.nb[data-outline] .map-list .map-row:not(.went) .how { display: none; }
-.nb[data-outline] .map-list .mk { grid-area: 1 / 3; }
-.nb[data-outline] .map-list :is(.mk.todo, .mk.now) { display: none; }
-
-/* ---- Settings, and notes about the view ------------------------------------------------------------------------- */
-.settings { margin-top: var(--ds-s2); padding: var(--ds-s4); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-surface); display: grid; gap: var(--ds-s3); }
-/* On a phone, where the frame has a height of its own (full screen), they open just under the step bar, which sticks to
- * the top: in view wherever the page is scrolled to. Taller than the view under it, down to the page's padding, they
- * scroll in their own box. */
+.map-row .s { grid-area: 2 / 2; }
+.map-row .o { grid-area: 1 / 3; font-weight: var(--ds-strong); color: var(--of, var(--ds-text-2)); }
+.map-row .disc { grid-area: 1 / 4; margin-block: calc((var(--row) - var(--ds-mark)) / 2); }
+.map-row:not(:has(.disc)) .o { grid-column: 3 / -1; }
+.map-row .due { display: none; }
+:is(.chip, .map-row, .ol-box .more) .n { display: grid; align-content: center; min-height: var(--row); }
+:is(.chip, .map-row) :is(.t, .s) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The step you are on: the rule at its left. */
+:is(.chip, .map-row)[aria-current="step"]::before { content: ''; position: absolute; left: 0; inset-block: var(--ds-s2); border-left: var(--ds-rule) solid var(--ds-text); }
+:is(.chip, .ol-box .more):focus-visible { outline-offset: calc(-1 * var(--ds-rule)); }
 @media not all and (min-width: 600px) {
-  .nb:not(.hugged) .settings { --under: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); position: sticky; top: var(--under); z-index: 3;
-    max-height: calc(100vh - var(--under) - var(--safe-bottom, 0px) - var(--ds-page)); overflow: hidden auto; }
+  .map-row { align-items: start; }
+  .map-row .t { grid-column: 2 / span 2; overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  .map-row .s { grid-column: 2 / -1; }
+  .map-row:has(.o) .s { grid-column: 3 / -1; }
+  .map-row:has(.o) { grid-template-columns: calc(var(--ds-num) + var(--ds-s1)) auto minmax(0, 1fr) auto; }
+  .map-row .o, .map-row:not(:has(.disc)) .o { grid-area: 2 / 2; }
 }
-.settings fieldset { min-width: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); }
-.settings legend { float: left; width: 64px; padding: 0; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.settings .mode-note { flex-basis: 100%; }
-/* About this view, folded at the foot of the settings: what the host told the page, a row a fact, and a button that
- * copies it. A long value (the page's address) breaks to fit. */
-.about { border-top: var(--ds-line) solid var(--ds-hair); }
+
+/* A row a setting: its name, then its choices, which go under it where they are too wide for one line beside it. The
+ * names' column grows with a name too wide for it. */
+.settings-rows { display: grid; gap: var(--ds-s3); }
+.settings-rows fieldset { min-width: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s2); }
+.settings-rows legend { float: left; min-width: calc(3 * var(--ds-s6)); padding: 0; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+@media not all and (min-width: 600px) { .settings-rows legend { min-width: calc(2 * var(--ds-s6)); } }
+/* About this view: what the host told the page, a row a fact, and a button that copies it. A long value (the page's
+ * address) breaks to fit. */
+.about { margin-top: var(--ds-s3); }
 .about-list { margin-top: var(--ds-s2); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ds-s1) var(--ds-s4); }
 .about-list > div { display: contents; }
 .about-list dt { font-weight: var(--ds-strong); }
@@ -458,30 +422,31 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .about-acts { display: flex; align-items: center; gap: var(--ds-s2); max-width: none; }
 .about-list + .about-acts, #about-text { margin-top: var(--ds-s3); }
 #about-text { font: var(--ds-typed) var(--font-mono); color: var(--ds-text-2); }
-/* A step whose main button is past the height the chat lets the view be: one line at its top, with a button to expand
+.restart, .restart .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
+.restart { margin-top: var(--ds-s3); }
+.restart .confirm p { font-weight: var(--ds-strong); }
+
+/* ---- Notes about the view ---------------------------------------------------------------------------------------- */
+/* A step whose main button is past the height the chat lets the view be: a line under its heading, with a button to expand
  * (lesson.js, fit). Where the page can't expand (the practice page) it says the step goes on, with no button. */
-.room { display: flex; align-items: center; gap: var(--ds-s3); margin-top: var(--ds-s3); }
-.room span { flex: 1; min-width: 0; text-wrap: balance; }
+.room { display: flex; align-items: center; gap: var(--ds-s3); margin-bottom: var(--ds-s3); }
+.room span { min-width: 0; text-wrap: balance; }
 .room .btn { flex: none; }
-/* A request to change the view the host turned down: one line under the button that asked (lesson.js). In a phone's
- * step bar it is a row of its own under the buttons, and sticks with them. The page moves down as the bar grows: held
- * where it is (scroll anchoring), it would leave a card's heading or the step in play under the taller bar. A frame made
- * wider since has no such bar. */
+/* A request to change the view the host turned down: one line under the button that asked (lesson.js), a row of its own in
+ * the settings' row, and in the head where that sticks, to stick with it. The page moves down as the head grows: held where
+ * it is (scroll anchoring), it would leave a card's heading or the step in play under the taller head. */
 .mode-note { margin-top: var(--ds-s1); }
-#bar > .mode-note { flex: 1 0 100%; margin: 0; padding: 0 var(--ds-s2) var(--ds-s2); }
-.nb:has(#bar > .mode-note:not([hidden])) { overflow-anchor: none; }
-/* Asked for by Esc further down the page than the button: at the foot of the view, over the cards. */
-.mode-note.far { position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s2)); z-index: 5; width: fit-content; margin: var(--ds-s2) auto 0; padding: var(--ds-s2) var(--ds-s3);
-  color: var(--ds-text); background: var(--ds-surface); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-md); }
-@media (min-width: 600px) { #bar > .mode-note { display: none; } }
-/* A step brought into view, or the line at its top, comes to rest level with the outline beside it, under what covers
- * the top of the view: the host's top inset, and on a phone the step bar, which sticks under it (lesson.js sets --bar-h,
- * the bar's height). So do the parts of a step that are brought into view by themselves on a phone (lesson.js,
- * toScreen), and the rows of the list of steps as the arrows reach them. */
-.step, .room { scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s2)); }
-@media not all and (min-width: 600px) { .step, .step :is(input, textarea, .try-it, .band, .acts), .room, .map-row { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); } }
-/* And a card's buttons, brought into view, stay clear of its foot. */
-.acts { scroll-margin-bottom: var(--ds-s2); }
+:is(.settings-rows fieldset, .top-row) > .mode-note { flex: 1 0 100%; max-width: none; }
+.top-row > .mode-note { margin: 0; }
+.nb:has(.top-row > .mode-note:not([hidden])) { overflow-anchor: none; }
+/* What is brought into view, by the page or by the keyboard, comes to rest level with the steps beside it, under what covers
+ * the top of the view: the host's top inset, and the head where it sticks (--bar-h, 0 where it doesn't). */
+.step, .panel, .cell * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
+/* And clear of what covers its end: the foot where that sticks, or the host's bottom inset (--foot-h). */
+.cell *, .next { scroll-margin-bottom: calc(var(--foot-h, 0px) + var(--ds-s2)); }
+/* The line being typed has no margin of its own: while a text box has the keyboard, the view leaves out what covers it, and
+ * a line more, which Enter starts. */
+:root:has(textarea:focus) { scroll-padding-block: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s6)) calc(var(--foot-h, 0px) + var(--ds-s6)); }
 
 /* ---- The card --------------------------------------------------------------------------------------------------- */
 /* One step at a time: only the open step shows, and the outline of steps is the way around. Claude caps the height
@@ -498,14 +463,12 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
  * longest word. In a narrow panel a name as short as print(len(fruits)) is that long. */
 .opts, .order-list, .steps-body, .step-list, .went-wrong, .card-face, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .band .reasons { grid-template-columns: minmax(0, 1fr); }
-/* The step's heading: its number, then its words, which hang; over them an eyebrow where there is one. Ask stands at the
- * end of the first line, and adds nothing to its height. */
+/* The step's heading: its number, then its words, which hang; over them an eyebrow where there is one. */
 .cell-h { display: flex; align-items: flex-start; gap: var(--ds-s3); margin-bottom: var(--ds-s3); }
 .card-title { flex: 1; min-width: 0; }
 .card-title h2 { display: flex; gap: var(--ds-s3); }
 .card-title h2 .n { flex: none; color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
 .card-title h2 .words { min-width: 0; }
-.cell-h .ask { flex: none; order: 1; margin-block: calc((var(--ds-head-row) - var(--ds-tap)) / 2); padding-block: 0; }
 /* What stands in a card's body, one thing under another. A question's own parts stand a little further apart. */
 .body > * + *, .lang-panel > * + * { margin-top: var(--ds-s3); }
 .q + *, .q ~ .opts, .foot > .cites { margin-top: var(--ds-s4); }
@@ -518,6 +481,13 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .acts .sec { display: flex; flex-wrap: wrap; gap: var(--ds-s2); align-items: center; min-width: 0; }
 .acts .sec:empty, .why-off:empty { display: none; }
 .acts .btn-go { margin-left: auto; }
+/* Where the host gives the page its height (the side panel and full screen), the foot of the open card stays in view, 16px
+ * over the end of the window or of Claude's message box, and covers nothing of itself (--foot-h). While the card goes on
+ * below it (.stuck, from lesson.js) it has the plain ground behind it, over the card's width and down past the window's end,
+ * so its rule is the edge of what scrolls. */
+:root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
+.acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); background: var(--ds-surface); }
+.cell:has(> .acts.stuck) { overflow: clip; }
 /* Why the main button is off, beside it; on a phone it has a line of its own over the buttons. */
 .why-off { flex: 1; text-align: right; }
 @media not all and (min-width: 600px) {
@@ -546,7 +516,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* ---- Notes with a rule ------------------------------------------------------------------------------------------ */
 /* The rule in the margin says "this one", 12px left of the text, which keeps the card's text edge: the result of a
  * check and a hint in their own colour, and a note from the lesson or the page in the captions' colour. */
-.band, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out, .room { border-left: var(--ds-rule) solid var(--of, var(--ds-text-2)); padding-left: calc(var(--ds-s3) - var(--ds-rule)); }
+.band, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out { border-left: var(--ds-rule) solid var(--of, var(--ds-text-2)); padding-left: calc(var(--ds-s3) - var(--ds-rule)); }
 .cell :is(.band, .safety, .left-out, .try-it, .algo-ask, .line-card, .err-card, .py-down, .code-out) { margin-left: calc(-1 * var(--ds-s3)); }
 /* What a check says: its mark and its word, then the reason, straight under the answer. */
 .band { margin-top: var(--ds-s4); animation: fade-in var(--ds-dur-2) var(--ds-ease); }
@@ -676,6 +646,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-rig .rig-stage { height: 140px; }
   .steps-body > .rig-acts { margin-bottom: var(--ds-s3); }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
+  /* Where the host leaves little of the view clear (.low: lesson.js), as with a phone's keyboard up, the room is for the
+     count they type. */
+  .low .steps-body:has(.try-it input:focus) > .steps-rig { position: static; }
   /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
      above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
      and they come to rest under the step bar. */
@@ -871,16 +844,16 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 /* The goal across the card, then the steps line, the safety notes and the list, with the photo in a column beside them.
  * The photo is no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over
  * its height, from lesson.js), so a tall one is whole and has no bands; its caption has the column's width. The list of
- * steps clears it when it opens, while "See the steps" stays where it was. On a phone the photo comes first, as wide as
+ * steps opens under "See the steps", beside the photo, each name whole. On a phone the photo comes first, as wide as
  * the card; in a phone's frame the chat caps, where the card would be taller than the cap, it goes under the buttons
  * (lesson.js, photoFor). */
 #cell-goal .photo img { max-width: calc(240px * var(--photo-shape, 9)); max-height: 240px; }
 @media (min-width: 600px) {
   #cell-goal .photo { float: right; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }
   #cell-goal .photo + * { margin-top: 0; }
-  #cell-goal .plan { clear: right; }
+  #cell-goal .map-row { align-items: start; }
+  #cell-goal .map-row .t { white-space: normal; }
 }
-.plan { margin-inline: calc(-1 * var(--ds-s3)); }
 
 /* ---- The recap -------------------------------------------------------------------------------------------------------------- */
 /* The goal, the box to answer it in, then how it went and what needs another look, a row a step with a way to it. A
@@ -906,12 +879,8 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .explain-back .field-label { margin-top: 0; }
 .inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .key-points ul { display: grid; gap: var(--ds-s1); max-width: var(--ds-measure); }
-.recap-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 var(--ds-s3); }
-.recap-foot .srcs { flex: 1 1 calc(var(--ds-measure) / 2); }
 .srcs ol { display: grid; gap: var(--ds-s2); }
 .srcs li:target { background: var(--ds-fill); }
-.restart, .restart .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); }
-.restart .confirm p { font-weight: var(--ds-strong); }
 
 /* ---- Motion, and the reader's own colours ------------------------------------------------------------------------------------ */
 /* Only colour and opacity change, and with reduced motion nothing does (the tokens). */
@@ -919,15 +888,21 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes turn { to { transform: rotate(360deg); } }
 /* Where the reader's own colours (a Windows contrast theme) take a part's fill away, what the fill said is said with
- * theirs: the main button and what is chosen in their highlight, a button that is off in their grey. Theirs show a clear
- * edge too, so a row that is not the one in play has its rule in the colour of the ground. A figure keeps its own
- * colours, which its key names, on the ground they are made for. */
+ * theirs: the main button, what is chosen and the step they are on in their highlight, a button that is off in their grey,
+ * and a mark in their text's colour. Theirs show a clear edge too, so a row that is not the one in play has its rule in the
+ * colour of the ground. A figure keeps its own colours, which its key names, on the ground they are made for. */
 @media (forced-colors: active) {
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
-  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .chip[aria-current="step"], .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
-  :is(.map-row, .step-list .btn-row):not([aria-current="step"]), .pseudo li:not(.on) { border-left-color: Canvas; }
-  .doodle, .seg-track, :is(.bars .bar, .algo-key .sw).out { forced-color-adjust: none; background: var(--ds-surface); }
+  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key, .disc.now, .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
+  .disc:not(.done, .now) { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .nb[data-outline] .ol-box .chip[aria-current="step"] { forced-color-adjust: none; outline-color: HighlightText; background: Highlight; color: HighlightText; }
+  .nb[data-outline] .ol-box .chip[aria-current="step"] :is(span, code) { border-color: HighlightText; background: none; color: inherit; }
+  .nb[data-outline] .ol-box .chip[aria-current="step"] .disc:not(.done) { background: HighlightText; color: Highlight; }
+  .chip[aria-current="step"]::before { content: none; }
+  .step-list .btn-row:not([aria-current="step"]), .pseudo li:not(.on) { border-left-color: Canvas; }
+  .top-row.stuck::before { border-image-source: linear-gradient(to top, CanvasText var(--ds-line), Canvas 0); }
+  .doodle, :is(.bars .bar, .algo-key .sw).out { forced-color-adjust: none; background: var(--ds-surface); }
   .bars .bar, .sw, .ptr::before, .rig-stage { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
 }
@@ -936,94 +911,103 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 @layer over {
 [hidden] { display: none; }
 @media print {
-  .ask, .ask-list, .acts, .tutor, .ol-cell, #bar { display: none; }
-  .cols, .step[data-state] { display: block; }
+  .ask-list, .acts, .tutor, .ol-cell, .segs, #bar, .room, .panel { display: none; }
+  .cols, .cards, .step[data-state] { display: block; }
 }
 }
 </style>
 </head>
 <body>
 <main class="nb" id="nb">
-  <!-- The title, with the bar beside it at 600px and wider. On a phone the bar is a row of its own under the title. -->
-  <div class="top-row">
+  <!-- The head: the lesson's title, then Ask, the view and the settings. On a phone the title lies over a button that has
+       a mark for each step and opens Contents. -->
+  <div class="top-row" id="head">
     <div class="title-block" id="title-block">
-      <div class="title-row"><h1 id="title-h" hidden><span id="title">Lesson</span></h1><button class="btn-tool" id="full-top" type="button" aria-label="Expand" hidden></button></div>
+      <div class="title-row"><h1 id="title-h" hidden><span id="title" dir="auto">Lesson</span></h1><button class="segs" id="segs" type="button" aria-label="Contents" aria-expanded="false" aria-controls="step-map" hidden><span class="marks seg-track" id="seg-track" aria-hidden="true"></span></button></div>
       <p class="goal" id="wait-goal" hidden></p>
       <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
       <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
       <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
     <div id="bar" role="group" aria-label="Lesson controls" hidden>
-      <button class="btn-tool" id="prev" type="button" aria-label="Previous step"></button>
-      <button class="segs" id="segs" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"><span class="seg-track" id="seg-track" aria-hidden="true"></span></button>
-      <button class="btn-tool" id="onward" type="button" aria-label="Next step"></button>
+      <button class="btn compact ask" id="ask-btn" type="button" aria-expanded="false"><span class="word">Ask</span></button>
       <button class="btn-tool" id="full-btn" type="button" aria-label="Expand" hidden></button>
       <button class="btn-tool" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
     </div>
   </div>
-  <div class="settings" id="settings" hidden>
-    <fieldset id="show-row"><legend>Show</legend><div class="seg-group">
-      <label class="seg"><input type="radio" name="view" value="steps" checked>One step at a time</label>
-      <label class="seg"><input type="radio" name="view" value="whole">The whole lesson</label>
-    </div></fieldset>
-    <fieldset id="style-pick" aria-describedby="style-note"><legend>Style</legend><div class="seg-group">
-      <label class="seg"><input type="radio" name="style" value="claude" checked>Claude</label>
-      <label class="seg"><input type="radio" name="style" value="paper">Paper</label>
-      <label class="seg"><input type="radio" name="style" value="bold">Bold</label>
-    </div>
-      <span class="small-note" id="style-note">In the chat, lessons keep Claude's look.</span>
-    </fieldset>
-    <fieldset><legend>Mode</legend><div class="seg-group">
-      <label class="seg"><input type="radio" name="look" value="auto" checked>Match the chat</label>
-      <label class="seg"><input type="radio" name="look" value="paper">Light</label>
-      <label class="seg"><input type="radio" name="look" value="dark">Dark</label>
-    </div></fieldset>
-    <fieldset><legend>Text</legend><div class="seg-group">
-      <label class="seg"><input type="radio" name="text" value="normal" checked>Normal</label>
-      <label class="seg"><input type="radio" name="text" value="large">Large</label>
-      <label class="seg"><input type="radio" name="text" value="larger">Larger</label>
-    </div></fieldset>
-    <fieldset><legend>Checks</legend><div class="seg-group">
-      <label class="seg"><input type="radio" name="sure" value="on" checked>Ask how sure I am</label>
-      <label class="seg"><input type="radio" name="sure" value="off">Just check</label>
-    </div></fieldset>
-    <fieldset><legend>Font</legend><div class="seg-group">
-      <label class="seg"><input type="radio" name="font" value="plain" checked>Plain</label>
-      <label class="seg"><input type="radio" name="font" value="wide">Wide</label>
-      <label class="seg"><input type="radio" name="font" value="book">Book</label>
-    </div></fieldset>
-    <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
-    <details class="about" id="about">
-      <summary>About this view</summary>
-      <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
-      <dl class="about-list" id="about-list"></dl>
-      <p class="about-acts"><button class="btn compact" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
-      <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
-    </details>
-  </div>
-  <div class="room" id="room" hidden><span id="room-text">This step needs more room.</span><button class="btn compact" id="room-btn" type="button">Expand</button></div>
   <!-- A request to change the view the host turned down: lesson.js puts this under the button that asked. -->
   <p class="mode-note" id="mode-note" hidden></p>
   <div class="cols" id="cols">
-    <!-- The steps: folded, a strip of their numbers; open, a row a step. On a phone only the rows show, in place of the
-         open card, from the bar's segments. -->
+    <!-- The steps down the side, from 600px: the rail, or the outline with their names. -->
     <nav class="ol-cell" id="outline" aria-label="Steps">
-      <div class="cell ol-box" id="ol-box">
-        <div class="ol-head"><span class="eyebrow ol-title" aria-hidden="true">Steps</span><button class="btn-tool map-btn" id="map-btn" type="button" aria-label="Steps" aria-expanded="false" aria-controls="step-map"></button></div>
-        <!-- In the chat, where the strip has no room for every number: how many more there are above and below. By
-             keyboard, the arrows on a number bring those in, so these are no Tab stops. -->
-        <button class="btn-tool more" id="more-up" type="button" tabindex="-1" aria-controls="step-map" hidden>+0</button>
+      <div class="ol-box" id="ol-box">
+        <div class="ol-head"><span class="eyebrow ol-title" aria-hidden="true">Contents</span><button class="btn-tool map-btn" id="map-btn" type="button" aria-label="Contents" aria-expanded="false"></button></div>
+        <!-- Where there is no room for every step: how many more there are above and below. By keyboard, the arrows on a
+             step bring those in, so these are no Tab stops. -->
+        <button class="more" id="more-up" type="button" tabindex="-1" hidden><span class="n">+0</span><span class="t">more</span></button>
         <ol class="chips" id="chips"></ol>
-        <button class="btn-tool more" id="more-down" type="button" tabindex="-1" aria-controls="step-map" hidden>+0</button>
-        <div class="step-map" id="step-map" hidden><ol class="map-list" id="map-list"></ol></div>
+        <button class="more" id="more-down" type="button" tabindex="-1" hidden><span class="n">+0</span><span class="t">more</span></button>
       </div>
     </nav>
     <div class="cards" id="cards">
       <div class="steps" id="steps"></div>
       <!-- What comes next: a link to that step. lesson.js puts it in the open card's foot, or leaves it under the card. -->
-      <button class="next" id="next" type="button" hidden>Next <b><span class="num" id="next-num"></span> <span id="next-text"></span></b></button>
+      <button class="next" id="next" type="button" hidden>Next <b dir="auto"><span class="num" id="next-num"></span> <span id="next-text"></span></b></button>
     </div>
+    <!-- Contents and Settings, each in the card's place while it is open. -->
+    <section class="cell panel" id="step-map" aria-labelledby="map-h" hidden>
+      <div class="cell-h"><h2 id="map-h">Contents</h2><p class="caption" id="map-size"></p></div>
+      <ol class="map-list" id="map-list"></ol>
+      <div class="acts"><button class="btn btn-go" id="map-back" type="button" data-primary><span class="go-label" id="map-back-to"></span><span class="kbd" aria-hidden="true"></span></button></div>
+    </section>
+    <section class="cell panel" id="settings" aria-labelledby="settings-h" hidden>
+      <div class="cell-h"><h2 id="settings-h" tabindex="-1">Settings</h2></div>
+      <div class="settings-rows">
+        <fieldset id="show-row"><legend>Show</legend><div class="seg-group">
+          <label class="seg"><input type="radio" name="view" value="steps" checked>One step</label>
+          <label class="seg"><input type="radio" name="view" value="whole">Whole lesson</label>
+        </div></fieldset>
+        <fieldset><legend>Mode</legend><div class="seg-group">
+          <label class="seg"><input type="radio" name="look" value="auto" checked>Match the chat</label>
+          <label class="seg"><input type="radio" name="look" value="paper">Light</label>
+          <label class="seg"><input type="radio" name="look" value="dark">Dark</label>
+        </div></fieldset>
+        <fieldset><legend>Text</legend><div class="seg-group">
+          <label class="seg"><input type="radio" name="text" value="normal" checked>Normal</label>
+          <label class="seg"><input type="radio" name="text" value="large">Large</label>
+          <label class="seg"><input type="radio" name="text" value="larger">Larger</label>
+        </div></fieldset>
+        <fieldset><legend>Font</legend><div class="seg-group">
+          <label class="seg"><input type="radio" name="font" value="plain" checked>Plain</label>
+          <label class="seg"><input type="radio" name="font" value="wide">Wide</label>
+          <label class="seg"><input type="radio" name="font" value="book">Book</label>
+        </div></fieldset>
+        <fieldset><legend>Checks</legend><div class="seg-group">
+          <label class="seg"><input type="radio" name="sure" value="on" checked>Ask how sure</label>
+          <label class="seg"><input type="radio" name="sure" value="off">Just check</label>
+        </div></fieldset>
+        <fieldset id="style-pick" aria-describedby="style-note"><legend>Style</legend><div class="seg-group">
+          <label class="seg"><input type="radio" name="style" value="claude" checked>Claude</label>
+          <label class="seg"><input type="radio" name="style" value="paper">Paper</label>
+          <label class="seg"><input type="radio" name="style" value="bold">Bold</label>
+        </div>
+          <span class="small-note" id="style-note">In the chat, lessons keep Claude's look.</span>
+        </fieldset>
+      </div>
+      <!-- What the host told the page, to check a host by (lesson.js writes the rows when the fold opens). -->
+      <details class="about" id="about">
+        <summary>About this view</summary>
+        <p class="small-note">What the chat app told this page. Nothing about you or your answers is in it.</p>
+        <dl class="about-list" id="about-list"></dl>
+        <p class="about-acts"><button class="btn compact" id="about-copy" type="button">Copy</button><span class="small-note" id="about-note" role="status"></span></p>
+        <textarea id="about-text" rows="8" readonly hidden aria-label="About this view, as text to copy"></textarea>
+      </details>
+      <div class="restart" id="restart"></div>
+      <div class="acts"><button class="btn btn-go" id="settings-done" type="button" data-primary><span class="go-label">Done</span><span class="kbd" aria-hidden="true"></span></button></div>
+    </section>
   </div>
+  <!-- lesson.js puts this under the heading of a step that needs it. -->
+  <div class="room" id="room" hidden><span class="caption" id="room-text">This step needs more room.</span><button class="btn compact" id="room-btn" type="button">Expand</button></div>
 
   <!-- No <form>s: a host that sandboxes the frame without allow-forms blocks every submit, so the buttons act on click. -->
   <!-- What happened to a message for the tutor, put by the button it came from (under the card's heading for Ask), and

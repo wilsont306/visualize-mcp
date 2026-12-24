@@ -199,7 +199,7 @@ test('the Larger text setting scales the options, how sure, code with its line n
     await opened(frame);
     await primary(frame).click();
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     const normal = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.equal(normal[name], px, `${name} at Normal`);
     assert.deepEqual(normal.rows, [24, 24], 'a line number row is a code line high');

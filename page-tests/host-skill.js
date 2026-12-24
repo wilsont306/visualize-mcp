@@ -156,7 +156,7 @@ test('Try it: the student counts how many tries worked, against the target, goes
     await until(() => seen.context, (c) => c.some((t) => /"type":"tries","worked":6,"of":10,"target":8/.test(t)), 'the count, for the tutor');
     await shoot(tab, frame, 'skill');
     // Its row in the outline says so from another step, and coming back finds the question still open.
-    const chip = frame.locator(`.chip[title="${how.title}"]`);
+    const chip = frame.locator(`.chip[data-step="${how.id}"]`);
     await frame.locator('.chip').first().click();
     assert.equal(await went(frame, `step-${how.id}`), '6 of 10 worked · target 8');
     await chip.click();
@@ -209,15 +209,16 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-you-vs-pro', 'Skip moves on');
     assert.equal(await frame.evaluate(() => document.activeElement.closest('.step')?.id), 'step-you-vs-pro', 'and the keyboard with it');
-    // The step's row in the outline and its chip in the step bar say what was done: 2 of the 4 steps seen, and Try it
+    // The step's row in Contents and its number down the side say what was done: 2 of the 4 steps seen, and Try it
     // skipped.
     assert.equal(await went(frame, `step-${how.id}`), `2 of ${how.items.length} seen · Try it skipped`);
-    assert.equal(await (await rowOf(frame, `step-${how.id}`)).locator('.mk').getAttribute('class'), 'mk unsure');
-    const said = await frame.locator(`.chip[title="${how.title}"]`).getAttribute('aria-label');
-    assert.ok(said.endsWith(`: ${how.title}, not sure`), said);
+    const chip = frame.locator(`.chip[data-step="${how.id}"]`);
+    for (const row of [await rowOf(frame, `step-${how.id}`), chip]) assert.equal(await row.locator('.disc').getAttribute('class'), 'disc unsure');
+    const said = await chip.getAttribute('aria-label');
+    assert.ok(said.endsWith(`: ${how.title}, Try it skipped`), said);
     // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
     const card = frame.locator(`#step-${how.id}`);
     await card.locator('.step-list button').last().click();
@@ -491,8 +492,9 @@ test('a block that throws while it is drawn leaves a note, the lesson goes on, a
     assert.match(told.findLast((t) => /"leftOut"/.test(t)), /block \\"move\\" \(rig\): couldn’t be shown on this page: test: the scene could not be built/);
     // The whole lesson at once: every step is there, down to the recap.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2);
+    await frame.locator('#settings-done').click();
     assert.ok(await frame.locator('#step-recap').isVisible(), 'the recap shows');
     assert.ok(seen.errors.length > 0 && seen.errors.every((e) => /test: the scene could not be built/.test(e)), seen.errors.join('\n'));
   } finally {

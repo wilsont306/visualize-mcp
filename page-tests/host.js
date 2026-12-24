@@ -1,7 +1,8 @@
 // npm run test:host
 //
-// The lesson in a stand-in MCP Apps host (see harness.js): the bridge, the step bar, the review, the recap, the
-// chat look and the screens for lessons that can't be shown. Other page-tests/host-*.js files cover one feature each.
+// The lesson in a stand-in MCP Apps host (see harness.js): the bridge, the head and the steps down the side, the review,
+// the recap, the chat look and the screens for lessons that can't be shown. Other page-tests/host-*.js files cover one
+// feature each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, load, openHost, msg, until, now, primary, label, press, opened, shoot, at, went, said, HOST, FRAME, PIXEL, toQuestions, onward, back, hostColours } from './harness.js';
@@ -29,14 +30,17 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await now(frame).locator('.cell-h .eyebrow').textContent(), 'Goal');
     assert.equal(await now(frame).locator('[data-primary]').count(), 1, 'one primary in the open cell');
 
-    // It opens on the goal, with the steps folded under it and no step bar yet; a second button goes to the questions.
+    // It opens on the goal, with the steps folded under it, and the tools and the steps down the side where they stay; a
+    // second button goes to the questions.
     assert.equal(await now(frame).locator('#goal-title').textContent(), result.structuredContent.lesson.goal);
     assert.equal(await now(frame).locator('.plan li').count(), n);
     assert.equal(await label(frame), 'Show me step 1');
-    assert.ok(await frame.locator('#bar').isHidden(), 'no step bar on the opening card');
+    const stay = () => Promise.all(['#bar', '#chips'].map((part) => frame.locator(part).boundingBox()));
+    const places = await stay();
+    assert.ok(places.every(Boolean), 'the tools and the steps on the opening card');
     assert.equal(await now(frame).getByRole('button', { name: 'I can already: test me' }).count(), 1);
     await press(frame);
-    assert.ok(await frame.locator('#bar').isVisible(), 'the step bar once started');
+    assert.deepEqual(await stay(), places, 'and once started, in the same places');
     assert.equal(await at(frame), `step-${blocks[0].id}`);
     assert.equal(await said(frame), `Step 1 of ${n}, ${blocks[0].title}`, 'where you are, said aloud');
 
@@ -53,9 +57,10 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.equal(await at(frame), `step-${blocks[2].id}`, 'Enter pressed Continue');
 
     // One step shows at a time (Claude clips a view that keeps growing): the steps done are out of sight, and the
-    // step bar marks them done.
+    // steps down the side say how each went.
     assert.ok(await frame.locator(`#step-${blocks[0].id}`).isHidden(), 'only the open step shows');
-    assert.match(await frame.locator('.chip').nth(1).getAttribute('aria-label'), /, done$/);
+    assert.match(await frame.locator('.chip').nth(1).getAttribute('aria-label'), /, read$/);
+    assert.equal(await frame.locator('.chip').nth(1).locator('.disc.done').count(), 1);
 
     // The quiz, which comes before the table that answers it: Check waits for a pick, then the answer reaches the
     // model's context.
@@ -93,7 +98,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
 
     // Ask opens its list of questions, and the first posts a request about this problem (host-ask.js covers the list,
     // host-tutor.js every kind of step).
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     assert.deepEqual(seen.messages, [], 'the list first: nothing is sent yet');
     await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
@@ -180,7 +185,7 @@ test('in a host that takes no messages the tutor box offers the text to copy ins
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list button').first().click();
     await until(() => frame.evaluate(() => !document.getElementById('copy').hidden), Boolean, 'the copy box');
     assert.match(await frame.locator('#copy-text').inputValue(), /^I’m starting the lesson “[^”]+”\. .* Can you explain this goal\?$/);
@@ -295,10 +300,10 @@ test('move freely: the step bar goes anywhere, any question can be skipped, and 
 
     // Settings: the whole lesson at once, with nothing to press to move on; then back to one step at a time.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2);
     assert.equal(await frame.locator('.btn-go:visible', { hasText: 'Continue' }).count(), 0);
-    await frame.locator('label.seg', { hasText: 'One step at a time' }).click();
+    await frame.locator('label.seg', { hasText: 'One step' }).click();
     assert.equal(await frame.locator('.step[data-state="now"]').count(), 1);
 
     // The look: dark, then the chat's own (this host names none, so the system's: light).
@@ -415,9 +420,10 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
     await until(() => seen.context, (c) => c.some((t) => /"sureButWrong":\["\\"check\\" #1/.test(t)), 'the confident mistake for the tutor');
 
-    // Start over (it asks first); a right guess says so and comes back in the review.
-    await now(frame).getByRole('button', { name: 'Start over' }).click();
-    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
+    // Start over, in Settings (it asks first); a right guess says so and comes back in the review.
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#restart').getByRole('button', { name: 'Start over' }).click();
+    await frame.locator('#restart').getByRole('button', { name: 'Clear and start again' }).click();
     await opened(frame);
     await toQuestions(frame);
     await now(frame).locator('.opt').nth(q.answer).click();

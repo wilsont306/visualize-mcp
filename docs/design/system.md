@@ -186,7 +186,9 @@ motion every duration is 0.
 
 ## 3. Layout by width
 
-The layout follows the width the page gets, not the display mode. Three widths, two breakpoints: 600 and 1050px.
+The layout follows the width the page gets, not the display mode. Three widths, two breakpoints: 600 and 1050px. No rule
+comes or goes by the frame's height: in the chat the frame is as tall as the card, so the browser would lay the whole card
+out again as a step grows past that height.
 
 | | Phone and narrow panel: under 600px | Chat and panel: 600 to 1049px | Full screen: 1050px and up |
 |---|---|---|---|
@@ -203,19 +205,31 @@ The layout follows the width the page gets, not the display mode. Three widths, 
 | Pseudocode in the run | folded to the line in play | folded to the line in play | open beside the bars |
 
 - The card's left edge is the same in every state at a given width (80px at 717 and 620, 484 at 1280, 16 on a phone),
-  the opening page included: the rail is there from the first view.
+  the opening page included: the rail is there from the first view. So is its top, 16px under the head.
 - The running head starts at the side column's left edge; the tools end at the card's right edge.
+- Where a scrollbar takes room (Windows), the page leaves it that room on a short step too, so nothing moves sideways from
+  a short step to a tall one.
 - Inline the page is as tall as its content; nothing scrolls inside it. A step should fit about 560px at 717, a
   missed question included, measured to the main button's foot. Where a known cap is smaller than a step, the step's longest
-  part folds (the opening list to its count line, the pseudocode to its line) and a line above the card offers full
-  screen.
+  part folds (the opening list to its count line, the pseudocode to its line) and a line under the step's heading, where
+  it does not move the card, offers full screen: "This step needs more room." and Expand (compact). Where the chat gives no
+  cap, a run, the 3D model and footage have the line.
 - In the side panel and full screen the page fills the height and scrolls as a whole; the foot sticks when the step is
   taller than the window, and the main button and the last line clear `safeAreaInsets.bottom` (Claude's message box) by
-  16px.
-- The rail never scrolls inside itself. When its rows are taller than the card inline, it shows the numbers around the
-  current step and "+N" at each cut end; "+N" opens Contents, which shows every step.
-- Under 360px: the Ask button shows its icon only (44 × 44, named "Ask"). The track shows the slots around the current step
-  with "+N" at each cut end when they don't all fit.
+  16px. The rail or the outline stays in view beside the card.
+- The head sticks there too, on a phone and over the whole lesson, which goes on for many screens: Ask is in reach on every
+  card. Once the page is under it, it has `--ds-surface` behind it from side to side and a hairline under it. What comes
+  into view there, brought by the page or by the keyboard, comes to rest 16px under it.
+- A text box the student goes to there comes into view whole, clear of the head and the foot. As a phone's keyboard takes
+  part of the view it stays, with the card's buttons where both fit, until they scroll. The line they type stays in view
+  too, with a line to spare after it. Where the host leaves less than 550px of the view clear, as with a phone's keyboard
+  up, the steps' 3D model scrolls away while they type how many tries worked.
+- The rail and the outline never scroll inside themselves. Inline they are as tall as the card, or as ten rows beside a
+  shorter one; in the side panel and full screen they end with the window. When their rows are taller than that, they show
+  the ones around the current step and "+N" at each cut end. On the rail "+N" opens Contents, which shows every step, at
+  the nearest one it counts; in the outline it shows the rows at that end.
+- Under 360px: the Ask button shows its icon only (44 × 44, named "Ask about this step", as at every width). The track shows
+  the slots around the current step with "+N" at each cut end when they don't all fit.
 
 ---
 
@@ -229,7 +243,13 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - Anatomy: the lesson's title; then Ask (icon and word), Full screen (or Back to the chat in full screen), Settings.
 - Sizes: title `--ds-cap`/600 `--ds-text-2`, one line, ellipsis. Tools 36 × 36 (44 on touch), icon 20, 4 apart. Ask is a
   compact secondary button (below).
+- A title in a right-to-left script starts at the right, and one cut short ends in "…" at the left. So does a step's name
+  in Contents, in the outline and in the Next line.
 - States: tool hover and open (`aria-expanded`): `--ds-fill` ground, `--ds-text` icon. Focus: the ring.
+- Ask is for the step the student is on; over the whole lesson, for the card they are reading. Its list opens in that card,
+  and Tab goes from Ask into it and back.
+- A view the chat turns down is said in one line, "The chat didn't move the lesson." (`--ds-cap`), in a row of its own under
+  what asked for it: the tools, the choice in Settings, or Expand. It goes with the step.
 - Must not: hold the step's name, a count, or anything that changes as the student moves; grow a second row except on a
   phone.
 
@@ -304,8 +324,13 @@ Five kinds. One state set for all of them.
   disc at the right. The Contents tool's icon sits on the numbers' centre line.
 - States: current: a 3px `--ds-text` bar at the left, 20px tall, number in `--ds-text`/600. Right ✓ / missed ✗ / unsure ?:
   the number stays and its disc sits beside it, filled in the result's colour, the glyph in `--ds-on-mark`. Done with
-  nothing to mark (read, watched): a ✓ disc filled `--ds-control`. Not tried: the number alone in `--ds-text-2`. Hover:
-  `--ds-fill`. Focus: the ring inside. Contents open: the tool pressed.
+  nothing to mark (read, watched): a ✓ in `--ds-text-2` in a ring of `--ds-control`, not filled, so it differs from right
+  without colour. Not tried: the number alone in `--ds-text-2`. Hover: `--ds-fill`. Focus: the ring inside. Contents open:
+  the tool pressed.
+- The current step's mark shows if it is a result, or if the student was there before: a step just opened is not read yet.
+- In the reader's own colours a result's disc is filled in their text's colour, and the ring of a step done is not.
+- Review is one row however many cards it has. Once they are gone over, it has the mark of the one that went least well.
+- The numbers' column, and the rail with it, grows with the text size.
 - One Tab stop; arrows, Home and End move inside it.
 - Must not: show names (they can give away an answer; names live in Contents); scroll inside itself; colour a number to
   show a result.
@@ -313,12 +338,17 @@ Five kinds. One state set for all of them.
 ### Contents in the card's place (600 to 1049px)
 
 - Anatomy: "Contents" heading with "5 steps · about 6 min" beside it (`--ds-cap` `--ds-text-2`); a ruled list of rows; foot
-  with "Back to step N ↵".
+  with "Back to step N ↵" (or the goal, the review, the recap).
 - Rows: number or icon (24px column, `--ds-text-2`); name (`--ds-body`, one line) over its summary (`--ds-cap` `--ds-text-2`,
   one line, ellipsis, whole text in the row's name); at the right how it went: the 24px disc and its word ("Read",
   "Watched", "Correct", "Not quite", "Not sure"), or "You are here". Padding 8 × 12; hairlines between.
+- The other words: "Seen", "Skipped", "Put right" and "Explained" (in the review), "Learnt" (flashcards), "Ran it", "6 of 10
+  worked" (Try it). Done in part: "1 of 2 tried", with no mark. Not tried: neither.
+- On a phone the name has the row to itself beside the disc and wraps whole; the word goes before the summary, on the line
+  under it.
 - States: current: the margin rule and the name at 600. Hover: `--ds-fill`. Picking a row opens that step in the card.
-  Esc, the Contents tool or the main button return.
+  Esc, the Contents tool or the main button return, with the card where it was in the view. In the chat, which may have
+  scrolled to the end of a long list, the step's heading comes back onto the screen.
 - Must not: open over the card, scroll inside a box, or show more than one line of summary.
 
 ### The outline (1050px and up)
@@ -328,7 +358,8 @@ Five kinds. One state set for all of them.
 - Sizes: 352 wide; rows padded 8 / 8 / 8 / 12, radius 8; name `--ds-cap`/600 `--ds-text`, summary `--ds-cap`/400
   `--ds-text-2`, one line each.
 - States: current: `--ds-fill` ground, 3px `--ds-text` bar at the left, number `--ds-text-2`. Done, missed, unsure: the mark.
-  Hover: `--ds-fill`. Folded: the rail, in the outline's column, so the card does not move.
+  Hover: `--ds-fill`. Folded: the rail, at the end of the outline's column by the card, so the card does not move, nor does
+  the tool that folds and opens it. That tool is not pressed while the outline is open: what it opened is all there to see.
 - Must not: wrap a name to two lines, float, or push the card sideways when it folds.
 
 ### The phone's bar (under 600px)
@@ -337,6 +368,7 @@ Five kinds. One state set for all of them.
 - Sizes: all 44 tall. Track: one slot per step, 4px apart: a 16px disc with a 10px ✓, ✗ or ?, filled as in the rail; an
   8px ring in `--ds-control` for not tried; the current step a 16px disc in `--ds-text` with its number. When the slots
   don't fit, those around the current step show, with "+N" at each cut end.
+- In the side panel and full screen it stays at the top of the view.
 - Must not: rely on colour alone (each slot has a shape); be sticky inline (the chat scrolls, not the page).
 
 ### Answer options
@@ -438,6 +470,11 @@ Five kinds. One state set for all of them.
   96px column) and a segment group: Show (One step · Whole lesson), Mode (Match the chat · Light · Dark), Text (Normal ·
   Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and in the panel and full screen Style
   (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
+- On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label. At any width
+  the column grows with a label too wide for it (larger text): a label stays on one line.
+- "Start over" asks in its place: "Clear your answers and start again?", "Clear and start again" and "Keep my answers", where
+  the keyboard is.
+- It and Contents take each other's place, and what plays in the step stops as either opens.
 - With Style goes one caption line, beside its segments or under them: "In the chat, lessons keep Claude's look."
 - Esc closes it. Enter on a segment chooses it, never presses Done.
 - Must not: use a select or a list; push the card down; stay open over the step.
