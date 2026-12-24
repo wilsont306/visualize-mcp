@@ -228,7 +228,7 @@ export function sameText(typed, accepted) {
   const ending = plain(want).trim();
   if (/^'\p{L}{1,2}$/u.test(ending)) return plain(typed).replace(/^[\s"`]+|[\s"`.,;:!?]+$/g, '') === ending;
   let [t, a] = [typed, want].map((s) => bare(plain(s)));
-  if (t === `'${a}'` || t === `"${a}"`) return true;
+  if (t === `'${a}'` || t === `"${a}"`) return true; // '6'' for 6'
   const primes = PRIMES.test(a);
   if (primes) [t, a] = primed(t, a);
   t = stripped(t, a);
@@ -240,8 +240,8 @@ export function sameText(typed, accepted) {
   // ".card-title", ":first-child" and "--dry-run" are no words but names in code.
   const words = PLAIN.test(a) && !/^[-.:]/.test(unwrapped(plain(want)));
   if (same(t, a, words)) return true;
-  // The A of "A minor" is a note, and that of "A positive" a blood group.
-  if (/^A (?:minor|major|flat|sharp|natural|positive|negative)\b/.test(want)) return false;
+  // The A of "A minor" is a note, and that of "A positive" a blood group. (But "A negative number" is "negative number".)
+  if (/^A /.test(want) && /^a (?:(?:flat |sharp )?(?:minor|major)|flat|sharp|natural|positive|negative)$/.test(a)) return false;
   const [front, lead] = [t, a].map((s) => (NO_LEAD.test(s) ? '' : s.match(LEAD)[0]));
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length), words);
 }

@@ -152,7 +152,9 @@ test('in plain words a hyphen is a space, and a word in front may be left out', 
     // A note or a blood group. But "a minor" is a person.
     ...['minor', 'major', 'flat', 'sharp', 'natural', 'positive', 'negative'].map((rest) => [`A ${rest}`, [`a ${rest}`, `A-${rest}`], [rest]]),
     ['A flat major', ['A-flat major'], ['flat major', 'A major']],
+    ['A Minor.', ['a minor'], ['minor']],
     ['a minor', ['minor'], []],
+    ['A negative number', ['negative number'], []],
     ['A minority', ['minority'], []],
     // The "a" is a letter or part of the amount, or a word in Spanish, Italian or French.
     ...['and b', 'or b', 'in words', 'is None', 'if x else b', 'few', 'little'].map((rest) => [`a ${rest}`, [], [rest]]),
