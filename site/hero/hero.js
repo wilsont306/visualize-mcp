@@ -41,6 +41,7 @@ async function show(subject) {
 }
 const words = () => tabs.find((tab) => tab.dataset.subject === chosen).dataset.asks;
 for (const tab of tabs) tab.addEventListener('click', () => { show(tab.dataset.subject); ask(words()); });
-new ResizeObserver(() => made[chosen]?.resize()).observe(box); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
+const fit = () => made[chosen]?.resize(), sharpen = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); sharpen(); }, { once: true });   // `sharpen`: the browser's zoom, or another screen, gives a pixel more dots or fewer
+new ResizeObserver(fit).observe(box); sharpen(); new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
 calm.addEventListener('change', () => { for (const one of Object.values(made)) one.calm(); run(); }); small.addEventListener('change', () => { for (const [subject, [kit]] of Object.entries(SCENES)) if (kit === 'drawn') { made[subject]?.off(); delete made[subject]; } show(chosen); });
 show(chosen); setTimeout(() => ask(words()), ANYTHING);

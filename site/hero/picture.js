@@ -21,7 +21,7 @@ export function picture(frame, scene, { calm, phone }) {
   const light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, stage = frame.appendChild(html('div', 'hero-stage drawn')), canvas = renderer.domElement, marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
   const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip: `calc(100% - ${grip}px)`, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - CLEAR[+!phone]); cut = true; wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
-  let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0; const full = Math.min(2, devicePixelRatio); let dots = full;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved
+  let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0, full = 1, dots = 1;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved; `full`: how many dots to a pixel this screen shows, and `dots`: how many are drawn
 
   /* ---- Where the reader stands: what he looks at, how far off, how steeply, from which side, and how far aside of the middle that is shown ---- */
   const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, home = null;   // `close`: what one has gone up to; `home`: the name that gets the focus back
@@ -33,7 +33,7 @@ export function picture(frame, scene, { calm, phone }) {
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
   const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, 0] : [.11, 0] });
   const size = () => {
-    W = stage.clientWidth; H = stage.clientHeight; k = Math.min(H / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = tale ? beside(told.view(tale.t)) : close ? beside(close) : whole; look(); line.resize();
+    W = stage.clientWidth; H = stage.clientHeight; full = dots = Math.min(2, devicePixelRatio); k = Math.min(H / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = tale ? beside(told.view(tale.t)) : close ? beside(close) : whole; look(); line.resize();
   };
   const fly = (ms) => {
     const { from, to, long } = glide, u = ease(glide.t = Math.min(1, glide.t + ms / long)), far = Math.exp(mix(Math.log(from.far), Math.log(to.far), u)), v = Math.abs(from.far - to.far) < .05 * to.far ? u : (far - from.far) / (to.far - from.far), all = (a, b) => a.map((c, i) => mix(c, b[i], v));
