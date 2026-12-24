@@ -31,7 +31,7 @@ export function layout(d) {
   // In pixels: room for names at the left, between the two and at the right; over the tip; and under the foot.
   const LEFT = 165, BETWEEN = 96, RIGHT = 80, OVER = 10, UNDER = 15, { W, H, k } = d, court = d.phone ? 11 : 27, side = HALF + court, piece = (PIECE[1] - PIECE[0]) * TIMES, tall = TOP + ROCK + 4;   // the tip is further back than the cut, so on the page it is 4 m higher
   const spare = W - LEFT - BETWEEN - RIGHT, high = (H - OVER - UNDER) / tall, beside = Math.min(high, spare / (2 * side + piece));
-  const both = beside > 1.15, q = both ? beside : Math.min(high, W * .85 / HALF / 2);   // pixels for a metre. Where both would be too small to read, the pyramid stands alone.
+  const both = beside > 1.3, q = both ? beside : Math.min(high, W * .85 / HALF / 2);   // pixels for a metre. Where both would be too small to read, the pyramid stands alone.
   const over = OVER + (high - q) * tall / 2, foot = over + tall * q, edge = Math.max(0, spare - (2 * side + piece) * q - 48) / 2;
   const stand = (x, y, metre) => { const { z } = d.under(0, y), s = d.spot(V(0, 0, z))[2] * k; return { x: (x - W / 2) / s, z, size: metre / s }; };
   return { both, q, court, side, over, whole: stand(both ? W - RIGHT - edge - side * q : W / 2, foot, q), piece: stand(LEFT + edge - PIECE[0] * TIMES * q, foot - 10, TIMES * q) };
