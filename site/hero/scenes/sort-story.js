@@ -11,7 +11,8 @@ const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
 // From each row to the next: when the merging begins, and when the numbers set out, in the order in which they are taken (out of the list the outer ones first).
 const ROUNDS = [{ out: LIST.map((_, i) => 2.4 + Math.min(i, MANY - 1 - i) * .13) }, { from: 4, out: [4.55, 5.05] }, { from: 6.2, out: [6.7, 7.35, 8, 8.35] }, { from: 9.2, out: [10.1, 11.3, 11.95, 12.5, 13, 13.45, 13.85, 14.15] }];
 // When the rows empty, from the front to the back, when the list is cut, in the middle, in quarters and all through, when the marker runs over the sorted list and when the colours come back, from the back to the front; and how much later each one follows.
-const EMPTY = [.1, .15], CUTS = [1.6, .28], DONE = [15.2, .09], BACK = [15.2, .12], PALE = .62;   // `PALE`: how pale a place is that its number has left
+const EMPTY = [.1, .15], CUTS = [1.6, .28], DONE = [15.2, .09], BACK = [15.2, .12], HOME = 15.6, PALE = .62;   // `HOME`: when the reader goes back; `PALE`: how pale a place is that its number has left
+const READ = [3.92, .45, 1.5];         // the corner of the card with the code in the last merge, and how much larger it is there, so that one can read which line is at work
 const soft = (t, a, b) => smooth(a, b, t), stroke = (t, a, b, quick = .16) => [soft(t, b, b + quick), soft(t, a, a + quick)], HERE = {};   // `stroke`: from where to where, of 1, the marker goes that is drawn at `a` and wiped off at `b`; `HERE`: a thing where it was cut
 // A thing that was cut to stand one way, so that it stands another way: { at, wide } each.
 const moved = ({ at: [x, y, z], wide: was }, { at, wide }) => { const s = wide / was; return { p: V(at[0] - x * s, at[1] - y, at[2] - z * s), size: [s, 1, s] }; };
@@ -51,8 +52,8 @@ export function story(phone) {
   // … and the round plates: they lie on the rims of the trays until something is asked there. `beat`: they swell a little with each comparison.
   const asked = ({ from, out }, t) => out.slice(0, -1).reduce((s, o) => s + soft(t, o - .3, o - .05) * (1 - soft(t, o, o + .25)), 0), plate = ([r, x, z, R, h], t) => { const down = empties(r + 1), up = ROUNDS[r].from, high = mix(h, rows[r][5] + .4 * R, soft(t, down, down + .45) * (1 - soft(t, up - .45, up))); return { at: to(x, z, high), wide: R * small(high) * (1 + .1 * asked(ROUNDS[r], t)) }; };
 
-  // The card with the code is down in the page until the last merge.
-  const card = (t) => { const down = soft(t, .1, .5) * (1 - soft(t, ROUNDS[LAST - 1].from - .5, ROUNDS[LAST - 1].from)); return down < 1 ? { p: V(0, -down * (CARD.high + .03), 0) } : null; };
+  // The card with the code is down in the page until the last merge. There it comes up larger (`READ`), and when all is in order it goes back with the reader. `home`: how far it is at its own place, from 0 to 1.
+  const card = (t) => { const { from } = ROUNDS[LAST - 1], down = soft(t, .1, .5) * (1 - soft(t, from - .5, from)), home = t < from - .5 ? 1 : soft(t, HOME, END - .1), [x, z, wide] = [...L.card, 1].map((v, i) => mix(READ[i], v, home)), [X, y, Z] = to(x, z, CARD.high); return down < 1 ? { at: [X, y - down * (CARD.high + .03), Z], wide } : null; };
 
   /* What the marker marks. `lay`: a stroke from `a` to `b`, of 1, across a place: its middle, how wide and how deep it is. */
   const lay = ([a, b], [x, y, z], wide, deep) => (b > a ? { p: V(x + wide * ((a + b) / 2 - .5), y, z), size: [wide * (b - a), 1, deep] } : null), face = (s, { at: [x, y, z], wide, high }) => lay(s, [x, y + high + .0035 * wide, z], wide, wide);   // on the face of a number the marker lies under the digits
@@ -63,7 +64,7 @@ export function story(phone) {
     for (const trip of trips.slice(1).flat()) if (t >= trip.front) mark(MARKS.stroke + ORDER.indexOf(trip.n), face(stroke(t, trip.front, trip.in + .05), stands(trip, t)));   // the two in front of each merge, and the one that goes, until it is there
     ORDER.forEach((_, k) => { const a = DONE[0] + k * DONE[1]; mark(MARKS.stroke + k, face(stroke(t, a, a + .5), stack(L, LAST, k))); });
     const [[, z0, , z1]] = frames(L, 0), deep = z1 - z0 + .26, high = rows[0][5] + ORDER.at(-1) * SHEET; for (let i = 0; i < MANY - 1; i++) { const level = i === 3 ? 0 : i % 4 === 1 ? 1 : 2, [a, b] = stroke(t, CUTS[0] + level * CUTS[1], trips[0][i].out - .1, .2), [x, , z] = to(across(L, 0, i) + rows[0][2] / 2, (z0 + z1) / 2, high); if (b > a) mark(MARKS.cut + i, { p: V(x, high, z + deep * ((a + b) / 2 - .5)), size: [.055, 1, deep * (b - a)] }); }
-    if (L.card) for (const [i, a, b] of works) { const line = LINES[i], inset = line.search(/\S/), many = line.trim().length + 1, [x, , z] = to(...L.card, CARD.high), one = CARD.size * .6; mark(MARKS.line + i, lay(stroke(t, a, b, .1), [x + CARD.inset + (inset + many / 2 - .5) * one, CARD.high + .0015, z + CARD.first + i * CARD.row - CARD.size * .36], many * one, CARD.row * .92)); }
+    const code = L.card && card(t); if (code) for (const [i, a, b] of works) { const { at: [x, y, z], wide: s } = code, line = LINES[i], inset = line.search(/\S/), many = line.trim().length + 1, one = CARD.size * .6 * s; mark(MARKS.line + i, lay(stroke(t, a, b, .1), [x + CARD.inset * s + (inset + many / 2 - .5) * one, y + .0015, z + (CARD.first + i * CARD.row - CARD.size * .36) * s], many * one, CARD.row * .92 * s)); }
     plates.forEach((one, i) => { const { from, out } = ROUNDS[one[0]], [a, b] = stroke(t, from, out.at(-2) + .15, .2), { at: [x, y, z], wide } = plate(one, t), r = wide * (1 + .24 * (b - a)); if (b > a) mark(MARKS.rim + i, { p: V(x, y - .06, z), size: [r, 1, r] }); });
     return list;
   }
@@ -74,12 +75,12 @@ export function story(phone) {
     put(light, t) {
       const told = t !== undefined; light.put('numbers', ROWS.flatMap((_, r) => ORDER.map((_, k) => (told ? number(r, k, t) : HERE)))); trips.forEach((all, r) => light.put(`way ${r}`, all.flatMap((trip) => (told ? paper(trip, t) : Array(SECTIONS).fill(HERE)))));
       light.put('plates', plates.map((one) => { if (!told) return HERE; const [, x, z, R, h] = one, { at, wide } = plate(one, t), s = wide / (R * small(h)); return { p: V(...to(x, z, h).map((c, k) => at[k] - c * s)), size: s }; }));
-      if (L.card) light.put('card', [told ? card(t) : HERE]); light.put('called', [told ? null : HERE]); light.put('marks', told ? marks(t) : null);
+      if (L.card) { const code = told && card(t); light.put('card', [told ? code && moved({ at: to(...L.card, CARD.high), wide: 1 }, code) : HERE]); } light.put('called', [told ? null : HERE]); light.put('marks', told ? marks(t) : null);
     },
     // Where one looks at `t`: down the page with the numbers, up to the last merge and the code, and back.
     view(t) {
-      const all = phone ? [[0, 0, -.2, 3.46]] : [[3.8, 0, -1.2, 2], [5, 0, -.55, 2], [6.1, 0, -.55, 2], [7.2, 0, .1, 2.05], [9, 0, .1, 2.05], [10, .95, .95, 2.1]], q = all.findLastIndex(([at]) => t >= at), [a, ...from] = all[Math.max(0, q)], [b, ...next] = all[q + 1] ?? all.at(-1), [x, z, r] = from.map((v, k) => mix(v, next[k], b > a ? soft(t, a, b) : 1));
-      return { at: [x, .1, z], r, rise: L.eye.rise, turn: 0, whole: soft(t, 15.6, END - .1) };
+      const all = phone ? [[0, 0, -.2, 3.46]] : [[3.8, 0, -1.2, 2], [5, 0, -.55, 2], [6.1, 0, -.55, 2], [7.2, 0, .1, 2.05], [8.3, 0, .1, 2.05], [9.3, 1.5, .95, 2.35]], q = all.findLastIndex(([at]) => t >= at), [a, ...from] = all[Math.max(0, q)], [b, ...next] = all[q + 1] ?? all.at(-1), [x, z, r] = from.map((v, k) => mix(v, next[k], b > a ? soft(t, a, b) : 1));
+      return { at: [x, .1, z], r, rise: L.eye.rise, turn: 0, whole: soft(t, HOME, END - .1) };
     },
   };
 }
