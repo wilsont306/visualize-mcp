@@ -1,7 +1,7 @@
 // Cuts Khufu's pyramid, opened from top to bottom, out of sheets of stone. Runs in the worker; the plan says where everything lies, in metres.
 import { Pile, V, crowd, disc, hyp, lift, mix, random, rgb, steps, tint } from '../sheets.js';
 import { letters, shapes as printed } from '../letters.js';
-import { BACK, BEAMS, BEDS, BEHIND, COFFIN, CRACK, DEEP, DUG, EDGES, GALLERY, HALF, HEART, HIDDEN, HOLLOWS, LIMB, LINED, METRE, NICHE, PLUG, REACH, ROOFS, SHAFTS, SLABS, TOP, TOWER, UNSEEN, WALLS, WAY, WELL, apart, at, box, courses, eye, hides, lean, nearest, nearestOf, over, rock, stone, wide } from '../plans/pyramid.js';
+import { BACK, BEAMS, BEDS, BEHIND, COFFIN, CRACK, DEEP, DUG, EDGES, GALLERY, HALF, HEART, HIDDEN, HOLLOWS, LIMB, LINED, METRE, NICHE, PLUG, REACH, ROOFS, SHAFTS, SINK, SLABS, TOP, TOWER, UNSEEN, WALLS, WAY, WELL, above, apart, at, below, box, cased, courses, dug, eye, lean, lined, nearestOf, over, rock, stone, way, wide } from '../plans/pyramid.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in.
 const INK = 0x1f2f57, P = {
@@ -9,37 +9,51 @@ const INK = 0x1f2f57, P = {
   room: [0xd1604c, 0xf9bda8], roomInk: 0x7a2323, granite: [0x9e2f31, 0xd9695a], graniteInk: 0x7a2323, dark: 0x7c2526,
   rock: [0x8791b4, 0xe3e6f0], rockInk: 0x4a5478,
 };
+const DUGOUT = { top: P.room[0], print: 0xd46a58, ink: .7 };   // what is only dug and not lined
 const WALL = .055 * 255, EDGE = [P.rockInk, 1.1, 1.6], bed = (i) => .045 + i * .013;   // the line of the ground, and how black the beds of the rock are on the page
 
-/* ---- A pile that lies on the reader's lines of sight, so that he sees everything just where the figure on the page has it, however high it stands ---- */
+/* ---- A pile that lies on the reader's lines of sight, so that he sees everything just where the figure on the page has it, however high it stands. A height is one for all of a thing, or goes with the height above the pavement: y(h). ---- */
+const high = (y, h) => (typeof y === 'function' ? y(h) : y);
 class Relief extends Pile {
-  constructor(lifted) { super(); this.lifted = lifted; }
+  constructor(lifted) { super(); this.lifted = lifted; this.top = null; }
   // a place of the plan at a height, and a line drawn along such places
-  spot(place, y) { return this.lifted(...at(place), y); }
+  spot(place, y) { return this.lifted(...at(place), high(y, place[1])); }
   line(list, y) { return list.map((p) => this.spot(p, y)); }
   // … and along the edge of a sheet at that height, where it bends down
-  edge(list, y, bevel) { return this.line(list, y).map(([x, , z]) => [x, y - bevel, z]); }
-  // a strip along places [n, h, y], so many metres broad
-  way(list, broad, use) { return this.strip(list.map(([n, h, y]) => this.spot([n, h], y)), broad * METRE, use); }
-  sheet(shapes, use) {
-    const up = (l) => l.map(([x, z]) => { const [u, , v] = this.lifted(x, z, use.y); return [u, v]; }), from = this.print.length; super.sheet([shapes].flat().map(({ outer, holes }) => ({ outer: up(outer), holes: holes.map(up) })), use);
+  edge(list, y, bevel) { return this.line(list, y).map(([x, top, z]) => [x, top - bevel, z]); }
+  // what lies between two lines of the plan that have as many points, at that height
+  laid(one, other, y, { top, print, ink }) {
+    const tone = rgb(top), flat = [...rgb(print), ink * 255], put = (p) => this.put(...this.spot(p, y), 0, 1, 0, tone, flat);
+    one.forEach((b, i) => { if (!i) return; const a = one[i - 1], n = metres(a, b); for (let k = 0; k <= n; k++) { put(between(a, b, k / n)); const q = put(between(other[i - 1], other[i], k / n)); if (k) this.index.push(q - 3, q - 1, q - 2, q - 2, q - 1, q); } }); return this;
+  }
+  // a strip along a line of the plan, so many metres broad
+  way(list, y, broad, use) { return this.strip(this.line(list, y), broad * METRE, use); }
+  // Every corner of a sheet is lifted by itself, so that a sheet can also slope.
+  sheet(shapes, { y, ...use }) {
+    const from = this.print.length; this.top = y; super.sheet(shapes, { ...use, y: 0 }); this.top = null;
     for (let i = from; i < this.print.length; i += 4) if (this.normal[i + 1] < .1) this.print[i + 3] = WALL; return this;   // The figure has no walls: on the page they are as grey as the stone they stand before.
   }
-  // The front of what stands on the ground, from one place to another, down to the rock. The figure is flat, so on the page this is part of the rock.
-  front(n0, n1, y, side) { const flat = [...rgb(side), bed(0) * 255], v = [[n0, y], [n1, y], [n1, -.12], [n0, -.12]].map(([n, low]) => { const [x, , z] = this.spot([n, -.1], y); return this.put(x, low, z, 0, .1, 1, rgb(side), flat); }); this.index.push(v[0], v[1], v[2], v[0], v[2], v[3]); return this.pen(this.line([[n0, 0], [n1, 0]], y), [P.stoneInk, .6, 0]).pen([y, -.03].map((low) => { const [x, , z] = this.spot([n1, -.15], y); return [x, low, z]; }), [P.stoneInk, .5, 0]); }
+  raised([x, y, z]) { const top = high(this.top, above(z)), [u, , v] = this.lifted(x, z, top); return [u, top + y, v]; }
+  put(x, y, z, ...more) { return this.top === null ? super.put(x, y, z, ...more) : super.put(...this.raised([x, y, z]), ...more); }
+  pen(line, ...more) { return super.pen(this.top === null ? line : line.map((p) => this.raised(p)), ...more); }
+  // The front of what stands on the ground, from one place to another, from the edge of its sheet down to the rock. The figure is flat, so on the page this is part of the rock.
+  front(n0, n1, y, side, bevel = 0) {
+    const down = (n, h, to) => to.map((low) => { const [x, , z] = this.spot([n, h], y); return [x, low, z]; }), edge = y - bevel, flat = [...rgb(side), bed(0) * 255], v = [...down(n0, -.1, [edge, -.12]), ...down(n1, -.1, [edge, -.12])].map((p) => this.put(...p, 0, .1, 1, rgb(side), flat));
+    this.index.push(v[0], v[2], v[3], v[0], v[3], v[1]); return this.pen(this.edge([[n0, 0], [n1, 0]], y, bevel), [P.stoneInk, .6, 0]).pen(down(n1, -.15, [edge, -.03]), [P.stoneInk, .5, 0]);
+  }
 }
 
 /* ---- Outlines put together and taken from one another. A region is a list of loops, with the inside on the left hand. ---- */
 const sides = (l) => l.map((a, i) => [a, l[(i + 1) % l.length]]), has = (loops, [x, y]) => { let odd = false; for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > y) !== (l[j][1] > y) && x < (l[j][0] - l[i][0]) * (y - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd; return odd; };
 const broken = (loops, by) => { const walls = by.flatMap(sides); return loops.flatMap(sides).flatMap(([a, b]) => { const u = b[0] - a[0], v = b[1] - a[1], ts = [0, 1]; for (const [c, d] of walls) { const s = d[0] - c[0], t = d[1] - c[1], k = u * t - v * s; if (!k) continue; const p = ((c[0] - a[0]) * t - (c[1] - a[1]) * s) / k, q = ((c[0] - a[0]) * v - (c[1] - a[1]) * u) / k; if (p > 0 && p < 1 && q >= 0 && q <= 1) ts.push(p); } ts.sort((p, q) => p - q); return ts.slice(1).map((t, i) => [ts[i], t]).filter(([p, q]) => q - p > 1e-9).map((e) => e.map((t) => [a[0] + u * t, a[1] + v * t])); }); };
 const linked = (list) => { const key = ([x, y]) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`, next = new Map(list.map(([a, b]) => [key(a), [a, b]])), loops = []; while (next.size) { let [k] = next.keys(); const l = []; while (next.has(k)) { const [a, b] = next.get(k); next.delete(k); l.push(a); k = key(b); } if (l.length > 2) loops.push(l); } return loops; };
-const middle = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ALL = box(-300, 300, -99, 99), joined = (a, b) => linked([...broken(a, b).filter((e) => !has(b, middle(e))), ...broken(b, a).filter((e) => !has(a, middle(e)))]), less = (a, b) => linked([...broken(a, b).filter((e) => !has(b, middle(e))), ...broken(b, a).filter((e) => has(a, middle(e))).map(([p, q]) => [q, p])]);
+const between = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)], middle = ([a, b]) => between(a, b, .5), ALL = box(-300, 300, -99, 99), joined = (a, b) => linked([...broken(a, b).filter((e) => !has(b, middle(e))), ...broken(b, a).filter((e) => !has(a, middle(e)))]), less = (a, b) => linked([...broken(a, b).filter((e) => !has(b, middle(e))), ...broken(b, a).filter((e) => has(a, middle(e))).map(([p, q]) => [q, p])]);
 const all = (list) => list.map((l) => [l]).reduce(joined), within = (a, l) => less(a, less([ALL], [l]));   // `within`: what of a region lies in an outline
 // … without the corners that are nearer to the one before than `least`: those two become one, halfway
-const tidy = (l, least = .31) => { const i = l.findIndex((a, i) => { const b = l[(i + 1) % l.length]; return hyp(a[0] - b[0], a[1] - b[1]) < least; }); if (i < 0) return l; const j = (i + 1) % l.length, one = middle([l[i], l[j]]); return tidy(l.map((p, k) => (k === i ? one : p)).filter((_, k) => k !== j), least); };
+const tidy = (l, least = .36) => { const i = l.findIndex((a, i) => { const b = l[(i + 1) % l.length]; return hyp(a[0] - b[0], a[1] - b[1]) < least; }); if (i < 0) return l; const j = (i + 1) % l.length, one = middle([l[i], l[j]]); return tidy(l.map((p, k) => (k === i ? one : p)).filter((_, k) => k !== j), least); };
 const GLASS = .8;   // Over all that stands: from there a line of the page is seen whole, as if nothing stood before it
 // The white stone around the ways, as thick as this. That of the way up ends where the way down passes it.
-const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, thinner = 0) => { const l = wider(HOLLOWS[k], thick(k) - thinner); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
+const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, more = 0) => { const l = wider(HOLLOWS[k], thick(k) + more); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
 const NEAR = 140;   // from how many pixels to a unit the stones are drawn in their real size
 // how large an outline is, and less than nothing for a hole
 const size = (l) => sides(l).reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1], 0) / 2;
@@ -48,49 +62,57 @@ const wider = (l, by) => { const e = sides(l).map(([a, b]) => { const x = b[1] -
 // … and as the shapes that sheets are cut to
 const LEAST = .02, shapes = (loops) => { const holes = loops.filter((l) => size(l) < -LEAST); return loops.filter((l) => size(l) > LEAST).map((outer) => ({ outer: outer.map(at), holes: holes.filter((h) => has([outer], h[0])).map((h) => h.map(at)) })); }, plain = (l) => ({ outer: l.map(at), holes: [] }), turned = (l) => (size(l) > 0 ? l : [...l].reverse());
 
-const along = (line, long = 1) => line.flatMap((b, i) => { if (!i) return [b]; const a = line[i - 1], n = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / long); return Array.from({ length: n }, (_, k) => [mix(a[0], b[0], (k + 1) / n), mix(a[1], b[1], (k + 1) / n)]); });
+// how many pieces of a metre there are from one place to another; and a line with a point at each
+const metres = (a, b) => Math.ceil(hyp(b[0] - a[0], b[1] - a[1])), along = (line) => line.flatMap((b, i) => { if (!i) return [b]; const a = line[i - 1], n = metres(a, b); return Array.from({ length: n }, (_, k) => between(a, b, (k + 1) / n)); });
 
 export function* parts(phone) {
-  const { to: lifted } = lift(eye(phone)), pile = () => new Relief(lifted), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), rnd = random(5);
+  const { to: lifted } = lift(eye(phone)), under = below(phone), pile = () => new Relief(lifted), thing = (part, p, use) => ({ part, ...p.arrays, ...use }), rnd = random(5);
 
-  const foot = [box(-200, 200, -60, 0)], beyond = [[[HALF - .4, 0], [200, 0], [200, TOP], [-.4, TOP]]];   // what lies in the rock, and what lies outside in the north
+  const foot = [box(-200, 200, -60, 0)], low = box(-200, 200, -60, SINK), beyond = [[[HALF - .4, 0], [200, 0], [200, TOP], [-.4, TOP]]];   // what lies in the rock; what lies so low that the way down sinks there; and what lies outside in the north
 
   const cracks = [];   // those in the first bed of the rock, for all that stands over it to draw on the page
 
   /* The rock, in beds that go down step by step, with the ways cut into it. */
   {
-    const p = pile(), tone = steps(P.rock[1], P.rock[0], BEDS.length + 1), dug = [HOLLOWS.down, HOLLOWS.low, HOLLOWS.unfinished, HOLLOWS.blind];
+    const p = pile(), tone = steps(P.rock[1], P.rock[0], BEDS.length + 1), hollow = [HOLLOWS.down, HOLLOWS.low, HOLLOWS.unfinished, HOLLOWS.blind];
     BEDS.forEach((b, i) => {
       const line = ({ h, wave }) => Array.from({ length: 81 }, (_, k) => { const n = 160 - k * 4; return [n, h + wave(n)]; }), under = BEDS[i + 1] ?? { h: -60, wave: () => 0 };
       p.sheet(shapes(less([[...line(b), ...line(under).reverse()]], [HOLLOWS.unfinished])), { y: b.y, t: .1, top: tone[i], side: tint(tone[i], 0xffffff, .55), print: tint(tone[i], 0xffffff, .4), ink: bed(i), pen: [P.rockInk, .6], bevel: .008 });
     });
     for (const n of REACH) p.pen(p.line([[n, 0], [Math.sign(n) * (HALF - 14), 0]], .003), EDGE);
     // … with cracks in it. Those of the first bed run on under the pyramid, where on the page its front stands over them.
-    BEDS.forEach((b, i) => { const under = BEDS[i + 1]; if (under) for (let n = 142 - rnd() * 12; n > -130; n -= 9 + rnd() * 16) { const top = b.h + b.wave(n), low = under.h + under.wave(n) + .1, on = Array.from({ length: 4 }, (_, k) => [n + (k ? (rnd() - .5) * 1.6 : 0) + k * .4, mix(top, low, k / 3)]); if (Math.min(...dug.map((l) => apart(on[1], l))) < 3) continue; p.pen(p.line(on, b.y + .001), [P.rockInk, .45, i ? .4 : 0]); if (!i) cracks.push(on); } });
+    BEDS.forEach((b, i) => { const under = BEDS[i + 1]; if (under) for (let n = 142 - rnd() * 12; n > -130; n -= 9 + rnd() * 16) { const top = b.h + b.wave(n), low = under.h + under.wave(n) + .1, on = Array.from({ length: 4 }, (_, k) => [n + (k ? (rnd() - .5) * 1.6 : 0) + k * .4, mix(top, low, k / 3)]); if (Math.min(...hollow.map((l) => apart(on[1], l))) < 3) continue; p.pen(p.line(on, b.y + .001), [P.rockInk, .45, i ? .4 : 0]); if (!i) cracks.push(on); } });
     yield thing('rock', p);
   }
 
-  /* The core: rough blocks in courses. Towards the rooms they are taken away, step by step. From near one sees them in their real size. */
+  /* The core: rough blocks in courses. Towards the rooms they are taken away, step by step, and they end where the walls of those stand on them. From near one sees them in their real size. */
   {
-    const tone = steps(P.stone[1], P.stone[0], 9), rooms = all([...['down', 'up', 'level', 'queen', 'gallery', 'ante'].map((k) => lining(k, .1)), TOWER]), rim = [...rooms, wider(BEHIND, -.1)], under = [...rooms.map((l) => l.map(([n, h]) => [n, h - .8 * hides(phone, LINED - .02)])), HIDDEN], toRim = nearestOf(rim), toUnder = nearestOf(under), ring = Math.max(...UNSEEN.map(over));   // … and where the rooms stand before the stone, which ends behind them
+    const tone = steps(P.stone[1], P.stone[0], 9), rooms = all([...['down', 'up', 'level', 'queen', 'gallery', 'ante'].map((k) => lining(k)), TOWER]), corners = rooms.map((l) => broken([l], [low, ...foot]).map(([p]) => p)), corridor = joined([wider(BEHIND, -.1)], [HIDDEN]), ring = Math.max(...UNSEEN.map(over));
+    // … `covered`: what the rooms are on the page; `walls`: where they stand on stone that is so high
+    const covered = [...rooms, BEHIND], walls = (y) => [...corners.map((l) => l.map((p) => under(p, lined(p[1]), y))), ...corridor], near = nearestOf([...covered, ...walls(.02)]);
     yield thing('stone', pile().sheet(plain([[6 - HALF, .4], [HALF - 6, .4], [0, TOP - 8]]), { y: .01, t: .03, top: 0x8d6248, print: 0xd9bda0, bevel: 0 }));
     for (const [fine, use] of [[1, { upto: NEAR }], [4, { from: NEAR }]]) {
       const p = pile(), hid = pile(), lines = courses(1), rows = courses(fine), clear = use.upto ? GLASS : .02; for (const l of cracks) p.pen(p.line(l, clear), [P.rockInk, 0, .4]); p.pen(p.line([[HALF, 0], [-HALF, 0]], clear), [INK, 0, EDGE[2]]);
-      for (let k = 0; k < rows.length - 1; k++) {
-        const lo = rows[k], hi = rows[k + 1], from = k / fine | 0; if (from > lines.length - 3) continue;
-        const reach = wide(lines[from + 1]) - 3.5, tall = hi - lo; let n = -reach;
-        while (n < reach - .1) {
-          let m = n + tall * (1.25 + rnd() * 1.1); if (reach - m < tall) m = reach; const q = [(n + m) / 2, (lo + hi) / 2], [y, down] = stone(q), half = hyp(m - n, tall) / 2, touched = toRim(q, half) < half, hidden = toUnder(q, half) < half, c = fine > 1 ? 0 : .08 + rnd() * .16, g = fine > 1 ? .02 : .05;
-          const raw = c ? [[n + g + c, lo + g], [m - g - c, lo + g], [m - g, lo + g + c], [m - g, hi - g - c], [m - g - c, hi - g], [n + g + c, hi - g], [n + g, hi - g - c], [n + g, lo + g + c]] : box(n + g, m - g, lo + g, hi - g);
-          const t = tint(tone[Math.min(6, down * 2)], tone[Math.min(8, down * 2 + 2)], rnd() * (fine > 1 ? .6 : .35)), up = y + (rnd() - .5) * (fine > 1 ? .009 : .014);
-          const loops = touched ? less([raw], rim) : [raw], flat = use.upto ? 0 : .34;
-          const kept = hidden ? less(loops, under) : loops, to = has([UNSEEN], q) ? hid : p; to.sheet(shapes(kept), { y: up, t: k < fine ? y + .02 : .1, top: t, side: tint(t, P.stone[0], .55), print: tint(t, 0xffffff, .35), ink: .03 + rnd() * .06, pen: [P.stoneInk, .38, flat], bevel: c ? .007 : 0 });
-          if (!flat) for (const l of loops) to.pen(p.line(l, GLASS), [P.stoneInk, 0, .34], true);
-          if (tall > 1.2) for (const [a, b, over] of [[[n + g, lo + g], [m - g, lo + g], [q[0], lo - .5]], [[n + g, lo + g], [n + g, hi - g], [n - .5, q[1]]], [[m - g, lo + g], [m - g, hi - g], [m + .5, q[1]]]]) if (over[1] > 0 && stone(over)[1] > down) to.pen(p.line([a, b], up), [P.stoneInk, 1.1, 0]);
-          // … and those on the ground with a front, which goes on into the white stone where that stands in its way
-          const ends = (v, end, on) => (Math.abs(v - end) < .3 ? end : v + on); if (!k) for (const [a, b] of kept.flatMap(sides)) if (Math.max(a[1], b[1]) < lo + g + .01) p.front(ends(a[0], n, -1.6), ends(b[0], m, 1.6), up, tint(t, P.stone[0], .55));
-          n = m;
-        }
+      // First where each block lies, course by course from the ground up: from n to m, how high, and how many steps down …
+      const blocks = rows.slice(1).map((hi, k) => {
+        const lo = rows[k], tall = hi - lo, from = k / fine | 0, reach = wide(lines[from + 1]) - 3.5, course = []; if (from > lines.length - 3) return course;
+        for (let n = -reach, m; n < reach - .1; n = m) { m = n + tall * (1.25 + rnd() * 1.1); if (reach - m < tall) m = reach; const q = [(n + m) / 2, (lo + hi) / 2], [y, down] = stone(q); course.push({ k, n, m, lo, hi, q, down, corner: fine > 1 ? 0 : .08 + rnd() * .16, shade: rnd(), y: y + (rnd() - .5) * (fine > 1 ? .009 : .014), ink: .03 + rnd() * .06 }); } return course;
+      });
+      // … then what stands over others, course by course: the casing, and stretches of blocks that are equally high; and what of a block lies behind the walls of those further up
+      const coat = lines.slice(1, -1).flatMap((hi, i) => [-1, 1].map((s) => { const lo = lines[i], [n, m] = [s * (wide(hi) - 3.4), s * wide(lo)].sort((a, b) => a - b); return { n, m, lo: lo + .04, y: cased(lo, s > 0), down: -1 }; }));
+      const stretches = [...blocks.flatMap((course) => course.reduce((list, one) => { const last = list.at(-1); if (last?.down === one.down) last.m = one.m; else list.push({ ...one }); return list; }, [])), ...coat];
+      const higher = rows.map((lo) => stretches.filter((o) => o.lo > lo && o.lo < lo + 18)), behind = ({ k, n, m, hi, y, down }) => higher[k].filter((o) => o.down < down && o.m > n - 2 && o.n < m + 2).map((o) => [...[o.n, o.m].map((n) => under([n, o.lo], o.y, y - .012)), [o.m, o.lo], [o.n, o.lo]]).filter(([[, foot]]) => foot < hi);
+      for (const block of blocks.flat()) {
+        const { k, n, m, lo, hi, q, down, corner: c, shade, y, ink } = block, tall = hi - lo, half = hyp(m - n, tall) / 2, touched = near(q, half) < half, over = use.upto ? [] : behind(block), g = fine > 1 ? .02 : .05;
+        const raw = c ? [[n + g + c, lo + g], [m - g - c, lo + g], [m - g, lo + g + c], [m - g, hi - g - c], [m - g - c, hi - g], [n + g + c, hi - g], [n + g, hi - g - c], [n + g, lo + g + c]] : box(n + g, m - g, lo + g, hi - g);
+        const t = tint(tone[Math.min(6, down * 2)], tone[Math.min(8, down * 2 + 2)], shade * (fine > 1 ? .6 : .35)), side = tint(t, P.stone[0], .55), whole = !touched && !over.length, flat = use.upto ? 0 : .34, bevel = c ? .007 : 0, thin = [P.stoneInk, .38, flat], to = has([UNSEEN], q) ? hid : p;
+        // A block reaches a hand's breadth into the walls of the rooms. Its lines end before a wall, as otherwise they would show through.
+        const kept = touched ? less([raw], walls(y + .006)) : [raw]; to.sheet(shapes(kept), { y, t: k < fine ? y + .02 : .21, top: t, side, print: tint(t, 0xffffff, .35), ink, pen: whole ? thin : null, bevel });
+        if (!whole) { const by = touched ? walls(y - .008) : []; for (const e of broken([raw], [...by, ...over])) if (!has(by, middle(e)) && !over.some((l) => has([l], middle(e)))) to.pen(to.edge(e, y, bevel), thin); }
+        if (!flat) for (const l of touched ? less([raw], covered) : [raw]) to.pen(p.line(l, GLASS), [P.stoneInk, 0, .34], true);
+        if (tall > 1.2) for (const [a, b, over] of [[[n + g, lo + g], [m - g, lo + g], [q[0], lo - .5]], [[n + g, lo + g], [n + g, hi - g], [n - .5, q[1]]], [[m - g, lo + g], [m - g, hi - g], [m + .5, q[1]]]]) if (over[1] > 0 && stone(over)[1] > down) to.pen(p.line([a, b], y), [P.stoneInk, 1.1, 0]);
+        // … and those on the ground have a front, which goes on into the white stone where that stands in its way
+        const ends = (v, end, on) => (Math.abs(v - end) < .3 ? end : v + on); if (!k) for (const [a, b] of kept.flatMap(sides)) if (Math.max(a[1], b[1]) < lo + g + .01) p.front(ends(a[0], n, -1.6), ends(b[0], m, 1.6), y, side);
       }
       // The space that nobody has reached: what is known is about where it is, so it is a ring over the stones there
       for (let i = 0; i < UNSEEN.length; i += 2) hid.pen(hid.line([UNSEEN[i], UNSEEN[i + 1]], ring), [P.roomInk, 1.1, .9]);
@@ -98,16 +120,17 @@ export function* parts(phone) {
     }
   }
 
-  /* The casing: smooth white limestone, as high as the core beside it. All of it is gone today but a few blocks at the foot. */
+  /* The casing: smooth white limestone. All of it is gone today but a few blocks at the foot. The outline of the pyramid runs along it, so its sheets have a line only at their other sides. */
   {
-    const p = pile(), COURSES = courses(1), out = (h, s) => stone([s * (wide(h) - 2), h])[0] + .02;
-    for (let k = 0; k < COURSES.length - 1; k++) for (const s of [-1, 1]) {
-      const lo = COURSES[k], hi = COURSES[k + 1], inner = Math.max(0, wide(hi) - 3.4), l = k === COURSES.length - 2 ? [[-wide(lo), lo], [wide(lo), lo], [0, TOP]] : [[inner, lo + .04], [wide(lo), lo + .04], [wide(hi), hi - .04], [inner, hi - .04]].map(([n, h]) => [n * s, h]);
-      if (k === COURSES.length - 2 && s > 0) continue; const loops = less([turned(l)], [lining('down', -.1)]).filter((l) => size(l) > 4); p.sheet(shapes(loops), { y: out((lo + hi) / 2, s), t: .5, top: P.white, side: P.whiteSide, print: 0xffffff, pen: [P.whiteInk, .5, .5], bevel: .012 }); if (!k) p.front(...[HALF, inner].map((n) => n * s).sort((a, b) => b - a), out(0, s), P.whiteSide);
+    const p = pile(), COURSES = courses(1), [south, north] = [false, true].map((side) => (h) => cased(h, side)), two = [[-1, south], [1, north]], bevel = .012;
+    for (let k = 0; k < COURSES.length - 1; k++) for (const [s, y] of two) {
+      const lo = COURSES[k], hi = COURSES[k + 1], inner = Math.max(0, wide(hi) - 3.4), l = k === COURSES.length - 2 ? [[-wide(lo), lo + .04], [wide(lo), lo + .04], [0, TOP]] : [[inner, lo + .04], [wide(lo), lo + .04], [wide(hi), hi - .04], [inner, hi - .04]].map(([n, h]) => [n * s, h]);
+      if (k === COURSES.length - 2 && s > 0) continue; const loops = less([turned(l)], [lining('down', .1)]).filter((l) => size(l) > 2); p.sheet(shapes(loops), { y, t: .5, top: P.white, side: P.whiteSide, print: 0xffffff, bevel });
+      for (const e of loops.flatMap(sides)) { const [n, h] = middle(e); if (Math.abs(n) < wide(h) - .3) p.pen(p.edge(e, y, bevel), [P.whiteInk, .5, .5]); } if (!k) p.front(...[HALF, inner].map((n) => n * s).sort((a, b) => b - a), y(0), P.whiteSide, bevel);
     }
-    for (const s of [-1, 1]) p.pen(COURSES.slice(0, -1).flatMap((lo, i) => { const hi = i === COURSES.length - 2 ? TOP : COURSES[i + 1]; return p.line([[s * wide(lo), lo], [s * wide(hi), hi]], out((lo + hi) / 2, s)); }), [INK, 1.5, 1.7]);   // one line, up the steps too
+    for (const [s, y] of two) p.pen(p.line(COURSES.map((h) => [s * wide(h), h]), y), [INK, 1.5, 1.7]);
     // … each of them four courses high, as one sees from near
-    const near = pile(), fine = courses(4); fine.slice(0, -8).forEach((h, i) => { if (i % 4) for (const s of [-1, 1]) if (apart([s * (wide(h) - 1.7), h], HOLLOWS.down) > 3.4) near.pen(near.line([[s * (wide(COURSES[(i >> 2) + 1]) - 3.4), h], [s * wide(h), h]], out((COURSES[i >> 2] + COURSES[(i >> 2) + 1]) / 2, s) + .001), [P.whiteInk, .45, .4]); });
+    const near = pile(), fine = courses(4); fine.slice(0, -8).forEach((h, i) => { if (i % 4) for (const [s, y] of two) if (apart([s * (wide(h) - 1.7), h], HOLLOWS.down) > 3.4) near.pen(near.line([[s * (wide(COURSES[(i >> 2) + 1]) - 3.05), h], [s * wide(h), h]], y(h) + .001), [P.whiteInk, .45, .4]); });
     yield thing('casing', p); yield thing('casing', near, { from: NEAR });
   }
 
@@ -115,28 +138,29 @@ export function* parts(phone) {
   {
     const ways = ['down', 'up', 'level', 'queen', 'gallery', 'door', 'ante', 'sill'], { floor, tall, foot: n0, head: n1 } = GALLERY, DOOR = 91, p = pile(), e = pile(), g = pile(), q = pile();
     const out = [foot, beyond, all(ways.map((k) => HOLLOWS[k])), [box(-16, -5.95, 41, 61)]].reduce(less, all(ways.map((k) => lining(k)))).map((l) => tidy(l));   // … but not where the granite stands
-    // … cut into pieces for the names, each with the room it is around. The passages between them reach half a metre into those, so that no joint shows.
+    // … cut into pieces for the names, each with the room it is around. The passages between them reach half a metre into those, a hair lower, so that no joint shows.
     const apiece = (by) => [box(DOOR + by, 300, -99, 99), wider(HOLLOWS.gallery, 2.9 - by), box(-7, 6.9 - by, 15, 35)], edges = apiece(0), rooms = [e, g, q].map((to, i) => [to, edges[i]]), whose = (at) => rooms.find(([, l]) => has([l], at))?.[0] ?? p;
-    for (const [to, shape] of [...rooms.map(([to, l]) => [to, within(out, l)]), [p, apiece(.5).reduce((rest, l) => less(rest, [l]), out)]]) {
-      to.sheet(shapes(shape), { y: LINED, t: .26, top: P.white, side: P.whiteSide, print: 0xffffff, bevel: .008 }); const low = shape.flat().filter(([, h]) => Math.abs(h) < 1e-6).map(([n]) => n); if (low.length) to.front(Math.max(...low), Math.min(...low), LINED, P.whiteSide);
+    const halves = (loops) => [less(loops, [low]), within(loops, low)];   // above and below the height from which they go down
+    for (const [to, shape] of [...rooms.map(([to, l]) => [to, within(out, l)]), [p, apiece(.5).reduce((rest, l) => less(rest, [l]), out)]].flatMap(([to, all]) => halves(all).map((shape) => [to, shape]))) {
+      to.sheet(shapes(shape), { y: to === p ? (h) => lined(h) - .0003 : lined, t: .26, top: P.white, side: P.whiteSide, print: 0xffffff, bevel: 0 }); for (const [a, b] of shape.flatMap(sides)) if (Math.max(a[1], b[1]) < 1e-6) to.front(Math.max(a[0], b[0]), Math.min(a[0], b[0]), lined(0), P.whiteSide);
     }
-    for (const l of broken(out, edges)) whose(middle(l)).pen(p.edge(l, LINED, .008), [P.roomInk, .9, 1]);
-    for (const k of ways) if (k !== 'gallery') { const l = [foot, beyond].reduce(less, [HOLLOWS[k]]); for (const [to, shape] of k === 'down' ? [[e, within(l, edges[0])], [p, less(l, [edges[0]])]] : [[k === 'queen' ? q : p, l]]) to.sheet(shapes(shape), { y: WAY, t: .24, top: P.room[0], side: P.room[0], print: 0xd46a58, ink: .8, bevel: 0 }); }
+    const eaves = ROOFS.slice(2).map((l) => l.map((at) => under(at, LINED + .035, LINED - .008)));   // what the roof of the Queen's Chamber hides of it
+    for (const l of broken(out, [...edges, low, ...eaves])) if (!has(eaves, middle(l))) whose(middle(l)).pen(p.line(l, lined), [P.roomInk, .9, 1]);
+    for (const k of ways) if (k !== 'gallery') { const l = [foot, beyond].reduce(less, [HOLLOWS[k]]); for (const [to, all] of k === 'down' ? [[e, within(l, edges[0])], [p, less(l, [edges[0]])]] : [[k === 'queen' ? q : p, l]]) for (const shape of halves(all)) to.sheet(shapes(shape), { y: way, t: .24, top: P.room[0], side: P.room[0], print: 0xd46a58, ink: .8, bevel: 0 }); }
     // … laid in long blocks
     for (const k of ['down', 'up', 'level', 'gallery']) {
       const deep = thick(k) - .1, l = HOLLOWS[k], [a, b] = k === 'gallery' ? [[0, floor(0)], [n0, floor(n0)]] : [l[0], l[1]], roof = k === 'gallery' ? tall : l[2][1] - l[1][1], turn = [a[1] - b[1], b[0] - a[0]].map((v) => v / hyp(b[0] - a[0], b[1] - a[1]));
       for (let n = a[0] + 1.5; n < b[0] - 1; n += 2.3 + rnd() * 1.6) for (const s of [-1, 1]) {
         const h = mix(a[1], b[1], (n - a[0]) / (b[0] - a[0])) + (s > 0 ? roof : 0), [from, to] = [.05, deep].map((d) => [n + turn[0] * s * d, h + turn[1] * s * d]);
-        if (Math.min(from[1], to[1]) > .3 && Math.max(from[0], to[0]) < wide(to[1]) - 1 && ways.every((o) => o === k || Math.min(apart(from, HOLLOWS[o]), apart(to, HOLLOWS[o])) > 1.7)) whose(middle([from, to])).pen(p.line([from, to], LINED + .001), [P.whiteInk, .5, .4]);
+        if (Math.min(from[1], to[1]) > .3 && Math.max(from[0], to[0]) < wide(to[1]) - 1 && ways.every((o) => o === k || Math.min(apart(from, HOLLOWS[o]), apart(to, HOLLOWS[o])) > 1.7)) whose(middle([from, to])).pen(p.line([from, to], (h) => lined(h) + .001), [P.whiteInk, .5, .4]);
       }
     }
     yield thing('mouth', e);
     yield thing('way', p);
-    // Where they are cut into the rock, and in the rough shaft, nothing lines them.
-    const front = (n) => Math.max(LINED, ...[-3, 0, 3].map((d) => stone([n + d, 1])[0])) + .012, lies = (line) => { const y = line.map(([n, h]) => (h > .4 ? Math.max(...[-1.5, 0, 1.5].map((d) => stone([n + d, h])[0])) + .012 : Math.max(rock([n, h]), rock([n, Math.min(0, h + 1.2)]), front(n) + .055 * Math.min(0, h)))), top = y.map((_, i) => Math.max(...y.slice(Math.max(0, i - 2), i + 3))); return line.map(([n, h], i) => { const l = h < .4 ? top.slice(Math.max(0, i - 2), i + 3) : [top[i]]; return [n, h, l.reduce((a, b) => a + b) / l.length + .006]; }); }, w = pile(), u = pile();
-    // … cut into the rock, so that their upper edge throws a shadow into them
-    const dug = (p, line, half) => { p.way(line, half * 2, { top: P.room[0], print: 0xd46a58, ink: .7, t: .004, pen: [P.roomInk, .8, .9] }).way(line.map(([n, h, y], i) => { const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]], d = hyp(b[0] - a[0], b[1] - a[1]), s = half * .62; return [n - (b[1] - a[1]) / d * s, h + (b[0] - a[0]) / d * s, y + .002]; }), half * .76, { top: P.dark, print: 0xd46a58, ink: .7, t: .002 }); };
-    dug(w, lies(along(DUG.down)), .65); dug(w, DUG.blind.map(([n, h]) => [n, h, rock([-5, -28]) + .012]), .4); yield thing('way', w, { bare: true }); dug(u, lies(along(WELL)), .4); yield thing('well', u, { bare: true });
+    // Where they are cut into the rock, and in the rough shaft, nothing lines them: they are red from side to side, and darker along the one from which the light comes. The shaft opens into the way down, so no line runs between those two.
+    const w = pile(), u = pile(), [north, south] = WELL, [bottom, roof] = DUG.down, line = [P.roomInk, .8, .9];
+    for (const [to, lit, shade] of [[w, bottom, roof], [w, ...DUG.blind], [u, south, north]]) to.laid(lit, shade, dug, DUGOUT).laid(lit.map((p, i) => between(shade[i], p, .38)), shade, (h) => dug(h) + .002, { ...DUGOUT, top: P.dark });
+    for (const l of [bottom, [roof[0], north.at(-1)], [south.at(-1), ...roof.slice(1)], [...DUG.blind[0], ...[...DUG.blind[1]].reverse()]]) w.pen(w.line(along(l), dug), line); for (const l of WELL) u.pen(u.line(along(l), dug), line); yield thing('way', w, { bare: true }); yield thing('well', u, { bare: true });
     const pit = pile(); pit.sheet(plain(HOLLOWS.unfinished), { y: rock([-5, -30]) - .05, t: .02, top: P.room[1], print: 0xd46a58, bevel: 0 }).pen(pit.line(HOLLOWS.unfinished, rock([-5, -30]) + .004), [P.roomInk, .8, 1], true); yield thing('pit', pit);
     // The gallery: a bench along the wall, a tall course, and over it seven that each stand a hand further in
     const tone = steps(P.room[0], P.room[1], 9), { steps: up, high } = GALLERY, course = (a, b, from = n1, to = n0) => [[from, floor(from) + a], [to, floor(to) + a], [to, floor(to) + b], [from, floor(from) + b]].map(([n, h]) => [n, Math.max(h, n < 0 ? 43 : 0)]).reverse();
@@ -149,7 +173,7 @@ export function* parts(phone) {
     for (const l of ROOFS.slice(2)) q.sheet(plain(turned(l)), { y: LINED + .035, t: .2, top: P.white, side: P.whiteSide, print: 0xffffff, pen: [P.roomInk, .8, .9], bevel: .008 });
     yield thing('queen', q); yield thing('niche', niche);
     // Three blocks of granite that were let down to close the way up
-    const c = pile(); for (const one of PLUG) c.sheet(plain(turned(one)), { y: LINED - .01, t: .08, top: P.granite[1], side: P.granite[0], print: 0xc4503f, pen: [P.graniteInk, .5, .6], bevel: .005 });
+    const c = pile(); for (const one of PLUG) c.sheet(plain(turned(one)), { y: (h) => lined(h) - .01, t: .08, top: P.granite[1], side: P.granite[0], print: 0xc4503f, pen: [P.graniteInk, .5, .6], bevel: .005 });
     yield thing('plug', c);
     // Over the way in, behind the casing: two pairs of slabs that lean together, seen from the side, and the corridor behind them, which nothing lines but the stone it lies in
     const l = pile(), d = pile(); for (const one of SLABS) l.sheet(plain(one), { y: DEEP + .03, t: .2, top: P.white, side: P.whiteSide, print: 0xffffff, pen: [P.roomInk, .8, .9], bevel: .006 }); yield thing('slabs', l);
@@ -158,7 +182,7 @@ export function* parts(phone) {
 
   /* The King's Chamber, all of red granite, the five low spaces over it, and the roof that leads the weight to both sides. */
   {
-    const p = pile(), r = pile(), s = pile(), c = pile(), [low, highest] = P.granite;
+    const p = pile(), r = pile(), s = pile(), c = pile(), [low, highest] = P.granite, [[from, ground], , [to, ceiling]] = HOLLOWS.king;
     s.sheet(plain(box(-14.4, -7.6, 48.9, 62.6)), { y: HEART - .03, t: .12, top: P.room[0], print: 0xd46a58, bevel: 0 });
     p.sheet(plain(HOLLOWS.king), { y: HEART - .055, t: .02, top: P.room[1], print: 0xe58a78, bevel: 0 });
     for (const [i, l] of WALLS.granite.entries()) p.sheet(plain(l), { y: HEART - (i ? 0 : .035), t: .25, top: tint(low, highest, .35 + rnd() * .3), side: low, print: 0xc4503f, pen: [P.graniteInk, .7, .8], bevel: .008 });
@@ -166,22 +190,16 @@ export function* parts(phone) {
     for (const [i, [a, b, h0, h1]] of BEAMS.entries()) { const n = 12, top = Array.from({ length: n + 1 }, (_, i) => [mix(b, a, i / n), h1 - (i % n ? .1 + rnd() * .35 : .3)]); (i ? p : c).sheet(plain([[a, h0], [b, h0], ...top]), { y: HEART + .015, t: .2, top: tint(low, highest, .55 + rnd() * .35), side: tint(low, highest, .2), print: 0xc4503f, pen: [P.graniteInk, .9, 1], bevel: .01 }); }
     for (const l of ROOFS.slice(0, 2)) r.sheet(plain(turned(l)), { y: HEART + .05, t: .25, top: P.white, side: P.whiteSide, print: 0xffffff, pen: [P.roomInk, .9, 1], bevel: .01 });
     // in the room: the courses of its walls, the edges of the nine beams of its ceiling, the crack near the south wall, and the coffin
-    for (let i = 1; i < 5; i++) p.pen(p.line([[-13.63, 43 + i * 1.168], [-8.4, 43 + i * 1.168]], HEART - .054), [P.graniteInk, .35, .3]); for (let i = 1; i < 9; i++) p.pen(p.line([[-13.63, 48.84], [-8.4, 48.84]], mix(HEART - .055, HEART + .008, i / 9)), [P.graniteInk, .7, 0]);
-    c.pen([[-12.6, 48.84, -.054], [-12.7, 48.84, -.03], [-12.5, 48.84, -.01], [-12.65, 48.84, .008], ...CRACK.slice(1).map((p) => [...p, .016])].map(([n, h, y]) => c.spot([n, h], HEART + y)), [0x4a1416, 1.5, .9]);
+    const across = (h, y, weight) => p.pen(p.line([[from, h], [to, h]], y), [P.graniteInk, ...weight]); for (let i = 1; i < 5; i++) across(mix(ground, ceiling, i / 5), HEART - .054, [.35, .3]); for (let i = 1; i < 9; i++) across(ceiling, mix(HEART - .055, HEART + .008, i / 9), [.7, 0]);
+    c.pen([[-12.6, -.054], [-12.7, -.03], [-12.5, -.01], [-12.65, .008]].map(([n, y]) => [n, ceiling, y]).concat(CRACK.slice(1).map((p) => [...p, .016])).map(([n, h, y]) => c.spot([n, h], HEART + y)), [0x4a1416, 1.5, .9]);
     const t = pile().sheet(plain(COFFIN), { y: HEART - .02, t: .034, top: 0x7e3a3a, side: 0x6d2f2e, print: 0x7c2526, pen: [P.graniteInk, .7, .8], bevel: .005 });
     yield thing('king', p); yield thing('crack', c); yield thing('spaces', s); yield thing('roof', r); yield thing('coffin', t);
   }
 
-  /* What goes through the stone unseen: the four narrow shafts. */
+  /* What goes through the stone unseen: the four narrow shafts, from far as thin lines and from near as wide as they are; and there only up to the casing, as they lie a little over that. */
   {
-    const p = pile(), real = pile();
-    // … each as straight as it is, over the steps in the stone; where it goes past the gallery it is left out
-    for (const [room, two] of Object.entries(SHAFTS)) for (const l of two) {
-      const line = along(l).filter((q) => nearest(q) > (room === 'king' ? .1 : 1.6) || q[1] > 62), n = line.length - 1, low = LINED + .01, up = lean(line[n][1]) - low, more = Math.max(0, ...line.map((q, i) => over(q) - low - up * i / n)), runs = [[]];
-      line.forEach((q, i) => { if (apart(q, HOLLOWS.gallery) > 2.6) runs.at(-1).push([...q, low + up * i / n + more * Math.min(1, i / 9)]); else if (runs.at(-1).length) runs.push([]); });
-      for (const run of runs) if (run.length > 1) { const use = { top: P.room[0], ink: 0 }; p.way(run, .56, { ...use, t: .02 }).pen(run.map(([n, h, y]) => p.spot([n, h], y)), [P.roomInk, 0, 1]); real.way(run, .2, { ...use, t: .007, pen: [P.roomInk, .3] }); }
-    }
-    // … from near in their real width, from far as thin lines
+    const p = pile(), real = pile(), use = { top: P.room[0], ink: 0 };
+    for (const { line, y } of SHAFTS) { const run = along(line); p.way(run, y, .56, { ...use, t: .02 }).pen(p.line(run, y), [P.roomInk, 0, 1]); real.way(run.filter(([n, h]) => wide(h) - Math.abs(n) > 3.4), y, .2, { ...use, t: .007, pen: [P.roomInk, .3] }); }
     yield thing('shaft', p, { bare: true, upto: NEAR }); yield thing('shaft', real, { bare: true, from: NEAR });
   }
 

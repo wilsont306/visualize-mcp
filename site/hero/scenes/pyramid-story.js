@@ -1,6 +1,6 @@
 // What there is in the pyramid, as somebody sees it who walks in: down, up, through the tall gallery and into the King's Chamber, and then what lies over it. Where everything that moves is at each moment, and where one looks from. Times are in seconds, places in metres of the plan.
 import { TAU, V, clamp, hyp, lift, mix, smooth } from '../sheets.js';
-import { BACK, CRACK, EDGES, GALLERY, HEART, LIMB, LINED, LOW, METRE, SPACES, UNSEEN, WAY, aside, at, eye, over, tread } from '../plans/pyramid.js';
+import { BACK, CRACK, EDGES, GALLERY, HEART, LIMB, LINED, LOW, METRE, SPACES, UNSEEN, aside, at, eye, lined, over, tread, way as floor } from '../plans/pyramid.js';
 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const STEPS = [
@@ -18,7 +18,7 @@ const through = (keys) => {
 
 /* ---- He himself: how far he has come, how he holds himself, and where that puts each piece of him ---- */
 const where = through([[.4, 101.75], [.95, 101.4], [4.6, 79], [6.7, 78.6], [8.8, 68], [10.9, 41], [12.4, 36], [15.8, .9], [16.8, -1.6], [18.6, -9.1], [END, -9.1]]);
-const ground = (n) => [-.6, -.3, 0, .3, .6].reduce((sum, d) => sum + tread(n + d), 0) / 5, high = (n) => LINED + .012 + .03 * aside(n) + .018 * smooth(-7, -9, n);   // how high he is on the whole, without the edges of the floor; and how high he stands in the picture
+const ground = (n) => [-.6, -.3, 0, .3, .6].reduce((sum, d) => sum + tread(n + d), 0) / 5, high = (n) => lined(ground(n)) + .012 + .03 * aside(n) + .018 * smooth(-7, -9, n);   // how high he is on the whole, without the edges of the floor; and how high he stands in the picture
 const low = (n) => Math.max(...LOW.map(([a, b, c, d]) => smooth(a, b, n) * smooth(d, c, n))) * (1 - .7 * aside(n)), falls = (n) => clamp(tread(n + .5) - tread(n - .5));   // how far he has to stoop there, and still further where it goes down before him
 function walker(t) {
   const n = where(t), h = ground(n), pace = (where(t - .05) - where(t + .05)) * 10, far = .42 * clamp(pace / 3), stoop = low(n), deep = stoop * falls(n), looks = during(t, EMPTY, CRACKED - .4, .7), shows = during(t, CRACKED, UNKNOWN, .6);   // `far`: how far he steps; and whether he looks into the coffin, and points up
@@ -41,7 +41,7 @@ const looks = (phone) => {
 export function story(phone) {
   const { to } = lift(eye(phone)), look = looks(phone), spot = (p, y) => V(...to(...at(p), y));
   // The way he goes, in dashes along the middle of the low passages; and around the space that nobody has reached
-  const way = [], middle = (n) => ground(n) + .62; for (let n = 100.4; n > -8.4; n -= 1.72) way.push({ n, p: spot([n, middle(n)], mix(high(n) - .008, WAY + .006, smooth(41, 43, n) * (1 - smooth(0, .2, aside(n))))), turn: -Math.atan(middle(n - .5) - middle(n + .5)) });
+  const way = [], middle = (n) => ground(n) + .62; for (let n = 100.4; n > -8.4; n -= 1.72) way.push({ n, p: spot([n, middle(n)], mix(high(n) - .008, floor(ground(n)) + .006, smooth(41, 43, n) * (1 - smooth(0, .2, aside(n))))), turn: -Math.atan(middle(n - .5) - middle(n + .5)) });
   const ringHigh = Math.max(...UNSEEN.map(over)) + .006, ring = Array.from({ length: 14 }, (_, i) => { const [a, b] = [UNSEEN[4 * i], UNSEEN[4 * i + 1]]; return { i, p: spot([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ringHigh), turn: Math.atan2(a[1] - b[1], a[0] - b[0]) }; });
   // What is lit: the edges of the gallery's seven steps, the five spaces, and the crack
   const ledges = Array.from({ length: 7 * EDGES.many }, (_, j) => { const k = j / EDGES.many | 0, i = j % EDGES.many; return { k, i, p: spot(EDGES.at(k, i), GALLERY.high(k + 2) + .003), turn: -Math.atan(.494) }; }), lamps = SPACES.flatMap((h, k) => Array.from({ length: 5 }, (_, i) => ({ k, i, p: spot([-8.92 - i * 1.046, h], HEART + (k < 4 ? .008 : .042)) }))), crack = { p: spot(CRACK[0], HEART + .0157) };
