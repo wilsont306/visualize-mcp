@@ -82,8 +82,14 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
     await page.setViewportSize(box(size)); await to(100); await frames(page, 5); await crisp(page); const shots = []; for (const what of ['live', 'still']) { await show(what); await frames(page, 2); shots.push(await page.locator('.hero-card').screenshot()); } await show('all');
     const { by, moved } = await apart(...shots); assert.deepEqual(moved, [], `${size}: the still picture does not lie on the live one`); assert.ok(by < LIKE, `${size}: the still picture is another one (${by.toFixed(1)}), make it again with still.mjs`);
   }
+  await to(rest); await page.evaluate(() => { window.it.blind = true; }); const names = await there();
+  // Who points at the end of a name's line means that name.
+  if (use === COMPUTER) for (const [i, one] of names.entries()) {
+    const [x, y] = await stage.locator('.marks g:not(.off) circle').nth(i).evaluate((dot) => { const { left, top } = dot.ownerSVGElement.getBoundingClientRect(); return [left + +dot.getAttribute('cx'), top + +dot.getAttribute('cy')]; });
+    await page.mouse.move(x + 4, y + 4); await frames(page, 3); assert.deepEqual(await stage.locator('.name.on').allTextContents(), [one], 'at the end of its line');
+  }
+  await page.mouse.move(2, 2); await frames(page, 3); await page.evaluate(() => { window.it.most = [0, 0]; });   // from here on it is counted how much is drawn at a time
   // Names keep clear, whatever the size: from far, and up at each of the parts.
-  await to(rest); await page.evaluate(() => { Object.assign(window.it, { blind: true, most: [0, 0] }); }); const names = await there();
   for (const [i, size] of use.sizes.entries()) {
     await page.setViewportSize(box(size)); await frames(page, 4); await clear(page, size); if (i > 1) continue;
     for (const one of names) { await far.getByText(one, { exact: true }).first().evaluate((name) => name.click()); await frames(page, 7); await clear(page, `${size}, up at ${one}`); } await page.keyboard.press('Escape'); await frames(page, 7);
@@ -95,7 +101,7 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
     requestAnimationFrame(function look() { const words = stage.querySelector('.tell p').textContent; if (!stage.classList.contains('telling')) return done({ said, found: [...found] }); if (words !== said.at(-1)) said.push(words); for (const one of window.clashes()) found.add(`${one}, while it says “${words}”`); requestAnimationFrame(look); });
   }));
   assert.ok(said.length > 1, `the story says ${said}`); assert.deepEqual(found, []); await frames(page, 7); await clear(page, 'after the story'); assert.deepEqual(await there(), names);
-  // Nothing is drawn while nothing moves, and never too much.
+  // Nothing is drawn while nothing moves, and never too much while something does.
   await frames(page, 7); const { drawings, most: [pieces, triangles] } = await page.evaluate(() => window.it); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => window.it.drawings), drawings, 'something is drawn while nothing moves'); assert.ok(pieces <= PIECES && triangles <= TRIANGLES, `${pieces} pieces and ${triangles} triangles are drawn at a time`);
 });
 

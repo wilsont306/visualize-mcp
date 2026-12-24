@@ -7,7 +7,7 @@ import { studio } from './studio.js';
 
 const THERE = 820, ON = 640;            // how long the way up to a part takes, and from one to the next
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
-const BESIDE = 16;                      // what moves in a story is hard to hit: a click so many pixels beside it still counts
+const BESIDE = 16, END = 9;             // what moves in a story is hard to hit: a click so many pixels beside it still counts; and so far around the dot at the end of a name's line one means that name
 const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
 // `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement. `phone`: a small screen.
@@ -81,7 +81,7 @@ export function picture(frame, scene, { calm, phone }) {
     }
     clear(there, blocks, W, H);
     for (const n of there) {
-      const { px, py, x, y, right } = n, r = n.ring && Math.max(6, n.ring * scale()), from = right ? x - 5 : x + n.wide + 5, way = n.row ? under(n, there) : [from + (right ? -14 : 14), y], far = Math.hypot(px - way[0], py - way[1]) || 1, rim = (a, b) => b + (a - b) * r / far;
+      const { px, py, x, y, right } = n, r = n.r = n.ring && Math.max(6, n.ring * scale()), from = right ? x - 5 : x + n.wide + 5, way = n.row ? under(n, there) : [from + (right ? -14 : 14), y], far = Math.hypot(px - way[0], py - way[1]) || 1, rim = (a, b) => b + (a - b) * r / far;
       const d = `M${n.row ? `${say(way[0], y + 12)}V${say(way[1])}` : `${say(from, y)}H${say(way[0])}`}L${say(rim(way[0], px), rim(way[1], py))}${r ? `M${say(px - r, py)}a${say(r, r)} 0 1 0 ${say(2 * r, 0)}a${say(r, r)} 0 1 0 ${say(-2 * r, 0)}` : ''}`;
       n.b.style.transform = `translate(${say(x)}px, ${say(y)}px) translateY(-50%)`; n.b.classList.toggle('before', !right); for (const l of n.lines) l.setAttribute('d', d); n.dot.setAttribute('cx', say(px)); n.dot.setAttribute('cy', say(py)); n.dot.classList.toggle('off', !!r);
     }
@@ -117,8 +117,11 @@ export function picture(frame, scene, { calm, phone }) {
   /* ---- Pointing: a part and its name light up, the others go a little paler ---- */
   let lit = null, aim = null, down = null; const pale = {};
   function point(part) { if (part === lit) return; lit = part; stage.classList.toggle('aim', !!part); for (const n of named) { const it = n.part === part; n.b.classList.toggle('on', it || !!n.lit); for (const e of [n.b, n.g]) e.classList.toggle('dim', !!part && !it); } wake(); }
-  // The part at a place in the box, and where on it that is. A small part counts as the one it belongs to, until one is near enough to see it. `story` is what moves in a story.
-  const found = ([x, y]) => { const { part: id, at } = light.pick(x / W * 2 - 1, 1 - y / H * 2) ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null; };
+  // The part at a place in the box, and where on it that is: at the end of a name's line, or in its ring, the part with that name. A small part counts as the one it belongs to, until one is near enough to see it. `story` is what moves in a story.
+  const found = ([x, y]) => {
+    const n = !tale && !glide && named.find((n) => !n.b.hidden && Math.hypot(n.px - x, n.py - y) < Math.max(END, n.r)); if (n) return { part: n.part, at: n.at.toArray() };
+    const { part: id, at } = light.pick(x / W * 2 - 1, 1 - y / H * 2) ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null;
+  };
   const fade = (ms) => {
     let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
   };
