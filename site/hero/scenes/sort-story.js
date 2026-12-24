@@ -6,12 +6,12 @@ import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
   [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two and two, the smaller first', 4.85], [6.1, 'Again: compare only the two in front', 7.65],
-  [9.1, `${OTHER} or ${FIRST}? ${FIRST} goes first: it is smaller`, 10.45], [11.3, 'And so on, until no number is left', 13.3], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', 'A million numbers take only 20 rounds'], 16.2],
+  [9.1, `${OTHER} or ${FIRST}? ${FIRST} goes first: it is smaller`, 10.45], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', 'A million numbers take only 20 rounds'], 16.05],
 ], END = 17.6;
 // From each row to the next: when the merging begins, and when the numbers set out, in the order in which they are taken (out of the list the outer ones first).
 const ROUNDS = [{ out: LIST.map((_, i) => 2.4 + Math.min(i, MANY - 1 - i) * .13) }, { from: 4, out: [4.55, 5.05] }, { from: 6.2, out: [6.7, 7.35, 8, 8.35] }, { from: 9.2, out: [10.1, 11.3, 11.95, 12.5, 13, 13.45, 13.85, 14.15] }];
 // When the rows empty, from the front to the back, when the list is cut, in the middle, in quarters and all through, when the marker runs over the sorted list and when the colours come back, from the back to the front; and how much later each one follows.
-const EMPTY = [.1, .15], CUTS = [1.6, .28], DONE = [15.2, .09], BACK = [15.2, .12], HOME = 15.6, PALE = .62;   // `HOME`: when the reader goes back; `PALE`: how pale a place is that its number has left
+const EMPTY = [.1, .15], CUTS = [1.6, .28], DONE = [15.2, .09], BACK = [15.2, .12], STAYS = .9, HOME = 15.6, PALE = .62;   // `STAYS`: how long the marker stays there, so that all of the list is yellow for a moment; `HOME`: when the reader goes back; `PALE`: how pale a place is that its number has left
 const READ = [3.92, .45, 1.5];         // the corner of the card with the code in the last merge, and how much larger it is there, so that one can read which line is at work
 const soft = (t, a, b) => smooth(a, b, t), stroke = (t, a, b, quick = .16) => [soft(t, b, b + quick), soft(t, a, a + quick)], HERE = {};   // `stroke`: from where to where, of 1, the marker goes that is drawn at `a` and wiped off at `b`; `HERE`: a thing where it was cut
 // A thing that was cut to stand one way, so that it stands another way: { at, wide } each.
@@ -62,7 +62,7 @@ export function story(phone) {
   function marks(t) {
     const list = Array(MARKS.line + LINES.length).fill(null), mark = (i, thing) => { if (thing) list[i] = thing; };
     for (const trip of trips.slice(1).flat()) if (t >= trip.front) mark(MARKS.stroke + ORDER.indexOf(trip.n), face(stroke(t, trip.front, trip.in + .05), stands(trip, t)));   // the two in front of each merge, and the one that goes, until it is there
-    ORDER.forEach((_, k) => { const a = DONE[0] + k * DONE[1]; mark(MARKS.stroke + k, face(stroke(t, a, a + .5), stack(L, LAST, k))); });
+    ORDER.forEach((_, k) => { const a = DONE[0] + k * DONE[1]; mark(MARKS.stroke + k, face(stroke(t, a, a + STAYS), stack(L, LAST, k))); });
     const [[, z0, , z1]] = frames(L, 0), deep = z1 - z0 + .26, high = rows[0][5] + ORDER.at(-1) * SHEET; for (let i = 0; i < MANY - 1; i++) { const level = i === 3 ? 0 : i % 4 === 1 ? 1 : 2, [a, b] = stroke(t, CUTS[0] + level * CUTS[1], trips[0][i].out - .1, .2), [x, , z] = to(across(L, 0, i) + rows[0][2] / 2, (z0 + z1) / 2, high); if (b > a) mark(MARKS.cut + i, { p: V(x, high, z + deep * ((a + b) / 2 - .5)), size: [.055, 1, deep * (b - a)] }); }
     const code = L.card && card(t); if (code) for (const [i, a, b] of works) { const { at: [x, y, z], wide: s } = code, line = LINES[i], inset = line.search(/\S/), many = line.trim().length + 1, one = CARD.size * .6 * s; mark(MARKS.line + i, lay(stroke(t, a, b, .1), [x + CARD.inset * s + (inset + many / 2 - .5) * one, y + .0015, z + (CARD.first + i * CARD.row - CARD.size * .36) * s], many * one, CARD.row * .92 * s)); }
     plates.forEach((one, i) => { const { from, out } = ROUNDS[one[0]], [a, b] = stroke(t, from, out.at(-2) + .15, .2), { at: [x, y, z], wide } = plate(one, t), r = wide * (1 + .24 * (b - a)); if (b > a) mark(MARKS.rim + i, { p: V(x, y - .06, z), size: [r, 1, r] }); });
