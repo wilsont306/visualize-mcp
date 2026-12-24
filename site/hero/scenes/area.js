@@ -92,7 +92,8 @@ function mount(d) {
   const pile = beside(cut(W, 1, THICK), mat(C.blue), V(-W / 2, 0, -THICK / 2)), whole = beside(cut(W, 1, THICK), printed(C.white, BLUE, `squares((at.xy - vec2(${num(L.at[0])}, ${num(L.at[1])})) / ${num(TALL / 4)}) * step(.5, way.z) * .7`), V(W / 2, 0, -THICK / 2));
   const short = beside(new T.PlaneGeometry(W, 1), printed(C.rose, RED, 'hatch((at.x - at.y) / .06)'), V(-W / 2, 0, .004), flat), layers = crowd(new T.BoxGeometry(1, 1, 1), printed(0xffffff, BLUE, 'min(.85, rim(own.y) * (1. + 2. * abs(way.x))) * step(abs(way.y), .5)'), MOST, flat, sums);
   const glow = beside(new T.PlaneGeometry(L.glow[0], L.glow[1]), mat(C.yellow, { roughness: 1 }), V(W / 2, L.glow[2], .003), flat); glow.visible = false;
-  if (!d.phone) { const name = sign(.5); name.position.set(W / 2, .36, .006); sums.add(name); }
+  const scale = d.phone ? [] : [1, 2, 3].map((i) => { const word = print(String(i), .1, { color: '#4a6fbe' }); word.position.set(.025, i * TALL + .05, .006); sums.add(word); return word; });   // the units of area, on their lines
+  if (!d.phone) { const name = sign(.5); name.position.set(W / 2 + .03, .33, .006); sums.add(name); }
 
   // The knife lies beside the hill, and goes along the tops of the slices to cut them. Its place is that of its tip; its handle points along its own y, and the flat of its blade faces its own z.
   const round = (r, from, to, color, more) => part(new T.CylinderGeometry(r, r, to - from, 28), mat(color), V(0, (from + to) / 2, 0), more);
@@ -174,6 +175,7 @@ function mount(d) {
   function setWords(size, total, over, seen) {
     const all = exact(), gone = all - total, k = places(gone), long = all * TALL, [ours, real, wrong] = [total, all, gone].map((v) => v.toFixed(k));
     for (const [m, from, to] of [[pile, 0, total - .01], [whole, 0, all], [short, total, all]]) { m.scale.y = Math.max(1e-4, to - from) * TALL; m.position.y = (from + to) / 2 * TALL; }
+    scale.forEach((word, i) => { word.visible = i + 1.3 < all; });
     const put = (el, words, x, y, z, ax, ay) => { el.textContent = words; pin(el, sums.localToWorld(V(x, y, z)), ax, ay); };
     if (d.phone) { put(count, `${size} slices`, -W / 2, .1, 0, 0); put(sum, ours, -W / 2, 1.14, 0, 0); put(same, 'exact', W / 2, .1, 0, 0); put(right, real, W / 2, 1.14, 0, 0); put(off, `off by ${wrong}`, -W / 2, long + .12, 0, 0); }
     else { put(sum, ours, -W / 2, long + .07, -THICK, -50, -100); put(right, real, W / 2, long + .07, -THICK, -50, -100); put(count, `${size} slices`, -W - .05, -.1, .083, 0); put(off, `off by ${wrong}`, .08, -.1, .083); put(same, 'exact', W + .05, -.1, .083, -100); }
