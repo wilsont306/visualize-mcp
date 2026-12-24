@@ -58,11 +58,10 @@ const windowed = async ({ tab, setContext }, size) => {
 
 // The steps as they show: how they are laid out (mode: 'side', the outline; 'strip', the rail; null on a phone), whether
 // the tool over them is lit (open), where the box of them, the open card and Contents in its place are, and what each cut
-// end says. side: the rows down the side; rows: those of Contents; plan: those of the opening card's list. Of a row,
-// summary, said (the word for how its step went) and mark are what it shows of them, null where it shows none; saidAt:
-// the word on the name's own line, or under it; oneLine: its name and summary each keep to a line; clear: its words and
-// its mark are clear of each other; called: its name for a screen reader; full: the lines of its tooltip; step: the step
-// it opens.
+// end says. side: the rows down the side; rows: those of Contents. Of a row, summary, said (the word for how its step
+// went) and mark are what it shows of them, null where it shows none; saidAt: the word on the name's own line, or under
+// it; oneLine: its name and summary each keep to a line; clear: its words and its mark are clear of each other; called:
+// its name for a screen reader; full: the lines of its tooltip; step: the step it opens.
 const outline = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -105,7 +104,6 @@ const outline = (frame) =>
       next: text($('next'))?.replace(/\s+/g, ' ').trim() ?? null,
       side: [...document.querySelectorAll('#chips .chip')].map(row),
       rows: [...document.querySelectorAll('#map-list .map-row')].map(row),
-      plan: [...document.querySelectorAll('.step[data-state="now"] .plan .map-row')].map(row),
     };
   });
 const toggle = (frame) => frame.locator('#map-btn');
@@ -505,7 +503,7 @@ test('at 390px the head has a track of marks in place of the rail, and Contents 
   }
 });
 
-test('back on the opening card, its list says how each step went beside its name, at every width, whatever is down the side', { timeout: 90000 }, async () => {
+test('back on the opening card, its list has each step’s name whole with its mark at the row’s end, at every width, whatever is down the side', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context });
   try {
     await tab.setViewportSize({ width: 1280, height: 1000 });
@@ -527,25 +525,35 @@ test('back on the opening card, its list says how each step went beside its name
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
     await chip(frame, 0).click();
     assert.equal(await at(frame), 'step-goal');
-    await now(frame).locator('.plan-more summary').click();
 
-    // The list's own row, whatever is beside the card: the number, the name with how the step went on its line and its
-    // mark, and under them what the step is for. On a phone, where the name has the row to itself, the word goes under it.
-    const missed = '0 of 1 right first time · 1 back in Review';
+    // The list's own row, whatever is beside the card: the number, the name over as many lines as it needs, and at the end
+    // the mark of a step that has one. What the step is for and how it went are in its tooltip.
+    const went = ['read', 'not run yet', '0 of 1 right first time · 1 back in Review', 'read', '1 of 2 tried · 1 right first time'];
     for (const [px, mode] of [[1200, 'side'], [1050, 'side'], [760, 'strip'], [620, 'strip'], [390, null]]) {
       await setWidth(tab, frame, px);
       const what = `${px}px, ${mode ?? 'nothing down the side'}`;
       const o = await outline(frame);
       assert.equal(o.mode, mode, what);
-      assert.deepEqual(o.plan.map((r) => r.n), lesson.blocks.map((_, k) => String(k + 1)), what);
-      assert.deepEqual(o.plan.map((r) => r.mark), ['done', null, 'wrong', 'done', null], `${what}: the mark of each step that has one`);
-      assert.deepEqual(o.plan.map((r) => r.said), ['Read', null, 'Not quite', 'Read', '1 of 2 tried'], `${what}: how each step went`);
-      assert.deepEqual(o.plan.map((r) => r.saidAt), ['Read', null, 'Not quite', 'Read', '1 of 2 tried'].map((said) => said && (mode ? 'beside' : 'under')), what);
-      assert.deepEqual(o.plan.map((r) => r.full.at(-1)), ['read', 'not run yet', missed, 'read', '1 of 2 tried · 1 right first time'], `${what}: and in full`);
-      assert.deepEqual(o.plan.map((r) => r.summary), lesson.blocks.map((b) => b.summary), `${what}: what each step is for`);
-      assert.ok(o.plan.every((r) => r.clear), `${what}: no words run into each other or a mark`);
+      const plan = await now(frame).locator('.plan button').evaluateAll((all) =>
+        all.map((b) => {
+          const [n, t, mark] = ['.n', '.t', '.disc'].map((part) => b.querySelector(part));
+          const r = (e) => e.getBoundingClientRect();
+          return {
+            n: n.textContent,
+            whole: t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t).textOverflow !== 'ellipsis' && r(t).height > 0 && r(t).left >= r(n).right - 0.5,
+            mark: mark?.className.replace(/^disc\s*/, '') ?? null,
+            atEnd: !mark || (r(mark).left >= r(t).right - 0.5 && Math.abs(r(b).right - parseFloat(getComputedStyle(b).paddingRight) - r(mark).right) <= 1),
+            tip: b.title.split('\n'),
+          };
+        }),
+      );
+      assert.deepEqual(plan.map((r) => r.n), lesson.blocks.map((_, k) => String(k + 1)), what);
+      assert.ok(plan.every((r) => r.whole), `${what}: each name whole, after its number: ${JSON.stringify(plan)}`);
+      assert.deepEqual(plan.map((r) => r.mark), ['done', null, 'wrong', 'done', null], `${what}: the mark of every step that has one`);
+      assert.ok(plan.every((r) => r.atEnd), `${what}: at the row’s end: ${JSON.stringify(plan)}`);
+      assert.deepEqual(plan.map((r) => r.tip), lesson.blocks.map((b, k) => [b.summary, went[k]]), `${what}: what each step is for, and how it went`);
       // What is down the side has the same marks. (The goal is open again, so it has its own there, too.)
-      if (mode) assert.deepEqual(o.side.map((r) => r.mark), ['done', ...o.plan.map((r) => r.mark), null, null], what);
+      if (mode) assert.deepEqual(o.side.map((r) => r.mark), ['done', ...plan.map((r) => r.mark), null, null], what);
       if (px === 760) await shoot(tab, frame, 'outline-goal');
     }
     assert.deepEqual(seen.errors, []);
@@ -893,10 +901,9 @@ test('a block with no summary gets a made-up line; one with a bad summary is sho
       '8 cards to recall',
     ];
     assert.deepEqual(await lines(), made);
-    // The opening card's list has the lines too.
+    // The opening card's list has the lines too, in its tooltips.
     await chip(frame, 0).click();
-    await now(frame).locator('.plan-more summary').click();
-    assert.deepEqual((await outline(frame)).plan.map((r) => r.summary), made);
+    assert.deepEqual(await now(frame).locator('.plan button').evaluateAll((rows) => rows.map((b) => b.title.split('\n')[0])), made);
     assert.deepEqual(seen.errors.filter((e) => !/jsdelivr|Failed to load resource|ERR_FAILED/.test(e)), []);
   } finally {
     await tab.close();

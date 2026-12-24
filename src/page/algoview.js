@@ -462,7 +462,7 @@ export function algorithmBlock(b, ctx) {
   c.secondary(tryOne);
   outcome();
   draw();
-  // On the test path ("I can already: test me") the step is its practice: each time the path opens it, the problem
+  // On the test path ("Test me first") the step is its practice: each time the path opens it, the problem
   // opens and comes into view, its answer box ready (the run stays above it).
   c.onTest = () => {
     openPractice();

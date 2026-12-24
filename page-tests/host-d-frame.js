@@ -780,7 +780,7 @@ test('each setting’s name stays on one line with Larger text, in every font an
 });
 
 // ---- Names and tooltips -----------------------------------------------------------------------------------------------
-test('a name in a right-to-left script that is too long for its line loses its end, not its beginning: in the outline, Contents, the head and the Next line', { timeout: 60000 }, async () => {
+test('a name in a right-to-left script starts at the right, and one too long for its line loses its end, not its beginning: on the opening card, in the outline, Contents, the head and the Next line', { timeout: 60000 }, async () => {
   const long = 'التقسيم حول المحور: العناصر الأصغر تذهب إلى يسار آخر عنصر في القائمة دائما، ثم يستقر المحور في مكانه';
   const { blocks } = results.quicksort.result.structuredContent.lesson;
   // In the page: how many of the names in these boxes are cut, and those whose first letters are out of their box.
@@ -800,6 +800,8 @@ test('a name in a right-to-left script that is too long for its line loses its e
     });
   for (const [width, ...lists] of [[1280, '#chips .t'], [717, '#map-list .t', '#next b'], [620, '#map-list .t', '#next b', '#title'], [420, '#next b', '#title']]) {
     await lessonIn({ width, height: 700, full: true, lesson: { topic: long, blocks: blocks.map((b) => ({ ...b, title: long })) } }, async ({ frame }) => {
+      const opening = await now(frame).locator('.plan .t').evaluateAll((all) => all.map((e) => [getComputedStyle(e).direction, e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight]));
+      assert.deepEqual(opening, blocks.map(() => ['rtl', true]), `whole on the opening card at ${width}px`);
       await press(frame);
       for (const boxes of lists) {
         if (boxes.startsWith('#map-list')) await frame.locator('#map-btn').click();
@@ -1034,26 +1036,23 @@ test('keys-11, wide-7: Ask’s word reads, and each tool’s icon, at rest, unde
 });
 
 // ---- The rest of the walk's problems ------------------------------------------------------------------------------------
-test('panel-4: in a panel 700px tall Show me step 1 is in view on the opening card, with a tall photo and a wide one, from 320 to 700px', { timeout: 120000 }, async () => {
+test('panel-4: in a panel 700px tall Start is in view on the opening card, with a tall photo and a wide one, from 320 to 700px', { timeout: 120000 }, async () => {
   for (const photo of ['portrait', 'landscape']) {
     for (const width of [320, 400, 480, 560, 620, 700]) {
       await lessonIn({ width, height: 700, full: true, photo }, async ({ frame }) => {
         const is = await mainInView(frame);
-        assert.ok(/^Show me step 1/.test(is.main) && is.free && is.over >= 16 && is.y === 0, `${photo} at ${width}px: ${JSON.stringify(is)}`);
+        assert.ok(/^Start/.test(is.main) && is.free && is.over >= 16 && is.y === 0, `${photo} at ${width}px: ${JSON.stringify(is)}`);
       });
     }
   }
 });
 
-test('chat-5: on the opening card the list of steps starts under the words that open it, beside a tall photo or a wide one', { timeout: 120000 }, async () => {
+test('chat-5: on the opening card the list of steps starts under the line that says how many there are, beside a tall photo or a wide one', { timeout: 120000 }, async () => {
   for (const photo of ['portrait', 'landscape']) {
     for (const width of [620, 717, 800]) {
       await lessonIn({ width, photo }, async ({ frame }) => {
-        const fold = now(frame).locator('.plan-more summary');
-        if (await fold.count()) await fold.click(); // the list may be folded until it is asked for
-        await steady(frame);
         const gap = await now(frame).locator('.plan').evaluate((list) => list.getBoundingClientRect().top - list.previousElementSibling.getBoundingClientRect().bottom);
-        assert.ok(gap >= 0 && gap <= 16, `${photo} at ${width}px: ${gap}px under the words`);
+        assert.ok(gap >= 0 && gap <= 16, `${photo} at ${width}px: ${gap}px under the line`);
       });
     }
   }
@@ -1104,7 +1103,7 @@ test('wide-4: a summary takes one line in the outline, however long, with the wh
 const squeezed = (frame) =>
   frame.evaluate(() => {
     const off = [];
-    for (const row of [...document.querySelectorAll('#map-list .map-row, .plan .map-row')].filter((r) => r.checkVisibility())) {
+    for (const row of [...document.querySelectorAll('#map-list .map-row, .plan .btn-row')].filter((r) => r.checkVisibility())) {
       const [t, o] = [row.querySelector('.t'), row.querySelector('.o')];
       const texts = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
       while (texts.nextNode()) {
@@ -1122,7 +1121,8 @@ const squeezed = (frame) =>
     }
     return off;
   });
-test('keys-5, phone-10: in a phone’s Contents and in a narrow panel’s, a name has the row to itself, and no word of it is broken, with Larger text at 310px too', { timeout: 120000 }, async () => {
+
+test('keys-5, phone-10: in a phone’s Contents and in a narrow panel’s, and in the opening card’s list, a name has the row to itself, and no word of it is broken, with Larger text at 310px too', { timeout: 120000 }, async () => {
   for (const example of ['quicksort', 'balisong-y2k', 'python-basics']) {
     await lessonIn({ width: 390, height: 800, full: true, example }, async ({ tab, frame }) => {
       // Every step opened, so each row has a word for how it went.
@@ -1135,7 +1135,9 @@ test('keys-5, phone-10: in a phone’s Contents and in a narrow panel’s, a nam
         assert.ok(words >= 3, `${words} rows say how they went`);
         assert.deepEqual(await squeezed(frame), [], `${example}, ${width}px, ${text}`);
         assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-        await frame.locator('#segs').click();
+        await frame.locator('#map-list [data-step="goal"]').click();
+        assert.ok((await now(frame).locator('.plan .btn-row').count()) >= 5);
+        assert.deepEqual(await squeezed(frame), [], `${example}, ${width}px, ${text}, the opening card`);
       }
     });
   }

@@ -165,7 +165,7 @@ function placed() {
   const under = [title, room, body].map(box).filter((r) => r?.height > 1);
   const parts = {
     'the heading from the corner': [px(box(title).left - c.left), px(box(title).top - c.top)],
-    'under the heading': under.slice(1).map((r, i) => px(r.top - under[i].bottom)),
+    [card.matches('.opening') ? 'under the goal' : 'under the heading']: under.slice(1).map((r, i) => px(r.top - under[i].bottom)),
     'the rule over the foot from the card’s sides': [px(box(acts).left - c.left), px(c.right - box(acts).right)],
     'over that rule': px(box(acts).top - above),
     ...(second ? { 'the second action from the side': px(second.left - c.left) } : {}),
@@ -174,14 +174,15 @@ function placed() {
   scrollTo(0, was);
   return parts;
 }
-// Section 4: the card's edge and its padding, 24px or 16 under 600px; 12px under the heading; a rule that reaches 12px
-// into the padding, 16px under what is over it.
+// Section 4: the card's edge and its padding, 24px or 16 under 600px; 12px under the heading, 16 under the opening page's
+// goal; a rule that reaches 12px into the padding, 16px under what is over it.
 function misplaced(parts, { width, style = 'claude' }) {
   const line = style === 'bold' ? 2 : 1;
   const edge = line + (width < 600 ? 16 : 24);
   const system = {
     'the heading from the corner': [edge, edge],
     'under the heading': [12, 12],
+    'under the goal': [16, 12],
     'the rule over the foot from the card’s sides': [edge - 12, edge - 12],
     'over that rule': 16,
     'the second action from the side': edge,
@@ -261,12 +262,13 @@ function offCentre() {
 }
 
 // In the page: the lists whose words do not start on one edge after their numbers, and the numbers that reach into what is
-// beside them: the words, or a mark.
+// beside them: the words, or a mark. (The opening page's list may be in two columns: there it is one edge in each.)
 function ragged() {
   const shows = (e) => e?.checkVisibility({ visibilityProperty: true });
   return [...document.querySelectorAll('.plan, .map-list, .chips, .step-list, .went-wrong')].flatMap((list) => {
-    const words = [...list.querySelectorAll('.btn-row > span:not(.n), .step-extra, .t')].filter(shows);
-    const starts = [...new Set(words.map((e) => Math.round(e.getBoundingClientRect().left)))];
+    const words = [...list.querySelectorAll('.btn-row > span:not(.n, .disc), .step-extra, .t')].filter(shows);
+    const column = (e) => (list.matches('.plan') ? e.closest('li') : list).getBoundingClientRect().left;
+    const starts = [...new Set(words.map((e) => Math.round(e.getBoundingClientRect().left - column(e))))];
     const wide = [...list.querySelectorAll('.n')].filter(shows).filter((n) => {
       const [number, row] = [document.createRange(), n.parentElement];
       number.selectNodeContents(n);
@@ -573,7 +575,7 @@ test('the buttons are of five kinds with one set of states, and no state moves o
     };
     const card = now(frame);
     await states('main', primary(frame));
-    for (const [kind, control] of [['secondary', card.getByRole('button', { name: 'I can already: test me' })], ['tool', frame.locator('#full-btn')], ['compact', frame.locator('#ask-btn')]]) {
+    for (const [kind, control] of [['secondary', card.getByRole('button', { name: 'Test me first' })], ['tool', frame.locator('#full-btn')], ['compact', frame.locator('#ask-btn')]]) {
       await off(kind, control);
       await states(kind, control);
     }
@@ -796,9 +798,13 @@ test('a number of two digits fits its ring, or its column, at every size of text
         };
         await pick(frame, 'text', text);
         await pick(frame, 'font', font);
-        await card.locator('.plan-more > summary').click();
-        await holds('the opening card', card.locator('.plan .map-row'), 12);
-        assert.deepEqual(await card.evaluate((e) => [...new Set([e.querySelector('h2'), ...e.querySelectorAll('.plan .n')].map((part) => Math.round(part.getBoundingClientRect().left)))].length), 1, 'its numbers stand on the card’s text edge');
+        await holds('the opening card', card.locator('.plan .btn-row'), 12);
+        // Its numbers stand on the card's text edge; from 600px in two columns, 24px apart.
+        const numbers = await card.evaluate((e) => {
+          const [text, ...ns] = [e.querySelector('.body'), ...e.querySelectorAll('.plan .n')].map((part) => part.getBoundingClientRect());
+          return { width: text.width, lefts: [...new Set(ns.map((n) => Math.round(n.left - text.left)))] };
+        });
+        assert.deepEqual(numbers.lefts, phone ? [0] : [0, Math.round((numbers.width + 24) / 2)], `${width}px: ${JSON.stringify(numbers)}`);
         await press(frame);
         if (!full) {
           await frame.locator(phone ? '#segs' : '#map-btn').click();
@@ -1015,7 +1021,6 @@ function rulesOf(css, within = []) {
 // Lengths a rule still has of its own, by the build that replaces the part, or by why they are no size of a part.
 const LENGTHS = {
   'words for a screen reader alone, in a box of one pixel': ['.sr-only'],
-  'd-pages: how tall the opening card’s photo may be': ['#cell-goal .photo img'],
   'd-work: the drawings, the run, the cycle, the flashcards, the 3D model, the clips and the photos': [
     '.doodle', '.doodle text', '.steps-rig .rig-stage', '.stage-card', '.card-face', '.card-face .doodle', '.bars', '.rig-stage', '.body > .rig-stage', ':root[data-display="inline"] .body > .rig-stage', '.secs', '.photo img', '.step-extra .photo img',
   ],

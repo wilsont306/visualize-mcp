@@ -6,7 +6,7 @@
 // before the answer, and its result in the step's mark, its line and the recap.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at, went, said, steady, onward, back } from './harness.js';
+import { useHost, results, openHost, until, now, primary, label, press, opened, shoot, at, went, said, steady, onward, back, recapOf } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 
 useHost();
@@ -22,7 +22,7 @@ async function atRun(hostContext) {
   await bridge.sendToolInput({ arguments: args });
   await bridge.sendToolResult(result);
   await opened(frame);
-  await press(frame); // Show me step 1
+  await press(frame); // Start
   await press(frame); // past the idea, to Watch it run
   assert.equal(await at(frame), 'step-run');
   return opened_;
@@ -213,10 +213,10 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.match(await went(frame, 'step-run'), /practice: not quite · 1 back in Review/);
     assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not quite`);
     await frame.locator('.chip').last().click();
-    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*still to put right/);
+    assert.equal((await recapOf(frame)).tally, '1 not quite 3 not tried');
 
     // In the review: the same kind of problem on a new list, marked against its own answer.
-    assert.equal(await label(frame), 'Review the 1 I missed');
+    assert.equal(await label(frame), 'Review the 1');
     await press(frame);
     assert.equal(await at(frame), 'step-run-0-review');
     assert.equal(await card(frame).locator('.was').textContent(), `You said “${wrong.join(', ')}”. Try it on a new case.`);
@@ -227,7 +227,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
-    assert.match(await now(frame).locator('.tally').textContent(), /\D1\s*put right in the review/);
+    assert.equal((await recapOf(frame)).tally, '1 put right in the review 3 not tried');
     assert.match(await went(frame, 'step-run'), /practice: not quite · 1 put right in review/);
     assert.deepEqual(seen.errors, []);
   } finally {

@@ -96,25 +96,36 @@ const shootWindow = async (tab, name) => {
   await tab.evaluate(() => scrollTo(0, 0));
   await tab.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
-// The parts of the opening card, each as its box in the window (null for one that does not show).
+// The parts of the opening card, each as its box in the window (null for one that does not show), and its steps, a box a
+// row.
 const opening = async (frame) => {
   const card = frame.locator('#cell-goal');
-  const parts = { card, goal: card.locator('#goal-title'), photo: card.locator('.photo img'), caption: card.locator('.photo figcaption'), stepsLine: card.locator('.plan-h'), seeSteps: card.locator('.plan-more > summary'), testMe: card.getByRole('button', { name: 'I can already: test me' }), showMe: card.locator('[data-primary]') };
+  const parts = { card, goal: card.locator('#goal-title'), photo: card.locator('.photo img'), caption: card.locator('.photo figcaption'), stepsLine: card.locator('.plan-h'), testMe: card.getByRole('button', { name: 'Test me first' }), showMe: card.locator('[data-primary]') };
   const boxes = {};
   for (const [name, part] of Object.entries(parts)) boxes[name] = (await part.count()) && (await part.isVisible()) ? await part.boundingBox() : null;
+  boxes.steps = [];
+  for (const row of await card.locator('.plan .btn-row').all()) if (await row.isVisible()) boxes.steps.push(await row.boundingBox());
   return boxes;
 };
 const right = (b) => b.x + b.width;
-const MEASURE = 34 * 14; // the steps line's whole measure (34em of a caption), which it does not have beside a photo
 const bottom = (b) => b.y + b.height;
-const IN_VIEW = ['goal', 'stepsLine', 'seeSteps', 'testMe', 'showMe'];
-const assertInView = (boxes, { height }, what) => {
-  for (const name of IN_VIEW) assert.ok(boxes[name] && boxes[name].y >= 0 && bottom(boxes[name]) <= height, `${what}: ${name} is in view: ${JSON.stringify(boxes[name])}`);
+const IN_VIEW = ['goal', 'stepsLine', 'testMe', 'showMe'];
+// Every step by name, count of them, and the parts above.
+const assertInView = (boxes, { height }, count, what) => {
+  assert.equal(boxes.steps.length, count, `${what}: every step is listed`);
+  const parts = [...IN_VIEW.map((name) => [name, boxes[name]]), ...boxes.steps.map((row, i) => [`step ${i + 1}`, row])];
+  for (const [name, box] of parts) assert.ok(box && box.y >= 0 && bottom(box) <= height, `${what}: ${name} is in view: ${JSON.stringify(box)}`);
 };
-// The goal runs across the card; under it the photo stands beside the steps line, level with its first line.
+// The goal runs across the card; 16px under it the photo stands beside the steps, its top level with the line over them.
 const assertBeside = (boxes, what) => {
-  const { goal, photo, stepsLine } = boxes;
-  assert.ok(photo.y >= bottom(goal) && photo.x >= right(stepsLine) && Math.abs(photo.y - stepsLine.y) <= 4, `${what}: the photo is under the goal, beside the steps line: ${JSON.stringify({ goal, photo, stepsLine })}`);
+  const { goal, photo, stepsLine, steps } = boxes;
+  assert.ok(Math.abs(photo.y - bottom(goal) - 16) <= 0.5 && Math.abs(photo.y - stepsLine.y) <= 0.5, `${what}: the photo is under the goal, level with the line over the steps: ${JSON.stringify({ goal, photo, stepsLine })}`);
+  assert.ok(steps.length > 0 && [stepsLine, ...steps].every((b) => right(b) <= photo.x - 12 + 0.5), `${what}: the steps are beside it, clear of it: ${JSON.stringify({ photo, stepsLine, steps })}`);
+};
+// The steps have the card to themselves: each row runs from side to side, 12px into its padding.
+const assertAcross = ({ card, steps }, what) => {
+  const edge = 1 + 24 - 12;
+  assert.ok(steps.length > 0 && steps.every((row) => Math.abs(row.x - card.x - edge) <= 0.5 && Math.abs(right(card) - right(row) - edge) <= 0.5), `${what}: the steps run across the card: ${JSON.stringify({ card, steps })}`);
 };
 
 test("the opening card fits in one view at the owner's size, with the photo beside the steps, in Claude's dark and light looks", { timeout: 60000 }, async () => {
@@ -124,11 +135,11 @@ test("the opening card fits in one view at the owner's size, with the photo besi
     try {
       await tab.setViewportSize(OWNER);
       await paintChat(tab, theme);
-      await teach(host);
+      const lesson = await teach(host);
       const { asked } = await fitted(tab, frame, seen);
       const boxes = await opening(frame);
       assertBeside(boxes, theme);
-      assertInView(boxes, OWNER, theme);
+      assertInView(boxes, OWNER, lesson.blocks.length, theme);
       assert.ok(asked <= OWNER.height, `${theme}: the whole card is in view: the page asks for ${asked}px`);
       const s = await scrolling(frame);
       assert.ok(s.inside === OWNER.width && s.page <= s.view, `${theme}: no scrollbar: ${JSON.stringify(s)}`);
@@ -203,12 +214,12 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
   try {
     await tall.tab.setViewportSize(OWNER);
     await paintChat(tall.tab, 'dark');
-    await teach(tall, { photo: 'portrait' });
+    const lesson = await teach(tall, { photo: 'portrait' });
     const { asked } = await fitted(tall.tab, tall.frame, tall.seen);
     const boxes = await opening(tall.frame);
     assertBeside(boxes, 'a tall photo');
     assertWhole(boxes.photo, 'portrait', 'a tall photo');
-    assertInView(boxes, OWNER, 'a tall photo');
+    assertInView(boxes, OWNER, lesson.blocks.length, 'a tall photo');
     assert.ok(asked <= OWNER.height, `a tall photo: the page asks for ${asked}px`);
     // It stands at the start of its column, over its caption, and the column ends where the main button does.
     assert.ok(boxes.photo.x === boxes.caption.x && boxes.caption.width === 248 && Math.abs(right(boxes.caption) - right(boxes.showMe)) <= 0.5, `a tall photo, in its column: ${JSON.stringify(boxes)}`);
@@ -223,12 +234,12 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
   try {
     await none.tab.setViewportSize(OWNER);
     await paintChat(none.tab, 'dark');
-    await teach(none, { photo: null });
+    const lesson = await teach(none, { photo: null });
     plain = await fitted(none.tab, none.frame, none.seen);
     const boxes = await opening(none.frame);
     assert.equal(boxes.photo, null);
-    assert.equal(boxes.stepsLine.width, MEASURE, `no photo: the steps line has its whole measure: ${JSON.stringify(boxes)}`);
-    assertInView(boxes, OWNER, 'no photo');
+    assertAcross(boxes, 'no photo');
+    assertInView(boxes, OWNER, lesson.blocks.length, 'no photo');
     assert.deepEqual(none.seen.errors, []);
   } finally {
     await none.tab.close();
@@ -256,8 +267,7 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
     fail();
     await until(() => frame.locator('#cell-goal .photo').isHidden(), Boolean, 'the photo to hide itself');
     const after = await fitted(tab, frame, seen);
-    const boxes = await opening(frame);
-    assert.equal(boxes.stepsLine.width, MEASURE, `the steps line has its whole measure again: ${JSON.stringify(boxes)}`);
+    assertAcross(await opening(frame), 'a photo that did not load');
     assert.ok(after.asked < before.asked && after.asked === plain.asked, `the card is as tall as one with no photo: ${before.asked}px, then ${after.asked}px (no photo: ${plain.asked}px)`);
     assert.deepEqual(seen.errors, ['Failed to load resource: net::ERR_FAILED'], 'only the browser\'s note that the photo failed');
   } finally {
@@ -265,40 +275,40 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
   }
 });
 
-test('beside the photo, See the steps opens the list right under it, each name whole, and stays where it was', { timeout: 60000 }, async () => {
+test('beside the photo every step is listed by name, open from the start, and a press on one opens it', { timeout: 60000 }, async () => {
   const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
   const { tab, frame, seen } = host;
   try {
     await paintChat(tab, 'dark');
     const lesson = await teach(host);
     await fitted(tab, frame, seen);
-    const shut = await opening(frame);
-    assert.ok(shut.seeSteps.y < bottom(shut.caption) && right(shut.seeSteps) <= shut.photo.x, `See the steps is beside the photo: ${JSON.stringify(shut)}`);
-    await frame.locator('#cell-goal .plan-more > summary').click();
-    await fitted(tab, frame, seen);
-    const open = await opening(frame);
-    assert.deepEqual(open.seeSteps, shut.seeSteps, 'See the steps stays where it was');
-    const rows = await frame.locator('#cell-goal .plan .map-row').evaluateAll((all) => all.map((r) => ({ ...r.getBoundingClientRect().toJSON(), whole: r.querySelector('.t').scrollWidth <= r.querySelector('.t').clientWidth })));
-    assert.equal(rows.length, lesson.blocks.length);
-    const gap = rows[0].top - bottom(open.seeSteps);
-    assert.ok(gap >= 0 && gap <= 16, `the list starts right under what opened it: ${gap}px`);
-    assert.ok(rows.every((r) => r.left <= open.goal.x && r.right <= open.photo.x && r.whole), `each row is beside the photo, with its name whole: ${JSON.stringify(rows)}`);
+    const card = frame.locator('#cell-goal');
+    assert.equal(await card.locator('details').count(), 0, 'nothing to open to see them');
+    const boxes = await opening(frame);
+    assertBeside(boxes, 'the steps');
+    assert.deepEqual(await card.locator('.plan .btn-row').evaluateAll((all) => all.map((row) => [row.querySelector('.n').textContent, row.querySelector('.t').textContent])), lesson.blocks.map((b, i) => [String(i + 1), b.title]));
+    // One under the other, 4px under the line over them, each 36px to press or more.
+    assert.ok(Math.abs(boxes.steps[0].y - bottom(boxes.stepsLine) - 4) <= 0.5 && boxes.steps.every((row, i) => row.height >= 36 && row.x === boxes.steps[0].x && (!i || Math.abs(row.y - bottom(boxes.steps[i - 1])) <= 0.5)), JSON.stringify(boxes));
+    await card.locator('.plan .btn-row').nth(2).click();
+    assert.equal(await now(frame).getAttribute('id'), `step-${lesson.blocks[2].id}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
   }
 });
 
-test("safety notes stand under the steps line, beside a wide photo or a tall one, and the card fits in one view at the owner's size with the longest goal", { timeout: 60000 }, async () => {
-  // The balisong lesson has three safety notes; the goal here is as long as a goal may be.
-  const goal = 'Explain why a newly hatched duckling follows its mother wherever she goes, and predict who or what it will follow when its first hours go differently to usual.';
+test("safety notes stand under the steps, beside a wide photo or a tall one, with everything to press in view at the owner's size, and the longest goal takes a line more", { timeout: 60000 }, async () => {
+  // The balisong lesson has six steps and three safety notes. The first goal is three lines of the card; the second is as
+  // long as a goal may be.
+  const goal = DUCKS.goal;
+  const longest = 'Explain why a newly hatched duckling follows its mother wherever she goes, and predict who or what it will follow when its first hours go differently to usual.';
   for (const shape of ['landscape', 'portrait']) {
     const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
     const { tab, frame, seen } = host;
     try {
       await tab.setViewportSize(OWNER);
       await paintChat(tab, 'dark');
-      await teach(host, { example: 'balisong-y2k', photo: shape, lesson: { goal } });
+      const lesson = await teach(host, { example: 'balisong-y2k', photo: shape, lesson: { goal } });
       const { asked } = await fitted(tab, frame, seen);
       const boxes = await opening(frame);
       const notes = await frame.locator('#safety').boundingBox();
@@ -314,12 +324,14 @@ test("safety notes stand under the steps line, beside a wide photo or a tall one
       });
       assert.equal(await frame.locator('#goal-title').textContent(), goal);
       assertBeside(boxes, shape);
-      assert.ok(notes.y >= bottom(boxes.stepsLine) + 8 && Math.min(...lines.map((l) => l.x)) === boxes.goal.x, `${shape}: the notes are under the steps line, on the card's text edge: ${JSON.stringify({ notes, boxes })}`);
+      assert.ok(Math.abs(notes.y - bottom(boxes.steps.at(-1)) - 16) <= 0.5 && Math.min(...lines.map((l) => l.x)) === boxes.goal.x, `${shape}: the notes are under the steps, on the card's text edge: ${JSON.stringify({ notes, boxes })}`);
       const beside = lines.filter((l) => l.y < bottom(boxes.caption));
-      assert.ok(beside.length >= 6 && beside.every((l) => right(l) <= boxes.photo.x - 8), `${shape}: the notes are beside the photo, clear of it: ${JSON.stringify({ lines, photo: boxes.photo })}`);
-      assert.ok(boxes.seeSteps.y >= bottom(notes), `${shape}: See the steps is under the notes`);
-      assertInView(boxes, OWNER, shape);
-      assert.ok(asked <= OWNER.height, `${shape}: the page asks for ${asked}px`);
+      assert.ok((shape === 'landscape' || beside.length > 0) && beside.every((l) => right(l) <= boxes.photo.x - 8), `${shape}: what is beside the photo is clear of it: ${JSON.stringify({ lines, photo: boxes.photo })}`);
+      assert.ok(boxes.photo.y >= 0 && bottom(boxes.photo) <= OWNER.height && bottom(notes) <= boxes.showMe.y, `${shape}: ${JSON.stringify({ notes, boxes })}`);
+      assertInView(boxes, OWNER, lesson.blocks.length, shape);
+      await show(host, { example: 'balisong-y2k', photo: shape, lesson: { goal: longest } });
+      assert.equal(await frame.locator('#goal-title').textContent(), longest);
+      assert.equal((await fitted(tab, frame, seen)).asked, asked + 28, `${shape}: the longest goal takes one line more`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -522,7 +534,7 @@ test("the second button at the foot starts on the card's text edge", { timeout: 
       const [button, words] = [await second.boundingBox(), await now(frame).locator(text).boundingBox()];
       assert.ok(Math.abs(button.x - words.x) <= 0.5, `${name}: the button starts at ${button.x}px, the card's text at ${words.x}px`);
     };
-    await lined('I can already: test me', '#goal-title');
+    await lined('Test me first', '#goal-title');
     await press(frame);
     await goTo(frame, 'check');
     await lined('Skip', '.q');

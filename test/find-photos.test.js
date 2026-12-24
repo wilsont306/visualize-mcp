@@ -528,7 +528,7 @@ test('teach says the page opens on the goal and its photo only when the page has
     assert.equal(refused, false, what);
     assert.equal(Boolean(media.lesson), photo, what);
     const [opens, ...more] = lines.filter((l) => l.startsWith('The page opens on '));
-    assert.match(opens, photo ? /^The page opens on the goal and its photo, with a button / : /^The page opens on the goal, with a button /, what);
+    assert.match(opens, photo ? /^The page opens on the goal, its photo and the steps by title, with a button / : /^The page opens on the goal and the steps by title, with a button /, what);
     assert.deepEqual(more, []);
   }
 });

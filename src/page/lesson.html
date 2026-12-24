@@ -46,7 +46,8 @@
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
   --ds-rail: calc(28px + 20px * var(--k) * var(--kf)); /* 48px: a number, in 20px that grow with the text, and its mark */
-  --ds-outline: 352px; --ds-card-max: 696px; --ds-photo: 248px;
+  --ds-outline: 352px; --ds-card-max: 696px;
+  --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -289,26 +290,20 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 
 /* ---- The head ---------------------------------------------------------------------------------------------------- */
 /* The lesson's title, from the side column's left edge, and the tools, up to the card's right edge: Ask, the view and the
- * settings. Nothing in it changes as the student moves. A title too long for its line ends in "…". On a screen in place
- * of a lesson, and while one is on its way, it is the page's heading, and shows whole. */
+ * settings. Nothing in it changes as the student moves, and nothing moves as the lesson arrives: until then the tools
+ * have their room (inert). A title too long for its line ends in "…". */
 .top-row { display: flex; align-items: flex-start; gap: var(--ds-s2); }
 .title-block { flex: 1; min-width: 0; }
-.title-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+.title-row { display: grid; grid-template-columns: minmax(0, 1fr); min-height: var(--ds-tap); }
 .title-row > * { grid-area: 1 / 1; }
 .title-row h1 { padding-block: calc((var(--ds-tap) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 #title { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title-row:has(~ .msg:not([hidden])) h1 { padding-block: calc((var(--ds-tap) - var(--ds-head-row)) / 2); font: var(--ds-strong) var(--ds-head) var(--font-ui); color: var(--ds-text); }
-.title-row:has(~ .msg:not([hidden])) #title { white-space: normal; }
 #bar { flex: none; display: flex; align-items: center; gap: var(--ds-s1); }
+#bar[inert] { visibility: hidden; }
 #bar .ask { padding-block: 0; }
-/* While the lesson is on its way, its goal under the topic; on a screen in place of a lesson, the button that asks
- * Claude to make it again, and what went wrong folded under it. */
-.goal, .msg, .msg-acts { margin-top: var(--ds-s3); }
-.goal:not([hidden]) + .msg { color: var(--ds-text-2); }
-.msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
 /* What stands on the page itself, here and under the card, has its plain colour behind it: a line of Paper's squares
  * would run through it. The head that sticks has a plain ground of its own. (:where, so that a button's states still show.) */
-.top-row:not(.stuck) #title, .goal, .msg, .top-row + .mode-note, :where(.top-row:not(.stuck)) button { background-color: var(--ds-behind); }
+.top-row:not(.stuck) #title, .top-row + .mode-note, :where(.top-row:not(.stuck)) button { background-color: var(--ds-behind); }
 
 /* A phone's bar: the title over the track, how each step went in a row of marks, are one button that opens Contents
  * (.segs, with the title laid over it). Its slots stand 4px apart, and where they don't all fit, those around the step you
@@ -317,7 +312,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * one of the two layouts, the same one lesson.js picks (ROOMY). */
 .segs { display: none; }
 @media not all and (min-width: 600px) {
-  .title-row:has(> .segs:not([hidden])) h1 { position: relative; align-self: start; padding-block: calc((var(--ds-tap) - var(--ds-cap-row) - var(--ds-s1) - var(--ds-mark-track)) / 2) 0; pointer-events: none; }
+  .title-row h1 { position: relative; align-self: start; padding-block: calc((var(--ds-tap) - var(--ds-cap-row) - var(--ds-s1) - var(--ds-mark-track)) / 2) 0; pointer-events: none; }
   .title-row:has(> .segs:not([hidden])) #title { background: none; }
   .segs { display: grid; align-content: center; min-height: var(--ds-tap); margin-inline-start: calc(-1 * var(--ds-s2)); padding: calc(var(--ds-cap-row) + var(--ds-s1)) 0 0 var(--ds-s2); }
   .seg-track { flex-wrap: nowrap; min-width: 0; min-height: var(--ds-mark-track); }
@@ -381,10 +376,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* One at a time, each a card with its heading and a main button that goes back to the step. */
 .panel { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
 .panel .cell-h { flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-s3); margin-bottom: var(--ds-s4); }
-/* Contents, and the opening card's list: a ruled row a step, reaching 12px into the card's margins. Its number or its sign,
- * its name over what it is for, and level with the name how it went, in a word and its mark. The list's last line is the
- * foot's rule. On a phone the name takes the lines it needs beside the mark, and the word goes under it. */
-.plan, .map-list { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--ds-s3)); }
+/* Contents: a ruled row a step, reaching 12px into the card's margins. Its number or its sign, its name over what it is for,
+ * and level with the name how it went, in a word and its mark. The list's last line is the foot's rule. On a phone the
+ * name takes the lines it needs beside the mark, and the word goes under it. (The opening page's list has rows of its own.) */
+.plan, .map-list { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); }
+.map-list { margin-inline: calc(-1 * var(--ds-s3)); }
 .map-list + .acts { margin-top: 0; }
 .map-row { --row: var(--ds-body-row); position: relative; display: grid; grid-template-columns: calc(var(--ds-num) + var(--ds-s1)) minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--ds-s2); width: 100%; min-height: var(--ds-tap); padding: var(--ds-s2) var(--ds-s3);
   border-top: var(--ds-line) solid var(--ds-hair); border-radius: 0; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -542,8 +538,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .diff mark { background: none; color: var(--ds-wrong); font-weight: var(--ds-strong); text-decoration: underline; text-decoration-thickness: var(--ds-rule); text-underline-offset: var(--ds-s1); }
 .diff > span:nth-child(4) mark, .diff mark.ok { color: var(--ds-right); }
 /* A line that says what is safe, and one that says what the page left out of the lesson. */
-.safety h2 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.safety .cites { display: inline; }
+.safety { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
+.safety h3 { color: var(--ds-text-2); }
 .left-out { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .left-out p + p { margin-top: var(--ds-s1); }
 
@@ -567,11 +563,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * reached the chat. It closes with the line or error card it is under. */
 .tutor { margin-block: var(--ds-s3); }
 .tutor:last-child { margin-bottom: 0; }
-.tutor-note, .inline-acts + .small-note:not(:empty) { margin-top: var(--ds-s2); }
+.tutor-note { margin-top: var(--ds-s2); }
 .tutor > .tutor-note { margin: 0; }
 .tutor-note:empty, .tutor-back:has(> [hidden]) { display: none; }
 /* After a question sent from full screen on a phone, the way back to the chat, where Claude answers (lesson.js). */
-.tutor-back, #copy { margin-top: var(--ds-s2); }
+.tutor-back, #copy, #copy-btn { margin-top: var(--ds-s2); }
 :is(.line-card, .err-card)[hidden] + .tutor { display: none; }
 
 /* ---- Questions -------------------------------------------------------------------------------------------------- */
@@ -873,46 +869,90 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 .photo figcaption { margin-top: var(--ds-s2); }
 .credit { display: block; }
 
-/* ---- The opening card ----------------------------------------------------------------------------------------------------- */
-/* The goal across the card, then the steps line, the safety notes and the list, with the photo in a column beside them.
- * The photo is no taller than 240px, and no wider than its shape allows at that height (--photo-shape is its width over
- * its height, from lesson.js), so a tall one is whole and has no bands; its caption has the column's width. The list of
- * steps opens under "See the steps", beside the photo, each name whole. On a phone the photo comes first, as wide as
- * the card; in a phone's frame the chat caps, where the card would be taller than the cap, it goes under the buttons
- * (lesson.js, photoFor). */
-#cell-goal .photo img { max-width: calc(240px * var(--photo-shape, 9)); max-height: 240px; }
+/* ---- The opening page ----------------------------------------------------------------------------------------------------- */
+/* The goal across the card, then the photo, the steps by name and the safety notes: the first card (#cell-goal), and in
+ * its place while the lesson is on its way the same page with bars for what is not written yet (#wait). The photo has the
+ * width there is, in its own shape. One taller than it is wide (.tall) is held to a height, and is no wider than its shape
+ * allows there (--photo-shape, its width over its height, from lesson.js), so it is whole and has no bands; its words have
+ * the width. */
+.opening .cell-h { margin-bottom: var(--ds-s4); }
+.opening .body > * + * { margin-top: var(--ds-s4); }
+.opening .photo[hidden] + .way { margin-top: 0; }
+.opening > .photo { margin-top: var(--ds-s4); } /* under the buttons, where the chat caps the view (lesson.js, photoFor) */
+.opening .photo img { max-width: none; max-height: none; }
+.opening .tall img { max-width: calc(var(--ds-photo-tall) * var(--photo-shape)); }
+/* Where the card has room, the photo is a column at its end with the steps beside it, and the safety notes run on under
+ * the steps, round the photo where it is the longer. More than six steps (.many) are two columns under the photo; there,
+ * and under the buttons, it has its words beside it. */
 @media (min-width: 600px) {
-  #cell-goal .photo { float: right; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }
-  #cell-goal .photo + * { margin-top: 0; }
-  #cell-goal .map-row { align-items: start; }
-  #cell-goal .map-row .t { white-space: normal; }
+  .opening .body:not(.many) > .photo { float: right; width: min(var(--ds-photo), 100% - var(--ds-names) - var(--ds-s5)); margin: 0 0 var(--ds-s4) var(--ds-s5); }
+  .opening .body:not(.many) > .photo + .way { display: flow-root; margin-top: 0; }
+  :is(.opening, .many) > .photo { display: grid; grid-template-columns: var(--ds-photo) minmax(0, 1fr); column-gap: var(--ds-s5); }
+  :is(.opening, .many) > .photo > figcaption { margin-top: 0; }
+  .many .plan { display: block; columns: 2; column-gap: var(--ds-s5); }
 }
+/* A step's row: its number level with the first line of its name, which shows whole. */
+.plan .btn-row { display: grid; grid-template-columns: var(--ds-num) minmax(0, 1fr) auto; align-items: start; align-content: center; gap: 0 var(--ds-s2); padding-block: var(--ds-s1); }
+.plan-h { margin: 0; }
+.plan-h + .plan { margin-top: var(--ds-s1); }
+.plan > li { break-inside: avoid; }
+.plan .disc { margin-block: calc((var(--ds-body-row) - var(--ds-mark)) / 2); }
+/* While it is on its way, what is not written yet is a bar in its place: two lines of a goal, a photo with a line of
+ * caption and two of credit, the line that says how many steps, and a row a step; and the main button is its edge. A
+ * hairline's colour shows on any chat's ground. How tall the photo is no one knows yet: its bar has a wide one's shape; on
+ * a phone, where the steps are under it, it is as tall as a tall one, and nearly as a 4:3 one, so that most photos hardly
+ * move them. */
+.goal { font: var(--ds-strong) var(--ds-head) var(--font-ui); text-wrap: balance; }
+#wait :is(.goal, .photo *, .plan-h, li):empty { display: grid; align-items: center; }
+#wait :is(.goal, .photo *, .plan-h, li):empty::before, #wait :is(.goal, .credit):empty::after { content: ''; height: var(--ds-s4); border-radius: var(--ds-r-sm); background: var(--ds-hair); }
+#wait .goal:empty { height: calc(2 * var(--ds-head-row)); gap: var(--ds-s1); }
+#wait .goal:empty::before, #wait .goal:empty::after { height: 100%; }
+#wait .shot:empty::before { height: var(--ds-photo-tall); }
+#wait .credit { height: calc(2 * var(--ds-cap-row)); }
+#wait :is(.plan-h, #wait-caption):empty { min-height: var(--ds-cap-row); }
+#wait li:empty { min-height: var(--ds-tap); }
+#wait :is(.goal, .credit):empty::after, #wait .plan-h:empty::before, #wait li:nth-child(even):empty::before { width: 60%; }
+@media (min-width: 600px) { #wait .shot:empty::before { height: auto; aspect-ratio: 9 / 5; } }
+/* A practice set has a line for what it is about, and one for how many problems. */
+:root[data-modes="inline"] #wait .goal:empty { height: var(--ds-head-row); }
+:root[data-modes="inline"] #wait .goal:empty::after, :root[data-modes="inline"] :is(#wait-photo, #wait-plan) { display: none; }
+#wait-acts > .btn-go { border: var(--ds-line) solid var(--ds-hair); border-radius: var(--ds-r-md); background: none; }
+#wait-acts > .btn-go > span { visibility: hidden; }
+/* Why there is no lesson, and what the page or the tool found. */
+#msg-title:not([hidden]) + #msg { margin-top: var(--ds-s2); }
+.msg-detail { max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ds-code) var(--font-mono); }
 
 /* ---- The recap -------------------------------------------------------------------------------------------------------------- */
-/* The goal, the box to answer it in, then how it went and what needs another look, a row a step with a way to it. A
- * row's words wrap, so what is still to put right shows whole. */
+/* The goal asked back, with a box to answer in and its button; then how the questions went, in a line; what to go over,
+ * a row a step; and the folds. */
+#cell-recap .body > * + * { margin-top: var(--ds-s4); }
 .recap-goal { color: var(--ds-text-2); }
-.recap-goal b { color: var(--ds-text); }
-.tally { display: flex; flex-wrap: wrap; gap: var(--ds-s1) var(--ds-s4); align-items: center; max-width: none; }
+.explain-back textarea { margin-top: var(--ds-s2); }
+/* What became of the message has the rest of the button's line, or a line under it, and the text to copy a row of its
+ * own. */
+.inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s3); margin-top: var(--ds-s2); }
+.inline-acts > .small-note { flex: 1 1 calc(var(--ds-measure) / 2); margin: 0; }
+.inline-acts > .tutor { flex: 1 0 100%; margin: 0; }
+.tally { display: flex; flex-wrap: wrap; gap: var(--ds-s1) var(--ds-s4); max-width: none; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.tally:empty, .look-again:empty { display: none; }
 .tally .got { display: inline-flex; align-items: center; gap: var(--ds-s1); }
-.look-again h3 { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.look-again ul + h3 { margin-top: var(--ds-s4); }
-.look-again ul { list-style: none; margin-top: var(--ds-s1); padding: 0; border-top: var(--ds-line) solid var(--ds-hair); }
-.look-again li { display: grid; grid-template-columns: var(--ds-mark) repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: var(--ds-s1) var(--ds-s2); padding-block: var(--ds-s1); border-bottom: var(--ds-line) solid var(--ds-hair); }
-.look-again li .t { font-weight: var(--ds-strong); }
-.look-again li .o { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.look-again li.more { display: block; border: 0; font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-/* On a phone the title runs across the row, with its line and its button under it. */
-@media not all and (min-width: 600px) {
-  .look-again li { grid-template-columns: var(--ds-mark) minmax(0, 1fr) auto; }
-  .look-again li .t { grid-column: 2 / span 2; }
-  .look-again li .o { grid-column: 2; grid-row: 2; }
-  .look-again li .btn { grid-column: 3; grid-row: 2; }
+.tally b { color: var(--ds-text); }
+.look-again > * + h3 { margin-top: var(--ds-s4); }
+.look-again ul { list-style: none; padding: 0; }
+.look-again .btn-row { align-items: flex-start; border-bottom: var(--ds-line) solid var(--ds-hair); border-radius: 0; }
+.look-again li:first-child > .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.look-again .words { flex: 1; }
+.look-again .words > .caption { display: block; }
+.look-again .result { flex: none; display: flex; align-items: center; gap: var(--ds-s2); margin-block: calc((var(--ds-body-row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--of); }
+.look-again ul + .caption { margin-top: var(--ds-s2); }
+/* The folds share a line where there is room. The sources open under their own words; the key points take the row, and
+ * the sources go under them. */
+@media (min-width: 600px) {
+  .folds { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  .folds > :is(:only-child, .key-points[open], .key-points[open] + *) { grid-column: 1 / -1; }
 }
-.explain-back .field-label { margin-top: 0; }
-.inline-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .key-points ul { display: grid; gap: var(--ds-s1); max-width: var(--ds-measure); }
-.srcs ol { display: grid; gap: var(--ds-s2); }
+.srcs ol { display: grid; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .srcs li:target { background: var(--ds-fill); }
 
 /* ---- Motion, and the reader's own colours ------------------------------------------------------------------------------------ */
@@ -923,7 +963,8 @@ progress { width: 100%; margin-top: var(--ds-s2); }
 /* Where the reader's own colours (a Windows contrast theme) take a part's fill away, what the fill said is said with
  * theirs: the main button, what is chosen and the step they are on in their highlight, a button that is off in their grey,
  * and a mark in their text's colour. Theirs show a clear edge too, so a row that is not the one in play has its rule in the
- * colour of the ground. A figure keeps its own colours, which its key names, on the ground they are made for. */
+ * colour of the ground. A figure keeps its own colours, which its key names, on the ground they are made for. What is not
+ * written yet has a grey outline. */
 @media (forced-colors: active) {
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
@@ -938,6 +979,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   .doodle, :is(.bars .bar, .algo-key .sw).out { forced-color-adjust: none; background: var(--ds-surface); }
   .bars .bar, .sw, .ptr::before, .rig-stage { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
+  #wait :is(.goal, .photo *, .plan-h, li):empty::before, #wait :is(.goal, .credit):empty::after, #wait-acts > .btn-go { border: var(--ds-line) solid GrayText; }
 }
 }
 
@@ -957,12 +999,8 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   <div class="top-row" id="head">
     <div class="title-block" id="title-block">
       <div class="title-row"><h1 id="title-h" hidden><span id="title" dir="auto">Lesson</span></h1><button class="segs" id="segs" type="button" aria-label="Contents" aria-expanded="false" aria-controls="step-map" hidden><span class="marks seg-track" id="seg-track" aria-hidden="true"></span></button></div>
-      <p class="goal" id="wait-goal" hidden></p>
-      <p class="msg" id="msg" role="status">Claude is writing your lesson…</p>
-      <p class="msg-acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></p>
-      <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
     </div>
-    <div id="bar" role="group" aria-label="Lesson controls" hidden>
+    <div id="bar" role="group" aria-label="Lesson controls" inert>
       <button class="btn compact ask" id="ask-btn" type="button"></button>
       <button class="btn-tool" id="full-btn" type="button" aria-label="Expand" hidden></button>
       <button class="btn-tool" id="settings-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
@@ -983,6 +1021,21 @@ progress { width: 100%; margin-top: var(--ds-s2); }
       </div>
     </nav>
     <div class="cards" id="cards">
+      <!-- In the card's place while there is no lesson: its opening page as far as Claude has written it, where what is
+           empty shows as a bar; or why there is none, and what to do. -->
+      <section class="cell opening" id="wait">
+        <div class="cell-h"><div class="card-title">
+          <div role="status"><h2 id="msg-title" hidden></h2><p class="eyebrow" id="msg">Writing your lesson</p></div>
+          <p class="goal" id="wait-goal"></p>
+        </div></div>
+        <div class="body" id="wait-body" aria-hidden="true">
+          <figure class="photo" id="wait-photo" aria-hidden="true"><div class="shot"></div><figcaption><span id="wait-caption"></span><span class="credit"></span></figcaption></figure>
+          <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol></div>
+        </div>
+        <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
+        <div class="acts" id="wait-acts" aria-hidden="true"><span class="btn btn-go"><span>Start</span><span class="kbd"><i class="ic"></i></span></span></div>
+        <div class="acts" id="retry-row" hidden><button class="btn btn-go" id="retry" type="button">Ask Claude to make it again</button></div>
+      </section>
       <div class="steps" id="steps"></div>
       <!-- What comes next: a link to that step. lesson.js puts it in the open card's foot, or leaves it under the card. -->
       <button class="next" id="next" type="button" hidden>Next <b dir="auto"><span class="num" id="next-num"></span> <span id="next-text"></span></b></button>
@@ -1048,7 +1101,7 @@ progress { width: 100%; margin-top: var(--ds-s2); }
   <div class="tutor" id="tutor" hidden>
     <p class="tutor-note" id="tutor-note"></p>
     <p class="tutor-back" id="tutor-back-row"><button class="btn" id="tutor-back" type="button" hidden>Back to the chat</button></p>
-    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea></div>
+    <div id="copy" hidden><textarea id="copy-text" rows="3" readonly aria-label="Your message, to copy into the chat"></textarea><button class="btn" id="copy-btn" type="button">Copy</button></div>
   </div>
 </main>
 <p class="sr-only" id="announce" aria-live="polite"></p>

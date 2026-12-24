@@ -196,7 +196,7 @@ const listen = (frame) =>
   });
 const said = (frame) => frame.evaluate(() => window.__said.splice(0));
 
-// The lesson's own steps by keyboard: Show me step 1 from the page itself, then Continue from each heading.
+// The lesson's own steps by keyboard: Start from the page itself, then Continue from each heading.
 const start = async (host) => {
   await pageHasKeys(host.frame);
   const first = await host.frame.evaluate(() => document.querySelectorAll('#steps > .step')[1].id);
@@ -521,8 +521,10 @@ test('keys-3, keys-7: Esc in the whole lesson goes back to the chat on the card 
     // From a row of the recap, the keyboard is on the same row still, though the rows are drawn again on the way.
     await frame.locator('#full-btn').click();
     await until(() => state(frame), (s) => s.whole && s.display === 'fullscreen', 'the whole lesson in full screen again');
-    await frame.locator('#step-recap .look-again').getByRole('button', { name: 'Try again' }).focus();
-    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: 'step-recap: button "Try again"' }, 'Esc on a row of the recap, in the whole lesson');
+    await frame.locator('#step-recap .look-again .btn-row').first().focus();
+    const row = await focusOf(frame);
+    assert.ok(row.startsWith('step-recap: button "') && row.includes(quiz.title), row);
+    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: row }, 'Esc on a row of the recap, in the whole lesson');
   } finally {
     await host.tab.close();
   }
@@ -606,12 +608,12 @@ test('keys-3, keys-7: Esc in full screen on a phone leaves the keyboard on the p
     return { mode };
   };
   try {
-    // The card's parts in order: the goal, its photo, how long the lesson takes and the buttons.
-    const order = () => frame.locator('#cell-goal :is(#goal-title, .photo, .plan-h, .acts)').evaluateAll((parts) => parts.map((e) => e.id || e.classList[0]));
-    assert.deepEqual(await order(), ['goal-title', 'photo', 'eyebrow', 'acts']);
+    // The card's parts in order: the goal, its photo, the steps (folded to a line under the chat's cap) and the buttons.
+    const order = () => frame.locator('#cell-goal :is(#goal-title, .photo, .plan, .plan-more, .acts)').evaluateAll((parts) => parts.filter((e) => e.checkVisibility()).map((e) => e.id || e.classList[0]));
+    assert.deepEqual(await order(), ['goal-title', 'photo', 'plan', 'acts']);
     await frame.locator('#cell-goal .photo a').focus();
     await key(host, 'Escape', { display: 'inline', modes: 'inline' }, 'Esc on the photo’s credit, in full screen');
-    assert.deepEqual(await order(), ['goal-title', 'eyebrow', 'acts', 'photo']);
+    assert.deepEqual(await order(), ['goal-title', 'plan-more', 'acts', 'photo']);
   } finally {
     await host.tab.close();
   }
@@ -756,7 +758,6 @@ test('keys-9: a held Enter acts once: on Continue it goes one step, and on Check
 
     // Ctrl+Enter held in the recap's box sends it once.
     await toStep(frame, blocks.length + 1);
-    await now(frame).locator('.explain-back > summary').click();
     await frame.locator('#explain-text').fill('It compares every item with the pivot each time.');
     for (let k = 0; k < 9; k++) {
       await tab.keyboard.down('Control');
@@ -1800,7 +1801,7 @@ async function walkLesson(host) {
   const heading = (k) => new RegExp(`^${id(k)}: h2`);
   const reached = [];
   await pageHasKeys(frame);
-  reached.push((await key(host, 'Enter', { step: id(0), focus: heading(0) }, 'Enter on the opening card: Show me step 1')).step);
+  reached.push((await key(host, 'Enter', { step: id(0), focus: heading(0) }, 'Enter on the opening card: Start')).step);
   for (const [k, b] of blocks.entries()) {
     const next = { step: id(k + 1), focus: heading(k + 1), band: '', picked: '' };
     if (b.type === 'quiz') {

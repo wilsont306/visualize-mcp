@@ -810,6 +810,8 @@ test('in the chat the rail does not scroll: it shows the numbers round the step 
       await opens('#more-down', (await counted(frame)).below[0], 'the end below');
       await tap(tab, frame.locator('#map-list .map-row').nth(total - 1), touch);
       assert.equal(await at(frame), 'step-recap', 'the recap, two taps away');
+      // Its card, with all there is to go over, is tall enough for every number.
+      await strip('on the recap', { above: false, below: false });
       // And the end above, the keyboard on the last of those it counts.
       await goTo(frame, 12);
       await strip('on the last step', { above: true, below: false });
@@ -1032,11 +1034,13 @@ test('in a chat that slides the frame to its height, a number pressed while it s
       }, part);
       await drawnTwice(frame);
     };
-    // The first number that shows, then the last one, and again: each but the first is pressed while the frame slides for
-    // the one before.
+    // The first number in the frame's view, then the last one, and again: each but the first is pressed while the frame
+    // slides for the one before.
     let slides = false;
     for (const end of [0, -1, 0, -1]) {
-      const k = (await outline(frame)).chips.flatMap((c, j) => (c.shown ? [j] : [])).at(end);
+      const inView = [];
+      for (const [j, chip] of (await outline(frame)).chips.entries()) if (chip.shown && (await onScreen(tab, frame.locator('#chips .chip').nth(j))).whole) inView.push(j);
+      const k = inView.at(end);
       const p = await onScreen(tab, frame.locator('#chips .chip').nth(k));
       await tab.mouse.move(p.x, p.y);
       await tab.mouse.down();
@@ -1342,7 +1346,7 @@ test('the whole lesson opens at the card the student is on, and each way back op
       } else {
         // Up at the page's top. A press in the goal's card there is not a step to go back to.
         await wheelToTop(tab, frame);
-        await tap(tab, frame.locator('#step-goal summary'), false);
+        await tap(tab, frame.locator('#goal-title'), false);
         if (back === 'button') await tap(tab, frame.locator('#full-btn'), false);
         else {
           await tap(tab, frame.locator('#settings-btn'), false);
@@ -1584,10 +1588,10 @@ test('in the whole lesson the first press on a row of the recap works, though th
       };
       const recap = frame.locator('#step-recap');
       await toRecap();
-      await hold(tab, frame, recap.getByRole('button', { name: 'Go to step 2' }));
+      await hold(tab, frame, recap.locator('.btn-row[title="Go to step 2"]'));
       await until(() => hereIn(frame), (k) => k === 2, `${what}: step 2, on the first press`, 2000);
       // The rows are drawn again only when what they show changes: a press on the goal changes nothing there.
-      const row = await recap.getByRole('button', { name: 'Go to step 2' }).elementHandle();
+      const row = await recap.locator('.btn-row[title="Go to step 2"]').elementHandle();
       await frame.locator('#goal-title').click();
       await until(() => hereIn(frame), (k) => k === 0, `${what}: the goal`);
       assert.ok(await row.evaluate((button) => button.isConnected), `${what}: the recap keeps its rows`);
@@ -1599,7 +1603,7 @@ test('in the whole lesson the first press on a row of the recap works, though th
       if (context !== FILLED) await until(() => frame.evaluate(() => Math.abs(document.documentElement.getBoundingClientRect().height - innerHeight)), (off) => off < 1, 'the frame to be as tall as the lesson again');
       await drawnTwice(frame);
       await toRecap();
-      await hold(tab, frame, recap.getByRole('button', { name: 'Try again' }));
+      await hold(tab, frame, recap.locator('.btn-row[title="Try again"]'));
       await until(() => frame.evaluate(() => document.querySelector('#chips [aria-current="step"]').getAttribute('aria-label')), (name) => name.startsWith('Review'), `${what}: the review, on the first press`, 2000);
       assert.deepEqual(seen.errors, []);
     } finally {
@@ -1803,14 +1807,14 @@ test('on a phone, in the whole lesson, Contents closed again leaves the card the
   }
 });
 
-test('"I can already: test me" in the whole lesson brings up the first check, with every card still there', { timeout: 60000 }, async () => {
+test('"Test me first" in the whole lesson brings up the first check, with every card still there', { timeout: 60000 }, async () => {
   const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
   const { tab, frame, bridge, seen } = host;
   try {
     await windowed(host, { width: 1280, height: 800 });
     await teachWhole(bridge);
     await until(() => marksOf(frame), (m) => m.length === 7, 'the whole lesson');
-    await tap(tab, frame.getByRole('button', { name: 'I can already: test me' }), false);
+    await tap(tab, frame.getByRole('button', { name: 'Test me first' }), false);
     await until(() => hereIn(frame), (k) => k === 2, 'the run, the first check');
     assert.equal(await frame.locator('.step .cell').evaluateAll((all) => all.filter((e) => e.getClientRects().length).length), 7, 'every card shows');
     const answer = await onScreen(tab, frame.locator('#step-run .algo-practice .answer'));
