@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { chromium, serve, SITE } from './serve.mjs';
 
 const LAYOUT = `
-  .top, .lede, .ways-in, .fine, .subjects { display: none !important; }
+  .top, .lede, .ways-in, .fine, .subjects, .tell { display: none !important; }
   .hero-first { --top: 0px; box-sizing: border-box; height: 630px; padding: 0 0 32px; }
   .hero-words { padding-top: 34px !important; }
   .hero-words h1 { font-size: 76px; line-height: 1.05; }

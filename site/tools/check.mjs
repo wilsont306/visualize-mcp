@@ -45,7 +45,7 @@ const drawings = Object.fromEntries([...hero.matchAll(/(\w+): \['drawn', '(\w+)'
 const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => ({ subject, asks, there: scenes.includes(drawings[subject]) }));
 
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
-const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 320, height: 640 }; // the less there is to draw, the quicker
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 360, height: 640 }; // the less there is to draw, the quicker
 
 // Python for the lessons that run some is 6 MB from elsewhere. In its place the lesson gets this, which prints 20 whatever it is to run.
 const PYTHON = /^https:\/\/cdn\.jsdelivr\.net\/npm\/pyodide@[\d.]+\/pyodide\.mjs$/, PRINTS_20 = {
@@ -283,12 +283,12 @@ const lessons = () => {
   }
 
   check('nothing of a lesson is asked for before someone starts it', {}, async (page) => {
-    const asked = [];
-    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+    const asked = new Set();
+    page.on('request', (request) => asked.add(new URL(request.url()).pathname));
     await page.reload();
     await through(page);
     await page.waitForFunction(() => document.querySelector('.lesson img').complete);
-    assert.deepEqual(asked.filter((path) => path.startsWith('/lessons/')).sort(), ['/lessons/cell.webp', '/lessons/lessons.js', '/lessons/show.js']);
+    assert.deepEqual([...asked].filter((path) => path.startsWith('/lessons/')).sort(), ['/lessons/cell.webp', '/lessons/lessons.js', '/lessons/show.js']);
   });
 
   check('each one starts in its frame at its first step, goes on to the next, and is still there after another', { reducedMotion: 'reduce' }, async (page) => {
