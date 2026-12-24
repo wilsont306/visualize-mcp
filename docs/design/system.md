@@ -570,7 +570,10 @@ Five kinds. One state set for all of them.
   Continue once a clip is in. The other of the two is compact, over the clip. The Next line leaves the step without a clip.
 - A clip has a box only once there is one: the eyebrow "You" or "Pro", the video on `--clip` in both looks, its name and
   length, and From and To to use a part of it. Filming, and a clip that has loaded, come into view with the main button.
-- Why the camera cannot be used is one caption line that says what to do in its place.
+- A file that cannot be played leaves one caption line in the box's place: "This clip can't be played here. Try another
+  file."
+- Why the camera cannot be used is one caption line, under the buttons, that says what to do in its place. It goes once a
+  clip comes after it.
 - Must not: show an empty player, or a main button that is off.
 
 ### The review card

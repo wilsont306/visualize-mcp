@@ -60,14 +60,14 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
   let result = null;
 
   // One side: a slot that gets a player when the clip comes (a video, a canvas over it for the tracked skeleton, and,
-  // once its length is known, the part of the clip to use), and a hidden file picker that its button opens.
+  // once its length is known, the part of the clip to use) and loses it when the clip can't be played, and a hidden file
+  // picker that its button opens.
   function side(who, extra = null) {
-    const s = { video: null, overlay: null, from: null, to: null, use: null, status: null, frames: null, url: null };
+    const s = { note: null, video: null, overlay: null, from: null, to: null, use: null, status: null, frames: null, url: null };
     s.slot = el('div', { className: 'clip-slot' });
     s.file = el('input', { type: 'file', accept: 'video/*', hidden: true });
     s.file.addEventListener('change', () => s.file.files[0] && s.load(s.file.files[0], s.file.files[0].name));
-    s.player = () => {
-      if (s.video) return;
+    function make() {
       s.video = el('video', { playsInline: true, muted: true, preload: 'auto', controls: true });
       s.overlay = el('canvas', { className: 'skeleton', ariaHidden: 'true' });
       s.from = el('input', { type: 'number', min: 0, step: 0.1, value: 0, className: 'secs' });
@@ -77,11 +77,20 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
       for (const e of ['timeupdate', 'seeked']) s.video.addEventListener(e, () => drawSkeleton(s, s.video.currentTime));
       s.video.addEventListener('error', () => {
         if (!s.video.getAttribute('src')) return;
-        s.status.textContent = 'This clip can’t be played here. Try another file.';
+        s.video.pause();
+        s.video.removeAttribute('src');
         s.clip = null;
+        s.status.textContent = 'This clip can’t be played here. Try another file.';
+        s.slot.replaceChildren(s.status);
+        forget();
         foot();
         updateCompare();
+        say(s.status.textContent);
       });
+    }
+    s.player = () => {
+      s.note?.replaceChildren(); // the line that said why there is none yet
+      if (!s.video) make();
       s.slot.replaceChildren(el('figure', { className: 'clip' }, el('figcaption', { className: 'eyebrow' }, who), el('div', { className: 'clip-stage' }, s.video, s.overlay), s.status, s.use));
     };
     s.load = (blob, name) => {
@@ -120,26 +129,25 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
   // films on their phone.
   const ELSEWHERE = handheld ? 'Load my clip can film your try: press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
   const mayFilm = canFilm();
-  const tryNote = el('p', { className: 'small-note try-note' }, mayFilm ? '' : `This chat can’t use your camera. ${ELSEWHERE}`);
+  let camera = mayFilm ? '' : `This chat can’t use your camera. ${ELSEWHERE}`; // why it can't be used
+  you.note = el('p', { className: 'small-note try-note' }, camera);
   let recorder = null;
-  let refused = false; // the camera was asked for, and turned down
   const load = () => you.file.click();
   const stopFilming = () => recorder?.stop();
   // The main button is what to do next: film the try, or load it where the camera can't be used, then stop filming, then
-  // go on. What is not on it at the time stands in a row over the clip. The note on the camera goes once a clip is in.
+  // go on. What is not on it at the time stands in a row over the clip.
   const filmBtn = btn('Film my try', 'compact');
   const loadBtn = btn('Load my clip', 'compact');
   filmBtn.addEventListener('click', film);
   loadBtn.addEventListener('click', load);
-  const others = el('div', { className: 'actions' });
+  const others = el('div', { className: 'actions' }, filmBtn, loadBtn);
   function foot() {
-    const first = mayFilm && !refused ? ['Film my try', film] : ['Load my clip', load];
-    c.primary(...(recorder ? ['Stop filming', stopFilming] : you.clip ? ['Continue'] : first));
     const held = others.contains(document.activeElement);
-    others.replaceChildren(...[mayFilm && (you.clip || refused) && filmBtn, (you.clip || first[1] !== load) && loadBtn].filter((x) => x && !recorder));
-    others.hidden = !others.childElementCount;
-    tryNote.hidden = Boolean(you.clip);
-    if (held) c.refocus();
+    c.primary(...(recorder ? ['Stop filming', stopFilming] : you.clip ? ['Continue'] : camera ? ['Load my clip', load] : ['Film my try', film]));
+    filmBtn.hidden = Boolean(recorder || !mayFilm || (!you.clip && !camera));
+    loadBtn.hidden = Boolean(recorder || (!you.clip && camera));
+    others.hidden = filmBtn.hidden && loadBtn.hidden;
+    if (held) c.refocus(); // the one pressed may be gone from the row
   }
   let asking = false; // the browser is asking the student for the camera
   async function film() {
@@ -158,6 +166,8 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
         you.load(new Blob(chunks, { type: chunks[0]?.type || 'video/webm' }), 'Your recording');
         mirror.checked = true;
       };
+      recorder.start();
+      camera = '';
       you.player();
       you.clip = null;
       you.video.removeAttribute('src');
@@ -167,18 +177,16 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
       you.status.textContent = 'Filming…';
       forget();
       updateCompare();
-      recorder.start();
       foot();
-      tryNote.textContent = '';
       say('Filming. Press Stop filming when you are done.');
       reveal(you.slot);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       recorder = null;
-      refused = true;
+      camera = `The camera can’t be used here. ${ELSEWHERE}`;
+      you.note.textContent = camera;
       foot();
-      tryNote.textContent = `The camera can’t be used here. ${ELSEWHERE}`;
-      say(tryNote.textContent);
+      say(camera);
     } finally {
       asking = false;
     }
@@ -375,8 +383,8 @@ export function footageBlock(b, { c, brief, say, tell, post, openLink, btn, play
     refList,
     el('h3', {}, 'Your try'),
     el('p', { className: 'meta' }, `${mayFilm ? 'Film your try, or load a clip of it,' : 'Load a clip of your try'} and watch it back slowly. It stays on this device.`),
-    tryNote,
     others,
+    you.note,
     you.file,
     you.slot,
     el(

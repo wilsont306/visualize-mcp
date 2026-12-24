@@ -79,6 +79,13 @@ const camera = (frame) =>
       return canvas.captureStream(30);
     };
   });
+// A file that is not a video, given to the footage step through one of its buttons, and what its slot says then.
+const NOT_PLAYED = 'This clip can’t be played here. Try another file.';
+const loadBroken = async ({ tab, card }, name = 'Load my clip') => {
+  const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), card.getByRole('button', { name }).click()]);
+  await chooser.setFiles({ name: 'notes.webm', mimeType: 'video/webm', buffer: Buffer.from('not a video') });
+  await until(() => card.locator('.clip-slot').nth(name === 'Load my clip' ? 0 : 1).innerText(), (words) => words === NOT_PLAYED, `why the file from ${name} is not there`);
+};
 
 // ---- From start to end ---------------------------------------------------------------------------------------------------
 // The student's way through each lesson's work, by the main button where there is one: what it says at each press.
@@ -247,6 +254,8 @@ const WALKS = [
     const { tab, frame, card, see } = host;
     await goTo(frame, 'you-vs-pro');
     await see('footage');
+    await loadBroken(host);
+    await see('footage, a file that can’t be played');
     await trackHands(tab);
     await loadClip(host);
     await see('footage, a clip in');
@@ -887,6 +896,54 @@ test('filming, and a clip that has loaded, come into view with the main button, 
       assert.equal(await card.locator('.clip-stage').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(27, 31, 41)');
     });
   }
+});
+
+test("in the footage step a refused camera says why under the button pressed, with a clip in too, until another clip comes", { timeout: 60000 }, async () => {
+  for (const [place, instead] of [['chat', 'Film your try on your phone, then press Load my clip.'], ['phone', 'Load my clip can film your try: press it and pick the camera.']]) {
+    await lessonIn('balisong-y2k', { place }, async (host) => {
+      const { frame, card } = host;
+      await camera(frame);
+      await goTo(frame, 'you-vs-pro');
+      await loadClip(host);
+      await frame.evaluate(() => (navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }));
+      const [film, why] = [button(card, 'Film my try'), card.locator('.try-note')];
+      const before = await film.boundingBox();
+      await film.click();
+      await until(() => why.isVisible(), Boolean, 'why the camera is not used');
+      assert.equal(await why.innerText(), `The camera can’t be used here. ${instead}`);
+      assert.equal(await frame.locator('#announce').textContent(), `The camera can’t be used here. ${instead}`, 'said aloud too');
+      const [after, line] = [await film.boundingBox(), await why.boundingBox()];
+      assert.deepEqual(after, before, 'the button stays under the finger');
+      assert.ok(line.y >= after.y + after.height && line.y - after.y - after.height < 24, `right under it: ${JSON.stringify([after, line])}`);
+      assert.ok(await film.evaluate((b) => b === document.activeElement), 'the keyboard stays on it');
+      assert.deepEqual([await label(frame), await card.locator('.clip video').count()], ['Continue', 1], 'the clip is still in');
+      await loadClip(host);
+      assert.equal(await why.isVisible(), false, 'it has nothing left to say');
+    });
+  }
+});
+
+test("in the footage step a file that can't be played leaves a line that says so and no player, on the student's side and the pro's, and a clip after it plays", { timeout: 60000 }, async () => {
+  await lessonIn('balisong-y2k', {}, async (host) => {
+    const { frame, card } = host;
+    await goTo(frame, 'you-vs-pro');
+    await card.locator('.pro-compare > summary').click();
+    for (const [slot, name, missing] of [[0, 'Load my clip', 'your clip and the pro clip'], [1, 'Load the pro clip', 'the pro clip']]) {
+      const box = card.locator('.clip-slot').nth(slot);
+      // First of all, and in the place of a clip that plays.
+      for (const {} of [1, 2]) {
+        await loadBroken(host, name);
+        assert.equal(await box.locator('.clip, video').count(), 0, `${name}: no player`);
+        assert.equal(await frame.locator('#announce').textContent(), NOT_PLAYED);
+        assert.equal(await label(frame), slot ? 'Continue' : 'Load my clip');
+        assert.equal(await card.locator('.off-why').innerText(), `Load ${missing} first.`);
+        assert.ok(await button(card, 'Track and compare').isDisabled());
+        await loadClip(host, name);
+        assert.ok(await box.locator('video').isVisible(), `${name}: a clip after it`);
+      }
+    }
+    assert.ok(await button(card, 'Track and compare').isEnabled(), 'both clips are in');
+  });
 });
 
 test('results in these steps are told without their colour: what differs is underlined, the line with the error is strong, and a verdict starts with its word', { timeout: 120000 }, async () => {
