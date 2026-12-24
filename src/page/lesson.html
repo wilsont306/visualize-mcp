@@ -646,8 +646,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-rig .rig-stage { height: 140px; }
   .steps-body > .rig-acts { margin-bottom: var(--ds-s3); }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
-  /* In a view as short as the phone's keyboard leaves it, the room is for the count they type. */
-  @media not all and (min-height: 550px) { .steps-body:has(.try-it input:focus) > .steps-rig { position: static; } }
+  /* Where the host leaves little of the view clear (.low: lesson.js), as with a phone's keyboard up, the room is for the
+     count they type. */
+  .low .steps-body:has(.try-it input:focus) > .steps-rig { position: static; }
   /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
      above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
      and they come to rest under the step bar. */

@@ -1018,7 +1018,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   const rules = rulesOf(css);
   assert.match(css.trim(), /^@layer tokens, parts, over;/);
   assert.deepEqual([...new Set(rules.map((rule) => rule.within[0]))], ['@layer tokens', '@layer parts', '@layer over']);
-  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-height: 550px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, the narrowest frames, and a view as short as a phone’s keyboard leaves it');
+  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
 
   // The styles set what section 6 lets them.
   const MAY_SET = ['--ds-behind', '--ds-card', '--ds-control', '--ds-edge', '--ds-ground', '--ds-line', '--ds-strong'];

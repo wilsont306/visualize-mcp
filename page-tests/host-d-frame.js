@@ -226,6 +226,65 @@ for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 
   });
 }
 
+// Scrollbars take room in this browser, as on Windows, and a code box with a line too long for it has one under its lines.
+// Were the box laid out again with nothing in it changed, it would get one at its side too, over the end of that line. So
+// the frame's height, which in the chat goes with the card, changes nothing for it.
+test('a code box with a line too long for it gets no bar at its side as the frame passes 550px: in the chat, which makes it as tall as the card, and in a panel’s window made lower and taller again', { timeout: 120000 }, async () => {
+  const program = (last) => [...Array(9).fill('n = 5'), last].join('\n');
+  const LONG = 'print(n, n * n)  # this line is too long for the box in the widest panel that has a phone’s layout';
+  const longer = { blocks: results['python-basics'].result.structuredContent.lesson.blocks.map((b) => (b.type === 'code' ? { ...b, code: program(LONG) } : b)) };
+  // The bar under its lines and the one at its side, whether the long line goes on to the right, and the fade over its end.
+  const box = (frame) =>
+    now(frame).locator('.code-edit').evaluate((code) => ({ under: code.offsetHeight > code.clientHeight, atItsSide: code.offsetWidth - code.clientWidth, goesOn: code.scrollWidth - code.scrollLeft - code.clientWidth > 1, fade: code.closest('.code-wrap').matches('.more') }));
+  // Typed, a line more would change the box itself. The caret is at the end of the long line, which so is in sight.
+  const type = (frame) => now(frame).locator('.code-edit').fill(program(`${LONG}, even with a pointer`));
+  const typed = { under: true, atItsSide: 0, goesOn: false, fade: false };
+  const tall = (frame, ok) => until(() => frame.evaluate(() => innerHeight), ok, 'the frame to change height');
+  for (const lesson of [undefined, longer]) {
+    await lessonIn({ width: 390, touch: false, example: 'python-basics', lesson }, async ({ tab, frame, seen, setContext }) => {
+      // What the page does while the chat has yet to fit the frame to it, 500px tall. Then the chat does.
+      const grows = async (does) => {
+        seen.held = true;
+        await tab.evaluate(() => (document.getElementById('f').style.height = '500px'));
+        await tall(frame, (h) => h === 500);
+        await does();
+        await steady(frame);
+        const was = await frame.locator('#nb').getAttribute('class');
+        seen.held = false;
+        setContext({});
+        await tall(frame, (h) => h > 550);
+        await steady(frame);
+        assert.equal(await frame.locator('#nb').getAttribute('class'), was, 'the page says nothing of its height to its rules');
+        return box(frame);
+      };
+      await goTo(frame, 'indexes');
+      const opened = await grows(() => press(frame));
+      assert.equal(await at(frame), 'step-predict-list');
+      assert.equal(opened.atItsSide, 0, 'as its step opens, from the one before');
+      if (!lesson) return;
+      assert.deepEqual(opened, { under: true, atItsSide: 0, goesOn: true, fade: true }, 'longer code, as its step opens');
+      await goTo(frame, 'squares');
+      assert.deepEqual(await grows(() => type(frame)), typed, 'as a long line is typed');
+    });
+  }
+  for (const width of [420, 590]) {
+    await lessonIn({ width, height: 700, full: true, touch: false, example: 'python-basics', lesson: longer }, async ({ tab, frame, setContext }) => {
+      await goTo(frame, 'squares');
+      await type(frame);
+      await steady(frame);
+      const is = [await box(frame)];
+      for (const height of [540, 700]) {
+        await tab.setViewportSize({ width, height });
+        setContext({});
+        await tall(frame, (h) => h === height);
+        await steady(frame);
+        is.push(await box(frame));
+      }
+      assert.deepEqual(is, Array(3).fill(typed), `at ${width}px`);
+    });
+  }
+});
+
 // ---- The next action, always in reach ---------------------------------------------------------------------------------
 // In the page: whether the card's main button is in view whole, with nothing over it, 16px or more over the end of the
 // view or of what the host lays over it (box); and how far down the page is.

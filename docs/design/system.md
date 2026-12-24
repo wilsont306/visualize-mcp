@@ -186,7 +186,9 @@ motion every duration is 0.
 
 ## 3. Layout by width
 
-The layout follows the width the page gets, not the display mode. Three widths, two breakpoints: 600 and 1050px.
+The layout follows the width the page gets, not the display mode. Three widths, two breakpoints: 600 and 1050px. No rule
+comes or goes by the frame's height: in the chat the frame is as tall as the card, so the browser would lay the whole card
+out again as a step grows past that height.
 
 | | Phone and narrow panel: under 600px | Chat and panel: 600 to 1049px | Full screen: 1050px and up |
 |---|---|---|---|
@@ -220,8 +222,8 @@ The layout follows the width the page gets, not the display mode. Three widths, 
   into view there, brought by the page or by the keyboard, comes to rest 16px under it.
 - A text box the student goes to there comes into view whole, clear of the head and the foot. As a phone's keyboard takes
   part of the view it stays, with the card's buttons where both fit, until they scroll. The line they type stays in view
-  too, with a line to spare after it. In a view under 550px tall, as a phone's is with its keyboard up, the steps' 3D model
-  scrolls away while they type how many tries worked.
+  too, with a line to spare after it. Where the host leaves less than 550px of the view clear, as with a phone's keyboard
+  up, the steps' 3D model scrolls away while they type how many tries worked.
 - The rail and the outline never scroll inside themselves. Inline they are as tall as the card, or as ten rows beside a
   shorter one; in the side panel and full screen they end with the window. When their rows are taller than that, they show
   the ones around the current step and "+N" at each cut end. On the rail "+N" opens Contents, which shows every step, at

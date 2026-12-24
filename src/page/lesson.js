@@ -3238,12 +3238,16 @@ export function start({ font }) {
     return insets.top + (over && $('head').offsetHeight + 2 * over);
   }
   // Tells the stylesheet how much of the view the two cover (--bar-h and --foot-h, for what is brought into view and the 3D
-  // model to stay clear of), and which of them is out of its place in the page now (.stuck, for the ground behind it).
+  // model to stay clear of), which of them is out of its place in the page now (.stuck, for the ground behind it), and
+  // whether the host leaves little of the view clear, as with a phone's keyboard up (.low, for the model to give its room to
+  // the count). A media query sees the frame's height and not what the host lays over it. In the chat that height is the
+  // card's, too: each time a rule came or went by it, the browser would lay the code out again, with a bar at its side.
   function markStuck() {
     const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : null];
     const { style } = document.documentElement;
     style.setProperty('--bar-h', `${topClear() - insets.top}px`);
     style.setProperty('--foot-h', `${footCover()}px`);
+    nb.classList.toggle('low', !inlineInChat() && innerHeight - insets.top - insets.bottom < 550);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
