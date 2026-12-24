@@ -1,7 +1,7 @@
 // Checks the website in a real browser, the way its visitors use it: node site/tools/check.mjs
-// What there is to check it reads from the page itself: the subjects of the first screen that have their picture, and the lessons. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
+// What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the five pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
@@ -10,7 +10,7 @@ import LESSONS from '../lessons/lessons.js';
 import { chromium, serve, SITE } from './serve.mjs';
 
 const read = (file) => readFile(join(SITE, file), 'utf8');
-const [html, hero, ours, scenes] = await Promise.all([read('index.html'), read('hero/hero.js'), readFile(join(SITE, '../package.json'), 'utf8').then(JSON.parse), readdir(join(SITE, 'hero/scenes'))]);
+const [html, ours] = await Promise.all([read('index.html'), readFile(join(SITE, '../package.json'), 'utf8').then(JSON.parse)]);
 
 const ADDRESS = 'https://learn-mcp.pages.dev/';
 const FILE = 'https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb';
@@ -40,12 +40,8 @@ const WAYS = {
 };
 const OLD_LINKS = { 'install-oneclick': 'desktop', 'install-npx': 'desktop', 'install-code': 'code', 'install-hosted': 'web' };
 
-// The subjects in the row under the box, what each puts into the headline, and whether its drawing is there: hero.js names it, alone or after its kit.
-const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => {
-  const [, kit = 'drawn', name] = hero.match(new RegExp(`\\b${subject}: (?:\\['(\\w+)', )?'(\\w+)'`)) ?? [];
-  assert.ok(name, `hero.js does not say which picture ${subject} has`);
-  return { subject, asks, there: kit === 'drawn' && scenes.includes(`${name}.js`) };
-});
+// The subjects in the row under the box, and what each puts into the headline.
+const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => ({ subject, asks }));
 
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 360, height: 640 }; // the less there is to draw, the quicker
@@ -69,8 +65,8 @@ after(async () => {
 });
 
 // `loses`: files are held back on purpose, and the browser says so.
-function check(name, { path = '', before, three = false, skip, loses = false, ...options }, run) {
-  it(name, { skip }, async (t) => {
+function check(name, { path = '', before, three = false, loses = false, ...options }, run) {
+  it(name, async (t) => {
     const context = await (three ? solid : flat).newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     context.setDefaultTimeout(three ? 40000 : 5000);
     if (before) await context.addInitScript(before);
@@ -124,7 +120,7 @@ function misfits() {
     const range = document.createRange();
     range.selectNodeContents(node);
     for (const at of range.getClientRects()) {
-      if ((at.left < -1 || at.right > innerWidth + 1) && !el.closest('.subjects')) found.push(`“${words}” leaves the page`);
+      if (at.left < -1 || at.right > innerWidth + 1) found.push(`“${words}” leaves the page`);
       for (let box = el; box !== document.body; box = box.parentElement) {
         const { overflow, overflowX, backgroundColor, borderLeftWidth, display } = getComputedStyle(box);
         if (overflowX === 'auto') break; // a row that one can push sideways
@@ -183,14 +179,14 @@ const firstScreen = () => {
   // One subject after the other, as they stand in the row, with less motion asked for: so all is in its place at once. What moves by itself comes last.
   const quiet = { three: true, reducedMotion: 'reduce' };
   async function each(page, t, press, run) {
-    for (const { subject, asks, there } of SUBJECTS) {
-      await t.test(subject, { skip: there ? false : 'its drawing is not there yet' }, async (one) => {
+    for (const { subject, asks } of SUBJECTS) {
+      await t.test(subject, async () => {
         await press(page.locator(`.subjects [data-subject=${subject}]`));
         await drawn(page, subject);
         await said(page, asks);
         const box = boxOf(page, subject), line = box.locator('.seam-range'), from = Number(await line.inputValue()), grip = await box.locator('.seam i').boundingBox();
         assert.ok(from > 10 && from < 90, `the line stands at ${from}`);
-        await run({ subject, box, line, from, x: grip.x + grip.width / 2, y: grip.y + grip.height / 2, names: box.locator('.names button:visible') }, one);
+        await run({ subject, box, line, from, x: grip.x + grip.width / 2, y: grip.y + grip.height / 2, names: box.locator('.names button:visible') });
       });
     }
   }
@@ -215,7 +211,7 @@ const firstScreen = () => {
 
   check('on a phone the line goes with a finger, and a tap on a name goes up to its part', { ...quiet, ...PHONE, viewport: SMALL }, async (page, t, context) => {
     const finger = await context.newCDPSession(page);
-    await each(page, t, (tab) => tab.tap(), async ({ box, line, from, x, y, names }, one) => {
+    await each(page, t, (tab) => tab.tap(), async ({ box, line, from, x, y, names }) => {
       const touch = (type, by) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x - by, y }] });
       await touch('touchStart', 0);
       for (const by of [20, 50, 90, 90, 90]) { // and rests, or the browser takes the next tap for the end of a flick
@@ -230,9 +226,7 @@ const firstScreen = () => {
       for (let i = 0; i < many; i++) await visit(page, box, names.nth(i), (name) => name.tap(), () => box.getByRole('button', { name: 'Whole picture' }).tap());
       await page.waitForFunction(() => document.getAnimations().length === 0);
 
-      const act = box.locator('.tell button');
-      if (!await act.count()) return one.diagnostic('it has nothing to play yet');
-      const label = await act.innerText(), heard = [];
+      const act = box.locator('.tell button'), label = await act.innerText(), heard = [];
       do {
         await act.tap();
         heard.push(await box.locator('.tell p').innerText());
@@ -241,14 +235,13 @@ const firstScreen = () => {
     });
   });
 
-  check('the line comes in by itself, one flies up to a part and back, and what plays can be paused', { three: true, viewport: SMALL }, async (page, t) => {
+  check('the line comes in by itself, one flies up to a part and back, and what plays can be paused', { three: true, viewport: SMALL }, async (page) => {
     const [{ subject, asks }] = SUBJECTS, box = boxOf(page, subject), act = box.locator('.tell button'), names = box.locator('.names button:visible');
     await drawn(page, subject);
     await said(page, asks);
     const at = await rests(box.locator('.seam-range'));
     assert.ok(at > 10 && at < 90, `the line came to ${at}`);
     await visit(page, box, names.first(), (name) => name.click(), () => page.keyboard.press('Escape'));
-    if (!await act.count()) return t.diagnostic('it has nothing to play yet');
     await act.click();
     await act.getByText('Pause').click();
     await act.getByText('Go on').waitFor();
@@ -345,7 +338,7 @@ const lessons = () => {
   });
 
   check('the row under the first picture brings its lesson along', { loses: true }, async (page) => {
-    await page.route('**/hero/{scenes,books}/**', (route) => route.abort()); // the drawings, which this does without
+    await page.route('**/hero/scenes/**', (route) => route.abort()); // the drawings, which this does without
     for (const { subject } of SUBJECTS.toReversed()) {
       await page.locator(`.subjects [data-subject=${subject}]`).dispatchEvent('click'); // the row itself shows once a drawing is there
       assert.deepEqual([await page.locator('[data-fact=ask]').textContent(), await page.locator('.which [aria-pressed=true]').getAttribute('data-lesson'), await page.locator('.go .btn').getAttribute('href'), await page.locator('.lesson img').getAttribute('src')], [LESSONS[subject].ask, subject, `${LESSONS[subject].page}#go`, LESSONS[subject].picture]);
@@ -766,7 +759,7 @@ const wholePage = () => {
       for (const text of [first.ask, `${first.sources} sources from ${first.sites} sites`, ...first.read.map(({ title }) => title), `and ${first.sources - first.read.length} more`, 'how tides work', 'how Python lists work']) assert.ok(all.includes(text), `not there to read: ${text}`);
       assert.equal(await page.locator('.pill a:visible').getAttribute('href'), '#install');
       assert.equal(await page.locator('button:visible, select:visible, [data-start].btn:visible').count(), 0, 'no buttons that do nothing');
-      assert.ok(await page.locator('.hero-frame .still img').isVisible());
+      assert.ok(await page.locator('.hero-frame:not([hidden]) .still img').isVisible());
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.checkVisibility() && getComputedStyle(el).opacity === '0').length), 0);
       assert.deepEqual([await page.evaluate(misfits), await page.evaluate(() => document.documentElement.scrollWidth)], [[], width]);
     });
