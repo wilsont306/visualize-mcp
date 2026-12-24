@@ -20,8 +20,8 @@ export function story(phone) {
   const upright = ({ p, size: [a, b] }, foot) => ({ p: V(p.x, AXIS, foot + FACE - .001), size: [a, b, .001] }), before = (b, d) => ({ ...b, size: [b.size[0], b.size[1], b.size[2] + d] });   // the front of a box; and a box that reaches a little farther to the front
   // Boxes side by side, from left to right: each reaches as far as the next one begins, for a higher one begins farther to the right where it stands, and a little into it, so that nothing shows between them.
   const flush = (l) => l.map((b, i) => ({ ...b, size: [Math.max(b.size[0], (l[i + 1]?.p.x ?? b.p.x) - b.p.x) + .001, b.size[1], b.size[2]] }));
-  // After each cut: how high the slice of each of the thinnest leaves is on the page, and how high it stands
-  const after = CUTS.map((n) => { const l = slices(n), of = (j) => l[Math.floor(j * n / THIN)]; return { y: all.map((j) => of(j).h), high: all.map((j) => tall(of(j).x)) }; });
+  // After each cut: how high the slice of each of the thinnest leaves is on the page, and how high it stands: below the wall, which is low near its left end. As long as studs cover their corners, all from the first old one on stand equally high.
+  const after = CUTS.map((n, k) => { const l = slices(n), of = (j) => l[Math.floor(j * n / THIN)]; return { y: all.map((j) => of(j).h), high: all.map((j) => { const { x } = of(j); return STUD[k] && x >= END / FIRST ? high : tall(x); }) }; });
 
   // How far it has been cut, from 0, six slices, to 4, ninety-six: `k` cuts, and `u` of the next one; `n`: how many slices there are, `y` and `high`: how high that of a leaf is by now, on the page and where it stands
   function cut(t) {
@@ -35,8 +35,8 @@ export function story(phone) {
   function stand(light, { n, y, high: h, by }, open) {
     const w = END / n, per = THIN / n, there = Array.from({ length: n }, (_, i) => ({ x: i * w, y: y(i * per), h: h(i * per) })).filter((s) => s.y > .001), between = [[STEEP, STEEP + GAP], [2.5 - GAP, 2.5 + GAP]], pale = by(PALE);   // `between`: the first gaps on the falling side, where the slices stay as they are
     const leaves = flush(all.filter((j) => j * one < STEEP && y(j) > .001).map((j) => ({ ...graph.box(j * one, (j + 1) * one, y(j), h(j)), c: LEAF[j] }))); light.put('leaves', leaves.concat(between.map(([a, b]) => ({ ...graph.box(a, b, height(b), high), c: LEAF[Math.floor(b / one)] }))).map((b) => before(b, FACE)));
-    const low = there.filter(({ x }) => x < END / FIRST).map(({ x, y, h }) => graph.box(x, x + w, y, h)); light.put('fronts', [...flush([...low, graph.box(END / FIRST, STEEP, 1, high)]), ...between.map(([a, b]) => graph.box(a, b, 1, high))].map((b) => upright(b, graph.foot)));
-    light.put('ends', there.filter(({ x }) => x < STEEP).map(({ x, y, h }) => ({ ...graph.box(x, x + w, y, h), pale }))); light.put('sides', there.map(({ x, y, h }) => ({ ...before(graph.box(x, x + w, Math.min(y, height(x)), h), FACE), pale })));
+    const low = there.filter(({ h }) => h < high - .002); light.put('fronts', [...flush([...low.map(({ x, y, h }) => graph.box(x, x + w, y, h)), graph.box(low.length ? low.at(-1).x + w : END / FIRST, STEEP, 1, high)]), ...between.map(([a, b]) => graph.box(a, b, 1, high))].map((b) => upright(b, graph.foot)));
+    light.put('ends', there.filter(({ x }) => x < STEEP).map(({ x, y, h }) => ({ ...graph.box(x, x + w, y, h), pale }))); light.put('sides', there.map(({ x, y, h }) => { const { p, size: [a, b, c] } = graph.box(x, x + w, Math.min(y, height(x)), h); return { p: V(p.x, AXIS + .05, p.z), size: [a, b - .05, c + FACE], pale }; }).filter(({ size }) => size[1] > 0));   // the lines between them end just over the axis, across which they would lie
     let sum = 0; const gaps = six.slice(1).map(({ x, h }) => graph.box(x - GAP * open, x + GAP * open, Math.min(h, height(x - .5)) || h, high)).concat(order(six).slice(0, -2).map(({ w, h }) => { sum += w * h; return strip(sum - GAP * open, sum + GAP * open); }));
     light.put('slots', open ? gaps.map(({ p, size: [a, b, c] }) => ({ p, size: [a, b + .003, c + .003] })) : null);
   }

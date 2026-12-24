@@ -41,14 +41,14 @@ export const boards = (L, of = L.graph) => {
   return { on, foot, most, box };
 };
 // The wall along the curve: `crest(x)`: how high it is there. Near its left end the curve is so low that the wall has to be lower too; at its right end, `last`, the wall stops where that would begin.
-// `far(X)`: how far back its far side is, straight above a place of the page; past its end that is the front of the figure. `tall(x)`: how high the slice stands that begins at x.
+// `far(X)`: how far back its far side is, straight above a place of the page; past its end that is the front of the figure. `tall(x)`: how high a slice may stand that begins at x, so that it stays below the wall.
 export const wall = (L) => {
   const { on, most, foot } = boards(L), top = L.high + EDGE, half = HALF * Math.sqrt(L.graph[2] / WIDE.graph[2]), k = .4, last = Array.from({ length: 401 }, (_, i) => STEEP + (END - STEEP) * i / 400).findLast((x) => most(height(x)) > top);
   const crest = (x) => { if (x > STEEP) return top; const b = most(height(x), foot - half - LINING), t = clamp(.5 + .5 * (b - top) / k); return Math.max(AXIS + .01, mix(b, top, t) - k * t * (1 - t)); };
   const rim = (x, less = 0) => { const y = crest(x), [a, b] = on(x, height(x), y); return [a, Math.max(AXIS, y - less), b]; };
   const side = Array.from({ length: 241 }, (_, i) => { const x = mix(STEEP - .1, last, i / 240), [[a, , b], [c, , d]] = [rim(x - .01), rim(x + .01)], l = hyp(c - a, d - b), [p, , q] = rim(x); return [p + (d - b) / l * half, q - (c - a) / l * half]; });
   const far = (X) => { const i = side.findIndex(([x]) => x > X); if (i < 0) return foot; if (!i) return side[0][1]; const [[a, b], [c, d]] = [side[i - 1], side[i]]; return mix(b, d, (X - a) / (c - a)); };
-  return { crest, rim, half, last, far, tall: (x) => (x < END / FIRST ? Math.max(AXIS, crest(x) - EDGE) : L.high) };
+  return { crest, rim, half, last, far, tall: (x) => Math.max(AXIS, Math.min(L.high, crest(x) - EDGE)) };
 };
 // Every leaf of a slice has a tint of its own: the more area its slice has at first, the deeper its blue, and then a little lighter or deeper than that.
 export const BLUE = [0xccdbfc, 0x98b4f2], DEEP = 0x2f4c9a, blue = (a) => tint(...BLUE, a);

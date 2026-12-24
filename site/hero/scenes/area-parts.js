@@ -113,8 +113,8 @@ export function* parts(phone) {
   {
     const p = pile(), wide = .17, ruler = (a, b) => p.sheet(box(up(...a, AXIS), up(...b, AXIS)), { y: AXIS, t: .05, top: P.ruler, side: P.rulerSide, ink: 0 }), RIGHT = (phone ? 3.2 : 3.17) * U, HIGH = (phone ? 2.27 : 2.16) * U;
     ruler([X - wide, Z], [X + RIGHT - .1, Z + wide]); ruler([X - wide, Z - HIGH + .1], [X, Z + wide]);
-    const mark = (l, pen, h = AXIS) => p.pen(l.map(([x, z]) => { const [a, b] = up(x, z, h); return [a, h, b]; }), pen);
-    mark([[X, Z + wide], [X, Z - HIGH - .06]], [INK, 1.3, 1.6]); mark([[X - wide, Z], [X + RIGHT + .06, Z]], [INK, 2.6, 0], AXIS + .03); for (const [a, b] of [[-wide, -STUD], [STUD, RIGHT + .06]]) printed(p, on, [[a / U, 0], [b / U, 0]], 1.6);   // the x axis runs before the fronts that stand along it, and on the page over everything but the stud
+    const LINE = AXIS + .03, mark = (l, pen) => p.pen(l.map(([x, z]) => { const [a, b] = up(x, z, LINE); return [a, LINE, b]; }), pen);   // LINE: how high the lines lie: a little over the rulers, and before the fronts that stand along the x axis
+    mark([[X, Z + wide], [X, Z - HIGH - .06]], [INK, 1.3, 1.6]); mark([[X - wide, Z], [X + RIGHT + .06, Z]], [INK, 2.6, 0]); for (const [a, b] of [[-wide, -STUD], [STUD, RIGHT + .06]]) printed(p, on, [[a / U, 0], [b / U, 0]], 1.6);   // on the page the x axis runs over everything but the stud
     for (let i = 0; i <= 12; i++) mark([[X + i * U / 4, Z], [X + i * U / 4, Z + (i % 4 ? .07 : .14)]], [INK, .7, i % 4 ? .7 : 1.1]); for (let i = 0; i <= 8; i++) mark([[X, Z - i * U / 4], [X - (i % 4 ? .07 : .14), Z - i * U / 4]], [INK, .7, i % 4 ? .7 : 1.1]);
     const arrow = (x, z, dx, dz) => p.sheet(shape([[x + dx * .2, z + dz * .2], [x - dz * .075, z + dx * .075], [x + dx * .04, z + dz * .04], [x + dz * .075, z - dx * .075]].map(([a, b]) => up(a, b, AXIS))), { y: AXIS + .01, t: .05, top: INK, ink: 1 });
     arrow(X + RIGHT, Z, 1, 0); arrow(X, Z - HIGH, 0, -1);
@@ -152,8 +152,8 @@ export function* parts(phone) {
   /* ---- What moves when the slices are cut thinner: boxes. Each is one unit large, and the story says where it stands and how large it is. Of the leaves one sees the lids; the blocks under them only throw the shadow. ---- */
   {
     const block = (top, side = top, print = top, pen) => pile().sheet(box([0, 0], [1, 1]), { y: 1, t: 1, top, side, print, ink: 0, bevel: 0, pen }), lines = (...l) => pile().pen(l, [INK, 1.1, 0]), many = (part, player, n, p, use) => ({ part, ...crowd(p, Array(n).fill({ size: 0 })), player, ...use }), slice = () => lid(pile(), box([0, 0], [1, 1]).outer, 1, WHITE, 0, BLUE[0]);
-    const end = [[0, 1, 0], [1, 1, 0]], left = [[0, 1, 0], [0, 1, 1], [0, .05, 1]], right = [[1, 1, 0], [1, 1, 1], [1, 0, 1]];   // the lines around a slice: the one down its front ends just over the axis, which it would lie across
-    yield many('slice', 'leaves', THIN, slice(), { bare: true }); yield many('slice', 'leaves', THIN, block(WHITE), { upto: 0 }); yield many('slice', 'fronts', LEAVES + 4, block(P.sliceSide), { bare: true }); yield many('slice', 'ends', THIN, lines(...end)); yield many('slice', 'sides', THIN, lines(...left)); yield many('slice', 'slots', FIRST * 2, block(DEEP, DEEP, BLUE[0]), { bare: true });
+    const end = [[0, 1, 0], [1, 1, 0]], left = [[0, 1, 0], [0, 1, 1], [0, 0, 1]], right = [[1, 1, 0], [1, 1, 1], [1, 0, 1]];
+    yield many('slice', 'leaves', THIN, slice(), { bare: true }); yield many('slice', 'leaves', THIN, block(WHITE), { upto: 0 }); yield many('slice', 'fronts', LEAVES + 8, block(P.sliceSide), { bare: true }); yield many('slice', 'ends', THIN, lines(...end)); yield many('slice', 'sides', THIN, lines(...left)); yield many('slice', 'slots', FIRST * 2, block(DEEP, DEEP, BLUE[0]), { bare: true });
     yield many('sum', 'strips', THIN, slice(), { bare: true }); yield many('sum', 'joints', THIN, lines(...(lying ? right : end))); yield many('sum', 'body', 1, block(P.sliceSide)); yield many('sum', 'plates', FIRST, block(WHITE, WHITE, BLUE[0], [INK, 1.1, 0])); yield many('story', 'knives', THIN * 2, block(P.yellow, P.yellowSide), { bare: true });
   }
 }
