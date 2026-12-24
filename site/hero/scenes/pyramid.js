@@ -67,7 +67,7 @@ const NAMES = [
   { text: 'King’s Chamber', part: [-13.63, 45.4], words: [-21.4, 45.4], alone: [-60, 118], small: [-42, 128], larger: true }, { text: 'Relieving chambers', part: [-13.63, 61.9], words: [-21.4, 61.9], alone: null, larger: true },
   { text: 'King’s Chamber', part: [-13.63, 45.4], words: [-60, 118], alone: null, instead: true },
   { text: 'Grand Gallery', part: [40.4, 26.5], words: [100, 124], small: [84, 104], inTwo: true, found: false }, { text: 'Shape unknown', part: [24, 70.7], words: [100, 124], small: [80, 112], inTwo: true, found: true }, { text: 'Entrance', part: [101.9, 17.6], words: [141, 31], small: null },
-  { text: 'Queen’s Chamber', part: [-2.6, 22.6], words: [-16, 9], small: null }, { text: 'Unfinished chamber', part: [-9.4, -28.6], words: [-22, -12], small: [-22, -18] },
+  { text: 'Queen’s Chamber', part: [-2.6, 22.6], words: [-16, 9], small: null }, { text: 'Unfinished chamber', part: [-9.4, -28.6], words: [-30, -10.5], small: [-22, -18.5] },
 ];
 
 /* ---- Drawing on board. The line between book and desk makes things rise point by point: what is long is made of short pieces, so that it bends with what is drawn on it. ---- */
@@ -134,17 +134,17 @@ function mount(d) {
   add(pen(faces.flatMap((one) => LEVELS.filter((_, k) => k && k % 2 === 0).map((h) => [-wide(h), h, wide(h), h, one])), .4, PALE, onFace), shell); add(pen(faces.flatMap((one) => [[-HALF, 0, 0, TOP, one], [HALF, 0, 0, TOP, one]]), .5, INK, onFace), shell);
   add(pen(rings([HALF, side]), .45, INK, onCourt), shell); add(pen(rings(d.phone ? [HALF + 6] : [HALF + 10.2, HALF + 13.4]), .3, PALE, onCourt), shell);
 
-  /* What the knife lays bare: a stepped core of limestone under the casing, and the rock */
-  const reach = (k) => wide(LEVELS[k + 1]) - .8, core = masonry(face, LEVELS, (k) => -reach(k), reach, [3, 6.4], .3), smooth = [[-HALF, 0], [HALF, 0], [0, TOP]], ground = box(-side, side, -ROCK, 0);
-  add(sheet([smooth], mat(C.white), 0, [core]), face); add(sheet([ground], mat(C.sky)), face); add(pen([[-side, -ROCK / 3, side, -ROCK / 3], [-side, -ROCK / 1.5, side, -ROCK / 1.5]], .3, THIN, .03), face);
+  /* What the knife lays bare: a stepped core of limestone under the casing, and the rock in two beds. The line between them runs where nothing is written. */
+  const reach = (k) => wide(LEVELS[k + 1]) - .8, core = masonry(face, LEVELS, (k) => -reach(k), reach, [3, 6.4], .3), smooth = [[-HALF, 0], [HALF, 0], [0, TOP]], ground = box(-side, side, -ROCK, 0), bed = d.phone ? -11 : -17;
+  add(sheet([smooth], mat(C.white), 0, [core]), face); add(sheet([ground], mat(C.sky)), face); add(pen([[-side, bed, side, bed]], .3, THIN, .03), face);
   add(pen(edges(core), .3, THIN, .07), face); add(pen([smooth, ground].flatMap(edges), .45, INK), face); const brow = add(pen([[-1, 0, 1, 0]], .45, INK, .12), big);   // brow: the upper edge of the cut
   const knife = new T.Plane(V(0, 0, -1)), lid = new T.Plane(V(0, -1, 0)); for (const [group, plane] of [[shell, knife], [face, lid]]) group.traverse(({ material }) => { if (material) Object.assign(material, { clippingPlanes: [plane], clipShadows: true }); });
 
   /* What it shows in the middle: rooms, the shafts behind them, the part shown larger, a scale, north, and somebody 1.7 m tall */
-  const S = 48, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = (two, width, color, z) => add(pen(two.map((l) => l.flat()), width, color, z), open);
+  const S = d.phone ? 60 : 48, foot = -32.6, words = [], note = (text, n, h, before = 1) => { const m = add(print(text, 1), open); m.geometry.translate(-m.geometry.parameters.width * before, 0, 0); m.position.set(n, h, .1); words.push(m); }, all = [...Object.values(ROOMS), ...GAPS], shafts = (two, width, color, z) => add(pen(two.map((l) => l.flat()), width, color, z), open);
   add(sheet(GRANITE, granite, .06), open); add(sheet(all, deep, .08), open); add(pen(all.flatMap(edges), .45, INK), open); shafts(Object.values(SHAFTS).flat(), .4, INK, .07); const lit = Object.entries(SHAFTS).map(([room, two]) => [room, shafts(two, 1.8, C.yellow, .065)]);
   add(pen([[S, foot, S + 50, foot], ...Array.from({ length: 6 }, (_, i) => [S + i * 10, foot, S + i * 10, foot + (i % 5 ? 1.6 : 3)])], .45, INK), open); note('50 m', S + 25, foot + 8, .5);
-  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -6.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
+  const frame = add(pen(edges(box(...PIECE)), .45, INK), open); if (!d.phone) { note('north →', side - 2, foot + 2.4); note('a person ↑', side - 8, -5.6); add(sheet([PERSON.map(([x, y]) => [side - 11.2 + x, y])], ink, .2), open); }
 
   /* The heart of it, larger: a piece of masonry broken out, each room cut where it shows most */
   const low = [H0]; while (low.at(-1) < H1 - .5) low.push(low.at(-1) + .6 + rnd() * .2);
@@ -156,11 +156,11 @@ function mount(d) {
   // Joints on the tops of its steps, and on its top
   const steps = low.slice(1, -1).flatMap((h, k) => (right(k) - right(k + 1) > .3 ? [[right(k + 1), -2 - rnd() * 2, right(k), -2 - rnd() * 2, h]] : [])), top = Array.from({ length: 11 }, (_, i) => { const n = left(last) + 1.4 + i * 1.6; return [n, 0, n, -6, low.at(-1)]; });
   add(pen([...steps, ...top], .06, PALE, (x, z, h) => [x, h + .02, z]), heart);
-  // Inside: five courses of granite; the gallery's walls, each course a hand further in; the grooves for the stone doors; the coffin
+  // Inside: five courses of granite; the gallery's walls, each course a hand further in; the grooves for the stone doors; the coffin, a hand above the floor, which would hide the outline of its foot
   const inside = (back, lines) => add(pen(lines, .05, 0x9c4a37, .02 - back), heart);
   inside(3.2, [1, 2, 3, 4].map((i) => [-13.63, 43 + i * 1.168, -8.4, 43 + i * 1.168])); inside(.85, [-5.5, -5, -4.8, -4.3, -4.1, -3.6].map((n) => [n, 43, n, 45.2]));
   inside(1.05, [.55, 2.3, 3.15, 4, 4.85, 5.7, 6.55, 7.4].map((up) => { const h = 42.85 + up, long = Math.min(P1 + 1.56, (h - H0) / SLOPE); return [-1.56, h, long - 1.56, h - long * SLOPE]; }));
-  const coffin = add(new T.Mesh(cut(2.28, 1.05, .98, .05), granite), heart), bowl = flat(add(new T.Mesh(new T.PlaneGeometry(1.94, .66), deep), heart)); coffin.position.set(-11.3, 43.525, -2.3); bowl.rotation.x = -Math.PI / 2; bowl.position.set(-11.3, 44.06, -2.3);
+  const coffin = add(new T.Mesh(cut(2.28, 1.05, .98, .05), granite), heart), bowl = flat(add(new T.Mesh(new T.PlaneGeometry(1.94, .66), deep), heart)); coffin.position.set(-11.3, 43.665, -2.3); bowl.rotation.x = -Math.PI / 2; bowl.position.set(-11.3, 44.2, -2.3);
 
   /* The way in and whoever walks it, in both. They throw no shadow, so that a walk costs little to draw. */
   const none = { p: V(), s: 0 }, seven = (one) => Array.from({ length: 7 }, (_, i) => one(i) ?? none), light1 = (m, to) => { add(m, to); d.dress(m); m.castShadow = false; return m; };
@@ -168,7 +168,7 @@ function mount(d) {
     const [rods, bends] = [new T.BoxGeometry(1, 1, .5, 1, 12), new T.CylinderGeometry(.5, .5, .5, 20).rotateX(Math.PI / 2)].map((g) => light1(many(g, yellow, seven(() => none)), to)), on = ([n, h]) => V(n, h - sunk, z);
     return (p) => { rods.set(seven((i) => p[i + 1] && between(on(p[i]), on(p[i + 1]), thick))); bends.set(seven((i) => p[i] && { p: on(p[i]), s: thick })); };
   };
-  const far = trail(open, 2.1, .9), close = trail(heart, .4, -.5, .45), dot = light1(new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 1, 28).rotateX(Math.PI / 2), yellow), open), figure = mat(C.white), walker = light1(new T.Mesh(plate(PERSON, .18, .02), figure), heart);
+  const far = trail(open, 2.1, .9), close = trail(heart, .4, -.5, .45), dot = light1(new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 1, 28).rotateX(Math.PI / 2), yellow), open), figure = mat(C.white), walker = light1(bare(new T.Mesh(plate(PERSON, .05, .01), figure)), heart); add(pen(edges(PERSON), .1, INK, .1), walker);
 
   /* Rays that fall towards the Queen's Chamber: most stop in the stone, one gets through, and more than anyone expected come through one place */
   const [vn, vh, va, vb] = SPACE, eye = V(0, 23, .7), fall = Array.from({ length: 19 }, (_, i) => {
