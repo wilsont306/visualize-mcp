@@ -1,6 +1,7 @@
 // A salt crystal that comes apart in a beaker of water: what its parts are called and do, where their names stand, and how near one can go.
 import { cut, field, hyp } from '../sheets.js';
 import { FLOOR, alone, corner, crystal, hydrogens, inside, ion, leaving, plan, shells, spare, surface } from '../plans/salt.js';
+import { story } from './salt-story.js';
 
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
@@ -45,7 +46,7 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'salt', parts: PARTS, own: OWN, layout(phone) { const L = plan(phone); return { eye: L.eye, ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: near(L, phone) }; },
+  name: 'salt', parts: PARTS, own: OWN, story, action: 'Drop it in water', layout(phone) { const L = plan(phone); return { eye: L.eye, ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: near(L, phone) }; },
   // the page is open where the water is
   ground(phone) { const L = plan(phone), wall = inside(L), top = surface(L), { half, foot, flare } = L.glass, x = half + flare + .3, wet = cut(field((x, z) => Math.max(wall(x, z), top(x) - z), [-x, L.water - .3, x, foot + .3], .05)); return { bounds: L.bounds, heights: [FLOOR, 1.2], hole: wet.map(({ outer }) => spare(outer).reverse()) }; },
 };
