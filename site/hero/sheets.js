@@ -56,12 +56,14 @@ export const toLine = (l) => (x, z) => { let d = 1e9, odd = false; for (let i = 
 
 /* ---- A pile of sheets, and the pen lines on it ---- */
 export class Pile {
-  constructor() { Object.assign(this, { place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], ink: [], weight: [] } }); this.at(); }
+  constructor() { Object.assign(this, { place: [], normal: [], paper: [], print: [], index: [], pens: { a: [], b: [], ink: [], weight: [] }, i: 0 }); this.at(); }
+  // What follows is thing number `i` of this pile, from 0 to 255: in a story each thing goes its own way, and is still drawn together with the others.
+  one(i) { this.i = i; return this; }
   // Sets what follows down at a place, turned and sized.
   at(x = 0, y = 0, z = 0, turn = 0, size = 1) { this.m = { x, y, z, c: Math.cos(turn), s: Math.sin(turn), size }; return this; }
   put(x, y, z, nx, ny, nz, paper, print) {
     const { m, place } = this; place.push(m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size); this.normal.push((nx * m.c - nz * m.s) * 127, ny * 127, (nx * m.s + nz * m.c) * 127, 0);
-    this.paper.push(paper[0], paper[1], paper[2], 0); this.print.push(print[0], print[1], print[2], print[3]); return place.length / 3 - 1;
+    this.paper.push(paper[0], paper[1], paper[2], this.i); this.print.push(print[0], print[1], print[2], print[3]); return place.length / 3 - 1;
   }
   // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them; on the flat page `print`, its colour, and `ink`, how black it is there without colours;
   // `pen`: [colour, weight in 3D, on the page] of the line along the edge.
@@ -83,7 +85,7 @@ export class Pile {
   // a line drawn along points [x, y, z]
   pen(line, [colour, weight, flat = weight], closed = false) {
     const L = this.pens, { m } = this, [r, g, b] = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size + .002, m.z + (x * m.s + z * m.c) * m.size]);
-    for (let i = 0; i < q.length - !closed; i++) { const from = q[i], to = q[(i + 1) % q.length]; L.a.push(from[0], from[1], from[2]); L.b.push(to[0], to[1], to[2]); L.ink.push(r, g, b, 0); L.weight.push(weight, flat); } return this;
+    for (let i = 0; i < q.length - !closed; i++) { const from = q[i], to = q[(i + 1) % q.length]; L.a.push(from[0], from[1], from[2]); L.b.push(to[0], to[1], to[2]); L.ink.push(r, g, b, this.i); L.weight.push(weight, flat); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
   rod(line, r, { top, print = top, ink = inked(print), sides = 6, pen = null }) {
@@ -98,7 +100,9 @@ export class Pile {
     return { sheets, pens: a.length ? { a: new Float32Array(a), b: new Float32Array(b), ink: new Uint8Array(ink), weight: new Float32Array(weight) } : null };
   }
 }
-// Where many of one small thing stand: [{ p, turn or q, size, c: its tone }], written into the arrays the graphics card reads.
-const M = new T.Matrix4(), Q = new T.Quaternion(), S = V(), up = V(0, 1);
-export const stand = (list, place, tone) => list.forEach(({ p, turn = 0, q, size = 1, c = 0xffffff }, i) => { M.compose(p, q ?? Q.setFromAxisAngle(up, -turn), S.setScalar(size)).toArray(place, i * 16); tone?.set(rgb(c), i * 4); });
+// Where many of one small thing stand: [{ p, turn or q, size, c: its tone }], written into the arrays the graphics card reads. `size` is one number, or three: across, up and deep. Nothing in the list: not there.
+const M = new T.Matrix4(), Q = new T.Quaternion(), S = V(), up = V(0, 1), O = V();
+export const stand = (list, place, tone) => list.forEach((one, i) => { if (!one) return; const { p = O, turn = 0, q, size = 1, c = 0xffffff } = one; M.compose(p, q ?? Q.setFromAxisAngle(up, -turn), Array.isArray(size) ? S.fromArray(size) : S.setScalar(size)).toArray(place, i * 16); tone?.set(rgb(c), i * 4); });
+// The place of something cut along x, from 0 to 1, that shall reach from one point to another.
+export const between = (from, to, size = 1) => { const way = to.clone().sub(from), long = way.length(); return { p: from, q: new T.Quaternion().setFromUnitVectors(V(1), long ? way.divideScalar(long) : V(1)), size: [long, size, size] }; };
 export function crowd(pile, list) { const place = new Float32Array(list.length * 16), tone = new Uint8Array(list.length * 4); stand(list, place, tone); return { ...pile.arrays, place, tone, count: list.length }; }

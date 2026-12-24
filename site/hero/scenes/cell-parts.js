@@ -183,7 +183,7 @@ export function* parts(phone) {
       const [x, z] = at(k, .156), turn = Math.atan2(out[k][1], out[k][0]); gates.at(x, .22, z, turn); for (const f of shapes) gates.sheet(cut(f), { y: .045, t: .045, top: 0xb9c8e6, side: 0x9db1da, print: 0xc3d0ea, pen: [P.cellInk, .5, .8], bevel: .008 }).sheet(cut(f, -.016), { y: .062, t: .02, top: 0xc6d3ee, print: 0xc3d0ea, bevel: .006 });
       ions.at(x, .22, z, turn); for (const [u, v] of [[.262, .03], [.205, -.012], [.118, .001], [.052, -.004], [-.016, .006], [-.098, 0], [-.176, .010], [-.236, -.022], [-.29, .03]]) ions.sheet(disc(u, v, .0088, 10), { y: Math.abs(u) > .19 ? .014 : .04, t: .012, bevel: .003, top: 0xee8f7f, side: 0xb8463f, pen: [P.nucleusInk, .45, 0] });
     }
-    yield many('lipid', head, list); yield thing('lipid', tails, { upto: NEAR }); yield many('lipid', tail, list, { from: NEAR, bare: true }); yield many('lipid', head, parting, { player: 'door' }); yield many('lipid', tail, parting, { player: 'door', from: NEAR, bare: true }); yield thing('gate', gates); yield thing('gate', ions, { from: NEAR, bare: true });
+    yield many('lipid', head, list); yield thing('lipid', tails, { upto: NEAR }); yield many('lipid', tail, list, { from: NEAR, bare: true }); yield many('lipid', head, parting, { player: 'door', stays: true }); yield many('lipid', tail, parting, { player: 'door', from: NEAR, bare: true }); yield thing('gate', gates); yield thing('gate', ions, { from: NEAR, bare: true });
   }
 
   /* The centrioles, two barrels at right angles, each of nine times three tubes, and the tracks that set out from them. */
