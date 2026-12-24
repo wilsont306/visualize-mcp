@@ -58,7 +58,7 @@ void main() {
 }`;
 // A line from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
 const LINE = `attribute vec3 a, b; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; ${COLOUR}
-vec4 nearer(vec3 p) { vec4 v = modelViewMatrix * vec4(p, 1.); v.xyz *= 1. - .010 / -v.z; return projectionMatrix * v; }
+vec4 nearer(vec3 p) { vec4 v = modelViewMatrix * vec4(p, 1.); v.xyz *= 1. - min(.012 / -v.z, 4. * dots / size.y / projectionMatrix[1][1]); return projectionMatrix * v; }   // straight towards the eye, so that the edge it runs along does not hide half of it: four pixels, and never so far that it shows through what lies over it
 void main() {
   vec4 p = nearer(a), q = nearer(b), r = position.x < .5 ? p : q; vec2 d = (q.xy / q.w - p.xy / p.w) * size; float l = length(d); d = l > .0001 ? d / l : vec2(1., 0.);
   thick.xy = vec2(weight.y, weight.x > 0. ? mix(weight.x * clamp(9. / r.w, 1., 2.1), weight.y, ${PRINT.toFixed(2)}) : 0.) * dots; float w = max(max(thick.x, thick.y), .9 * dots); thick.z = position.y * (w + 1.5);

@@ -82,7 +82,7 @@ export class Pile {
   }
   // a line drawn along points [x, y, z]
   pen(line, [colour, weight, flat = weight], closed = false) {
-    const L = this.pens, { m } = this, [r, g, b] = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size + .002, m.z + (x * m.s + z * m.c) * m.size]);
+    const L = this.pens, { m } = this, [r, g, b] = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size]);
     for (let i = 0; i < q.length - !closed; i++) { const from = q[i], to = q[(i + 1) % q.length]; L.a.push(from[0], from[1], from[2]); L.b.push(to[0], to[1], to[2]); L.ink.push(r, g, b, 0); L.weight.push(weight, flat); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
