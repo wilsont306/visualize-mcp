@@ -37,8 +37,8 @@ const N = 50; export const courses = (fine) => Array.from({ length: N * fine + 1
 
 // How far a place is from an outline, in metres: 0 within it
 export const apart = ([n, h], line) => { let d = 1e9, odd = false; for (let i = 0, j = line.length - 1; i < line.length; j = i++) { const [a, b] = line[j], [c, e] = line[i], u = c - a, v = e - b, t = clamp(((n - a) * u + (h - b) * v) / (u * u + v * v)); d = Math.min(d, hyp(n - a - u * t, h - b - v * t)); if ((e > h) !== (b > h) && n < (a - c) * (h - e) / (b - e) + c) odd = !odd; } return odd ? 0 : d; };
-const AROUND = [HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLOWS.ante, box(-16, -5.9, 41.6, 61.3), ...ROOFS, lane(97, down(97), 40, down(40))];
-export const nearest = (p) => AROUND.reduce((d, line) => Math.min(d, apart(p, line)), 1e9);
+const AROUND = [HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLOWS.ante, box(-16, -5.9, 41.6, 61.3), ...ROOFS, lane(97, down(97), 40, down(40))].map((line) => { const [n, h] = [0, 1].map((i) => line.map((p) => p[i])); return { line, n0: Math.min(...n), n1: Math.max(...n), h0: Math.min(...h), h1: Math.max(...h) }; });
+export const nearest = (p) => { const [n, h] = p; let d = 1e9; for (const { line, n0, n1, h0, h1 } of AROUND) if (Math.max(n0 - n, n - n1, h0 - h, h - h1) < d) d = Math.min(d, apart(p, line)); return d; };
 
 /* ---- How high it all stands. The pyramid leans out of the page, its tip most; around the rooms the stone is taken away, step by step; the rock goes down into the page. ---- */
 const STEP = .085, FLOOR = .02;
