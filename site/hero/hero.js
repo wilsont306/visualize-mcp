@@ -5,11 +5,13 @@ const calm = { matches: quiet.matches };   // whether the visitor wants less mov
 const ANYTHING = 1100;                  // how long the headline says "anything", before it says what is in the box
 
 /* ---- The question stands in the headline, in the marked words. Only this function knows that. ---- */
+let asked = asks.textContent, going = false;   // what was asked for last; and whether the words that stand there are on their way out
 async function ask(words) {
-  if (asks.textContent === words) return; const line = asks.parentElement, places = () => [line, asks].map((e) => e.getBoundingClientRect()), [from, short] = places(); if (calm.matches) { asks.textContent = words; return; }
-  const fade = asks.animate({ color: ['var(--ink)', '#0000'] }, { duration: 160, fill: 'forwards' }); await fade.finished; asks.textContent = words; fade.cancel();
+  if (asked === words) return; asked = words; if (going) return; const line = asks.parentElement, place = () => asks.getBoundingClientRect();
+  if (!calm.matches) { going = true; await asks.animate({ color: '#0000', backgroundSize: `${place().width}px 34%` }, { duration: 160, fill: 'forwards' }).finished; going = false; }
+  const from = place(); for (const one of [line, asks]) for (const way of one.getAnimations()) way.cancel(); asks.textContent = asked; if (calm.matches) return;
   // The first word goes over to its new place, and the marker grows under the new words while they come.
-  const [to, long] = places(), glide = { duration: 560, easing: 'cubic-bezier(.3, .1, .2, 1)' }; line.animate({ transform: [`translateX(${from.left - to.left}px)`, 'none'] }, glide); asks.animate({ color: ['#0000', '#0000', 'var(--ink)'], backgroundSize: [`${short.width}px 34%`, `${long.width}px 34%`] }, glide);
+  const to = place(), glide = { duration: 560, easing: 'cubic-bezier(.3, .1, .2, 1)' }; line.animate({ transform: [`translateX(${from.left - to.left}px)`, 'none'] }, glide); asks.animate({ color: ['#0000', '#0000', 'var(--ink)'], backgroundSize: [`${from.width}px 34%`, `${to.width}px 34%`] }, glide);
 }
 
 /* ---- One frame for each subject, with its still picture, and in the open one the picture that moves. There is only ever one of those: it is made when its subject is asked for, and gone when another one is ---- */
