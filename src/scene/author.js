@@ -1,9 +1,10 @@
-// What the author of a picture hears about it: what the tool has put right by itself, how each part was understood, and where each
-// space opens. What is wrong with a picture is said in check.js alone. The lesson page needs nothing of this.
+// What the author of a picture hears about it: what the tool has put right by itself, how each part was understood, where each
+// space opens, and from what to what each arrow runs. What is wrong with a picture is said in check.js alone. The lesson page needs nothing of this.
 import { LIMITS, PHONE, checkScene, short } from './check.js';
 import { bare, copies, floats, inked, list, roomIn } from './model.js';
 import { frame, letters } from './names.js';
 import { openings, opensInto } from './open.js';
+import { flatWho } from './raster.js';
 import { bounds, inside } from './shape.js';
 import { scaled } from './view.js';
 import { and, isTable, late } from './words.js';
@@ -130,9 +131,11 @@ export function mended(given) {
   }
   return { ...now, scene, did: [...new Set(did)] };
 }
+/** The page as wide as in a lesson. */
+const page = (m) => scaled(frame(m, 2 * PHONE, (name) => ({ wide: name.length * 7, lines: 1 })).v, 1);
 /** Where the spaces are open at each moment: id -> in words, '' when closed all round. */
 function open(m) {
-  const v = scaled(frame(m, 2 * PHONE, (name) => ({ wide: name.length * 7, lines: 1 })).v, 1);
+  const v = page(m);
   const spaces = m.scene.parts.filter((p) => p.empty).map((p) => p.id);
   return Array.from({ length: m.count + 1 }, (_, n) => {
     const pieces = m.at(n);
@@ -140,13 +143,45 @@ function open(m) {
     return new Map(spaces.filter((id) => pieces.some((g) => g.id === id && all.has(g.key))).map((id) => [id, opensInto(pieces, all, id)]));
   });
 }
-/** What each stage opens or shuts: a list for each. */
+/** What is open on the page, and what each stage opens or shuts: a list for each. */
 export function opened(m) {
   const [first, ...later] = open(m);
-  return later.map((now) => {
-    const said = [...now].filter(([id, to]) => first.has(id) && first.get(id) !== to).map(([id, to]) => (to ? `${id} now opens ${to}` : `${id} is now closed all round`));
-    for (const [id, to] of now) first.set(id, to);
-    return said;
+  const now = new Map(first);
+  return [
+    [...first].filter(([, to]) => to).map(([id, to]) => `${id} ${to}`),
+    ...later.map((then) => {
+      const said = [...then].filter(([id, to]) => now.has(id) && now.get(id) !== to).map(([id, to]) => (to ? `${id} now opens ${to}` : `${id} is now closed all round`));
+      for (const [id, to] of then) now.set(id, to);
+      return said;
+    }),
+  ];
+}
+const NEXT = 12; // so near to a thing, in pixels, an arrow that ends in the air still means it
+/** From what to what the arrows run that are there at each moment, seen on the page: a list for each. An author means a thing, and the
+ *  arrow stops short of it, or runs on to what nobody spoke of. */
+export function arrows(m) {
+  const v = page(m);
+  return Array.from({ length: m.count + 1 }, (_, n) => {
+    const pieces = m.at(n);
+    const mine = pieces.filter((g) => g.shape === 'arrow' && !g.hidden);
+    if (!mine.length) return [];
+    const who = flatWho(pieces, v);
+    const at = ([x, y]) => {
+      const [c, r] = v.px(x, y).map(Math.floor);
+      let [least, what] = [NEXT + 1, 'the air'];
+      for (let j = -NEXT; j <= NEXT; j++) for (let i = -NEXT; i <= NEXT; i++) {
+        const far = Math.hypot(i, j);
+        if (far >= least || c + i < 0 || c + i >= v.W || r + j < 0 || r + j >= v.H) continue;
+        const g = pieces[who[(r + j) * v.W + c + i] - 1];
+        if (g) [least, what] = [far, far < 2 ? g.id : `just before ${g.id}`];
+      }
+      return what;
+    };
+    const said = mine.map((g) => {
+      const [from, to] = [at(g.run[0]).replace('just before', 'beside'), at(g.run.at(-1))];
+      return `${g.id} ${from === to ? `stays in ${to}` : `runs from ${from} to ${to}`}`;
+    });
+    return [...new Set(said)]; // a row of them says it once
   });
 }
 /** How each part was understood. */

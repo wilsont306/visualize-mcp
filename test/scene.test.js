@@ -8,7 +8,7 @@ import { checkScene } from '../src/scene/check.js';
 import { draw, drawing, growing, print, printing, rgb, whole } from '../src/scene/draw.js';
 import { INK, LOOKS, NOW, TONES } from '../src/scene/look.js';
 import { inked, model, present } from '../src/scene/model.js';
-import { CELL, frame, layout, placing } from '../src/scene/names.js';
+import { CELL, frame, layout, lead, placing } from '../src/scene/names.js';
 import { nearby, stand, survey } from '../src/scene/near.js';
 import { mix } from '../src/scene/shape.js';
 import { solids } from '../src/scene/solid.js';
@@ -170,6 +170,7 @@ test('things go where a stage puts them, take along what belongs to them, are as
   const rock = box('rock', [0, 5], [12, 10], { deep: 10 });
   const doll = [box('large', [0, 5], [6, 10], standing), hole('inside', [0, 5], [5, 9], { in: 'large' }), box('small', [0, 4], [4, 7], { in: 'inside' })];
   const cup = [hole('hollow', [0, 4.5], [3, 6], { in: 'small' }), water('tea', 'hollow', 0.5)];
+  const mountain = path('mountain', [[-6, 4], [0, 12], [6, 4]], standing);
   const tray = box('tray', [0, 2], [16, 4]);
   const cells = hole('cell', [-5, 2.5], [3.8, 3], { in: 'tray', row: { n: 3, step: 5, rows: 3 } });
   const egg = oval('egg', undefined, [2, 2], { in: 'cell.4' });
@@ -214,7 +215,10 @@ test('things go where a stage puts them, take along what belongs to them, are as
     'what lies in the middle of a round thing shares its line': [seen(doll).small, { way: 'stand', axis: 0 }],
     'taken out and set down beside it, it has its own': [seen(doll, { small: { at: [9, 4] } }).small, { way: 'stand', axis: 9 }],
     'and so has what is in it': [seen([...doll, ...cup], { small: { at: [9, 4] } }).tea, { x: 9, axis: 9 }],
+    'a hole through flat ground and the round mountain on it is round all the way down': [seen([hill, mountain, hole('vent', [0, 5], [1, 14], { in: ['hill', 'mountain'] })]).vent, { way: 'stand', axis: 0 }],
+    'beside the middle of the mountain it is not': [seen([hill, mountain, hole('vent', [2, 3], [1, 10], { in: ['hill', 'mountain'] })]).vent, { way: 'back' }],
     // Rows.
+    'a row can have a list of widths and a list of heights': [seen([lawn, box('post', undefined, [[1, 1, 2], [1, 2, 3]], { on: 'lawn', row: { n: 3, step: 4 } })])['post.3'], { left: 3, right: 5, top: 5 }],
     'a row that stands on a row is one on each': [seen([lawn, box('low', undefined, [1, 2], { on: 'lawn', row: { n: 3, step: 4 } }), box('high', undefined, [1, 1], { on: 'low', row: { n: 3, step: 4 } })])['high.3'], { x: 4, foot: 4 }],
     'one beam on a row of posts stays one': [seen([lawn, box('post', undefined, [1, 2], { on: 'lawn', row: { n: 3, step: 4 } }), box('beam', [0, 4.5], [10, 1], { on: 'post' })]).beam, { x: 0, foot: 4 }],
     'what sticks out of its side is as deep as it is thick': [seen([box('trunk', [0, 0], [8, 9], standing), box('nail', [4, 0], [4, 0.5], { in: 'trunk' })]).nail, { far: 0.5 }],
@@ -534,6 +538,43 @@ test('the name of a space points at the air in it, not at the liquid, wherever t
   }
 });
 
+test('at something as fine as a pea the line of a name ends at its edge, without a dot that would hide it, and the other lines go round it', () => {
+  const plate = box('plate', [0, 0], [12, 1], { name: 'Plate' });
+  const lamp = box('lamp', [0, 6], [3, 1], { name: 'Lamp' });
+  const pea = oval('pea', undefined, [0.6, 0.6], { name: 'Pea', on: 'plate', x: 2 });
+  for (let W = 230; W <= 620; W += 30) {
+    const m = model({ id: 'x', caption: '', guess: {}, parts: [plate, lamp, pea] });
+    const { v, names } = layout(m, W, measure);
+    const small = m.at(0).find((piece) => piece.id === 'pea');
+    const wide = small.w * v.s;
+    for (const { id, side, end, tips: [{ page }] } of names) {
+      const { d, dot } = lead(end, side ? -1 : 1, page);
+      const [x, y] = d.split(/[ L]/).slice(-2).map(Number);
+      const far = Math.hypot(...v.px(small.cx, small.cy).map((middle, i) => middle - [x, y][i]));
+      const what = `${W}px, ${id}: its line ends ${far} pixels from the middle of the pea, which is ${wide} wide`;
+      if (id === 'pea' && wide < 13) assert.ok(!dot && far >= wide / 2 && far < wide / 2 + 3, what);
+      else assert.ok(dot && Math.hypot(dot[0] - x, dot[1] - y) < 0.1 && (id === 'pea' || far > wide / 2 + 2), what);
+    }
+  }
+});
+
+test('how high a liquid stands can be read in 3D: its surface is paler than its cut face, and the marker runs round the cut face alone', () => {
+  const m = model({ id: 'x', caption: '', guess: {}, parts: [box('tank', [0, 5], [12, 10]), hole('room', [0, 5.5], [10, 9], { in: 'tank' }), water('sea', 'room', 0.3)], stages: [{ change: { sea: { level: 0.5 } } }] });
+  const { v } = frame(m, 620, measure);
+  const pieces = m.at(1);
+  const k = pieces.findIndex((piece) => piece.id === 'sea');
+  const [left, foot, right, top] = pieces[k].b;
+  const [[x0, y0], [x1, y1]] = [v.px(left, top), v.px(right, foot)];
+  const [plain, marked] = [false, true].map((lit) => draw(pieces, v, { lit }));
+  const light = (x, y) => plain.rgba.subarray((Math.floor(y) * v.W + Math.floor(x)) * 4).slice(0, 3).reduce((sum, c) => sum + c, 0);
+  const middle = (x0 + x1) / 2;
+  for (const y of [y0 - 12, y0 + 12]) assert.equal(plain.who[Math.floor(y) * v.W + Math.floor(middle)], k + 1, 'above its level one looks down on it, below at the cut');
+  assert.ok(light(middle, y0 - 12) > light(middle, y0 + 12) + 60, `the surface ${light(middle, y0 - 12)}, the cut face ${light(middle, y0 + 12)}`);
+  const yellow = Array.from(plain.who, (_, o) => o).filter((o) => [0, 1, 2].some((c) => Math.abs(plain.rgba[o * 4 + c] - marked.rgba[o * 4 + c]) > 40));
+  const off = yellow.map((o) => [o % v.W, Math.floor(o / v.W)]).filter(([x, y]) => x < x0 - 8 || x > x1 + 8 || y < y0 - 8 || y > y1 + 8);
+  assert.ok(yellow.length > 400 && !off.length, `${yellow.length} dots of the marker, ${off.length} of them not at the cut face`);
+});
+
 test('each fault of a picture is named, with the place where it is and the way to put it right', () => {
   const good = () => ({
     id: 'tank',
@@ -574,6 +615,7 @@ test('each fault of a picture is named, with the place where it is and the way t
     'parts[1] (room).about: is read near a part that has a name. Give it a name; or small, a name that shows only near.': part('room', { about: 'Here the water is.' }),
     'parts[2] (water).in: a fill must be in an empty part: it fills that space up to level.': part('water', { in: 'tank' }),
     'parts[3].id: "tank" is used twice.': part('post', { id: 'tank' }),
+    'parts[3] (post).size: must be a [width, height] for each of the 3 copies, or [widths, heights] with 3 of each.': part('post', { size: [[1, 1], [1, 2]] }),
     'parts[3] (post).small: is for a part without a name. This one has a name.': part('post', { small: 'Pole' }),
     'parts[3] (post).tone: the list needs 3 values, one for each copy: the front row first, from left to right.': part('post', { tone: ['grey', 'red'] }),
     'parts: make 93 things with all their copies. At most 60: show fewer, and say so in simplified.': part('post', { row: { n: 30, step: 0.3, rows: 3 } }),
@@ -585,6 +627,7 @@ test('each fault of a picture is named, with the place where it is and the way t
     },
     'stages[0].change.water.size: a fill has none: it fills the space it is in, from its foot up to level.': stage({ change: { water: { size: [8, 2] } } }),
     'guess.after: is missing: which stage shows the answer, from 1 to 1? 0: the 3D itself shows it, before any stage.': (picture) => delete picture.guess.after,
+    'guess.answer: must be the number of the right option, from 0 to 1.': guess({ options: ['It falls until it is as low as the tap is', 'It stays'], answer: 2 }),
     'guess: {room} has no name: only a part with a name has a letter.': guess({ q: 'What is {room} for?' }),
     'guess: {post.2}: a row has one letter for all of it, {post}. Say in words which one you mean.': guess({ q: 'What is {post.2} for?' }),
     'stages[0].then: has {water} in it, and only the guess has letters. Write the name itself.': stage({ then: '{water} falls' }),
@@ -617,6 +660,8 @@ test('each fault of a picture is named, with the place where it is and the way t
       box('plate', [10, 0.5], [8, 1], { round: 'standing' }),
       box('egg', undefined, [1, 1], { on: 'plate', x: 7.2, row: { n: 3, step: 2.8, rows: 2 } }),
     ),
+    'A little too long, and taken all the same: caption (124 letters, at most 120).': (picture) => (picture.caption = `${'A tank. '.repeat(15)}Look`),
+    'flow is there from the first page on without a name, and nobody can tell what it means. Give it one, or hide: true until a stage speaks of it.': add({ id: 'flow', shape: 'arrow', points: [[6, 1], [8, 1]] }),
     'The right answer is much longer than the others, and students pick the longest. Make them alike.': guess({ options: ['It falls until it is as low as the tap', 'It stays'] }),
     '"Wait" has no say: the student sees what happens there, but doesn\'t read why. One line each, if the picture doesn\'t tell it.': (picture) => picture.stages.push({ do: 'Wait', then: 'It runs dry', change: { water: { level: 0.1 } } }),
     'On a phone the word on post has no room and is left out. Make post larger or the word shorter, or give post a name instead.': part('post', { print: 'post office' }),

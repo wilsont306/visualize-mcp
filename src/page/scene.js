@@ -5,8 +5,8 @@
 import { drawing, growing, printing, rgb as channels, whole } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
 import { inked, model } from '../scene/model.js';
-import { CELL, frame, placing } from '../scene/names.js';
-import { BEND, itself, nearby, pressed, stand, survey } from '../scene/near.js';
+import { CELL, frame, lead as leading, placing } from '../scene/names.js';
+import { itself, nearby, pressed, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
 import { mix } from '../scene/shape.js';
 import { scaled } from '../scene/view.js';
@@ -235,10 +235,10 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const { wide, lines } = measure(p.name ?? p.small);
     return { wide: wide + 10, high: lines * TYPE.row * now.text + 8 };
   };
-  /** The line of a name, from its end, straight on (way: 1 to the left, -1 to the right, 0 not at all) and then to a dot on the part. */
-  function lead([a, b], way, to) {
-    const d = `M${a} ${b}h${-BEND * way}L${to[0]} ${to[1]}`;
-    return svg('g', {}, svg('path', { d, class: 'under' }), svg('path', { d, class: 'lead' }), svg('circle', { cx: to[0], cy: to[1], r: 2.7, class: 'tip' }));
+  /** The line of a name, as names.js says it runs. */
+  function lead(end, way, to) {
+    const { d, dot } = leading(end, way, to);
+    return svg('g', {}, svg('path', { d, class: 'under' }), svg('path', { d, class: 'lead' }), ...(dot ? [svg('circle', { cx: dot[0], cy: dot[1], r: 2.7, class: 'tip' })] : []));
   }
   /** A letter in its ring. Larger text grows as far as the rings don't touch. */
   const ringed = (q, cx, cy) => [svg('circle', { cx, cy, r: Math.min(11.5 * now.text, 13.5), class: 'ring' }), svg('text', { x: cx, y: cy, class: 'letter', 'font-size': Math.min(TYPE.size * now.text, 17) }, q.letter)];

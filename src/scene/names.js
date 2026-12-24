@@ -11,8 +11,11 @@ const APART = 14; // two dots of name lines are at least this far from each othe
 const OVER = 7; // a line that runs nearer than that to the dot of another seems to end there
 const SMALL = 10; // a part of fewer cells than that each way is small
 const END = 4; // a dot stands at least so many cells from the end of something thin
+const FINE = 13; // a thing less than so many pixels wide and high is lost under a dot
+const SPOIL = 36; // what it costs a line to run over such a thing, in pixels of its own length
 const LAST = 12000; // what a place costs that is only taken when another dot lies on the better one
 const LETTERS = 'ABCDEFGH';
+export const BEND = 9; // a line runs straight on from its name for so long, then to its part
 const ROW = 28; // two letters above each other don't touch
 const STEP = 7; // how finely the places for names lie, from top to bottom
 const HEEL = 44; // the strip at the foot, for the switch between the page and 3D
@@ -135,18 +138,24 @@ const away = (p, a, b) => {
   const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
 };
+const isFine = (g, v) => !inked(g) && !g.back && Math.max(g.w, g.h) * v.s < FINE;
+/** Everything fine that is there at a moment, [x, y, how far it reaches]: a line that ran over a bubble would hide it. */
+const fineThings = (s, v) => s.pieces.flatMap((g) => (present(g) && isFine(g, v) ? [[...v.px(g.cx, g.cy), (Math.max(g.w, g.h) / 2) * v.s]] : []));
+/** How many of them a line runs over on its way to b, where it may end at one. */
+const spoils = ([a, b], things) => things.reduce((n, [x, y, r]) => n + (Math.hypot(x - b[0], y - b[1]) > 1 && away([x, y], a, b) < r + 2 ? 1 : 0), 0);
 /** How badly two lines, each from a name to its dot, get in each other's way: they cross, one runs over the other's dot. Of an arrow only that a dot is on it. */
 const clash = ([a, p], [b, q, arrow]) => (!arrow && cross(a, p, b, q) ? 1 : 0) + (away(p, b, q) < OVER || (!arrow && away(q, a, p) < OVER) ? 0.5 : 0);
 const beside = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < APART;
 const onto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < OVER;
-/** Of some places the best for a line that ends at `end`: near it, well inside, not beside another line's dot, and not across another line. */
-function nearest(places, end, lines = []) {
+/** Of some places the best for a line that ends at `end`: near it, well inside, not beside another line's dot, and not across another line or over what is fine. */
+function nearest(places, end, lines = [], spoiled = () => 0) {
   const dots = lines.filter(([, , arrow]) => !arrow);
   let [least, best] = [Infinity, null];
   for (const p of places) {
     let d = Math.hypot(p[0] - end[0], p[1] - end[1]) - p[2] * 3 + (p[3] ?? 0);
     if (d < least && dots.some(([, q]) => beside(p, q))) d += dots.some(([, q]) => onto(p, q)) ? 3e4 : 1e4;
     if (d < least) for (const l of lines) d += 300 * clash([end, p], l);
+    if (d < least) d += SPOIL * spoiled([end, p]);
     if (d < least) [least, best] = [d, p];
   }
   return best;
@@ -239,6 +248,19 @@ function points(m, v, seen, words) {
     const out = got.out.filter((q) => words[s].every(({ text, [side]: w }) => !w || Math.abs(q[0] - w[0]) > w[2] * text.length * 0.3 + 5 || Math.abs(q[1] - w[1]) > w[2] * 0.5 + 4));
     return out.length ? { ...got, out } : got;
   };
+  /** Of a fine thing its middle is the one place, with how far it reaches: the line ends at its edge, without a dot. */
+  const middles = (got, s, side) => {
+    const at = ([x, y]) => s[side][Math.floor(y / CELL) * s.W + Math.floor(x / CELL)];
+    const out = new Map();
+    for (const q of got.out) {
+      const i = at(q);
+      const g = s.pieces[i - 1];
+      const mid = g && isFine(g, v) && v.px(g.cx, g.cy);
+      if (!mid || at(mid) !== i) out.set(q, q);
+      else if (!out.has(g)) out.set(g, [...mid, 1, 0, (Math.max(g.w, g.h) / 2) * v.s]);
+    }
+    return { ...got, out: [...out.values()] };
+  };
   const by = letters(m);
   const fine = []; // the page dot by dot, at the moments where that is asked for
   return m.scene.parts
@@ -251,7 +273,7 @@ function points(m, v, seen, words) {
           const both = { most: 4, out: there.flatMap((g) => [0.3, 0.4, 0.5, 0.6].map((t) => [...pointAlong(g.run.map(([x, y]) => v.px(x, y)), t), 3])) };
           return { page: both, solid: both, both: both.out };
         }
-        const page = free(own(s.pieces, p.id, s.page, s.W, s.H), n, 'page');
+        const page = middles(free(own(s.pieces, p.id, s.page, s.W, s.H), n, 'page'), s, 'page');
         if (!page.most) {
           // Thinner than a cell, and perhaps still to be seen. If not, nothing points at it at this moment.
           fine[n] ??= flatWho(s.pieces, v);
@@ -263,7 +285,7 @@ function points(m, v, seen, words) {
             page.most = 1;
           }
         }
-        const solid = free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid');
+        const solid = middles(free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid'), s, 'solid');
         // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the one turns into the other.
         const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
         return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !isThere(s.pieces, v, page.mine, page.out[0]) };
@@ -272,6 +294,15 @@ function points(m, v, seen, words) {
       if (when.some((w) => w?.page.most && !w.hair)) for (const w of when) if (w?.hair) [w.page, w.both] = [{ ...w.page, most: 0, out: [] }, []];
       return { p, when, first: when.findIndex((w) => w?.page.most) };
     });
+}
+/** The line of a name, straight on from its end and then to its part, and the dot there, if any. way: 1 to the left, -1 to the right, 0 not
+ *  at all. to: a place from above. At something fine it ends at the edge and has no dot, which would hide it. */
+export function lead([a, b], way, [x, y, , , far]) {
+  const from = a - BEND * way;
+  const long = Math.hypot(x - from, y - b) || 1;
+  const k = far === undefined ? 1 : Math.max(0, 1 - (far + 1) / long);
+  const f = (n) => Math.round(n * 10) / 10;
+  return { d: `M${a} ${b}h${-BEND * way}L${f(from + (x - from) * k)} ${f(b + (y - b) * k)}`, dot: far === undefined ? [x, y] : null };
 }
 /** How high a name is with the room round it. tall: how many usual lines it takes. */
 const rowOf = (tall) => Math.max(ROW, 7 + 17 * tall);
@@ -292,6 +323,9 @@ function* put(m, v, seen, words, { small, rim, tall }) {
       return false;
     }).length;
   const places = shown.map((i) => (i.when[i.first].both.length ? i.when[i.first].both : i.when[i.first].page.out));
+  const things = seen.map((s) => fineThings(s, v));
+  /** How many of them the line of a name runs over, at all the moments that it is there. */
+  const spoiled = (l, i) => things.reduce((sum, those, s) => sum + (those.length && i.when[s]?.page.most ? spoils(l, those) : 0), 0) / seen.length;
   const dear = (p, x) => Math.abs(p[0] - x) - p[2] * 4 + (p[3] ?? 0);
   const spot = places.map((out) => X.map((x) => out.reduce((a, b) => (dear(b, x) < dear(a, x) ? b : a))));
   const price = shown.map((_, k) =>
@@ -299,7 +333,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
       Float32Array.from({ length: slots }, (_, j) => {
         const end = [x, at(j)];
         const tip = print[k].length ? nearest(places[k], end) : spot[k][side];
-        return Math.abs(tip[0] - x) + 1.6 * Math.abs(end[1] - tip[1]) + 150 * through(end, tip, print[k]) + (end[1] + high[k] / 2 > v.H - FOOT || end[1] - high[k] / 2 < -4 ? 1e5 : 0);
+        return Math.abs(tip[0] - x) + 1.6 * Math.abs(end[1] - tip[1]) + 150 * through(end, tip, print[k]) + SPOIL * spoiled([end, tip], shown[k]) + (end[1] + high[k] / 2 > v.H - FOOT || end[1] - high[k] / 2 < -4 ? 1e5 : 0);
       }),
     ),
   );
@@ -352,16 +386,17 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     yield;
     const tips = t.put.map(() => []);
     let faults = 0;
+    let over = 0; // fine things under the lines
     seen.forEach((_, s) => {
       const there = t.put.flatMap(({ k, end }, i) => {
         const w = shown[k].when[s];
         tips[i][s] = null;
-        return w?.page.out.length || w?.solid.out.length ? [{ i, w, end, arrows: ink[s].filter((l) => l[2] !== shown[k].p.id) }] : [];
+        return w?.page.out.length || w?.solid.out.length ? [{ i, w, end, arrows: ink[s].filter((l) => l[2] !== shown[k].p.id), spoiled: (l) => (things[s].length ? spoils(l, things[s]) : 0) }] : [];
       });
       const line = (a) => [a.end, a.page ?? a.solid];
       const choose = (a, lines) => {
-        a.page = nearest(a.w.both.length ? a.w.both : a.w.page.out, a.end, lines);
-        a.solid = a.w.both.length ? a.page : nearest(a.w.solid.out, a.end, lines);
+        a.page = nearest(a.w.both.length ? a.w.both : a.w.page.out, a.end, lines, a.spoiled);
+        a.solid = a.w.both.length ? a.page : nearest(a.w.solid.out, a.end, lines, a.spoiled);
       };
       /** They choose their places one after another. */
       const inTurn = (row) => {
@@ -371,19 +406,22 @@ function* put(m, v, seen, words, { small, rim, tall }) {
         for (const a of row) if (others(a).some((l) => clash(line(a), l))) choose(a, others(a));
         let wrong = 0;
         let long = 0;
+        let bad = 0;
         row.forEach((a, n) => {
           const [end, tip] = line(a);
           long += Math.hypot(tip[0] - end[0], tip[1] - end[1]);
+          bad += a.spoiled([end, tip]);
           for (const b of row.slice(0, n)) wrong += clash([end, tip], line(b)) + (beside(tip, line(b)[1]) ? 0.5 : 0);
         });
-        return { row, wrong, cost: long + 300 * wrong };
+        return { row, wrong, bad, cost: long + 300 * wrong + SPOIL * bad };
       };
       // Who chooses first gets the best place, and a later one may have to go far round its line: so once from the bottom up, and once from the top down.
-      const [{ row, wrong }] = [there, there.map((a) => ({ ...a })).reverse()].map(inTurn).sort((a, b) => a.cost - b.cost);
+      const [{ row, wrong, bad }] = [there, there.map((a) => ({ ...a })).reverse()].map(inTurn).sort((a, b) => a.cost - b.cost);
       for (const a of row) tips[a.i][s] = { page: a.page, solid: a.solid };
       faults += wrong;
+      over += bad;
     });
-    const cost = t.cost + (500 * faults) / seen.length; // lines that are long are so at every moment
+    const cost = t.cost + (500 * faults + 2 * SPOIL * over) / seen.length; // lines that are long are so at every moment
     if (!best || cost < best.cost) best = { cost, faults, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
   }
   const by = letters(m);

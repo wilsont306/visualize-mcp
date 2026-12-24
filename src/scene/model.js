@@ -314,7 +314,13 @@ function kinds(scene, { out }) {
     const h = host && kind.get(host.key);
     const own = g.round && (g.round === 'lying' ? 'lie' : 'stand');
     const mid = (way) => (way === 'lie' ? g.cy : g.cx);
-    const same = h?.about && (!own || own === h.about) && Math.abs(mid(h.about) - h.at) <= 0.04 * (h.about === 'lie' ? host.h : host.w);
+    // What it is round with: what holds it, or another thing that it goes through, on the middle line of that. So the vent of a
+    // volcano is round all the way down, though the ground that it begins in is straight.
+    const fellow = [host, ...(g.home ? out.filter((q) => q !== host && kind.has(q.key) && isIn(g, q)) : [])].find((q) => {
+      const { about, at } = (q && kind.get(q.key)) ?? {};
+      return about && (!own || own === about) && Math.abs(mid(about) - at) <= 0.04 * (about === 'lie' ? q.h : q.w);
+    });
+    const same = fellow && kind.get(fellow.key);
     const k = { way: 'back', far: undefined, tied: null };
     if (inked(g)) k.way = 'flat';
     else if (g.shape === 'spring') k.way = 'coil';
@@ -322,9 +328,9 @@ function kinds(scene, { out }) {
     else if (g.shape === 'pipe' && g.deep === undefined) k.way = 'pipe';
     else if (own) k.way = own;
     else if (g.deep !== undefined) k.way = 'back';
-    else if (same) k.way = h.about;
+    else if (same) k.way = same.about;
     else if (g.shape === 'oval') k.way = g.w > g.h * 1.02 ? 'lie' : 'stand';
-    if (same && round(k.way) && g.shape !== 'fill') k.tied = h.tied ?? host.key;
+    if (same && round(k.way) && g.shape !== 'fill') Object.assign(k, { tied: same.tied ?? fellow.key, by: fellow === host ? undefined : fellow.key });
     if (k.way === 'back')
       k.far ??= g.deep ?? (g.behind ? Math.min(g.w, 0.8 * g.behind) : !h ? beside.get(g.key) ?? alone(g) : h.way === 'back' ? small(g, host, h.far * (g.empty ? 0.9 : 1)) : h.about ? room(g, host, h) : h.way === 'pipe' ? host.wide * 0.4 : 4);
     if (k.way === 'back' && g.shape !== 'fill') k.far = roomy(g, k.far);
@@ -510,7 +516,7 @@ export function model(given, fine = 1) {
       const deep = g.deep !== all[0].by.get(g.key).deep && g.deep; // a stage can change it
       // What is round with what holds it shares its middle line, as long as it lies there. Taken out and set down beside it, it has its own.
       const own = k.about === 'lie' ? g.cy : k.about === 'stand' ? g.cx : undefined;
-      const host = k.tied && (g.home ?? g.on[0] ?? g.lead ?? g.hang[0]);
+      const host = k.tied && (k.by ? by.get(k.by) : g.home ?? g.on[0] ?? g.lead ?? g.hang[0]);
       const along = host && (g.shape === 'fill' || Math.abs(own - host.axis) <= 0.04 * (k.about === 'lie' ? host.h : host.w));
       Object.assign(g, k, { far: deep || k.far, axis: along ? host.axis : own, away: away(g, edge) });
       even(g);

@@ -26,6 +26,7 @@ const HIGH = [SY * SIDE[2], SZ * SIDE[0] - SX * SIDE[2], -SY * SIDE[0]];
 const EDGE = rgb(INK);
 const SHEET = 0.8; // how thick one sheet of the layered paper is: the thing is 10 large. From near each is seen to be several, with edges where they were
 const RIM = 5; // how wide the rim of a cut face is from near, in pixels
+const SURFACE = 0.6; // how much paler the surface of a liquid is than its cut face: the eye looks down on it, and its far edge stands higher in the picture than the level it has
 const DARKER = [0.3, 0.6]; // of a line on the page, light in the dark look: with so much of its depth the thing gets the dark lines of 3D. On the way they are as pale as what lies beside them
 const AROUND = [-2.4, -2.4, 0, -2.6, 2.4, -2.4, 2.6, 0, 2.4, 2.4, 0, 2.6, -2.4, 2.4, -2.6, 0]; // eight places round one, for a soft shadow
 const UNIT = Float64Array.from({ length: 256 }, (_, i) => (i - 128) / 127); // what a byte of a dot's facing means
@@ -287,6 +288,14 @@ const marker = (who, one, pieces) => {
   const ends = (o, p) => on[who[o]] && who[2 * o - p] === who[o]; // more than a dot of it ends between o and p
   return on.some(Boolean) && ((o, p) => one[who[o]] !== one[who[p]] && (ends(o, p) || ends(p, o)));
 };
+/** Whose each dot is for the marker: of a liquid that is lit only its cut face, for there its level is read. */
+function atCut({ W, H, near, who, front }, pieces, clean) {
+  const level = [false, ...pieces.map((g) => g.lit && g.cut && g.shape === 'fill')];
+  if (!level.some(Boolean)) return who;
+  const out = clean('level', Uint8Array, W * H);
+  for (let o = 0; o < W * H; o++) out[o] = level[who[o]] && near[o] !== front ? 0 : who[o];
+  return out;
+}
 /** Lays a colour over the dot at p, as thick as a says, from 0 to 1. */
 function over(rgba, p, colour, a) {
   const base = rgba[p + 3] / 255;
@@ -620,6 +629,8 @@ function* light(t, pieces, { look, layered, sheet, sees, under, deep }) {
   const tone = pieces.map((g) => LIGHT[g.tone] ?? LIGHT.white);
   const pale = tone.map((c) => c.map((q) => mix(q, 1, 0.4)));
   const hollow = pieces.map((g) => Boolean(g.empty));
+  const wet = pieces.map((g) => g.shape === 'fill');
+  const airy = tone.map((c) => c.map((q) => mix(q, 1, SURFACE)));
   const shade = rgb(look.shade);
   const { dim, shadow } = look;
   const cuts = tone.map(() => 0); // the colour of each part's cut face, once it is known: it is the same all over
@@ -647,7 +658,7 @@ function* light(t, pieces, { look, layered, sheet, sees, under, deep }) {
       }
     }
     if (k < 1) k = 1 - (1 - k) * 0.72;
-    const colour = (hollow[i] ? pale : tone)[paint[o] - 1];
+    const colour = (hollow[i] ? pale : wet[i] && !cut && ny > 0.9 ? airy : tone)[paint[o] - 1];
     const at = Math.min(2047, (k * 1024 + 0.5) | 0);
     const p = o * 4;
     rgba[p] = out(colour[0] * WARM[at] * dim);
@@ -713,7 +724,7 @@ function* depths(pieces, { W, H, ...view }, mesh, { page, one, close, seen, grow
 }
 /** The same in colour, with its light, its shadows and its lines. */
 function* coloured(t, pieces, view, mesh, { look, lit, quick, page, one, grown = 1 }, clean) {
-  const { W, close, near, who, paint, face } = t;
+  const { W, close, near, who, paint, face, front } = t;
   const { eye: [, , D], times = 1 } = view;
   const { sees, under } = yield* lamp(t, view, mesh, quick, clean);
   const deep = quick ? { dark: 0, look() {} } : yield* corners(t, view, clean, close && sees);
@@ -724,7 +735,8 @@ function* coloured(t, pieces, view, mesh, { look, lit, quick, page, one, grown =
   const rgba = yield* light(t, pieces, { look, layered, sheet, sees, under, deep });
   const own = pieces.map((g) => PENS[g.tone] ?? PENS.white);
   const hollow = pieces.map((g) => Boolean(g.empty));
-  if (close && !quick) yield* rims(t, page, rgba, { wet: pieces.map((g) => g.shape === 'fill'), own, k: view.dots ?? 2 }, clean);
+  const wet = pieces.map((g) => g.shape === 'fill');
+  if (close && !quick) yield* rims(t, page, rgba, { wet, own, k: view.dots ?? 2 }, clean);
   // How near a dot is once the thing has all its depth: so a line is where it will be, from the start.
   const full = grown === 1 ? (o) => near[o] : (o) => 1 / (D - (D - 1 / near[o]) / grown);
   yield* lines(t, around(view), rgba, {
@@ -738,7 +750,7 @@ function* coloured(t, pieces, view, mesh, { look, lit, quick, page, one, grown =
       if (!goes || (hollow[m - 1] && paint[o] !== paint[p])) return 2;
       const a = o * 3;
       const b = p * 3;
-      const line = m === n ? 1 : 2;
+      const line = m === n && !(wet[m - 1] && (near[o] === front) !== (near[p] === front)) ? 1 : 2; // how high a liquid stands is seen at the cut
       if (face[a] * face[b] + face[a + 1] * face[b + 1] + face[a + 2] * face[b + 2] < 11000) return line;
       if (near[o] === near[p]) return 0;
       const r = full(o) / full(p);
@@ -751,7 +763,7 @@ function* coloured(t, pieces, view, mesh, { look, lit, quick, page, one, grown =
       return own[paint[q] - 1] ?? EDGE;
     },
     edge: (o) => !who[o] || !who[o - 1] || !who[o + 1] || !who[o - W] || !who[o + W],
-    lit: lit && marker(who, one, pieces),
+    lit: lit && marker(atCut(t, pieces, clean), one, pieces),
   }, clean);
   return rgba;
 }

@@ -30,6 +30,8 @@ export const LIMITS = {
   say: 200,
 };
 const L = LIMITS;
+/** Nobody counts letters exactly. A text so many times as long as it may be is still taken, and the author hears of it: the page has room for that. */
+const MORE = 1.2;
 /** What each shape has of its own, besides what any part can have. */
 const SHAPES = {
   box: ['size', 'corner', 'round', 'deep', 'cut'],
@@ -144,12 +146,18 @@ export function checkWords(picture) {
   huge(picture, '', 0);
   if (problems.length) return stop;
 
+  const long = []; // texts a little over their length
+  const tooLong = (where, value, most) => {
+    if (value.length > most * MORE) read(where, `is ${value.length} letters long. At most ${most}.`);
+    else if (value.length > most) long.push(`${where} (${value.length} letters, at most ${most})`);
+    return value.length > most * MORE;
+  };
   const text = (of, key, where, most, must = true) => {
     const value = of[key];
     if (value === undefined) {
       if (must) read(where + key, 'is missing.');
     } else if (typeof value !== 'string' || !value.trim()) read(where + key, 'must be a few words.');
-    else if (value.length > most) read(where + key, `is ${value.length} letters long. At most ${most}.`);
+    else if (tooLong(where + key, value, most)) return;
     else if (where !== 'guess.' && /\{.*\}/.test(value)) read(where + key, `has ${value.match(/\{.*?\}/)[0]} in it, and only the guess has letters. Write the name itself.`);
   };
   const known = (of, fields, where, can = and(fields), tell = say) => {
@@ -208,8 +216,9 @@ export function checkWords(picture) {
   const values = (given, part, me) => {
     const { size, at, x, level, tone, print } = given;
     const count = copies(part);
-    const forEach = pairs({ row: part.row, size }); // a [width, height] for each copy
-    const sized = Array.isArray(size) && (forEach || (size.length === 2 && !size.every(Array.isArray))) && size.flat().every((value) => isNum(value) && value > 0);
+    const forEach = pairs({ row: part.row, size }); // a [width, height] for each copy; else each of the two can be a list for the copies
+    const both = !forEach && Array.isArray(size) && size.every(Array.isArray);
+    const sized = Array.isArray(size) && (forEach || size.length === 2) && size.flat().every((value) => isNum(value) && value > 0);
     if (size !== undefined && !sized)
       say(`${me}size`, !part.row ? 'must be [width, height], both more than 0.' : `must be [width, height] for all ${count}, or with a list for what differs, like [1.4, [1, 2, 4]], or a [width, height] for each of the ${count}. All more than 0.`);
     if (at !== undefined && !isPair(at)) say(`${me}at`, 'must be [x, y], the middle of the part.');
@@ -222,7 +231,7 @@ export function checkWords(picture) {
       const lists = key === 'size' ? (sized && !forEach ? size.filter(Array.isArray) : []) : Array.isArray(given[key]) ? [given[key]] : [];
       if (!lists.length && !(key === 'size' && !part.row && size?.some?.(Array.isArray))) continue;
       if (!part.row) say(me + key, 'a list is for the copies of a row. This part has none.');
-      else if (lists.some((all) => all.length !== count)) say(me + key, `the list needs ${count} values, one for each copy: the front row first, from left to right.`);
+      else if (lists.some((all) => all.length !== count)) say(me + key, key === 'size' && both ? `must be a [width, height] for each of the ${count} copies, or [widths, heights] with ${count} of each.` : `the list needs ${count} values, one for each copy: the front row first, from left to right.`);
     }
   };
   parts.forEach((part, i) => {
@@ -328,12 +337,14 @@ export function checkWords(picture) {
     const said = Array.isArray(options) ? options.map((option) => String(option).trim().toLowerCase()) : [];
     if (said.length < least || said.length > most || !options.every((option) => typeof option === 'string' && option.trim())) read('guess.options', `must be ${least} to ${most} short answers.`);
     else if (new Set(said).size < said.length) read('guess.options', 'two answers are the same.');
-    else if (options.some((option) => option.length > L.option)) options.forEach((option, i) => option.length > L.option && read(`guess.options[${i}]`, `is ${option.length} letters long. At most ${L.option}.`));
-    else if (!Number.isInteger(answer) || !options[answer]) read('guess.answer', `must be the number of the right option, from 0 to ${options.length - 1}.`);
     else {
+      options.forEach((option, i) => tooLong(`guess.options[${i}]`, option, L.option));
       const right = options[answer];
-      if (right.length > 5 && String(picture.caption).toLowerCase().includes(said[answer])) read('caption', 'gives the answer away: the student reads it before the guess.');
-      if (options.every((option, i) => i === answer || Math.max(option.length * 1.35, option.length + 5) < right.length)) notes.push('The right answer is much longer than the others, and students pick the longest. Make them alike.');
+      if (!Number.isInteger(answer) || !right) read('guess.answer', `must be the number of the right option, from 0 to ${options.length - 1}.`);
+      else {
+        if (right.length > 5 && String(picture.caption).toLowerCase().includes(said[answer])) read('caption', 'gives the answer away: the student reads it before the guess.');
+        if (options.every((option, i) => i === answer || Math.max(option.length * 1.35, option.length + 5) < right.length)) notes.push('The right answer is much longer than the others, and students pick the longest. Make them alike.');
+      }
     }
     const last = stages.length;
     if (proof !== undefined && !(Number.isInteger(proof) && proof >= 0 && proof <= last)) read('guess.after', last ? `must be the number of the stage that shows the answer, from 1 to ${last}, or 0: the 3D itself shows it.` : 'there are no stages: leave it out. The 3D itself must show the answer.');
@@ -347,5 +358,6 @@ export function checkWords(picture) {
       else if (late(parts, part) && before.includes(`{${id}}`)) read('guess', `{${id}} is not there yet when the student guesses (hide, or level 0), so its letter isn't either. Say it in words: ${part.name}.`);
     }
   }
+  if (long.length) notes.push(`A little too long, and taken all the same: ${long.join(', ')}.`);
   return { problems, notes, sound: problems.length === light };
 }

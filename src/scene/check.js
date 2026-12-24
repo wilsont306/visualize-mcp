@@ -305,7 +305,7 @@ function* looks(picture, notes) {
       if (over.length) out.add(lost(id, over, ''));
       else faint('is too thin to see in 3D', `at least ${thick} thick${larger}`, '. If it only marks a place, like a level or an axis, use shape "line".');
     } else if (!part.empty && Math.max(...mine.map((piece) => Math.max(piece.w, piece.h))) < Math.max(wide, high) / L.long)
-      notes.push(`On a phone ${id} is hardly larger than the dot of its letter. Better at least ${least} wide or high${larger}.`);
+      notes.push(`On a phone ${part.row ? 'each ' : ''}${id} is hardly larger than a dot. Better at least ${least} wide or high${larger}.`);
     // It is there at some stage, but gone at another where the page shows it.
     const gone = before.get(id);
     if (!isGone(page.get(id), solid.get(id)) && gone?.there && bulging(id).length) notes.push(lost(id, bulging(id), gone.when || ' at first'));
@@ -329,6 +329,9 @@ function* looks(picture, notes) {
   if (!proof && straight) notes.push('Everything goes straight back, so the 3D itself shows nothing new. If a stage shows the answer, name it in guess.after; if not, a diagram does it better.');
   if (proof && !m.at(proof).some((piece, i) => moved(first[i], piece)))
     notes.push('Up to the stage that shows the answer nothing moves, comes or goes: only colours or marks change. Show the answer by a place, a shape or a way; if a colour has to say it, name what it stands for on the part, with print.');
+  // Ink that is there at once and has no name: an arrow for the sun, a line for its shade. It means something to its author alone.
+  const mutely = scene.parts.filter((part) => inked(part) && !part.name && !part.small && first.some((piece) => piece.id === part.id && !piece.hidden)).map((part) => part.id);
+  if (mutely.length) notes.push(`${and(mutely)} ${mutely.length > 1 ? 'are' : 'is'} there from the first page on without a name, and nobody can tell what ${mutely.length > 1 ? 'they mean. Give each' : 'it means. Give it'} one, or hide: true until a stage speaks of it.`);
   // The question names by its letter what a phone shows nothing of yet: a hair that is to grow, or what lies under something else.
   const asked = [scene.guess?.q, ...list(scene.guess?.options)].join(' ');
   const unseen = new Set();

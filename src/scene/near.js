@@ -1,6 +1,6 @@
 // Going near a part: whose name each piece goes by, where to stand to see a part well, and the names there. The eye never
 // moves, so near is a piece of the same picture, larger. The page and the check both use this.
-import { CELL, cells, cross, pointAlong, spots } from './names.js';
+import { BEND, CELL, cells, cross, pointAlong, spots } from './names.js';
 import { inked, present } from './model.js';
 import { bounds, clamp, mix } from './shape.js';
 import { close } from './view.js';
@@ -12,7 +12,6 @@ const ENOUGH = [3, 14]; // in how many places a thing must show for its name: a 
 const GAP = 6; // between two names, and to the edge
 const LINES = [26, 44, 70, 104]; // how far beside its part a name can stand,
 const STEPS = [0, -28, 28, -56, 56]; // and how much higher or lower
-export const BEND = 9; // a line runs straight on from its name for so long, then to its part
 
 /** Whether one part looks just like another, wherever they are. A fill never does: it looks like what it is in. */
 const like = (p, q) =>
