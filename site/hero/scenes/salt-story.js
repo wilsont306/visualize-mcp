@@ -9,8 +9,8 @@ const STEPS = [
 ], END = 19.5;
 // Of those who leave: when the first water sets out for it; on which sides three take hold of it while it still stands in the crystal, and on which side of it each of these comes up; when it comes loose, and when it is where it floats to; when it sets out on the way back, and when it is home.
 const LEAVES = [
-  [1.9, [[-1.05, -.85], [-.2, -.2], [.65, .65]], 7.1, 8.8, 15.1, 16.65], [8.7, [[-.2, -.3], [.7, .7], [1.7, 1.3]], 11, 12.3, 15.2, 16], [11.65, [[-.5, -.6], [.5, -.25], [1.45, .1]], 12.7, 13.9, 14.95, 15.95],
-  [11.95, [[-.2, .5], [.85, .85], [1.7, 2]], 13, 14.1, 14.95, 15.8], [13.45, [[-.4, -.4], [.55, 1], [1.55, 1.55]]],
+  [1.9, [[-1.05, -.85], [-.2, -.2], [.65, .65]], 7.1, 8.8, 15.1, 16.65], [8.7, [[-.28, -.3], [.64, .7], [1.74, 1.3]], 11, 12.3, 15.2, 16], [11.65, [[-.5, -.4], [.5, .1], [1.45, 1]], 12.7, 13.9, 14.95, 15.95],
+  [11.95, [[-.2, .5], [.8, .85], [1.85, 2]], 13, 14.1, 14.95, 15.8], [13.45, [[-.4, -.4], [.55, 1], [1.55, 1.55]]],
 ];
 const NEVER = [90, 91, 92, 93], DRY = 14.9, LOW = 17.3, AGAIN = 18.1;   // the last one stays. When the water begins to go, when it is all gone, and when it and the picture at rest come back
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), between = (t, a, b, c, d) => soft(t, a, b) * (1 - soft(t, c, d));   // there from b to c
@@ -36,7 +36,7 @@ export function story(phone) {
 
   /* A water comes up from the ground beside its ion, goes over to it, turns to it and holds it. Six belong to each ion: three take hold of it in the crystal, the others when it has come away from there. Those of the picture at rest sink down at first, and come back at the end. */
   // `shown`: one is to see how it points at the ion, so it waits before it takes hold; `near`: when it is there
-  const crew = (w) => { const q = Math.floor(w / 6), k = w % 6, [first] = LEAVES[q], [loose, there] = free(q), shown = k < 3 && q < 2, comes = k < 3 ? first + k * .16 : mix(loose, there, [.7, .44, .2][k - 3]); return { q, k, by: q ? k : BY[k], shown, comes, near: comes + (shown ? 1 : .65) }; };
+  const crew = (w) => { const q = Math.floor(w / 6), k = w % 6, [first] = LEAVES[q], [loose, there] = free(q), shown = k < 3 && q < 2, comes = k < 3 ? first + k * .16 : mix(loose, there, [.7, .5, .3][k - 3]); return { q, k, by: q ? k : BY[k], shown, comes, near: comes + (shown ? 1 : .65) }; };
   const held = (w, t) => {
     const { q, k, by, shown, comes, near } = crew(w), { what } = ions[q], home = homes[q], p = at(q, t), floating = (L.goes[q]?.[3] ?? 0) + k / 6 * TAU, [side, from] = LEAVES[q][1][k] ?? [floating];
     const turned = shown ? soft(t, near - .1, near + .5) : soft(t, near - .45, near + .1), far = shown ? mix(1.42, 1, soft(t, near + .5, near + .85)) : k < 3 ? mix(1.3, 1, soft(t, near - .25, near + .15)) : 1, till = q ? free(q)[0] : 4.75, shine = shown ? between(t, near, near + .05, till, till + .05) : 0;
