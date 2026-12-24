@@ -25,8 +25,10 @@ export const HOLLOWS = {
   unfinished: [[-9.4, -30.6], [-6.6, -30.7], [-6.5, -32.7], [-4.1, -32.7], [-4, -30.4], [-1.1, -30.3], [-1.1, -26.8], [-9.4, -26.9]], blind: box(-25.7, -9.2, -30.9, -30.1),
 };
 export const DUG = { down: [[66.55, 0], [7.4, -29.4], [-1.2, -29.4]], blind: [[-9.3, -30.5], [-25.7, -30.5]] };   // the middle of the ways that are cut into the rock
-export const PLUG = [74.92, 70.84];                    // the granite that closes the way up, from here to here
-export const COFFIN = [-9.63, -11.9];
+// The three blocks of granite that close the way up, one behind the other; the coffin; and the niche in the Queen's Chamber, whose sides step in
+export const PLUG = [0, 1, 2].map((i) => { const b = 74.92 - i * 1.36, a = b - 1.28; return [[a, up(a)], [b, up(b)], [b, up(b) + 1.3], [a, up(a) + 1.3]]; });
+export const COFFIN = [[-11.9, 43], [-9.63, 43], [-9.63, 43.95], [-9.91, 44.05], [-11.9, 44.05]];
+const SIDE = [[.8, 21.19], [.8, 22.9], [.66, 22.9], [.66, 23.6], [.53, 23.6], [.53, 24.3], [.4, 24.3], [.4, 25], [.27, 25], [.27, 25.86]]; export const NICHE = [...SIDE.map(([d, h]) => [d - .63, h]), ...[...SIDE].reverse().map(([d, h]) => [-d - .63, h])];
 // Over the way in, behind the casing: two pairs of slabs that lean together, seen from the side, and the corridor behind them; and the outline of both.
 export const SLABS = [box(90.3, 91.15, 19.82, 22.44), box(90.3, 91.15, 22.44, 25.45)], HIDDEN = box(81.2, 90.3, 20.6, 22.7), BEHIND = [...HIDDEN.slice(0, 2), ...SLABS[0].slice(0, 2), ...SLABS[1].slice(2), ...HIDDEN.slice(2)];
 // a rough shaft from the foot of the gallery to the passage below
@@ -36,6 +38,7 @@ const LEAN = Math.hypot(1, .494); export const EDGES = { many: 28, long: 42 / 28
 // Over the King's Chamber: five rows of granite beams with low spaces between them, and a pointed roof of limestone.
 const STACK = [48.84, 50.6, 51.6, 53.2, 54.1, 55.7, 56.9, 58.5, 59.6, 61.3];
 export const BEAMS = [0, 2, 4, 6, 8].map((i) => [-15.7 - i % 3 * .35, -6.2 + i % 4 * .2, STACK[i], STACK[i + 1]]);
+export const TOWER = box(-16.1, -6, 41.7, 61.3);       // where all this stands
 export const SPACES = [1, 3, 5, 7, 9].map((i) => (STACK[i] + (STACK[i + 1] ?? STACK[i] + 1.5)) / 2);   // how high the middle of each space between them is
 export const CRACK = [[-12.65, 48.84], [-12.5, 49.4], [-12.7, 49.9], [-12.55, 50.35]];                     // across the ceiling's beams, near the south wall
 export const WALLS = { granite: [box(-16.2, -5.9, 41.6, 43), box(-15.9, -13.63, 43, 48.84), box(-8.4, -5.9, 44.12, 48.84), box(-15.7, -13.63, 50.6, 51.6), box(-8.4, -6.3, 50.6, 51.6), box(-15.4, -13.63, 53.2, 54.1), box(-8.4, -6.6, 53.2, 54.1)], lime: [box(-15.6, -13.63, 55.7, 56.9), box(-8.4, -6.4, 55.7, 56.9), box(-15.3, -13.63, 58.5, 59.6), box(-8.4, -6.5, 58.5, 59.6)] };
@@ -62,7 +65,7 @@ export const apart = ([n, h], line) => { let d = 1e9, odd = false; for (let i = 
 const boxed = (line) => { const [n, h] = [0, 1].map((i) => line.map((p) => p[i])); return { line, n0: Math.min(...n), n1: Math.max(...n), h0: Math.min(...h), h1: Math.max(...h) }; }, off = ([n, h], { n0, n1, h0, h1 }) => Math.max(n0 - n, n - n1, h0 - h, h - h1);
 // … and from the nearest of several, if one of them is nearer than `d`
 export const nearestOf = (lines, all = lines.map(boxed)) => (p, d = 1e9) => { for (const one of all) if (off(p, one) < d) d = Math.min(d, apart(p, one.line)); return d; };
-export const nearest = nearestOf([HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLOWS.ante, box(-16, -5.9, 41.6, 61.3), ...ROOFS, lane(97, down(97), 40, down(40))]);
+export const nearest = nearestOf([HOLLOWS.gallery, HOLLOWS.up, HOLLOWS.level, HOLLOWS.queen, HOLLOWS.ante, TOWER, ...ROOFS, lane(97, down(97), 40, down(40))]);
 const behind = nearestOf([BEHIND]);
 
 /* ---- How high it all stands. The pyramid leans out of the page, its tip most; around the rooms the stone is taken away, step by step; the rock goes down into the page. ---- */
