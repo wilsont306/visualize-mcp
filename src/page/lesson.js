@@ -18,7 +18,7 @@ import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, readNumber, asTyped } from './answers.js';
+import { sameText, readNumber, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1111,8 +1111,6 @@ export function start() {
     const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, rich(text)), tag);
     return { row, radio, tag, key, letter: LETTERS[k], out: false, tried: false };
   };
-  // Answers that are code, such as [1, 2] or len(x), are set as code; numbers and plain words are not.
-  const looksLikeCode = (texts) => texts.every((t) => /^`[^`]+`$/.test(t.trim()) || /^[\w[\]{}().,:'" +\-*/=<>!%]+$/.test(t.trim())) && texts.some((t) => /^\s*['"`]|[[\]{}=]|\w\(/.test(t));
 
   // A choice between options: a quiz choice or predict question, or a practice problem answered by a choice.
   // order: the order the options are shown in (indexes into q.options).

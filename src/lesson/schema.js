@@ -117,7 +117,7 @@ const question = z.discriminatedUnion('kind', [
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
 const wrong = (answer) => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe('Likely wrong answers. why: what went wrong on the way there, without the right answer');
 const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number()), hint: line.optional(), solution };
-const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Answers to accept, case and spacing ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
+const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers; how they are typed is ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
 const pickFields = { q: line, options, answer, why, hint: line.optional(), solution };
 const problem = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('number'), ...numberFields, again: again(numberFields) }),

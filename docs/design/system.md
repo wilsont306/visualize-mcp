@@ -381,6 +381,7 @@ Five kinds. One state set for all of them.
 - Anatomy: a ruled list; each row is a 24px ring with its letter, then the answer.
 - Sizes: rows at least 44 tall, padding 8 × 12, reaching 12px into the margins; hairlines above, between and below; ring
   1px `--ds-control`, letter `--ds-cap`/600 `--ds-text-2`; answer `--ds-body`/400. 16px under the question.
+- Options are set in `--ds-code` where one of them is code, or a number, and none is a sentence.
 - An answer to type is one field, 44 tall, `--ds-body`, half the measure wide at most; under 600px as wide as the card
   lets it. A number's unit (`--ds-cap`, `--ds-text-2`) stands 8px after the field while that leaves it room for eight
   digits (four times `--ds-num`) and a mark, else on a line 8px under it. The note that the field is full goes 8px under
