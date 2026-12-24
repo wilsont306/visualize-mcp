@@ -24,9 +24,9 @@ export function slider(stage, { calm, page, rest, grip, moved, through }) {
 
   /* ---- By hand ---- */
   const where = (e) => { const { left, width } = stage.getBoundingClientRect(); return (e.clientX - left) / width; };
-  seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e), from: e.clientX, still: !e.target.closest('i') }; seam.setPointerCapture(e.pointerId); seam.classList.add('held', 'by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
+  seam.addEventListener('pointerdown', (e) => { if (e.button) return; held = { id: e.pointerId, off: at - where(e), from: e.clientX, still: !e.target.closest('i') }; seam.setPointerCapture(e.pointerId); seam.classList.add('by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
   seam.addEventListener('pointermove', (e) => { if (held?.id !== e.pointerId || (held.still && Math.abs(e.clientX - held.from) < NEAR)) return; held.still = false; take(where(e) + held.off); });
-  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still } = held; held = null; seam.classList.remove('held'); if (still && end === 'pointerup') through(e); });
+  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still } = held; held = null; if (still && end === 'pointerup') through(e); });
   range.addEventListener('keydown', () => seam.classList.remove('by-hand')); range.addEventListener('input', () => take(range.value / 100));
 
   return {
