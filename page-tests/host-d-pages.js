@@ -24,8 +24,8 @@ const PLACES = {
   chat: { width: 717, height: 700 },
   full: { width: 1280, height: 800, full: true },
 };
-async function inPlace(place, theme, see, { context = {}, page, height = PLACES[place].height } = {}) {
-  const { width, full = false, touch = false } = PLACES[place];
+async function inPlace(place, theme, see, { context = {}, page, width = PLACES[place].width, height = PLACES[place].height } = {}) {
+  const { full = false, touch = false } = PLACES[place];
   const host = await openHost(
     CAPS,
     { displayMode: full ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}), ...context },
@@ -158,7 +158,8 @@ test('in a chat 717px wide and in the side panel at 620, each 700px tall, the go
 });
 
 test('the parts of the opening page stand where the design has them, at every width, with a wide photo, one of 4:3, a tall one and none', { timeout: 240000 }, async () => {
-  for (const place of Object.keys(PLACES)) {
+  // Each place, and a phone as wide as the photo has the steps under it.
+  for (const [place, width] of [...Object.entries(PLACES).map(([name, at]) => [name, at.width]), ['phone', 599]]) {
     // With room for all of it, so the buttons are at the end of the page, not of the window.
     await inPlace(
       place,
@@ -166,7 +167,7 @@ test('the parts of the opening page stand where the design has them, at every wi
       async (host) => {
         const { frame, touch } = host;
         for (const shape of ['landscape', '4:3', 'portrait', null]) {
-          const what = `${place}, ${shape ?? 'no photo'}`;
+          const what = `${place}, ${width}px, ${shape ?? 'no photo'}`;
           await show(host, { example: 'balisong-y2k', photo: shape });
           await steady(frame);
           const { card, goal, photo, words, line, rows, numbers, names, safety, foot, second, main } = await measure(frame);
@@ -214,7 +215,7 @@ test('the parts of the opening page stand where the design has them, at every wi
         close(photo.width, text - 240 - 24, 'the photo beside the names, with the outline beside the card');
         assert.ok(rows.every((row) => row.right <= photo.left), `the steps are beside it: ${JSON.stringify([rows, photo])}`);
       },
-      { height: 1000 },
+      { width, height: 1000 },
     );
   }
 });
