@@ -334,7 +334,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   // The lesson's note on the line that explains it, under the student's reason; the student says if they had it.
   assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
-  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] is like a photocopy of the whole list/);
+  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] is a slice of the whole list, like a photocopy/);
   assert.equal(await label(), 'I had it');
   await primary().click();
 

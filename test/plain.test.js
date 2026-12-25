@@ -68,7 +68,10 @@ test('a word of the course that has been given its idea is not named: said, expl
     'Here comes hydroxide. It is the orange ball.',
     'The word “hydroxide” is the name of the orange ball.',
   ];
-  for (const text of given) assert.deepEqual(whys(notes(`${text} Then hydroxide pushes.`, 'Hydroxide wins.'), research), [], text);
+  // The last note is long enough for the lesson to be read as English, whatever stands before it.
+  const LATER = 'Hydroxide wins, and that is the end of it: the hydroxide is in the place of the bromine.';
+  for (const text of given) assert.deepEqual(whys(notes(`${text} Then hydroxide pushes.`, LATER), research), [], text);
+  assert.equal(whys(notes('Hydroxide pushes.', LATER), research).length, 1, 'read as English');
   const lesson = notes('Hydroxide pushes. Hydroxide wins.');
   assert.equal(whys(lesson, research).length, 1);
   const drawn = copy(lesson);
@@ -77,6 +80,26 @@ test('a word of the course that has been given its idea is not named: said, expl
   const asked = { ...lesson, blocks: [{ type: 'quiz', id: 'q', questions: [{ kind: 'choice', q: 'Where does the hydroxide come in?', options: ['Behind', 'In front'], answer: 0, why: [null, 'Hydroxide has no room in front.'], because: 'Hydroxide needs an open side.' }], sources: [1] }] };
   assert.deepEqual(whys(asked, research), [], 'a comment may use the words of its question');
   assert.deepEqual(whys({ ...lesson, topic: 'What hydroxide does' }, research), [], 'the student’s own word');
+});
+
+test('a name of up to three words is given in the same ways as one of a single word', () => {
+  const names = { arpeggio: 'an arpeggio', 'alternating current': 'an alternating current', 'rough endoplasmic reticulum': 'the rough endoplasmic reticulum' };
+  for (const [name, one] of Object.entries(names)) {
+    const research = brief(`The ${name} goes up and down.`);
+    const lesson = (text) => notes(text, `So the ${name} is there all the time. You can feel the ${name}.`);
+    for (const text of [
+      `It keeps on turning round: ${name}.`,
+      `It keeps on turning round – ${name}.`,
+      `The thing that keeps on turning round, ${one}, is in the wall.`,
+      `It keeps on turning round, and you have ${one}.`,
+      `It keeps on turning round, and that makes ${one}.`,
+      `It keeps on turning round. This is ${one}.`,
+      `The thing that keeps on turning round is ${one}.`,
+      `It keeps on turning round, and it is the “${name}” of the books.`,
+    ]) assert.deepEqual(whys(lesson(text), research), [], text);
+    // Used before its idea, it is still named.
+    assert.ok(whys(lesson(`Then the ${name} pushes the lamp in the room until it is bright.`), research).length > 0, name);
+  }
 });
 
 test('a word that is not the course’s is not named: a name, a word used once, or one the research does not have', () => {
@@ -183,6 +206,14 @@ test('the worked examples, which a model copies, have no sentence to say again',
     const { research, lesson } = await load(name);
     assert.deepEqual(hardSentences(lesson, research), [], name);
   }
+});
+
+test('the worked examples teach a rule before they ask for it, and tell it whole', async () => {
+  const [python, quicksort] = [(await load('python-basics')).lesson.blocks, QUICK.lesson.blocks];
+  const asked = python.findIndex((b) => b.type === 'practice' && JSON.stringify(b.problems).includes('fruits[1:3]'));
+  assert.ok(asked > 0);
+  assert.ok(python.slice(0, asked).some((b) => /\bslice\b.* stops before /.test(b.text ?? '')), 'a slice leaves out its end');
+  assert.match(quicksort[0].text, /shorter goes to the left, everyone taller to the right/);
 });
 
 // ---- What teach says ---------------------------------------------------------------------------------------------

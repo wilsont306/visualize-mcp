@@ -81,15 +81,18 @@ const wordsOf = (text) =>
 // A sentence that gives a name...
 const NAMING = /\b(?:call(?:s|ed)?|known\s+as|names?|named|means?|meaning|stands?\s+for|short\s+for|words?|terms?|labell?ed|says?)\b/i;
 // ...or a word that is said to be what stands before it, by what comes just before the word and just after ("The orange
-// one is hydroxide, the brown one bromine", "a small bag, the vesicle,", "(the pivot)")...
+// one is hydroxide, the brown one bromine", "a small bag, the vesicle,", "(the pivot)", "and you have an arpeggio"). A name
+// may have up to three words ("it keeps turning round: alternating current")...
 const SAID = [
-  [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)\p{L}+\s+)?["“]?$/iu, /^["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/i],
-  [/,\s+(?:or\s+)?(?:(?:an?|the)\s+)?["“]?$/i, /^["”]?\s*[,.;:)]/],
+  [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)\p{L}+\s+){0,2}["“]?$/iu, /^(?:\s+\p{L}+){0,2}["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/iu],
+  [/,\s+(?:or\s+)?(?:(?:an?|the|its|their)\s+)?["“]?$/i, /^["”]?\s*[,.;:)]/],
+  [/,\s+(?:or\s+)?(?:an?|the|its|their)\s+(?:\p{L}+\s+){0,2}["“]?$/iu, /^(?:\s+\p{L}+){0,2}["”]?\s*[,.;:)]/u],
+  [/,\s+(?:and|so)\s+(?:you|we|that|this|it)\s+(?:have|get|makes?|gives?|speak\s+of)\s+(?:(?:an?|the)\s+)?(?:\p{L}+\s+){0,2}["“]?$/iu, /^(?:\s+\p{L}+){0,2}["”]?\s*[.,;:!?)]/u],
   [/\b(?:is|are)\s[^,]*,\s+(?:and\s+)?the\s[\p{L}\s]{2,40}\s$/iu, /^\s*[.,;]/],
-  [/[:–—]\s*(?:(?:an?|the)\s+)?$/i, /^\s*[.!?]?$/],
+  [/[:–—]\s*(?:(?:an?|the)\s+)?(?:\p{L}+\s+){0,2}$/iu, /^(?:\s+\p{L}+){0,2}\s*[.!?]?$/u],
   [/^\W*(?:(?:an?|the)\s+)?$/i, /^\s*[:–—]/],
   [/\([^)]*$/, /^[^(]*\)/],
-  [/[“"‘]\s*$/, /^\s*[”"’]/],
+  [/[“"‘]\s*(?:\p{L}+\s+){0,2}$/u, /^(?:\s+\p{L}+){0,2}\s*[”"’]/u],
 ];
 // ...or a word explained on the spot, by what comes after it ("the pivot (the last item)", "a vesicle is a tiny bag",
 // "ribosomes, the small rings, build", "electrons, tiny specks", "the nucleus, which keeps the recipes", "an ion works like

@@ -93,7 +93,7 @@
         "id": "idea",
         "title": "Partition around a pivot",
         "summary": "Smaller ones go left of the last item.",
-        "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to that child's left, and now that child stands in the right place for good. Then do the same with each side. Quicksort does this with a list. The one you pick is the pivot, and the split is called a partition. Always picking the last item is Lomuto partitioning.",
+        "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, everyone taller to the right, and that child is in place for good. Then do the same with each side. Quicksort does this with a list: the child you pick is the pivot, and the split is a partition. Taking the last item, as here, is Lomuto's way.",
         "sources": [
           1,
           4
@@ -189,14 +189,14 @@
           {
             "aspect": "Average time",
             "cells": [
-              "O(n log n): twice the items, a little more than twice the work",
+              "O(n log n): twice the items, just over twice the work",
               "O(n log n): the same"
             ]
           },
           {
             "aspect": "Already sorted input",
             "cells": [
-              "O(n²): every split is lopsided, and twice the items make four times the work",
+              "O(n²): lopsided splits, and twice the items make four times the work",
               "O(n log n) expected: a bad pivot every time is very unlikely"
             ]
           }
@@ -224,7 +224,7 @@
             "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
             "solution": [
               "Partition of 6 items: 5 comparisons. The pivot 12 stays at the end.",
-              "Then 5 items are left: 4 comparisons. Then 3, then 2, then 1.",
+              "Then 5 items are left: 4 comparisons. Then 3, 2 and 1.",
               "5 + 4 + 3 + 2 + 1 = 15."
             ],
             "again": {
@@ -233,7 +233,7 @@
               "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
               "solution": [
                 "Partition of 7 items: 6 comparisons. The pivot 35 stays at the end.",
-                "Then 6 items are left: 5 comparisons. Then 4, then 3, then 2, then 1.",
+                "Then 6 items are left: 5 comparisons. Then 4, 3, 2 and 1.",
                 "6 + 5 + 4 + 3 + 2 + 1 = 21."
               ]
             }

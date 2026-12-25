@@ -25,10 +25,11 @@ const band = (frame) => now(frame).locator('.band');
 const comments = (frame) => band(frame).locator(':scope > .comment');
 const heads = (frame) => comments(frame).locator('.band-h').allTextContents();
 
-// The quicksort lesson in the stand-in host, opened on its quiz.
-async function quiz() {
+// The quicksort lesson in the stand-in host, opened on its quiz. because: what the first question says in place of its own.
+async function quiz(because) {
   const host = await openHost({ updateModelContext: { text: {} } });
-  const { args, result } = results.quicksort;
+  const { args, result } = structuredClone(results.quicksort);
+  if (because) result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz').questions[0].because = because;
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult(result);
   await opened(host.frame);
@@ -149,6 +150,21 @@ test('right but not sure: Skip on the explain box still says why it is right', {
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+test('what is said after a reason that ends in a bracket or a quotation mark gets no second full stop', { timeout: 60000 }, async () => {
+  for (const because of ['The last is the largest. (See step 2.)', 'Books say: “sorted is slow.”']) {
+    const { tab, frame, seen } = await quiz(because);
+    try {
+      await now(frame).locator('.opt').nth(question().answer).click();
+      await checkAs(frame, 'Not sure');
+      await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} It comes back at the end.`);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 

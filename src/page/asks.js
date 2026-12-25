@@ -1,9 +1,9 @@
-// What Ask offers on a step: a few questions to tap, each a whole sentence the student would say, short enough for one
-// line of a button. A question is its words, or [words, more] when something goes to the chat with it that the list
-// does not show ("A hint first, please."), straight after them. The first question of a list is the one for where the student is: the
-// keyboard starts on it, so Enter sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what
-// the student is on and has done (about), and this says what to ask about it. Below, how a message is put together:
-// lesson text in quotes (quoted), code in a fence (fenced), and the whole as Claude takes it (tidy).
+// What Ask offers on a step: a few short questions to tap, each as the student would say it. A question is its words, or
+// [words, more] when something goes to the chat with it that the list does not show ("A hint first, please."), straight
+// after them. The first question of a list is the one for where the student is: the keyboard starts on it, so Enter
+// sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what the student is on and has done
+// (about), and this says what to ask about it. Below, how a message is put together: lesson text in quotes (quoted),
+// code in a fence (fenced), and the whole as Claude takes it (tidy).
 import { cleanText } from '../lesson/check.js';
 
 const HINT_FIRST = 'A hint first, please.';

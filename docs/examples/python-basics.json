@@ -211,7 +211,7 @@
         "id": "intro",
         "title": "Three rules that trip up beginners",
         "summary": "From 0, ends left out, shared lists.",
-        "text": "Give a cat a second name, and it is still one cat. Python’s names, called variables, work like that: a second name for a list is not a copy. Two more rules trip people up. Counting starts at 0, and a count “from 1 to 4” stops before 4. A name can stand for a number like `7`, a string like `'kiwi'`, or a list like `['fig', 'kiwi']` that holds values in order.",
+        "text": "Give a cat a second name, and it is still one cat. Python’s names, called variables, work like that: a second name is not a copy. Two more rules: counting starts at 0, and a slice (a piece of a list) or `range` from 1 to 4 stops before 4. A name can stand for a number (`7`), a string (`'kiwi'`), or a list that holds values in order (`['fig', 'kiwi']`).",
         "sources": [
           1,
           2,
@@ -320,7 +320,7 @@
             "side": "below"
           }
         ],
-        "text": "In many lifts the ground floor is 0 and the next one is 1. Lists count like that, so the third item, `'lime'` (shaded), is at 2. This number is called its index. A minus counts from the end: `[-1]` is the last item, `'plum'`.",
+        "text": "Many lifts start at floor 0, and so does a list. The third item, `'lime'` (shaded), is at 2, its index. A minus counts from the end: `[-1]` is the last item, `'plum'`.",
         "sources": [
           1,
           3
@@ -377,7 +377,7 @@
               },
               {
                 "line": 3,
-                "text": "No counting from the end here: `fruits[-1]` is `undefined`. The last item is `fruits[fruits.length - 1]` (or `fruits.at(-1)`)."
+                "text": "In brackets a minus doesn't count from the end here: `fruits[-1]` is `undefined`. The last item is `fruits.at(-1)`, or `fruits[fruits.length - 1]`."
               }
             ]
           },
@@ -507,7 +507,7 @@
             "side": "below"
           }
         ],
-        "text": "`b = a` gives the list a second name, like a cat with two names. There is still only one list. So a change made through `b` shows through `a` too.",
+        "text": "`b = a` gives the list a second name, like a cat with two names. There is still only one list, so a change made through `b` shows through `a` too.",
         "sources": [
           1,
           3
@@ -531,7 +531,7 @@
         "notes": [
           {
             "line": 2,
-            "text": "`scores[:]` is like a photocopy of the whole list: a new list with the same items."
+            "text": "`scores[:]` is a slice of the whole list, like a photocopy: a new list with the same items."
           }
         ]
       },
