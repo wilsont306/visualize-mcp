@@ -376,6 +376,15 @@ summary::-webkit-details-marker { display: none; }
   .first { pointer-events: none; }
 }
 
+/* ---------- High contrast ---------- */
+
+/* Windows then puts in a few colours of its own, and the highlighter is gone: what is chosen is underlined, a button has an edge, and a drawing keeps its paper. */
+@media (forced-colors: active) {
+  [aria-pressed=true], [aria-selected=true] { text-decoration: underline 2px; text-underline-offset: 5px; }
+  .btn, .box .copy { border: 1px solid; }
+  .back, .fig { outline: 4px solid #fff; background: #fff; forced-color-adjust: none; }
+}
+
 /* ---------- Motion ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
