@@ -1,5 +1,5 @@
-/* The first screen: words in the middle, under them a box with a picture, and under that the subjects. */
-.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; }
+/* The first screen: words in the middle, under them a box with a picture, and under that the subjects. While the headline glides to its next question it can be wider than the window. */
+.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; overflow-x: clip; }
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; }
 /* Its first line with the longest question is a little over 11 times as wide as its letters are large: so it stands on one line whatever is asked. */
 .hero-words h1 { font-size: min(76px, max(34px, 8.5svh), (100vw - 40px) / 11.4); } .hero-words .line { white-space: nowrap; }
@@ -47,14 +47,14 @@
 .hero-stage > .tell { z-index: 2; inset: auto 14px 12px auto; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: auto; height: auto; border: 1px solid var(--ink); border-radius: 6px; background: #fff; transition: opacity .2s, visibility .2s; } .near:not(.telling) > .tell, .hero-stage > .covered { opacity: 0; visibility: hidden; }
 .tell p { padding-left: 13px; font-size: 16px; line-height: 1.3; text-wrap: balance; } .tell p:empty { display: none; } .telling > .tell { min-width: 400px; } .hero-stage.telling > canvas { cursor: pointer; }
 .tell button { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } @media (hover: hover) { .tell button:hover, .fresh > .tell:hover button { background: #ffe98a; } }
-.tell svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .tell svg path:last-child, .tell .goes path:first-child { display: none; } .tell .goes path:last-child { display: inline; }
+.tell svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .tell svg path:last-child, .tell .goes path:first-child { display: none; } .tell .goes path:last-child { display: inline; }
 @media (max-width: 700px) { .hero-stage > .tell { inset: auto 10px 28px auto; } .hero-stage.telling > .tell { bottom: 10px; left: 10px; min-width: 0; min-height: 49px; } .tell p { padding-block: 4px; font-size: 15px; } .tell button { height: 28px; padding: 0 9px 0 6px; font-size: 13px; } .telling > .tell button { height: 34px; } }
 
 /* The line, its handle, and what is on either side of it. The names stand in front of the line, and behind its handle. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle; `--stay`: at the edges the handle stays inside. */
 .hero-stage > .seam { --stay: translateX(clamp(26px - var(--at) * 100cqw, 0px, (1 - var(--at)) * 100cqw - 26px)); inset: 0 auto 0 calc(var(--at) * 100%); width: 44px; height: auto; margin-left: -22px; cursor: ew-resize; touch-action: pan-y; transition: opacity .2s; } @media (pointer: fine) { .hero-stage > .seam { width: 20px; margin-left: -10px; } }
 .seam::before { content: ''; position: absolute; inset: 0 auto 0 calc(50% - 1px); width: 2px; background: var(--ink); }
 .seam i { position: absolute; z-index: 3; left: 50%; top: var(--grip); display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 34px; margin: -17px 0 0 -22px; border: 1.5px solid var(--ink); border-radius: 7px; background: #ffe27a; transform: var(--stay); transition: background .15s; } .seam:hover i, .seam:active i { background: #ffd84d; }
-.seam svg { width: 22px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.seam svg { width: 22px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .seam b { position: absolute; bottom: 12px; padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: opacity .2s; } .seam-page { right: calc(50% + 11px); } .seam-solid { left: calc(50% + 11px); } .no-page > .seam-page, .no-solid > .seam-solid { opacity: 0; }
 /* in a box that is not high all of this is one row at the foot, beside the button of the story */
 .seam.low i { top: calc(100% - 29px); height: 30px; margin-top: -15px; } .seam.low b { bottom: 17px; transform: var(--stay); } .low > .seam-page { right: calc(50% + 29px); } .low > .seam-solid { left: calc(50% + 29px); }

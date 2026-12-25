@@ -8,7 +8,7 @@ import { studio } from './studio.js';
 const THERE = 820, ON = 640;            // how long the way up to a part takes, and from one to the next
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
 const BESIDE = 16, END = 9;             // what moves in a story is hard to hit: a click so many pixels beside it still counts; and so far around the dot at the end of a name's line one means that name
-const FRESH = 400;                      // so long after something else has come up nothing there can be pressed: a second press in that time was meant for what stood there before
+const FRESH = 400;                      // so long after something else has come up nothing there can be pressed, and on the way up to a part until one is there: a second press in that time was meant for what stood there before
 const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
 // `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement. `phone`: a small screen.
@@ -67,11 +67,11 @@ export function picture(frame, scene, { calm, phone }) {
   };
   const fly = (ms) => { glide.t = Math.min(1, glide.t + ms / glide.long); view = toward(glide.from, glide.to, ease(glide.t)); look(); if (glide.t === 1) { glide = null; show(); } };
   const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; hide(); } wake(); };
-  let fresh = 0, soon; const renew = () => { fresh = performance.now() + FRESH; stage.classList.add('fresh'); clearTimeout(soon); soon = setTimeout(() => stage.classList.remove('fresh'), FRESH); };   // `fresh`: until when that is so
+  let fresh = 0, soon; const renew = (long = FRESH) => { fresh = performance.now() + long; stage.classList.add('fresh'); clearTimeout(soon); soon = setTimeout(() => stage.classList.remove('fresh'), long); };   // `fresh`: until when that is so
   // Near by all is in 3D: the line goes out of the way, and comes back when one goes back.
   function visit(part, place) {
     const to = near(part, place); if (!to || (part === close?.part && V(...to.at).distanceTo(V(...close.at)) < to.r / 2)) return leave();
-    renew(); begin(true); stop(); const long = close ? ON : THERE; about.tell(...parts[part], layer); for (const { b, g } of named.splice(names.length)) { b.remove(); g.remove(); } close = { ...to, part }; for (const n of to.inner) named.push(name(n, true)); point(null); line.aside(); go(beside(to), long);
+    const long = close ? ON : THERE; renew(calm.matches ? FRESH : long); begin(true); stop(); about.tell(...parts[part], layer); for (const { b, g } of named.splice(names.length)) { b.remove(); g.remove(); } close = { ...to, part }; for (const n of to.inner) named.push(name(n, true)); point(null); line.aside(); go(beside(to), long);
   }
   function leave() { if (!close && !tale) return; renew(); stop(); close = null; home = about.close(); point(null); line.back(); go(whole, THERE); }
 

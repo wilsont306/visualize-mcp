@@ -6,7 +6,7 @@ import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, 
 // When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
 const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
   [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two at a time, the smaller first', 4.85], [6.1, 'Round two: compare only the two in front', 7.65],
-  [9.1, `${OTHER} or ${FIRST}? ${FIRST} goes first: it is smaller`, 10.45], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', 'A million numbers take only 20 rounds'], 16.05],
+  [9.1, `${OTHER} or ${FIRST}? ${FIRST} goes first: it is smaller`, 10.45], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', `Comparing every pair would take ${MANY * (MANY - 1) / 2}`], 16.05],
 ], END = 17.6;
 // From each row to the next: when the merging begins, and when the numbers set out, in the order in which they are taken (out of the list the outer ones first).
 const ROUNDS = [{ out: LIST.map((_, i) => 2.4 + Math.min(i, MANY - 1 - i) * .13) }, { from: 4, out: [4.55, 5.05] }, { from: 6.2, out: [6.7, 7.35, 8, 8.35] }, { from: 9.2, out: [10.1, 11.3, 11.95, 12.5, 13, 13.45, 13.85, 14.15] }];
