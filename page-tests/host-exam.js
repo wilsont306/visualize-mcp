@@ -246,6 +246,29 @@ test('an answer can be given, changed, left open or doubted; the list of steps h
   }
 });
 
+test('two quick presses on Next, Back or a number on the last card are one: the card that comes under the finger is not pressed', { timeout: 60000 }, async () => {
+  // The same question again and again, so that each card's buttons come where the last one's were.
+  const { tab, frame } = await show('exam', { change: ({ lesson: { blocks: [b] } }) => (b.questions = b.questions.map(() => b.questions[0])) });
+  try {
+    const twice = async (to) => {
+      await steady(frame);
+      await new Promise((done) => setTimeout(done, 450)); // the last press is over
+      const { x, y, width, height } = await to.boundingBox();
+      await tab.mouse.dblclick(x + width / 2, y + height / 2);
+      await steady(frame);
+      return at(frame);
+    };
+    assert.equal(await twice(primary(frame)), 'step-question-1');
+    await toStep(frame, 7);
+    assert.equal(await twice(primary(frame)), 'step-question-8');
+    assert.equal(await twice(button(frame, 'Back')), 'step-question-7');
+    await toStep(frame, -1);
+    assert.equal(await twice(button(frame, 'Back')), 'step-question-10');
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a box for a number holds back Next while what is in it is not one number, by the button and by Enter; empty, it is left open', { timeout: 60000 }, async () => {
   const { tab, frame } = await show('exam');
   try {
@@ -503,13 +526,23 @@ test('on a phone in the chat, a card that needs more room says so, and nothing g
     const { tab, frame } = await show('exam', { context: { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], platform: 'mobile', containerDimensions: { maxWidth: width, maxHeight: 440 } }, size: { width, touch: true } });
     try {
       const over = () => frame.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      // The marks over the card end before the buttons beside them, also where dots and rings stand among them.
+      const clear = () => frame.evaluate(() => {
+        const marks = [...document.querySelectorAll('#seg-track > *')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect().right);
+        const buttons = [...document.querySelectorAll('#bar button')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect().left);
+        return marks.length > 3 && buttons.length > 1 && Math.max(...marks) <= Math.min(...buttons);
+      });
       assert.equal(await over(), 0);
       await press(frame);
       await steady(frame);
       assert.ok(await frame.locator('#room').isVisible());
       for (let k = 1; k < 10; k++) {
+        if (k !== 5) await give(now(frame), QUESTIONS[k - 1]);
+        if (k > 6) await now(frame).getByLabel('Not sure').check();
         await press(frame);
+        await steady(frame);
         assert.equal(await over(), 0, `question ${k + 1} at ${width}px`);
+        assert.ok(await clear(), `the marks at question ${k + 1} at ${width}px`);
       }
     } finally {
       await tab.close();

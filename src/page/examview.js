@@ -34,8 +34,10 @@ export function examSteps({ questions, topics }, kit) {
   };
   // In words: how many are right of the ones they answered. What was left open is not called wrong.
   const told = ({ right, tried, open, unsure }) => [tried && `${right} of ${tried} correct`, open && `${open} left open`, unsure && `${unsure} not sure`].filter(Boolean);
+  // The same where it shows: a line ends between two of them, not inside one.
+  const shown = (counted, between) => told(counted).map((words) => words.replaceAll(' ', '\u00a0')).join(between);
   // The topics, the one to go over first on top: the smallest share right of what they answered, then the most they were
-  // not sure of. Those with nothing against them but questions left open come after these (ahead), and last those they know.
+  // not sure of. So those with nothing against them but questions left open (ahead) come after these, and last those they know.
   const MARKS = ['ok', 'unsure', 'miss', 'open'];
   const share = (x) => (x.tried ? x.right / x.tried : 1);
   const byTopic = () =>
@@ -45,7 +47,7 @@ export function examSteps({ questions, topics }, kit) {
         const marks = topic.of.map(stateOf).sort((x, y) => MARKS.indexOf(x) - MARKS.indexOf(y)).map((state) => (state === 'open' ? 'todo' : state));
         return { ...topic, k, ...c, marks, knows: c.right === topic.of.length && !c.unsure, ahead: c.open > 0 && c.right === c.tried && !c.unsure };
       })
-      .sort((x, y) => x.knows - y.knows || x.ahead - y.ahead || share(x) - share(y) || y.unsure - x.unsure || y.tried - x.tried || x.k - y.k);
+      .sort((x, y) => x.knows - y.knows || share(x) - share(y) || y.unsure - x.unsure || y.tried - x.tried || x.k - y.k);
 
   // ---- The opening card -------------------------------------------------------------------------------------------
   // Its subject, its size and its level. Not its topics: "Backside attack" on the first card can answer the first question.
@@ -232,7 +234,7 @@ export function examSteps({ questions, topics }, kit) {
       const weak = list.filter((x) => !x.knows);
       last.title = 'Results';
       heading(weak.length ? 'Results' : `All ${n} correct`);
-      const words = (x) => el('span', { className: 'words' }, el('span', { className: 't' }, rich(x.name)), el('span', { className: 'caption' }, track(x.marks), told(x).join(', ')));
+      const words = (x) => el('span', { className: 'words' }, el('span', { className: 't' }, rich(x.name)), el('span', { className: 'caption' }, track(x.marks), shown(x, ', ')));
       // On to a short lesson from Claude; or, after a lesson, back to its step, which is still here.
       const row = (x) => {
         const to = short
@@ -242,7 +244,7 @@ export function examSteps({ questions, topics }, kit) {
       };
       const group = (title, rows) => (rows.length ? [el('h3', { className: 'eyebrow' }, title), el('ul', { className: 'by-topic' }, ...rows)] : []);
       fill(box, [
-        ...(weak.length ? [el('p', { className: 'caption score' }, told(count(all)).join(' · '))] : []),
+        ...(weak.length ? [el('p', { className: 'caption score' }, shown(count(all), '\u00a0· '))] : []),
         ...group('Go over these', weak.filter((x) => !x.ahead).map(row)),
         ...group('Left open', weak.filter((x) => x.ahead).map(row)),
         ...(short && weak.length ? [] : group('What you know', list.filter((x) => x.knows).map((x) => el('li', {}, words(x))))),

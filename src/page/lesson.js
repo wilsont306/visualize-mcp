@@ -3506,7 +3506,10 @@ export function start() {
     for (const part of [up, ...slots, down]) part.hidden = false;
     for (const end of [up, down]) end.textContent = `+${slots.length}`;
     const gap = parseFloat(getComputedStyle(track).columnGap);
-    const wide = (part) => part.getBoundingClientRect().width + gap;
+    const wide = (part) => {
+      const { marginLeft, marginRight } = getComputedStyle(part); // a small mark has some, to stand as wide as the others
+      return part.getBoundingClientRect().width + parseFloat(marginLeft) + parseFloat(marginRight) + gap;
+    };
     const [first, last] = around(slots.map(wide), slots.findIndex((slot) => slot.matches('.now')), track.clientWidth + gap, wide(up));
     slots.forEach((slot, j) => (slot.hidden = j < first || j > last));
     for (const [end, more] of [[up, first], [down, slots.length - 1 - last]]) {
