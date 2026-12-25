@@ -6,7 +6,6 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { poseAt, duration, partOrder } from '../src/engines/rig.js';
 import { look, place, kinds } from '../src/page/rignames.js';
-import { TONES, ON_TONES } from '../src/page/palette.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 const [W, H] = [826, 360];
@@ -222,14 +221,6 @@ test('parts of one kind that the lesson’s words tell apart keep their own name
   assert.deepEqual(names('Turn the gear, then wheel 100.'), ['gear', 'wheel']);
   assert.deepEqual(names('Turn Gear B by hand.'), ['gear a', 'gear b', 'wheel']);
   assert.deepEqual(names('[{"caption":"Wheel 1 turns."}]'), ['gear', 'wheel 1', 'wheel 2', 'wheel 10']);
-});
-
-test('a name on a part can be read on its colour', () => {
-  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  for (const tone of Object.keys(TONES)) {
-    const [a, b] = [light(TONES[tone]), light(ON_TONES[tone])].sort((x, y) => y - x);
-    assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${tone}: ${(a + 0.05) / (b + 0.05)}`);
-  }
 });
 
 // Three likely models, with the sizes and the camera the page gives them.

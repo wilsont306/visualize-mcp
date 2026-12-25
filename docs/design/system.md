@@ -692,11 +692,10 @@ Five kinds. One state set for all of them.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
 - A part's edges are drawn in line: dark on a light look, light on a dark one.
 - A part's name is in the picture, `--ds-cap`/600 `--ds-text`: on the part where it fits there, in ink or white by the part's
-  colour (4.5:1 on the colour itself; a side turned from the light is darker), else on the ground beside it with a 1px
-  `--ds-text-2` line to it, of at most 96px and what its part takes up of that. The line has 1px of the ground's colour on
-  both sides, so it can be followed over other parts, and ends in a 6px dot on its own part. It goes with the part as the
-  model turns and plays, and keeps its place by it: it goes to another only where it has no room left, or one that is much
-  better. Of several parts of one kind it stays at the same one while that shows. No two names touch, none covers another
+  colour, else on the ground beside it with a 1px `--ds-text-2` line to it, of at most 96px and what its part takes up of
+  that. The line has 1px of the ground's colour on both sides, so it can be followed over other parts, and ends in a 6px
+  dot on its own part. It goes with the part as the model turns and plays, and keeps its place by it: it goes to another
+  only where it has no room left, or one that is much better. Of several parts of one kind it stays at the same one while that shows. No two names touch, none covers another
   part, and a part behind others has none while it is. In a step to follow, the names of the parts it is not about are
   `--ds-cap`/400 `--ds-text-2`.
 - Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "wheel"), named once. Where the

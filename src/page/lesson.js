@@ -2738,6 +2738,7 @@ export function start() {
   // under the mouse, they come back to it once it has been elsewhere.
   const POINTED = 250;
   const LEFT = 400;
+  const TYPED = 'textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])'; // what is written in
   let namesOut = false;
   let pointer = null; // the mouse on the rail or its names: 'on', or 'done' where they were put away under it
   let turning = null; // the timer that brings the names, or takes them away
@@ -2777,7 +2778,7 @@ export function start() {
   $('map-btn').addEventListener('click', () => nameSteps(!namesOut));
   addEventListener('pointerdown', (e) => rail.contains(e.target) || nameSteps(false), true);
   addEventListener('blur', () => nameSteps(false)); // out to the chat
-  addEventListener('input', () => nameSteps(false)); // typing, with the mouse left on them
+  addEventListener('input', (e) => e.target.matches(TYPED) && nameSteps(false)); // typing, with the mouse left on them
   document.addEventListener('focusin', () => {
     if (keyOnStep()) nameSteps(true);
     else if (namesOut && pointer !== 'on' && !rail.contains(document.activeElement)) nameSteps(false);
@@ -3718,7 +3719,7 @@ export function start() {
       e.preventDefault();
       return putAway();
     }
-    const inBox = e.target.matches?.('textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])');
+    const inBox = e.target.matches?.(TYPED);
     if (display === 'fullscreen' && MODES.includes('inline') && !inBox) {
       e.preventDefault();
       askMode('inline', $('full-btn')); // as Back to the chat does
