@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { checkLesson, readLesson } from '../src/lesson/check.js';
-import { checkScene } from '../src/scene/check.js';
+import { LIMITS, checkScene } from '../src/scene/check.js';
 import { draw, drawing, growing, print, printing, rgb, whole } from '../src/scene/draw.js';
 import { INK, LOOKS, NOW, TONES } from '../src/scene/look.js';
 import { inked, model, present } from '../src/scene/model.js';
@@ -13,6 +13,7 @@ import { nearby, stand, survey } from '../src/scene/near.js';
 import { mix } from '../src/scene/shape.js';
 import { solids } from '../src/scene/solid.js';
 import { scaled } from '../src/scene/view.js';
+import { STOCK } from '../src/scene/words.js';
 
 const EXAMPLES = new URL('../docs/examples/scenes/', import.meta.url);
 const files = (await readdir(EXAMPLES)).filter((file) => file.endsWith('.json'));
@@ -20,12 +21,57 @@ const PICTURES = await Promise.all(files.map(async (file) => [file.replace('.jso
 const WIDTHS = [230, 345, 620];
 const measure = (name) => ({ wide: name.length * 7.6 + 8, lines: 1 }); // about as wide as the page's font sets it
 
+const box = (id, at, size, more = {}) => ({ id, shape: 'box', at, size, ...more });
+const oval = (id, at, size, more = {}) => ({ id, shape: 'oval', at, size, ...more });
+const path = (id, points, more = {}) => ({ id, shape: 'path', points, ...more });
+const pipe = (id, points, wide, more = {}) => ({ id, shape: 'pipe', points, wide, ...more });
+const hole = (id, at, size, more = {}) => box(id, at, size, { empty: true, ...more });
+const water = (id, room, level, more = {}) => ({ id, shape: 'fill', in: room, level, tone: 'blue', ...more });
+
+/** What the ready-made pictures need and none of the six has, as small as it goes: a bag with rooms; flat sides; circles; what stands behind the cut; what goes along a line. */
+const BAG = [
+  path('heart', [[0, -6], [4, -3], [6, 1], [5, 4], [2, 5], [0, 4], [-3, 5], [-6, 3], [-5, -2], [-2, -5]], { name: 'Heart', smooth: true, round: 'all', deep: 4, tone: 'rose' }),
+  path('left', [[1, -4], [3, -2], [4, 1], [3, 3], [1, 1]], { name: 'Left room', in: 'heart', empty: true, smooth: true }),
+  path('right', [[-1, -3], [0, 0], [-1, 3], [-3, 3.4], [-4.6, 2], [-3, 0]], { name: 'Right room', in: 'heart', empty: true, smooth: true }),
+  water('blood', 'right', 0.5, { tone: 'red' }),
+];
+const PYRAMID = [
+  box('sand', [0, -1], [14, 2], { deep: 14, tone: 'cream' }),
+  path('pyramid', [[-5, 0], [5, 0], [0, 7]], { name: 'Pyramid', round: 'standing', sides: 4, tone: 'straw' }),
+  hole('chamber', [0, 2], [1.6, 1], { name: 'Chamber', in: 'pyramid' }),
+];
+const EYE = [
+  oval('eye', [0, 0], [10, 10], { name: 'Eye', tone: 'white' }),
+  { id: 'jelly', shape: 'oval', at: [0, 0], size: [9, 9], in: 'eye', empty: true },
+  oval('lens', [-3, 0], [1.2, 3], { name: 'Lens', in: 'jelly', round: 'lying', tone: 'violet' }),
+  pipe('thread', [[-3, 1.5], [-3, 3.2]], 0.12, { name: 'Threads', in: 'jelly', tone: 'straw', row: { n: 16, round: 'lens' } }),
+];
+const BEHIND = [
+  pipe('aorta', [[-1, 0], [-1.6, 3], [0, 5], [2.5, 4], [3, 0], [3, -4]], 1.2, { name: 'Aorta', smooth: true, back: [0, 1, 2, 2.4, 2.6, 2.6], tone: 'red' }),
+  pipe('lung', [[-3, -1], [-1.4, 2], [1, 3], [4, 3]], 1.2, { name: 'Lung artery', smooth: true, tone: 'blue' }),
+  oval('ball', [7, 0], [3, 3], { name: 'Ball', back: 3, tone: 'green' }),
+  box('post', [7, -1], [1, 4], { deep: 1, tone: 'cream' }),
+];
+const WIRE = [
+  pipe('wire', [[-6, 0], [-4, 3], [0, 4], [4, 3], [6, 0]], 0.3, { name: 'Wire', smooth: true, tone: 'grey' }),
+  oval('electron', undefined, [0.8, 0.8], { name: 'Electron', along: 'wire', row: { n: 4 }, tone: 'blue' }),
+];
+const drawnFrom = (parts, stages) => ({ v: 1, id: 'x', caption: 'A picture for a test.', guess: { q: 'What is it?', options: ['This', 'That'], answer: 0, because: 'It is this.', ...(stages && { after: 1 }) }, parts, ...(stages && { stages }) });
+const press = { do: 'Press', then: 'It gets smaller' };
+const NEW = [
+  ['a bag', drawnFrom(BAG, [{ ...press, change: { left: { points: [[1, -4], [2, -2], [2.4, 1], [2, 2], [1, 1]] }, blood: { level: 0.9 } }, first: ['blood'] }])],
+  ['a pyramid', drawnFrom(PYRAMID)],
+  ['circles', drawnFrom(EYE, [{ ...press, change: { thread: { points: [[-3, 1.6], [-3, 2.6]] } } }])],
+  ['behind the cut', drawnFrom(BEHIND)],
+  ['along a line', drawnFrom(WIRE, [{ ...press, change: { electron: { go: 0.35 } } }])],
+];
+
 /** Every moment of a picture: its start, and each stage with the way to it half gone. */
 const moments = (m) => Array.from({ length: m.count + 1 }, (_, stage) => (stage ? [0.5, 1] : [1]).map((t) => ({ stage, t, pieces: m.at(stage, t) }))).flat();
 
 test('the six pictures are drawn at every width and moment: each name points at its own part, on the page and in 3D, and no wall has a hole', () => {
   assert.equal(PICTURES.length, 6);
-  for (const [name, picture] of PICTURES) {
+  for (const [name, picture] of [...PICTURES, ...NEW]) {
     const m = model(picture);
     for (const W of WIDTHS) {
       const { v, H, names, faults } = layout(m, W, measure);
@@ -51,11 +97,11 @@ test('the six pictures are drawn at every width and moment: each name points at 
             assert.ok(under.some((piece) => piece?.id === id || piece?.home?.id === id), `${what}: the name of ${id} points at ${under[12]?.id}`);
           }
         }
-        // Where the page shows a thing, there is something in 3D too. None of the six is open at the back, so nobody looks
-        // through a space in it at the desk behind either.
+        // Where the page shows a thing, there is something in 3D too. None of them is open at the back, so nobody looks
+        // through a space in it at the desk behind either. (What stands behind the cut is a little elsewhere in 3D.)
         const gone = new Map();
         drawn.page.who.forEach((k, o) => k && !drawn.solid.who[o] && gone.set(k, (gone.get(k) ?? 0) + 1));
-        for (const [k, dots] of gone) assert.ok(inked(pieces[k - 1]) || dots < 2, `${name}, ${W}px, stage ${stage}, ${t}: the desk shows through ${pieces[k - 1].id} at ${dots} dots`);
+        for (const [k, dots] of gone) assert.ok(inked(pieces[k - 1]) || pieces[k - 1].rear || dots < 2, `${name}, ${W}px, stage ${stage}, ${t}: the desk shows through ${pieces[k - 1].id} at ${dots} dots`);
       }
     }
   }
@@ -116,7 +162,7 @@ test('a thing grows out of its page: the change is the page itself at its start 
     return dots / (a.length / 3);
   };
   const same = (a, b) => a.rgba.length === b.rgba.length && a.rgba.every((value, i) => value === b.rgba[i]);
-  for (const [name, picture] of PICTURES) {
+  for (const [name, picture] of [...PICTURES, ...NEW]) {
     const m = model(picture);
     for (const [W, look, stages] of [[345, LOOKS.light, [...Array(m.count + 1).keys()]], [620, LOOKS.dark, [m.count]]]) {
       const { v } = layout(m, W, measure);
@@ -144,11 +190,6 @@ test('a thing grows out of its page: the change is the page itself at its start 
 });
 
 // ---- What an author can count on ------------------------------------------------------------------------------------------
-const box = (id, at, size, more = {}) => ({ id, shape: 'box', at, size, ...more });
-const oval = (id, at, size, more = {}) => ({ id, shape: 'oval', at, size, ...more });
-const path = (id, points, more = {}) => ({ id, shape: 'path', points, ...more });
-const hole = (id, at, size, more = {}) => box(id, at, size, { empty: true, ...more });
-const water = (id, room, level, more = {}) => ({ id, shape: 'fill', in: room, level, tone: 'blue', ...more });
 
 test('things go where a stage puts them, take along what belongs to them, are as deep as they should be, and are cut open where the inside counts', () => {
   /** The picture after all its stages, in the author's own numbers: id -> its middle, its edges, how far back it begins and how far it goes, and how. */
@@ -363,6 +404,108 @@ test('the top of a liquid is level in a barrel and an egg that lie on their side
         }
       assert.ok(tried > 1000, `${name}: ${tried} places`);
     }
+});
+
+test('round on every side: a thing is as deep everywhere as it is wide there, or as deep as it says, and a room in it stays in it', () => {
+  const ring = Array.from({ length: 40 }, (_, i) => [4 * Math.cos((i * Math.PI) / 20), 4 * Math.sin((i * Math.PI) / 20)]);
+  for (const deep of [4, 2]) {
+    const m = model({ id: 'x', caption: '', guess: {}, parts: [path('ball', ring, { round: 'all', deep })] });
+    const { pos, count } = whole(solids(m.at(0), () => 12));
+    const unit = m.scene.unit;
+    for (let i = 0; i < count * 4; i++) {
+      const [x, y, z] = pos.subarray(i * 3, i * 3 + 3).map((c) => c / unit / 4);
+      assert.ok(Math.abs(Math.hypot(x, y, (z * 4) / deep) - 1) < 0.08, `${deep} deep: ${x}, ${y}, ${z}`);
+    }
+  }
+  // Behind the page: the wall of a room is before the back of what it is in, however deep the room says it is.
+  const parts = BAG.map((part) => (part.id === 'left' ? { ...part, deep: 9 } : part));
+  const pieces = model({ id: 'x', caption: '', guess: {}, parts }).at(0);
+  const [heart, left] = pieces;
+  assert.deepEqual([heart.way, left.way, heart.cut, left.squash <= heart.squash], ['all', 'all', true, true]);
+});
+
+test('a round thing can have flat sides, and so has what lies on its middle line: a pyramid with its chamber', () => {
+  const m = model(NEW[1][1]);
+  const pieces = m.at(0);
+  const pyramid = pieces.find((g) => g.id === 'pyramid');
+  assert.deepEqual([pyramid.way, pyramid.cut, pieces.find((g) => g.id === 'chamber').sides], ['stand', true, 4]);
+  const { pos, who, count } = whole(solids(pieces, () => 12));
+  const [, foot, , top] = pyramid.b;
+  let seen = 0;
+  for (let q = 0; q < count; q++) {
+    if (pieces[who[q] - 1] !== pyramid) continue;
+    // Every place on it lies on one of its flat sides: so far from the middle as the outline is wide at that height.
+    for (let i = q * 4; i < q * 4 + 4; i++) {
+      const [x, y, z] = pos.subarray(i * 3, i * 3 + 3);
+      if (y < foot + 1e-6) continue; // it stands on that
+      assert.ok(Math.abs(Math.max(Math.abs(x - pyramid.axis), Math.abs(z)) - ((top - y) / (top - foot)) * (pyramid.w / 2)) < 0.01, `${x}, ${y}, ${z}`);
+      seen++;
+    }
+  }
+  assert.ok(seen > 20, `${seen} places`);
+});
+
+test('a row in a circle: each copy is as far from the middle line as the first, two lie in the cut, and before a cut there is none', () => {
+  const pieces = model(NEW[2][1]).at(0);
+  const lens = pieces.find((g) => g.id === 'lens');
+  const threads = pieces.filter((g) => g.id === 'thread');
+  assert.equal(threads.length, 16);
+  // The lens is whole, so its threads go all round; round something cut open the ones before the cut are gone with the rest.
+  assert.equal(threads.filter((g) => g.hidden).length, 0);
+  assert.deepEqual(threads.filter((g) => !g.turn).map((g) => g.key), ['thread.1', 'thread.9']);
+  assert.ok(Math.abs(threads[0].cy + threads[8].cy - 2 * lens.cy) < 1e-9 && threads[0].cy > threads[8].cy);
+  const { pos, who, count } = whole(solids(pieces, () => 12));
+  const [low, high] = [threads[0].b[1] - lens.cy, threads[0].b[3] - lens.cy];
+  for (let i = 0; i < count * 4; i++) {
+    const g = pieces[who[Math.floor(i / 4)] - 1];
+    if (g.id !== 'thread') continue;
+    const angle = (2 * Math.PI * g.i) / 16;
+    const [y, z] = [pos[i * 3 + 1] - lens.cy, -pos[i * 3 + 2]];
+    const far = y * Math.cos(angle) + z * Math.sin(angle);
+    assert.ok(far > low - 0.1 && far < high + 0.1, `${g.key} is ${far} from the middle`);
+    assert.ok(Math.abs(z * Math.cos(angle) - y * Math.sin(angle)) < 0.1, `${g.key} stands where its turn is`);
+  }
+  const cut = model({ id: 'x', caption: '', guess: {}, parts: [box('hub', [0, 0], [3, 2], { round: 'lying', cut: true }), box('coil', [0, 1.5], [2.6, 1], { row: { n: 8, round: 'hub' } })] }).at(0);
+  assert.deepEqual(cut.filter((g) => g.hidden).map((g) => g.key), ['coil.6', 'coil.7', 'coil.8']);
+});
+
+test('what stands behind the cut is seen on the page where nothing is before it, and is so far back in 3D', () => {
+  const m = model(NEW[3][1]);
+  const pieces = m.at(0);
+  const by = Object.fromEntries(pieces.map((g) => [g.id, g]));
+  const { v } = layout(m, 620, measure);
+  const { who } = print(pieces, v, {});
+  const on = (x, y) => pieces[who[Math.floor(v.px(x, y)[1]) * v.W + Math.floor(v.px(x, y)[0])] - 1]?.id;
+  assert.deepEqual([on(by.ball.cx, by.ball.cy), on(by.ball.cx + 0.4 * by.ball.w, by.ball.cy)], ['post', 'ball']);
+  const { pos, who: whose, count } = whole(solids(pieces, () => 12));
+  const deep = (id) => Array.from({ length: count * 4 }, (_, i) => (pieces[whose[Math.floor(i / 4)] - 1].id === id ? -pos[i * 3 + 2] / m.scene.unit : NaN)).filter((z) => !Number.isNaN(z));
+  const middle = (all) => (Math.min(...all) + Math.max(...all)) / 2;
+  assert.ok(Math.abs(middle(deep('ball')) - 3) < 0.05, `the ball is ${middle(deep('ball'))} back`);
+  // The aorta begins in the cut and ends 2.6 behind it.
+  assert.ok(Math.min(...deep('aorta')) < 0 && Math.abs(Math.max(...deep('aorta')) - 3.2) < 0.1, `the aorta goes back to ${Math.max(...deep('aorta'))}`);
+});
+
+test('what goes along a line stays on it all the way, and comes in again at its start', () => {
+  const m = model(NEW[4][1]);
+  const [wire] = m.at(0);
+  const off = (g) => Math.min(...wire.run.slice(1).map((b, i) => {
+    const a = wire.run[i];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((g.cx - a[0]) * dx + (g.cy - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(a[0] + t * dx - g.cx, a[1] + t * dy - g.cy);
+  }));
+  for (const t of [0, 0.3, 0.7, 0.999]) for (const g of m.at(1, t).slice(1)) assert.ok(off(g) < 0.02, `${g.key} is ${off(g)} beside the wire`);
+  // Four of them, an eighth to seven eighths along; the stage moves each 0.225 on, and the last one past the end.
+  const last = m.at(1).at(-1);
+  assert.ok(m.at(0).at(-1).cx > wire.cx && last.cx < wire.cx);
+});
+
+test('of what a stage changes, some can move first: the rest waits until they are there', () => {
+  const m = model(NEW[0][1]);
+  const at = (t) => Object.fromEntries(m.at(1, t).map((g) => [g.id, g]));
+  const [start, half, end] = [m.at(0), at(0.5), m.at(1)].map((all) => (Array.isArray(all) ? Object.fromEntries(all.map((g) => [g.id, g])) : all));
+  assert.deepEqual([half.blood.level, half.left.w], [end.blood.level, start.left.w]);
+  assert.ok(at(0.25).blood.level > start.blood.level && at(0.75).left.w < start.left.w && end.left.w < at(0.75).left.w);
 });
 
 test('near a part things are two to six times as large, or a little less where all of it fits then, and the names there are clear of each other', () => {
@@ -607,7 +750,7 @@ test('each fault of a picture is named, with the place where it is and the way t
     'parts[0] (tank).colour: there is no such field. Use tone.': part('tank', { colour: 'red' }),
     'parts[0] (tank).angle: there is no such field. Nothing turns in a picture. For what turns on a pivot use a rig.': part('tank', { angle: 30 }),
     'parts[0] (tank).shape: must be one of box, oval, path, pipe, fill, spring, arrow or line.': part('tank', { shape: 'cylinder' }),
-    'parts[0] (tank).points: a box has none. It has size, corner, round, deep and cut.': part('tank', { points: [[0, 0], [1, 1]] }),
+    'parts[0] (tank).points: a box has none. It has size, corner, round, sides, deep, cut, along and go.': part('tank', { points: [[0, 0], [1, 1]] }),
     'parts[0] (tank).size: must be [width, height], both more than 0.': part('tank', { size: [10, 0] }),
     'parts[1] (room).in: there is no part "Barrel". The parts are tank, room, water and post.': part('room', { in: 'Barrel' }),
     'parts[1] (room).in: there is no part "TANK". Did you mean "tank"?': part('room', { in: 'TANK' }),
@@ -619,8 +762,20 @@ test('each fault of a picture is named, with the place where it is and the way t
     'parts[3] (post).small: is for a part without a name. This one has a name.': part('post', { small: 'Pole' }),
     'parts[3] (post).tone: the list needs 3 values, one for each copy: the front row first, from left to right.': part('post', { tone: ['grey', 'red'] }),
     'parts: make 93 things with all their copies. At most 60: show fewer, and say so in simplified.': part('post', { row: { n: 30, step: 0.3, rows: 3 } }),
+    'parts[3] (post).round: must be "standing" (round like a bottle), "lying" (round like a barrel on its side) or "all" (round on every side, like a bag).': part('post', { round: 'ball' }),
+    'parts[3] (post).sides: must be 4, 6, 8, 10 or 12, and goes with round "standing" or "lying": so many flat sides instead of a true circle.': part('post', { sides: 4 }),
+    'parts[3] (post).row: in a circle it is { n: how many all round, round: the part they stand round }, and nothing else.': part('post', { row: { n: 3, round: 'tank', step: 3 } }),
+    'parts[3] (post).row.round: there is no part "wheel". The parts are tank, room, water and post.': part('post', { row: { n: 3, round: 'wheel' } }),
+    'parts[4] (lid).row: nothing can be in lid, stand on it or go with it: it stands in a circle.': add(box('lid', undefined, [1, 1], { on: 'tank', x: 4, row: { n: 4, round: 'tank' } }), box('knob', undefined, [0.5, 0.5], { on: 'lid.1' })),
+    'parts[3] (post).back: must be a number, 0 or more: how far behind the cut it begins.': part('post', { back: -1 }),
+    'parts[1] (room).back: is for what stands behind the cut by itself. What is in something lies in the cut with it. Leave out one of the two.': part('room', { back: 1 }),
+    'parts[4] (tap).back: must be a number, 0 or more: how far behind the cut it begins. Or a list with one for each point.': add(pipe('tap', [[6, 1], [8, 1]], 0.5, { back: [1, 2, 3] })),
+    'parts[4] (drop).along: must be a pipe, an arrow or a line: tank is a box.': add(oval('drop', undefined, [1, 1], { along: 'tank' })),
+    'parts[5] (drop).along: already says where it is, with go. Leave out at, x, on and under.': add(pipe('tap', [[6, 1], [9, 1]], 0.5), oval('drop', [7, 1], [1, 1], { along: 'tap' })),
+    'parts[3] (post).go: is how far along a line it is. Say along which, with along.': part('post', { go: 0.5 }),
+    'stages[0].first: there is no part "valve". The parts are tank, room, water and post.': stage({ first: ['valve'] }),
     'stages[0].lit: there is no "post.9". post has 3 copies: "post.1" is the first.': stage({ lit: 'post.9' }),
-    'stages[0].change.post.points: a box has none. It has size, corner, round, deep and cut.': stage({ change: { post: { points: [[0, 0], [1, 1]] } } }),
+    'stages[0].change.post.points: a box has none. It has size, corner, round, sides, deep, cut, along and go.': stage({ change: { post: { points: [[0, 0], [1, 1]] } } }),
     'stages[0].change.leaf.points: must be a list of at least 3 points [x, y] round the outline.': (picture) => {
       picture.parts.push(path('leaf', [[7, 0], [9, 0], [8, 3]]));
       picture.stages[0].change.leaf = { points: [[7, 0], [9, 0]] };
@@ -750,6 +905,17 @@ test('the six pictures pass the check, and a lesson may hold them', () => {
     assert.deepEqual([problems, notes], [[], []], name);
     assert.deepEqual(checkLesson(lessonWith(picture), { brief: BRIEF }), [], name);
   }
+});
+
+test('a ready-made picture may have more parts than one from a chat: the page shows it, and a chat that sends one like it is told', () => {
+  const crowd = (n) => ({ ...LOCK, parts: [...LOCK.parts, ...Array.from({ length: n - LOCK.parts.length }, (_, i) => box(`dot${i}`, [i % 20, 40 + 2 * Math.floor(i / 20)], [1, 1]))] });
+  const stock = crowd(STOCK.parts);
+  assert.ok(STOCK.parts > LIMITS.parts);
+  assert.equal(checkScene(stock, { wordsOnly: true, stock: true }).problems.length, 0);
+  assert.ok(checkScene(stock, { wordsOnly: true }).problems.some((line) => line.startsWith('parts')));
+  assert.ok(checkLesson(lessonWith(stock), { brief: BRIEF }).some((line) => line.startsWith('blocks[1].picture: parts')));
+  assert.equal(readLesson(lessonWith(stock), { brief: BRIEF }).lesson.blocks.length, 2);
+  assert.equal(readLesson(lessonWith(crowd(STOCK.parts + 1)), { brief: BRIEF }).lesson.blocks.length, 1);
 });
 
 test('what is wrong with a picture is said as its own check says it, and a lesson that is read leaves it out and keeps the rest', () => {

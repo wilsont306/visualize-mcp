@@ -3,7 +3,7 @@
 import { drawing, whole } from './draw.js';
 import { inked, present } from './model.js';
 import { flatWho } from './raster.js';
-import { clamp } from './shape.js';
+import { clamp, pointAlong } from './shape.js';
 import { scaled, view } from './view.js';
 
 export const CELL = 3; // who is where is looked up in cells of 3 by 3 pixels
@@ -113,19 +113,6 @@ export function own(pieces, id, who, W, H) {
     const mine = whose(pieces, (g) => g.id === id || (g.shape === 'fill' && g.home?.id === id && ok(g)));
     const got = { ...spots(mine, who, W, H), mine };
     if (got.most >= least) return got;
-  }
-}
-/** The point a share t of the way along a line. */
-export function pointAlong(run, t) {
-  const far = run.slice(1).map((p, i) => Math.hypot(p[0] - run[i][0], p[1] - run[i][1]));
-  let left = t * far.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < far.length; i++) {
-    if (left > far[i] && i < far.length - 1) {
-      left -= far[i];
-      continue;
-    }
-    const k = left / (far[i] || 1);
-    return [run[i][0] + (run[i + 1][0] - run[i][0]) * k, run[i][1] + (run[i + 1][1] - run[i][1]) * k];
   }
 }
 export const cross = (a, b, c, d) => {

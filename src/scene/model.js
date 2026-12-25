@@ -1,6 +1,6 @@
 // From what the author wrote to outlines on the page, at every moment of the picture. The flat page comes first: each part is
 // an outline on it. How the outline becomes solid (spun, or pushed back) follows from one word, or from what holds it.
-import { bounds, box, clamp, curve, evened, inside, mix, oval, reach, ribbon, soft, under, wind } from './shape.js';
+import { bagAt, bounds, box, clamp, curve, deepest, evened, inside, mix, oval, pointAlong, reach, ribbon, soft, under, wind } from './shape.js';
 
 export const list = (v) => (v === undefined ? [] : [v].flat());
 /** The part's id in the name of one of its copies: "pin.2" is the second pin. */
@@ -33,7 +33,7 @@ const middle = (points) => {
   const b = bounds([points]);
   return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 };
-const shifted = (points, dx, dy) => points.map(([x, y]) => [x + dx, y + dy]);
+const shifted = (points, dx, dy) => points.map(([x, y, ...z]) => [x + dx, y + dy, ...z]);
 /** What is drawn with points can say with at or x where its middle is, too. Its points are moved there once, and new points of a stage as far. */
 function settled({ parts, stages = [], ...rest }) {
   const off = new Map();
@@ -91,6 +91,7 @@ function partsAt(scene, n) {
     const { n: wide = 1, step = 0, rows = 1 } = p.row ?? {};
     const [sx, sz] = Array.isArray(step) ? step : [step, step];
     const all = changed(p, now.more.get(p.id) ?? {});
+    const goes = all.along && !all.at ? all.go ?? 0.5 / wide : undefined; // of a row along a line each copy is as far on as the next one is from it
     return Array.from({ length: wide * rows }, (_, i) => {
       const key = p.row ? `${p.id}.${i + 1}` : p.id;
       const mine = (p.row && now.more.get(key)) || {};
@@ -111,7 +112,10 @@ function partsAt(scene, n) {
         x: mine.x ?? (q.x === undefined ? undefined : q.x + dx),
         points: mine.points ?? q.points?.map(([x, y]) => [x + dx, y]),
         slide: free ? dx - ((wide - 1) * sx) / 2 : 0,
-        back: Math.floor(i / wide) * sz, // a row behind the first
+        back: Math.floor(i / wide) * sz + (Array.isArray(p.back) ? 0 : p.back ?? 0), // a row behind the first, or all of it behind the cut
+        rear: Boolean(p.back) && i < wide, // it lies behind the cut, and the page shows it there all the same
+        sink: Array.isArray(p.back) ? p.back : undefined,
+        go: goes === undefined ? undefined : (mine.go ?? goes) + i / wide,
         behind: rows > 1 ? sz : 0,
         own: Math.max(now.own.get(key) ?? 0, now.own.get(p.id) ?? 0),
         hidden: now.hidden.get(key) ?? now.hidden.get(p.id) ?? false,
@@ -182,6 +186,8 @@ function left(i, moved, was, held, home) {
   if (was.b[i + 2] + moved < home.b[i] + 1e-6) return home.b[i] - held.b[i] - moved;
   return 0;
 }
+/** How far along a line something is that went on past its end: it comes in again at the start. */
+const wrapped = (go) => (go >= 0 && go <= 1 ? go : go - Math.floor(go));
 /** Where everything is at one moment. before: the moments up to here, for how far each part has gone since. fine: how many times more points a curve has than usual. */
 function lay(parts, before, fine) {
   const out = [];
@@ -209,11 +215,15 @@ function lay(parts, before, fine) {
     const since = p.own ? (before[p.own] ?? { by }).by : start;
     const then = guide && p.own ? since.get(guide.key).moved : [0, 0];
     const [dx, dy] = guide ? [0, 1].map((i) => guide.moved[i] - then[i] + left(i, guide.moved[i] - then[i], since?.get(p.key), guide === home && since?.get(home.key), home)) : [0, 0];
-    const back = Math.max(p.back, (base ?? lead)?.back ?? 0); // the egg in a cup of the second row is as far behind as its cup
-    const g = { ...p, home, on, hang, lead, back, hidden: p.hidden || Boolean(home?.hidden) || Boolean(lead?.hidden), rise: 1 };
+    const path = p.go !== undefined && get(p.along, p.i);
+    const spot = path && pointAlong(path.run, wrapped(p.go));
+    const holder = path || (base ?? lead);
+    const back = Math.max(p.back, holder?.back ?? 0); // the egg in a cup of the second row is as far behind as its cup
+    const g = { ...p, home, on, hang, lead, path, back, rear: p.rear || Boolean(holder?.rear && !p.behind), hidden: p.hidden || Boolean(home?.hidden) || Boolean(lead?.hidden), rise: 1 };
     if (p.points) {
       const [mx, my] = middle(p.points);
-      let pts = shifted(p.points, dx + (p.at ? p.at[0] - mx : p.x === undefined ? 0 : p.x - mx), dy + (p.at ? p.at[1] - my : 0));
+      const deep = p.sink?.reduce((a, b) => a + b, 0) / p.sink?.length;
+      let pts = shifted(p.sink ? p.points.map((q, i) => [...q, p.sink[i] - deep]) : p.points, dx + (p.at ? p.at[0] - mx : p.x === undefined ? 0 : p.x - mx), dy + (p.at ? p.at[1] - my : 0));
       if (p.smooth) pts = p.shape === 'path' ? soft(pts, 6 * fine) : curve(pts, false, 6 * fine);
       if (p.empty && p.shape === 'pipe') {
         const walls = list(p.in).map((id) => get(id, p.i)).filter(Boolean);
@@ -232,16 +242,17 @@ function lay(parts, before, fine) {
         if (to.length) pts = shifted(pts, 0, (on.length ? Math.max : Math.min)(...to) - far);
       }
       if (p.shape !== 'path') g.run = pts;
+      if (p.sink) g.back += deep; // its middle: each place of its line says how much further back or nearer it is
       g.loops = [outline()];
     } else if (p.shape === 'fill') {
       g.walls = list(home.in).map((id) => get(id, home.i)).filter(Boolean);
       filled(g);
     } else {
       let [w, h] = p.size;
-      const cx = p.at ? p.at[0] + dx : p.x !== undefined ? p.x + dx : (base?.cx ?? 0) + p.slide;
-      let cy = p.at ? p.at[1] + dy : base?.cy ?? 0;
+      const cx = spot ? spot[0] : p.at ? p.at[0] + dx : p.x !== undefined ? p.x + dx : (base?.cx ?? 0) + p.slide;
+      let cy = spot ? spot[1] : p.at ? p.at[1] + dy : base?.cy ?? 0;
       const [x0, x1] = [cx - w / 2, cx + w / 2];
-      if (on.length || hang.length || (home?.empty && !p.at)) {
+      if (!spot && (on.length || hang.length || (home?.empty && !p.at))) {
         const feet = on.length ? on.flatMap((q) => edge(q, x0, x1, 1)) : hang.length ? [] : across(home.loops, x0, x1, 0);
         const foot = feet.length ? Math.max(...feet) : on.length ? on[0].b[3] : home?.b[1];
         const tops = hang.flatMap((q) => edge(q, x0, x1, 0));
@@ -265,17 +276,19 @@ function lay(parts, before, fine) {
 // ---- From outline to solid: decided once, at the start, for the whole picture
 const round = (way) => way === 'stand' || way === 'lie';
 const BULGE = 1.2; // so far a round thing may stand out of the cut that it is in. The whole drawing is 10 units large
-/** way: stand and lie (round about a line), back (straight), pipe, coil, flat (ink). far: how far a straight one goes back. */
+const ROUND = { standing: 'stand', lying: 'lie', all: 'all' };
+/** way: stand and lie (round about a line), all (round on every side, like a bag), back (straight), pipe, coil, flat (ink). far: how far a
+ *  straight one goes back. sides: how many flat ones a round one has, if any. squash: how deep a bag is, for how wide. */
 function kinds(scene, { out }) {
   const holds = new Set(scene.parts.filter((p) => !inked(p)).flatMap((p) => list(p.in).map(bare)));
   const kind = new Map();
   const touch = (g, q) => [0, 1].every((i) => q.b[i] <= g.b[i + 2] + 0.05 && g.b[i] <= q.b[i + 2] + 0.05);
   // How far back the author said that something goes holds for what lies beside it and isn't larger, too: the sea beside the land.
-  const beside = new Map(out.filter((g) => g.deep !== undefined && !g.home).map((g) => [g.key, g.deep]));
+  const beside = new Map(out.filter((g) => g.deep !== undefined && !g.home && !g.rear).map((g) => [g.key, g.deep]));
   for (let next = [...beside.keys()]; next.length; )
     next = next.flatMap((key) => {
       const q = out.find((g) => g.key === key);
-      const more = out.filter((g) => !beside.has(g.key) && !g.home && !g.on.length && !g.lead && !g.round && ['box', 'path'].includes(g.shape) && g.w * g.h <= q.w * q.h && touch(g, q));
+      const more = out.filter((g) => !beside.has(g.key) && !g.home && !g.on.length && !g.lead && !g.round && !g.rear && ['box', 'path'].includes(g.shape) && g.w * g.h <= q.w * q.h && touch(g, q));
       for (const g of more) beside.set(g.key, q.deep ?? beside.get(key));
       return more.map((g) => g.key);
     });
@@ -283,7 +296,7 @@ function kinds(scene, { out }) {
   // is no long hall.
   const alone = (g) => {
     const group = [g];
-    for (const q of group) group.push(...out.filter((o) => !o.home && !o.round && ['box', 'path'].includes(o.shape) && !group.includes(o) && touch(o, q)));
+    for (const q of group) group.push(...out.filter((o) => !o.home && !o.round && !o.rear && !o.path && ['box', 'path'].includes(o.shape) && !group.includes(o) && touch(o, q)));
     const [x0, y0, x1, y1] = bounds(group.flatMap((q) => q.loops));
     return Math.min(4, Math.max(x1 - x0, y1 - y0));
   };
@@ -312,7 +325,8 @@ function kinds(scene, { out }) {
   for (const g of out) {
     const host = g.home ?? g.on[0] ?? g.lead ?? g.hang[0];
     const h = host && kind.get(host.key);
-    const own = g.round && (g.round === 'lying' ? 'lie' : 'stand');
+    const own = ROUND[g.round];
+    const boxy = g.shape === 'box' || g.shape === 'path';
     const mid = (way) => (way === 'lie' ? g.cy : g.cx);
     // What it is round with: what holds it, or another thing that it goes through, on the middle line of that. So the vent of a
     // volcano is round all the way down, though the ground that it begins in is straight.
@@ -321,18 +335,24 @@ function kinds(scene, { out }) {
       return about && (!own || own === about) && Math.abs(mid(about) - at) <= 0.04 * (about === 'lie' ? q.h : q.w);
     });
     const same = fellow && kind.get(fellow.key);
-    const k = { way: 'back', far: undefined, tied: null };
+    const k = { way: 'back', far: undefined, tied: null, sides: g.sides };
     if (inked(g)) k.way = 'flat';
     else if (g.shape === 'spring') k.way = 'coil';
-    else if (g.shape === 'fill') Object.assign(k, { way: h.way === 'pipe' ? 'back' : h.way, far: h.way === 'pipe' ? host.wide / 2 : h.far, tied: h.tied ?? host.key });
+    else if (g.shape === 'fill') Object.assign(k, { way: h.way === 'pipe' || h.way === 'all' ? 'back' : h.way, far: h.way === 'pipe' ? host.wide / 2 : h.far, tied: h.tied ?? host.key, sides: h.sides });
     else if (g.shape === 'pipe' && g.deep === undefined) k.way = 'pipe';
     else if (own) k.way = own;
+    else if (h?.way === 'all' && boxy && (g.empty || holds.has(g.id))) k.way = 'all'; // a room in a bag is a bag, and so is its lining
     else if (g.deep !== undefined) k.way = 'back';
-    else if (same) k.way = same.about;
+    else if (same) Object.assign(k, { way: same.about, sides: boxy ? k.sides ?? same.sides : undefined });
     else if (g.shape === 'oval') k.way = g.w > g.h * 1.02 ? 'lie' : 'stand';
     if (same && round(k.way) && g.shape !== 'fill') Object.assign(k, { tied: same.tied ?? fellow.key, by: fellow === host ? undefined : fellow.key });
+    if (k.way === 'all') {
+      const most = h?.squash ?? Infinity; // a room is no deeper than the bag that it is in
+      k.squash = Math.min(most, g.deep ? g.deep / deepest(g.loops) : h?.squash ?? 1);
+      k.far = deepest(g.loops) * k.squash;
+    }
     if (k.way === 'back')
-      k.far ??= g.deep ?? (g.behind ? Math.min(g.w, 0.8 * g.behind) : !h ? beside.get(g.key) ?? alone(g) : h.way === 'back' ? small(g, host, h.far * (g.empty ? 0.9 : 1)) : h.about ? room(g, host, h) : h.way === 'pipe' ? host.wide * 0.4 : 4);
+      k.far ??= g.deep ?? (g.behind ? Math.min(g.w, 0.8 * g.behind) : g.path || (g.rear && !h) ? Math.min(g.w, g.h) : !h ? beside.get(g.key) ?? alone(g) : h.way === 'back' ? small(g, host, h.far * (g.empty ? 0.9 : 1)) : h.way === 'all' ? small(g, host, Math.max(0.85 * h.squash * bagAt(host.loops, g.cx, g.cy), Math.min(g.w, g.h) / 2)) : h.about ? room(g, host, h) : h.way === 'pipe' ? host.wide * 0.4 : 4);
     if (k.way === 'back' && g.shape !== 'fill') k.far = roomy(g, k.far);
     // What is in a hole that lies all behind the cut stands in the middle of it. A straight hole begins at its row, a round one has its middle there.
     if (host && host === g.home && g.back === host.back && outer(host).back !== host.back) {
@@ -358,7 +378,7 @@ function kinds(scene, { out }) {
   const covers = (q, g) => q.loops.some((l) => inside(l, g.cx, g.cy));
   const deepIn = (g) => g.home && !g.home.empty && covers(g.home, g) && !out.some((q) => q.empty && list(q.in).some((id) => bare(id) === g.home.id) && covers(q, g));
   // Something large and round in a solid or a liquid is cut with it: whole it would stand far out of the cut, before what is under it.
-  const large = (g, k) => deepIn(g) && (k.way === 'pipe' ? g.wide : k.way === 'lie' ? g.h : k.way === 'stand' ? g.w : 0) > 2 * BULGE;
+  const large = (g, k) => deepIn(g) && (k.way === 'pipe' ? g.wide : k.way === 'all' ? 2 * k.far : k.way === 'lie' ? g.h : k.way === 'stand' ? g.w : 0) > 2 * BULGE;
   // So is a layer: round about the same line, and it ends where the solid thing that it is in ends (the heartwood of a trunk, the
   // lead of a pencil). What sticks out is a rod that was put in, and stays whole.
   const layer = (g, k) => {
@@ -450,24 +470,26 @@ function paired(a, b, closed) {
       for (const d of stops) {
         const n = far.findIndex((f) => f >= d);
         const t = (d - far[n - 1]) / (far[n] - far[n - 1]);
-        out[side].push([mix(l[n - 1][0], l[n][0], t), mix(l[n - 1][1], l[n][1], t)]);
+        out[side].push(l[n].map((c, d) => mix(l[n - 1][d], c, t)));
       }
     });
     [i, j] = [m, k];
   }
   return out;
 }
-function between(from, to, t) {
+/** first: the parts that move in the first half of the time; the others wait for them. */
+function between(from, to, now, first) {
   const by = new Map();
   const blend = (a, b, closed) => {
     const [p, q] = a.length === b.length ? [a, b] : paired(a, b, closed);
-    return p.map(([x, y], i) => [mix(x, q[i][0], t), mix(y, q[i][1], t)]);
+    return (t) => p.map((a, i) => a.map((c, d) => mix(c, q[i][d], t)));
   };
   return to.out.map((b) => {
     const a = from.by.get(b.key);
-    const g = { ...(t < 0.5 ? a : b), lit: b.lit, rise: 1, hidden: a.hidden && b.hidden, home: b.home && by.get(b.home.key), walls: b.walls?.map((w) => by.get(w.key)), loops: a.loops.map((l, i) => blend(l, b.loops[i] ?? l, true)), run: b.run && blend(a.run, b.run) };
-    for (const f of ['wide', 'far', 'axis', 'level', 'back']) if (a[f] !== undefined && b[f] !== undefined) g[f] = mix(a[f], b[f], t);
-    if (a.hidden !== b.hidden) {
+    const t = !first.length ? now : clamp(2 * now - (first.includes(b.id) || first.includes(b.key) ? 0 : 1));
+    const g = { ...(t < 0.5 ? a : b), lit: b.lit, rise: 1, hidden: t <= 0 ? a.hidden : t >= 1 ? b.hidden : a.hidden && b.hidden, home: b.home && by.get(b.home.key), walls: b.walls?.map((w) => by.get(w.key)), loops: a.loops.map((l, i) => blend(l, b.loops[i] ?? l, true)(t)), run: b.run && blend(a.run, b.run)(t) };
+    for (const f of ['wide', 'far', 'axis', 'level', 'back', 'squash', 'go']) if (a[f] !== undefined && b[f] !== undefined) g[f] = mix(a[f], b[f], t);
+    if (a.hidden !== b.hidden && !g.hidden) {
       const in_ = a.hidden ? t : 1 - t; // 0: out of sight, 1: in its place
       const move = b.away;
       if (move) {
@@ -477,6 +499,12 @@ function between(from, to, t) {
         if (g.axis !== undefined) g.axis += g.way === 'lie' ? dy : dx;
       } else g.rise = in_;
     }
+    if (a.path && b.path) {
+      const [x, y] = pointAlong(by.get(b.path.key).run, wrapped(g.go));
+      const [cx, cy] = middle(g.loops.flat());
+      g.loops = g.loops.map((l) => shifted(l, x - cx, y - cy));
+      if (g.axis !== undefined) g.axis = g.way === 'lie' ? y : x;
+    }
     if (g.shape === 'fill') filled(g);
     measured(g);
     by.set(g.key, g);
@@ -484,12 +512,37 @@ function between(from, to, t) {
   });
 }
 
-const LENGTHS = ['at', 'x', 'size', 'corner', 'points', 'wide', 'deep'];
+// ---- In a circle
+/** What stands in a circle round something (row: { n, round }) is there as often as the author says, all of it in the place where it is
+ *  drawn. Here each copy goes to its own. Two can lie in the cut: the one that is drawn and the one across from it. What would stand before the
+ *  cut is cut away with the rest. */
+function ringed(pieces) {
+  if (!pieces.some((g) => g.row?.round)) return pieces;
+  return pieces.map((g) => {
+    const host = g.row?.round && pieces.find((q) => q.id === bare(g.row.round));
+    if (!host) return g;
+    const u = host.about === 'lie' ? 1 : 0;
+    const axis = host.axis ?? (u ? host.cy : host.cx);
+    const angle = (2 * Math.PI * g.i) / g.row.n;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)].map((v) => (Math.abs(v) < 1e-9 ? 0 : v));
+    const put = (l) => l.map((p) => p.map((c, d) => (d === u ? axis + (c - axis) * cos : c)));
+    const own = u ? g.cy : g.cx;
+    const back = host.back + (own - axis) * sin;
+    const far = [0, 2].map((i) => (g.b[i + u] - axis) * sin).sort((a, b) => a - b);
+    const thick = g.way === 'back' ? g.far / 2 : Math.min(g.wide ?? g.w, g.wide ?? g.h) / 2;
+    const at = measured({ ...g, loops: g.loops.map((l) => wind(put(l))), run: g.run && put(g.run), hidden: g.hidden || (back < host.back - 1e-9 && Boolean(host.empty || host.cut)) });
+    if (!sin) return Object.assign(at, { axis: (g.way === 'lie') === Boolean(u) && g.axis !== undefined ? axis + (g.axis - axis) * cos : g.axis });
+    // turn: how a solid drawn in the cut comes to stand there. deep: from where to where it reaches, behind the cut.
+    return Object.assign(at, { back: back || 1e-6, rear: false, cut: false, turn: { u, axis, cos, sin, back: host.back, flat: g, deep: [host.back + far[0] - thick, host.back + far[1] + thick] } });
+  });
+}
+
+const LENGTHS = ['at', 'x', 'size', 'corner', 'points', 'wide', 'deep', 'back'];
 const times = (v, k) => (Array.isArray(v) ? v.map((q) => times(q, k)) : v * k);
 function grown(p, k) {
   const o = { ...p };
   for (const f of LENGTHS) if (o[f] !== undefined) o[f] = times(o[f], k);
-  if (o.row) o.row = { ...o.row, step: times(o.row.step, k) };
+  if (o.row?.step !== undefined) o.row = { ...o.row, step: times(o.row.step, k) };
   return o;
 }
 /** Everything the rest needs. at(n, t): the pieces after n stages, or t of the way there. The drawing is 10 units large, whatever the author measured in. fine: for a picture from near, so many times more points on its curves. */
@@ -518,9 +571,11 @@ export function model(given, fine = 1) {
       const own = k.about === 'lie' ? g.cy : k.about === 'stand' ? g.cx : undefined;
       const host = k.tied && (k.by ? by.get(k.by) : g.home ?? g.on[0] ?? g.lead ?? g.hang[0]);
       const along = host && (g.shape === 'fill' || Math.abs(own - host.axis) <= 0.04 * (k.about === 'lie' ? host.h : host.w));
+      if (deep && k.way === 'all') k.squash = deep / deepest(g.loops);
       Object.assign(g, k, { far: deep || k.far, axis: along ? host.axis : own, away: away(g, edge) });
       even(g);
       if (g.shape === 'fill' && g.home.evened) measured((filled(g), g));
     }
-  return { scene, count, at: (n, t = 1) => (t < 1 && n ? between(all[n - 1], all[n], t) : all[n].out) };
+  const still = all.map(({ out }) => ringed(out));
+  return { scene, count, at: (n, t = 1) => (t < 1 && n ? ringed(between(all[n - 1], all[n], t, list(scene.stages[n - 1].first))) : still[n]) };
 }

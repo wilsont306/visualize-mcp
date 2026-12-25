@@ -8,7 +8,7 @@ import { stand, survey } from './near.js';
 import { spans } from './raster.js';
 import { spacesIn } from './solid.js';
 import { close, scaled } from './view.js';
-import { LIMITS as L, and, checkWords, late } from './words.js';
+import { LIMITS as L, STOCK, and, checkWords, late } from './words.js';
 
 export const LIMITS = L;
 export const PHONE = 230; // the narrowest a picture gets, in pixels
@@ -27,7 +27,7 @@ const isOf = (piece, id) => id === piece.key || bare(id) === piece.id;
 const size = (piece) => Math.abs(piece.loops.reduce((sum, loop) => sum + area(loop), 0));
 
 /** How far a part goes from front to back. */
-const depthOf = (piece) => ({ back: piece.far, pipe: piece.wide, lie: piece.h })[piece.way] ?? piece.w;
+const depthOf = (piece) => ({ back: piece.far, pipe: piece.wide, lie: piece.h, all: Math.min(piece.w, piece.h) })[piece.way] ?? piece.w;
 /** Whether something round is still wide enough for what is in it in a row behind the page, or for the middle of what stands on it: there it is narrower than in the cut. */
 function roomBehind(piece, holder) {
   if (!holder.about) return true; // a straight one is as deep as its rows need
@@ -74,7 +74,7 @@ function* looks(picture, notes) {
     for (let i = 0; todo.length && i < 60; i++) {
       const next = todo.pop();
       if (next.id === other.id) return true;
-      todo.push(...[next.home, ...next.on, ...next.hang, next.lead].filter(Boolean));
+      todo.push(...[next.home, ...next.on, ...next.hang, next.lead, next.path].filter(Boolean));
       for (const id of list(next.in).slice(1)) todo.push(...pieces.filter((held) => isOf(held, id)));
     }
     return false;
@@ -208,7 +208,7 @@ function* looks(picture, notes) {
       const apart = next && (piece.way === 'back' ? piece.far : (depthOf(piece) + depthOf(next)) / 2);
       if (apart > piece.behind * 1.02) once(`rows ${piece.id}`, `The rows of ${piece.id} overlap behind the page: they are ${own(piece.behind)} apart and need ${own(apart)}. Give it step: [${own(list(piece.row.step)[0])}, ${own(apart)}].`);
       const holder = piece.home ?? base;
-      if (holder && piece.back > holder.back && !off && !roomBehind(piece, holder)) tight.set(holder, [...(tight.get(holder) ?? []), piece]);
+      if (holder && !piece.turn && piece.back > holder.back && !off && !roomBehind(piece, holder)) tight.set(holder, [...(tight.get(holder) ?? []), piece]);
       if (!stage && ['stand', 'lie'].includes(piece.way) && piece.shape === 'path' && lopsided(piece)) {
         const [sides, line] = piece.way === 'lie' ? ['above and below', 'y'] : ['left and right of', 'x'];
         out.add(`${name(piece)} is round, but its outline is not the same ${sides} its middle line (${line} = ${own(piece.axis)}). Draw both sides of the cut in one outline; what is hollow is an empty part in it.`);
@@ -325,7 +325,7 @@ function* looks(picture, notes) {
   const after = scene.guess?.after ?? 0;
   const proof = Number.isInteger(after) && after > 0 && after <= m.count ? after : 0; // else it has been told already
   const first = m.at(0);
-  const straight = first.every((piece) => piece.hidden || !['stand', 'lie', 'pipe', 'coil'].includes(piece.way)) && !scene.parts.some((part) => part.row?.rows > 1);
+  const straight = first.every((piece) => piece.hidden || !['stand', 'lie', 'all', 'pipe', 'coil'].includes(piece.way)) && !scene.parts.some((part) => part.row?.rows > 1 || part.row?.round || part.back);
   if (!proof && straight) notes.push('Everything goes straight back, so the 3D itself shows nothing new. If a stage shows the answer, name it in guess.after; if not, a diagram does it better.');
   if (proof && !m.at(proof).some((piece, i) => moved(first[i], piece)))
     notes.push('Up to the stage that shows the answer nothing moves, comes or goes: only colours or marks change. Show the answer by a place, a shape or a way; if a colour has to say it, name what it stands for on the part, with print.');
@@ -412,12 +412,12 @@ function shut(was, is) {
 /**
  * problems: everything wrong with it (an empty list: it can be shown). notes: what could be better. m: its model, when it could be drawn.
  * sunk, tiny, hides, unseen: what of it author.js knows how to put right.
- * wordsOnly: only the words and numbers are read, and nothing is laid out: for a server that has no time to look at the drawing.
+ * stock: a ready-made one, which may have more parts than one from a chat. wordsOnly: only the words and numbers are read, and nothing is laid out: for a server that has no time to look at the drawing.
  */
 export const checkScene = (picture, how) => whole(checking(picture, how));
 /** The same in short stretches, for a page that must not stand still. */
-export function* checking(picture, { wordsOnly = false } = {}) {
-  const { problems, notes, sound } = checkWords(picture);
+export function* checking(picture, { wordsOnly = false, stock = false } = {}) {
+  const { problems, notes, sound } = checkWords(picture, stock ? STOCK : L);
   if (!sound || wordsOnly) return { problems, notes };
   yield;
   const { problems: more, ...rest } = yield* looks(picture, notes);

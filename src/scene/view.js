@@ -1,4 +1,4 @@
-import { bounds } from './shape.js';
+import { bounds, chord, deepest } from './shape.js';
 import { inked } from './model.js';
 
 // The eye. It never moves: before the middle and a little above it, looking straight ahead, so that the page keeps its true
@@ -9,8 +9,11 @@ const TIMES = 2.1; // how far it is, for how large the thing is
 /** From which z to which z a piece reaches. */
 function depth(g) {
   if (g.way === 'back') return [-g.far - g.back, -g.back];
-  const r = g.way === 'pipe' ? g.wide / 2 : g.way === 'coil' ? g.w / 2 : g.way === 'lie' ? Math.max(g.b[3] - g.axis, g.axis - g.b[1]) : g.way === 'stand' ? Math.max(g.b[2] - g.axis, g.axis - g.b[0]) : 0;
-  return [-r - g.back, (g.cut || g.empty ? 0 : r) - g.back];
+  if (g.turn) return g.turn.deep.map((d) => -d);
+  const r = g.way === 'all' ? deepest(g.loops) * g.squash : g.way === 'pipe' ? g.wide / 2 : g.way === 'coil' ? g.w / 2 : g.way === 'lie' ? Math.max(g.b[3] - g.axis, g.axis - g.b[1]) : g.way === 'stand' ? Math.max(g.b[2] - g.axis, g.axis - g.b[0]) : 0;
+  const far = g.sides ? chord(g.sides, r, 0, true) : r;
+  const sunk = g.run?.[0].length > 2 ? g.run.map((p) => p[2]) : [0];
+  return [-far - g.back - Math.max(...sunk), (g.cut || g.empty ? 0 : far) - g.back - Math.min(...sunk)];
 }
 /** m: the model. room: what is kept free at each side for names, in pixels. One view serves every stage, so nothing jumps. */
 export function view(m, W, H, room) {

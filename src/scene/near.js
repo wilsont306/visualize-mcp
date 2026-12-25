@@ -1,8 +1,8 @@
 // Going near a part: whose name each piece goes by, where to stand to see a part well, and the names there. The eye never
 // moves, so near is a piece of the same picture, larger. The page and the check both use this.
-import { BEND, CELL, cells, cross, pointAlong, spots } from './names.js';
+import { BEND, CELL, cells, cross, spots } from './names.js';
 import { inked, present } from './model.js';
-import { bounds, clamp, mix } from './shape.js';
+import { bounds, clamp, mix, pointAlong } from './shape.js';
 import { close } from './view.js';
 
 const TIMES = [2, 6]; // how much larger things get

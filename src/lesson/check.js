@@ -7,7 +7,7 @@
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText } from '../page/answers.js';
-import { checkWords } from '../scene/words.js';
+import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -831,10 +831,11 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       });
     }
 
-    // v: the way of describing pictures this one was written in. A page that knows another leaves the block out.
+    // v: the way of describing pictures this one was written in. A page that knows another leaves the block out. A lesson
+    // that is read may hold a ready-made picture, which can have more parts than one that a chat sends.
     if (b.type === 'scene') {
       if (!isTable(b.picture) || b.picture.v !== 1) bad(`${at}.picture`, 'must be a picture with "v": 1');
-      else for (const problem of checkWords(b.picture).problems) bad(`${at}.picture`, problem);
+      else for (const problem of checkWords(b.picture, lenient ? STOCK : SCENE).problems) bad(`${at}.picture`, problem);
     }
 
     if (b.type === 'note') {

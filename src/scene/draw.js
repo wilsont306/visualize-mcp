@@ -826,12 +826,12 @@ export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick
   const { clean, leave } = desk();
   try {
     yield;
-    const page = flatWho(pieces, view, clean('page', Uint8Array, W * H));
+    const page = flatWho(pieces, view, clean('page', Uint8Array, W * H), true);
     yield;
     const one = kin(pieces);
     const t = yield* depths(pieces, view, mesh, { page, one, close, seen }, clean);
     const { who, face } = t;
-    if (seen) return { W, H, who: who.slice(), page: page.slice(), flat: who.map((w, o) => (face[o * 3 + 2] > 125 ? w : 0)) };
+    if (seen) return { W, H, who: who.slice(), page: pieces.some((g) => g.rear) ? flatWho(pieces, view) : page.slice(), flat: who.map((w, o) => (face[o * 3 + 2] > 125 ? w : 0)) };
     yield;
     const rgba = yield* coloured(t, pieces, view, mesh, { look, lit, quick, page, one }, clean);
     // Without what was only there for the rims. n: how many numbers a dot has.
@@ -870,6 +870,7 @@ export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {})
   const mesh = yield* solids(pieces, facets(view.s, 26), false);
   const flat = yield* printing(pieces, view, how);
   const page = flat.who;
+  const cut = pieces.some((g) => g.rear) ? flatWho(pieces, view, undefined, true) : page;
   let start; // whose each dot is at first
   function* frame(grown) {
     const { clean, leave } = desk();
@@ -877,7 +878,7 @@ export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {})
       const pos = mesh.pos.slice();
       for (let i = 2; i < pos.length; i += 3) pos[i] *= grown;
       const now = { ...mesh, pos, faces: mesh.faces.map((f) => ({ ...f, z: f.z * grown })) };
-      const t = yield* depths(pieces, view, now, { ...how, page, close: false, grown }, clean);
+      const t = yield* depths(pieces, view, now, { ...how, page: cut, close: false, grown }, clean);
       const { near, front } = t;
       const body = t.who.slice();
       start ??= body;
