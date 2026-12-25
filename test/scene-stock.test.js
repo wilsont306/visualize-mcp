@@ -91,6 +91,15 @@ test('a lesson with each picture by its name builds, and the page gets the pictu
   assert.match((await call('teach', { research: RESEARCH, lesson: two })).text, /marks 2 questions beside 3D pictures by itself/);
 });
 
+test('a word that a picture has named and explained is given: teach does not say afterwards that it comes too early', async () => {
+  const words = { type: 'note', id: 'after', title: 'Then', text: 'The diaphragm rises when you breathe out. The diaphragm needs no help for that. The capillaries stay where they are. The capillaries are thin.', sources: [1] };
+  const research = await save({ ...BRIEF, topic: 'Breathing', facts: [...BRIEF.facts, { text: 'The diaphragm moves. The capillaries take up oxygen.', sources: [1] }] });
+  const taught = async (blocks) => (await call('teach', { research, lesson: { ...lessonWith('lungs'), topic: 'Breathing', blocks } })).text;
+  const scene = lessonWith('lungs').blocks[1];
+  assert.match(await taught([words]), /"diaphragm" comes before what it is/);
+  assert.doesNotMatch(await taught([scene, words]), /comes before what it is/);
+});
+
 test('while the call is on its way the page counts a picture that is only named yet as a step', () => {
   const read = readLesson(lessonWith('heart'), { wrongPicture: () => '' });
   assert.deepEqual([read.problems, read.lesson.blocks.map((b) => b.title)], [[], ['First', 'Look inside']]);
@@ -136,7 +145,8 @@ test('research_plan names the pictures that fit the topic, with what each asks a
     assert.deepEqual(await offered(topic), [], topic);
     assert.equal(await plan(topic), await plan(topic, without), topic);
   }
-  // After the search it is named once more, beside the blocks to build with.
+  // After the search it is named once more, beside the blocks to build with, with the time it takes.
+  assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /a ready-made 3D picture up to three and a half/);
   assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /^- a scene with the ready-made 3D picture "heart"/m);
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
 });
@@ -146,8 +156,8 @@ test('a topic finds its picture in the words that people use, and not where they
   const fits = {
     'roman-bath': ['How Romans heated their baths', 'Central heating in Roman times', 'The hypocaust'],
     'plant-cell': ['Why do plants wilt', 'Plant cells'],
-    'animal-cell': ['Animal cells', 'The Golgi apparatus', 'Ribosomes', 'Exocytosis'],
-    lungs: ['The human lungs', 'Gas exchange in the alveoli', 'What the diaphragm does', 'Respiratory system'],
+    'animal-cell': ['Animal cells', 'The Golgi apparatus', 'Ribosomes', 'Exocytosis', 'How proteins are made'],
+    lungs: ['The human lungs', 'Gas exchange in the alveoli', 'What the diaphragm does', 'Respiratory system', 'Asthma', 'How oxygen gets into the blood'],
     tooth: ['The parts of a tooth', 'Dental cavities', 'Why teeth decay', 'What is a root canal'],
     ear: ['Hearing', 'How do we hear', 'The human ear', 'The cochlea'],
     volcano: ['Stratovolcano', 'Supervolcano', 'Lava', 'Volcanic eruptions'],
@@ -161,7 +171,7 @@ test('a topic finds its picture in the words that people use, and not where they
   };
   for (const [name, topics] of Object.entries(fits)) for (const topic of topics) assert.deepEqual(fitting(topic), [name], topic);
   for (const topic of ['Plant and animal cells', 'Eukaryotic cells', 'Organelles']) assert.deepEqual(fitting(topic), ['animal-cell', 'plant-cell'], topic);
-  for (const topic of ['Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'How earthquakes start', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
+  for (const topic of ['Respiration in plants', 'Photosynthesis and respiration', 'Gas exchange in leaves', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'How earthquakes start', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
 });
 
 test('for a topic in another language the model hears that a picture’s words are English and stay so', async () => {

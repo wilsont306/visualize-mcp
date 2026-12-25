@@ -12,7 +12,7 @@ Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, and
 
 | Path | What |
 |---|---|
-| `src/learn.js` | The tools, prompt, instructions and UI resource, as a factory over a store (`createLearn(store, { page, bake, pictures })`) |
+| `src/learn.js` | The tools, prompt, instructions and UI resource, as a factory over a store (`createLearn(store, { page, addresses, bake, pictures })`) |
 | `src/server.js` | Stdio entry, for Claude Desktop and Claude Code; `--http` starts `http.js` |
 | `src/http.js`, `src/web.js` | Hosted server: a Node HTTP adapter, and a fetch handler shared with the Worker |
 | `worker/index.js`, `wrangler.toml`, `scripts/build-worker.js` | Cloudflare Workers deployment, with research in KV |

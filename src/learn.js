@@ -372,7 +372,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
   // ---- Step 3: teach -----------------------------------------------------------------------------------------------
 
   // How long each thing that suits the research takes, as time.js reckons it, and how many questions that leaves room for.
-  function budget({ kind, references }, own, few) {
+  function budget({ topic, kind, references }, own, few) {
     const run = kind === 'algorithm';
     const takes = [
       'the opening and the recap three',
@@ -380,6 +380,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
       'a practice problem or a set of cards two',
       run ? 'a run of the algorithm three or four' : 'how-to steps two to four',
       ...(run ? [] : ['a 3D model one to two']),
+      ...(stock.fitting(topic).length ? ['a ready-made 3D picture up to three and a half'] : []),
       'a piece of code one to two',
       ...(references?.length ? ['footage about five'] : []),
       'a drawing, a note, a cycle or a table under one',

@@ -242,6 +242,8 @@ function inOrder(lesson) {
         for (const f of ['tip', 'mistake', 'why']) teaches(`${at}.items[${k}].${f}`, s[f]);
       });
     list(b.stages, (s, k) => (shows(s.name), teaches(`${at}.stages[${k}].text`, s.text)));
+    // A ready-made picture names its parts and says what each is.
+    if (b.type === 'scene') shows(...(b.picture.parts ?? []).flatMap((p) => [p.name, p.small, p.about]));
     shows(...(b.columns ?? []));
     list(b.rows, (r, k) => (shows(r.aspect), r.cells.forEach((c, n) => teaches(`${at}.rows[${k}].cells[${n}]`, c))));
     list(b.cards, (c, k) => (teaches(`${at}.cards[${k}].back`, c.back, c.front), shows(c.front)));
