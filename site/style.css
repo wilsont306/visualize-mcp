@@ -88,19 +88,19 @@ h1 .line { display: block; }
 
 /* ---------- First screen: its words and the buttons ---------- */
 
-.lede { max-width: 700px; margin-inline: auto; font-size: 20px; line-height: 1.5; text-wrap: balance; }
-.ways-in { display: flex; justify-content: center; gap: 12px; }
+.lede { max-width: 760px; margin-inline: auto; font-size: 20px; line-height: 1.5; text-wrap: balance; }
+.ways-in { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 
 /* Another app: what to press for it, and beside it, in one piece, which one it is */
 .another { display: flex; }
 .another > * { padding-right: 20px; }
-.another > :is(.copy, a) { border-radius: 8px 0 0 8px; }
+.another > :is(.copy, a) { min-width: 328px; border-radius: 8px 0 0 8px; }
 .another > label { position: relative; gap: 7px; margin-left: -1.5px; padding: 0 14px 0 17px; border-radius: 0 8px 8px 0; font-weight: 560; cursor: pointer; }
 .another > label .i { width: 18px; height: 18px; }
 .another select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; }
 .another > :focus-visible, .another > label:has(:focus-visible) { z-index: 1; outline: 2px solid var(--blue); outline-offset: 3px; }
-/* Both of its words take their room, so that nothing moves when they change. */
-.another > .copy { display: inline-grid; grid-template-columns: 20px auto; justify-items: start; }
+/* Both of its words take their room, and those for another app the room of the longest, so that nothing moves when they change. */
+.another > .copy { display: inline-grid; grid-template-columns: 20px auto; justify-content: center; }
 .another > .copy .i { grid-area: 1 / 1; }
 .another > .copy span { grid-area: 1 / 2; }
 .copied .says-now, .copy:not(.copied) .says-then { visibility: hidden; }
@@ -139,7 +139,7 @@ main { background: var(--squares), var(--paper); }
 .back .tick { stroke-width: 2; }
 .back text { fill: var(--ink-2); stroke: none; font: 500 13px var(--sans); text-anchor: middle; }
 .go .btn { width: 100%; font-size: 18px; }
-.fine { margin-top: 10px; color: var(--ink-2); font-size: 15px; }
+.story .fine { margin-top: 10px; color: var(--ink-2); font-size: 15px; }
 .loads { display: inline-block; }
 .own .btn { width: 100%; margin-top: 14px; }
 .other { display: block; width: fit-content; margin-top: 6px; padding: 10px 0; font-size: 15px; text-decoration-color: #b9c0cf; text-underline-offset: 4px; }
@@ -274,7 +274,7 @@ summary::-webkit-details-marker { display: none; }
   .story { grid-row: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 30px; }
   .go, .own { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
   .go .btn, .own .btn { width: auto; margin: 0; }
-  .go .fine, .other { margin: 0; }
+  .story .fine, .other { margin: 0; }
   [data-now=start] .cue { display: none; } /* the button that starts it stands right above */
   .which { grid-column: 1; margin-top: -8px; }
   .beside { grid-template-columns: 220px minmax(0, 1fr); }
@@ -284,6 +284,7 @@ summary::-webkit-details-marker { display: none; }
 @media (max-width: 860px) {
   .ways-in { gap: 8px; }
   .ways-in .btn { gap: 8px; padding-inline: 14px; font-size: 15.5px; }
+  .another > :is(.copy, a) { min-width: 290px; }
   .part { padding-top: 96px; }
   .beside { grid-template-columns: minmax(0, 1fr); row-gap: 26px; }
   .head p { max-width: 560px; }

@@ -199,6 +199,15 @@ const firstScreen = () => {
     });
   }
 
+  check('with larger letters nothing of the first screen runs out of the window', {}, async (page) => {
+    await page.evaluate(() => { const wider = new CSSStyleSheet(); wider.replaceSync('.hero-words * { letter-spacing: .12em !important; word-spacing: .16em !important; }'); document.adoptedStyleSheets = [wider]; });
+    for (const width of [320, 390, 640, 761, 800, 861, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const out = await page.locator('.hero-words :is(.line, .lede, .btn)').evaluateAll((all) => all.filter((el) => { const { left, right } = el.getBoundingClientRect(); return left < 0 || right > innerWidth; }).map((el) => el.textContent.trim()));
+      assert.deepEqual([out, await page.evaluate(() => document.documentElement.scrollWidth)], [[], width], `at ${width}`);
+    }
+  });
+
   check('without 3D the page of a textbook stands in the box, and there is nothing to press', {}, async (page) => {
     await said(page, SUBJECTS[0].asks);
     const box = boxOf(page, SUBJECTS[0].subject);

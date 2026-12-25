@@ -153,10 +153,10 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   for (const [i, one] of all.entries()) for (const [what, ends, x, y] of [['name', stage.locator('.marks g:not(.off) circle').nth(i), 'cx', 'cy'], ['letter', page.locator(`[data-of=${subject}] .letters > ${phone ? '.phone' : '.wide'} [data-part=${parts[i]}] line`), 'x2', 'y2']]) for (const end of await ends.all()) {
     const at = await end.evaluate((end, all) => { const { left, top } = end.ownerSVGElement.getBoundingClientRect(); return [left, top].map((v, i) => v + end[all[i]].baseVal.value); }, [x, y]); await page.mouse.move(at[0] + 3, at[1] + 3); await frames(page, 6); const lit = await stage.locator('.name.on').allTextContents(); if (what === 'name' || lit.length) assert.deepEqual(lit, [one], `at the end of the line of its ${what}`);
   }
-  await page.mouse.move(2, 2); await move(line, rest); await frames(page, 3); await page.evaluate(() => { window.it.most = [0, 0]; }); const some = await names();   // from here on it is counted how much is drawn at a time
+  await page.mouse.move(2, 2); await move(line, rest); await frames(page, 3); await page.evaluate(() => { window.it.most = [0, 0]; });   // from here on it is counted how much is drawn at a time
   // And all through its story, from the button back to the page with the line where it stood.
   for (const size of use.sizes.slice(0, 2)) {
-    await page.setViewportSize(box(size)); await frames(page, 4);
+    await page.setViewportSize(box(size)); await frames(page, 4); const some = await names();
     const { said, found } = await stage.evaluate(tells); assert.deepEqual(said.map((words, i) => [scene.story(phone).steps[i]?.says].flat().includes(words)), scene.story(phone).steps.map(() => true), `the story says ${said.join(' | ')}`); assert.deepEqual(found, [], size); await there(page); await clear(page, `${size}, after the story`); assert.deepEqual([await names(), Number(await line.inputValue())], [some, rest]);
   }
   // Nothing is drawn while nothing moves, no frame is even asked for, and never too much is drawn while something does move.
