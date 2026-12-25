@@ -2,7 +2,7 @@
 import { T, TAU, V, clamp, mix, smooth } from '../sheets.js';
 import { BY, FLOOR, ONE, OVER, RADIUS, corner, holding, hydrogens, ion, leaving, plan, shells, signs, strips, unit, waters } from '../plans/salt.js';
 
-// When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps two words on one of them), and the moment of it that shows it best, for those who want no movement.
+// When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps words on one of them), and the moment that shows it best, where it waits.
 const STEPS = [
   [0, 'Salt: plus and minus ions, by turns', 1.05], [2.3, 'Water points its plus\u00a0ends at a minus ion', 4.25], [4.8, 'Only three neighbours hold a corner ion', 6.1], [7, 'About six waters wrap\u00a0it, and it drifts off', 9.1],
   [9.2, 'At a plus ion, water points its minus end', 10.7], [11.7, 'So the crystal comes apart, ion by ion', 14.75], [14.8, ['Not gone: let the water\u00a0dry, and it is back', 'Sea salt is made this way: the water dries'], 16.75],
@@ -85,8 +85,8 @@ export function story(phone) {
 
   /* Where one looks at `t`: from one step's place to the next one's, which may move with what is going on, and at the end at the whole picture. On a phone a little further up, for the sentence stands below. */
   const above = V(0, 0, phone ? -.3 : 0), near = V(homes[0].x + .3, .25, front - .1).add(above), views = [
-    (t) => ({ at: V(left + (n - 1) * step * .5 + (phone ? .5 : 1), 0, mix(L.water - high / 2 + .3, .1, fall(t))), r: phone ? 2.35 : 2.2, rise: 58 }),
-    () => ({ at: near, r: 1.12 }), () => ({ at: near.clone().add(V(phone ? -.13 : -.05, -.1, .05)), r: phone ? 1.17 : 1, rise: 50 }), (t) => ({ at: near.clone().lerp(at(0, t).add(above), phone ? .75 : .55), r: 1.35 }),
+    (t) => ({ at: V(left + (n - 1) * step * .5 + (phone ? .5 : 1), 0, mix(L.water - high / 2 + .3, .1, fall(t))), r: 2.35, rise: 58 }),
+    () => ({ at: near, r: 1.12 }), () => ({ at: near.clone().add(V(phone ? -.13 : -.05, -.1, .05)), r: phone ? 1.17 : 1, rise: 50 }), (t) => ({ at: near.clone().lerp(at(0, t).add(above), phone ? .75 : .55), r: phone ? 1.35 : 1.5 }),
     (t) => ({ at: homes[1].clone().lerp(at(1, t), .4).add(phone ? V(.45, -.25, -.2) : V(1.1, -.25, -.36)), r: phone ? 1.12 : 1.25 }),
   ];
   function view(t) {

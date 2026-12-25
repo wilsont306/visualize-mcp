@@ -2,9 +2,9 @@
 import { TAU, V, clamp, hyp, lift, mix, smooth } from '../sheets.js';
 import { AROUND, BACK, CRACK, EDGES, GALLERY, HEART, LIMB, LINED, LOW, METRE, SPACES, UNSEEN, aside, at, eye, lined, over, tread, way as floor } from '../plans/pyramid.js';
 
-// When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
+// When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps words on one of them), and the moment that shows it best, where it waits.
 const STEPS = [
-  [0, 'In at the north side, 17 m up', 1.2], [2.3, 'The passage is 1.2 m high, so one stoops', 3.4], [4.8, 'Granite blocks shut the way up', 5.9], [6.9, 'Later a way was cut around them', 8.3],
+  [0, 'In at the north side, 17 m up', 1.2], [2.3, 'The passage is 1.2\u00a0m\u00a0high, so one stoops', 3.4], [4.8, 'Granite blocks shut the way up', 5.9], [6.9, 'Later a way was cut around them', 8.3],
   [9.6, 'The Grand Gallery is 8.6 m high', 12], [13, 'Its walls step in seven times', 15.3], [16, 'The King’s Chamber, all of red granite', 18.2], [18.5, 'The stone coffin in it is empty', 19.6],
   [20.6, 'All nine beams over it are cracked', 22.2], [23, 'Five low spaces, and a leaning roof', 25.5], [26, ['Nobody has reached this space yet', 'Cosmic rays found this space in 2017', 'What this space is for, nobody knows'], 28.4],
 ], [, , SHUT, CUT, , SEVEN, , EMPTY, CRACKED, FIVE, UNKNOWN] = STEPS.map(([from]) => from), END = 29.6;

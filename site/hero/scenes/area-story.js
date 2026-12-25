@@ -3,10 +3,10 @@
 import { V, clamp, mix, smooth } from '../sheets.js';
 import { AXIS, CUTS, EDGE, END, EXACT, FACE, FIRST, GAP, LEAF, LEAVES, STEEP, THIN, blue, boards, crown, height, plan, raised, slices, sum as adds, told, wall } from '../plans/area.js';
 
-// When each step begins, what is said (of several, another one each time), and the moment that shows it best, where it waits.
+// When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps words on one of them), and the moment that shows it best, where it waits.
 const STEPS = [
-  [0, `Six slices add up to ${told(adds(FIRST))}`, 2.9], [3.1, 'Cut each in two, and they fit better', 4.9], [5.3, 'Again, and half as much is missed', 6.8], [7.1, 'Thinner and thinner, closer and closer', 9.5],
-  [9.7, [`They close in on ${told(EXACT)}: the integral`, 'The sign for it, ∫, is a long S for sum', 'Isaac Newton printed such slices in 1687'], 11],
+  [0, `Six slices add up to ${told(adds(FIRST))}`, 2.9], [3.1, 'Cut each in two, and they fit better', 4.9], [5.3, 'Again, and half\u00a0as\u00a0much is missed', 6.8], [7.1, 'Thinner and thinner, closer and closer', 9.5],
+  [9.7, [`They close in on\u00a0${told(EXACT)}: the integral`, 'The sign for it, ∫, is a long S for sum', 'Isaac Newton printed such slices in 1687'], 11],
 ];
 // When the tray is emptied: as soon as the line is out of the way, for print does not move; when the copies set out, one after the other, and how long each is on its way; when the knives of each cut set out, when they are through and the
 // halves begin to slide, and when those rest; when the lines melt away, from the left to the right; and when all of it goes back. SWAP: how long the numbers and squares on the slices, and the gaps between them, take to go, and at the end to come back.
