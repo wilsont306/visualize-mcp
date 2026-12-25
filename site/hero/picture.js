@@ -26,10 +26,10 @@ const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(documen
 // around it is, in units: without that its line ends in a dot. Names keep clear of each other, of the line and of the buttons by themselves.
 export function picture(frame, scene, { calm, phone }) {
   const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone;
-  const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
-  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip, moved(at) { light.line = at; tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); cut = true; wake(); }, through: (e) => press(e) });
+  const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), book = stage.appendChild(svg('svg', { class: 'book', 'aria-hidden': 'true' })), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
+  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip, moved(at) { light.line = here = at; book.style.clipPath = `inset(0 ${((1 - at) * 100).toFixed(3)}% 0 0)`; pass(); tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); cut = true; wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
-  let W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0, full = 0, dots = 0;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved; `full`: how many dots a pixel has, and `dots`: how many just now
+  let here = 1, W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0, full = 0, dots = 0;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved; `full`: how many dots a pixel has, and `dots`: how many just now
 
   /* ---- Where the reader stands: what he looks at, how far off, how steeply, from which side, and how far aside of the middle that is shown ---- */
   const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, home = null;   // `close`: what one has gone up to; `home`: the name that gets the focus back
@@ -40,10 +40,25 @@ export function picture(frame, scene, { calm, phone }) {
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
   const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, 0] : [.11, 0] });
+  /* ---- The textbook page: printed once for a size, flat, and cut off at the line. A letter gives way to its name as soon as the line has passed the part. While the reader goes nearer the page goes along, as one sheet, until the line has taken it away ---- */
+  const place3 = (q) => [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H], clock = ({ x, y }) => (Math.atan2(x - W / 2, H / 2 - y) + 2.9 * Math.PI) % (2 * Math.PI); let laid = null, sheet = null, passed = '';   // `clock`: around the figure, from its foot at the left
+  const print = () => {
+    view = whole; look(); laid = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse); const spot = (at) => place3(V(...at).applyMatrix4(laid)), u = k, foot = whole.aside[1] * H;
+    for (const n of named) if (!n.inner && !n.told) [n.from] = spot(n.at.toArray());
+    const letters = names.map(([part, at, to]) => ({ part, end: spot(at), x: W / 2 + to[0] * u, y: Math.max(20, H / 2 + foot + to[1] * u) })).sort((a, b) => clock(a) - clock(b));
+    book.setAttribute('viewBox', `0 0 ${W} ${H}`); book.innerHTML = (scene.page ?? (() => ""))({ spot, u, W, H, phone, foot: -2 * foot, letters }); sheet = book.querySelector('.sheet'); passed = '';
+  };
+  const pass = () => { if (!sheet) return; const now = named.filter((n) => !n.told && !n.inner && solid(n)).map((n) => n.part).join(); if (now === passed) return; passed = now; for (const g of sheet.querySelectorAll('[data-part]')) g.classList.toggle('off', now.split(',').includes(g.dataset.part)); if (!glide && !close && !tale && on !== null) show(); };
+  const along = () => {
+    if (!sheet || here < .001) return; if (view === whole) { sheet.removeAttribute('transform'); return; }
+    const [x, y, z] = view.at, three = [[x - 1, .1, z], [x + 1, .1, z], [x, .1, z + 1]], [[x0, y0], [x1, y1], [x2, y2]] = three.map((q) => place3(V(...q).applyMatrix4(laid))), [[X0, Y0], [X1, Y1], [X2, Y2]] = three.map((q) => place3(V(...q).project(camera)));
+    const a = x1 - x0, b = y1 - y0, c = x2 - x0, d = y2 - y0, det = a * d - c * b, by = (p, q) => [(p * d - q * b) / det, (q * a - p * c) / det], [A, C] = by(X1 - X0, X2 - X0), [B, D] = by(Y1 - Y0, Y2 - Y0);
+    sheet.setAttribute('transform', `matrix(${[A, B, C, D, X0 - A * x0 - C * y0, Y0 - B * x0 - D * y0].map((v) => v.toFixed(5)).join(' ')})`);
+  };
   // The drawing has whole dots of the screen, else all its lines would be a little blurred: the rest of the last one is cut off by the box. Says whether it had another size before.
   const size = () => {
     const dot = devicePixelRatio, sharp = Math.min(2, dot), { width, height } = stage.getBoundingClientRect(), [w, h] = [width, height].map((v) => Math.ceil(v * dot - .05) / dot); if (!w || (w === W && h === H && sharp === full)) return false;
-    W = w; H = h; dots = full = sharp; const foot = H < LOW ? ROW : 0; whole.aside = [0, -foot / 2 / H]; k = Math.min((H - foot) / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; view = tale ? watch(tale.t) : close ? beside(close) : whole; look(); line.resize(); return true;
+    W = w; H = h; dots = full = sharp; const foot = H < LOW ? ROW : 0; whole.aside = [0, -foot / 2 / H]; k = Math.min((H - foot) / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; print(); view = tale ? watch(tale.t) : close ? beside(close) : whole; look(); line.resize(); return true;
   };
   // Part of the way from one view to another, so that one comes nearer at an even pace and what one goes up to stays before one.
   const toward = (from, to, u) => {
@@ -65,16 +80,16 @@ export function picture(frame, scene, { calm, phone }) {
   const name = ([part, at, to, ring = 0], inner = false, told = false) => {
     const b = layer.appendChild(html('button', inner ? 'name inner' : 'name')), g = marks.appendChild(svg('g', {})), lines = [svg('path', { class: 'under' }), svg('path', {})], dot = svg('circle', { r: 3.4 }); g.append(...lines, dot);
     b.type = 'button'; b.textContent = parts[part][0]; b.addEventListener('click', () => visit(part, at)); for (const o of ['pointerenter', 'focus']) b.addEventListener(o, () => point(part)); for (const o of ['pointerleave', 'blur']) b.addEventListener(o, () => point(null));
-    return { part, at: V(...at), to, ring, inner, told, b, g, lines, dot };
+    return { part, at: V(...at), to, ring, inner, told, b, g, lines, dot, from: 0 };
   };
   let named = names.map((n) => name(n)), blocks = [];   // those from far, and after them those of what one has gone up to; `blocks`: what else stands in the box
-  const seen = (n, here) => { n.b.hidden = !here; n.g.classList.toggle('off', !here); }, hide = () => { for (const n of named) if (!n.told) seen(n, false); };
+  const seen = (n, yes) => { n.b.hidden = !yes; n.g.classList.toggle('off', !yes); }, solid = (n) => n.inner || n.from > here * W, hide = () => { for (const n of named) if (!n.told) seen(n, false); };
   // From far that is the line where it comes to rest, and its handle, which can go anywhere along the foot; else the way back, and what is said.
   const block = () => {
     const x = W * .5 + rest * k, box = (e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4];
     blocks = close || tale ? [...about.there, ...(tale ? [tell] : [])].map(box) : [[x - 7, 0, x + 7, H], [0, H - line.foot.high, W, H]];
   };
-  function show() { for (const n of named) if (!n.told) seen(n, !tale && n.inner === !!close); block(); lay(); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; } }
+  function show() { for (const n of named) if (!n.told) seen(n, !tale && n.inner === !!close && solid(n)); block(); lay(); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; } }
   function lay() {
     const cx = W * (.5 + view.aside[0]), cy = H * (.5 + view.aside[1]), left = close && !phone ? about.wide + 34 : 8, there = named.filter((n) => !n.b.hidden), say = (...at) => at.map((v) => v.toFixed(1)).join(' ');
     for (const n of there) {
@@ -130,7 +145,7 @@ export function picture(frame, scene, { calm, phone }) {
   const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; };
   // While a story is told, a click on what it is about, or beside everything, is one on its button.
   const press = (e) => {
-    aim = null; const [x, y] = place(e), it = found([x, y]), around = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => found([x + BESIDE * Math.cos(i * Math.PI / 4), y + BESIDE * Math.sin(i * Math.PI / 4)])?.part === 'story');
+    aim = null; if (place(e)[0] < here * W) return; const [x, y] = place(e), it = found([x, y]), around = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => found([x + BESIDE * Math.cos(i * Math.PI / 4), y + BESIDE * Math.sin(i * Math.PI / 4)])?.part === 'story');
     if (tale && (!it || it.part === 'story' || around())) act.click(); else if (it) visit(it.part, it.at); else leave();
   };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }, { signal }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); }, { signal });
@@ -140,7 +155,7 @@ export function picture(frame, scene, { calm, phone }) {
   stage.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 
   /* ---- Drawing: only while something moves. A computer that cannot keep up gets a softer picture until everything stands still again. ---- */
-  const draw = () => { stale = cut = false; if (glide || tale) lay(); light.draw(scale()); };
+  const draw = () => { stale = cut = false; along(); if (glide || tale) lay(); light.draw(scale()); };
   function wake() { if (!asked && built) asked = requestAnimationFrame(turn); }
   function turn(t) {
     asked = 0; const gap = last ? t - last : 16, ms = Math.min(250, gap); last = t; if (aim && !glide && !tale) { const it = found(aim); point(it && it.part !== close?.part ? it.part : null); aim = null; }

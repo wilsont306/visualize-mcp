@@ -63,3 +63,6 @@
 .near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; pointer-events: none; } @media (prefers-reduced-motion: no-preference) { .near > .seam, .near > .seam-range { transition: opacity .2s .35s, visibility 0s .55s; } }
 @media (max-width: 700px) { .seam i { width: 40px; height: 28px; margin: -14px 0 0 -20px; } .seam b { bottom: 5px; padding: 1px 7px 2px; font-size: 11.5px; line-height: 16px; } }
 @media (prefers-reduced-motion: reduce) { .near > .about.told div { animation: none; } .hero-stage > .about, .hero-stage > .tell, .hero-stage > .seam, .hero-stage > .seam-range { transition: none; } }
+
+/* The textbook page: plain paper, printed in the book's own type */
+.hero-stage > .book { overflow: hidden; background: #f6f3ea; } .book text { fill: #2b2a28; font-family: var(--serif); } .book .bold { font-weight: 640; } .book .lead { fill: none; stroke: #2b2a28; stroke-width: 1; } .book .off { display: none; }

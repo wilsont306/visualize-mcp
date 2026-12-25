@@ -87,7 +87,7 @@ const FULL = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(positio
 const JOIN = `uniform sampler2D page, light, passed; uniform float line; varying vec2 at;
 void main() {
   float n = ${COLUMNS}., next = (floor(line * n + .5) + .5) / n, u = texture2D(passed, vec2(at.x > line ? max(at.x, next) : min(at.x, next - 1. / n), .5)).r; ivec2 p = ivec2(gl_FragCoord.xy);
-  gl_FragColor = vec4(mix(texelFetch(page, p, 0).rgb, texelFetch(light, p, 0).rgb, u * u * (3. - 2. * u)), 1.);
+  gl_FragColor = vec4(texelFetch(light, p, 0).rgb, 1.);
 }`;
 const BLUR = 'varying vec2 at; uniform sampler2D from; uniform vec2 by; void main() { float s = 0., w = 0.; for (int i = -12; i <= 12; i++) { float k = exp(-float(i * i) / 60.); s += texture2D(from, at + by * float(i)).r * k; w += k; } gl_FragColor = vec4(s / w, 0., 0., 1.); }';
 
