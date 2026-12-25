@@ -3,7 +3,7 @@
 // A photo's credit, and Ask and the other messages in a lesson opened as a page of its own, where there is no chat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openHost, useHost, now, primary, press, until, mediaFor, results, opened, picture, browser, loadClip, trackHands } from './harness.js';
+import { openHost, useHost, now, primary, press, until, mediaFor, results, opened, picture, browser, loadClip, trackHands, claude, SHOTS } from './harness.js';
 import { buildLesson } from '../src/page.js';
 import { background, offered } from '../src/page/alone.js';
 import { readLesson } from '../src/lesson/check.js';
@@ -270,10 +270,10 @@ test('a chat that takes no messages offers the text to copy, as before, and open
 // ---- Small faults of the page -------------------------------------------------------------------------------------
 
 // The quicksort lesson with these blocks in place of its own, opened in the frame at its first step.
-async function showing(blocks, { level = 'intermediate', ...size } = {}) {
+async function showing(blocks, { level = 'intermediate', theme, ...size } = {}) {
   const { problems } = readLesson({ ...results.quicksort.result.structuredContent.lesson, level, blocks: blocks.map((b) => ({ summary: 'Short.', sources: [1], ...b })) }, results.quicksort.result.structuredContent);
   assert.deepEqual(problems, []);
-  const host = await openHost({ openLinks: {}, message: { text: {} } }, undefined, { width: 760, ...size });
+  const host = await openHost({ openLinks: {}, message: { text: {} } }, theme && { displayMode: 'inline', availableDisplayModes: ['inline'], ...claude(theme) }, { width: 760, ...size });
   const { args, result } = results.quicksort;
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson: { ...result.structuredContent.lesson, level, blocks: blocks.map((b) => ({ summary: 'Short.', sources: [1], ...b })) } } });
@@ -391,3 +391,86 @@ test('the bars of a merge keep one scale, and the new list shows under them unti
     await tab.close();
   }
 });
+
+test('after a hint and then a right answer, the hint is gone: only “Correct” stands there, with why', { timeout: 60000 }, async () => {
+  const problem = { kind: 'number', q: 'What is 4 times 5?', answer: 20, hint: 'Start with 2 times 5.', solution: ['4 times 5 is 20.'] };
+  const { tab, frame } = await showing([{ type: 'practice', id: 'sums', title: 'Sums', problems: [problem] }]);
+  try {
+    const heads = () => now(frame).locator('.band-h').allTextContents();
+    await now(frame).locator('.answer').fill('9');
+    await press(frame);
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
+    assert.deepEqual(await heads(), ['Not quite', 'Hint']);
+    await now(frame).locator('.answer').fill('20');
+    await press(frame);
+    assert.deepEqual(await heads(), ['Correct']);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a number box takes one number, with its own unit or none; anything else is asked for again, and is no try', { timeout: 60000 }, async () => {
+  const problem = { kind: 'number', q: 'A tank is 5 metres long, 2 metres wide and 2 metres deep. How much does it hold?', answer: 20, unit: 'cubic metres', solution: ['5 × 2 × 2 = 20.'] };
+  const { tab, frame } = await showing([{ type: 'practice', id: 'tank', title: 'The tank', problems: [problem] }]);
+  try {
+    const why = () => now(frame).locator('.acts').innerText();
+    for (const typed of ['20 metres', '20 or 21', '5 × 4', 'twenty']) {
+      await now(frame).locator('.answer').fill(typed);
+      assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', typed);
+      assert.match(await why(), /Type just one number/, typed);
+      await now(frame).locator('.answer').press('Enter');
+      assert.equal(await now(frame).locator('.band-h').count(), 0, `${typed}: nothing is marked`);
+    }
+    await now(frame).locator('.answer').fill('20 m³');
+    await press(frame);
+    assert.deepEqual(await now(frame).locator('.band-h').allTextContents(), ['Correct']);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a shape drawn inside one of solid ink shows, in whatever order the lesson has them, and so it does in a question on its parts', { timeout: 60000 }, async () => {
+  const cell = {
+    type: 'diagram', id: 'cell', title: 'A cell', view: [200, 120],
+    shapes: [
+      { kind: 'circle', id: 'ring', at: [60, 60], r: 14 }, { kind: 'circle', id: 'seed', at: [150, 60], r: 12, style: 'filled' }, { kind: 'path', id: 'thread', points: [[90, 30], [120, 90]] },
+      { kind: 'ellipse', id: 'body', at: [100, 60], r: [95, 55], style: 'filled' },
+    ],
+    labels: [{ on: 'ring', text: 'ring' }, { on: 'seed', text: 'seed' }, { on: 'thread', text: 'thread' }, { on: 'body', text: 'body' }],
+  };
+  const ask = { type: 'quiz', id: 'parts', title: 'Its parts', questions: [{ kind: 'label', q: 'Name the parts.', diagram: 'cell', targets: ['ring', 'seed', 'thread', 'body'] }] };
+  for (const theme of ['light', 'dark']) {
+    const { tab, frame } = await showing([cell, ask], { theme });
+    try {
+      for (const step of ['the drawing', 'the question']) {
+        const drawing = now(frame).locator('.doodle');
+        await drawing.scrollIntoViewIfNeeded();
+        if (SHOTS) await tab.screenshot({ path: `${SHOTS}/in-ink-${theme}-${step === 'the drawing' ? 'drawing' : 'question'}.png` });
+        // How much of the pixels in each shape's box are paper and how much ink, with the labels away.
+        await drawing.evaluate((svg) => svg.querySelectorAll('.label').forEach((l) => (l.style.visibility = 'hidden')));
+        for (const id of ['ring', 'seed', 'thread']) {
+          const [paper, ink] = await shares(tab, drawing.locator(`[data-shape="${id}"] .line`).first(), theme);
+          assert.ok(paper > 0.08 && ink > 0.08, `${theme}, ${step}: ${id} is ${Math.round(paper * 100)}% paper and ${Math.round(ink * 100)}% ink`);
+        }
+        if (step === 'the drawing') await primary(frame).click();
+      }
+    } finally {
+      await tab.close();
+    }
+  }
+});
+// The share of light and of dark pixels in a part's box, as the look has paper and ink.
+async function shares(tab, part, theme) {
+  const box = await part.boundingBox();
+  const shot = (await tab.screenshot({ clip: { x: box.x - 3, y: box.y - 3, width: box.width + 6, height: box.height + 6 } })).toString('base64');
+  const [light, dark] = await tab.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const ctx = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    const { data: px } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    let [up, down] = [0, 0];
+    for (let i = 0; i < px.length; i += 4) px[i + 1] > 128 ? up++ : down++;
+    return [up / (up + down), down / (up + down)];
+  }, shot);
+  return theme === 'light' ? [light, dark] : [dark, light];
+}

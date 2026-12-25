@@ -310,15 +310,55 @@ export function looksLikeCode(options) {
   return texts.every((t) => CODE_SIGNS.test(t)) && texts.some((t) => CODE.some((code) => code.test(t)));
 }
 
-// A number as it is typed: "2.5", "-3", "1,000", "15 comparisons". One comma and no point is a decimal point ("2,5"),
-// as many phones type it, unless exactly three digits follow it ("1,000"): then, as wherever there is more than one,
-// commas group thousands. NaN where there is no number.
-export function readNumber(text) {
-  let s = String(text).trim().replace(/−/g, '-');
-  const decimal = (s.match(/,/g) ?? []).length === 1 && !s.includes('.') && !/,\d{3}(?!\d)/.test(s);
-  s = decimal ? s.replace(',', '.') : s.replace(/,/g, '');
-  return Number(s.match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
+// A number as it is typed: "2.5", "-3", "1,000", "1 000". One comma and no point is a decimal point ("2,5"), as many phones
+// type it, unless exactly three digits follow it ("1,000", but not "0,125"): then, as wherever there is more than one, commas
+// group thousands.
+const NUMBER = /[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?![\d,])(?:\.\d*)?|[1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d*)?|[.,]\d+/.source;
+const ONE = new RegExp(`^(?:(?:\\p{L} ?)?[=≈~] ?)?(\\p{Sc} ?)?([-+] ?)?(\\p{Sc} ?)?(${NUMBER})(e[-+]?\\d+)?(?![\\d.,]*\\d)(.*)$`, 'iu');
+// The one number that was typed. What stands with it may only be its own unit, or the thing the question counts. NaN for
+// anything else ("20 metres" where the lesson asks for cubic metres, "3 or 4", "1/2"): then the box asks again, since to take
+// the first number there would mark an answer nobody gave.
+export function readNumber(text, { unit = '', question = '' } = {}) {
+  const typed = String(text).trim().replace(/−/g, '-').replace(/[\s.,;:!?]+$/, '');
+  const [, before, sign, money, digits, power = '', after] = typed.match(ONE) ?? [];
+  if (!digits) return NaN;
+  const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
+  const plainly = digits.replace(/[ \u00a0\u202f]/g, '').replace(/,/g, grouped ? '' : '.');
+  const thing = after.trim();
+  const coin = (before ?? money ?? '').trim();
+  if (coin && (thing || !priced(coin, `${unit} ${question}`))) return NaN;
+  const said = `${digits.replace(/\D/g, '')} ${thing}`;
+  const counted = () => countOnly(said, question) !== said || (/^[%°\p{Sc}]$/u.test(unitOf(thing)) && priced(unitOf(thing), question));
+  const own = !thing || (unit ? sameUnit(thing, unit) : counted());
+  return own ? Number(`${sign?.trim() ?? ''}${plainly}${power}`) : NaN;
 }
+// Whether a text speaks of the thing a sign stands for.
+const SIGNS = { $: 'dollar', '€': 'euro', '£': 'pound', '%': 'percent', '°': 'degree' };
+const priced = (sign, words) => words.includes(sign) || (SIGNS[sign] !== undefined && words.toLowerCase().replace('per cent', 'percent').includes(SIGNS[sign]));
+// Whether two units are one, however they are written: "cubic metres", "m^3" and "m³", "km per hour" and "km/h".
+const UNITS = { metre: 'm', meter: 'm', gram: 'g', gramme: 'g', litre: 'L', liter: 'L', l: 'L', second: 's', sec: 's', minute: 'min', hour: 'h', hr: 'h', newton: 'N', joule: 'J', watt: 'W', volt: 'V', amp: 'A', ampere: 'A', ohm: 'Ω', hertz: 'Hz', pascal: 'Pa', mole: 'mol', degree: '°', percent: '%', dollar: '$', euro: '€', pound: '£' };
+const SIZES = { kilo: 'k', centi: 'c', milli: 'm', micro: 'μ', nano: 'n', mega: 'M' };
+const RAISED = { '²': '2', '³': '3', '⁻': '-', '¹': '1' };
+function unitOf(text) {
+  const word = (w) => {
+    const one = w.toLowerCase().replace(/(?<=\p{L}{2})s$/u, '');
+    if (one === 'kilo') return 'kg';
+    const [, size, rest = one] = one.match(/^(kilo|centi|milli|micro|nano|mega)(\p{L}+)$/u) ?? [];
+    if (Object.hasOwn(UNITS, rest)) return (size ? SIZES[size] : '') + UNITS[rest];
+    return w.length > 3 ? one : w; // a sign keeps its capitals: mW is not MW
+  };
+  return text
+    .replace(/[²³⁻¹]/g, (c) => RAISED[c])
+    .replace(/µ/g, 'μ')
+    .replace(/[`{}^\\]|\$(?=.*\$)|(?<=[^$]\$?.*)\$$/g, '')
+    .replace(/per cent/gi, 'percent')
+    .replace(/\b(cubic|square) (\p{L}+)/giu, (_, how, w) => `${w}${how.toLowerCase() === 'cubic' ? 3 : 2}`)
+    .replace(/ (squared|cubed)\b/gi, (_, how) => (how.toLowerCase() === 'cubed' ? 3 : 2))
+    .replace(/ per /gi, '/')
+    .replace(/\p{L}+/gu, word)
+    .replace(/[\s·⋅*.]/g, '');
+}
+const sameUnit = (a, b) => unitOf(a) === unitOf(b);
 // Asked "How many rounds does it take?", an answer of "20 rounds" is the 20 the lesson wants: the count without the word it
 // counts, where the question has that word, and not only as a number of them given in it ("How many hours are 120 minutes?").
 // Else what was typed, as it is.
@@ -326,7 +366,8 @@ export function countOnly(typed, question) {
   const [, count, thing] = String(typed).trim().match(/^([\d.,]*\d) ?(\p{L}[\p{L} -]*?)[.!]?$/u) ?? [];
   if (!thing) return typed;
   const words = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-  const counts = (noun) => words(question).split(words(noun)).slice(0, -1).some((before) => !/\p{N}$/u.test(before));
+  // Metres are not what "How many cubic metres?" counts, nor "How many metres per second?".
+  const counts = (noun) => words(question).split(words(noun)).some((before, k, all) => k < all.length - 1 && !/(?:\p{N}| cubic| square)$/u.test(before) && !/^(?:per|squared|cubed) /.test(all[k + 1]));
   // One of a thing is written without its s: "1 box" for "How many boxes?".
   return [thing, ...(count === '1' ? [`${thing}s`, `${thing}es`] : [])].some(counts) ? count : typed;
 }

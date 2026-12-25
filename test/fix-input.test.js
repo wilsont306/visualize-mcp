@@ -12,7 +12,6 @@ test('a number reads a comma as the decimal point only where it cannot group tho
     '0,25': 0.25,
     '-2,5': -2.5,
     '12,3456': 12.3456,
-    '1,5 m': 1.5,
     '1,000': 1000,
     '12,345': 12345,
     '1,234,567': 1234567,
@@ -20,12 +19,28 @@ test('a number reads a comma as the decimal point only where it cannot group tho
     '2.5': 2.5,
     '-2': -2,
     '−2': -2, // a minus sign, as a maths keyboard types it
-    '15 comparisons': 15,
+    '0,125': 0.125,
+    '1 000': 1000,
+    'x = 5': 5,
+    '20.': 20,
     '1e3': 1000,
   };
   for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed), value, typed);
-  assert.ok(Number.isNaN(readNumber('none')));
-  assert.ok(Number.isNaN(readNumber('')));
+  for (const typed of ['none', '', '-', '3 or 4', '1/2', '2-3', '1,2,3', '1.2.3', '12 3', '20 metres', '$5']) assert.ok(Number.isNaN(readNumber(typed)), `${typed} is not one number`);
+});
+
+test('a number may have its own unit with it, however that is written, or the thing the question counts, and no other', () => {
+  const same = [
+    ['20 cubic metres', { unit: 'm³' }], ['20 m^3', { unit: 'm³' }], ['20m3', { unit: 'cubic metres' }], ['20 meters cubed', { unit: 'm³' }], ['20 kilometres per hour', { unit: 'km/h' }], ['20 m/s²', { unit: 'm/s^2' }],
+    ['20 comparisons', { unit: 'comparisons' }], ['20 kilos', { unit: 'kg' }], ['$20', { unit: 'dollars' }], ['20%', { unit: 'percent' }], ['20 percent', { question: 'What is it in %?' }],
+    ['20 rounds', { question: 'How many rounds does it take?' }], ['20 cubic metres', { question: 'How many cubic metres does it hold?' }],
+  ];
+  for (const [typed, of] of same) assert.equal(readNumber(typed, of), 20, `${typed}, ${JSON.stringify(of)}`);
+  const other = [
+    ['20 metres', { unit: 'm³' }], ['20 metres', { unit: 'cubic metres' }], ['20 square metres', { unit: 'm³' }], ['20 metres', { unit: 'm/s' }], ['20 MW', { unit: 'mW' }], ['20 g', { unit: 'kg' }],
+    ['20 metres', { question: 'How many cubic metres does it hold?' }], ['20 metres', { question: 'How many metres per second is that?' }], ['20 metres', { unit: 'cm', question: 'How many metres?' }],
+  ];
+  for (const [typed, of] of other) assert.ok(Number.isNaN(readNumber(typed, of)), `${typed}, ${JSON.stringify(of)}`);
 });
 
 test('curly quotes count as straight ones where the answer has straight ones, or none', () => {

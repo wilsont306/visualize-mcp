@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, openHost, until, now, press, at, goTo, toStep, setWidth, steady, claude, show, quicksortOf, blockOf } from './harness.js';
+import { TONES, ON_TONES } from '../src/page/palette.js';
 
 useHost(['quicksort', 'balisong-y2k']);
 
@@ -433,6 +434,48 @@ test('parts of one kind and colour are one line of the key, and where most parts
       // The key starts on the edge of the card's words.
       const [key, words] = await now(frame).evaluate((step) => ['.rig-key', '.card-title'].map((part) => step.querySelector(part).getBoundingClientRect().left));
       assert.ok(Math.abs(key - words) <= 1, `${width}px: ${key}, ${words}`);
+    });
+  }
+});
+
+test('a name on a part reads on it: 4.5 to 1 on every tone', async () => {
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const [tone, ground] of Object.entries(TONES)) {
+    const [a, b] = [light(ground), light(ON_TONES[tone])].sort((p, q) => q - p);
+    assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${tone}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
+  }
+});
+
+test('in a low window a press on “+N” turns a page: the next steps after those that showed, and with a press or two more the last', { timeout: 60000 }, async () => {
+  const { lesson } = results.quicksort.result.structuredContent;
+  const note = blockOf('quicksort', 'note');
+  const blocks = Array.from({ length: lesson.blocks.length < 12 ? 12 : lesson.blocks.length }, (_, k) => ({ ...note, id: `n${k}`, title: `Note ${k + 1}` }));
+  for (const [height, most] of [[600, 1], [420, 2]]) {
+    await lessonIn({ width: 1280, height, lesson: { blocks } }, async ({ frame }) => {
+      const shown = () => frame.evaluate(() => [...document.querySelectorAll('#chips > li')].flatMap((li, k) => (li.hidden ? [] : [k])));
+      const total = await frame.locator('#chips > li').count();
+      let last = await shown();
+      let presses = 0;
+      while (last.at(-1) < total - 1) {
+        await frame.locator('#more-down').click();
+        await steady(frame);
+        const next = await shown();
+        presses += 1;
+        assert.ok(next.includes(last.at(-1) + 1), 'none is passed over');
+        if (next.at(-1) < total - 1) assert.equal(next[0], last.at(-1) + 1, 'a whole page further');
+        assert.equal(await frame.evaluate(() => [...document.querySelectorAll('#chips > li')].indexOf(document.activeElement.closest('li'))), last.at(-1) + 1, 'with the keyboard on the first of them');
+        last = next;
+      }
+      assert.ok(presses <= most, `${height}px: ${presses} presses for ${total} steps`);
+      await frame.locator('#more-up').click();
+      await steady(frame);
+      const back = await shown();
+      assert.ok(back.includes(last[0] - 1) && back[0] < last[0], 'and back');
+      if (back[0] > 0) assert.equal(back.at(-1), last[0] - 1, 'a whole page');
+      if (process.env.SAY) console.log(`${height}px: ${presses} presses, ${total} steps, ${last.length} at the end`);
     });
   }
 });

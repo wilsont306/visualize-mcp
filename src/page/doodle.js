@@ -592,7 +592,9 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
     const { way: { lines }, side, box, leader } = at[i];
     return { on, text, number, lines, side, box, leader };
   });
-  return { S, share, compared: work.done, type, labels: set, forms, ideal, ML, MT, W: Math.min(ML + across + MR, room), H: MT + down + MB };
+  // The shapes that stand whole in one of solid ink, and all that each stands in.
+  const inInk = new Map(plan.parts.filter((p) => [...p.outer].some((q) => q.solid)).map((p) => [p.id, [...p.outer].map((q) => q.id)]));
+  return { S, share, inInk, compared: work.done, type, labels: set, forms, ideal, ML, MT, W: Math.min(ML + across + MR, room), H: MT + down + MB };
 }
 
 // The small text where a drawing stands, as fitLabels takes it.
@@ -649,7 +651,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
   let on = lit;
 
   function render(L) {
-    const { type, labels, forms, ML, MT, W, H } = L;
+    const { type, labels, forms, inInk, ML, MT, W, H } = L;
     svg.setAttribute('viewBox', `0 0 ${Math.ceil(W)} ${Math.ceil(H)}`);
     svg.style.maxWidth = `${Math.ceil(W)}px`; // no bigger than drawn, a pixel for a pixel
     groups.clear();
@@ -661,11 +663,14 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     const art = svgEl('g', { transform: `translate(${ML} ${MT})` });
     svg.replaceChildren(defs, art);
 
-    block.shapes.forEach((s) => {
+    // In the lesson's order, but a shape inside one of solid ink comes after it, or the ink would hide it.
+    const drawShape = (s) => {
       const rand = rng(hashSeed(`${seed}:${block.id}:${s.id}`));
       const o = forms.get(s.id);
       const g = svgEl('g', { class: `shape ${s.style ?? 'plain'} ${s.kind}`, 'data-shape': s.id });
       const fillable = o.closed && (s.style === 'filled' || s.style === 'shaded' || s.kind === 'region');
+      // On ink it stands on a patch of the paper, a little larger than itself, so that its own ink shows.
+      if (inInk.has(s.id)) g.append(svgEl('path', { d: o.closed ? closedD(o.pts) : d(o.pts), class: o.closed ? 'patch' : 'patch open' }));
       if (fillable) {
         // The hatching stops round the words that stand on it.
         const solid = s.style === 'filled';
@@ -695,7 +700,13 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
       }
       art.append(g);
       groups.set(s.id, g);
-    });
+    };
+    let waiting = [...block.shapes];
+    while (waiting.length) {
+      const next = waiting.find((s) => !(inInk.get(s.id) ?? []).some((id) => waiting.some((o) => o.id === id)));
+      drawShape(next);
+      waiting = waiting.filter((s) => s !== next);
+    }
 
     // The labels, each in its place, with a line into its shape unless it stands in it.
     for (const l of labels) {

@@ -577,6 +577,8 @@ export function start() {
           if (verdict) verdict.replaceWith(comment);
           else band.prepend(comment);
           verdict = comment;
+          // A hint is for the next try, and after a right answer there is none.
+          if (kindOf === 'right') for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
         }
         band.hidden = false;
         if (c.leaving) return;
@@ -1480,15 +1482,19 @@ export function start() {
     // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
     // by the same rule (lesson/check.js).
     const same = number ? (x, a) => Math.abs(x - a) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(a)) : sameText;
+    const read = (typed) => readNumber(typed, { unit: q.unit, question: q.q });
     const v = {
       q: q.q,
       kind: '',
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), typed.row),
-      needs: 'Type an answer first',
-      ready: () => Boolean(field.value.trim()),
+      // A number box that holds more or other than one number asks again: that is no try.
+      get needs() {
+        return field.value.trim() ? 'Type just one number' : 'Type an answer first';
+      },
+      ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
       grade() {
         const said = field.value.trim();
-        const given = number ? readNumber(said) : said;
+        const given = number ? read(said) : said;
         const count = number ? given : countOnly(said, q.q);
         const is = (a) => same(given, a) || (count !== given && same(count, a));
         const right = (number ? [q.answer] : q.accept).some(is);
@@ -3138,7 +3144,10 @@ export function start() {
     if (!on && pointer) pointer = 'done';
     if (on === namesOut || (on && !outline)) return;
     namesOut = on;
-    if (!on) rove($('chips')); // the rail is round the step they are on again
+    if (!on) {
+      paged = null;
+      rove($('chips')); // the rail is round the step they are on again
+    }
     layoutSteps();
   }
   const keyOnStep = () => $('chips').contains(document.activeElement) && document.activeElement.matches(':focus-visible');
@@ -3196,10 +3205,32 @@ export function start() {
       else to = down;
     }
   }
+  // The next lot of them, as a page is turned: as many as fit from part k on (by 1), or up to it (by -1), and more before
+  // it where the end is reached with room to spare.
+  function pageOf(sizes, k, by, room, end) {
+    const last = sizes.length - 1;
+    const fits = (from, to) => from >= 0 && to <= last && sizes.slice(from, to + 1).reduce((sum, size) => sum + size, (from > 0 ? end : 0) + (to < last ? end : 0)) <= room;
+    let [from, to] = [k, k];
+    const grow = (way) => {
+      for (;;) {
+        // An end reached needs no room to say so, as in around().
+        const next = (way > 0 ? [to + 1, last] : [from - 1, 0]).find((j) => (way > 0 ? j > to && fits(from, j) : j < from && fits(j, to)));
+        if (next === undefined) return;
+        if (way > 0) to = next;
+        else from = next;
+      }
+    };
+    grow(by);
+    grow(-by);
+    return [from, to];
+  }
   // The steps down the side never scroll in themselves: where they are taller than their room, the ones round the step you
   // are on show, or round the one the arrows moved to (the Tab stop, which so always shows), and at each end cut short a
   // button says how many more there are. While one of them is held down (pressed) they stay as they are: a press is not
   // lost as the frame or the card changes height beside them.
+  // After a press on such an end they show the next lot from there (paged: the step it starts at, and which way), until the
+  // keyboard goes on out of it or the names go.
+  let paged = null;
   let pressed = null;
   addEventListener('pointerdown', (e) => (pressed = e.button === 0 ? e.target.closest('#ol-box button') : null), true);
   addEventListener('click', () => (pressed = null), true); // let go, before what the press does
@@ -3220,7 +3251,13 @@ export function start() {
     const end = ends[0].offsetHeight;
     const head = $('chips').getBoundingClientRect().top - end - rail.getBoundingClientRect().top;
     const k = items.findIndex((item) => item.firstChild.tabIndex === 0);
-    const [first, last] = around(tall, k, stepsRoom(head + 10 * tall[0]) - head, end);
+    const room = stepsRoom(head + 10 * tall[0]) - head;
+    const start = paged ? items.findIndex((item) => item.firstChild.dataset.step === paged.step) : -1;
+    let [first, last] = start < 0 ? [0, -1] : pageOf(tall, start, paged.by, room, end);
+    if (k < first || k > last) {
+      paged = null;
+      [first, last] = around(tall, k, room, end);
+    }
     items.forEach((item, j) => (item.hidden = j < first || j > last));
     for (const [button, more, where] of [[ends[0], first, 'above'], [ends[1], items.length - 1 - last, 'below']]) {
       button.hidden = !more;
@@ -3265,6 +3302,7 @@ export function start() {
       const next = end === ends[0] ? items.findIndex((item) => !item.hidden) - 1 : items.findLastIndex((item) => !item.hidden) + 1;
       const { step } = items[next].firstChild.dataset;
       nameSteps(true);
+      paged = { step, by: end === ends[0] ? -1 : 1 };
       goTo($('chips'), itemFor($('chips'), step), { preventScroll: true });
     });
   }

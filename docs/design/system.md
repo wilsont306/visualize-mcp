@@ -249,7 +249,7 @@ out again as a step grows past that height.
 - The rail never scrolls inside itself, with its names out or without. Inline it is as tall as the card, or as ten rows
   beside a shorter one; in the side panel and full screen it ends with the window. When its rows are taller than that, it
   shows the ones around the current step and "+N" at each cut end. "+N" brings the names out, with the rows at that end
-  and the keyboard on the nearest one it counted.
+  and the keyboard on the nearest one it counted. It turns a page: that one comes first, and after it as many more as fit.
 - Under 360px: the Ask button shows its icon only (44 × 44, named "Ask about this step", as at every width). The track shows
   the slots around the current step with "+N" at each cut end when they don't all fit.
 
@@ -434,7 +434,8 @@ Five kinds. One state set for all of them.
   and looks chosen only while it is the one picked again, until it is checked.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
-  on a missed practice problem, "Change your answer first".
+  on a missed practice problem, "Change your answer first". A number box that holds anything but one number, with its own
+  unit or none, says "Type just one number": it takes no first number out of a text, and it is no try.
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced
@@ -483,7 +484,7 @@ Five kinds. One state set for all of them.
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
-- Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. One that fills in a
+- Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. With "Correct" the hint goes. One that fills in a
   place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes.
 - A practice problem's worked solution is a fold, "Compare with the worked solution", open where the answer was picked, not
   typed: picking shows no working.
