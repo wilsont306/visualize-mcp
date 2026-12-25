@@ -64,7 +64,7 @@ export const turn = ({ row, r, t }) => {
   return [...out, ...out.slice(0, -1).reverse().map(({ p: [u, v], h }) => ({ p: [-u, v], h }))];
 };
 // The coil begins and ends at the ring: a wire goes from each half to the first wire of its side.
-export const lead = (side, n = 14) => { const [a, b, c] = [[.44, -.4], [.86, -.8], WIRES[0].at]; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [0, 1].map((k) => side * ((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k])); }); };
+export const lead = (side, n = 14) => { const [a, b, [x, y]] = [[.44, -.4], [.8, -.76], WIRES[0].at], far = Math.hypot(b[0] - x, b[1] - y) / (WIRE - .02), c = [x + (b[0] - x) / far, y + (b[1] - y) / far]; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [0, 1].map((k) => side * ((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k])); }); };
 
 /* ---- Current, field and push ---- */
 // Which way the current goes in a side of the coil when the core has turned so far (0: as it is drawn): 1 towards the reader, -1 away from him, 0 not at all. The brush above brings it, and the half of the ring that is above takes it on.
@@ -83,7 +83,7 @@ export const push = (side) => [[side * 1.25, side * .97], [side * 1.25, side * 1
 export const spin = (side) => [1.02, (side > 0 ? 0 : TAU / 2) + 6 * RAD, (side > 0 ? 0 : TAU / 2) + 70 * RAD];
 
 // Up close one wire of each side shows how the three stand to each other: the current goes along it, the field across it, and the push at right angles to both. Arrows from place to place in the scene, all through one point over the end of the wire.
-export const rule = (L, side) => { const c = place(L, WIRES.find((w) => w.side === side && w.row && !w.t).at, UP.coil), over = (x, y, z) => [c[0] + x, c[1] + y, c[2] + z], up = current(side) > 0; return { at: c, field: [over(-.5, .24, 0), over(.5, .24, 0)], current: up ? [over(0, .02, 0), over(0, .8, 0)] : [over(0, .8, 0), over(0, .02, 0)], push: [over(0, .24, 0), over(0, .24, side * .66)] }; };
+export const rule = (L, side) => { const c = place(L, WIRES.find((w) => w.side === side && w.row && !w.t).at, UP.coil), over = (x, y, z) => [c[0] + x, c[1] + y, c[2] + z], up = current(side) > 0, h = .46; return { at: over(0, h, 0), field: [over(-.34, h, 0), over(.5, h, 0)], current: up ? [over(0, .02, 0), over(0, .98, 0)] : [over(0, .94, 0), over(0, .03, 0)], push: [over(0, h, 0), over(0, h, side * .62)] }; };
 
 /* ---- The battery and its wires ---- */
 export const CELL = { r: .42, top: -1.02, foot: 1.1, cap: -.42, nub: .15 };

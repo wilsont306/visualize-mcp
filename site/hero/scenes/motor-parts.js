@@ -4,8 +4,8 @@ import { letters, shapes } from '../letters.js';
 import { CELL, CORE, FLOOR, LINES, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, place, plan, push, rule, shaft, sight, sign, spin, turn, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in. North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
-// NEAR: from how many pixels to a unit the small things show.
-const NEAR = 115, INK = 0x1f2f57, P = {
+// NEAR: how far off the reader stands when what is only there up close begins to come, and when it has.
+const NEAR = [5.1, 4.85], INK = 0x1f2f57, P = {
   north: [0xb8463f, 0xee8f7f], northInk: 0x7a2323, south: [0x5577c4, 0xa9c0ee], southInk: 0x243c80, gold: [0xc98a3c, 0xf3cd92], goldInk: 0x74480f, field: [0x6f69b5, 0x9a95d2], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
   steel: [0x9cb3da, 0xf7f9fe], steelInk: 0x5d77a8, rim: 0xf6f8fd, floor: 0xd3dff3, cream: [0xe6d5a6, 0xfaf1d8], creamInk: 0x7d6a35, carbon: [0x55607f, 0x7f8aa8],
 };
@@ -15,8 +15,8 @@ export function* parts(phone) {
   // What lies on the page at [u, v] from the shaft, there where one sees it so high up. A thing goes straight down from its upper face.
   const spot = (p, h) => place(L, p, h), at = (h) => (p) => { const [x, , z] = spot(p, h); return [x, z]; }, on = ({ outer, holes }, h) => ({ outer: outer.map(at(h)), holes: holes.map((l) => l.map(at(h))) }), beside = ({ outer, holes }, u) => ({ outer: outer.map(([a, b]) => [a + u, b]), holes });
   const print = (p, words, u, v, size, h, top = INK) => { for (const s of shapes(letters(words, u, v + size * .34, size, .5))) p.sheet(on(s, h), { y: h, t: .02, top, side: top, bevel: .003 }); };
-  // A wire as a pen draws it: round, with a line along either side of it as the reader sees them
-  const wire = (p, points, r, { top, print, pen, sides = 8 }) => { const l = points.map((q) => V(...q)), thick = typeof r === 'function' ? r : () => r; p.rod(points, r, { top, print, sides }); for (const s of [-1, 1]) p.pen(l.map((q, i) => { const along = l[Math.min(l.length - 1, i + 1)].clone().sub(l[Math.max(0, i - 1)]); return q.clone().addScaledVector(along.cross(sight(L, q)).normalize(), s * thick(i / (l.length - 1))).toArray(); }), pen); };
+  // A wire as a pen draws it: round, with a line along either side of it as the reader sees them, except where it goes straight away from him
+  const wire = (p, points, r, { top, print, pen, sides = 8 }) => { const l = points.map((q) => V(...q)), thick = typeof r === 'function' ? r : () => r; p.rod(points, r, { top, print, sides }); const rims = [[[], []]]; l.forEach((q, i) => { const side = l[Math.min(l.length - 1, i + 1)].clone().sub(l[Math.max(0, i - 1)]).normalize().cross(sight(L, q)); if (side.length() < .42) { if (rims.at(-1)[0].length) rims.push([[], []]); return; } side.setLength(thick(i / (l.length - 1))); rims.at(-1)[0].push(q.clone().add(side).toArray()); rims.at(-1)[1].push(q.clone().sub(side).toArray()); }); for (const rim of rims.flat()) if (rim.length > 1) p.pen(rim, pen); };
   const dart = (p, [from, to], { top, print, pen }) => { const a = V(...from), b = V(...to), n = a.clone().lerp(b, 1 - .2 / a.distanceTo(b)); wire(p, [a.toArray(), n.toArray()], .03, { top, print, pen, sides: 10 }); wire(p, [n.toArray(), b.toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); wire(p, [n.toArray(), n.clone().lerp(b, -.012).toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); };   // an arrow that stands in space
 
   /* The housing: a rim of thin steel, and inside it goes down to a pale floor */
@@ -42,7 +42,7 @@ export function* parts(phone) {
 
   /* The coil: its wires, cut through, copper in a skin of varnish; each goes round behind the core and comes back at the other side. A dot says where the current comes towards the reader, and a cross where it goes away. */
   {
-    const p = pile(), signs = pile(), h = UP.coil, copper = { top: 0xe3a85c, print: 0xe2ab63, pen: [P.goldInk, .85, 1] };
+    const p = pile(), signs = pile(), h = UP.coil, copper = { top: 0xf0bb73, print: 0xecb974, pen: [P.goldInk, .85, 1] };
     for (const one of WIRES) {
       if (one.side > 0) wire(p, turn(one).map((q) => { const [x, z] = at(h)(q.p); return [x, q.h, z]; }), WIRE, copper);
       const { side, at: c } = one, [u, v] = c, top = h + .012; p.sheet(on(circle(WIRE, c, 22), h), { y: h, t: .05, top: 0xb9742c, side: 0xe0a458, print: 0xe2ab63, bevel: .006, pen: [P.goldInk, 1, 1.25] }).sheet(on(circle(WIRE - .03, c, 20), top), { y: top, t: .014, top: 0xf6d09a, side: 0xe9b873, print: 0xf3cd92, bevel: .004 });
@@ -86,7 +86,7 @@ export function* parts(phone) {
       for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), .17, .38, .42), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? P.push[0] : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] });
       const [r, from, to] = spin(side), y = UP.core + .045; q.sheet(on(around(r, from, to, .1, .3, .3), y), { y, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
     } yield thing('push', p); yield thing('push', q);
-    const three = { field: { top: 0x8b86c9, print: P.field[1], pen: [P.fieldInk, .8, 1] }, current: { top: 0xf0be78, print: 0xedbb74, pen: [P.goldInk, .8, 1] }, push: { top: 0x66b3a6, print: 0x6fbdb0, pen: [P.pushInk, .8, 1] } };
+    const three = { field: { top: 0x8b86c9, print: P.field[1], pen: [P.fieldInk, .8, 1] }, current: { top: 0xffdf9e, print: 0xf8d595, pen: [P.goldInk, .9, 1.1] }, push: { top: 0x66b3a6, print: 0x6fbdb0, pen: [P.pushInk, .8, 1] } };
     for (const name in three) { const one = pile(); for (const side of [-1, 1]) dart(one, rule(L, side)[name], three[name]); yield thing(name, one, { from: NEAR, bare: true }); }
   }
 

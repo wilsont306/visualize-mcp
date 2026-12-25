@@ -5,7 +5,7 @@ import { CELL, CORE, LINES, SLEEVE, SPRING, WALL, WIRE, WIRES, arrow, brush, cab
 import { INK, printer } from './print.js';
 
 // N, S and F already mean something here, so what has to be named has numbers. Where they stand, [right, down] from the shaft; on a phone they stand in a row above it.
-const SIGNS = { core: [-3.5, 1.72], magnet: [-3.72, -.62], brush: [3.12, -1.62], commutator: [3.45, -.78], coil: [3.5, .42], battery: [4.55, .5] }, ROW = { magnet: -2.6, commutator: .02, coil: 2.55 };
+const SIGNS = { core: [-3.5, 1.72], magnet: [-3.72, -.62], brush: [3.12, -1.62], commutator: [3.45, -.78], coil: [3.5, .42], battery: [4.55, .5] }, ROW = { magnet: -2.6, commutator: .5, coil: 2.55 };
 
 export default function page({ spot, u, W, H, phone, letters }) {
   const L = plan(phone), p = printer(spot, u, W, H), [a, b] = L.axis, on = ([x, y]) => [W / 2 + (a + x) * u, H / 2 + (b + y) * u], flat = (line) => line.map(on), shape = ({ outer, holes }, use) => p.shape([outer, ...holes].map(flat), use), beside = ({ outer }, x) => ({ outer: outer.map(([c, d]) => [c + x, d]), holes: [] });
