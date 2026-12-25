@@ -295,8 +295,13 @@ test('the teach tool asks for lessons that teach', async () => {
   const { tools } = await client.listTools();
   const teach = tools.find((t) => t.name === 'teach').description;
   for (const rule of [
-    /words a newcomer knows/,
-    /explain each term .* the first time it appears/i,
+    /write what teaches as for a bright five-year-old: .*captions, hints, every why and because, solutions/i,
+    /what asks \(questions, options, problems, code\) stays at the level of the course/i,
+    /start from something they have seen or done .*one comparison per idea/i,
+    /about twelve words\. Say who does what/,
+    /everyday words first, the course's word last, once the idea stands/i,
+    /an expert agrees with every sentence.*Leave out no fact, unit or condition/,
+    /never talking down/,
     /predict question before the block that shows its answer/,
     /quiz and practice ask only about what an earlier block taught/i,
     /one goal/i,

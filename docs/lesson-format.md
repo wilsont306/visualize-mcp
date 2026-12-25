@@ -4,7 +4,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Research brief (`save_research`)
 
-`research_plan({ topic, kind, minutes? })` says what to look up and when to stop, since the student is waiting: 3 sources, the facts and the mistakes in hand, after about 6 to 10 searches. Before the search the model writes the student a sentence or two: what it is in plain words, or what to get ready, and that a lesson is coming. `minutes` is how long the student has, when they say so. Under 8, the plan asks for one small part of the topic in 3 or 4 blocks, after about 4 searches, with the rest offered in the chat; from 15, for a lesson of about ten minutes and then the next part.
+`research_plan({ topic, kind, minutes? })` says what to look up and when to stop, since the student is waiting: 3 sources, the facts and the mistakes in hand, after about 6 to 10 searches. It also asks for an everyday thing each idea is like, and where the likeness stops: the lesson starts from it. Before the search the model writes the student a sentence or two: what it is in plain words, or what to get ready, and that a lesson is coming. `minutes` is how long the student has, when they say so. Under 8, the plan asks for one small part of the topic in 3 or 4 blocks, after about 4 searches, with the rest offered in the chat; from 15, for a lesson of about ten minutes and then the next part.
 
 | Field | Rules |
 |---|---|
@@ -32,11 +32,12 @@ A lesson that breaks a rule is refused with every problem listed, each with the 
 Write for someone who wants to learn this now:
 
 - One goal, small enough for about ten minutes in 4 to 8 blocks. For a bigger topic, teach the first part and offer the next in the chat.
-- The goal in words a newcomer knows, and each term explained in plain words the first time it appears.
+- The goal in words a newcomer knows.
+- What teaches as for a bright five-year-old, what asks at the level of the course (see **What teaches, and what asks** below).
 - `level` (`beginner`, `intermediate` or `advanced`) is where the lesson really starts; if it builds on a skill, the first block says so.
 - A `title` on every block that names its idea: "Partition around a pivot", not "Quiz".
 - A `summary` on every block that says what the step is for: "Guess first: what does a sorted list do?".
-- One idea per note, and one action per step, starting with a verb. Short, direct sentences and no filler. A note is at most 360 characters and a step at most 200.
+- One idea per note, and one action per step, starting with a verb. No filler. A note is at most 360 characters and a step at most 200.
 - Where a rule doesn't hold everywhere, say where it stops, in the block that gives it: "about 12 h 25 min later, on most coasts".
 - A path: a short idea, then something to do with it, then the next idea.
 - A predict question before the block that shows its answer. Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose `because` teaches it.
@@ -51,6 +52,24 @@ Write for someone who wants to learn this now:
 
 `title`, `summary`, `because`, `again`, `wrong` and `keyPoints` are optional, so a lesson without them is shown. When `teach` shows a lesson, its result says in a line for each what the next one should do better: the choice and predict questions with no `because`, the blocks with no `title`, the questions whose right option is the longest (when that is more than half of three or more with options, each `again` counted), each `again` with the same right answer as its question, and a lesson with no `keyPoints`. A block with no `summary` gets a short line made from what it has, such as "2 problems to work out". An `again` is checked like the question or problem it stands in for; the page drops one it cannot read and shows the question or problem without it. It does the same with a problem's `wrong`, an order or label question's `because`, a block's `summary`, a diagram's `text` and the lesson's `keyPoints`.
 
+**What teaches, and what asks.** A lesson teaches in its notes, steps (with their tips, mistakes and reasons), captions, a drawing's text, stages, tables, the backs of cards, hints, every `why` and `because`, notes on code, worked solutions, summaries and key points. All of that is written as for a bright five-year-old. It asks in its goal, questions, options, problems and code: they stay what a class or an exam asks, in the course's own words. What teaches:
+
+- Starts from something they have seen or done: an umbrella in the wind, a queue, a tug of war. One comparison per idea, the same one all through where it holds. Then what happens, then why.
+- Has one idea a sentence, in about twelve words, and says who does what: "the magnet pushes the wire", not "a force acts on the conductor".
+- Has everyday words first and the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on it uses that word.
+- Is true. An expert agrees with every sentence, and the comparison holds in the point it is used for. Where it would mislead, a few words say so. No fact, unit, condition or source goes missing, and a formula comes after the idea it writes down.
+- Is shorter, not longer, and never talks down: no baby talk, no "imagine you are", no praise, no jokes that need explaining, no exclamation marks, no filler ("let's", "in this lesson", a recap of what was just said).
+
+A caption before: "Hydroxide comes from the left with a pair of electrons (the orange stick). Watch what happens to the old bond (the brown stick) at the same time." And after: "The carbon in the middle can hold four hands. All four are taken. Now the orange one comes from behind and wants in. As it grabs on, the brown one lets go." Only then: "The orange one is hydroxide, the brown one bromine."
+
+`teach` reads what teaches, and its result names up to 8 sentences a reader has to stop at, each with its field and what makes it hard:
+
+- A stretch of more than 20 words without a stop (a full stop, colon, semicolon or dash), in any language that puts spaces between its words.
+- A word of the course before its idea: not an everyday word (`src/lesson/everyday.js`), used more than once and in the research, while nothing up to there has said what it is. English only.
+- A noun for a deed ("the rotation of the coil"), which hides who does what. English only.
+
+It never remarks on what asks. The lesson is shown all the same, and the model is asked to say these again and to call `teach` once more; what can't be said more simply may stay. It would rather miss a hard sentence than name one that is fine (`src/lesson/plain.js`).
+
 **Photos.** The lesson, a `note`, and each item of a `steps` block can have an `image`: `{ file, alt, caption? }` or `{ search, alt, caption? }`. Give the lesson a photo of the goal, and steps a photo where it shows the move or the state better than words. Photos come from Wikimedia Commons. `file` is the exact name of a file there (the part after "File:", at most 240 characters, the longest Commons takes). `search` is a few words, and the server picks the best match: use it when the exact picture doesn't matter.
 
 Use a photo you have seen. The `find_photos` tool takes `search`, 1 to 3 sets of a few words for what the photo should show (nothing about the student), or `files`, 1 to 6 exact names. It gives up to 6 photos, best match first: each one's exact name, what Commons says it shows, its size, licence and author, and a small picture, 250 px wide. A picture that doesn't come, or is too big for a chat, is left out, and the photo's text says so. When you choose:
@@ -62,7 +81,7 @@ Use a photo you have seen. The `find_photos` tool takes `search`, 1 to 3 sets of
 
 When the lesson is taught, the server looks each photo up. A file that does not exist refuses the lesson, and the page gets a sized image with its author and licence for the credit line. `teach`'s result says what Commons says each photo shows, beside where the lesson uses it, so a photo in the wrong place stands out. If Commons cannot be reached, or answers with an error, named photos are shown unchecked, credited to Commons with a link, and searched ones are left out.
 
-**Questions to ask.** Any block can have `ask`: up to 2 questions, each about 60 characters (at most 120), two lines on a button, that a curious student would ask at that step ("Why does the duckling follow the first thing it sees?"). The page's **Ask** button opens a short list to tap: the question for where the student is (a hint on a check, why after a miss), then the block's `ask`, then a few the page makes for the kind of step. The one they tap goes to the chat as their message, with the lesson's topic, the step and what they did there. On a quiz, practice or code block, the block's `ask` shows once the block is answered, so it may build on the answer; on flashcards, once the card in play is turned. The page drops an `ask` it cannot read and shows the block without it.
+**Questions to ask.** Any block can have `ask`: up to 2 questions, each about 60 characters (at most 120), two lines on a button, that a curious student would ask at that step ("Why does the duckling follow the first thing it sees?"). The page's **Ask** button opens a short list to tap: the question for where the student is (a hint on a check, why after a miss), then the block's `ask`, then a few the page makes for the kind of step. On a step that teaches, one of them is "Explain it like I'm 5": it asks the chat for that step in the simplest words, with a new comparison. The one they tap goes to the chat as their message, with the lesson's topic, the step and what they did there. On a quiz, practice or code block, the block's `ask` shows once the block is answered, so it may build on the answer; on flashcards, once the card in play is turned. The page drops an `ask` it cannot read and shows the block without it.
 
 `pace` is `steps` (the default) or `page`. With `steps`, the page shows one step at a time: each block has a card of its own, and the list of steps keeps how each one went. Quizzes and practice ask one question at a time. After the last block, each question and practice problem the student missed or skipped comes back on a card of its own (as its `again`, if it has one), then a recap asks the student to explain the goal in their own words for the tutor to check, counts how the questions went, and lists the steps to go over. With `page`, every block is open at once. Either way the student can move freely (the outline of steps jumps to any step, and any question can be skipped) and switch between the two in the page's settings.
 

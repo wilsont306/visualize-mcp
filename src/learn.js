@@ -14,6 +14,7 @@ import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontex
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
+import { plainNotes } from './lesson/plain.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
@@ -110,8 +111,10 @@ const HOST_FONTS = ['https://assets.claude.ai'];
 const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS])];
 
 // How to answer the student, said once in the instructions and again, in the same words, in teach's result: a question
-// about the topic in full, in the chat beside the lesson; what the lesson asks them, a hint first.
-const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain this another way". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place.`;
+// about the topic in full, in the chat beside the lesson; an explanation as the lesson's own are written; what the lesson
+// asks them, a hint first.
+const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place.`;
+const PLAIN_RULE = "Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise.";
 const HINT_RULE = 'Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again.';
 
 // The search takes minutes, so the student gets something to read first. Said in the same words in the instructions, in
@@ -124,6 +127,7 @@ export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, un
 
 While the student works through a lesson, tutor them; don't lecture:
 - ${TOPIC_RULE}
+- ${PLAIN_RULE}
 - ${HINT_RULE}
 - Keep replies short: one idea at a time, ending with something for them to do or answer.
 - When they get something wrong, say which part was right, then point at the step where it went wrong.
@@ -227,6 +231,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
+      "Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.",
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
@@ -286,12 +291,12 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : lessonNotes(lesson)),
+      ...(practice ? [] : [...lessonNotes(lesson), ...plainNotes(lesson, brief)]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
       ...(practice ? [] : [`The page opens on the goal${media.lesson ? ', its photo' : ''} and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.`]),
-      `Tutor, don't lecture. ${TOPIC_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
+      `Tutor, don't lecture. ${TOPIC_RULE} ${PLAIN_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
   }
@@ -317,14 +322,20 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   // ---- Tools -------------------------------------------------------------------------------------------------------
 
-  const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). It works for any topic: a skill (a balisong trick, a dance move), an algorithm or a concept.
+  const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id), on any topic: a skill (a balisong trick, a dance move), an algorithm or a concept.
 
-The page opens on the goal, its photo and every step's title, with "Start" and "Test me first" (from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap: they explain the goal in their own words, sent to you, and see what to go over. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
+The page opens on the goal, its photo and every step's title, with "Start" and "Test me first" (from check to check: questions, problems, code and algorithm practice), then shows one block at a time. When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap: they explain the goal in their own words, sent to you, and see what to go over. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
+
+Write what teaches as for a bright five-year-old: notes, steps, captions, hints, every why and because, solutions, summaries and key points. What asks (questions, options, problems, code) stays at the level of the course, in its words. In what teaches:
+- Start from something they have seen or done (an umbrella in the wind, a queue, a tug of war): one comparison per idea, the same one all through. Then say what happens, then why.
+- One idea a sentence, about twelve words. Say who does what: "the magnet pushes the wire", not "a force acts on the conductor".
+- Everyday words first, the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on, use it.
+- True: an expert agrees with every sentence, and the comparison holds in the point you use it for. Where it would mislead, say so in a few words. Leave out no fact, unit or condition. A formula comes after the idea it writes down.
+- Shorter, not longer, and never talking down: no baby talk, no "imagine you are", no praise, no jokes, no exclamation marks, no filler ("let's", "in this lesson", a recap of what was just said).
 
 Make a lesson someone can learn from now:
 - One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
 - Write "goal" as one sentence that starts with a verb: what they will be able to do ("Explain why ice floats."). The recap asks it back as a question.
-- Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
 - Give every block a "summary": a short line, about 40 characters, that says what the step is for and does not repeat its title ("Guess first: what does a sorted list do?"). The page shows it under the step's name in the outline of steps.
@@ -340,7 +351,7 @@ Make a lesson someone can learn from now:
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
 
-Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
+A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
 Photos make a lesson faster to follow. Give the lesson an "image" of the goal (the result, done right), and give steps an "image" where a photo shows the move or the state better than words. Use photos you have seen: find_photos shows them, each with the exact name for "file". A step's photo has to show what the step says at that moment, from the student's side where that matters. When two parts could be mixed up, name them in the caption ("the taped tip is the tail"); "alt" is what is really in the picture. "search" is for when the exact picture does not matter. A GIF loops with no way to stop it, so prefer a still unless the motion is the point. A file that does not exist is refused.
 
@@ -354,7 +365,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, 
 - code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up: the student taps a line number to read one. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages, in tabs and not run, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes).
 - cycle: stages in order, each with what happens in it; loop, when the last leads back to the first.
 - compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.
-- flashcards: cards to turn over, for what has to be known by heart: terms, signs, numbers.
+- flashcards: cards to turn over, for what to know by heart: terms, signs, numbers.
 - quiz: choice and predict, order (items in the right order, each clear on its own: the page shuffles them), label (put a diagram's labels back). Options are alike in length and form, and each wrong one is a mistake learners make. They show in the order written, so vary the place of the right one. Each wrong option has a "why" (null for the right one), read before a second try: say what is wrong with that option, and leave the right answer and the way to it for them to find.
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem "wrong": 1 to ${LIMITS.wrong} likely wrong answers, each with a "why" that says what went wrong on the way there, without the right answer.
 
@@ -415,7 +426,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       'practice',
       {
         title: 'More practice',
-        description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. Same problem format as teach's practice block.",
+        description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. The problems stay at the level of the course; hints and worked solutions explain as to a bright five-year-old. Same problem format as teach's practice block.",
         inputSchema: INPUTS.practice,
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },

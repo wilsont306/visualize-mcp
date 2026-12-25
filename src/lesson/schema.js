@@ -24,7 +24,7 @@ export const some = (item, min, max, most = Math.max(2 * max, 12)) =>
     .max(most, { error: ({ input }) => `must have ${min} to ${max ?? most} entries, not ${input.length}` })
     .meta({ minItems: min, maxItems: max });
 // The sources a fact or a block comes from. Research has 20 at most, and to name one twice does no harm: no max is stated.
-export const sources = some(whole(1), 1, undefined, 2 * BRIEF_LIMITS.sources[1]).describe("Ids of the research's sources this comes from");
+export const sources = some(whole(1), 1, undefined, 2 * BRIEF_LIMITS.sources[1]).describe('Ids of its research sources');
 
 // ---- The research brief -----------------------------------------------------------------------------------------
 
@@ -75,9 +75,9 @@ const diagramRef = name.optional().describe('The id of a diagram block in this l
 // What every block has. How to write them is said once, in teach's description.
 const base = {
   id,
-  title: text(LIMITS.title).optional().describe("The block's idea, as its heading and in the outline of steps"),
-  summary: text(LIMITS.summary).optional().describe(`What the step is for, in about 40 characters (${LIMITS.summary} at most)`),
-  ask: some(text(LIMITS.ask), 0, LIMITS.asks).optional().describe(`Up to ${LIMITS.asks} questions a student would ask here, at most ${LIMITS.ask} characters each`),
+  title: text(LIMITS.title).optional().describe('Its idea, as its heading and in the outline of steps'),
+  summary: text(LIMITS.summary).optional().describe(`What it is for, in about 40 characters (${LIMITS.summary} at most)`),
+  ask: some(text(LIMITS.ask), 0, LIMITS.asks).optional().describe(`Up to ${LIMITS.asks} questions to offer, at most ${LIMITS.ask} characters each`),
 };
 // Each shape's id and style, said once for all of them (shapes, below).
 const style = z.enum(SHAPE_STYLES).optional();
@@ -90,7 +90,7 @@ const shape = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('region'), id: name, style, points: some(point, 3, LIMITS.points).describe('a closed outline, shaded inside') }),
 ]);
 
-const options = some(line, 2, LIMITS.options).describe("Alike in length and form, each wrong one a mistake learners make. Shown in this order: vary the right one's place");
+const options = some(line, 2, LIMITS.options).describe("Alike in length and form, each wrong one a real mistake. Shown in this order: vary the right one's place");
 const answer = whole(0, LIMITS.options - 1).describe('Index of the right option');
 const why = some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option, read before a second try, so without the right answer; null for the right one');
 const qhint = line.optional().describe("A nudge after a miss that doesn't give the answer away");
@@ -103,7 +103,7 @@ const again = (fields, without = 'kind') =>
   z
     .strictObject(Object.fromEntries(Object.entries(fields).map(([k, field]) => [k, bare(field)])))
     .optional()
-    .describe(`The same idea on a new case, without ${without}, for the review: clear by itself, with a different right answer`);
+    .describe(`For the review: a new case, without ${without}, clear by itself, with a different right answer`);
 
 const choiceFields = { q: line, options, answer, why, because, hint: qhint };
 const predictFields = { ...choiceFields, q: line.describe('A change or situation; the student predicts what happens') };
@@ -145,8 +145,8 @@ const joints = z.record(name, angle).refine((v) => Object.keys(v).length <= 2 * 
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
 const image = z
   .strictObject({
-    file: text(LIMITS.file).optional().describe('The exact name of a Wikimedia Commons file you have seen (find_photos gives it), such as "Rubik\'s cube.svg"'),
-    search: text(LIMITS.short).optional().describe('Or a few words to search Commons with, when the exact picture does not matter'),
+    file: text(LIMITS.file).optional().describe('The exact name of a Commons file you have seen, as find_photos gives it'),
+    search: text(LIMITS.short).optional().describe('Or words to search Commons with, when the exact picture does not matter'),
     alt: text(LIMITS.alt).describe('What is really in the picture, for people who cannot see it'),
     caption: text(LIMITS.alt).optional().describe('A few words under the photo, naming any parts that could be mixed up'),
   })
@@ -174,7 +174,7 @@ const block = z.discriminatedUnion('type', [
     items: some(
       z.strictObject({
         text: text(LIMITS.step).describe('One action, starting with a verb'),
-        image: image.describe('A photo of this step, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. Prefer a still to a GIF, which loops with no way to stop it, unless the motion is the point'),
+        image: image.describe('A photo, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. A still, not a GIF, which loops with no way to stop it, unless the motion is the point'),
         highlight,
         tip: line.optional(),
         mistake: line.optional(),
@@ -271,7 +271,7 @@ export const lessonSchema = z.strictObject({
   level: z.enum(LEVELS).optional().describe('Where the lesson really starts: beginner assumes nothing'),
   pace: z.enum(PACES).optional().describe('steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page'),
   goal: text(LIMITS.goal).describe('One sentence, in words a newcomer knows: what the student will be able to do. The page opens on it'),
-  image: image.describe('A photo of the goal: what the result looks like when it is done right. The page shows it first'),
+  image: image.describe('A photo of the goal: the result, done right. The page shows it first'),
   keyPoints: some(text(LIMITS.keyPoint), 2, LIMITS.keyPoints).optional().describe('What to remember, shown in the recap: the rule, where it stops, any limit that keeps them safe'),
   blocks: some(block, 1, LIMITS.blocks).describe('4 to 8 blocks, about ten minutes in all, shown in order'),
 });

@@ -32,6 +32,7 @@ export const PLAN = {
     `Search the web for ${L.sources[0]} or more sources from ${L.domains} or more websites, expert ones first (official docs, textbooks, well-known teachers). Note each exact URL and what it gave you; a page read only as a search extract counts, if its note says so.`,
     `Keep the facts the lesson needs (${L.facts[0]} or more), each citing its sources. Where sources disagree, or a simple rule stops being true (real coasts, a different machine), keep that as a fact too.`,
     'Collect the mistakes and wrong ideas learners have.',
+    'For each idea, note an everyday thing it is like, and where the likeness stops.',
     'Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal (what the result looks like done right) and of a step a photo shows better than words. It shows you the photos, each with the exact name the lesson uses. An abstract topic needs none.',
   ],
   skill: [
