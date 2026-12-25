@@ -12,6 +12,8 @@ export const at = ([n, h]) => [-n * METRE, FOOT - h * METRE], above = (z) => (FO
 export const eye = (phone) => (phone ? { at: [0, .05, .9], rise: 68 } : { at: [.06, .05, .33], rise: 62 });
 // Where he sees the foot of a wall that has its upper edge at a place, so high as `top`, and stands on something as high as `foot`. What of that lies between the two is hidden behind the wall.
 export const below = (phone) => { const [x, y, z] = reader(eye(phone)); return ([n, h], top, foot) => { const t = (top - foot) / (y - foot); return [mix(n, -x / METRE, t), mix(h, above(z), t)]; }; };
+// … and which place of the plan he sees at a place of the relief
+export const seen = (phone) => { const under = below(phone); return ([x, y, z]) => under([-x / METRE, above(z)], 0, y); };
 
 /* ---- The ways and rooms. Each reaches a hand into the next, so that together they are one hollow. ---- */
 const lane = (n0, h0, n1, h1, tall = 1.34) => [[n1, h1], [n0, h0], [n0, h0 + tall], [n1, h1 + tall]];   // a sloping passage, down or up from north to south, 1.2 m high measured across
@@ -86,6 +88,13 @@ const shaft = (from, ...line) => {
   return { line, y: (h) => from + rise * Math.max(0, h - a[1]) };
 };
 export const SHAFTS = [shaft(HEART - .03, [-15.2, 44.88], [-51.9, 80.6]), shaft(LINED - .03, [3.1, 50.45], [51.4, 81.2]), shaft(LINED - .03, [-3.4, 22.9], [-5, 23], [-50.4, 60.6]), shaft(LINED - .03, [3.4, 22.9], [5, 23], [15.76, 31.78]), shaft(LINED - .03, [25.2, 39.47], [53.8, 62.8])];
+// The core beside a place of the casing: 12 m in from the outline, which is further than the casing reaches, and a little lower; at the tip below the white stone there. Where a way with its white stone, a shaft or the hidden corridor lies in its place, the nearest one above or below that is clear of them.
+const others = nearestOf([BEHIND, ...SHAFTS.map(({ line }) => line)]);
+export const core = ([n, h]) => {
+  const low = clamp(h - 6, 1.5, TOP - 12), places = Array.from({ length: 80 }, (_, i) => low + (i % 2 ? -.5 : .5) * Math.ceil(i / 2)).map((h) => [Math.sign(n) * Math.max(0, wide(h) - 12), h]);
+  return places.find((p) => nearest(p) > 4.5 && others(p) > 2);
+};
+
 // … Below the level passage the ways and the white stone go down evenly to the ground, so that the way down is as straight as it is from every side, and comes out level with the rock.
 export const SINK = 19.5, lined = (h) => mix(.062, LINED, clamp(h / SINK)), way = (h) => mix(.034, WAY, clamp(h / SINK));
 export const BEDS = [0, -10.6, -14.6, -18.6, -22.4, -26, -29.8, -34].map((h, i) => ({ h, y: -.03 - i * .046, wave: (n) => (i ? .35 * Math.sin(n * .031 + i * 1.7) + .22 * Math.sin(n * .21 + i * 2.3) + .16 * Math.sin(n * .53 + i) : 0) }));

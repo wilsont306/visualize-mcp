@@ -1,6 +1,6 @@
 // Khufu's pyramid, cut open: what its parts are called and what is known of them, where their names stand, and how near one can go.
 import { lift } from '../sheets.js';
-import { DEEP, HEART, LINED, at, cased, dug, eye, lined, page, way } from '../plans/pyramid.js';
+import { DEEP, HEART, LINED, at, cased, core, dug, eye, lined, page, seen, stone, way } from '../plans/pyramid.js';
 import { story } from './pyramid-story.js';
 
 // What each part is called, and one thing to know about it. What nobody knows is said so.
@@ -25,8 +25,11 @@ const near = (spot) => ({
   slabs: { at: spot(89.4, 21.8, .22), r: .2, inner: [['hidden', spot(84.5, 20.95, DEEP), [.55, .62]]] }, hidden: { at: spot(86.6, 21.8, .2), r: .2 },
   pit: { at: spot(-3, -27, -.3), r: .5, rise: 62, inner: [['rock', spot(-24, -22, -.25), [.75, -.3]], ['well', spot(21.5, -20, dug(-20)), [-.75, -.4]]] }, blind: { at: spot(-14.5, -29.5, -.3), r: .4, rise: 62 }, well: { at: spot(33, 2, 0), r: .95, rise: 54 },
 });
-// What there is much of, one sees there where one has pointed.
-const here = { casing: (at) => ({ at, r: .42, inner: [['stone', [at[0] - Math.sign(at[0]) * .5, at[1], at[2] + .2], [Math.sign(at[0]) * -.6, .72]]] }), stone: (at) => ({ at, r: .3 }), rock: ([x, y, z]) => ({ at: [x, y, Math.min(z, 2.45)], r: .55 }), way: (at) => ({ at, r: .32 }), shaft: (at) => ({ at, r: .36 }) };
+// What there is much of, one sees there where one has pointed. `sees`: which place of the plan that is.
+const here = (spot, sees) => ({
+  casing(at) { const place = core(sees(at)); return { at, r: .42, inner: [['stone', spot(...place, stone(place)[0]), [Math.sign(at[0]) * -.6, .72]]] }; },
+  stone: (at) => ({ at, r: .3 }), rock: ([x, y, z]) => ({ at: [x, y, Math.min(z, 2.45)], r: .55 }), way: (at) => ({ at, r: .32 }), shaft: (at) => ({ at, r: .36 }),
+});
 const wide = (spot) => ({
   eye: eye(false), fit: { tall: 6.3, wide: 10, words: 200 }, rest: -.95, near: near(spot),
   names: [['gallery', spot(36.5, 28.2, LINED), [-3.35, -1.62]], ['mouth', spot(99.3, 16.9, LINED), [-5.0, .1]], ['casing', spot(-39.5, 93.6, cased(93.6)), [2.95, -2.05]], ['king', spot(-14.4, 47.2, HEART), [3.85, -.98]], ['queen', spot(-3.6, 23.6, LINED), [4.6, .1]], ['pit', spot(-5.2, -29.4, -.3), [4.95, 2.05], .17]],
@@ -42,8 +45,8 @@ export default {
   name: 'pyramid', action: 'Walk in',
   parts: PARTS, own: OWN, story,
   layout(phone) {
-    const { to } = lift(eye(phone)), { near, ...all } = (phone ? small : wide)((n, h, y) => to(...at([n, h]), y));
-    return { ...all, near(part, place) { const one = near[part] ?? here[part]?.(place); return one && { rise: 50, turn: 0, inner: [], ...one }; } };
+    const { to } = lift(eye(phone)), spot = (n, h, y) => to(...at([n, h]), y), { near, ...all } = (phone ? small : wide)(spot), there = here(spot, seen(phone));
+    return { ...all, near(part, place) { const one = near[part] ?? there[part]?.(place); return one && { rise: 50, turn: 0, inner: [], ...one }; } };
   },
   ground: () => ({ bounds: [-5.9, -3.7, 5.9, 3.7], heights: [-.9, .75], hole: [page().map(at)] }),
 };
