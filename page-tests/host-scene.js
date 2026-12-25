@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { useHost, load, openHost, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, load, openHost, results, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
 import { model } from '../src/scene/model.js';
 import { letters } from '../src/scene/names.js';
 import { LOOKS } from '../src/scene/look.js';
@@ -1935,6 +1935,18 @@ test('in the whole lesson each picture has its own answer, and is drawn once the
     await until(drawn, (all) => all.every(Boolean), 'all three to be drawn');
     await writeFile(join(SHOTS, 'scene-whole.png'), await snap(tab, frame));
   });
+});
+
+test('while the server puts the picture in, the card lists its step with the others', { timeout: 60000 }, async () => {
+  const host = await openHost({}, claude('light'));
+  try {
+    const { args } = results.quicksort;
+    await host.bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, blocks: [note('before'), { ...block('lock'), sources: undefined, picture: 'lock' }, note('after')] } } });
+    await until(() => host.frame.locator('#wait-size').textContent(), (line) => line.startsWith('3 steps'), 'the size of the lesson');
+    assert.deepEqual(await host.frame.locator('#wait-plan > li').allTextContents(), ['1Note before', `2${TITLES.lock}`, '3Note after']);
+  } finally {
+    await host.tab.close();
+  }
 });
 
 test('a picture is built while the student is on a card before it, so that the press that opens it has none of that to do', { timeout: 60000 }, async () => {

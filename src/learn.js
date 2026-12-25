@@ -28,7 +28,7 @@ export const MAX_CALL = 2 * 1024 * 1024;
 export const TOO_LARGE = `This call is too large: at most ${MAX_CALL / 1024 / 1024} MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one.`;
 
 export const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word, more = `${word}s`) => `${n} ${n === 1 ? word : more}`;
 // A text of at most max characters, as the limits count them. A longer one is cut after a word, or inside a very long one
 // (some languages put no spaces between words), and ends in ….
 const cut = (text, max) => {
@@ -176,7 +176,7 @@ export function createLearn(store, { page, bake, pictures = {}, fetch: fetchImpl
         ? [
             `Ready-made 3D ${fitting.length === 1 ? 'picture that may' : 'pictures that may'} fit. The student sees a page as in a textbook and answers its question; then the page turns into 3D, and the steps show why:`,
             ...fitting.map((name) => `- ${stock.told(name)}`),
-            `Where one shows what the lesson teaches, give it a block: { "type": "scene", "id": "${fitting[0]}", "title": "…", "picture": "${fitting[0]}" }. It draws, asks and explains by itself, so don't draw or ask the same elsewhere, and give its answer away nowhere before it: not in the goal, a title, a summary or a block. If none fits, leave them out.`,
+            `Where one shows what the lesson teaches, give it a block: { "type": "scene", "id": "${fitting[0]}", "title": "…", "picture": "${fitting[0]}" }. Its words are English and can't be changed: take one only for a lesson in English. It draws, asks and explains by itself, so don't draw or ask the same elsewhere, and give its answer away nowhere before it: not in the goal, a title, a summary or a block. If none fits, leave them out.`,
             '',
           ]
         : []),
@@ -238,7 +238,7 @@ export function createLearn(store, { page, bake, pictures = {}, fetch: fetchImpl
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
-      ...stock.fitting(brief.topic).map((name) => `- a scene with the ready-made 3D picture "${name}", if it shows what the lesson teaches (research_plan says what it asks)`),
+      ...stock.fitting(brief.topic).map((name) => `- a scene with the ready-made 3D picture "${name}", if it shows what the lesson teaches (research_plan says what it asks) and the lesson is in English, as its words are`),
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
@@ -284,7 +284,7 @@ export function createLearn(store, { page, bake, pictures = {}, fetch: fetchImpl
     }
     const scenes = named.blocks.filter((b) => b.type === 'scene');
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
-    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem'], [scenes.length, 'question beside a 3D picture']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
+    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem'], [scenes.length, 'question beside a 3D picture', 'questions beside 3D pictures']].filter(([n]) => n > 0).map((some) => plural(...some));
     const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
     const problemCount = count('practice', 'problems');
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
@@ -300,7 +300,7 @@ export function createLearn(store, { page, bake, pictures = {}, fetch: fetchImpl
             `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
             Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
             ...photos.notes,
-            ...(scenes.length ? ['What the 3D pictures ask and show, for when the student asks:', ...scenes.map((b) => `- ${stock.told(b.picture)}`)] : []),
+            ...(scenes.length ? ['What the 3D pictures ask and show, for when the student asks:', ...scenes.map((b) => `- ${stock.explained(b.picture)}`)] : []),
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),

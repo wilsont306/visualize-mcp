@@ -260,8 +260,9 @@ export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
 // checkLesson words them. In the lesson returned, "again" is read only on what takes it (choice and predict questions, and
 // practice problems); on any other question, it is a field the page does not know. Its text is read as the student reads
-// it (cleanLesson), and checked so. The lesson given is not changed.
-export function readLesson(given, { brief } = {}) {
+// it (cleanLesson), and checked so. The lesson given is not changed. wrongPicture is for a lesson as the chat sent it, with a
+// picture's name in the place of the picture (see findProblems).
+export function readLesson(given, { brief, wrongPicture } = {}) {
   const problems = [];
   const nothing = () => ({ lesson: null, leftOut: [], problems });
   const lesson = cleanLesson(given);
@@ -270,7 +271,7 @@ export function readLesson(given, { brief } = {}) {
   // problem a round finds is in something not yet left out or dropped, so each round leaves out or drops something, or
   // ends.
   for (;;) {
-    const found = findProblems(lesson, { brief, lenient: true, out });
+    const found = findProblems(lesson, { brief, wrongPicture, lenient: true, out });
     if (!found.length) break;
     problems.push(...found.map(say));
     for (const p of found) {

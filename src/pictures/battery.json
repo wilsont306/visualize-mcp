@@ -1,7 +1,7 @@
 {
   "v": 1,
   "id": "battery",
-  "checked": {"on": "2026-12-25", "sources": [{"title": "OpenStax, Chemistry 2e: 17.2 Galvanic Cells, 17.5 Batteries", "url": "https://openstax.org/books/chemistry-2e/pages/17-2-galvanic-cells"}, {"title": "Siyavula, Chemistry, grade 12: Electrochemical reactions", "url": "https://raw.githubusercontent.com/Siyavula/ieb-chemistry/master/EPUB/xhtml/chemistry-12/13-Electrochemical-reactions.section-01.html"}]},
+  "checked": {"on": "2026-12-25", "sources": [{"title": "OpenStax, Chemistry 2e: 17.2 Galvanic Cells, 17.5 Batteries", "url": "https://openstax.org/books/chemistry-2e/pages/17-2-galvanic-cells"}, {"title": "Siyavula, Physical Sciences, grade 12: 13.3 Galvanic and electrolytic cells", "url": "https://www.siyavula.com/read/za/physical-sciences/grade-12/electrochemical-reactions/13-electrochemical-reactions-03"}]},
   "caption": "A simple battery, cut open: zinc on the left, copper on the right. Books call it a galvanic cell.",
   "simplified": "Ions and electrons are far too large; one stands for many. The sulfate in the water from the start is left out. One real cell like this is too weak for a lamp.",
   "guess": {"q":"The lamp burns for a day. What has happened to the two metal strips, {zinc} and {copper}, by then?","options":["{zinc} is thinner, {copper} is thicker","{zinc} is thicker, {copper} is thinner","Both are thinner","Neither has changed: only charge moves"],"answer":0,"because":"Bit by bit {zinc} goes into the water and leaves electrons behind. They run through the wire to {copper}. There copper from the water takes them and becomes metal.","after":1},

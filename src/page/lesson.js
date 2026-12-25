@@ -3980,7 +3980,7 @@ export function start() {
   function waiting(args, now, whole) {
     if (lesson) return;
     const given = whole ? args : written(args);
-    const laidOut = whole && readLesson(given?.lesson).lesson;
+    const laidOut = whole && readLesson(given?.lesson, { wrongPicture: () => '' }).lesson; // a picture is only named yet: the server puts it in
     const { topic, goal, image, blocks } = laidOut || given?.lesson || {};
     const text = (v) => (isText(v) ? cleanText(v) : '');
     const about = text(PRACTISING ? given?.title : topic);

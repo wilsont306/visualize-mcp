@@ -82,9 +82,19 @@ test('a lesson with each picture by its name builds, and the page gets the pictu
     assert.deepEqual([read.problems, read.lesson?.blocks.length], [[], 2], name);
     // What the tutor has to know of it, with the names of its parts.
     assert.ok(text.includes(`- "${name}": ${picture.caption} It asks: "`), text);
+    if (picture.simplified) assert.ok(text.includes(picture.simplified), `${name}: and what is drawn otherwise than it is`);
     assert.doesNotMatch(text, /\{\w+\}|undefined/, name);
     assert.match(text, /marks 1 question beside a 3D picture by itself/);
   }
+  const two = lessonWith('heart');
+  two.blocks.push({ type: 'scene', id: 'more', title: 'Another', picture: 'eye' });
+  assert.match((await call('teach', { research: RESEARCH, lesson: two })).text, /marks 2 questions beside 3D pictures by itself/);
+});
+
+test('while the call is on its way the page counts a picture that is only named yet as a step', () => {
+  const read = readLesson(lessonWith('heart'), { wrongPicture: () => '' });
+  assert.deepEqual([read.problems, read.lesson.blocks.map((b) => b.title)], [[], ['First', 'Look inside']]);
+  assert.equal(readLesson(lessonWith('heart')).lesson.blocks.length, 1, 'but a lesson to show needs the picture itself');
 });
 
 test('what a picture was checked against stands among the lesson’s sources, under ids that no source of the research has', async () => {
@@ -99,6 +109,18 @@ test('what a picture was checked against stands among the lesson’s sources, un
   const again = (await call('teach', { research: own, lesson: lessonWith('heart') })).data;
   assert.equal(again.lesson.blocks[1].sources[0], 77);
   assert.equal(again.brief.sources.filter((s) => s.url === sources[0].url).length, 1);
+  // A lesson that cites nothing itself lists all of its research, and the picture's.
+  const alone = (await call('teach', { research: RESEARCH, lesson: { ...lessonWith('heart'), blocks: [lessonWith('heart').blocks[1]] } })).data;
+  assert.deepEqual(alone.brief.sources.map((s) => s.url), [...BRIEF.sources, ...sources].map((s) => s.url));
+});
+
+test('what a picture says it was checked against are pages to read, and none that nobody here could open', () => {
+  for (const [name, { checked }] of Object.entries(PICTURES)) {
+    for (const { url } of checked?.sources ?? []) {
+      assert.doesNotMatch(url, /github\.com|githubusercontent\.com/, `${name}: a page, not the file it is made from`);
+      assert.doesNotMatch(url, /usgs\.gov|nps\.gov/, `${name}: read only as a search quoted it`);
+    }
+  }
 });
 
 test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it is as before', async () => {
@@ -108,6 +130,8 @@ test('research_plan names the pictures that fit the topic, with what each asks a
   const heart = await plan(topics.heart);
   assert.match(heart, /Which valves are open while they eject blood\?" Right: "Pulmonary valve and Aortic valve"/);
   assert.match(heart, /\{ "type": "scene", "id": "heart", "title": "…", "picture": "heart" \}/);
+  assert.match(heart, /give its answer away nowhere before it: not in the goal, a title, a summary or a block/);
+  assert.equal((await offered('Heart, eye, volcano, battery and lock')).length, 3, 'at most three');
   for (const topic of ['Quicksort', 'Baseball batters', 'How the blockchain works', 'A deadlock', 'Fractions']) {
     assert.deepEqual(await offered(topic), [], topic);
     assert.equal(await plan(topic), await plan(topic, without), topic);
@@ -117,12 +141,38 @@ test('research_plan names the pictures that fit the topic, with what each asks a
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
 });
 
+test('a topic finds its picture in the words that people use, and not where they mean something else', async () => {
+  const { fitting } = pictureStock(PICTURES);
+  const fits = {
+    'roman-bath': ['How Romans heated their baths', 'Central heating in Roman times', 'The hypocaust'],
+    'plant-cell': ['Why do plants wilt', 'Plant and animal cells', 'Eukaryotic cells'],
+    volcano: ['Stratovolcano', 'Supervolcano', 'Lava', 'Volcanic eruptions'],
+    battery: ['The Daniell cell', 'Half-cells', 'Electrolysis', 'Redox reactions'],
+    eye: ['Nearsightedness', 'How we see', 'How glasses correct short sight', 'The human eye', 'Vision'],
+    lock: ['How do keys work', 'Door locks', 'Lockpicking'],
+    geyser: ['Old Faithful'],
+    heart: ['Blood pressure', 'Arteries and veins', 'What is a heartbeat', 'The heart’s valves'],
+    cone: ['Volumes of cones and cylinders', 'Volume of solids'],
+    speaker: ['How do headphones work', 'How a speaker works'],
+  };
+  for (const [name, topics] of Object.entries(fits)) for (const topic of topics) assert.deepEqual(fitting(topic), [name], topic);
+  for (const topic of ['Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
+});
+
+test('for a topic in another language the model hears that a picture’s words are English and stay so', async () => {
+  const topic = 'Pourquoi un volcan explose';
+  assert.deepEqual(await offered(topic), ['volcano']);
+  assert.match(await plan(topic), /Its words are English and can't be changed: take one only for a lesson in English\./);
+  assert.match((await call('save_research', { ...BRIEF, topic })).text, /^- a scene with the ready-made 3D picture "volcano", .* and the lesson is in English, as its words are$/m);
+  assert.match(FORMAT, /in English, and can't be changed: take one only for a lesson in English/);
+});
+
 test('an unknown name is refused with the nearest ones and what to use in their place, with all else that is wrong', async () => {
   const { wrong } = pictureStock(PICTURES);
-  for (const [asked, near] of [['human-heart', 'heart'], ['Heart', 'heart'], ['hart', 'heart'], ['animal-cell', 'plant-cell'], ['cardiac cycle', 'heart'], ['volcanoe', 'volcano'], ['speaker_cut', 'speaker']]) {
+  for (const [asked, near] of [['human-heart', 'heart'], ['Heart', 'heart'], ['hart', 'heart'], ['animal-cell', 'plant-cell'], ['cardiac cycle', 'heart'], ['volcanoe', 'volcano'], ['speaker_cut', 'speaker'], ['dry-cell', 'battery']]) {
     assert.match(wrong(asked), new RegExp(`^there is no ready-made picture "${asked}"\\. The nearest: "${near}"\\. .*use a diagram, or a photo from find_photos$`), asked);
   }
-  for (const asked of ['suspension-bridge', 'constructor', '', '🫀', 'x'.repeat(10_000)]) assert.match(wrong(asked), /^there is no ready-made picture ".{0,60}", nor one near it: use a diagram, or a photo from find_photos$/u, asked.slice(0, 20));
+  for (const asked of ['suspension-bridge', 'ear', 'constructor', '', '🫀', 'x'.repeat(10_000)]) assert.match(wrong(asked), /^there is no ready-made picture ".{0,60}", nor one near it: use a diagram, or a photo from find_photos$/u, asked.slice(0, 20));
   const { refused, text } = await call('teach', { research: RESEARCH, lesson: { ...lessonWith('hart'), goal: '' } });
   assert.ok(refused);
   assert.match(text, /^- goal: /m);

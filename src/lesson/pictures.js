@@ -2,23 +2,25 @@
 // lesson takes one by its name ({ type: 'scene', picture: 'heart' }), and teach puts the picture itself in its place, with
 // the sources it was checked against. The model never writes the drawing: it reads what the picture asks and shows.
 
-// What a topic is about when a picture may fit it: how a word in it begins, or a few words in a row. Rather a picture too
-// many than one missed: the model reads what each shows, and leaves out what doesn't fit.
+// What a topic is about when a picture may fit it: how a word in it begins, or a whole word where a space follows, or a few
+// words in a row. Rather a picture too many than one missed: the model reads what each shows, and leaves out what doesn't fit.
 export const ABOUT = {
-  battery: ['battery', 'batteries', 'galvanic', 'voltaic', 'electrochem', 'redox', 'anode', 'cathode', 'electrolyt', 'salt bridge'],
-  cone: ['cone', 'conical', 'volume of'],
-  eye: ['eye', 'lens', 'retina', 'cornea', 'pupil', 'vision', 'ciliary', 'optic nerve'],
-  geyser: ['geyser', 'hot spring', 'geotherm', 'superheat'],
-  heart: ['heart', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'circulatory', 'mitral', 'aort'],
-  lock: ['lock', 'pin tumbler'],
-  'plant-cell': ['plant cell', 'leaf cell', 'cell structure', 'cell biology', 'cell wall', 'cell membrane', 'parts of a cell', 'parts of the cell', 'osmo', 'vacuole', 'turgor', 'plasmolys', 'organelle', 'chloroplast'],
-  'roman-bath': ['roman bath', 'roman build', 'roman engineer', 'ancient rom', 'hypocaust', 'thermae', 'underfloor'],
+  battery: ['battery', 'batteries', 'galvanic', 'voltaic', 'daniell cell', 'dry cell', 'half cell', 'electrochem', 'electroly', 'redox', 'anode', 'cathode', 'salt bridge'],
+  cone: ['cone ', 'cones ', 'conical', 'volume of a cylinder', 'volume of a pyramid', 'volume of solid', 'volumes of'],
+  eye: ['eye ', 'eyes ', 'eyeball', 'eyesight', 'lens', 'retina', 'cornea', 'pupil ', 'vision ', 'ciliary', 'optic nerve', 'nearsight', 'shortsight', 'short sight', 'farsight', 'longsight', 'long sight', 'myopi', 'how we see ', 'need glasses'],
+  geyser: ['geyser', 'old faithful', 'hot spring', 'geotherm', 'superheat'],
+  heart: ['heart ', 'hearts ', 'heartbeat', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'blood pressure', 'circulatory', 'arteries', 'mitral', 'aort'],
+  lock: ['lock ', 'locks ', 'lockpick', 'locksmith', 'pin tumbler', 'keys work'],
+  'plant-cell': ['plant cell', 'plant and animal cell', 'eukaryot', 'leaf cell', 'cell structure', 'cell biology', 'cell wall', 'cell membrane', 'parts of a cell', 'parts of the cell', 'osmo', 'wilt', 'vacuole', 'turgor', 'plasmolys', 'organelle', 'chloroplast'],
+  'roman-bath': ['roman bath', 'romans heat', 'roman build', 'roman engineer', 'roman times', 'ancient rom', 'hypocaust', 'thermae', 'underfloor'],
   speaker: ['speaker', 'loudspeaker', 'headphone', 'voice coil', 'electromagnet', 'lorentz'],
-  volcano: ['volcan', 'magma', 'lava', 'erupt'],
+  volcano: ['volcan', 'stratovolcan', 'supervolcan', 'magma', 'lava ', 'erupt'],
 };
+// What has one of these words and means something else.
+const ELSEWHERE = ['assault and battery', 'camera lens', 'computer vision', 'database lock', 'heart sutra', 'speaker of the house', 'better speaker', 'public speaker', 'tooth erupt'];
 const MOST = 3; // pictures named at a time
 
-const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')}`;
+const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')} `;
 /** How many letters to change, add or take away to make one word of another. */
 function steps(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -37,13 +39,18 @@ export function pictureStock(pictures) {
   const all = Object.keys(pictures);
   const has = (name) => Object.hasOwn(pictures, name);
   /** The names of those that may fit a topic. */
-  const fitting = (topic) => all.filter((name) => ABOUT[name]?.some((start) => words(topic).includes(` ${start}`))).slice(0, MOST);
+  function fitting(topic) {
+    const about = ELSEWHERE.reduce((text, other) => text.replace(` ${other}`, ' '), words(topic));
+    return all.filter((name) => ABOUT[name]?.some((start) => about.includes(` ${start}`))).slice(0, MOST);
+  }
 
-  /** The names nearest to one that there is not: what fits it as a topic, shares a word with it, or is spelled nearly so. */
+  /** The names nearest to one that there is not: what fits it as a topic; else what shares a word with it, or is spelled nearly so. */
   function nearest(asked) {
     const said = words(asked.slice(0, 60)).trim();
+    const fits = fitting(said);
+    if (fits.length) return fits;
     const shares = (name) => name.split('-').some((word) => said.split(' ').includes(word));
-    return [...new Set([...fitting(said), ...all.filter((name) => shares(name) || steps(said, name.replace('-', ' ')) <= 2)])].slice(0, MOST);
+    return all.filter((name) => shares(name) || steps(said, name.replace('-', ' ')) <= (said.length > 4 ? 2 : 1)).slice(0, MOST);
   }
 
   /** What is wrong with a picture that a lesson names, or ''. */
@@ -60,6 +67,12 @@ export function pictureStock(pictures) {
     const read = reader(pictures[name]);
     const right = read(guess.options[guess.answer]);
     return `"${name}": ${caption} It asks: "${read(guess.q)}" Right: "${right}". ${read(guess.because)}${stages.length ? ` Its steps: ${stages.map((s) => `${s.do} (${s.then.replace(/\.$/, '')})`).join('; ')}.` : ''}`;
+  }
+
+  /** The same for the tutor, with what is drawn otherwise than it is. */
+  function explained(name) {
+    const { simplified } = pictures[name];
+    return `${told(name)}${simplified ? ` Simplified in it: ${simplified}` : ''}`;
   }
 
   /** A lesson with each picture in the place of its name, and the sources of its research with those that the pictures were checked against: { lesson, sources }. */
@@ -79,5 +92,5 @@ export function pictureStock(pictures) {
     return { lesson: { ...lesson, blocks }, sources };
   }
 
-  return { fitting, wrong, told, filled };
+  return { fitting, wrong, told, explained, filled };
 }

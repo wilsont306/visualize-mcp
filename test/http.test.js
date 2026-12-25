@@ -189,3 +189,15 @@ test('the Workers KV store keeps each brief under its id with an expiry, and ret
   assert.deepEqual(await store.loadBrief('r-abc'), { topic: 'x' });
   assert.equal(await store.loadBrief('r-nope'), null);
 });
+
+test('a lesson gets a ready-made picture by its name', async () => {
+  const client = await connect();
+  try {
+    const { data } = await call(client, 'save_research', QUICK.research);
+    const { refused, text, data: taught } = await call(client, 'teach', { research: data.research, lesson: { topic: 'The heart', goal: 'Say how blood moves.', blocks: [{ type: 'scene', id: 'heart', title: 'The heart', picture: 'heart' }] } });
+    assert.equal(refused, false, text);
+    assert.equal(taught.lesson.blocks[0].picture.id, 'heart');
+  } finally {
+    await client.close();
+  }
+});

@@ -100,6 +100,17 @@ caption and Play. The footage step starts with what to look for, and on a phone 
 - Screenshots: `skill.png`, `skill-steps.png`, `skill-footage.png`, `walk-skill.png` (a phone, mid-steps),
   `walk-skill-rig.png`, `walk-skill-steps.png`, `walk-skill-glass.png`
 
+## 3D pictures
+
+A question beside a flat textbook page of a thing cut open: a heart, an eye, a volcano, a battery and six more. The press
+that checks the answer turns the page into 3D, which shows the answer before the page says how it went; then the
+picture's own steps go on. A switch goes between the page and 3D, and a press on a part goes near it. A lesson takes a
+picture by its name, and `research_plan` offers those that fit the topic. Their words are English.
+
+- Driver: `page-tests/host-scene.js`, "the picture shows how the answer went"
+- Also: `test/pictures.test.js`, `test/scene.test.js` (`npm test`)
+- Screenshots: `scene-light.png`, `scene-dark.png`, `scene-phone-light.png`, `scene-near.png`, `scene-whole.png`
+
 ## tutor
 
 Ask sends a whole question to Claude in one press, in plain words with no JSON. Where you are still reaches Claude
