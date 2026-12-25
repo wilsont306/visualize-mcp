@@ -1215,7 +1215,7 @@ export function start() {
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(o), ': ', rich(y))))) : null;
+        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(o.replace(/\.$/, '')), ': ', rich(y))))) : null;
       },
       onChange: null,
     };
@@ -1505,7 +1505,7 @@ export function start() {
     });
     solBtn?.addEventListener('click', () => {
       v.reveal();
-      c.tell('hint', 'Worked solution', workedSteps(), `The answer is ${last.truth}.`, ...settled());
+      c.tell('hint', 'Worked solution', workedSteps(), ended(`The answer is ${last.truth}`), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => finish('skipped'));
