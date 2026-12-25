@@ -1,0 +1,12 @@
+changed  Ideograph variant  葛<e0100> -> 葛
+taken out?  soft hyphen        photo<ad>synthesis -> photosynthesis
+taken out?  zero width space   a<200b>b -> ab
+taken out?  word joiner        a<2060>b -> ab
+taken out?  BOM                <feff>Hello -> Hello
+taken out?  RLM after Hebrew   שלום!<200f> -> שלום!
+taken out?  LRM                C++<200e> -> C++
+taken out?  RLO                abc<202e>def<202c> -> abcdef
+taken out?  isolates           <2068>abc<2069> -> abc
+taken out?  tag letters        a<e0041><e0042>b -> ab
+taken out?  zwj in English     a<200d>b -> ab
+taken out?  zwnj in English    a<200c>b -> ab

@@ -1,0 +1,10 @@
+import { server } from './lib.mjs';
+const s = await server('new');
+const show = async (args) => console.log(`\n######## ${JSON.stringify(args)}\n${(await s.call('research_plan', args)).text}`);
+await show({ topic: 'Photosynthesis', kind: 'concept', material: 'notes', minutes: 5 });
+await show({ topic: 'Bowline', kind: 'skill', level: 'beginner' });
+await show({ topic: 'Quicksort', kind: 'algorithm', minutes: 30 });
+await show({ topic: 'Homework sheet 3', kind: 'concept', material: 'worksheet' });
+const l = await s.rpc('tools/list', {});
+console.log(JSON.stringify(l.result.tools.find((t) => t.name === 'research_plan').inputSchema, null, 1));
+process.exit(0);

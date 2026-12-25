@@ -1,0 +1,99 @@
+{
+ "verdict": "FAIL",
+ "mustFix": [
+  {
+   "title": "teach costs about twice what it did in 0.5.0, so a usual lesson goes over the free plan's 10 ms even on a warm Worker, and the README still says under 1 ms.",
+   "where": "src/lesson/plain.js:212 (hardSentences; stem at :46), src/learn.js:65 and :175 (the pages' addresses), README.md:93",
+   "how": "Processor time of the main thread in Cloudflare's workerd on this machine, in ms, new / main.\n- The same lesson on both: python-basics (10.6 kB) as first request of a fresh isolate 57 / 30, then 9.5-10.5 / 5.1-5.4. Quicksort (4.2 kB) 53 / 23, then 7.0-9.1 / 3.2-3.7.\n- In a chat's order (initialize, tools/list, research_plan, save_research, teach), each version with its own example: the first teach takes 45 / 11 (python-basics) and 32 / 8 (quicksort).\n- Warm, real lessons: 8-15 kB take 9.7-13.6, 21-33 kB take 17-21. The server itself calls 12 kB usual. The largest one allowed takes 245 / 67, in Chinese 252 / 16.\n- One's own notes: save_research 2.4, teach 8.8-9.7 warm, 49 as first request.\n- Under 10 when warm: tools/list 3.2 / 5.0, research_plan 2.0 / 2.2, save_research 2.2-2.6 / 2.3-2.4 (largest 4.7 / 3.3), practice 2.4-2.8 / 2.4-3.1 (largest 22 / 30, over on both).\n- Over on main too, so not new: any first request of a fresh isolate (tools/list 24 / 27, research_plan 24 / 17, save_research 25 / 18, practice 26 / 19-21) and reading the page (15-20 on both).\n- 3D picture: teach refuses the block as not offered (3 ms warm). Its check alone takes 1.3-1.7, so it would fit.\nOf the 11 ms for python-basics, 7 are the new plain-words check; without it teach is back at 5.0. README:93 says 'checking a lesson takes under 1 ms once warm, but the first request ... close to 10 ms'. Neither is so.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/cpu/: h-same.mjs -> same.out (same lessons, by turns), g-again.mjs -> again.out (a chat's order), c-matrix.mjs -> matrix-new.out and matrix-old.out, e-real.mjs -> real.out (17 real lessons), d-scene.mjs -> scene.out, parts/parts.out, tries/tries.out",
+   "wayOut": "Tried on a copy of the Worker: work out each word's stem once, and make the two page addresses when the Worker is built. python-basics falls from 11.1 to 7.7 warm and from 67 to 51 cold; tools/list cold from 24 to 12. Or skip the plain-words check for long lessons on the Worker. Put measured numbers in README:93."
+  },
+  {
+   "title": "Short, good sentences in Hindi, Urdu, Bengali, Armenian and Arabic questions are read as one long sentence, and teach asks Claude to write the whole lesson again for nothing.",
+   "where": "src/lesson/plain.js:60 (sentencesOf: only . ! ? and … end a sentence)",
+   "how": "Teach a note of five Hindi sentences of 4 to 7 words, each ending in '।'. The reply says 'Hard to follow ... 32 words in one go: make it two sentences ... call teach once more with the whole lesson'. A small Hindi lesson whose longest sentence has 9 words gets four such lines; with '.' in place of '।' it gets none. Shorter sentences don't help, so the next round says it again while the student waits. A Chinese note of short sentences gets '23 words in one go' too. The check is new in this version, and docs/lesson-format.md says it works 'in any language that puts spaces between its words'.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t10-languages.mjs -> t10.out, t17-hindi.mjs -> t17.out",
+   "wayOut": "Count । ॥ ۔ ؟ ։ (and ။ ។) as ends, and 。！？ with no space after them. Tried on a copy (t36-ends.mjs -> t36.out): all these remarks go, and the English text stays as it was."
+  },
+  {
+   "title": "teach refuses a right question about a drawing when a label equals the typed answer, and its advice to hide that label spoils the question.",
+   "where": "src/lesson/check.js:608 (givenAway, :186)",
+   "how": "1. A triangle with corners P, Q, R: 'Which corner has the smallest angle? Type its letter.', accept Q. Refused: 'hide: must have \"q\": its label \"Q\" is the right answer'. After doing that it is taken, and the drawing reads P, ?, R: the letter to type can't be read, and the odd one out is the answer. The same happens with lamps A, B, C.\n2. A hand pushes a wall, the lit arrow says '20 N', 'How hard does the wall push back?', answer 20. Refused in the same words. After doing that the arrow reads '?', so the number the student needs is gone.\nThe same question with options is taken, and so are labels L1, L2, L3. Pictures beside questions are new in this version.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t37-lit.mjs -> t37.out, t06-pictures.mjs -> t06.out, t18-hide.cjs -> t18.out; the page after following the advice: pics/hidden-letter.png",
+   "wayOut": "For typed and number answers, refuse only when nothing else in the drawing could be the answer. Where several labels are of one kind (single letters, names of like parts) or the label is a given number, only point it out, with the note teach already has."
+  },
+  {
+   "title": "The page marks right typed answers 'Not quite': CO2 for CO₂, 0,125 for 0.125, 12 500 for 12500, 1/2 for 0.5, and numbers in Arabic or Hindi digits.",
+   "where": "src/page/answers.js:316 (readNumber) and :272 (sameText); src/lesson/schema.js:140 (what Claude is told of accept)",
+   "how": "Typed on the real page:\n- accept ['CO₂', 'carbon dioxide'], typed CO2: Not quite. No ordinary keyboard has ₂, and the schema tells Claude of accept 'Right answers; how they are typed is ignored', so it has no reason to add CO2. (A test, test/as-written.test.js:457, holds such spellings apart on purpose.)\n- '0,125' is read as 125, though '0,5' is now right and a comma after a lone 0 can't group thousands.\n- '12 500' is read as 12, '1/2' as 1, and ٥ or ५ as no number.\nMain marks these the same way; only the untrue sentence on accept is new. None of the 99 typed answers and 46 number problems in the 131 lessons on this machine would have hit it.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t27-typed.cjs -> t27.out with pics/co2.png, t13-typed.cjs -> t13.out with pics/typed-1.png, t18.out (1/2), t05-numbers.mjs -> t05.out (new and main side by side), t29.out, t30.out",
+   "wayOut": "readNumber: read a comma after a lone 0 as the point, drop a space between groups of three digits, and take other scripts' digits. I tried this on my copy, and test/fix-input.test.js still passes. For accept: say 'add a plain spelling: CO2 beside CO₂', or have teach say so when no accepted answer can be typed on a keyboard."
+  }
+ ],
+ "nice": [
+  {
+   "title": "'Refused with every problem listed' is not so when one of the problems is a slip against the schema.",
+   "where": "src/learn.js:418 (teach's description), docs/lesson-format.md",
+   "how": "A lesson with no goal, an unknown field, a topic too long, an unknown source and an answer out of range: round 1 names only the first two, round 2 the other three. save_research does the same, and main too. Each round is a whole lesson written again (about 12 kB) while the student waits.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t09-both-kinds.mjs -> t09.out",
+   "wayOut": "Run checkLesson on what can be read even when the schema refuses, or say in that refusal that there may be more."
+  },
+  {
+   "title": "practice says it takes the 'same problem format as teach's practice block', but it refuses pictures, and its refusals name fields it doesn't have.",
+   "where": "src/learn.js:475 and :298",
+   "how": "A problem with 'diagram' gets 'Unrecognized key'. A title of 130 letters gets 'topic: must be at most 120 characters', and a wrong answer index 'blocks[0].problems[1].answer ... send the whole lesson again'. Claude sent a title and problems, no topic, blocks or lesson.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t02.out, t12-texts.mjs -> t12.out",
+   "wayOut": "Add 'but no pictures' to the description, and say title and problems[1] in practice's refusals."
+  },
+  {
+   "title": "The check that practice doesn't copy the sources' exercises only reads Latin letters and digits.",
+   "where": "src/research/brief.js:230",
+   "how": "Word-for-word copies of an exercise in Chinese, Arabic, Hindi or Greek are taken. In Russian and Chinese, an unrelated problem with the same three numbers in the same order (3, 4, 5) is refused as a copy. Main does the same.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t07-copies.mjs -> t07.out",
+   "wayOut": "Split on \\p{L}\\p{N}, and compare runs of characters where a script has no spaces."
+  },
+  {
+   "title": "Lessons in Thai and Khmer are said to take less than half their time.",
+   "where": "src/lesson/time.js:23 (UNSPACED knows only Chinese and Japanese writing)",
+   "how": "Ten notes that say the same are reckoned at 6.4 minutes in English, 5.5 in Chinese and 6.0 in Hindi, but 2.9 in Thai and Khmer. The page's first card and teach's remark on length then say too little.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t10.out (last lines)",
+   "wayOut": "Count Thai, Lao, Khmer and Burmese by characters too."
+  },
+  {
+   "title": "The plain-words check takes some ordinary words for words of the course.",
+   "where": "src/lesson/plain.js:234 (ofCourse), src/lesson/everyday.js",
+   "how": "In 17 real lessons it said 11 times that a word 'comes before what it is'. Among them: 'Pliers squeeze them closer again', 'A slice of real pancreas cells' and 'merged two sorted stacks of cards'. Each remark asks for the whole lesson once more. 13 of the 17 lessons are asked for again: 12 to cut, 11 to say sentences again.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t04-real.mjs -> t04.out",
+   "wayOut": "Add tools, organs and plain verbs to the everyday words, and don't ask for a resend when this is the only remark."
+  },
+  {
+   "title": "Two replies don't fit very short lessons.",
+   "where": "src/learn.js:342 and :269",
+   "how": "For a lesson of one note, teach says there is a button 'that goes straight to the questions' and that the page 'asks how sure the student is'. The page has only Start and no question. With minutes: 1, save_research says 'Keep it to 1 minute. The opening and the recap take three'.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t18.out (buttons on its opening), t12.out"
+  },
+  {
+   "title": "Step 3 of 'Host it on Cloudflare' names a placeholder that isn't in the file.",
+   "where": "README.md:89, wrangler.toml:13",
+   "how": "Someone who hosts their own copy is told to put their id in place of REPLACE_WITH_YOUR_KV_NAMESPACE_ID. wrangler.toml holds a real id instead, so there is nothing to find. Main has this too.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t38.out",
+   "wayOut": "Say 'in place of the id in wrangler.toml'."
+  },
+  {
+   "title": "After a call that is too large, the Node server drops the connection without saying so, and the next call on it fails.",
+   "where": "src/http.js:67",
+   "how": "Send 2.5 MB to /mcp: 413, with the right words. The next request on the same kept-alive connection fails with ECONNRESET. Main does it above 4 MB. It is rare, and the npm package's stdio server is not affected.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/server/t16-reset.mjs -> t16.out",
+   "wayOut": "Send 'connection: close' with the 413."
+  }
+ ],
+ "sound": "What holds, all run in /tmp/claude-0/s/187930985799/scratchpad/whole/server:\n- 540 generated right lessons in 16 languages and scripts, from one block to the largest allowed: all saved, taught and practised, and the page left nothing out (t08).\n- 500 generated lessons in 0.5.0's format, and their research, are all taken. A long topic in practice, which 0.5.0 refused with no way out, now works (t08).\n- 131 different lessons lying on this machine: 123 taken. The other 8 hold a 3D block (5) or go over the limits on purpose (3) (t29).\n- 3,400 lessons and briefs and 1,200 3D pictures with random slips: no crash. Of the lessons and briefs, no refusal without words, and nothing taken that the page then leaves out (t11, t19).\n- One's own notes work through research_plan, save_research, teach and practice, and the reply says rightly how long and where they are kept (t21).\n- stdio: files are private, a new process finds the research, 3 MB is refused in words, and a data folder that can't be written doesn't stop a save (t14).\n- HTTP: routes, older page addresses, batches, bad JSON and deep nesting (t15).\n- Text cleaning spares Persian, Hindi, Sinhala, emoji and others (t32). Script tags stay text in the written file (t34).\n- The tools' sentences on sources, websites, safety, photos and block counts are true (t35).\n- Texts made to be slow cost at most 0.26 s (t20).\n- The Worker is 1.08 MB compressed. tools/list is 60 kB, against 46 kB on main.",
+ "notChecked": [
+  "How Cloudflare itself counts and enforces the 10 ms: nothing was deployed. My numbers are this machine's, so the comparison with main counts more than the ms. I did not see a request being stopped.",
+  "The real Wikimedia Commons: it answers 429 to this machine. Photos were tried only against a stand-in (find_photos 30 ms cold, 6-7 warm; teach with 4 photos 46 and 8).",
+  "Whether Claude would follow the wrong advice in must-fix 2 and 3: no model was run. I only did what the texts ask.",
+  "Node 20.6, the oldest supported: only 22.23.5 is here.",
+  "How claude.ai or other chats show a 413 or a refusal to Claude.",
+  "Footage and Python in the browser: they belong to the page, not to my part."
+ ]
+}

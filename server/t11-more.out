@@ -1,0 +1,248 @@
+lesson refused: 1710
+
+lesson with slips taken: 175
+    20010 drop blocks.1.questions.2.again
+    20036 drop blocks.5.problems.7
+    20070 twice blocks.3.problems.0.accept.3
+    20110 drop blocks.0.sources.1
+    20120 drop blocks.10
+    20145 drop image.caption
+    20149 drop blocks.4.summary
+    20160 twice blocks.1.shapes.0.points.0
+    20172 twice blocks.4.sources.1
+    20179 drop blocks.0.sources.0
+    20185 drop blocks.1.title
+    20187 drop blocks.0.ask
+    20191 drop blocks.3.problems.3.again.accept.0
+    20210 extra blocks.0
+    20348 junk blocks.2.shapes.2.points.0.1 = 1.5
+    20351 drop blocks.0.shapes.0.points.1
+    20366 drop blocks.1.title
+    20376 drop blocks.5.ask
+    20384 drop blocks.0.shapes.0.points.30
+    20391 drop blocks.3.problems.0.solution.4
+    20394 drop blocks.3.parts.0.tone
+    20406 twice blocks.0.questions.2
+    20412 drop blocks.1.keyframes.3.turn
+    20421 drop blocks.1.keyframes.0.joints
+    20424 junk blocks.5.keyframes.0.move.1 = 9007199254740991
+    20426 drop blocks.0.ask.1
+    20436 twice blocks.2.cards.2
+    20451 drop keyPoints.0
+    20454 drop blocks.2.shapes.11.points.2
+    20458 drop blocks.0.problems.0
+    20466 drop blocks.0.labels.3
+    20481 drop blocks.2.parts.2.at
+    20491 twice blocks.0.input.3
+    20507 twice blocks.1.questions.2.again.options.1 | drop blocks.1
+    20511 drop blocks.1.title
+    20521 junk blocks.6.summary = "constructor"
+    20532 drop blocks.3.problems.3.again.accept.1
+    20537 drop blocks.0.also
+    20538 junk blocks.1.summary = "__proto__"
+    20542 twice blocks.1.problems.0.solution.3
+    20585 junk blocks.1.summary = "x"
+    20612 junk blocks.0.cards.3.back = "x"
+    20635 drop blocks.1.shapes.3.style
+    20636 drop blocks.3.items.8.why
+    20638 twice blocks.1.questions.0 | junk blocks.1.questions.2.options.1 = "x" | drop blocks.1.ask.0
+    20639 twice blocks.2.sources.2
+    20650 twice blocks.2.items.0
+    20656 drop blocks.1.questions.1
+    20660 twice keyPoints.1
+    20675 drop blocks.1
+    20700 drop blocks.1.ask
+    20728 drop blocks.1.ask.1
+    20754 drop blocks.0.title
+    20758 drop blocks.1.problems.2.solution.2
+    20770 drop level
+    20771 drop blocks.2.parts.0.tone
+    20778 extra blocks.0
+    20806 drop blocks.3.keyframes.7.caption
+    20816 junk blocks.5.parts.0.size.1 = 1.5 | junk blocks.2.questions.0.items.0 = "constructor"
+    20828 drop blocks.1.items.3
+    20836 drop blocks.0.title
+    20837 drop keyPoints
+    20844 drop blocks.0.shapes.4.points.0 | drop blocks.6
+    20864 drop blocks.3.questions.3.again.image
+    20890 drop blocks.5.title
+    20909 drop blocks.3.sources.1
+    20913 drop blocks.0.questions.1.again.hide.0
+    20941 drop blocks.4.problems.2
+    20951 twice blocks.5.also.1.match.1
+    20965 drop blocks.1.parts.2
+    21026 twice blocks.7.stages.0.highlight.0
+    21034 drop blocks.0.parts.1.offset
+    21041 twice blocks.4.problems.2.again.accept.0
+    21043 junk blocks.3.shapes.3.points.1.1 = 1.5
+    21062 drop blocks.1.ask
+    21065 twice blocks.2.items.0
+    21073 drop blocks.1.keyframes.2.caption
+    21074 drop keyPoints.3
+    21079 drop blocks.0.rows.10
+    21096 drop blocks.0.problems.0.solution.3
+    21098 drop blocks.1.questions.0.again.items.7
+    21111 drop blocks.1.ask
+    21117 twice blocks.4.questions.1.again.hide.2
+    21136 drop blocks.1.keyframes.2.joints
+    21166 drop keyPoints.0
+    21200 junk blocks.2.parts.2.at.0 = 1.5
+    21204 drop blocks.1.shapes.0.closed
+    21224 twice blocks.0.ask.0
+    21228 twice blocks.5.sources.0
+    21233 twice blocks.0.sources.0
+    21234 junk blocks.4.keyframes.1.turn.0 = -1
+    21241 drop blocks.0.stages.3
+    21245 drop blocks.0.problems.1.solution.0
+    21249 drop blocks.4.parts.2.at
+    21261 junk blocks.0.questions.0.items.3 = "​" | drop blocks.0.questions.0
+    21345 drop blocks.11
+    21347 twice blocks.2.problems.3.solution.0
+    21365 drop blocks.0.keyframes.4.caption
+    21473 extra blocks.0.items.12.image | drop blocks.0.items.4
+    21477 drop pace
+    21478 drop keyPoints.0 | drop keyPoints
+    21491 drop keyPoints
+    21495 drop blocks.2.shapes.0.style
+    21496 junk blocks.6.questions.6.q = "__proto__"
+    21551 junk blocks.4.cards.0.back = "__proto__" | drop blocks.2.shapes.1.points.1
+    21567 twice blocks.2.shapes.0.points.0
+    21568 junk level = null | drop level
+    21599 drop blocks.0.shapes.1.points.37
+    21640 drop blocks.1.ask | junk blocks.1.parts.3.at.2 = 9007199254740991 | drop blocks.1
+    21650 drop blocks.4.notes
+    21670 drop blocks.1.labels.2
+    21691 twice blocks.0.items.0
+    21722 drop blocks.0.shapes.0.points.2
+    21734 junk blocks.7.parts.0.offset.2 = 9007199254740991
+    21748 twice blocks.10.sources.0
+    21756 twice keyPoints.2
+    21760 twice blocks.1.ask.0
+    21775 twice blocks.0.shapes.0.points.3 | twice blocks.3.input.2
+    21865 drop blocks.1.shapes.0.points.2 | twice blocks.1.shapes.0.points.31
+    21866 drop blocks.0.rows.0
+    21886 drop blocks.0.also.0.match.0.python | drop blocks.0.also.0.match.1 | drop blocks.0.notes.2 | drop blocks.0.also.0.match
+    21902 drop blocks.3.shapes.12.style
+    21914 drop blocks.1.summary
+    21959 twice blocks.6.sources.1
+    21964 junk blocks.0.also.0.differs.0.text = "x" | drop blocks.0.also.0
+    21969 drop blocks.0.stages.9 | drop blocks.0.stages.6
+    21976 drop blocks.2 | drop blocks.1
+    21980 twice blocks.0.sources.0
+    21997 drop blocks.11.questions.2.reveal.highlight
+    22019 drop blocks.1.labels.0
+    22035 twice blocks.4.sources.1
+    22044 drop blocks.1.items.1 | drop blocks.0.sources.1
+    22094 drop keyPoints
+    22117 drop blocks.2.keyframes.2
+    22124 junk blocks.1.shapes.0.points.5.0 = 0
+    22130 drop blocks.1.problems.1.again.tolerance | twice blocks.1.sources.0
+    22143 drop blocks.1.parts.2.tone
+    22173 drop blocks.3.items.5
+    22187 drop blocks.1.problems.2
+    22224 drop blocks.3.keyframes.2.joints
+    22242 twice blocks.0.shapes.0.points.1
+    22249 drop blocks.0.cards.6 | extra blocks.0
+    22269 drop blocks.1.labels.0
+    22270 junk keyPoints.2 = "x"
+    22377 drop blocks.2.items.4.tip
+    22402 drop blocks.0.stages.8.highlight.0 | drop blocks.1.shapes.1.style
+    22414 long blocks.8.solution
+    22432 drop blocks.1.summary
+    22451 long blocks.2.also.0.code | extra blocks.1
+    22508 junk blocks.3.text = "constructor"
+    22512 drop blocks.1.summary
+    22543 twice blocks.6.problems.11.accept.1
+    22560 drop blocks.3.sources.0
+    22578 drop blocks.2.ask.0
+    22615 drop blocks.1.ask.0
+    22670 drop blocks.7.sources.1
+    22676 drop blocks.0.stages.3
+    22720 long blocks.1.task | drop blocks.1
+    22725 twice blocks.1.problems.2.solution.1
+    22727 drop blocks.1.questions.1.again.reveal.highlight
+    22728 twice blocks.1.sources.0
+    22743 junk blocks.6.rows.4.aspect = "__proto__"
+    22760 drop blocks.8.shapes.25.points.5
+    22767 junk blocks.0.problems.3.again.solution.2 = "constructor"
+    22801 extra blocks.1.keyframes.3
+    22806 drop blocks.1.summary
+    22811 twice blocks.2.shapes.15.points.0
+    22853 drop blocks.5.keyframes.1.move
+    22863 twice blocks.0.sources.1
+    22885 twice blocks.0.shapes.1.points.1 | drop blocks.1.rows.3
+    22886 drop blocks.7.problems.3.accept.1
+    22917 drop keyPoints.2
+    22931 junk blocks.0.questions.3.why.1 = "constructor"
+    22949 drop blocks.0.input.4
+    22952 drop blocks.0.shapes.0.points.1
+research refused: 584
+
+research with slips taken: 66
+    20012 twice misconceptions.0.sources.0
+    20022 extra facts.2
+    20057 drop facts.0
+    20069 twice facts.0
+    20135 twice facts.1.sources.0
+    20217 twice facts.3
+    20234 junk sources.14.title = "x"
+    20310 twice facts.1
+    20319 drop misconceptions.2
+    20364 long sources.17.url
+    20418 drop references.0
+    20442 twice misconceptions.4.sources.0
+    20471 twice misconceptions.1.sources.0
+    20475 drop facts.0
+    20562 drop safety.0
+    20570 twice facts.0.sources.0
+    20607 extra sources.5
+    20633 twice facts.3.sources.0
+    20735 drop misconceptions.2
+    20818 twice facts.0
+    20821 twice facts.2 | drop facts.6
+    20880 junk facts.1.text = "__proto__" | twice safety.0
+    20887 junk facts.1.text = "x"
+    20914 drop misconceptions.4
+    20915 drop facts.22
+    20989 extra steps.1
+    21008 twice safety.0.sources.1
+    21081 twice facts.1.sources.0 | junk misconceptions.3.text = "‮"
+    21186 twice corrections.0
+    21192 drop facts.2 | twice misconceptions.3.sources.1
+    21211 drop steps
+    21230 drop misconceptions.7
+    21237 twice facts.3
+    21252 junk sources.2.id = 1000000000
+    21281 long sources.6.url
+    21462 twice corrections.2.sources.0 | twice corrections.1.sources.0
+    21500 junk sources.1.note = "constructor"
+    21512 long sources.2.url | twice misconceptions.1
+    21574 junk summary = "__proto__"
+    21580 drop facts.6
+    21610 twice facts.1
+    21669 junk facts.19.text = "constructor"
+    21703 twice misconceptions.1.sources.1
+    21735 drop misconceptions.0.sources.0
+    21738 drop misconceptions.7
+    21740 drop misconceptions.2
+    21797 junk safety.1.text = "__proto__"
+    21896 extra steps.2
+    21988 twice safety.0.sources.0
+    22040 drop misconceptions.1 | junk facts.2.text = "​"
+    22080 long sources.5.url
+    22121 twice prerequisites.1 | junk prerequisites.3 = "constructor"
+    22131 junk sources.2.title = "​"
+    22137 drop sources.10
+    22164 twice facts.1.sources.0
+    22165 long sources.2.url | long sources.2.url
+    22169 long sources.3.url
+    22191 twice safety.2.sources.0
+    22323 twice safety.2.sources.0
+    22472 drop facts.1
+    22651 long sources.1.url
+    22708 drop steps.2 | twice misconceptions.3.sources.0
+    22738 drop steps.0
+    22836 extra facts.2
+    22961 drop facts.3
+    22978 extra facts.2
+exit 0

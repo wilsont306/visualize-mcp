@@ -1,0 +1,17 @@
+131 lessons; 123 taken, 8 refused
+   5 × sson.blocks.N.type: Invalid discriminator value. Expected 'note' | 'diagram' | 'steps' | 'cycle' | 'compare' | 'flashcards' | 'quiz' | 'practice' | 'algorithm' | 'rig' |    (handover3/work/first/lesson.json)
+   1 × sson.blocks.N.questions.N.items: must have 3 to 8 entries, not 20, lesson.blocks.N.problems.N.solution: must have 1 to 8 entries, not 30, lesson.blocks.N.problems.N.solut   (improve/make/joins/probes/probe/in-oversize-inner.json)
+   1 × sson.blocks.N.rows: must have 1 to 12 entries, not 30, lesson.blocks.N.questions.N.items: must have 3 to 8 entries, not 20, lesson.blocks.N.problems.N.solution: must have   (improve/make/joins/probes/probe/in-oversize.json)
+   1 × - image.alt: must be at most N characters, not N   (improve/make/tides/probes/hidden-limits.json)
+   1 × - image.caption: must be at most N characters, not N   (improve/make/tides/probes/hidden-limits.json)
+   1 × - blocks[].questions[].options: must have N to N entries, not N   (improve/make/tides/probes/hidden-limits.json)
+   1 × - blocks[].questions[].because: must be at most N characters, not N   (improve/make/tides/probes/hidden-limits.json)
+   1 × - blocks[].shapes[].points: must have N to N entries, not N   (improve/make/tides/probes/hidden-limits.json)
+   1 × - blocks[].labels[].text: must be at most N characters, not N   (improve/make/tides/probes/hidden-limits.json)
+   1 × - blocks[].keyframes[].t: must be after the keyframe before (N s) and at most N s   (improve/make/tides/probes/hidden-limits.json)
+   1 × - blocks[].problems[].solution: must have N to N entries, not N   (improve/make/tides/probes/hidden-limits.json)
+
+99 typed answers; with no plain spelling: 0
+
+1 typed problems beside a drawing
+   whole/release/ex/new/python-basics.json practice: This list is called fruits. Which slice of it takes just the two lit items? ["fruits[1:3]","[1:3]","fruits[1:-2]","fruits[-4:3]","fruits hide []

@@ -1,0 +1,2 @@
+89:3. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
+13:id = "9d95af8c11fb40438f06806a0981ab4f"

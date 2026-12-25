@@ -1,0 +1,44 @@
+main: Number(typed.replace(/,/g, '').match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0])
+-- readNumber
+"0,125"                want 0.125    new 125      old 125        <<<<
+"0,5"                  want 0.5      new 0.5      old 5        
+"-0,375"               want -0.375   new -375     old -375       <<<<
+"0,250 kg"             want 0.25     new 250      old 250        <<<<
+"1,000"                want 1000     new 1000     old 1000     
+"1,000,000"            want 1000000  new 1000000  old 1000000  
+"1 000"                want 1000     new 1        old 1          <<<<
+"1 000"                want 1000     new 1        old 1          <<<<
+"1 000"                want 1000     new 1        old 1          <<<<
+"12 500"               want 12500    new 12       old 12         <<<<
+"1'000"                want 1000     new 1        old 1          <<<<
+"1.000,5"              want 1000.5   new 1.0005   old 1.0005     <<<<
+"1.000.000"            want 1000000  new 1        old 1          <<<<
+"3,14"                 want 3.14     new 3.14     old 314      
+"3,141"                want 3.141    new 3141     old 3141       <<<<
+"1,234.5"              want 1234.5   new 1234.5   old 1234.5   
+"50%"                  want 50       new 50       old 50       
+"2.5 kg"               want 2.5      new 2.5      old 2.5      
+"$5"                   want 5        new 5        old 5        
+"€ 5,50"               want 5.5      new 5.5      old 550      
+"5e3"                  want 5000     new 5000     old 5000     
+"5*10^3"               want 5000     new 5        old 5          <<<<
+"5×10³"                want 5000     new 5        old 5          <<<<
+"1/2"                  want 0.5      new 1        old 1          <<<<
+"½"                    want 0.5      new NaN      old NaN        <<<<
+"−5"                   want -5       new -5       old 5        
+"- 5"                  want -5       new 5        old 5          <<<<
+"–5"                   want -5       new 5        old 5          <<<<
+"+5"                   want 5        new 5        old 5        
+"x = 5"                want 5        new 5        old 5        
+"about 5"              want 5        new 5        old 5        
+".5"                   want 0.5      new 0.5      old 0.5      
+"5."                   want 5        new 5        old 5        
+"٥"                    want 5        new NaN      old NaN        <<<<
+"۵"                    want 5        new NaN      old NaN        <<<<
+"５"                    want 5        new NaN      old NaN        <<<<
+"2 h 30 min"           want 2.5      new 2        old 2          <<<<
+"10 to 12"             want 10       new 10       old 10       
+"CO2 5"                want 5        new 2        old 2          <<<<
+"2,5 cm²"              want 2.5      new 2.5      old 25       
+"12 cm3"               want 12       new 12       old 12       
+""                     want NaN      new NaN      old NaN        <<<<

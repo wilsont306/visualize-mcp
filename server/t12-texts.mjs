@@ -1,0 +1,22 @@
+// What the tools answer to ordinary slips and to small lessons: field names, grammar, and claims that do not fit the lesson.
+import { server, example } from './lib.mjs';
+const s = await server('new');
+const show = (name, r) => console.log(`\n== ${name}${r.refused ? ' (refused)' : ''}\n${r.text}`);
+const web = (n, more = {}) => ({ topic: 'Why ice floats', kind: 'concept', summary: 'Ice is lighter than water.', sources: [1, 2, 3].slice(0, n).map((i) => ({ id: i, title: `Page ${i}`, url: `https://www.site${i}.org/ice`, type: 'article', note: 'Says why.' })), facts: [1, 2, 3].map((i) => ({ text: `Fact ${i} about ice and water.`, sources: [i] })), misconceptions: [{ text: 'Ice is heavier than water.', sources: [1] }], ...more });
+const saved = await s.call('save_research', web(3, { minutes: 1, examples: [{ text: 'How heavy is a litre of ice?', source: 1 }] }));
+show('save_research, minutes 1, one exercise', saved);
+const id = saved.data.research;
+const note = { type: 'note', id: 'n', title: 'Ice is lighter', text: 'Ice takes more room than the water it came from, so it floats.', sources: [1] };
+show('teach, one note and no question', await s.call('teach', { research: id, lesson: { topic: 'Why ice floats', goal: 'Explain why ice floats.', blocks: [note] } }));
+const p = { kind: 'number', q: 'A tank holds 100 litres of water. How many litres of ice?', answer: 109, solution: ['Add 9 percent.'] };
+show('practice, title of 130 characters', await s.call('practice', { research: id, title: 'x'.repeat(130), problems: [p], sources: [1] }));
+show('practice, a source the research has not', await s.call('practice', { research: id, problems: [p], sources: [9] }));
+show('practice, a choice with an answer out of range', await s.call('practice', { research: id, problems: [p, { kind: 'choice', q: 'Which floats?', options: ['Ice', 'Lead'], answer: 2, why: [null, 'x'], solution: ['Ice.'] }], sources: [1] }));
+show('practice, no problems', await s.call('practice', { research: id, problems: [], sources: [1] }));
+show('practice, one problem', await s.call('practice', { research: id, problems: [p], sources: [1] }));
+show('research_plan, 1 minute', await s.call('research_plan', { topic: 'Why ice floats', kind: 'concept', minutes: 1 }));
+show('research_plan, 1 minute, own notes, skill', await s.call('research_plan', { topic: 'Bowline', kind: 'skill', minutes: 5, material: 'file' }));
+show('research_plan, 0 minutes', await s.call('research_plan', { topic: 'Why ice floats', kind: 'concept', minutes: 0 }));
+show('research_plan, topic of 161', await s.call('research_plan', { topic: 'x'.repeat(161), kind: 'concept' }));
+show('research_plan, kind language', await s.call('research_plan', { topic: 'Spanish past tense', kind: 'language' }));
+process.exit(0);

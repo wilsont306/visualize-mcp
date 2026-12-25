@@ -1,0 +1,9 @@
+"0,125"    for 0.125  -> Not quite
+"0.125"    for 0.125  -> Correct
+"12 500"   for 12500  -> Not quite
+"12500"    for 12500  -> Correct
+"٥"        for 5      -> Not quite
+"५"        for 5      -> Not quite
+"５"        for 5      -> Not quite
+"5"        for 5      -> Correct
+exit 0

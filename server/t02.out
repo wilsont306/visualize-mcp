@@ -1,0 +1,79 @@
+
+### scene block -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.1.type: Invalid discriminator value. Expected 'note' | 'diagram' | 'steps' | 'cycle' | 'compare' | 'flashcards' | 'quiz' | 'practice' | 'algorithm' | 'rig' | 'footage' | 'code'
+
+### type "text" -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.type: Invalid discriminator value. Expected 'note' | 'diagram' | 'steps' | 'cycle' | 'compare' | 'flashcards' | 'quiz' | 'practice' | 'algorithm' | 'rig' | 'footage' | 'code'
+
+### no type -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.type: Invalid discriminator value. Expected 'note' | 'diagram' | 'steps' | 'cycle' | 'compare' | 'flashcards' | 'quiz' | 'practice' | 'algorithm' | 'rig' | 'footage' | 'code'
+
+### quiz kind "multiple" -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.questions.0.kind: Invalid discriminator value. Expected 'choice' | 'predict' | 'order' | 'label'
+
+### no why -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.questions.0.why: Invalid input: expected array, received undefined
+
+### unknown field -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Unrecognized key: "body"
+
+### lesson as string -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson: Invalid input: expected object, received string
+
+### blocks as string -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks: Invalid input: expected array, received string, lesson.blocks: must have 1 to 12 entries, not 78
+
+### no goal -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.goal: Invalid input: expected string, received undefined
+
+### number as string -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.problems.0.answer: Invalid input: expected number, received string
+
+### again with kind -> REFUSED
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[0].questions[0].again: has fields it does not take: kind (it takes q, options, answer, why, because, hint, reveal, diagram, highlight, hide, image)
+
+### 30 options -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.questions.0.options: must have 2 to 5 entries, not 30
+
+### null optional -> REFUSED
+Input validation error: Invalid arguments for tool teach: lesson.blocks.0.summary: Invalid input: expected string, received null, lesson.blocks.0.image: Invalid input: expected object, received null
+
+### practice with diagram -> REFUSED
+Input validation error: Invalid arguments for tool practice: problems.0: Unrecognized key: "diagram"
+
+### practice without sources -> REFUSED
+Input validation error: Invalid arguments for tool practice: sources: Invalid input: expected array, received undefined
+
+### research_plan long topic -> REFUSED
+Input validation error: Invalid arguments for tool research_plan: topic: Too big: expected string to have <=160 characters
+
+### research_plan minutes 0 -> REFUSED
+Input validation error: Invalid arguments for tool research_plan: minutes: Too small: expected number to be >=1
+
+### research_plan minutes 7.5 -> REFUSED
+Input validation error: Invalid arguments for tool research_plan: minutes: Invalid input: expected int, received number
+
+### research_plan minutes "10" -> REFUSED
+Input validation error: Invalid arguments for tool research_plan: minutes: Invalid input: expected number, received string
+
+### research_plan kind other -> REFUSED
+Input validation error: Invalid arguments for tool research_plan: kind: Invalid option: expected one of "skill"|"algorithm"|"concept"
+
+### research_plan material photo -> REFUSED
+Input validation error: Invalid arguments for tool research_plan: material: Invalid option: expected one of "notes"|"slides"|"chapter"|"worksheet"|"file"
+
+### find_photos both -> REFUSED
+Input validation error: Invalid arguments for tool find_photos: Give "search" or "files", one of the two
+
+### find_photos none -> REFUSED
+Input validation error: Invalid arguments for tool find_photos: Give "search" or "files", one of the two
+
+### find_photos 4 searches -> REFUSED
+Input validation error: Invalid arguments for tool find_photos: search: Too big: expected array to have <=3 items
+
+### unknown research -> REFUSED
+There is no saved research "r-000000000000000000000000". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.
+
+### no research -> REFUSED
+Input validation error: Invalid arguments for tool teach: research: Invalid input: expected string, received undefined

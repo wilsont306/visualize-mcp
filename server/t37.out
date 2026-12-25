@@ -1,0 +1,13 @@
+
+== the wall pushes back as hard, arrow lit
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[0].problems[0].hide: must have "push": its label "20 N" is the right answer, and stands in the drawing beside the question
+after doing that: taken; the drawing then reads ?, wall, hand
+
+== the same, nothing lit
+taken; The right answer of "p1" #1 stands in the drawing beside the question. If that gives it away, next time put the shape's id in "hide": its label then shows once they have answered.
+
+== the smallest corner, by its letter
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[0].problems[0].hide: must have "q": its label "Q" is the right answer, and stands in the drawing beside the question
+after doing that: taken; the drawing then reads P, ?, R

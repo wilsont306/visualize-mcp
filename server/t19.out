@@ -1,0 +1,9 @@
+cone.json        problems 0 notes 0 72 ms; author: 0 problems, 0 put right; lesson check: 0; 188 s
+geyser.json      problems 0 notes 0 72 ms; author: 0 problems, 0 put right; lesson check: 0; 199 s
+lock.json        problems 0 notes 0 104 ms; author: 0 problems, 0 put right; lesson check: 0; 205 s
+plant-cell.json  problems 0 notes 0 142 ms; author: 0 problems, 0 put right; lesson check: 0; 196 s
+roman-bath.json  problems 0 notes 0 89 ms; author: 0 problems, 0 put right; lesson check: 0; 205 s
+speaker.json     problems 0 notes 0 19 ms; author: 0 problems, 0 put right; lesson check: 0; 200 s
+
+1200 with slips: 253 taken by the lesson check, 947 refused; slowest 864 ms (1004 plant-cell.json scale parts.15.points.13.1 -> 376 | twice parts.13.points.16 -> [-2.11,3.416])
+no crash

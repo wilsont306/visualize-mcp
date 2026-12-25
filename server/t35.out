@@ -1,0 +1,55 @@
+
+== two sources
+REFUSED Research not saved. Fix these, then send the whole brief again:
+- sources: must have 3 to 20 entries, not 2
+- facts[0].sources[0]: 4 is not a source id
+- facts[1].sources[0]: 1 is not a source id
+- facts[1].sources[1]: 3 is not a source id
+
+== three sources, one website
+REFUSED Research not saved. Fix these, then send the whole brief again:
+- sources: come from 1 website; use at least 2 different ones
+
+== no misconceptions
+REFUSED Research not saved. Fix these, then send the whole brief again:
+- misconceptions: must have 1 to 15 entries, not 0
+
+== a skill without safety
+REFUSED Research not saved. Fix these, then send the whole brief again:
+- safety: must be a list of 1 to 10
+
+== own notes, one web page
+REFUSED Research not saved. Fix these, then send the whole brief again:
+- sources: need 2 web pages or more to check the student's own material against, not 1
+- facts[3].sources[0]: 7 is not a source id
+- facts[6].sources[1]: 6 is not a source id
+- facts[7].sources[0]: 6 is not a source id
+
+== a photo that is not there
+REFUSED Lesson refused. Fix these, then send the whole lesson again:
+- The lesson's photo: there is no file "No such.jpg" on Wikimedia Commons. Give the exact name of a file you found on commons.wikimedia.org (the part after "File:"), or give "search" with a few words instead.
+
+== a photo that is there
+taken Lesson: Quicksort, with a last-item pivot (from research r-b813ab702acec45fe21057ef)
+Photos from Wikimedia Commons: "Cat.jpg".
+What Commons says each photo shows. Check it against where it is used:
+- The lesson's photo, "Cat.jpg": “A cat on a mat”
+The page opens on the goal, its photo and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+
+== a search that finds nothing
+taken Lesson: Quicksort, with a last-item pivot (from research r-b813ab702acec45fe21057ef)
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The lesson's photo: Wikimedia Commons has no picture for "zzzz", so it is left out. Try other words, or an exact file name.
+
+== a block with no sources
+REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0.sources: Invalid input: expected array, received undefined
+
+== 13 blocks
+REFUSED Lesson refused. Fix these, then send the whole lesson again:
+- blocks: must have 1 to 12 entries, not 13
+
+== find_photos with both
+REFUSED Input validation error: Invalid arguments for tool find_photos: Give "search" or "files", one of the two
+
+== find_photos with neither
+REFUSED Input validation error: Invalid arguments for tool find_photos: Give "search" or "files", one of the two

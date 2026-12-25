@@ -1,0 +1,39 @@
+
+== typed letter, lamps A B C
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[1].problems[0].hide: must have "a": its label "A" is the right answer, and stands in the drawing beside the question
+
+== the same after doing what it says
+taken. 
+
+== typed, lamps L1 L2 L3
+taken. The right answer of "p" #1 stands in the drawing beside the question. If that gives it away, next time put the shape's id in "hide": its label then shows once they have answered.
+
+== typed name of one of three (Red Green Blue)
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[1].problems[0].hide: must have "b": its label "Green" is the right answer, and stands in the drawing beside the question
+
+== choice of letters
+taken. 
+
+== choice Lamp A..
+taken. 
+
+== choice, the lit lamp
+taken. 
+
+== number: given on the lit part equals the answer
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[1].problems[0].hide: must have "a": its label "5 V" is the right answer, and stands in the drawing beside the question
+
+== number: two equal sides
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[1].problems[0].hide: must have "a": its label "6 cm" is the right answer, and stands in the drawing beside the question
+
+== yes/no text
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[1].problems[0].hide: must have "b": its label "off" is the right answer, and stands in the drawing beside the question
+
+== question names the thing: "What does the battery do?"
+Lesson refused. Fix these, then send the whole lesson again:
+- blocks[1].problems[0].hide: must have "a": its label "battery" is the right answer, and stands in the drawing beside the question

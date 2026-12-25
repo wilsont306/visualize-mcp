@@ -1,0 +1,11 @@
+as written: Lesson refused. Fix these, then send the whole lesson again:
+- blocks[0].problems[0].hide: must have "a": its label "A" is the right answer, and stands in the drawing beside the question
+
+with what it asks for: taken
+
+reply to a lesson with no question: The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+buttons on its opening: ["Ask","1","Start"]
+1/2 for 0.5 -> Not quite
+0.5 for 0.5 -> Correct
+50% for 0.5 -> Not quite
+exit 0

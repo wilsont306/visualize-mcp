@@ -1,0 +1,16 @@
+old tools/list                           sent     0.1 kB  cold   27.2 (all threads 36.6)  few    5.7 (9.8)  many    5.0 
+old initialize                           sent     0.2 kB  cold   16.4 (all threads 17.8)  few    2.4 (3.6)  many    2.1 
+old research_plan                        sent     0.1 kB  cold   16.9 (all threads 19.1)  few    2.8 (3.8)  many    2.2 
+old save_research, small                 sent     0.7 kB  cold   18.3 (all threads 20.4)  few    2.7 (3.6)  many    2.3 
+old save_research, usual                 sent     5.0 kB  cold   18.4 (all threads 20.9)  few    2.7 (3.8)  many    2.4 
+old save_research, largest               sent    90.9 kB  cold   23.4 (all threads 27.3)  few    4.1 (6.2)  many    3.3 
+old teach, small                         sent     0.3 kB  cold   19.7 (all threads 21.6)  few    2.8 (4.3)  many    2.4 
+old teach, quicksort                     sent     4.4 kB  cold   21.4 (all threads 24.7)  few    3.0 (3.8)  many    2.7 
+old teach, balisong-y2k                  sent     5.5 kB  cold   22.1 (all threads 25.6)  few    3.1 (4.7)  many    2.7 
+old teach, python-basics                 sent    10.7 kB  cold   28.1 (all threads 34.3)  few    5.4 (7.4)  many    4.3 
+old teach, largest                       sent   363.0 kB  cold  101.3 (all threads 130.5)  few   69.6 (73.3)  many   66.9 
+old teach, largest, Chinese              sent   363.2 kB  cold   47.2 (all threads 69.1)  few   18.7 (22.2)  many   16.4 
+old practice, 1 problem                  sent     0.4 kB  cold   19.3 (all threads 20.5)  few    2.7 (3.8)  many    2.4 
+old practice, 5 problems                 sent     1.5 kB  cold   20.9 (all threads 22.6)  few    3.8 (4.4)  many    3.1 
+old practice, largest                    sent   102.4 kB  cold   53.7 (all threads 63.3)  few   30.8 (32.7)  many   29.9 REFUSED {"result":{"content":[{"type":"text","text":"Lesson refused. Fix these, then send the whole lesson again:\n- topic: must be at most 120 characters, not 170\n- goal: must be at most 160 characters, not 202"}],"isError":true},"jsonrpc":"2.0","id":40}
+done

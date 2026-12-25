@@ -1,0 +1,10 @@
+Hard to follow, in what teaches (the page shows the lesson all the same). Say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay.
+- blocks[0].text: “पानी से भरी बोतल फ़्रीज़र में रखो। सुबह बोतल फूल जाती है। पानी जमकर बर्फ़ बन गया है। बर्फ़ को ज़्यादा जगह चाहिए। इसलिए…” 30 words in one go: make it two sentences.
+- blocks[1].questions[0].why[1]: “लोहा डूबता है। बर्फ़ लोहे जैसी नहीं है। वह पानी से हल्की है। उसे नीचे जाने का ज़ोर नहीं मिलता। पानी उसे ऊपर धकेलता है।” 25 words in one go: make it two sentences.
+- blocks[1].questions[0].because: “बर्फ़ उतनी ही जगह में पानी से हल्की है। पानी उसे ऊपर धकेलता है। इसलिए वह डूबती नहीं। वह ऊपर तैरती रहती है। नाव भी ऐसे ह…” 29 words in one go: make it two sentences.
+- blocks[2].items[0].why: “पानी चारों ओर से धकेलता है। नीचे का धक्का सबसे ज़्यादा होता है। इसलिए चीज़ें ऊपर उठती हैं। भारी चीज़ें फिर भी डूब जाती…” 31 words in one go: make it two sentences.
+
+the same lesson with "." for "।": 0 hard; with "।": 4 hard
+words in its sentences: at most 9 in 26 sentences
+
+Chinese, nine short sentences: [["23 words in one go: make it two sentences"]]

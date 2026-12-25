@@ -1,0 +1,9 @@
+"CO2" for ["CO₂","carbon dioxide"] -> Not quite
+"CO₂" for ["CO₂","carbon dioxide"] -> Correct
+"carbon dioxide" for ["CO₂","carbon dioxide"] -> Correct
+"x^2" for ["x²"] -> Not quite
+"x2" for ["x²"] -> Not quite
+"12.500" for 12500 -> Not quite
+"12 500 kg" for 12500 -> Not quite
+"12,500" for 12500 -> Correct
+exit 0

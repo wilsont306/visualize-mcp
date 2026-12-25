@@ -1,0 +1,12 @@
+as built                       tools/list             cold  23.6  warm   3.2  after 20   2.6
+as built                       teach, quicksort       cold  46.0  warm   7.2  after 20   6.0
+as built                       teach, python-basics   cold  67.0  warm  12.2  after 20  11.1
+no plain-words check           tools/list             cold  24.4  warm   3.0  after 20   2.8
+no plain-words check           teach, quicksort       cold  36.2  warm   4.4  after 20   3.5
+no plain-words check           teach, python-basics   cold  48.9  warm   5.7  after 20   5.0
+addresses ready                tools/list             cold  11.9  warm   3.0  after 20   2.8
+addresses ready                teach, quicksort       cold  34.6  warm   8.3  after 20   6.8
+addresses ready                teach, python-basics   cold  53.1  warm  13.8  after 20  11.3
+addresses ready, stems once    tools/list             cold  12.3  warm   3.1  after 20   2.8
+addresses ready, stems once    teach, quicksort       cold  32.1  warm   5.8  after 20   5.3
+addresses ready, stems once    teach, python-basics   cold  50.6  warm   9.4  after 20   7.7

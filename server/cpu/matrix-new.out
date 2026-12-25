@@ -1,0 +1,18 @@
+new tools/list                           sent     0.1 kB  cold   23.6 (all threads 25.7)  few    3.6 (4.0)  many    3.2 
+new initialize                           sent     0.2 kB  cold   23.4 (all threads 24.6)  few    2.4 (3.5)  many    1.9 
+new research_plan                        sent     0.2 kB  cold   24.1 (all threads 26.5)  few    2.5 (3.4)  many    2.0 
+new save_research, small                 sent     0.7 kB  cold   24.8 (all threads 26.2)  few    2.8 (3.5)  many    2.2 
+new save_research, usual                 sent     5.0 kB  cold   25.8 (all threads 27.8)  few    3.5 (5.3)  many    2.6 
+new save_research, own notes             sent     4.0 kB  cold   24.8 (all threads 26.5)  few    3.2 (4.6)  many    2.4 
+new save_research, largest               sent    90.9 kB  cold   30.8 (all threads 36.5)  few    5.4 (6.5)  many    4.7 
+new save_research, largest, own notes    sent    97.4 kB  cold   30.5 (all threads 36.9)  few    5.4 (6.7)  many    5.1 
+new teach, small                         sent     0.3 kB  cold   31.1 (all threads 33.1)  few    2.9 (4.0)  many    2.8 
+new teach, quicksort                     sent     5.7 kB  cold   45.6 (all threads 53.1)  few    6.9 (9.3)  many    6.4 
+new teach, balisong-y2k                  sent     6.6 kB  cold   42.2 (all threads 49.6)  few    6.9 (9.0)  many    6.2 
+new teach, python-basics                 sent    13.4 kB  cold   62.9 (all threads 75.9)  few   11.4 (15.1)  many   10.6 
+new teach, photosynthesis-notes          sent     9.6 kB  cold   48.9 (all threads 57.3)  few    9.7 (13.6)  many    8.8 
+new teach, largest                       sent   494.1 kB  cold  323.3 (all threads 396.2)  few  251.7 (282.4)  many  244.5 
+new teach, largest, Chinese              sent   494.3 kB  cold  316.1 (all threads 364.2)  few  261.2 (283.0)  many  251.9 
+new practice, 1 problem                  sent     0.4 kB  cold   26.9 (all threads 28.4)  few    3.2 (4.4)  many    2.4 
+new practice, 5 problems                 sent     1.5 kB  cold   26.0 (all threads 27.8)  few    3.3 (4.1)  many    2.8 
+new practice, largest                    sent   171.1 kB  cold   58.8 (all threads 72.7)  few   22.7 (25.9)  many   21.9 

@@ -1,0 +1,40 @@
+new->new practised: 500
+
+new->new taught: 500
+
+old->new practised: 500
+
+old->new taught: 500
+
+old->old practice refused: 217
+    1000 vi long concept 6 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 170
+      - goal: must be at most 160 characters, not 202
+    1005 fa long algorithm 3 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 139
+      - goal: must be at most 160 characters, not 171
+    1008 vi long algorithm 12 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 152
+      - goal: must be at most 160 characters, not 184
+    1010 fa long concept 12 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 170
+      - goal: must be at most 160 characters, not 202
+old->old practised: 283
+
+old->old taught: 478
+
+old->old teach refused: 22
+    1010 fa long concept 12 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - blocks[10].items[4].image.file: must be at most 120 characters, not 205
+    1012 ar usual algorithm 5 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - image.file: must be at most 120 characters, not 205
+    1030 ko short concept 12 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - blocks[0].items[1].image.file: must be at most 120 characters, not 205
+    1054 vi usual concept 5 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - blocks[3].items[1].image.file: must be at most 120 characters, not 205
+slowest so far: 5
+    1000 21 ms vi long concept 1 blocks
+    1000 57 ms vi long concept 6 blocks
+    1010 75 ms fa long concept 12 blocks
+    1019 120 ms en most concept own 8 blocks
+exit 0

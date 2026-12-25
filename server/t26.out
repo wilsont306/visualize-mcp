@@ -1,0 +1,10 @@
+made joins                     new-case ["AND"]
+made joins                     new-case again ["ON","the ON","ON clause","the ON clause","ON test","the ON test","ON condition","the ON condition"]
+made tides                     next-high-tide ["6:35 pm","6:35 p.m.","6.35 pm","6 35 pm","6:35","6.35","18:35","18.35"]
+made tides                     next-high-tide again ["4:10 am","4:10 a.m.","4.10 am","4 10 am","4:10","4.10","04:10","04.10"]
+claude a1                      goal ["teeth","the teeth","tooth","the bumps","bumps","bumps and hollows","the bumps and hollows","hooks","the teeth hold each other","interlocked teeth"]
+example python-basics.json     practice ["fruits[1:3]","[1:3]","fruits[1:-2]","fruits[-4:3]","fruits[-4:-2]"]
+example python-basics.json     practice ["'gold'","gold","\"gold\""]
+example python-basics.json     practice again ["'summer'","summer","\"summer\""]
+example quicksort.json         practice ["none","0","zero","no numbers","0 numbers","nothing","none of them"]
+9 typed answers in 21 lessons

@@ -1,0 +1,138 @@
+old tools research_plan desc 203 schema 415; save_research desc 362 schema 3750; teach desc 5978 schema 31236; practice desc 257 schema 3304 total 46209
+old instructions 1025
+==== old balisong-y2k save false 
+Research saved as r-0b9432e59adeb55395899f83: "Balisong: the Y2K rollover" (skill), 6 sources, 5 facts, 2 misconceptions, 2 pro footage references.
+Next: call teach with research "r-0b9432e59adeb55395899f83" and a lesson built from it. Suggested blocks for a skill:
+- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment, and tries: the student does the whole move a number of times and counts how many worked, against the goal's target
+- a diagram of the parts and grip
+- footage: the student films their attempt and compares it with the pro references
+- a quiz on the misconceptions, and a note on safety
+Cite the brief's source ids in each written block (sources: [1, 3]).
+---- old balisong-y2k teach false 
+Lesson: Balisong: the Y2K rollover (from research r-0b9432e59adeb55395899f83)
+Blocks: note "intro", diagram "parts", rig "move", steps "how", footage "you-vs-pro", quiz "check"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 3 quiz questions and 0 practice problems by itself. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.
+The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+==== old python-basics save false 
+Research saved as r-04e13721ce8dc0d1c6cef87c: "Python first steps: numbers, strings, lists and for loops" (concept), 3 sources, 13 facts, 6 misconceptions, 10 source exercises.
+Next: call teach with research "r-04e13721ce8dc0d1c6cef87c" and a lesson built from it. Suggested blocks for a concept:
+- a diagram or a cycle, compare, flashcards
+- a quiz on the misconceptions and practice problems that are not the sources' exercises
+Cite the brief's source ids in each written block (sources: [1, 3]).
+---- old python-basics teach false 
+Lesson: Python first steps: numbers, strings, lists and for loops (from research r-04e13721ce8dc0d1c6cef87c)
+Blocks: note "intro", diagram "indexes", code "predict-list", diagram "alias", code "predict-copy", compare "strlist", cycle "loop", code "squares", quiz "check", practice "practice", code "total", flashcards "cards"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 4 quiz questions and 4 practice problems by itself. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.
+The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+==== old quicksort save false 
+Research saved as r-2ee14d7a7819bcced3fa69a0: "Quicksort" (algorithm), 4 sources, 4 facts, 2 misconceptions.
+Next: call teach with research "r-2ee14d7a7819bcced3fa69a0" and a lesson built from it. Suggested blocks for a algorithm:
+- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays
+- steps or a diagram of the idea, compare (against similar algorithms)
+- quiz and practice problems that are not the sources' exercises
+Cite the brief's source ids in each written block (sources: [1, 3]).
+---- old quicksort teach false 
+Lesson: Quicksort, with a last-item pivot (from research r-2ee14d7a7819bcced3fa69a0)
+Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 1 quiz questions and 2 practice problems by itself, and sets endless algorithm practice on fresh arrays. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.
+The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+new tools research_plan desc 394 schema 787; save_research desc 462 schema 5610; find_photos desc 445 schema 571; teach desc 10139 schema 36503; practice desc 368 schema 3717 total 59890
+new instructions 2028
+==== new balisong-y2k save false 
+Research saved as r-b16866a892d89829037173ed: "Balisong: the Y2K rollover" (skill), 6 sources, 5 facts, 2 misconceptions, 2 pro footage references.
+Next: call teach with research "r-b16866a892d89829037173ed" and a lesson built from it. Suggested blocks for a skill:
+- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target
+- a diagram of the parts and grip
+- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn on a hinge (a balisong, gears, a key in a lock), not for parts that slide, rope, cloth, dough, paper or a whole body
+- footage, when the student wants to film themselves: they compare their attempt with the pro references
+- a quiz on the misconceptions
+Keep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.
+Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.
+Cite the brief's source ids in each written block (sources: [1, 3]).
+Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:
+- Speed makes it work: teachers say to learn each move slowly first; speed comes after the motion is clean.
+- Gripping the handles tightly gives more control: the handles need room to swing, and fingertips in their path get pinched.
+Say in the first block what they need first: A basic balisong opening and closing
+The safety lines show on the first card as written, so the lesson need not close by repeating them.
+---- new balisong-y2k teach false 
+Lesson: Balisong: the Y2K rollover (from research r-b16866a892d89829037173ed)
+Blocks: note "intro", diagram "parts", rig "move", steps "how", footage "you-vs-pro", quiz "check"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+It takes about 20 min, more than the ten or so a lesson should take. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. Most of the time goes to "you-vs-pro" (about 5 min), "how" (about 4 min), "check" (about 4 min).
+The page marks 3 quiz questions by itself. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.
+The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+==== new python-basics save false 
+Research saved as r-f81e5942bd06f42fc52ba09d: "Python first steps: numbers, strings, lists and for loops" (concept), 3 sources, 13 facts, 6 misconceptions, 10 source exercises.
+Next: call teach with research "r-f81e5942bd06f42fc52ba09d" and a lesson built from it. Suggested blocks for a concept:
+- a diagram or a cycle, compare, flashcards
+- a quiz on the misconceptions and practice problems that are not the sources' exercises
+Keep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.
+Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.
+Cite the brief's source ids in each written block (sources: [1, 3]).
+Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:
+- b = a makes a copy of the list. It does not: both names refer to one list.
+- range(1, 10) includes 10. The end point is never part of the sequence.
+- t = t.sort() or t = t.remove(x) gives back the changed list. These methods return None, so t becomes None.
+- The first item is at index 1. Indexing starts at 0.
+- Dividing two whole numbers with / gives a whole number. / always gives a float; use // for floor division.
+- It is fine to add or delete items in a collection while looping over it. It is tricky to get right; loop over a copy or build a new collection.
+Say in the first block what they need first: A way to run Python: the python command in a terminal, or an online Python editor
+---- new python-basics teach false 
+Lesson: Python first steps: numbers, strings, lists and for loops (from research r-f81e5942bd06f42fc52ba09d)
+Blocks: note "intro", diagram "indexes", code "predict-list", diagram "alias", code "predict-copy", compare "strlist", cycle "loop", code "squares", quiz "check", practice "practice", code "total", flashcards "cards"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+It takes about 20 min, more than the ten or so a lesson should take. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. Most of the time goes to "practice" (about 6 min), "check" (about 3 min), "cards" (about 2 min).
+The page marks 4 quiz questions and 4 practice problems by itself. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.
+The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+==== new quicksort save false 
+Research saved as r-193f54cfb26dcf00969e1f17: "Quicksort" (algorithm), 4 sources, 4 facts, 2 misconceptions.
+Next: call teach with research "r-193f54cfb26dcf00969e1f17" and a lesson built from it. Suggested blocks for a algorithm:
+- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays
+- steps or a diagram of the idea, compare (against similar algorithms)
+- quiz and practice problems that are not the sources' exercises
+Keep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.
+Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.
+Cite the brief's source ids in each written block (sources: [1, 3]).
+Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:
+- Quicksort is always O(n log n): with a poor pivot rule it degrades to O(n²).
+- A sorted input is the easiest case for every sort: for Lomuto quicksort it is the worst.
+---- new quicksort teach false 
+Lesson: Quicksort, with a last-item pivot (from research r-193f54cfb26dcf00969e1f17)
+Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 1 quiz question and 2 practice problems by itself, and sets endless algorithm practice on fresh arrays. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.
+The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+==== new photosynthesis-notes save false 
+Research saved as r-b61f65a1b7a2a5ba37aeac54: "Photosynthesis: the two stages" (concept), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises.
+Next: call teach with research "r-b61f65a1b7a2a5ba37aeac54" and a lesson built from it. Suggested blocks for a concept:
+- a diagram or a cycle, compare, flashcards
+- a quiz on the misconceptions and practice problems that are not the sources' exercises
+Keep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.
+Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.
+Cite the brief's source ids in each written block (sources: [1, 3]).
+The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too. A block of type algorithm, rig or footage takes no "sources": the block before it says which part it shows, and cites that part.
+Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.
+Say each of these once, kindly, in the block that teaches it ("Your notes say …, but …"), citing both the part and the web page:
+- The notes say the oxygen comes from the CO₂. It comes from the water: when the water held heavy oxygen, the gas did too, and when the CO₂ held it, the gas…
+- The notes ask why the Calvin cycle stops soon after the light goes off: it runs on ATP and NADPH, which only the light reactions make and which don’t keep.
+Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:
+- The oxygen comes from the CO₂, since that has oxygen in it.
+- “Dark reactions” happen at night. They stop soon after the light goes off.
+Of their notes only this research is kept, for 30 days, on the server, under an id nobody can guess.
+---- new photosynthesis-notes teach false 
+Lesson: Photosynthesis: the two stages (from research r-b61f65a1b7a2a5ba37aeac54)
+Blocks: note "big", quiz "mark", diagram "rooms", cycle "loop", note "dark", compare "table", quiz "exam"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 4 quiz questions by itself. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.
+The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+When they want to go through their own questions, do it in the chat, one at a time: they try first, then you say what is right and where it goes wrong, and show the way on one like it. Never write out finished answers to a sheet they hand in, even when they ask.

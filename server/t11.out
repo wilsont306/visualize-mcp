@@ -1,0 +1,34 @@
+lesson refused: 223
+
+lesson with slips taken: 14
+    5024 drop blocks.1.problems.4.solution.5
+    5038 twice blocks.4.problems.0.again.solution.3
+    5060 drop blocks.0.ask
+    5073 extra blocks.0
+    5175 drop blocks.0.problems.0.wrong.1
+    5184 drop blocks.6.problems.0.highlight
+    5220 drop blocks.1.questions.2.because
+    5244 extra blocks.1.items.1
+    5249 drop level
+    5276 drop blocks.6.stages.7
+    5281 drop blocks.5.keyframes.3.joints.part-469
+    5306 junk blocks.0.shapes.0.points.25.1 = 0
+    5362 twice blocks.1.problems.0 | twice blocks.1.sources.0
+    5399 twice blocks.7.problems.1.again.hide.0
+research refused: 75
+
+research with slips taken: 14
+    5035 long sources.1.url
+    5080 drop minutes
+    5139 twice facts.5.sources.0 | extra sources.1
+    5143 long sources.5.url
+    5144 drop sources.3
+    5148 twice misconceptions.1.sources.0
+    5150 long prerequisites.0 | drop prerequisites.0
+    5193 long sources.15.url
+    5260 junk topic = "‮"
+    5261 extra facts.2
+    5268 drop safety
+    5273 twice facts.2
+    5355 drop prerequisites
+    5370 twice facts.0 | drop facts.1

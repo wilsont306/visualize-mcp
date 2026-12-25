@@ -1,0 +1,66 @@
+== new
+-- fetch (keeps its connections)
+page 200 3628128
+page 200 3628128
+ping 200 59
+too large 413 114
+ping 200 59
+page FAILED ECONNRESET
+page 200 3628128
+ping 200 59
+too large 413 114
+page 200 3628128
+ping FAILED ECONNRESET
+-- one connection kept alive, as a proxy in front keeps it
+page 200 3656671
+too large 413 114
+ping FAILED ECONNRESET
+page 200 3656671
+ping 200 59
+too large 413 114
+page FAILED ECONNRESET
+ping 200 59
+== old
+-- fetch (keeps its connections)
+page 200 3376231
+page 200 3376231
+ping 200 59
+too large 200 298
+ping 200 59
+page 200 3376231
+page 200 3376231
+ping 200 59
+too large 200 298
+page 200 3376231
+ping 200 59
+-- one connection kept alive, as a proxy in front keeps it
+page 200 3404527
+too large 200 298
+ping 200 59
+page 200 3404527
+ping 200 59
+too large 200 298
+page 200 3404527
+ping 200 59
+== old, 5 MB
+-- fetch (keeps its connections)
+page 200 3376231
+page 200 3376231
+ping 200 59
+too large 413 23
+ping 200 59
+page FAILED ECONNRESET
+page 200 3376231
+ping 200 59
+too large 413 23
+page 200 3376231
+ping FAILED ECONNRESET
+-- one connection kept alive, as a proxy in front keeps it
+page 200 3404527
+too large 413 23
+ping FAILED ECONNRESET
+page 200 3404527
+ping 200 59
+too large 413 23
+page FAILED ECONNRESET
+ping 200 59

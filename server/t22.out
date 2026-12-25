@@ -1,0 +1,16 @@
+== new
+research fields as text: REFUSED Input validation error: Invalid arguments for tool save_research: sources: Invalid input: expected array, received string, sources: must have 3 to 20 entries, not 971
+lesson as text:          REFUSED Input validation error: Invalid arguments for tool teach: lesson: Invalid input: expected object, received string
+blocks as text:          REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks: Invalid input: expected array, received string, lesson.blocks: must have 1 to 12 entries, not 5006
+one block as text:       REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Invalid input: expected object, received string
+questions as text:       REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.2.questions: Invalid input: expected array, received string, lesson.blocks.2.questions: must have 1 to 15 entries, not 1751
+sources as "1"           REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0.sources.0: Invalid input: expected number, received string, lesson.blocks.0.sources.1: Invalid input: expected number, received string, lesson.blocks.2.sources.0: Invalid input: expected number, received string, lesson.blocks.2.sources.1: Invalid input: ex
+an answer as "1"         REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.2.questions.0.answer: Invalid input: expected number, received string
+== old
+research fields as text: REFUSED Input validation error: Invalid arguments for tool save_research: sources: Invalid input: expected array, received string
+lesson as text:          REFUSED Input validation error: Invalid arguments for tool teach: lesson: Invalid input: expected object, received string
+blocks as text:          REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks: Invalid input: expected array, received string
+one block as text:       REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Invalid input: expected object, received string
+questions as text:       REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.2.questions: Invalid input: expected array, received string
+sources as "1"           REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0.sources.0: Invalid input: expected number, received string, lesson.blocks.0.sources.1: Invalid input: expected number, received string, lesson.blocks.2.sources.0: Invalid input: expected number, received string, lesson.blocks.2.sources.1: Invalid input: ex
+an answer as "1"         REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.2.questions.0.answer: Invalid input: expected number, received string

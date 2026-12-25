@@ -1,0 +1,46 @@
+new->new practised: 40
+
+new->new taught: 40
+
+old->new practised: 40
+
+old->new taught: 22
+
+old->new teach refused: 18
+    2 th short skill 2 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.0.keyframes.5.joints.part-330: Invalid input: expected number, received null
+    3 th tiny algorithm 8 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.7.keyframes.0.joints.part-618: Invalid input: expected number, received null, lesson.blocks.7.keyframes.3.joints.part-618: Invalid input: expected number, received null, lesson.blocks.7.keyframes.4.joints.part-43: Invalid input: expected number, received null
+    4 tr short skill 8 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.3.keyframes.2.joints.part_890: Invalid input: expected number, received null, lesson.blocks.3.keyframes.4.joints.part_890: Invalid input: expected number, received null
+    5 th long skill 3 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.1.keyframes.0.joints.partXXXXXXXXXXXXXXXXXXXXXXXX_30: Invalid input: expected number, received null, lesson.blocks.1.keyframes.1.joints.part-159: Invalid input: expected number, received null, lesson.blocks.1.keyframes.2.joints.partXXXXXXXXXXXXXXXXXXXXXXXX_30: Invalid input: expected number, received null, lesson.blocks.1.keyframes.4.joints.part-159: Invalid input: expected number, received null, lesson.blocks.1.keyframes.9.joints.part_893: Invalid input: expected number, received null, lesson.blocks.1.keyframes.11.joints.part_893: Invalid input: expected number, received null
+old->old practice refused: 17
+    4 tr short skill 8 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 169
+      - goal: must be at most 160 characters, not 201
+    5 th long skill 3 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 170
+      - goal: must be at most 160 characters, not 202
+    7 en tiny concept 5 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 146
+      - goal: must be at most 160 characters, not 178
+    10 zh most concept 12 blocks: Lesson refused. Fix these, then send the whole lesson again:
+      - topic: must be at most 120 characters, not 170
+      - goal: must be at most 160 characters, not 202
+old->old practised: 20
+
+old->old save_research refused: 3
+    9 ru most skill 2 blocks: Research not saved. Fix these, then send the whole brief again:
+      - references: must be a list of 1 to 10
+    13 ja usual skill 5 blocks: Research not saved. Fix these, then send the whole brief again:
+      - references: must be a list of 1 to 10
+    24 he most skill 12 blocks: Research not saved. Fix these, then send the whole brief again:
+      - references: must be a list of 1 to 10
+old->old taught: 20
+
+old->old teach refused: 17
+    2 th short skill 2 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.0.keyframes.5.joints.part-330: Invalid input: expected number, received null
+    3 th tiny algorithm 8 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.7.keyframes.0.joints.part-618: Invalid input: expected number, received null, lesson.blocks.7.keyframes.3.joints.part-618: Invalid input: expected number, received null, lesson.blocks.7.keyframes.4.joints.part-43: Invalid input: expected number, received null
+    4 tr short skill 8 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.3.keyframes.2.joints.part_890: Invalid input: expected number, received null, lesson.blocks.3.keyframes.4.joints.part_890: Invalid input: expected number, received null
+    5 th long skill 3 blocks: Input validation error: Invalid arguments for tool teach: lesson.blocks.1.keyframes.0.joints.partXXXXXXXXXXXXXXXXXXXXXXXX_30: Invalid input: expected number, received null, lesson.blocks.1.keyframes.1.joints.part-159: Invalid input: expected number, received null, lesson.blocks.1.keyframes.2.joints.partXXXXXXXXXXXXXXXXXXXXXXXX_30: Invalid input: expected number, received null, lesson.blocks.1.keyframes.4.joints.part-159: Invalid input: expected number, received null, lesson.blocks.1.keyframes.9.joints.part_893: Invalid input: expected number, received null, lesson.blocks.1.keyframes.11.joints.part_893: Invalid input: expected number, received null
+slowest so far: 3
+    1 32 ms ko tiny algorithm 1 blocks
+    2 35 ms th short skill 12 blocks
+    24 45 ms he most skill 12 blocks

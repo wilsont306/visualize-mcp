@@ -1,0 +1,16 @@
+import { example } from '../lib.mjs';
+import { plainNotes, hardSentences } from '../new/src/lesson/plain.js';
+import { Session } from 'node:inspector/promises';
+const { research, lesson } = example('new', 'python-basics');
+const n = Number(process.argv[2] ?? 200);
+const s = new Session(); s.connect();
+await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 100 }); await s.post('Profiler.start');
+const t = process.cpuUsage();
+for (let i = 0; i < n; i++) plainNotes(lesson, research);
+const u = process.cpuUsage(t);
+const { profile } = await s.post('Profiler.stop');
+console.log('per call', ((u.user + u.system) / 1000 / n).toFixed(2), 'ms');
+const self = new Map(); const dt = profile.timeDeltas; const byId = new Map(profile.nodes.map((x) => [x.id, x]));
+profile.samples.forEach((id, i) => { const x = byId.get(id); const k = `${x.callFrame.functionName || '(anon)'} ${x.callFrame.url.split('/').slice(-2).join('/')}:${x.callFrame.lineNumber + 1}`; self.set(k, (self.get(k) ?? 0) + dt[i]); });
+const all = [...self.values()].reduce((a, b) => a + b, 0);
+for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 16)) console.log((100 * v / all).toFixed(1).padStart(5), '%', k);

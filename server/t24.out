@@ -1,0 +1,53 @@
+right answers marked wrong:
+  accepts "CO₂", typed "CO2" -> false
+  accepts "CO2", typed "CO₂" -> false
+  accepts "café", typed "cafe" -> false
+  accepts "Zürich", typed "Zurich" -> false
+  accepts "Zürich", typed "Zuerich" -> false
+  accepts "Straße", typed "Strasse" -> false
+  accepts "São Paulo", typed "Sao Paulo" -> false
+  accepts "x²", typed "x^2" -> false
+  accepts "x^2", typed "x²" -> false
+  accepts "x^2", typed "x**2" -> false
+  accepts "2x + 3", typed "3 + 2x" -> false
+  accepts "3/4", typed "¾" -> false
+  accepts "3/4", typed "0.75" -> false
+  accepts "½", typed "1/2" -> false
+  accepts "10⁻³", typed "10^-3" -> false
+  accepts "5 m/s", typed "5 m s^-1" -> false
+  accepts "nucleus", typed "nuclues" -> false
+  accepts "nuclei", typed "nucleus" -> false
+  accepts "mitochondria", typed "mitochondrion" -> false
+  accepts "photosynthesis", typed "photo synthesis" -> false
+  accepts "email", typed "e-mail" -> false
+  accepts "colour", typed "color" -> false
+  accepts "π", typed "pi" -> false
+  accepts "45°", typed "45" -> false
+  accepts "45°", typed "45 degrees" -> false
+  accepts "O(n log n)", typed "n log n" -> false
+  accepts "O(n log n)", typed "O(nlogn)" -> false
+  accepts "O(n²)", typed "O(n^2)" -> false
+  accepts "O(n²)", typed "O(n2)" -> false
+  accepts "l’eau", typed "eau" -> false
+  accepts "le chat", typed "chat" -> false
+  accepts "der Hund", typed "Hund" -> false
+  accepts "el gato", typed "gato" -> false
+  accepts "7", typed "seven" -> false
+  accepts "seven", typed "7" -> false
+  accepts "1,000", typed "1000" -> false
+  accepts "1000", typed "1,000" -> false
+  accepts "1000", typed "1 000" -> false
+  accepts "2.5", typed "2,5" -> false
+  accepts "2,5", typed "2.5" -> false
+  accepts "١٢", typed "12" -> false
+  accepts "水", typed "水。" -> false
+  accepts "みず", typed "ミズ" -> false
+  accepts "ＡＢＣ", typed "ABC" -> false
+  accepts "ёлка", typed "елка" -> false
+  accepts "أب", typed "اب" -> false
+  accepts "Pythagoras’ theorem", typed "Pythagoras theorem" -> false
+  accepts "Newton’s first law", typed "Newtons first law" -> false
+  accepts "Newton’s first law", typed "first law" -> false
+others marked right:
+  accepts "NaCl", typed "nacl" -> true
+  accepts "Co", typed "CO" -> true

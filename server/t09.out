@@ -1,0 +1,19 @@
+blocks note:idea algorithm:run quiz:check compare:vs practice:practice
+
+round 1
+Input validation error: Invalid arguments for tool teach: lesson.goal: Invalid input: expected string, received undefined, lesson.blocks.0: Unrecognized key: "note"
+
+round 2 (with what round 1 named put right)
+Lesson refused. Fix these, then send the whole lesson again:
+- topic: must be at most 120 characters, not 213
+- blocks[2].sources[0]: 99 is not a source in the research brief
+- blocks[2].questions[0].answer: must be the index of the right option, 0 to 3
+
+save_research, round 1
+Input validation error: Invalid arguments for tool save_research: summary: Invalid input: expected string, received undefined, sources.1.type: Invalid option: expected one of "video"|"article"|"docs"|"paper"|"book"|"forum"|"course"|"notes"|"slides"|"chapter"|"worksheet"|"file"
+
+save_research, round 2
+Research not saved. Fix these, then send the whole brief again:
+- topic: must be at most 160 characters, not 200
+- sources[0].url: must be the full http(s) address of the page
+- facts[0].sources[0]: 77 is not a source id

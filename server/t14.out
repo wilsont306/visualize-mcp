@@ -1,0 +1,13 @@
+server {"name":"learn-mcp","version":"0.5.0"} instructions 2028 characters
+Of their notes only this research is kept, for 30 days, on the student's own computer.
+File line: /tmp/claude-0/s/187930985799/scratchpad/whole/server/tmp/learn-mcp-bqGVXR/lesson-e866b14e-8c5d-4d32-9a7a-5249e1b50613.html true 3.44 MB mode 600
+kept in [ 'r-475186345f4b6c2533ced7ac.json' ]
+after a line that is no JSON: Research plan for "x" (concept).
+Before you search, write th
+3 MB: This call is too large: at most 2 MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one.
+after it: Research plan for "x" (concept).
+Before you search, write th
+11 MB: {"gone":"0"} | gone: 0
+a new process, the same research: Lesson: Photosynthesis: the two stages (from research r-475186345f4b6c2533ced7ac)
+folder that cannot be made: Of their notes only this research is kept, for 30 days, on the student's own computer.
+a new process then: There is no saved research "r-60100afdb5442babf6ba1479". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.

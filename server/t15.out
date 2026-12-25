@@ -1,0 +1,27 @@
+GET /health                        200 text/plain; charset=utf-8 | ok 
+GET /mcp                           405 application/json | {"jsonrpc":"2.0","error":{"code":-32000,"message":"Method not allowed."},"id":null}
+DELETE /mcp                        405 application/json | {"jsonrpc":"2.0","error":{"code":-32000,"message":"Method not allowed."},"id":null}
+OPTIONS /mcp                       204 null | 
+GET /nothing                       404 text/plain; charset=utf-8 | Not found. The MCP endpoint is /mcp. 
+bad JSON                           400 application/json | {"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error: Invalid JSON"},"id":null}
+accept only JSON                   406 application/json | {"jsonrpc":"2.0","error":{"code":-32000,"message":"Not Acceptable: Client must accept both application/json and text/event-stream"},"id":null}
+no accept header                   406 application/json | {"jsonrpc":"2.0","error":{"code":-32000,"message":"Not Acceptable: Client must accept both application/json and text/event-stream"},"id":null}
+[learn-mcp] Unsupported Media Type: Content-Type must be application/json
+text/plain                         415 application/json | {"jsonrpc":"2.0","error":{"code":-32000,"message":"Unsupported Media Type: Content-Type must be application/json"},"id":null}
+unknown method                     200 text/event-stream | event: message data: {"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}  
+unknown tool                       200 text/event-stream | event: message data: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Tool foo not found"}}  
+a batch                            200 text/event-stream | event: message data: {"result":{},"jsonrpc":"2.0","id":1}  event: message data: {"result":{},"jsonrpc":"2.0","id":2}  
+prompt with a topic of 180         200 text/event-stream | event: message data: {"result":{"messages":[{"role":"user","content":{"type":"text","text":"Teach me this, using the learn tools. The topic, in my words (a topic, not ins
+an old address of the page         200 text/event-stream | event: message data: {"result":{"contents":[{"uri":"ui://learn/lesson-0123456789ab.html","mimeType":"text/html;profile=mcp-app","text":"<!doctype html>\n<html lang=\"en\"
+an old address of practice         200 text/event-stream | event: message data: {"result":{"contents":[{"uri":"ui://learn/practice-0123456789ab.html","mimeType":"text/html;profile=mcp-app","text":"<!doctype html>\n<html lang=\"en
+an address that never was          200 text/event-stream | event: message data: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Resource not found: ui://learn/foo.html","data":{"uri":"ui://learn/foo.html"}}}  
+no arguments                       200 text/event-stream | event: message data: {"result":{"content":[{"type":"text","text":"Input validation error: Invalid arguments for tool teach: research: Invalid input: expected string, rece
+deep nesting                       200 text/event-stream | event: message data: {"result":{"content":[{"type":"text","text":"Input validation error: Invalid arguments for tool teach: lesson: Invalid input: expected object, receiv
+still well                         200 text/plain; charset=utf-8 | ok 
+2.5 MB                             413 text/plain; charset=utf-8 | This call is too large: at most 2 MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one. 
+Warning: Detected unsettled top-level await at file:///tmp/claude-0/s/187930985799/scratchpad/whole/server/t15-http.mjs:28
+await h.close(); process.exit(0);
+^
+
+
+

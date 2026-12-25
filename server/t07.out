@@ -1,0 +1,24 @@
+new  ok    English, word for word                                         refused as a copy
+new  ok    Russian, word for word                                         refused as a copy
+new  WRONG Chinese, word for word                                         taken
+new  WRONG Arabic, word for word                                          taken
+new  WRONG Hindi, word for word                                           taken
+new  WRONG Greek, no numbers                                              taken
+new  WRONG Russian, another problem with the same three numbers in order  refused as a copy
+new  ok    Russian, x = 1, 2, 3                                           taken
+new  WRONG Chinese, 3 4 5                                                 refused as a copy
+new  ok    English, another problem with the same three numbers           taken
+new  ok    French, word for word                                          refused as a copy
+new  ok    Polish, word for word                                          refused as a copy
+old  ok    English, word for word                                         refused as a copy
+old  ok    Russian, word for word                                         refused as a copy
+old  WRONG Chinese, word for word                                         taken
+old  WRONG Arabic, word for word                                          taken
+old  WRONG Hindi, word for word                                           taken
+old  WRONG Greek, no numbers                                              taken
+old  WRONG Russian, another problem with the same three numbers in order  refused as a copy
+old  ok    Russian, x = 1, 2, 3                                           taken
+old  WRONG Chinese, 3 4 5                                                 refused as a copy
+old  ok    English, another problem with the same three numbers           taken
+old  ok    French, word for word                                          refused as a copy
+old  ok    Polish, word for word                                          refused as a copy
