@@ -47,6 +47,7 @@ function clashes() {
   const names = all('.name').map((e) => [`“${e.textContent}”`, place(e, 4, 2)]), others = [['the way back', '.about button'], ['what is said about it', '.about div'], ['the button of the story', '.tell']].flatMap(([what, where]) => all(where).map((e) => [what, place(e)])), [line] = all('.seam');
   if (line) { const [left, , right] = place(line), foot = Math.min(...[...line.children].map((e) => place(e)[1])), x = (left + right) / 2; names.lines = [['the line', [x - 1, 0, x + 1, H]], ['the foot', [0, foot, W, H]]]; others.push(...all('.seam b, .seam i').map((e) => [e.textContent ? `the tag “${e.textContent}”` : 'the handle', place(e)])); }
   names.forEach(([what, a], i) => { for (const [other, b] of [...names.slice(i + 1), ...others, ...names.lines ?? []]) if (on(a, b)) found.push(`${what} on ${other}`); });
+  frame.querySelectorAll('.marks > g:not(.off)').forEach(({ lastChild: { cx, cy } }, i) => { const [x, y] = [cx, cy].map((v) => v.baseVal.value); if (x < 0 || y < 0 || x > W || y > H) found.push(`the line of “${frame.querySelectorAll('.name:not([hidden])')[i].textContent}” leads out of the box`); });
   if (!book.firstElementChild.style.transform) {   // as long as it lies where it is printed
     const edge = book.getBoundingClientRect().right - at.left, signs = all('.letters [data-part] > text'), page = [...signs.map((e) => [`the letter ${e.textContent}`, place(e, 1, 3)]), ...all('.letters > g > text, .letters > g > svg > text, figcaption b, figcaption span > span, .book i').flatMap((e) => words(e).map((b) => [`“${e.textContent}”`, lies(b, 0, 3)]))];
     signs.forEach((e, i) => { if (page[i][1][2] > edge) found.push(`${page[i][0]} is cut by the line`); }); const left = page.map(([what, [a, b, c, d]]) => [what, [a, b, Math.min(c, edge), d]]);
@@ -55,6 +56,16 @@ function clashes() {
   }
   for (const [what, [left, top, right, bottom]] of [...names, ...others]) if (left < 0 || top < 0 || right > W || bottom > H) found.push(`${what} leaves the box`);
   return [...new Set(found)];
+}
+// Presses what lies there, a name or a button left out, at a place every twelve pixels, down and across as far as `until`, in hundredths of the way: what one goes up to from there, and what is not clear then. For a reader who wants no movement, since he is there at once.
+function everywhere(stage, until) {
+  const { left, top, width, height } = stage.getBoundingClientRect(), up = new Set(), found = new Set();
+  for (let y = 6; y < height; y += 12) for (let x = 6; x < width * until / 100; x += 12) {
+    stage.classList.remove('fresh');   // as if one had waited a little after the last one
+    const place = { clientX: left + x, clientY: top + y }, there = document.elementFromPoint(place.clientX, place.clientY); if (!there || there.closest('.names, .seam, .tell')) continue; there.dispatchEvent(new MouseEvent('click', { ...place, bubbles: true })); if (!stage.classList.contains('near')) continue;
+    const part = stage.querySelector('.about b').textContent; up.add(part); for (const one of window.clashes()) found.add(`${one}, up at ${part}`); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  }
+  return { up: [...up], found: [...found] };
 }
 // Where the page lies: its drawing, its letters and its caption, in pixels from the corner of the box
 const lying = () => { const frame = document.querySelector('.hero-frame:not([hidden])'), at = frame.getBoundingClientRect(); return [...frame.querySelectorAll('.book img, .letters text, .letters line, .book figcaption, .book i')].map((e) => { const { left, top, width } = e.getBoundingClientRect(); return width ? [left - at.left, top - at.top, width].map((v) => Math.round(v * 5) / 5).join(' ') : 0; }).filter(Boolean); };
@@ -154,7 +165,12 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   const back = () => way(() => stage.locator('.about button').click()), told = stage.locator('.about b');
   await way(() => press(...at)); assert.ok(await near()); if (!phone) assert.equal(await told.innerText(), part); assert.deepEqual(await keeps(), kept, 'something is built only when one goes there for the first time'); await page.waitForFunction(() => !document.querySelector('.fresh')); await back(); assert.ok(!(await near())); await page.waitForFunction(() => !document.querySelector('.fresh')); await way(() => press(...at));
   // Who has asked for less movement gets none.
-  await back(); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForFunction(() => !document.querySelector('.fresh')); await press(...at); assert.deepEqual(await stage.evaluate((stage) => ['near', 'flies'].map((it) => stage.classList.contains(it))), [true, false]);
+  await back(); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForFunction(() => !document.querySelector('.fresh')); await press(...at); assert.deepEqual(await stage.evaluate((stage) => ['near', 'flies'].map((it) => stage.classList.contains(it))), [true, false]); await page.keyboard.press('Escape');
+  // And so it is wherever one presses: from the page one goes nowhere, and up at whatever one gets to in 3D the words keep clear.
+  for (const size of use.sizes.slice(0, 2)) {
+    await page.setViewportSize(box(size)); await frames(page, 4); await stage.evaluate((stage) => stage.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await move(line, 60); assert.deepEqual((await stage.evaluate(everywhere, 60)).up, [], `${size}: one goes up to something from the page`); await move(line, 0); const { up, found } = await stage.evaluate(everywhere, 100); assert.ok(up.length > 1, `one can go up to ${up}`); assert.deepEqual(found, [], size);
+  }
 });
 
 check('only one picture lives at a time, and nothing of it stays behind', { sizes: ['1100x800'], deviceScaleFactor: 1.25 }, async (page) => {
@@ -194,5 +210,9 @@ for (const [where, use, end] of [['a computer', { sizes: ['1280x800', '1000x700'
   assert.equal(highs.size, use.sizes.length, `the headline or the box changes its height: ${[...highs].join('; ')}`); assert.equal(fetched[0], `cell${end}.svg`, 'the page of the open subject comes first'); assert.deepEqual(fetched.toSorted(), ['area', 'cell', 'pyramid', 'salt', 'sort'].map((name) => `${name}${end}.svg`), 'each page is fetched once, and none that is for another screen');
 });
 for (const phone of [false, true]) check(`without scripts too, and its words are clear of each other and of the drawing in every window; on a ${phone ? 'phone' : 'computer'}`, { three: false, javaScriptEnabled: false, sizes: ['1280x800'] }, async (page) => {
-  for (const width of ACROSS) for (const height of width > 700 ? DOWN : phone ? [800] : []) { if (phone !== width <= 700) continue; await page.setViewportSize({ width, height }); for (const { subject, name } of pictures) { await page.evaluate((subject) => { for (const frame of document.querySelectorAll('.hero-frame')) frame.hidden = frame.dataset.of !== subject; }, subject); if (width % 100 === 0 || width === 701) await printed(page, name, phone); assert.deepEqual([...await page.evaluate(clashes), ...await page.evaluate(upon)], [], `${name} at ${width}x${height}`); } }
+  // In the book's own type, and in the one that stands in for it until it has come
+  for (const type of ['', "'Times New Roman', serif"]) for (const width of ACROSS) for (const height of width > 700 ? DOWN : phone ? [800] : []) {
+    if (phone !== width <= 700) continue; await page.setViewportSize({ width, height }); await page.evaluate((type) => document.documentElement.style.setProperty('--serif', type), type);
+    for (const { subject, name } of pictures) { await page.evaluate((subject) => { for (const frame of document.querySelectorAll('.hero-frame')) frame.hidden = frame.dataset.of !== subject; }, subject); if (width % 100 === 0 || width === 701) await printed(page, name, phone); assert.deepEqual([...await page.evaluate(clashes), ...await page.evaluate(upon)], [], `${name} at ${width}x${height} ${type}`); }
+  }
 });
