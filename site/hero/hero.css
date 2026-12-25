@@ -24,7 +24,7 @@
 @media (max-height: 760px) and (min-width: 701px) { .hero-words { padding-top: clamp(10px, 6svh - 26px, 20px); } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 13px; } .hero-words .fine { margin-top: 7px; } }
 @media (max-width: 700px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-words { padding-inline: 14px; } .hero-card { flex: none; width: calc(100% - 28px); height: 420px; max-height: none; } .name { font-size: 14px; } }
 @media (max-width: 599px) { .hero-words h1 { font-size: min(64px, max(40px, 8.5svh), (100vw - 40px) / 7.2); } .hero-words .lede { font-size: 18px; } }
-@media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 470px) { .subjects { margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; } }
+@media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 490px) { .subjects { margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; } }
 
 /* Up close: a slip that says what it is and what it does, the names of its smaller parts, and the way back, which stands alone while a story is told */
 .about:not(.told) div { visibility: hidden; }
