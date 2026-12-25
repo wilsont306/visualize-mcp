@@ -28,6 +28,7 @@ const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object
 //   story(phone), action: what happens in it, and what its button says; without them there is no button. A story is
 //     { end, steps: [{ from, says, still }] }: when each step begins, in seconds, what is said (of several, another one each time), and the moment that shows it best, where it waits for the reader; and when all is over, and everything lies where it does when nothing is told
 //     put(light, t): puts everything that moves where it is at `t`, and without a time where it is when nothing is told
+//     face(light, turn): turns signs that one shall read from wherever one stands, as the reader has gone round them (`turn` as in near()); a story without such signs has none
 //     view(t): where one looks from: { at, r, rise, turn } as in near(), and `whole`, from 0 to 1, how much of the way back to the whole picture; or nothing: at the whole picture. With { farther, aside } that is seen from so many
 //       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing
 //     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring }]: what is not said of one is as it is from far
@@ -46,7 +47,7 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, door = null, home = null;   // `close`: what one has gone up to; `door`: the name or the button by which one went there; `home`: that it gets the focus back, and whether one sees it
   const look = () => {
     const a = view.rise * Math.PI / 180, { at: [x, y, z], far, turn } = view; camera.position.set(x + Math.sin(turn) * Math.cos(a) * far, y + Math.sin(a) * far, z + Math.cos(turn) * Math.cos(a) * far); camera.lookAt(x, y, z);
-    camera.near = Math.max(.2, far - 9); camera.far = far + 14; camera.setViewOffset(W, H, -view.aside[0] * W, -view.aside[1] * H, W, H); camera.updateMatrixWorld(); stale = true;
+    camera.near = Math.max(.2, far - 9); camera.far = far + 14; camera.setViewOffset(W, H, -view.aside[0] * W, -view.aside[1] * H, W, H); camera.updateMatrixWorld(); told?.face?.(light, turn); stale = true;
   };
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
