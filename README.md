@@ -90,16 +90,19 @@ The repo is set up for Workers: `worker/index.js` serves the same routes, resear
 4. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
 5. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
 
-`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 0.9 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
+`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 1 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
 
 ## How it works
 
-1. **`research_plan({ topic, kind })`** says what to look up before writing anything, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs professional footage with the moments to study, the steps as experts teach them, and safety advice. An algorithm needs a standard description, pseudocode and complexities. Every kind needs 3+ sources from 2+ websites, misconceptions, and the exercises the sources use.
-2. **`save_research(brief)`**: the model searches with its own web search (no API key), then saves a brief: sources with URLs, facts and misconceptions each citing source ids, the sources' own exercises, and for a skill, pro footage references and safety advice. The server refuses a brief that doesn't hold together and lists every problem at once. Examples: a fact citing a source that isn't listed, a single website, or a skill with no footage or no safety advice. It returns a research id.
-3. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
-4. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
+1. **`research_plan({ topic, kind, minutes? })`** says what to look up before writing anything, and when to stop, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs the steps as experts teach them and safety advice. An algorithm needs a standard description, pseudocode and complexities. A concept needs a clear definition and how its parts relate. Every kind needs 3+ sources from 2+ websites and the mistakes learners make. The sources' own exercises, and for a skill a professional's video, are kept if they turn up on the way.
+2. **`save_research(brief)`**: the model searches with its own web search (no API key), then saves a brief: sources with URLs, facts and misconceptions each citing source ids, safety advice for a skill, and what turned up on the way, such as the sources' own exercises and the moments to study in a pro's video. The server refuses a brief that doesn't hold together and lists every problem at once. Examples: a fact citing a source that isn't listed, a single website, or a skill with no safety advice. It returns a research id.
+3. **`find_photos({ search })`** shows the model up to 6 photos from Wikimedia Commons, each with its exact name, what Commons says it shows, its licence and a small picture, so the lesson uses photos the model has seen.
+4. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
+5. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
 
 The **`learn`** prompt runs the whole flow for a topic.
+
+A saved brief is kept for 30 days, so a student can come back to it another day. A server on your own computer keeps it in your data folder: `%LOCALAPPDATA%\learn-mcp` on Windows, `~/Library/Application Support/learn-mcp` on a Mac, and `$XDG_DATA_HOME/learn-mcp` on Linux (`~/.local/share/learn-mcp` when that isn't set). Set `LEARN_DATA_DIR` to use another folder. If the folder can't be written, a brief lasts as long as the server runs.
 
 ## The lesson page
 
@@ -136,12 +139,13 @@ src/learn.js             the tools, the learn prompt and the lesson page resourc
 src/server.js            the stdio server (local apps); --http starts http.js instead
 src/http.js              the hosted server over Streamable HTTP
 src/web.js               the hosted routes as a fetch handler, shared by http.js and the Worker
-src/store.js             where research is kept: locally in a private temp folder, hosted in memory and an optional folder
+src/store.js             where research is kept: locally in the user's data folder, hosted in memory and an optional folder
 src/kv-store.js          where research is kept on Cloudflare: Workers KV
 worker/index.js          the Cloudflare Worker; wrangler.toml configures it, scripts/build-worker.js prebuilds the page
 src/research/brief.js    research plans, the brief's rules, and the copy check for practice
 src/lesson/check.js      the lesson's rules: strict on the server, lenient on the page (readLesson)
 src/lesson/schema.js     the tools' input schemas
+src/media/commons.js     photos from Wikimedia Commons: what find_photos shows, and what teach looks up
 src/engines/             algorithms.js (real runs, predictions, practice), rig.js (poses over time),
                          motion.js (joint angles, time warping, the comparison report)
 src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
@@ -160,5 +164,3 @@ quiz and practice answers reach the model's context, the tutor box and "More pro
 go through the host, failed or cancelled calls show a plain message, and a lesson written for a newer page still
 opens, with what the page cannot show left out. It needs Playwright with its Chromium (it looks locally, then in the
 global npm folder); it is not a dependency.
-
-The lettering is Patrick Hand by Patrick Wagesreiter (Copyright (c) 2010-2012, SIL Open Font License 1.1), inlined from `@fontsource/patrick-hand`.

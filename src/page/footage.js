@@ -1,6 +1,7 @@
 // The footage block: the student's attempt beside a professional's. It starts with what to look for and the pro moments
-// the research names (links that open at the right second). Then the student films or loads their own try and watches
-// it back. Comparing with a pro waits, folded, until they want it: it needs a clip of the pro too. Compare tracks the
+// the research names (links that open at the right second). Then the student films or loads their own try, which the
+// card's main button does first, and watches it back. The step can be left without a clip, and with one the main button
+// is Continue. Comparing with a pro waits, folded, until they want it: it needs a clip of the pro too. Compare tracks the
 // hands or body in both, lines the two attempts up move for move, and reports timing and joint-angle differences, each
 // with a button that shows both videos at that moment. Playing them together keeps the student's video in step with
 // the pro's through the alignment, at full, half or quarter speed. A player is made only when its clip is there.
@@ -51,32 +52,46 @@ export function atTime(url, seconds) {
   }
 }
 
-export function footageBlock(b, { brief, say, tell, post, openLink, btn, handheld = false }) {
+// c: the cell; table: puts a table in a box that scrolls where the card is narrower; reveal: brings a part of the card
+// into view with its foot.
+export function footageBlock(b, { c, brief, say, tell, rich, post, openLink, btn, player, choice, table, reveal, handheld = false }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
 
-  // One side: a slot that gets a player when the clip comes (a video, a canvas over it for the tracked skeleton, and the
-  // part of the clip to use), and a hidden file picker that its button opens.
+  // One side: a slot that gets a player when the clip comes (a video, a canvas over it for the tracked skeleton, and,
+  // once its length is known, the part of the clip to use) and loses it when the clip can't be played, and a hidden file
+  // picker that its button opens.
   function side(who, extra = null) {
-    const s = { video: null, overlay: null, from: null, to: null, status: null, frames: null, url: null };
+    const s = { note: null, video: null, overlay: null, from: null, to: null, use: null, status: null, frames: null, url: null };
     s.slot = el('div', { className: 'clip-slot' });
     s.file = el('input', { type: 'file', accept: 'video/*', hidden: true });
     s.file.addEventListener('change', () => s.file.files[0] && s.load(s.file.files[0], s.file.files[0].name));
-    s.player = () => {
-      if (s.video) return;
+    function make() {
       s.video = el('video', { playsInline: true, muted: true, preload: 'auto', controls: true });
       s.overlay = el('canvas', { className: 'skeleton', ariaHidden: 'true' });
       s.from = el('input', { type: 'number', min: 0, step: 0.1, value: 0, className: 'secs' });
       s.to = el('input', { type: 'number', min: 0, step: 0.1, value: '', className: 'secs', placeholder: 'end' });
+      s.use = el('div', { className: 'range-row', hidden: true }, el('label', {}, 'From ', s.from, ' s'), el('label', {}, 'to ', s.to, ' s'), extra);
       s.status = el('p', { className: 'count' });
       for (const e of ['timeupdate', 'seeked']) s.video.addEventListener(e, () => drawSkeleton(s, s.video.currentTime));
       s.video.addEventListener('error', () => {
         if (!s.video.getAttribute('src')) return;
+        s.video.pause();
+        s.video.removeAttribute('src');
+        s.clip = null;
         s.status.textContent = 'This clip can’t be played here. Try another file.';
+        s.slot.replaceChildren(s.status);
+        forget();
+        foot();
         updateCompare();
+        say(s.status.textContent);
       });
-      s.slot.replaceChildren(el('figure', { className: 'clip' }, el('figcaption', {}, who), el('div', { className: 'clip-stage' }, s.video, s.overlay), el('div', { className: 'range-row' }, el('label', {}, 'From ', s.from, ' s'), el('label', {}, 'to ', s.to, ' s')), s.status, extra));
+    }
+    s.player = () => {
+      s.note?.replaceChildren(); // the line that said why there is none yet
+      if (!s.video) make();
+      s.slot.replaceChildren(el('figure', { className: 'clip' }, el('figcaption', { className: 'eyebrow' }, who), el('div', { className: 'clip-stage' }, s.video, s.overlay), s.status, s.use));
     };
     s.load = (blob, name) => {
       s.player();
@@ -87,13 +102,17 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
       s.video.src = s.url;
       s.frames = null;
       s.to.value = '';
+      s.use.hidden = true;
       s.status.textContent = `${name}: loading…`;
       forget();
+      foot();
       whenTimed(s.video, (length) => {
         if (s.clip !== clip) return;
         s.to.value = length.toFixed(1);
+        s.use.hidden = false;
         s.status.textContent = `${name}: ${length.toFixed(1)} s.`;
         updateCompare();
+        reveal(s.slot);
       });
       updateCompare();
     };
@@ -101,7 +120,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
     return s;
   }
   const mirror = el('input', { type: 'checkbox' });
-  const you = side('You', el('label', { className: 'inline' }, mirror, ' Mirrored (filmed with the selfie camera)'));
+  const you = side('You', el('label', { className: 'tick' }, mirror, 'Mirrored (filmed with the selfie camera)'));
   const pro = side('Pro');
   const ready = (s) => Boolean(s.video?.src) && Number.isFinite(s.video.duration);
 
@@ -109,17 +128,31 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
   // on a phone or tablet Load my clip can film it, since the device offers its camera there; on a computer, the student
   // films on their phone.
   const ELSEWHERE = handheld ? 'Load my clip can film your try: press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
-  const tryNote = el('p', { className: 'small-note try-note' });
-  const film = btn('Film my try', 'compact');
-  if (!canFilm()) {
-    film.disabled = true;
-    tryNote.textContent = `This chat can’t use your camera. ${ELSEWHERE}`;
-  }
-  const load = btn('Load my clip', 'compact');
-  load.addEventListener('click', () => you.file.click());
+  const mayFilm = canFilm();
+  let camera = mayFilm ? '' : `This chat can’t use your camera. ${ELSEWHERE}`; // why it can't be used
+  you.note = el('p', { className: 'small-note try-note' }, camera);
   let recorder = null;
-  film.addEventListener('click', async () => {
-    if (recorder) return recorder.stop();
+  const load = () => you.file.click();
+  const stopFilming = () => recorder?.stop();
+  // The main button is what to do next: film the try, or load it where the camera can't be used, then stop filming, then
+  // go on. What is not on it at the time stands in a row over the clip.
+  const filmBtn = btn('Film my try', 'compact');
+  const loadBtn = btn('Load my clip', 'compact');
+  filmBtn.addEventListener('click', film);
+  loadBtn.addEventListener('click', load);
+  const others = el('div', { className: 'actions' }, filmBtn, loadBtn);
+  function foot() {
+    const held = others.contains(document.activeElement);
+    c.primary(...(recorder ? ['Stop filming', stopFilming] : you.clip ? ['Continue'] : camera ? ['Load my clip', load] : ['Film my try', film]));
+    filmBtn.hidden = Boolean(recorder || !mayFilm || (!you.clip && !camera));
+    loadBtn.hidden = Boolean(recorder || (!you.clip && camera));
+    others.hidden = filmBtn.hidden && loadBtn.hidden;
+    if (held) c.refocus(); // the one pressed may be gone from the row
+  }
+  let asking = false; // the browser is asking the student for the camera
+  async function film() {
+    if (asking || recorder) return;
+    asking = true;
     let stream = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -130,29 +163,35 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
         stream.getTracks().forEach((t) => t.stop());
         you.video.srcObject = null;
         recorder = null;
-        film.textContent = 'Film my try';
         you.load(new Blob(chunks, { type: chunks[0]?.type || 'video/webm' }), 'Your recording');
         mirror.checked = true;
       };
+      recorder.start();
+      camera = '';
       you.player();
       you.clip = null;
       you.video.removeAttribute('src');
       you.video.srcObject = stream;
       you.video.play().catch(() => {}); // the preview only: the recording runs either way
+      you.use.hidden = true;
       you.status.textContent = 'Filming…';
       forget();
       updateCompare();
-      recorder.start();
-      film.textContent = 'Stop filming';
-      tryNote.textContent = '';
+      foot();
       say('Filming. Press Stop filming when you are done.');
+      reveal(you.slot);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       recorder = null;
-      tryNote.textContent = `The camera can’t be used here. ${ELSEWHERE}`;
-      say(tryNote.textContent);
+      camera = `The camera can’t be used here. ${ELSEWHERE}`;
+      you.note.textContent = camera;
+      foot();
+      say(camera);
+      if (!you.clip) reveal(you.note); // it names the main button, and has moved it down
+    } finally {
+      asking = false;
     }
-  });
+  }
 
   // Comparing with a pro: Track and compare once both clips are in, saying what is missing until then; Play both once
   // they are compared.
@@ -162,9 +201,9 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
   const compareWhy = el('span', { className: 'off-why' });
   const progress = el('progress', { max: 1, value: 0, hidden: true });
   const report = el('div', { className: 'report' });
-  const speed = el('select', { ariaLabel: 'Speed' }, ...[['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']].map(([v, t]) => el('option', { value: v, selected: v === '0.5' }, t)));
-  const together = btn('Play both', 'compact');
-  const playRow = el('div', { className: 'actions', hidden: true }, together, el('label', { className: 'inline' }, 'Speed ', speed));
+  const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
+  const together = player(['Play both'], 'compact');
+  const playRow = el('div', { className: 'actions play-row', hidden: true }, together, speed);
   // A new clip makes a comparison made before it stale.
   const forget = () => {
     result = null;
@@ -172,8 +211,8 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
     report.replaceChildren();
   };
   // A line in place of the report, said aloud too: what the comparison is at, or why there is none.
-  const inReport = (text, className = '') => {
-    report.replaceChildren(el('p', { className }, text));
+  const inReport = (text) => {
+    report.replaceChildren(el('p', {}, text));
     say(text);
   };
   const updateCompare = () => {
@@ -248,7 +287,7 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
       result = compareAttempts(b.track, toFeatures(pro, false), toFeatures(you, mirror.checked));
       showReport();
     } catch (err) {
-      inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`, 'wrong');
+      inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`);
     } finally {
       progress.hidden = true;
       updateCompare();
@@ -257,8 +296,8 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
 
   function showReport() {
     playRow.hidden = !result?.ok;
-    if (!result.ok) return inReport(result.why, 'wrong');
-    const send = btn('Ask the tutor about this', 'compact');
+    if (!result.ok) return inReport(result.why);
+    const send = btn('Ask Claude about this', 'compact');
     // In the student's words: what the page found, then the question. The figures for each part go to the model's
     // context (tell, below).
     send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at ${quoted(b.title ?? brief.topic)} with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
@@ -266,20 +305,18 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
     report.replaceChildren(
       el('p', { className: 'similarity' }, `Match: ${result.similarity}%`),
       el('p', {}, result.summary),
-      el(
-        'div',
-        { className: 'table-scroll' },
+      table(
         el(
           'table',
           {},
           el('thead', {}, el('tr', {}, ...['Part', 'Pro', 'You', 'Pace', 'Most off'].map((h) => el('th', { scope: 'col' }, h)))),
-          el('tbody', {}, ...result.phases.map((p) => el('tr', {}, el('th', { scope: 'row' }, `${p.phase} of ${result.phases.length}`), el('td', {}, `${p.proSeconds} s`), el('td', {}, `${p.yourSeconds} s`), el('td', {}, `${p.tempo}×`), el('td', {}, `${p.feature} ${p.gap > 0 ? '+' : ''}${p.gap}°`)))),
+          el('tbody', {}, ...result.phases.map((p) => el('tr', {}, el('th', { scope: 'row' }, `${p.phase} of ${result.phases.length}`), el('td', {}, `${p.proSeconds}\u00a0s`), el('td', {}, `${p.yourSeconds}\u00a0s`), el('td', {}, `${p.tempo}×`), el('td', {}, `${p.feature} ${p.gap > 0 ? '+' : ''}${p.gap}°`)))),
         ),
       ),
       el('ul', { className: 'moments' }, ...result.feedback.map((f) => {
         const show = btn('Show me', 'compact');
         show.addEventListener('click', () => showAt(f.proTime, f.yourTime));
-        return el('li', {}, f.text, ' ', show);
+        return el('li', {}, el('span', {}, f.text), ' ', show);
       })),
       ...(result.feedback.length ? [] : [el('p', {}, 'No moment is more than 15° off. Work on timing, or try a harder clip.')]),
       el('div', { className: 'actions' }, send),
@@ -300,11 +337,11 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
     if (pro.video.currentTime < start || pro.video.currentTime >= end - 0.05) pro.video.currentTime = start;
     pro.video.playbackRate = Number(speed.value);
     pro.video.play();
-    together.textContent = 'Pause both';
+    together.playing(true);
     const follow = () => {
       if (pro.video.paused || pro.video.currentTime >= end) {
         pro.video.pause();
-        together.textContent = 'Play both';
+        together.playing(false);
         return;
       }
       const yt = yourTime(pro.video.currentTime);
@@ -322,27 +359,34 @@ export function footageBlock(b, { brief, say, tell, post, openLink, btn, handhel
     { className: 'refs' },
     ...refs.map((r) => {
       const s = sourceOf(r);
-      const link = el('a', { href: atTime(s.url, r.start), target: '_blank', rel: 'noopener noreferrer' }, s.title);
+      const link = el('a', { className: 'btn-row', href: atTime(s.url, r.start), target: '_blank', rel: 'noopener noreferrer' }, el('span', {}, el('b', {}, rich(s.title)), ' ', el('span', { className: 'small-note' }, `${clockText(r.start)} to ${clockText(r.end)}: `, rich(r.what))));
       link.addEventListener('click', (e) => {
         if (openLink) {
           e.preventDefault();
           openLink(link.href);
         }
       });
-      return el('li', {}, link, ` from ${clockText(r.start)} to ${clockText(r.end)}: ${r.what}`);
+      return el('li', {}, link);
     }),
   );
-  const checkpoints = b.checkpoints ? el('ul', { className: 'checkpoints' }, ...b.checkpoints.map((c) => el('li', {}, el('strong', {}, `${c.name}: `), c.what))) : null;
+  const checkpoints = b.checkpoints ? el('ul', { className: 'checkpoints' }, ...b.checkpoints.map((p) => el('li', {}, el('strong', {}, rich(p.name), ': '), rich(p.what)))) : null;
 
+  c.free = true; // the step can be left without a clip
+  c.leave = () => {
+    stopFilming();
+    for (const s of [you, pro]) s.video?.pause();
+  };
+  foot();
   return [
     checkpoints && el('h3', {}, 'What to look for'),
     checkpoints,
     el('h3', {}, 'Watch a pro'),
     refList,
     el('h3', {}, 'Your try'),
-    el('p', { className: 'meta' }, 'Film your try, or load a clip of it, and watch it back slowly. It stays on this device.'),
-    el('div', { className: 'actions' }, film, load, you.file),
-    tryNote,
+    el('p', { className: 'meta' }, `${mayFilm ? 'Film your try, or load a clip of it,' : 'Load a clip of your try'} and watch it back slowly. It stays on this device.`),
+    others,
+    you.note,
+    you.file,
     you.slot,
     el(
       'details',

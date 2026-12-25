@@ -63,11 +63,11 @@ async function playToEnd(frame, steps) {
 // The quicksort lesson at its run, with More controls open and the speed at Fast.
 async function atRun(options) {
   const host = await show('quicksort', options);
-  await press(host.frame); // Show me step 1
+  await press(host.frame); // Start
   await press(host.frame); // past the idea, to the run
   assert.equal(await at(host.frame), 'step-run');
   await more(host.frame).locator('summary').click();
-  await more(host.frame).getByLabel('Speed').selectOption({ label: 'Fast' });
+  await more(host.frame).getByRole('radio', { name: 'Fast' }).click();
   return host;
 }
 
@@ -81,7 +81,7 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
   const { tab, frame, seen } = await atRun();
   try {
     // The two buttons sit in More controls, under a label that says they keep the numbers.
-    const group = more(frame).getByRole('group', { name: 'Same numbers:' });
+    const group = more(frame).getByRole('group', { name: 'Same numbers' });
     assert.deepEqual(await group.getByRole('button').allTextContents(), ['In order', 'Reversed']);
 
     // The first order, watched to the end: 17 comparisons. Nothing to compare it with yet, so no comparisons line.
@@ -131,39 +131,46 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
   }
 });
 
-test('in a frame the chat caps, In order brings the run into view, and its end keeps the comparisons in view', { timeout: 90000 }, async () => {
+// With More controls open the run is about 710px tall, from the bars down to Next move: a frame of 760px holds all of it,
+// and one of 540px what is under the bars.
+test('in a frame the chat caps, In order brings the run into view down to Next move, and its end keeps the comparisons in view', { timeout: 90000 }, async () => {
   const given = quickInput();
   const inOrder = trace('quick', ascending(given));
-  const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: 540 } } });
-  try {
-    await until(() => frame.evaluate(() => innerHeight), (h) => h === 540, 'the frame to be capped at 540px');
-    // With the run in view, In order leaves the view where it is. (Pressed from the page, so the test's own click does
-    // not scroll to the button first.)
-    await card(frame).locator('.bars').evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 100));
-    const before = await frame.evaluate(() => scrollY);
-    await more(frame).getByRole('button', { name: 'In order' }).evaluate((b) => b.click());
-    assert.ok((await inSight(card(frame).locator('.algo-controls'))) && (await inSight(runs(frame))), 'the run is in view');
-    assert.equal(await frame.evaluate(() => scrollY), before, 'no scroll');
-    // More controls at the top of the frame's view: the run's buttons are out of sight above it.
-    await more(frame).evaluate((e) => e.scrollIntoView({ block: 'start' }));
-    assert.equal(await inSight(card(frame).locator('.algo-controls')), false, 'the run is out of view from More controls');
-    await more(frame).getByRole('button', { name: 'In order' }).click();
-    for (const [sel, what] of [['.algo-note', 'the note'], ['.algo-controls', 'Back, Next move and Play'], ['.algo-runs', 'the comparisons line']]) {
-      await until(() => inSight(card(frame).locator(sel)), Boolean, `${what} in view`);
+  const under = [['.algo-note', 'the note'], ['.algo-controls', 'the count and Back'], ['.acts [data-primary]', 'Next move']];
+  for (const [cap, whole] of [[760, true], [540, false]]) {
+    const parts = whole ? [['.bars', 'the bars'], ...under] : under;
+    const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: cap } } });
+    try {
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === cap, `the frame to be capped at ${cap}px`);
+      const allInView = async (when, more = []) => {
+        for (const [sel, what] of [...parts, ...more]) await until(() => inSight(card(frame).locator(sel)), Boolean, `${what} in view ${when}, at ${cap}px`);
+      };
+      const line = ['.algo-runs', 'the comparisons line'];
+      // With the whole run in view, In order leaves the view where it is. (Pressed from the page, so the test's own click
+      // does not scroll to the button first.)
+      await card(frame).locator('.acts [data-primary]').evaluate((e) => scrollBy(0, e.getBoundingClientRect().bottom - (innerHeight - 40)));
+      await allInView('at first');
+      const before = await frame.evaluate(() => scrollY);
+      await more(frame).getByRole('button', { name: 'In order' }).evaluate((b) => b.click());
+      await allInView('after In order', [line]);
+      if (whole) assert.equal(await frame.evaluate(() => scrollY), before, 'no scroll');
+      // More controls as near the top of the frame's view as the page goes: the bars are cut there, or out of sight.
+      await more(frame).evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      assert.equal(await inSight(card(frame).locator('.bars')), false, 'the run is out of view from More controls');
+      await more(frame).getByRole('button', { name: 'In order' }).click();
+      await allInView('after In order again', [line]);
+      // Step to the end with Next move from the keyboard, which keeps the focus until the run ends: the comparisons stay
+      // in view, and the keyboard goes on to them.
+      assert.equal(await focusedText(frame), 'Next move');
+      for (let k = 0; k < inOrder.steps.length; k++) await tab.keyboard.press('Enter');
+      assert.match(await count(frame), new RegExp(`^Move ${inOrder.steps.length} of ${inOrder.steps.length} `));
+      assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
+      assert.ok(await inSight(runs(frame)), 'the comparisons in view at the end');
+      assert.equal(await frame.evaluate(() => document.activeElement?.classList.contains('algo-runs')), true, 'focus on the line that says how it went');
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
     }
-    const bars = await card(frame).locator('.bars').evaluate((e) => e.getBoundingClientRect().toJSON());
-    assert.ok(bars.bottom > 120, `the bars in view: ${JSON.stringify(bars)}`);
-    // Step to the end with Next move from the keyboard, which keeps the focus until the run ends: the comparisons stay
-    // in view, and the keyboard goes on to them.
-    assert.equal(await focusedText(frame), 'Next move');
-    for (let k = 0; k < inOrder.steps.length; k++) await tab.keyboard.press('Enter');
-    assert.match(await count(frame), new RegExp(`^Move ${inOrder.steps.length} of ${inOrder.steps.length} `));
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
-    assert.ok(await inSight(runs(frame)), 'the comparisons in view at the end');
-    assert.equal(await frame.evaluate(() => document.activeElement?.classList.contains('algo-runs')), true, 'focus on the line that says how it went');
-    assert.deepEqual(seen.errors, []);
-  } finally {
-    await tab.close();
   }
 });
 
@@ -193,7 +200,7 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     const [choice, order, labels] = ['choice', 'order', 'label'].map((kind) => quiz.questions.find((q) => q.kind === kind));
     assert.ok(order.because && labels.because, 'the example gives both a reason');
     const band = () => now(frame).locator('.band');
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Test me first' }).click();
     assert.equal(await at(frame), `step-${quiz.id}`);
     await now(frame).locator('.opt').nth(choice.answer).click();
     await checkAs(frame, 'Sure');
@@ -238,7 +245,7 @@ test('a Python diagram step says what to notice, under the drawing, in body text
     const blocks = lessonOf('python').blocks;
     const drawings = blocks.filter((b) => b.type === 'diagram');
     assert.equal(drawings.length, 2);
-    await press(frame); // Show me step 1: the step bar appears
+    await press(frame); // Start: the step bar appears
     for (const b of drawings) {
       await frame.locator('.chip').nth(blocks.indexOf(b) + 1).click();
       assert.equal(await at(frame), `step-${b.id}`);

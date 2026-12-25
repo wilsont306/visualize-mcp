@@ -1,6 +1,6 @@
 // A block's "summary": one line that says what the step is for, shown under its name in the outline of steps. It is
 // optional. The server checks it strictly; the page drops one it can't read and keeps the block.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,17 @@ const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples
 const EXAMPLES = [await load('balisong-y2k'), await load('quicksort'), await load('python-basics')];
 const QUICK = EXAMPLES[1];
 const LINE = 'Guess first: what does a sorted list do?';
+
+// The server itself, as a chat reaches it, for the tool's words and its input schema. Started before any test is there, so
+// that after() can close it even when no test here has the name asked for.
+const tmp = await mkdtemp(join(tmpdir(), 'learn-summary-'));
+const client = new Client({ name: 'learn-summary-test', version: '0.0.0' });
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/server.js', import.meta.url))], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
+after(async () => {
+  await client.close();
+  await rm(tmp, { recursive: true, force: true });
+});
+
 // The same lesson with this summary on every block, or with none (undefined).
 const withSummary = (lesson, summary) => ({ ...lesson, blocks: lesson.blocks.map(({ summary: _own, ...b }) => (summary === undefined ? b : { ...b, summary })) });
 const at = (i, re) => new RegExp(`^blocks\\[${i}\\]\\.summary: ${re.source}`);
@@ -99,19 +110,6 @@ test('the examples give every block a summary: one line, about 80 characters at 
       assert.notEqual(b.summary.toLowerCase(), b.title.toLowerCase());
     }
   }
-});
-
-// The server itself, as a chat reaches it: the tool's words and its input schema.
-let client;
-let tmp;
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-summary-'));
-  client = new Client({ name: 'learn-summary-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/server.js', import.meta.url))], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
-});
-after(async () => {
-  await client.close();
-  await rm(tmp, { recursive: true, force: true });
 });
 
 test('teach asks for a summary on every block, and its schema has one on every kind', async () => {

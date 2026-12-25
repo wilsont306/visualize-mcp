@@ -1,0 +1,216 @@
+// npm run test:host (this file: node --test page-tests/host-as-written.js)
+//
+// What a lesson was given shows as it was written: the reason for a likely wrong answer, the lesson's own key points, code
+// in backticks in every text, a dashed line, and a 3D model's blue and green. On a phone and in the chat, light and dark.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TONES } from '../src/page/palette.js';
+import { useHost, results, openHost, until, now, label, press, at, goTo, fitted, everyStep, claude, CHATS, paintChat, show, blockOf, shoot, SHOTS } from './harness.js';
+
+useHost(['quicksort', 'python-basics', 'balisong-y2k']);
+
+const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
+const PLACES = [390, 717].flatMap((width) => ['dark', 'light'].map((theme) => [width, theme, `${width === 390 ? 'on a phone' : 'in the chat'}, ${theme}`]));
+
+// Opens a lesson in one of them, with these changes to it, closed after use.
+async function lessonIn([width, theme], { example, lesson }, use) {
+  const phone = width < 600;
+  const host = await openHost(CAPS, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(phone ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) }, { width, touch: phone });
+  host.tab.setDefaultTimeout(20000);
+  try {
+    await paintChat(host.tab, theme);
+    await use(host, await show(host, { example, lesson }));
+    assert.deepEqual(host.seen.errors, []);
+  } finally {
+    await host.tab.close();
+  }
+}
+
+// The pixels of a part of the page as it is drawn, for see(d, width, height), run in the browser: d is rgba, a byte each.
+async function pixelsOf(tab, part, see) {
+  const png = (await part.screenshot({ animations: 'disabled' })).toString('base64');
+  return tab.evaluate(`(async () => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,${png}')).blob());
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    g.drawImage(img, 0, 0);
+    return (${see})(g.getImageData(0, 0, img.width, img.height).data, img.width, img.height);
+  })()`);
+}
+
+// A number and a word to type, with the wrong answers that are likely there. Each comes back as a new case with its own.
+const PROBLEMS = [
+  {
+    kind: 'number',
+    q: 'A part has 8 numbers. How many comparisons does its partition make?',
+    answer: 7,
+    unit: 'comparisons',
+    wrong: [{ answer: 8, why: 'That counts the pivot `7`, too, which is not compared with itself.' }],
+    solution: ['The pivot is compared with each of the others: 8 − 1 = 7.'],
+    again: { q: 'And with 12 numbers?', answer: 11, unit: 'comparisons', wrong: [{ answer: 12, why: 'One of the 12 is the pivot.' }], solution: ['12 − 1 = 11.'] },
+  },
+  {
+    kind: 'text',
+    q: 'What is the number called that the others are compared with?',
+    accept: ['pivot'],
+    wrong: [{ answer: 'middle', why: 'It can land anywhere, not only halfway.' }, { answer: 'key', why: 'That is its name in a search.' }],
+    solution: ['It is the pivot.'],
+    again: { q: 'Which number does Lomuto’s partition choose?', accept: ['last'], wrong: [{ answer: 'first', why: 'Hoare’s version starts at that end.' }], solution: ['The last one.'] },
+  },
+];
+const POINTS = ['After a partition the pivot is `in place` for good.', 'An even split is fast, a lopsided one is slow.', 'Sorted input is the slow case when the pivot is the last number.'];
+
+for (const place of PLACES) test(`${place[2]}: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points`, { timeout: 120000 }, async () => {
+  const blocks = [{ type: 'practice', id: 'practice', title: 'Count them', problems: PROBLEMS, sources: [1] }];
+  await lessonIn(place, { lesson: { blocks, keyPoints: POINTS } }, async ({ tab, frame, seen }) => {
+    const card = now(frame);
+    // An answer, checked: the lines under "Not quite", in what the check said.
+    const miss = async (answer) => {
+      await card.locator('.answer').fill(answer);
+      await press(frame);
+      const comment = card.locator('.comment.wrong');
+      await comment.waitFor();
+      return comment.locator('p:not(.band-h)').allTextContents();
+    };
+    const WORKED = 'The worked solution is there when you want it.';
+    const LATER = 'It comes back at the end.';
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice');
+    // One that nobody wrote a reason for has none. One that is named has its own, whatever is typed round the number.
+    assert.deepEqual(await miss('3'), [`${WORKED} ${LATER}`]);
+    assert.deepEqual(await miss('8.0 comparisons'), [`That counts the pivot 7, too, which is not compared with itself. ${WORKED}`]);
+    assert.equal(await card.locator('.comment.wrong code').textContent(), '7', 'code in a reason shows as code');
+    await card.locator('.answer').fill('7');
+    await press(frame);
+    await card.locator('.comment.right').waitFor();
+    assert.equal(await card.locator('.comment.wrong').count(), 0, 'a right answer takes the reason away');
+    await press(frame); // Next problem
+    // A word is the same word with a capital, an article and a full stop, and the reason is the one written for it.
+    assert.deepEqual(await miss('The Middle.'), [`It can land anywhere, not only halfway. ${WORKED} ${LATER}`]);
+    assert.deepEqual(await miss('key'), [`That is its name in a search. ${WORKED}`]);
+    await fitted(tab, frame, seen);
+    await card.locator('.answer').fill('pivot');
+    await press(frame);
+    await card.locator('.comment.right').waitFor();
+    // Both come back, each as its new case, with the wrong answers of that case.
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice-0-review');
+    assert.deepEqual(await miss('8'), [WORKED], 'the reason of the first case is not one of the new case');
+    assert.deepEqual(await miss('12'), [`One of the 12 is the pivot. ${WORKED}`]);
+    await card.locator('.answer').fill('11');
+    await press(frame);
+    await until(() => label(frame), (words) => words === 'Continue', 'the way on');
+    await press(frame);
+    assert.equal(await at(frame), 'step-practice-1-review');
+    assert.deepEqual(await miss('first'), [`Hoare’s version starts at that end. ${WORKED}`]);
+    await card.locator('.answer').fill('last');
+    await press(frame);
+    await until(() => label(frame), (words) => words === 'Continue', 'the way on');
+    await press(frame);
+    assert.equal(await at(frame), 'step-recap');
+    const points = card.locator('details.key-points');
+    if (!(await points.evaluate((d) => d.open))) await points.locator('summary').click();
+    assert.deepEqual(await points.locator('li').allTextContents(), POINTS.map((p) => p.replaceAll('`', '')));
+    assert.equal(await points.locator('li code').textContent(), 'in place');
+  });
+});
+
+// Every line of a drawing: a dashed one and the same one solid under it. How often each comes to a gap, and the share of its
+// length that is drawn. The lines run by hand, so ink counts anywhere within 8px of where a line was asked for.
+for (const place of PLACES) test(`${place[2]}: a dashed line is drawn in dashes`, { timeout: 60000 }, async () => {
+  const across = (id, y, style) => ({ kind: 'path', id, points: [[10, y], [150, y]], ...(style ? { style } : {}) });
+  const blocks = [{ type: 'diagram', id: 'lines', title: 'Two lines', view: [160, 60], shapes: [across('dashes', 15, 'dashed'), across('solid', 45)], text: 'One is dashed.', sources: [1] }];
+  await lessonIn(place, { lesson: { blocks } }, async ({ tab, frame, seen }) => {
+    await press(frame);
+    assert.equal(await at(frame), 'step-lines');
+    await fitted(tab, frame, seen);
+    const drawing = now(frame).locator('.doodle');
+    const lines = await drawing.evaluate((svg) => {
+      const box = svg.getBoundingClientRect();
+      return ['dashes', 'solid'].map((id) => {
+        const r = svg.querySelector(`[data-shape="${id}"]`).getBoundingClientRect();
+        return [r.left - box.left, r.right - box.left, (r.top + r.bottom) / 2 - box.top].map(Math.round);
+      });
+    });
+    const [dashes, solid] = await pixelsOf(tab, drawing, `(d, width, height) => ${JSON.stringify(lines)}.map(([left, right, y]) => {
+      const lum = (x, row) => { const k = 4 * (row * width + x); return (d[k] + d[k + 1] + d[k + 2]) / 3; };
+      const inked = [];
+      for (let x = left + 8; x < right - 8; x++) {
+        let most = 0;
+        for (let row = Math.max(0, y - 8); row <= Math.min(height - 1, y + 8); row++) most = Math.max(most, Math.abs(lum(x, row) - lum(2, 2)));
+        inked.push(most > 40);
+      }
+      const gaps = inked.filter((ink, i) => !ink && inked[i - 1]).length;
+      return { gaps, drawn: inked.filter(Boolean).length / inked.length, length: inked.length };
+    })`);
+    assert.ok(dashes.gaps >= dashes.length / 20 && dashes.drawn < 0.9, `the dashed line has gaps all along it: ${JSON.stringify(dashes)}`);
+    assert.deepEqual({ gaps: solid.gaps, drawn: solid.drawn }, { gaps: 0, drawn: 1 }, 'and the other has none');
+  });
+});
+
+for (const place of PLACES) test(`${place[2]}: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key`, { timeout: 60000 }, async () => {
+  const [width, theme] = place;
+  const parts = [
+    { id: 'sea', shape: 'box', size: [4, 0.8, 4], tone: 'blue' },
+    { id: 'island', parent: 'sea', axis: 'y', shape: 'sphere', size: [2.4, 1.6, 2.4], at: [0, 0.4, 0], tone: 'green' },
+  ];
+  const blocks = [{ type: 'rig', id: 'tide', title: 'An island in the sea', parts, keyframes: [{ t: 0, caption: 'The sea is low.' }, { t: 2, caption: 'The sea is high.', move: [0, 1, 0] }] }];
+  await lessonIn(place, { lesson: { blocks } }, async ({ tab, frame, seen }) => {
+    await press(frame);
+    assert.equal(await at(frame), 'step-tide');
+    await fitted(tab, frame, seen);
+    const key = now(frame).locator('.rig-key');
+    const colours = await key.locator('.sw').evaluateAll((all) => all.map((sw) => getComputedStyle(sw).backgroundColor));
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    assert.deepEqual(colours, parts.map(({ tone }) => `rgb(${rgb(TONES[tone]).join(', ')})`));
+    const light = (hex) => rgb(hex).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const between = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+    for (const tone of ['blue', 'green']) for (const ground of CHATS[theme]) assert.ok(between(TONES[tone], ground) >= 3, `${tone} on ${ground}: ${between(TONES[tone], ground).toFixed(2)}`);
+    // In the picture the light falls on each face in its own way, so a colour is told by which of its three lights is most.
+    const share = await pixelsOf(tab, now(frame).locator('.rig-stage'), `(d) => {
+      const n = { blue: 0, green: 0 };
+      for (let k = 0; k < d.length; k += 4) {
+        const [r, g, b] = [d[k], d[k + 1], d[k + 2]];
+        if (b > g * 1.12 && b > r * 1.3) n.blue += 1;
+        if (g > b * 1.12 && g > r * 1.12) n.green += 1;
+      }
+      return { blue: (400 * n.blue) / d.length, green: (400 * n.green) / d.length };
+    }`);
+    if (SHOTS) await shoot(tab, frame, `tones-${width}-${theme}`);
+    assert.ok(share.blue > 5 && share.green > 2, `both colours in the picture (% of the stage): ${JSON.stringify(share)}`);
+  });
+});
+
+// Every text of a lesson and of its research, its last word in backticks. Names, kinds, addresses and the code of a code
+// step stay as they are.
+const TEXTS = new Set(['topic', 'goal', 'keyPoints', 'alt', 'caption', 'title', 'summary', 'ask', 'text', 'tip', 'mistake', 'why', 'what', 'name', 'items', 'columns', 'aspect', 'cells', 'front', 'back', 'q', 'options', 'because', 'hint', 'solution', 'prompt', 'note', 'unit']);
+function ticked(value, key = '', of = null) {
+  if (typeof value === 'string') return TEXTS.has(key) ? value.replace(/([^\s`]+)$/, '`$1`') : value;
+  if (Array.isArray(value)) return value.map((x) => ticked(x, key, of));
+  if (value === null || typeof value !== 'object') return value;
+  const kind = value.type ?? of;
+  return Object.fromEntries(Object.entries(value).map(([k, x]) => [k, kind === 'code' && ['code', 'solution', 'also'].includes(k) ? x : ticked(x, k, kind)]));
+}
+for (const [width, theme] of [[390, 'dark'], [717, 'light']]) test(`at ${width}px, ${theme}: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out`, { timeout: 180000 }, async () => {
+  const given = Object.fromEntries(Object.entries(results).map(([name, { result }]) => [name, result.structuredContent]));
+  const raw = new Set();
+  const heads = [];
+  try {
+    for (const [name, content] of Object.entries(given)) results[name].result.structuredContent = { ...content, lesson: ticked(content.lesson), brief: ticked(content.brief) };
+    await everyStep({ theme, width }, async (scene, { frame }) => {
+      const found = await frame.evaluate(() => {
+        const out = [];
+        const text = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+        while (text.nextNode()) if (text.currentNode.data.includes('`') && !text.currentNode.parentElement.matches('script, style')) out.push(`"${text.currentNode.data}" in ${text.currentNode.parentElement.outerHTML.slice(0, 80)}`);
+        for (const e of document.querySelectorAll('body *')) for (const { name, value } of e.attributes) if (value.includes('`')) out.push(`${name}="${value}"`);
+        return out;
+      });
+      for (const place of found) raw.add(`${scene}: ${place}`);
+      if (scene === 'a comparison table') heads.push(...(await now(frame).locator('th').evaluateAll((all) => all.map((th) => th.querySelector('code')?.textContent ?? null))));
+    });
+  } finally {
+    for (const [name, content] of Object.entries(given)) results[name].result.structuredContent = content;
+  }
+  assert.deepEqual([...raw], []);
+  const { columns, rows } = blockOf('quicksort', 'compare');
+  assert.deepEqual(heads, [...columns, ...rows.map((r) => r.aspect)].map((words) => words.split(/\s+/).at(-1)), 'the last word of each head of the table, as code');
+});

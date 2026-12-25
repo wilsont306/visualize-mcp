@@ -5,10 +5,16 @@
 // this before it draws one; the page reads it again, leniently (readLesson). Both read its text as the student reads
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
-import { copiedFrom } from '../research/brief.js';
+import { copyFinder } from '../research/brief.js';
+import { sameText } from '../page/answers.js';
 import { checkWords } from '../scene/words.js';
 
+// How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
+// read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
+// limits of its day (readLesson). Two have gone up since: a page from before leaves out a problem with more than 8 accepted
+// answers, and a note or steps block with a photo whose file name is over 120 characters, and says so where it was.
 export const LIMITS = {
+  id: 32, // a name: a block's, a shape's, a part's
   blocks: 12,
   title: 120, // a topic, a block's title, a column's name
   summary: 100, // a block's summary: one line under its name in the outline of steps (lessons are asked for about 40)
@@ -16,8 +22,11 @@ export const LIMITS = {
   short: 80, // a label, a stage's name, a list item
   note: 360, // a note: a few short sentences
   goal: 160, // the lesson's goal: one sentence
+  keyPoints: 4, // what to remember: the recap's key points
+  keyPoint: 160, // one of them
   step: 200, // one step of a how-to: one action
   alt: 160, // a photo's description and caption
+  file: 240, // a photo's file name: the longest Commons takes
   view: 200, // a diagram's width and height, in its own units
   shapes: 40,
   points: 40, // points in one path, arrow or region
@@ -33,11 +42,14 @@ export const LIMITS = {
   targets: 10,
   highlight: 10,
   problems: 12,
-  accept: 8,
+  accept: 20, // the answers a typed one is held against
+  wrong: 4, // likely wrong answers to a typed problem, each with why it is wrong
   solution: 8,
   parts: 20,
   keyframes: 40,
   seconds: 60,
+  angle: 1080, // how far a hinge turns either way, in degrees
+  references: 10,
   array: [3, 12],
   checkpoints: 8,
   code: 3000, // characters in a code block's code or solution
@@ -66,7 +78,7 @@ export const LANGUAGES = ['python'];
 export const PACES = ['steps', 'page'];
 export const PROBLEM_KINDS = ['number', 'text', 'choice'];
 export const PART_SHAPES = ['box', 'cylinder', 'sphere'];
-export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper'];
+export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper', 'blue', 'green'];
 export const AXES = ['x', 'y', 'z'];
 export const TRACKS = ['hands', 'body'];
 export const SHAPE_KINDS = ['circle', 'ellipse', 'rect', 'path', 'arrow', 'region'];
@@ -74,14 +86,16 @@ export const SHAPE_STYLES = ['thin', 'dashed', 'filled', 'shaded'];
 export const SIDES = ['left', 'right', 'above', 'below'];
 export const LEVELS = ['beginner', 'intermediate', 'advanced'];
 export const QUESTION_KINDS = ['choice', 'predict', 'order', 'label'];
-export const ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+export const ID = new RegExp(`^[A-Za-z][A-Za-z0-9_-]{0,${LIMITS.id - 1}}$`);
+const NAME = `must be a name of letters, digits, - and _, starting with a letter, at most ${LIMITS.id} long`;
+const isName = (v) => typeof v === 'string' && ID.test(v);
 
 const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 // The box a shape covers, in the diagram's units: [x0, y0, x1, y1]. Shapes are checked before this is asked.
-export function shapeBox(s) {
+function shapeBox(s) {
   if (s.kind === 'circle') return [s.at[0] - s.r, s.at[1] - s.r, s.at[0] + s.r, s.at[1] + s.r];
   if (s.kind === 'ellipse') return [s.at[0] - s.r[0], s.at[1] - s.r[1], s.at[0] + s.r[0], s.at[1] + s.r[1]];
   if (s.kind === 'rect') return [s.at[0], s.at[1], s.at[0] + s.size[0], s.at[1] + s.size[1]];
@@ -99,9 +113,10 @@ export function checkLesson(lesson, { brief } = {}) {
   return findProblems(lesson, { brief }).map(say);
 }
 
-// What a lesson checkLesson passed could still do better, for teach's result: the choice and predict questions with no
-// "because" (the reason the right answer is right) and the blocks with no title. Both are optional, so a lesson
-// without them is shown; these lines ask the model to add them next time, one line each.
+// What a lesson checkLesson passed could still do better, for teach's result, in a line for each: the choice and predict
+// questions with no "because" (the reason the right answer is right), the blocks with no title, right options that can be
+// picked by their length, each "again" with the right answer of its question, and a lesson with no key points. The lesson
+// is shown all the same; these lines ask the model to do it next time.
 export function lessonNotes(lesson) {
   const notes = [];
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -111,6 +126,20 @@ export function lessonNotes(lesson) {
   if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
   const untitled = lesson.blocks.filter((b) => b.title === undefined).map((b) => `"${b.id}"`);
   if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the outline of steps.`);
+  // Each quiz question and practice problem, by the name a line gives it.
+  const asked = lesson.blocks.flatMap((b) => (itemsOf(b) ?? []).map((q, k) => [`"${b.id}" #${k + 1}`, q]));
+  const picks = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.options);
+  // How long an option is for the student: the page shows code without its backticks.
+  const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) < seen(q.options[q.answer]))).map(([name]) => name);
+  if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
+  // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
+  // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
+  const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : `${q.answer}`);
+  const repeats = (q) => (q.options ? right(q.again) === right(q) : sameText(right(q.again), right(q)));
+  const repeated = asked.filter(([, q]) => q.again && repeats(q)).map(([name]) => name);
+  if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
+  if (lesson.keyPoints === undefined) notes.push(`No "keyPoints". Next time give the lesson 2 to ${LIMITS.keyPoints} things to remember: the rule, where it stops, any limit that keeps them safe. The recap shows them.`);
   return notes;
 }
 
@@ -183,13 +212,14 @@ export function cleanText(text) {
 }
 
 // A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
-// space, as the page shows them. lines holds the paths of the texts that keep their lines; skip, the names of fields
+// space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
+// of a run with no line break in it.) lines holds the paths of the texts that keep their lines; skip, the names of fields
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
-    return lines.has(where) ? kept : kept.replace(/\s*\n\s*/g, ' ');
+    return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
   }
   const at = (k) => (where ? `${where}.${k}` : k);
   if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
@@ -220,16 +250,17 @@ export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
-// question or problem is shown without it (so is an order or label question's "because"); so is an optional field on a
-// block that the page can do without (its summary, a steps block's tries, a diagram's text, any block's ask), and
-// the block is shown without it. It shows nothing when there is no topic or no block left, or when the lesson does
-// not match its research: a block cites a source, or footage a reference, that the research does not have.
+// question or problem is shown without it (so is an order or label question's "because", and a problem's "wrong"); so is
+// an optional field that the page can do without, on a block (its summary, a steps block's tries, a diagram's text, any
+// block's ask) or on the lesson (its key points), and the rest is shown. It shows nothing when there is no topic or no
+// block left, or when the lesson does not match its research: a block cites a source, or footage a reference, that the
+// research does not have.
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
-// checkLesson words them. In the lesson returned, "again" is read only on the questions and problems that take it
-// (choice and predict questions, number and text problems); on any other, it is a field the page does not know. Its
-// text is read as the student reads it (cleanLesson), and checked so. The lesson given is not changed.
+// checkLesson words them. In the lesson returned, "again" is read only on what takes it (choice and predict questions, and
+// practice problems); on any other question, it is a field the page does not know. Its text is read as the student reads
+// it (cleanLesson), and checked so. The lesson given is not changed.
 export function readLesson(given, { brief } = {}) {
   const problems = [];
   const nothing = () => ({ lesson: null, leftOut: [], problems });
@@ -245,7 +276,8 @@ export function readLesson(given, { brief } = {}) {
     for (const p of found) {
       if (p.research) return nothing();
       if (p.block === undefined) {
-        // On the lesson itself: a goal, level, pace or photo it cannot read is dropped; any other problem leaves nothing.
+        // On the lesson itself: what the page can do without is dropped when it cannot read it; any other problem leaves
+        // nothing.
         const field = p.where.match(/^\w+/)[0];
         if (!DROPPABLE.includes(field)) return nothing();
         delete lesson[field];
@@ -285,7 +317,7 @@ export function readLesson(given, { brief } = {}) {
   return { lesson: { ...lesson, blocks: shown }, leftOut, problems };
 }
 
-const DROPPABLE = ['goal', 'image', 'level', 'pace'];
+const DROPPABLE = ['goal', 'image', 'level', 'pace', 'keyPoints'];
 // A block's quiz questions or practice problems: what the page may leave out one at a time.
 function itemsOf(b) {
   const items = b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : null;
@@ -308,8 +340,8 @@ const say = (p) => `${p.where}: ${p.what}`;
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
-// ("again", an order or label question's "because"), or of the block (its "summary", a steps block's "tries", a
-// diagram's "text", any block's "ask").
+// ("again", an order or label question's "because", a number or text problem's "wrong"), or of the block (its "summary", a
+// steps block's "tries", a diagram's "text", any block's "ask").
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
@@ -332,11 +364,14 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     if (v.length > max) return bad(where, `must be at most ${max} characters, not ${v.length}`), false;
     return true;
   };
+  // The entries of a list to check. A wrong number of them is one problem, and what is wrong inside them is found too, so
+  // one reply names everything. A list more than twice as long as it may be is read only that far: more than half of it
+  // has to go, and what is wrong there may go with it.
   const list = (where, v, min, max) => {
     const range = max === Infinity ? `${min} or more` : `${min} to ${max}`;
-    if (!Array.isArray(v)) return bad(where, `must be a list of ${range}`), false;
-    if (v.length < min || v.length > max) return bad(where, `must have ${range} entries, not ${v.length}`), false;
-    return true;
+    if (!Array.isArray(v)) return bad(where, `must be a list of ${range}`), [];
+    if (v.length < min || v.length > max) bad(where, `must have ${range} entries, not ${v.length}`);
+    return v.slice(0, 2 * max);
   };
   const table = (where, v, keys) => {
     if (!isTable(v)) return bad(where, 'must be an object'), false;
@@ -344,10 +379,11 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     if (extra.length && !lenient) bad(where, `has fields it does not take: ${extra.join(', ')} (it takes ${keys.join(', ')})`);
     return true;
   };
-  // An optional field the page can do without: what is wrong in it is put down to the field, which the page drops.
+  // An optional field the page can do without: what is wrong in it is put down to the field, which the page drops. Inside
+  // an "again", the "again" is what goes, since the page drops a field of the question or problem itself.
   const droppable = (field, check) => {
     const was = unit;
-    unit = { ...unit, drop: field };
+    unit = { ...unit, drop: unit.drop ?? field };
     check();
     unit = was;
   };
@@ -360,7 +396,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   const image = (where, v) => {
     if (v === undefined || !table(where, v, ['file', 'search', 'alt', 'caption'])) return;
     if ((v.file === undefined) === (v.search === undefined)) bad(where, 'needs "file" (the exact name of a Wikimedia Commons file) or "search" (words to search Commons with), one of the two');
-    if (v.file !== undefined && text(`${where}.file`, v.file, LIMITS.title) && (/^[a-z]+:\/\//i.test(v.file) || !IMAGE_FILE.test(fileName(v.file)))) {
+    if (v.file !== undefined && text(`${where}.file`, v.file, LIMITS.file) && (/^[a-z]+:\/\//i.test(v.file) || !IMAGE_FILE.test(fileName(v.file)))) {
       bad(`${where}.file`, 'must be a Commons file name such as "Rubik\'s cube.svg" (jpg, png, gif, svg, webp or tiff), not a link');
     }
     if (v.search !== undefined) text(`${where}.search`, v.search, LIMITS.short);
@@ -368,13 +404,19 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     text(`${where}.caption`, v.caption, LIMITS.alt, { optional: true });
   };
 
-  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'image', 'pace', 'blocks'])) return problems;
+  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'image', 'pace', 'keyPoints', 'blocks'])) return problems;
   text('topic', lesson.topic, LIMITS.title);
   text('goal', lesson.goal, LIMITS.goal, { optional: lenient });
   image('image', lesson.image);
   oneOf('level', lesson.level, LEVELS, { optional: true });
   oneOf('pace', lesson.pace, PACES, { optional: true });
-  if (!list('blocks', lesson.blocks, 1, lenient ? Infinity : LIMITS.blocks)) return problems;
+  // What to remember: the recap shows them.
+  if (lesson.keyPoints !== undefined) list('keyPoints', lesson.keyPoints, 2, LIMITS.keyPoints).forEach((p, k) => text(`keyPoints[${k}]`, p, LIMITS.keyPoint));
+  const blocks = list('blocks', lesson.blocks, 1, lenient ? Infinity : LIMITS.blocks);
+  if (!blocks.length || blocks.length < lesson.blocks.length) return problems; // none, or more than are read
+
+  // The names in a list, whatever else is wrong with it or with what they name: what the lesson may point at.
+  const idsIn = (v, key = 'id') => new Set((Array.isArray(v) ? v : []).filter(isTable).map((x) => x[key]).filter((id) => typeof id === 'string'));
 
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
   const ids = new Set();
@@ -382,26 +424,23 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   lesson.blocks.forEach((b, i) => {
     if (!isTable(b) || out.has(`${i}`)) return;
     unit = { block: i };
-    if (typeof b.id === 'string' && ID.test(b.id)) {
+    if (isName(b.id)) {
       if (ids.has(b.id)) bad(`blocks[${i}].id`, `"${b.id}" is used by another block`);
       ids.add(b.id);
     }
-    if (b.type === 'diagram') {
-      const shapes = new Set(Array.isArray(b.shapes) ? b.shapes.filter(isTable).map((s) => s.id) : []);
-      const labelled = new Set(Array.isArray(b.labels) ? b.labels.filter(isTable).map((l) => l.on) : []);
-      if (typeof b.id === 'string') diagrams.set(b.id, { shapes, labelled });
-    }
+    if (b.type === 'diagram' && typeof b.id === 'string') diagrams.set(b.id, { shapes: idsIn(b.shapes), labelled: idsIn(b.labels, 'on') });
   });
   unit = {};
 
+  // A diagram's id as a message says it: only the start of one far too long, since every step and shape that points at the
+  // diagram says it again.
+  const called = (id) => (String(id).length > 2 * LIMITS.id ? `${String(id).slice(0, 2 * LIMITS.id)}…` : id);
   // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
   const pointAt = (where, diagram, highlight) => {
     const d = diagrams.get(diagram);
-    if (!d) return bad(`${where}.diagram`, `"${diagram}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].join(', ')})` : ''}`), null;
-    if (highlight === undefined) return d;
-    if (!list(`${where}.highlight`, highlight, 1, LIMITS.highlight)) return d;
-    highlight.forEach((h, k) => {
-      if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${diagram}"`);
+    if (!d) return bad(`${where}.diagram`, `"${called(diagram)}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].map(called).join(', ')})` : ''}`), null;
+    if (highlight !== undefined) list(`${where}.highlight`, highlight, 1, LIMITS.highlight).forEach((h, k) => {
+      if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${called(diagram)}"`);
     });
     return d;
   };
@@ -418,11 +457,12 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     const fields = { circle: ['at', 'r'], ellipse: ['at', 'r'], rect: ['at', 'size', 'corner'], path: ['points', 'curve', 'closed'], arrow: ['points', 'curve'], region: ['points'] };
     if (!oneOf(`${where}.kind`, s.kind, SHAPE_KINDS)) return;
     table(where, s, ['id', 'kind', 'style', ...fields[s.kind]]);
-    if (typeof s.id !== 'string' || !ID.test(s.id)) bad(`${where}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
+    if (!isName(s.id)) bad(`${where}.id`, NAME);
     else if (seen.has(s.id)) bad(`${where}.id`, `"${s.id}" is used by another shape on this diagram`);
     else seen.add(s.id);
     oneOf(`${where}.style`, s.style, SHAPE_STYLES, { optional: true });
     let ok = true;
+    let points;
     if (s.kind === 'circle' || s.kind === 'ellipse' || s.kind === 'rect') {
       if (!isPoint(s.at)) ok = bad(`${where}.at`, 'must be [x, y]');
     }
@@ -433,26 +473,32 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       if (s.corner !== undefined && !(isNum(s.corner) && s.corner >= 0)) bad(`${where}.corner`, 'must be a number, 0 or more');
     }
     if (s.kind === 'path' || s.kind === 'arrow' || s.kind === 'region') {
-      const min = s.kind === 'region' ? 3 : 2;
-      if (!list(`${where}.points`, s.points, min, LIMITS.points)) ok = false;
-      else if (!s.points.every(isPoint)) ok = bad(`${where}.points`, 'must each be [x, y]');
+      points = list(`${where}.points`, s.points, s.kind === 'region' ? 3 : 2, LIMITS.points);
+      if (!points.length) ok = false;
+      else if (!points.every(isPoint)) ok = bad(`${where}.points`, 'must each be [x, y]');
       for (const flag of ['curve', 'closed']) if (s[flag] !== undefined && typeof s[flag] !== 'boolean') bad(`${where}.${flag}`, 'must be true or false');
     }
     if (!ok) return;
-    const [x0, y0, x1, y1] = shapeBox(s);
+    const [x0, y0, x1, y1] = shapeBox({ ...s, points });
     if (x0 < 0 || y0 < 0 || x1 > w || y1 > h) bad(where, `goes outside the diagram's view, 0 to ${w} across and 0 to ${h} down`);
   };
 
   const options = (where, q) => {
-    if (!list(`${where}.options`, q.options, 2, LIMITS.options)) return;
-    q.options.forEach((o, k) => text(`${where}.options[${k}]`, o, LIMITS.line));
-    if (new Set(q.options).size !== q.options.length) bad(`${where}.options`, 'must all be different');
-    if (!(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)) return bad(`${where}.answer`, `must be the index of the right option, 0 to ${q.options.length - 1}`);
-    if (!Array.isArray(q.why) || q.why.length !== q.options.length) return bad(`${where}.why`, `must have one entry per option (${q.options.length}): why each wrong option is wrong, and null for the right one`);
-    q.why.forEach((y, k) => {
-      if (k === q.answer) {
+    const all = list(`${where}.options`, q.options, 2, LIMITS.options);
+    all.forEach((o, k) => text(`${where}.options[${k}]`, o, LIMITS.line));
+    if (new Set(all).size !== all.length) bad(`${where}.options`, 'must all be different');
+    // The answer and the reasons go by the options, one for one, so they are held against a right number of them: with an
+    // option too many, a reason more is not what is missing. What the reasons say is read either way.
+    const counted = all.length >= 2 && all.length <= LIMITS.options;
+    const answered = Number.isInteger(q.answer) && q.answer >= 0 && q.answer < all.length;
+    if (counted && !answered) bad(`${where}.answer`, `must be the index of the right option, 0 to ${all.length - 1}`);
+    const why = Array.isArray(q.why) ? q.why : [];
+    const paired = counted && why.length === all.length;
+    if (counted && !paired) bad(`${where}.why`, `must have one entry per option (${all.length}): why each wrong option is wrong, and null for the right one`);
+    why.slice(0, 2 * LIMITS.options).forEach((y, k) => {
+      if (paired && answered && k === q.answer) {
         if (y !== null) bad(`${where}.why[${k}]`, 'must be null: it is the right option');
-      } else text(`${where}.why[${k}]`, y, LIMITS.line);
+      } else if (y !== null || (paired && answered)) text(`${where}.why[${k}]`, y, LIMITS.line);
     });
   };
 
@@ -491,19 +537,19 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     // Why the order is what it is, or what tells the parts apart: shown with the answer, as a choice question's is.
     if ((q.kind === 'order' || q.kind === 'label') && q.because !== undefined) droppable('because', () => text(`${where}.because`, q.because, LIMITS.line));
     if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
-    if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
-      q.items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
-      if (new Set(q.items).size !== q.items.length) bad(`${where}.items`, 'must all be different');
+    if (q.kind === 'order') {
+      const items = list(`${where}.items`, q.items, 3, LIMITS.order);
+      items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
+      if (new Set(items).size !== items.length) bad(`${where}.items`, 'must all be different');
     }
     if (q.kind === 'label') {
       const d = pointAt(where, q.diagram);
-      if (list(`${where}.targets`, q.targets, 1, LIMITS.targets)) {
-        if (new Set(q.targets).size !== q.targets.length) bad(`${where}.targets`, 'must all be different');
-        q.targets.forEach((t, k) => {
-          if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${q.diagram}"`);
-          else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${q.diagram}" to name it with`);
-        });
-      }
+      const targets = list(`${where}.targets`, q.targets, 1, LIMITS.targets);
+      if (new Set(targets).size !== targets.length) bad(`${where}.targets`, 'must all be different');
+      targets.forEach((t, k) => {
+        if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${called(q.diagram)}"`);
+        else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${called(q.diagram)}" to name it with`);
+      });
     }
   };
 
@@ -524,14 +570,21 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
   const refIds = new Set((brief?.references ?? []).map((r) => r.id));
-  const examples = brief?.examples ?? [];
+  const copied = copyFinder(brief?.examples ?? []);
+  // Text that copies one of the sources' exercises. Comparing goes word by word, so text more than twice as long as it may
+  // be is not compared: it is told its length, and most of it has to go.
   const novel = (where, q) => {
-    const e = typeof q === 'string' ? copiedFrom(q, examples) : null;
+    const e = typeof q === 'string' && q.length <= 2 * LIMITS.line ? copied(q) : null;
     if (e) bad(where, `copies an exercise from source ${e.source} ("${e.text.slice(0, 60)}${e.text.length > 60 ? '…' : ''}"): change the situation, the numbers and the wording`);
   };
-  const rigs = new Map(); // id -> { duration }
+  // Every rig, whatever is wrong with it, and the end of its move: the time of its last keyframe. When that one has no time,
+  // or none after the keyframe before, the end is not known, and is taken to be the latest a move may have.
+  const rigs = new Map();
   lesson.blocks.forEach((b, i) => {
-    if (isTable(b) && b.type === 'rig' && !out.has(`${i}`) && Array.isArray(b.keyframes) && isNum(b.keyframes.at(-1)?.t)) rigs.set(b.id, b.keyframes.at(-1).t);
+    if (!isTable(b) || b.type !== 'rig' || typeof b.id !== 'string' || out.has(`${i}`)) return;
+    const frames = Array.isArray(b.keyframes) ? b.keyframes : [];
+    const end = frames.at(-1)?.t;
+    rigs.set(b.id, isNum(end) && end > (frames.at(-2)?.t ?? 0) ? end : LIMITS.seconds);
   });
   // Checks a quiz question or practice problem, with what it finds put down to it.
   const item = (i, k, check) => {
@@ -540,19 +593,43 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     check();
     unit = { block: i };
   };
+  // The likely wrong answers to a number or text problem, each with why it is wrong, which the page shows when the student
+  // types one. So the page has to mark each of them wrong, and to tell it from those before it. answer checks one by
+  // itself, right holds the problem's right answers, and same(a, b) is whether the page takes a for b.
+  const wrongs = (where, v, { answer, right, same }) => {
+    const before = [];
+    list(where, v, 1, LIMITS.wrong).forEach((w, n) => {
+      const at = `${where}[${n}]`;
+      if (!table(at, w, ['answer', 'why'])) return;
+      text(`${at}.why`, w.why, LIMITS.line);
+      if (!answer(`${at}.answer`, w.answer)) return;
+      const twin = before.find(([, b]) => same(w.answer, b));
+      if (right.some((r) => same(w.answer, r))) bad(`${at}.answer`, `must be a wrong answer: the page marks ${JSON.stringify(w.answer)} right`);
+      else if (twin) bad(`${at}.answer`, `must differ from wrong[${twin[0]}]: the page takes ${JSON.stringify(w.answer)} and ${JSON.stringify(twin[1])} for the same answer`);
+      before.push([n, w.answer]);
+    });
+  };
   // A practice problem of the given kind, apart from its kind: what a number, text or choice problem has, and what its
   // "again" has too.
-  const PROBLEM_FIELDS = { number: ['q', 'hint', 'solution', 'answer', 'tolerance', 'unit'], text: ['q', 'hint', 'solution', 'accept'], choice: ['q', 'hint', 'solution', 'options', 'answer', 'why'] };
+  const PROBLEM_FIELDS = { number: ['q', 'hint', 'solution', 'answer', 'tolerance', 'unit', 'wrong'], text: ['q', 'hint', 'solution', 'accept', 'wrong'], choice: ['q', 'hint', 'solution', 'options', 'answer', 'why'] };
   const problem = (where, q, kind) => {
     if (text(`${where}.q`, q.q, LIMITS.line)) novel(`${where}.q`, q.q);
     text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
-    if (list(`${where}.solution`, q.solution, 1, LIMITS.solution)) q.solution.forEach((line, n) => text(`${where}.solution[${n}]`, line, LIMITS.line));
+    list(`${where}.solution`, q.solution, 1, LIMITS.solution).forEach((line, n) => text(`${where}.solution[${n}]`, line, LIMITS.line));
     if (kind === 'number') {
-      if (!isNum(q.answer)) bad(`${where}.answer`, 'must be a number');
+      const answer = (at, v) => isNum(v) || bad(at, 'must be a number');
+      const right = answer(`${where}.answer`, q.answer) ? [q.answer] : [];
       if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
       text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
+      // As the page marks a number (typedView, in page/lesson.js).
+      const same = (a, b) => Math.abs(a - b) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(b));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
     }
-    if (kind === 'text' && list(`${where}.accept`, q.accept, 1, LIMITS.accept)) q.accept.forEach((a, n) => text(`${where}.accept[${n}]`, a, LIMITS.short));
+    if (kind === 'text') {
+      const answer = (at, v) => text(at, v, LIMITS.short);
+      const right = list(`${where}.accept`, q.accept, 1, LIMITS.accept).filter((a, n) => answer(`${where}.accept[${n}]`, a));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: sameText }));
+    }
     if (kind === 'choice') options(where, q);
   };
 
@@ -570,26 +647,25 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
         if (brief && !sourceIds.has(id)) mismatch(`${at}.sources[${k}]`, `${JSON.stringify(id)} is not a source in the research brief`);
       });
     }
-    if (typeof b.id !== 'string' || !ID.test(b.id)) bad(`${at}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
+    if (!isName(b.id)) bad(`${at}.id`, NAME);
     text(`${at}.title`, b.title, LIMITS.title, { optional: b.type !== 'scene' });
     // What the step is for, in a line: shown under its name in the outline of steps.
     if (b.summary !== undefined) droppable('summary', () => text(`${at}.summary`, b.summary, LIMITS.summary));
     // Questions a curious student would ask at this step: the page offers them under Ask.
-    if (b.ask !== undefined) droppable('ask', () => {
-      if (list(`${at}.ask`, b.ask, 0, LIMITS.asks)) b.ask.forEach((q, k) => text(`${at}.ask[${k}]`, q, LIMITS.ask));
-    });
+    if (b.ask !== undefined) droppable('ask', () => list(`${at}.ask`, b.ask, 0, LIMITS.asks).forEach((q, k) => text(`${at}.ask[${k}]`, q, LIMITS.ask)));
 
     if (b.type === 'diagram') {
       const view = isPoint(b.view) && b.view.every((v) => v > 0 && v <= LIMITS.view) ? b.view : null;
       if (!view) bad(`${at}.view`, `must be [width, height], each above 0 and at most ${LIMITS.view}`);
       const seen = new Set();
-      if (list(`${at}.shapes`, b.shapes, 1, LIMITS.shapes)) b.shapes.forEach((s, k) => shape(`${at}.shapes[${k}]`, s, view ?? [Infinity, Infinity], seen));
-      if (b.labels !== undefined && list(`${at}.labels`, b.labels, 0, LIMITS.shapes)) {
+      list(`${at}.shapes`, b.shapes, 1, LIMITS.shapes).forEach((s, k) => shape(`${at}.shapes[${k}]`, s, view ?? [Infinity, Infinity], seen));
+      if (b.labels !== undefined) {
+        const drawn = idsIn(b.shapes);
         const named = new Set();
-        b.labels.forEach((l, k) => {
+        list(`${at}.labels`, b.labels, 0, LIMITS.shapes).forEach((l, k) => {
           const where = `${at}.labels[${k}]`;
           if (!table(where, l, ['on', 'text', 'side'])) return;
-          if (!seen.has(l.on)) bad(`${where}.on`, `"${l.on}" is not a shape on this diagram`);
+          if (!drawn.has(l.on)) bad(`${where}.on`, `"${l.on}" is not a shape on this diagram`);
           else if (named.has(l.on)) bad(`${where}.on`, `"${l.on}" already has a label`);
           named.add(l.on);
           text(`${where}.text`, l.text, LIMITS.short);
@@ -602,23 +678,22 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
 
     if (b.type === 'steps') {
       if (b.diagram !== undefined) pointAt(at, b.diagram);
-      if (list(`${at}.items`, b.items, 2, LIMITS.steps)) {
-        b.items.forEach((s, k) => {
-          const where = `${at}.items[${k}]`;
-          if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
-          if (s.rig !== undefined || s.t !== undefined) {
-            if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
-            else if (!(isNum(s.t) && s.t >= 0 && s.t <= rigs.get(s.rig))) bad(`${where}.t`, `must be a time in the rig's move, 0 to ${rigs.get(s.rig)} s`);
-          }
-          text(`${where}.text`, s.text, LIMITS.step);
-          image(`${where}.image`, s.image);
-          for (const f of ['tip', 'mistake', 'why']) text(`${where}.${f}`, s[f], LIMITS.line, { optional: true });
-          if (s.highlight !== undefined) {
-            if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
-            else pointAt(where, b.diagram, s.highlight);
-          }
-        });
-      }
+      list(`${at}.items`, b.items, 2, LIMITS.steps).forEach((s, k) => {
+        const where = `${at}.items[${k}]`;
+        if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
+        if (s.rig !== undefined || s.t !== undefined) {
+          if (s.rig === undefined) bad(`${where}.rig`, 'must name the rig block that t is a time in');
+          else if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
+          else if (!(isNum(s.t) && s.t >= 0 && s.t <= rigs.get(s.rig))) bad(`${where}.t`, `must be a time in the rig's move, 0 to ${rigs.get(s.rig)} s`);
+        }
+        text(`${where}.text`, s.text, LIMITS.step);
+        image(`${where}.image`, s.image);
+        for (const f of ['tip', 'mistake', 'why']) text(`${where}.${f}`, s[f], LIMITS.line, { optional: true });
+        if (s.highlight !== undefined) {
+          if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
+          else pointAt(where, b.diagram, s.highlight);
+        }
+      });
       // Try it: do the move count times, and say how many worked; target is how many should.
       if (b.tries !== undefined) droppable('tries', () => {
         const where = `${at}.tries`;
@@ -634,33 +709,32 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
 
     if (b.type === 'cycle') {
       if (typeof b.loop !== 'boolean') bad(`${at}.loop`, 'must be true (the last stage leads back to the first) or false');
-      if (list(`${at}.stages`, b.stages, 2, LIMITS.stages)) {
-        b.stages.forEach((s, k) => {
-          const where = `${at}.stages[${k}]`;
-          if (!table(where, s, ['name', 'text', 'diagram', 'highlight'])) return;
-          text(`${where}.name`, s.name, LIMITS.short);
-          text(`${where}.text`, s.text, LIMITS.line);
-          maybePointAt(where, s);
-        });
-      }
+      list(`${at}.stages`, b.stages, 2, LIMITS.stages).forEach((s, k) => {
+        const where = `${at}.stages[${k}]`;
+        if (!table(where, s, ['name', 'text', 'diagram', 'highlight'])) return;
+        text(`${where}.name`, s.name, LIMITS.short);
+        text(`${where}.text`, s.text, LIMITS.line);
+        maybePointAt(where, s);
+      });
     }
 
     if (b.type === 'compare') {
-      const cols = list(`${at}.columns`, b.columns, 2, LIMITS.columns) ? b.columns : null;
-      cols?.forEach((c, k) => text(`${at}.columns[${k}]`, c, LIMITS.title));
-      if (list(`${at}.rows`, b.rows, 1, LIMITS.rows)) {
-        b.rows.forEach((r, k) => {
-          const where = `${at}.rows[${k}]`;
-          if (!table(where, r, ['aspect', 'cells'])) return;
-          text(`${where}.aspect`, r.aspect, LIMITS.title);
-          if (cols && (!Array.isArray(r.cells) || r.cells.length !== cols.length)) return bad(`${where}.cells`, `must have one entry per column (${cols.length})`);
-          r.cells?.forEach?.((c, n) => text(`${where}.cells[${n}]`, c, LIMITS.line));
-        });
-      }
+      const columns = list(`${at}.columns`, b.columns, 2, LIMITS.columns);
+      columns.forEach((c, k) => text(`${at}.columns[${k}]`, c, LIMITS.title));
+      // Cells are counted against a right number of columns only, as reasons are against options.
+      const counted = columns.length >= 2 && columns.length <= LIMITS.columns;
+      list(`${at}.rows`, b.rows, 1, LIMITS.rows).forEach((r, k) => {
+        const where = `${at}.rows[${k}]`;
+        if (!table(where, r, ['aspect', 'cells'])) return;
+        text(`${where}.aspect`, r.aspect, LIMITS.title);
+        const cells = Array.isArray(r.cells) ? r.cells : [];
+        if (counted && cells.length !== columns.length) bad(`${where}.cells`, `must have one entry per column (${columns.length})`);
+        cells.slice(0, 2 * LIMITS.columns).forEach((c, n) => text(`${where}.cells[${n}]`, c, LIMITS.line));
+      });
     }
 
-    if (b.type === 'flashcards' && list(`${at}.cards`, b.cards, 1, LIMITS.cards)) {
-      b.cards.forEach((c, k) => {
+    if (b.type === 'flashcards') {
+      list(`${at}.cards`, b.cards, 1, LIMITS.cards).forEach((c, k) => {
         const where = `${at}.cards[${k}]`;
         if (!table(where, c, ['front', 'back', 'diagram', 'highlight'])) return;
         text(`${where}.front`, c.front, LIMITS.line);
@@ -669,95 +743,92 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       });
     }
 
-    if (b.type === 'quiz' && list(`${at}.questions`, b.questions, 1, LIMITS.questions)) {
-      b.questions.forEach((q, k) => item(i, k, () => {
+    if (b.type === 'quiz') {
+      list(`${at}.questions`, b.questions, 1, LIMITS.questions).forEach((q, k) => item(i, k, () => {
         question(`${at}.questions[${k}]`, q);
         novel(`${at}.questions[${k}].q`, q?.q);
       }));
     }
 
-    if (b.type === 'practice' && list(`${at}.problems`, b.problems, 1, LIMITS.problems)) {
-      b.problems.forEach((q, k) => item(i, k, () => {
+    if (b.type === 'practice') {
+      list(`${at}.problems`, b.problems, 1, LIMITS.problems).forEach((q, k) => item(i, k, () => {
         const where = `${at}.problems[${k}]`;
         if (!isTable(q)) return bad(where, 'must be an object');
         if (!oneOf(`${where}.kind`, q.kind, PROBLEM_KINDS)) return;
-        const takesAgain = q.kind === 'number' || q.kind === 'text';
-        table(where, q, ['kind', ...PROBLEM_FIELDS[q.kind], ...(takesAgain ? ['again'] : [])]);
+        table(where, q, ['kind', ...PROBLEM_FIELDS[q.kind], 'again']);
         problem(where, q, q.kind);
-        if (takesAgain) again(`${where}.again`, q.again, PROBLEM_FIELDS[q.kind], (w, v) => problem(w, v, q.kind));
+        again(`${where}.again`, q.again, PROBLEM_FIELDS[q.kind], (w, v) => problem(w, v, q.kind));
       }));
     }
 
     if (b.type === 'algorithm') {
       oneOf(`${at}.algorithm`, b.algorithm, Object.keys(ALGORITHMS));
-      if (b.input !== undefined && list(`${at}.input`, b.input, ...LIMITS.array) && !b.input.every((v) => Number.isInteger(v) && v >= 1 && v <= 99)) bad(`${at}.input`, 'must be whole numbers from 1 to 99');
+      if (b.input !== undefined && !list(`${at}.input`, b.input, ...LIMITS.array).every((v) => Number.isInteger(v) && v >= 1 && v <= 99)) bad(`${at}.input`, 'must be whole numbers from 1 to 99');
     }
 
     if (b.type === 'rig') {
+      // Every part by its name, whatever else is wrong with it: what another may hang from and a keyframe turn. Of two with
+      // one name the first has it: the second is told to take another, and the rest is checked as if it had.
+      const all = (Array.isArray(b.parts) ? b.parts : []).filter(isTable);
       const parts = new Map();
-      if (list(`${at}.parts`, b.parts, 1, LIMITS.parts)) {
-        b.parts.forEach((p, k) => {
-          const where = `${at}.parts[${k}]`;
-          if (!table(where, p, ['id', 'parent', 'shape', 'size', 'at', 'offset', 'axis', 'tone'])) return;
-          if (typeof p.id !== 'string' || !ID.test(p.id)) bad(`${where}.id`, 'must be a short name');
-          else if (parts.has(p.id)) bad(`${where}.id`, `"${p.id}" is used by another part`);
-          else parts.set(p.id, p);
-          oneOf(`${where}.shape`, p.shape, PART_SHAPES);
-          if (!(isTriple(p.size) && p.size.every((v) => v > 0))) bad(`${where}.size`, 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
-          for (const f of ['at', 'offset']) if (p[f] !== undefined && !isTriple(p[f])) bad(`${where}.${f}`, 'must be [x, y, z]');
-          oneOf(`${where}.tone`, p.tone, TONES, { optional: true });
-          if (p.parent === undefined) {
-            if (p.axis !== undefined) bad(`${where}.axis`, 'is for a part with a parent: the hinge it turns on');
-          } else oneOf(`${where}.axis`, p.axis, AXES);
-        });
-        const roots = b.parts.filter((p) => isTable(p) && p.parent === undefined);
-        if (roots.length !== 1) bad(`${at}.parts`, `must have exactly one part with no parent (the root), not ${roots.length}`);
-        b.parts.forEach((p, k) => {
-          if (!isTable(p) || p.parent === undefined) return;
-          if (!parts.has(p.parent)) return bad(`${at}.parts[${k}].parent`, `"${p.parent}" is not a part`);
-          const seen = new Set([p.id]);
-          for (let q = parts.get(p.parent); q; q = parts.get(q.parent)) {
-            if (seen.has(q.id)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
-            seen.add(q.id);
+      for (const p of all) if (typeof p.id === 'string' && !parts.has(p.id)) parts.set(p.id, p);
+      const given = list(`${at}.parts`, b.parts, 1, LIMITS.parts);
+      const seen = new Set();
+      given.forEach((p, k) => {
+        const where = `${at}.parts[${k}]`;
+        if (!table(where, p, ['id', 'parent', 'shape', 'size', 'at', 'offset', 'axis', 'tone'])) return;
+        if (!isName(p.id)) bad(`${where}.id`, NAME);
+        else if (seen.has(p.id)) bad(`${where}.id`, `"${p.id}" is used by another part`);
+        else seen.add(p.id);
+        oneOf(`${where}.shape`, p.shape, PART_SHAPES);
+        if (!(isTriple(p.size) && p.size.every((v) => v > 0))) bad(`${where}.size`, 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
+        for (const f of ['at', 'offset']) if (p[f] !== undefined && !isTriple(p[f])) bad(`${where}.${f}`, 'must be [x, y, z]');
+        oneOf(`${where}.tone`, p.tone, TONES, { optional: true });
+        if (p.parent === undefined) {
+          if (p.axis !== undefined) bad(`${where}.axis`, 'is for a part with a parent: the hinge it turns on');
+        } else oneOf(`${where}.axis`, p.axis, AXES);
+      });
+      const roots = all.filter((p) => p.parent === undefined);
+      if (given.length && roots.length !== 1) bad(`${at}.parts`, `must have exactly one part with no parent (the root), not ${roots.length}`);
+      given.forEach((p, k) => {
+        if (!isTable(p) || p.parent === undefined) return;
+        if (!parts.has(p.parent)) return bad(`${at}.parts[${k}].parent`, `"${p.parent}" is not a part`);
+        const passed = new Set([p]);
+        for (let q = parts.get(p.parent); q; q = parts.get(q.parent)) {
+          if (passed.has(q)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
+          passed.add(q);
+        }
+      });
+      let last = -1;
+      list(`${at}.keyframes`, b.keyframes, 2, LIMITS.keyframes).forEach((f, k) => {
+        const where = `${at}.keyframes[${k}]`;
+        if (!table(where, f, ['t', 'caption', 'joints', 'turn', 'move'])) return;
+        if (!(isNum(f.t) && f.t > last && f.t <= LIMITS.seconds)) bad(`${where}.t`, k === 0 ? 'must be 0 or more, in seconds' : `must be after the keyframe before (${last} s) and at most ${LIMITS.seconds} s`);
+        if (k === 0 && f.t !== 0) bad(`${where}.t`, 'must be 0: the first keyframe is the start');
+        if (isNum(f.t)) last = f.t;
+        text(`${where}.caption`, f.caption, LIMITS.line, { optional: true });
+        for (const g of ['turn', 'move']) if (f[g] !== undefined && !isTriple(f[g])) bad(`${where}.${g}`, 'must be [x, y, z]');
+        if (f.joints !== undefined) {
+          if (!isTable(f.joints)) bad(`${where}.joints`, 'must map part ids to hinge angles in degrees');
+          else for (const [id, v] of Object.entries(f.joints)) {
+            if (!parts.has(id) || parts.get(id).parent === undefined) bad(`${where}.joints.${id}`, 'is not a part with a hinge (a part with a parent)');
+            else if (!(isNum(v) && Math.abs(v) <= LIMITS.angle)) bad(`${where}.joints.${id}`, `must be an angle in degrees, -${LIMITS.angle} to ${LIMITS.angle}`);
           }
-        });
-      }
-      if (list(`${at}.keyframes`, b.keyframes, 2, LIMITS.keyframes)) {
-        let last = -1;
-        b.keyframes.forEach((f, k) => {
-          const where = `${at}.keyframes[${k}]`;
-          if (!table(where, f, ['t', 'caption', 'joints', 'turn', 'move'])) return;
-          if (!(isNum(f.t) && f.t > last && f.t <= LIMITS.seconds)) bad(`${where}.t`, k === 0 ? 'must be 0 or more, in seconds' : `must be after the keyframe before (${last} s) and at most ${LIMITS.seconds} s`);
-          if (k === 0 && f.t !== 0) bad(`${where}.t`, 'must be 0: the first keyframe is the start');
-          if (isNum(f.t)) last = f.t;
-          text(`${where}.caption`, f.caption, LIMITS.line, { optional: true });
-          for (const g of ['turn', 'move']) if (f[g] !== undefined && !isTriple(f[g])) bad(`${where}.${g}`, 'must be [x, y, z]');
-          if (f.joints !== undefined) {
-            if (!isTable(f.joints)) bad(`${where}.joints`, 'must map part ids to hinge angles in degrees');
-            else for (const [id, v] of Object.entries(f.joints)) {
-              if (!parts.has(id) || parts.get(id).parent === undefined) bad(`${where}.joints.${id}`, 'is not a part with a hinge (a part with a parent)');
-              else if (!(isNum(v) && Math.abs(v) <= 1080)) bad(`${where}.joints.${id}`, 'must be an angle in degrees, -1080 to 1080');
-            }
-          }
-        });
-      }
+        }
+      });
     }
 
     if (b.type === 'footage') {
       oneOf(`${at}.track`, b.track, TRACKS);
       if (brief && brief.kind !== 'skill') bad(at, 'compares footage of a physical skill: the research brief is not for a skill');
-      if (list(`${at}.references`, b.references, 1, 10)) {
-        b.references.forEach((r, k) => {
-          if (brief && !refIds.has(r)) mismatch(`${at}.references[${k}]`, `"${r}" is not a reference in the research brief${refIds.size ? ` (references: ${[...refIds].join(', ')})` : ''}`);
-        });
-      }
-      if (b.checkpoints !== undefined && list(`${at}.checkpoints`, b.checkpoints, 1, LIMITS.checkpoints)) {
-        b.checkpoints.forEach((c, k) => {
-          if (!table(`${at}.checkpoints[${k}]`, c, ['name', 'what'])) return;
-          text(`${at}.checkpoints[${k}].name`, c.name, LIMITS.short);
-          text(`${at}.checkpoints[${k}].what`, c.what, LIMITS.line);
-        });
-      }
+      list(`${at}.references`, b.references, 1, LIMITS.references).forEach((r, k) => {
+        if (brief && !refIds.has(r)) mismatch(`${at}.references[${k}]`, `"${r}" is not a reference in the research brief${refIds.size ? ` (references: ${[...refIds].join(', ')})` : ''}`);
+      });
+      if (b.checkpoints !== undefined) list(`${at}.checkpoints`, b.checkpoints, 1, LIMITS.checkpoints).forEach((c, k) => {
+        if (!table(`${at}.checkpoints[${k}]`, c, ['name', 'what'])) return;
+        text(`${at}.checkpoints[${k}].name`, c.name, LIMITS.short);
+        text(`${at}.checkpoints[${k}].what`, c.what, LIMITS.line);
+      });
     }
 
     // v: the way of describing pictures this one was written in. A page that knows another leaves the block out.
@@ -791,24 +862,26 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
         else program(`${at}.solution`, b.solution);
         if (typeof b.solution === 'string' && typeof b.code === 'string' && b.solution.trim() === b.code.trim()) bad(`${at}.solution`, 'is the same as the starting code: there is nothing to change');
       } else if (task && b.solution !== undefined) bad(`${at}.solution`, `is only for modify and make: a ${task} block is marked against what its own code prints`);
-      // A line number that names a line of the given code.
+      // A number that names a line of a code with so many lines. Each code's lines are counted once, not again for every
+      // number that names one.
       const linesOf = (v) => (typeof v === 'string' ? v.split('\n').length : 0);
-      const lineIn = (where, n, code) => {
-        if (!(Number.isInteger(n) && n >= 1 && n <= linesOf(code))) bad(where, `must be a line of the code, 1 to ${linesOf(code)}`);
+      const lineIn = (where, n, lines) => {
+        if (!(Number.isInteger(n) && n >= 1 && n <= lines)) bad(where, `must be a line of the code, 1 to ${lines}`);
       };
-      if (b.notes !== undefined && list(`${at}.notes`, b.notes, 1, LIMITS.notes)) {
+      const pythonLines = linesOf(b.code);
+      if (b.notes !== undefined) {
         const seen = new Set();
-        b.notes.forEach((n, k) => {
+        list(`${at}.notes`, b.notes, 1, LIMITS.notes).forEach((n, k) => {
           if (!table(`${at}.notes[${k}]`, n, ['line', 'text'])) return;
-          lineIn(`${at}.notes[${k}].line`, n.line, b.code);
+          lineIn(`${at}.notes[${k}].line`, n.line, pythonLines);
           text(`${at}.notes[${k}].text`, n.text, LIMITS.step);
           if (seen.has(n.line)) bad(`${at}.notes[${k}].line`, `has a note already: one note per line`);
           seen.add(n.line);
         });
       }
-      if (b.also !== undefined && list(`${at}.also`, b.also, 1, LIMITS.also)) {
+      if (b.also !== undefined) {
         const names = new Set();
-        b.also.forEach((a, k) => {
+        list(`${at}.also`, b.also, 1, LIMITS.also).forEach((a, k) => {
           const w = `${at}.also[${k}]`;
           if (!table(w, a, ['language', 'code', 'match', 'differs'])) return;
           if (text(`${w}.language`, a.language, LIMITS.language)) {
@@ -817,25 +890,22 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
             if (names.has(name)) bad(`${w}.language`, `is listed twice`);
             names.add(name);
           }
+          const lines = linesOf(a.code);
           if (typeof a.code !== 'string' || !a.code.trim()) bad(`${w}.code`, 'must be the program in that language, as text');
           else {
             if (a.code.length > LIMITS.code) bad(`${w}.code`, `must be at most ${LIMITS.code} characters, not ${a.code.length}`);
-            if (linesOf(a.code) > LIMITS.codeLines) bad(`${w}.code`, `must be at most ${LIMITS.codeLines} lines, not ${linesOf(a.code)}`);
+            if (lines > LIMITS.codeLines) bad(`${w}.code`, `must be at most ${LIMITS.codeLines} lines, not ${lines}`);
           }
-          if (a.match !== undefined && list(`${w}.match`, a.match, 1, LIMITS.codeLines)) {
-            a.match.forEach((m, j) => {
-              if (!table(`${w}.match[${j}]`, m, ['python', 'line'])) return;
-              lineIn(`${w}.match[${j}].python`, m.python, b.code);
-              lineIn(`${w}.match[${j}].line`, m.line, a.code);
-            });
-          }
-          if (a.differs !== undefined && list(`${w}.differs`, a.differs, 1, LIMITS.notes)) {
-            a.differs.forEach((d, j) => {
-              if (!table(`${w}.differs[${j}]`, d, ['line', 'text'])) return;
-              lineIn(`${w}.differs[${j}].line`, d.line, a.code);
-              text(`${w}.differs[${j}].text`, d.text, LIMITS.step);
-            });
-          }
+          if (a.match !== undefined) list(`${w}.match`, a.match, 1, LIMITS.codeLines).forEach((m, j) => {
+            if (!table(`${w}.match[${j}]`, m, ['python', 'line'])) return;
+            lineIn(`${w}.match[${j}].python`, m.python, pythonLines);
+            lineIn(`${w}.match[${j}].line`, m.line, lines);
+          });
+          if (a.differs !== undefined) list(`${w}.differs`, a.differs, 1, LIMITS.notes).forEach((d, j) => {
+            if (!table(`${w}.differs[${j}]`, d, ['line', 'text'])) return;
+            lineIn(`${w}.differs[${j}].line`, d.line, lines);
+            text(`${w}.differs[${j}].text`, d.text, LIMITS.step);
+          });
         });
       }
     }

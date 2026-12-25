@@ -24,7 +24,7 @@ async function lessonIn({ theme = 'dark', width = 717, height = 1000, full = fal
     await paintChat(host.tab, theme);
     await show(host, { example, lesson });
     if (full) {
-      await host.frame.locator('#full-top').click();
+      await host.frame.locator('#full-btn').click();
       await until(() => host.frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
     }
     await use(host);
@@ -154,7 +154,7 @@ function drawn({ phone, least, k: scale = 1 }) {
       said.push(marked ? markOf(disc) : `${key.textContent}${filled ? ' filled' : ''}${name ? ` “${name.textContent}”` : ''}`);
       if (marked) is(`behind the mark of ${what}`, `${line(ring, 'Left')}, ${named(ring.backgroundColor)}`, 'none, none');
       else is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
-      is(`the ring of ${what}, across`, box(key).width, 24);
+      is(`the ring of ${what}, across`, box(key).width, /^\d/.test(key.textContent) ? 24 * scale : 24); // a number's grows with the text
       is(`the ring of ${what}, from the text's edge`, box(key).left, left);
       is(`the ring of ${what}, level with its words`, middle(box(key)), middle(field ? box(field) : firstLine(words)));
       is(`the words of ${what}, from their ring`, box(field ?? words).left - box(key).right, 12);
@@ -174,7 +174,9 @@ function drawn({ phone, least, k: scale = 1 }) {
       is(`the words of ${what}`, named(getComputedStyle(words).color), 'text-2');
     }
     if (shown(tag) && tag.innerText) said.push(tag.innerText.trim());
-    if (field) is(`the box of ${what}, down`, box(field).height, Math.max(44, 26 * scale + 18));
+    // As tall as a line of the text, its padding and its edges; the browser gives a list's line no more than its letters take.
+    const tall = Math.max(44, 26 * scale + 18);
+    if (field) is(`the box of ${what}, down`, box(field).height, field.matches('select') ? Math.min(tall, Math.max(44, box(field).height)) : tall);
     if (field?.matches('select')) is(`the tooltip of ${what}`, field.title, field.value); // a list may have no room for all of a name
     if (words && (words.scrollWidth > words.clientWidth || box(words).bottom > box(row).bottom)) off.push(`the words of ${what} run out of it`);
     if (field?.matches('input')) typedWhole(row, field, what);
@@ -610,15 +612,20 @@ test('Ask’s list opens under what was said and over the buttons, and moves not
       await option(frame, 1).click();
       await press(frame);
       const card = now(frame);
-      const button = card.locator('.ask');
-      const places = () => frame.evaluate(() => ['.ask', 'h2', '.q', '.answers', '.comment'].map((part) => document.querySelector(`.step[data-state="now"] ${part}`).getBoundingClientRect()).map((r) => [r.left, r.top + scrollY, r.width, r.height].map((v) => Math.round(v * 10) / 10)));
+      const button = frame.locator('#ask-btn');
+      const places = () =>
+        frame.evaluate(() => {
+          const card = document.querySelector('.step[data-state="now"]');
+          const parts = [document.getElementById('ask-btn'), document.getElementById('title'), ...['h2', '.q', '.answers', '.comment'].map((part) => card.querySelector(part))];
+          return parts.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top + scrollY, r.width, r.height].map((v) => Math.round(v * 10) / 10));
+        });
       const face = async () => [(await button.innerText()).trim(), await button.getAttribute('aria-label'), await button.getAttribute('aria-expanded')];
       const [closed, stood] = [await face(), await places()];
       assert.deepEqual(closed, ['Ask', 'Ask about this step', 'false']);
       await (touch ? button.tap() : button.click());
       await (full ? steady(frame) : fitted(tab, frame, seen));
       assert.deepEqual(await face(), ['Close', 'Close the questions', 'true']);
-      assert.deepEqual(await places(), stood, 'Ask, the heading, the question and the comment are where they were');
+      assert.deepEqual(await places(), stood, 'Ask, the title beside it, the heading, the question and the comment are where they were');
       const list = await card.evaluate((step) => {
         const box = (e) => e.getBoundingClientRect();
         const [list, cell] = [step.querySelector('.ask-list'), step.querySelector('.cell')];
@@ -672,7 +679,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       const see = async (after, ...parts) => {
         await settled();
         for (const part of parts) {
-          const box = await card.locator(part).last().boundingBox();
+          const box = await (part.startsWith('#') ? frame : card).locator(part).last().boundingBox();
           if (!box || box.y < -0.5 || box.y + box.height > foot + 0.5) out.push(`${width}px, after ${after}: ${part} ${box ? `is at ${Math.round(box.y)} to ${Math.round(box.y + box.height)}` : 'is not there'}, on a screen of ${foot}`);
         }
       };
@@ -692,11 +699,11 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await pressed('a pick', option(frame, 1), ['.sure', main]);
       await pressed('Check', primary(frame), ['.comment.wrong', main]);
       await pressed('Need a hint?', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
-      await pressed('Ask', card.locator('.ask'), ['.ask-list', '.acts']);
+      await pressed('Ask', frame.locator('#ask-btn'), ['.ask-list', '.acts']);
       await pressed('a question', card.locator('.ask-list button').last(), ['.tutor', main], { top: true });
-      await pressed('Ask again', card.locator('.ask'), ['.ask-list', '.acts']);
+      await pressed('Ask again', frame.locator('#ask-btn'), ['.ask-list', '.acts']);
       await frame.locator(':focus').press('Escape');
-      await see('Esc', '.ask');
+      await see('Esc', '#ask-btn');
       await pressed('Show answer', beside(frame, 'Show answer'), ['.comment.right', main]);
       // What a press changes besides the comment counts too: long names take more room as text than in their lists did, and
       // the foot gets other buttons, or a line that says what Check waits for.
@@ -710,7 +717,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await checkAs(frame, 'Not sure');
       await card.locator('.explain').fill('The pivot is always the largest.');
       await press(frame);
-      await pressed('Ask the tutor to check it', beside(frame, 'Ask the tutor to check it'), ['.tutor', main]);
+      await pressed('Ask Claude to check it', beside(frame, 'Ask Claude to check it'), ['.tutor', main]);
       await press(frame);
       // Try again before the chat has fitted the frame to the comment: with the comment gone, there is nothing to bring into
       // view, and no error (lessonIn).
@@ -761,15 +768,19 @@ test('a review card says in one line what the student said, in quotes, then asks
   }
 });
 
-test('on a narrow phone a long name is whole once it is checked, and the words over its review card wrap beside their icon', { timeout: 60000 }, async () => {
+test('on a narrow phone a long name is whole once it is checked, and the words over its review card wrap beside their icon', { timeout: 120000 }, async () => {
   const lines = [];
-  for (const width of [320, 340, 390, 430]) {
+  for (const [width, size, k] of [[320, 'Larger', 1.25], [320, 'Normal', 1], [340, 'Normal', 1], [390, 'Normal', 1], [430, 'Normal', 1]]) {
+    const what = `${width}px, ${size}`;
     const quiz = blockOf('balisong-y2k', 'quiz');
     const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
     await lessonIn({ theme: 'light', width, example: 'balisong-y2k', lesson: { blocks: blocks.map((b) => (b === quiz ? { ...b, questions: [b.questions[2]] } : b)) } }, async ({ tab, frame, seen }) => {
       const card = now(frame);
-      const drawnNow = async () => (await fitted(tab, frame, seen), frame.evaluate(drawn, { phone: true, least: 44 }));
+      const drawnNow = async () => (await fitted(tab, frame, seen), frame.evaluate(drawn, { phone: true, least: 44, k }));
       await press(frame);
+      await frame.locator('#settings-btn').click();
+      await frame.locator('label.seg', { hasText: new RegExp(`^${size}$`) }).click();
+      await frame.locator('#settings-btn').click();
       await goTo(frame, 'check');
       const picks = card.locator('.label-picks select');
       const longest = (await picks.first().locator('option').allTextContents()).reduce((a, b) => (b.length > a.length ? b : a));
@@ -780,13 +791,13 @@ test('on a narrow phone a long name is whole once it is checked, and the words o
         const pen = Object.assign(document.createElement('canvas').getContext('2d'), { font: style.font });
         return pen.measureText(list.value).width - (list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
       });
-      assert.ok(over > 0, `${width}px: "${longest}" is longer than its list`);
+      assert.ok(over > 0, `${what}: "${longest}" is longer than its list`);
       await press(frame); // Check
       const checked = await drawnNow();
-      assert.deepEqual([checked.rows.map((row) => row.match(/“(.*)”/)[1]), checked.off], [[longest, longest, longest], []], `${width}px`);
+      assert.deepEqual([checked.rows.map((row) => row.match(/“(.*)”/)[1]), checked.off], [[longest, longest, longest], []], what);
       await goTo(frame, 'check-0-review');
       assert.match(await card.locator('.card-title .eyebrow').innerText(), /^Review 1 of 1 · Label the diagram$/);
-      assert.deepEqual((await drawnNow()).off, [], `${width}px, the review card`);
+      assert.deepEqual((await drawnNow()).off, [], `${what}, the review card`);
       lines.push(await card.locator('.card-title .eyebrow').evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))));
     });
   }

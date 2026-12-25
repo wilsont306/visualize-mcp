@@ -1,12 +1,11 @@
 // Builds the one-file lesson page. three.js and the MCP Apps browser bundle are inlined from node_modules. The page's
 // own code (the lesson app, the engines it runs, the checks and the drawing) is inlined into one module script,
-// each file as a function returning its exports, in dependency order. The handwriting font is inlined as base64. The
-// page needs no network access, except the hand and body tracker for comparing footage, fetched when first used.
+// each file as a function returning its exports, in dependency order. The page needs no network access, except the hand
+// and body tracker for comparing footage, fetched when first used.
 import { readFile } from 'node:fs/promises';
 import { cssTokens } from './page/palette.js';
 
 const SRC = new URL('./', import.meta.url);
-const FONT = '@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2';
 const HTML = 'page/lesson.html';
 const APP = 'page/lesson.js';
 
@@ -113,19 +112,17 @@ async function loadParts() {
   if (!parts) {
     const threeUrl = import.meta.resolve('three');
     const extUrl = import.meta.resolve('@modelcontextprotocol/ext-apps/app-with-deps');
-    const [threeMod, threeCore, ext, page, font, modules] = await Promise.all([
+    const [threeMod, threeCore, ext, page, modules] = await Promise.all([
       readFile(new URL(threeUrl), 'utf8'),
       readFile(new URL('./three.core.js', threeUrl), 'utf8'),
       readFile(new URL(extUrl), 'utf8'),
       readFile(new URL(HTML, SRC), 'utf8'),
-      readFile(new URL(import.meta.resolve(FONT))),
       pageModules([APP]),
     ]);
     const script = [
-      '// Font: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org).',
       'const __m = Object.create(null);',
       ...modules,
-      `__m[${JSON.stringify(APP)}].start({ font: ${JSON.stringify(font.toString('base64'))} });`,
+      `__m[${JSON.stringify(APP)}].start();`,
     ].join('\n');
     parts = {
       three: inlineThree(threeMod, threeCore),

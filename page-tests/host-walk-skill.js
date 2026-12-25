@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, openHost, until, now, press, opened, at, shoot, client, SHOTS, onward } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, SHOTS, onward } from './harness.js';
 
 useHost();
 
@@ -34,7 +34,7 @@ async function teach(bridge, { args, result }) {
   await bridge.sendToolInput({ arguments: args });
   await bridge.sendToolResult(result);
 }
-// From the opening card (Show me step 1), then on from step to step to the one with this id.
+// From the opening card (Start), then on from step to step to the one with this id.
 async function walkTo(frame, id) {
   if (await frame.locator('#bar').isHidden()) await press(frame);
   for (let n = 0; n < 12 && (await at(frame)) !== `step-${id}`; n++) await onward(frame);
@@ -161,8 +161,9 @@ test('in full screen on a phone the model stays in view under the step bar while
   }
 });
 
-// The stuck model on a phone and what scrolls under it: whether it sticks, the step bar's foot, the model's box and its
-// stage's, and each line of text in the card that scrolls (Play this step and the list), as [top, bottom] in the view.
+// The stuck model on a phone and what scrolls under it: whether it sticks, the place under the head where it does, the
+// model's box and its stage's, and each line of text in the card that scrolls (Play this step and the list), as
+// [top, bottom] in the view.
 const underModel = (frame) =>
   frame.evaluate(() => {
     const card = document.querySelector('.step[data-state="now"]');
@@ -178,7 +179,7 @@ const underModel = (frame) =>
         for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push({ at: box(r), text: t.textContent.trim().slice(0, 24) });
       }
     }
-    return { sticky: getComputedStyle(rig).position, bar: Math.round(document.getElementById('bar').getBoundingClientRect().bottom), rig: box(rig.getBoundingClientRect()), stage: box(rig.querySelector('.rig-stage').getBoundingClientRect()), lines };
+    return { sticky: getComputedStyle(rig).position, under: Math.round(document.getElementById('head').getBoundingClientRect().bottom) + 8, rig: box(rig.getBoundingClientRect()), stage: box(rig.querySelector('.rig-stage').getBoundingClientRect()), lines };
   });
 // How many pixels differ between two shots of the same part, by more than a rounding step, and by how much at most.
 // Only the part's inside counts: a shot rounds the part's box out to whole pixels, so its outer pixels can be what lies
@@ -210,28 +211,29 @@ const differ = (tab, a, b) =>
 // it and again with the text hidden (its stage, where the 3D model is drawn, masked in both): a solid model comes out
 // the same. Returns what differs, or null.
 async function showsThrough(tab, frame, look) {
-  // The page has caught up with the look: the model sticks at the step bar's foot, and the list scrolls into view
-  // under the model's height.
+  // The page has caught up with the look: the model sticks under the head, with as much room between them as the head has
+  // over it, and the list scrolls into view under the model's height.
   const caughtUp = () =>
     frame.evaluate(() => {
       const body = document.querySelector('.step[data-state="now"] .steps-body');
       const set = getComputedStyle(body);
-      const px = (e) => `${e.offsetHeight}px`;
-      return set.getPropertyValue('--bar-h') === px(document.getElementById('bar')) && set.getPropertyValue('--rig-h') === px(body.querySelector('.steps-rig'));
+      const head = document.getElementById('head');
+      return set.getPropertyValue('--bar-h') === `${head.offsetHeight + 16}px` && set.getPropertyValue('--rig-h') === `${body.querySelector('.steps-rig').offsetHeight}px`;
     });
-  await until(caughtUp, Boolean, `${look}: the model's place under the step bar`);
+  await until(caughtUp, Boolean, `${look}: the model's place under the head`);
   await now(frame).locator('.step-list button').nth(2).evaluate((b) => b.click());
   await until(() => inPlay(frame), (k) => k === 2, `${look}: step 3 in play`);
   const before = await underModel(frame);
   const key = [before.stage[1], before.rig[1]];
   const mid = (at) => (at[0] + at[1]) / 2;
-  const nearest = before.lines.map((l) => mid(l.at) - mid(key)).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+  const goes = before.rig[0] - before.under; // how far the model goes with the list, before it sticks
+  const nearest = before.lines.map((l) => mid(l.at) - mid(key) + goes).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
   await frame.evaluate((by) => scrollBy({ top: by, behavior: 'instant' }), Math.round(nearest));
   const u = await underModel(frame);
   const under = u.lines.filter((l) => l.at[0] < u.rig[1] - 2 && l.at[1] > u.stage[1] + 2);
   const said = `${look}: ${JSON.stringify({ ...u, lines: under })}`;
   assert.equal(u.sticky, 'sticky', said);
-  assert.ok(Math.abs(u.rig[0] - u.bar) <= 1, `the model is stuck under the step bar: ${said}`);
+  assert.ok(Math.abs(u.rig[0] - u.under) <= 1, `the model is stuck under the head: ${said}`);
   assert.ok(under.length > 0, `a line of the steps is under the model's key: ${said}`);
   const rig = now(frame).locator('.steps-rig');
   const shot = () => rig.screenshot({ mask: [rig.locator('.rig-stage')] });
@@ -316,14 +318,15 @@ test('by keyboard, Enter on Previous goes back one step each time, and on the fi
   }
 });
 
-// How readable each name in the key is: its text's contrast with what is behind it, after any fading on the way.
-const keyContrast = (key) =>
-  key.evaluateAll((lines) => {
+// How readable each name in the key is: its text's contrast with what is behind it, after any fading on the way. Where
+// the page has no ground of its own that is the chat's (ground).
+const keyContrast = (key, ground) =>
+  key.evaluateAll((lines, ground) => {
     const rgba = (c) => c.match(/[\d.]+/g).map(Number);
     const lum = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
     return lines.map((li) => {
       let fade = 1;
-      let back = [255, 255, 255];
+      let back = ground;
       for (let e = li; e; e = e.parentElement) {
         const s = getComputedStyle(e);
         fade *= Number(s.opacity);
@@ -337,32 +340,33 @@ const keyContrast = (key) =>
       const [hi, lo] = [lum(ink), lum(back)].sort((a, b) => b - a);
       return { text: li.innerText, lit: li.classList.contains('lit'), ratio: +((hi + 0.05) / (lo + 0.05)).toFixed(2) };
     });
-  });
+  }, ground);
 
 // The model's stage as the chat shows it: the share of its pixels in the colour of the wood part and in the accent
-// part's orange. Shaded, the two differ most in how much blue they have for their red.
+// part's orange, and of those the ones on a face of the part, with its colour all round them: the line of an edge, which
+// is dark in a light look and light in a dark one, turns either part's colour into something near the other's. Shaded,
+// the two differ most in how much blue they have for their red.
 async function tones(tab, frame) {
-  await frame.evaluate(() => scrollTo(0, 0)); // clear of the sticky step bar
+  await frame.evaluate(() => scrollTo(0, 0)); // clear of the head, which sticks
   const png = await now(frame).locator('.rig-stage').screenshot();
   return tab.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    let [wood, accent] = [0, 0];
-    for (let i = 0; i < d.length; i += 4) {
-      const [r, gr, b] = [d[i], d[i + 1], d[i + 2]];
-      const vivid = r > gr && gr >= b && r > 60 && (r - b) / r > 0.35;
-      if (vivid && b / r < 0.38) accent += 1;
-      else if (vivid) wood += 1;
-    }
-    const all = d.length / 4;
-    return { wood: wood / all, accent: accent / all };
+    const tone = Array.from({ length: d.length / 4 }, (_, k) => {
+      const [r, gr, b] = [d[4 * k], d[4 * k + 1], d[4 * k + 2]];
+      if (!(r > gr && gr >= b && r > 60 && (r - b) / r > 0.35)) return '';
+      return b / r < 0.38 ? 'accent' : 'wood';
+    });
+    const share = (name, face) => tone.filter((x, k) => x === name && (!face || [1, -1, img.width, -img.width].every((by) => tone[k + by] === name))).length / tone.length;
+    const percent = (x) => +(100 * x).toFixed(2);
+    return { wood: percent(share('wood')), accent: percent(share('accent')), woodFace: percent(share('wood', true)), accentFace: percent(share('accent', true)) };
   }, png.toString('base64'));
 }
 
-test('each step lights the parts it is about in the 3D model and dims the rest, and the key under the model names them', { timeout: 60000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost(CAPS, INLINE, { width: 760 });
+for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each step lights the parts it is about in the 3D model and dims the rest, and the key under the model names them`, { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, theme }, { width: 760 });
   try {
     const { args, result } = balisong();
     const blocks = result.structuredContent.lesson.blocks;
@@ -395,7 +399,7 @@ test('each step lights the parts it is about in the 3D model and dims the rest, 
       else assert.ok(await also.isHidden(), `step ${i + 1} has no part the model lacks`);
       assert.equal(await now(frame).locator('.steps-rig .rig-key li.dim').count(), rig.parts.length - lit.length, 'and dims the rest');
       // Dimmed, a name is fainter than a lit one, and still readable.
-      const read = await keyContrast(key);
+      const read = await keyContrast(key, theme === 'light' ? [255, 255, 255] : [48, 48, 46]);
       for (const { text, ratio } of read) assert.ok(ratio >= 4.5, `"${text}" in the key at step ${i + 1} reads at ${ratio}:1`);
       const ratios = (isLit) => read.filter((r) => r.lit === isLit).map((r) => r.ratio);
       if (lit.length > 0 && lit.length < rig.parts.length) assert.ok(Math.max(...ratios(false)) < Math.min(...ratios(true)), `the lit names stand out: ${JSON.stringify(read)}`);
@@ -403,11 +407,16 @@ test('each step lights the parts it is about in the 3D model and dims the rest, 
     }
     // In the drawing: lit, a part shows in its own colour; dimmed, it fades to a ghost, so a lit part behind it shows
     // through. Step 1 lights the safe (wood) handle, behind the bite handle in the closed knife; step 3 the bite
-    // (accent) handle; step 4 both.
-    const [one, , three, four] = seenTones.map(({ wood, accent }) => ({ wood: +(100 * wood).toFixed(2), accent: +(100 * accent).toFixed(2) }));
-    assert.ok(one.wood >= 0.5 && one.accent <= one.wood / 10, `step 1: the safe handle in wood, the bite handle faded (% of the stage): ${JSON.stringify(one)}`);
-    assert.ok(three.accent >= 0.5 && three.wood <= three.accent / 5, `step 3: the bite handle in its colour, the safe handle faded: ${JSON.stringify(three)}`);
-    assert.ok(four.accent >= 0.15 && four.wood >= 0.5, `step 4: both handles: ${JSON.stringify(four)}`);
+    // (accent) handle; step 4 both, side by side, the bite handle showing beside the safe one, and plainly once the
+    // model is turned, with the arrow keys.
+    const [one, , three, four] = seenTones;
+    assert.ok(one.wood >= 0.5 && one.accentFace <= one.wood / 10, `step 1: the safe handle in wood, the bite handle faded (% of the stage): ${JSON.stringify(one)}`);
+    assert.ok(three.accent >= 0.5 && three.woodFace <= three.accent / 5, `step 3: the bite handle in its colour, the safe handle faded: ${JSON.stringify(three)}`);
+    assert.ok(four.accent > one.accent && four.wood >= 0.5, `step 4: both handles: ${JSON.stringify(four)}`);
+    await now(frame).locator('.steps-rig canvas').focus();
+    for (let k = 0; k < 5; k++) await tab.keyboard.press('ArrowRight');
+    const turned = await tones(tab, frame);
+    assert.ok(turned.accent >= 0.15 && turned.wood >= 0.5, `step 4, turned: both handles: ${JSON.stringify(turned)}`);
     await now(frame).locator('.steps-rig .rig-key').evaluate((k) => k.scrollIntoView({ block: 'end' }));
     await snap(tab, 'walk-skill-steps');
     assert.deepEqual(seen.errors, []);
@@ -417,7 +426,7 @@ test('each step lights the parts it is about in the 3D model and dims the rest, 
 });
 
 for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
-  test(`the rig's card opens at ${width}px inline with its caption and Play in view above the model, and its pose buttons say "pose"`, { timeout: 60000 }, async () => {
+  test(`the rig's card opens at ${width}px inline with the model, its caption and Play in view, and its pose buttons say "pose"`, { timeout: 60000 }, async () => {
     const { tab, frame, bridge, seen } = await openHost(CAPS, ctx, { width, touch });
     try {
       const { args, result } = balisong();
@@ -426,18 +435,19 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
       await opened(frame);
       await walkTo(frame, rig.id);
       await settled(tab, frame);
-      // The first screen, as the card opens: the caption of the first pose, then Play, then the model.
+      // The first screen, as the card opens: the model, then the caption of the first pose, then Play, the main button.
       const box = async (loc) => {
         const r = await loc.evaluate((e) => e.getBoundingClientRect().toJSON());
         return [Math.round(r.top), Math.round(r.bottom)];
       };
       const view = await frame.evaluate(() => innerHeight);
       const caption = await box(now(frame).locator('.rig-caption .now'));
-      const play = await box(now(frame).getByRole('button', { name: 'Play', exact: true }));
+      assert.equal(await label(frame), 'Play');
+      const play = await box(primary(frame));
       const stage = await box(now(frame).locator('.rig-stage'));
       assert.equal(await now(frame).locator('.rig-caption .now').textContent(), rig.keyframes[0].caption);
-      for (const [what, [top, bottom]] of [['the caption', caption], ['Play', play]]) assert.ok(top >= 0 && bottom <= view, `${what} is in the first screen: ${top} to ${bottom} of ${view}`);
-      assert.ok(caption[1] <= play[0] && play[1] <= stage[0], `caption, Play, then the model: ${JSON.stringify({ caption, play, stage })}`);
+      for (const [what, [top, bottom]] of [['the model', stage], ['the caption', caption], ['Play', play]]) assert.ok(top >= 0 && bottom <= view, `${what} is in the first screen: ${top} to ${bottom} of ${view}`);
+      assert.ok(stage[1] <= caption[0] && caption[1] <= play[0], `the model, its caption, then Play: ${JSON.stringify({ caption, play, stage })}`);
       assert.ok(stage[1] - stage[0] <= 222, `the model's stage is kept short in the chat: ${stage[1] - stage[0]}px tall`);
       // The pose buttons say what they move: a pose, not the lesson.
       const names = (await now(frame).locator('.body button').allInnerTexts()).map((t) => t.trim());
@@ -445,7 +455,7 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
       assert.ok(!names.some((n) => /^(◀ )?Back$|^Next( ▶)?$/.test(n)), `no Back or Next of its own: ${names}`);
       await now(frame).getByRole('button', { name: 'Next pose' }).click();
       assert.equal(await now(frame).locator('.rig-caption .now').textContent(), rig.keyframes[1].caption);
-      assert.match(await now(frame).locator('.rig-poses-acts').textContent(), /pose 2 of 5/);
+      assert.match(await now(frame).locator('.rig-stage').textContent(), /Pose 2 of 5/);
       await now(frame).getByRole('button', { name: 'Previous pose' }).click();
       assert.equal(await now(frame).locator('.rig-caption .now').textContent(), rig.keyframes[0].caption);
       // Its key names the parts here too.
@@ -470,8 +480,9 @@ test('on a phone the footage step says Load my clip can film the try; on a compu
       await teach(bridge, { args, result });
       await opened(frame);
       await walkTo(frame, footage.id);
-      // The stand-in host doesn't let the frame use the camera.
-      assert.ok(await now(frame).getByRole('button', { name: 'Film my try' }).isDisabled());
+      // The stand-in host doesn't let the frame use the camera: the main button is the way that works.
+      assert.equal(await label(frame), 'Load my clip');
+      assert.equal(await now(frame).getByRole('button', { name: 'Film my try' }).count(), 0);
       assert.equal(await now(frame).locator('.try-note').textContent(), said);
       assert.deepEqual(seen.errors, []);
     } finally {

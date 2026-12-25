@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { checkBrief, copiedFrom, overlap } from '../src/research/brief.js';
+import { checkBrief, copyFinder } from '../src/research/brief.js';
 import { checkLesson, lessonNotes } from '../src/lesson/check.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
@@ -32,7 +32,6 @@ const BRIEF_CASES = [
   ['a URL that is not one', (b) => (b.sources[0].url = 'squid industries blog'), /sources\[0\]\.url: must be the full http/],
   ['a fact citing nothing', (b) => (b.facts[0].sources = []), /facts\[0\]\.sources: must list/],
   ['a fact citing a source that is not there', (b) => (b.facts[0].sources = [99]), /facts\[0\]\.sources\[0\]: 99 is not a source id/],
-  ['a skill with no pro footage', (b) => delete b.references, /references: must be a list/],
   ['a skill with no safety advice', (b) => delete b.safety, /safety: must be a list/],
   ['a reference to an article, not a video', (b) => (b.references[0].source = 1), /source 1 is not a video/],
   ['a reference that ends before it starts', (b) => (b.references[0].end = 0), /references\[0\]\.end: must be after start/],
@@ -46,6 +45,12 @@ for (const [name, breakIt, re] of BRIEF_CASES) {
   });
 }
 
+test('research on a skill holds together without pro footage', () => {
+  const b = copy(BALI.research);
+  delete b.references;
+  assert.deepEqual(checkBrief(b), []);
+});
+
 test('pro footage references are only for skills', () => {
   const b = copy(QUICK.research);
   b.references = [];
@@ -57,10 +62,14 @@ test('pro footage references are only for skills', () => {
 const EXAMPLES = [{ text: 'Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.', source: 2 }];
 
 test('a problem that copies a source exercise is caught; a new one is not', () => {
-  assert.equal(copiedFrom('Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.', EXAMPLES), EXAMPLES[0]);
-  assert.equal(copiedFrom('Use quicksort with the last element as the pivot on [5, 3, 8, 1]: count the swaps.', EXAMPLES), EXAMPLES[0], 'same numbers, reworded');
-  assert.equal(copiedFrom('A librarian partitions 7 returned books by height around the last one. How many books end up left of it if the heights are 12, 30, 9, 25, 14, 18, 20?', EXAMPLES), null);
-  assert.ok(overlap('a b c d', 'x y z') === 0);
+  const copied = copyFinder(EXAMPLES);
+  assert.equal(copied('Sort the array [5, 3, 8, 1] with quicksort using the last element as the pivot and count the swaps.'), EXAMPLES[0]);
+  assert.equal(copied('Use quicksort with the last element as the pivot on [5, 3, 8, 1]: count the swaps.'), EXAMPLES[0], 'same numbers, reworded');
+  assert.equal(copied('Sort the array [9, 4, 7, 2] with quicksort using the last element as the pivot and count the swaps.'), EXAMPLES[0], 'other numbers, in the same words');
+  assert.equal(copied('A librarian partitions 7 returned books by height around the last one. How many books end up left of it if the heights are 12, 30, 9, 25, 14, 18, 20?'), null);
+  const SHELF = [{ text: 'Sort a shelf of books by height with quicksort and say which book is the pivot.', source: 2 }];
+  assert.equal(copyFinder(SHELF)('Sort a shelf of books by colour, then explain how you picked where to begin.'), null, 'a third of the words, and no numbers in either');
+  assert.equal(copied('A train has seats 5, 3, 8 and 1 free. Who sits where?'), null, 'the same numbers, in words of its own');
 });
 
 test('a lesson whose practice copies the brief\'s examples is refused', () => {
@@ -168,8 +177,10 @@ const withAgain = (question, problems) => ({
 const number = { kind: 'number', q: 'Lomuto quicksort sorts [2, 4, 6, 8, 10, 12], already in order. How many comparisons does it make?', answer: 15, solution: ['5 + 4 + 3 + 2 + 1 = 15.'] };
 const text = { kind: 'text', q: 'Name one way to pick the pivot that avoids the slow case.', accept: ['random'], solution: ['Pick it at random.'] };
 
-test('choice and predict questions and number and text problems may have "again": the same kind on a new case', () => {
-  const lesson = withAgain({ ...choice, again: AGAIN.choice }, [{ ...number, again: AGAIN.number }, { ...text, again: AGAIN.text }]);
+test('choice and predict questions and every kind of practice problem may have "again": the same kind on a new case', () => {
+  const { because: _because, ...picked } = AGAIN.choice;
+  const problems = [{ ...number, again: AGAIN.number }, { ...text, again: AGAIN.text }, { ...choice, solution: ['The last item.'], again: { ...picked, solution: ['A random item.'] } }];
+  const lesson = withAgain({ ...choice, again: AGAIN.choice }, problems);
   assert.deepEqual(checkLesson(lesson, { brief: QUICK.research }), []);
   const predict = { ...choice, kind: 'predict', again: AGAIN.choice };
   assert.deepEqual(checkLesson(withAgain(predict, [number]), { brief: QUICK.research }), []);
@@ -198,12 +209,12 @@ for (const [name, breakIt, re] of AGAIN_CASES) {
   });
 }
 
-test('"again" is only for choice and predict questions and number and text problems', () => {
+test('an order question takes no "again", and a choice problem’s has no "because", as the problem has none', () => {
   const order = { kind: 'order', q: 'Put the partition in order.', items: ['Pick the pivot', 'Move the smaller items left', 'Put the pivot after them'], again: { q: 'x', items: ['a', 'b', 'c'] } };
-  const picked = { ...choice, solution: ['The last item.'], again: AGAIN.choice };
+  const picked = { ...choice, solution: ['The last item.'], again: { ...AGAIN.choice, solution: ['A random item.'] } };
   const problems = checkLesson(withAgain(order, [picked]), { brief: QUICK.research });
   has(problems, /^blocks\[0\]\.questions\[0\]: has fields it does not take: again/);
-  has(problems, /^blocks\[1\]\.problems\[0\]: has fields it does not take: again/);
+  has(problems, /^blocks\[1\]\.problems\[0\]\.again: has fields it does not take: because/);
 });
 
 test('an "again" that copies a source exercise is refused like the question it stands in for', () => {

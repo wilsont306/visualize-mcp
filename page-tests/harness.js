@@ -7,6 +7,7 @@
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { AppBridge } from '@modelcontextprotocol/ext-apps/app-bridge';
+import { PYTHON } from '../src/page/python.js';
 
 function playwright() {
   const require = createRequire(import.meta.url);
@@ -57,7 +59,7 @@ export function useHost(examples = ['quicksort', 'balisong-y2k']) {
   before(() => (started = (async () => {
     tmp = await mkdtemp(join(tmpdir(), 'learn-host-'));
     client = new Client({ name: 'learn-host-test', version: '0.0.0' });
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
     // The page at the address the tools name, as a host reads it.
     const { tools } = await client.listTools();
     const r = await client.readResource({ uri: tools.find((t) => t.name === 'teach')._meta.ui.resourceUri });
@@ -101,12 +103,16 @@ function cspHeader() {
   ].join('; ');
 }
 
+// Each frame's wait for its chat's answer (steady).
+const answered = new WeakMap();
+
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
 // touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
 export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource } = {}) {
-  const tab = await browser.newPage({ viewport: { width: 800, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
+  // The window holds the whole frame, as a host's does: the browser loads no photo that is off the screen.
+  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
@@ -122,14 +128,16 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const bridge = new AppBridge(null, { name: 'host test', version: '0.0.0' }, capabilities, { hostContext });
 
   // The frame's height, as a chat sets it: inline, the height the page asks for (seen.sizes), up to the cap the host
-  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab.
+  // context names (containerDimensions.maxHeight), with the rest clipped; in fullscreen, the whole tab. A test of a slow
+  // chat keeps it from doing so (seen.held), and gives the frame its heights itself.
   let context = hostContext;
+  let fitting = null; // done once the frame has the last height given
   const fit = () => {
     const asked = seen.sizes.at(-1);
     const px = context.displayMode === 'fullscreen' ? tab.viewportSize().height : (height ?? Math.min(asked ?? Infinity, context.containerDimensions?.maxHeight ?? Infinity));
-    if (px === Infinity) return;
+    if (px === Infinity || seen.held) return;
     // A size can arrive as the test closes the tab.
-    tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
+    fitting = tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), px).catch(() => {});
   };
   bridge.addEventListener('sizechange', ({ height: asked }) => {
     if (asked === undefined) return;
@@ -165,6 +173,12 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   const quiet = new Promise((_, reject) => setTimeout(() => reject(new Error(`the lesson never finished the MCP Apps handshake: ${seen.errors.concat(seen.violations).join(' | ') || 'no error shown'}`)), 15000));
   await Promise.race([initialized, quiet]);
   const frame = tab.frames().find((f) => f.url() === FRAME);
+  // In a chat that answers, the page has to have asked first, for the height it has now.
+  answered.set(frame, async () => {
+    const asks = async () => [await frame.evaluate(() => Math.ceil(document.documentElement.getBoundingClientRect().height)), seen.sizes.at(-1)];
+    if (context.displayMode === 'inline' && !seen.held) await until(asks, ([has, asked]) => asked === has, 'the page to ask for the height it has');
+    await fitting;
+  });
   return { tab, frame, bridge, seen, setContext };
 }
 
@@ -184,10 +198,15 @@ export const until = async (fn, ok, what, ms = 10000) => {
 export const now = (frame) => frame.locator('.step[data-state="now"]');
 export const primary = (frame) => now(frame).locator('[data-primary]');
 export const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
-export const press = (frame) => primary(frame).click();
+// The main button, pressed once the frame has the height the page asked for: as the frame changes, a press can miss.
+export async function press(frame) {
+  await answered.get(frame)?.();
+  await primary(frame).click();
+}
 // Checks the answer on a card, the open one if none is named, saying how sure: 'Not sure', 'Think so', which is picked
 // already, or 'Sure'.
 export async function checkAs(frame, sure, card = now(frame)) {
+  await answered.get(frame)?.();
   const choice = card.locator('.sure').getByRole('radio', { name: sure, exact: true });
   if (sure === 'Think so') assert.ok(await choice.isChecked(), 'Think so is picked already');
   else await choice.check();
@@ -211,26 +230,40 @@ export async function snap(tab, frame) {
   await tab.mouse.move(0, 0);
   return tab.screenshot({ fullPage: true, clip: await tab.locator('#f').boundingBox() });
 }
-// A sheet of them in one picture, saved where SHOTS says: columns this wide, each a list of { name, png }, under their
-// names.
+// A sheet of them in one picture, saved where SHOTS says: columns this wide (one width, or one for each), each a list of
+// { name, png }, under their names.
 export async function saveSheet(name, columns, width) {
-  const page = await browser.newPage({ viewport: { width: columns.length * (width + 24) + 24, height: 600 } });
+  const widths = columns.map((_, i) => [width].flat()[i] ?? width);
+  const page = await browser.newPage({ viewport: { width: widths.reduce((all, w) => all + w + 24, 24), height: 600 } });
   try {
     const cell = (shot) => `<figure><figcaption>${shot.name}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`;
     await page.setContent(`<!doctype html><style>
-body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: 1; min-width: 0; }
+body { margin: 0; padding: 24px; background: #6B6B6B; display: flex; align-items: flex-start; gap: 24px; } div { flex: none; }
 figure { margin: 0 0 24px; } figcaption { font: 600 15px/28px sans-serif; color: #FFFFFF; } img { display: block; width: 100%; }
-</style>${columns.map((shots) => `<div>${shots.map(cell).join('')}</div>`).join('')}`);
+</style>${columns.map((shots, i) => `<div style="width: ${widths[i]}px">${shots.map(cell).join('')}</div>`).join('')}`);
     await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
   } finally {
     await page.close();
   }
 }
 export const at = (frame) => now(frame).getAttribute('id');
-// A step's row in the list of steps (step-<id> for a block's), which is drawn whether or not the list shows, and how that
-// step went, as its row says it: nothing for the step you are on, whose row says "you are here".
-export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${await frame.locator('#steps > .step').evaluateAll((all, id) => all.findIndex((s) => s.id === id), step)}"]`);
-export const went = async (frame, step) => (await (await rowOf(frame, step)).locator('.o').textContent()).replace(/^next(, after the review)?( · )?/, '');
+// A step's row in Contents (step-<id> for a block's), which is drawn whether or not it shows, and how that step went, as
+// its row has it in full: the tooltip's last line, after the step's name and what it is for. Nothing for the step you are
+// on, whose row says "You are here".
+export const rowOf = async (frame, step) => frame.locator(`#map-list [data-step="${step.replace(/^step-/, '')}"]`);
+export const went = async (frame, step) => (await rowOf(frame, step)).evaluate((row) => row.title.split('\n').slice(row.querySelector('.s') ? 2 : 1).join('\n'));
+// The recap as it reads: its count of the questions; under each list's title its rows, each as the step's number and
+// name, what the student did there and the word of its mark, with how many more there are; and its main button.
+export const recapOf = (frame) =>
+  frame.locator('#step-recap').evaluate((card) => {
+    const words = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+    const rows = (ul) => [...ul.querySelectorAll('.btn-row')].map((row) => [`${words(row.querySelector('.n'))}. ${words(row.querySelector('.t'))}`, words(row.querySelector('.caption')), words(row.querySelector('.result'))].filter(Boolean).join(' | '));
+    return {
+      tally: words(card.querySelector('.tally')),
+      lists: Object.fromEntries([...card.querySelectorAll('.look-again ul')].map((ul) => [words(ul.previousElementSibling), [...rows(ul), ...(ul.nextElementSibling?.matches('p') ? [words(ul.nextElementSibling)] : [])]])),
+      main: words(card.querySelector('[data-primary] .go-label')),
+    };
+  });
 // What the page says aloud next, once the browser has drawn: the step you are on, how a check went.
 export const said = (frame) => until(() => frame.locator('#announce').textContent(), Boolean, 'the page to say something');
 // The Next line as it reads: "Next", the step's number and its name. Null where it does not show.
@@ -271,7 +304,12 @@ export async function stopped() {
   }
   throw new Error('the page was still moving after 5 seconds');
 }
-export const steady = (frame) => frame.evaluate(stopped);
+// Waits until nothing on the page moves by itself: the chat has given the frame the height the page asks for, and the page
+// has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
+export async function steady(frame) {
+  await answered.get(frame)?.();
+  await frame.evaluate(stopped);
+}
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself
 // out for it: the frame is that wide inside, and the page has stopped moving.
 export async function setWidth(tab, frame, px) {
@@ -279,21 +317,25 @@ export async function setWidth(tab, frame, px) {
   await until(() => frame.evaluate(() => innerWidth), (w) => w === px, `the frame to be ${px}px wide`);
   await steady(frame);
 }
-// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing.
-// A phone's bar has arrows for it. At 600px and wider the steps are down the side instead: the number beside the one
-// you are on in the strip, or its row when the outline is open.
+// To the step after the open one (by 1) or the one before it (by -1), whatever path Continue takes, recording nothing:
+// by the row beside the one you are on, down the side or, on a phone, in Contents. The review cards share one row, so
+// where there are any it goes by the keys, Alt and an arrow.
 async function beside(frame, by) {
-  const arrow = frame.locator(by > 0 ? '#onward' : '#prev');
-  if (await arrow.isVisible()) return arrow.click();
-  const steps = frame.locator((await frame.locator('#chips').isVisible()) ? '#chips .chip' : '#map-list .map-row');
+  if (await frame.locator('#steps > [id$="-review"]').count()) {
+    await frame.evaluate(() => document.activeElement?.blur());
+    return frame.locator('body').press(by > 0 ? 'Alt+ArrowRight' : 'Alt+ArrowLeft');
+  }
+  const side = await frame.locator('#chips').isVisible();
+  if (!side) await frame.locator('#segs').click();
+  const steps = frame.locator(side ? '#chips .chip' : '#map-list .map-row');
   const k = await steps.evaluateAll((all) => all.findIndex((s) => s.getAttribute('aria-current') === 'step'));
   await steps.nth(k + by).click();
 }
 export const onward = (frame) => beside(frame, 1);
 export const back = (frame) => beside(frame, -1);
-// "I can already: test me", then on past the algorithm practice it opens on, for tests that start at the questions.
+// "Test me first", then on past the algorithm practice it opens on, for tests that start at the questions.
 export async function toQuestions(frame) {
-  await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+  await now(frame).getByRole('button', { name: 'Test me first' }).click();
   while ((await now(frame).locator('.algo').count()) > 0) await onward(frame);
 }
 
@@ -373,7 +415,7 @@ ${Array.from({ length: 9 }, (_, k) => `<path d="M0 ${(h * (k + 0.5)) / 9} q ${w 
 <g transform="translate(${w * 0.62} ${h * 0.42}) scale(${Math.min(w, h) / 540})"><ellipse rx="150" ry="70" fill="#8A6A45"/><circle cx="130" cy="-80" r="46" fill="#6E5536"/><path d="M168 -86 l70 12 -70 16z" fill="#D9A441"/><path d="M-60 -10 q60 -50 150 -10" fill="none" stroke="#3D6FB3" stroke-width="16"/></g>
 ${[[0.2, 0.62], [0.36, 0.72], [0.5, 0.82]].map(([x, y]) => `<g transform="translate(${w * x} ${h * y}) scale(${Math.min(w, h) / 1300})"><ellipse rx="150" ry="80" fill="#C9A64B"/><circle cx="120" cy="-80" r="56" fill="#B38F3A"/><path d="M168 -86 l60 12 -60 16z" fill="#7A5A22"/></g>`).join('')}
 </svg>`);
-export const PHOTOS = { landscape: [960, 533], portrait: [600, 800] };
+export const PHOTOS = { landscape: [960, 533], '4:3': [800, 600], portrait: [600, 800] };
 export const mediaFor = (shape) => {
   const [width, height] = PHOTOS[shape];
   return { lesson: { file: 'Mallard with ducklings.jpg', src: `https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Mallard_with_ducklings.jpg/${width}px-Mallard_with_ducklings.jpg`, page: 'https://commons.wikimedia.org/wiki/File:Mallard_with_ducklings.jpg', width, height, author: 'Mat Fascione', license: 'CC BY-SA 2.0', alt: 'A mallard on the water with her ducklings', caption: 'A brood following its mother' } };
@@ -391,6 +433,27 @@ export async function show({ tab, frame, bridge }, { example = 'quicksort', phot
   return lesson;
 }
 
+// Python for the page from the local copy of its package, which npm fetches the first time, in place of the CDN.
+export async function servePython(tab) {
+  const version = PYTHON.base.match(/pyodide@([^/]+)\//)[1];
+  const dir = fileURLToPath(new URL(`../node_modules/.cache/pyodide-${version}`, import.meta.url));
+  if (!existsSync(join(dir, 'package', 'pyodide.mjs'))) {
+    mkdirSync(dir, { recursive: true });
+    execFileSync('npm', ['pack', `pyodide@${version}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
+    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
+  }
+  const types = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
+  await tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop();
+    const headers = { 'access-control-allow-origin': '*' };
+    try {
+      await route.fulfill({ body: await readFile(join(dir, 'package', file)), contentType: types[file.split('.').pop()] ?? 'application/octet-stream', headers });
+    } catch {
+      await route.fulfill({ status: 404, headers });
+    }
+  });
+}
+
 // The page as shown: the bottom of its last visible part, plus the column's padding below it.
 export const content = (frame) =>
   frame.evaluate(() => {
@@ -399,13 +462,18 @@ export const content = (frame) =>
     return Math.ceil(bottom + scrollY + parseFloat(getComputedStyle(nb).paddingBottom));
   });
 export const frameHeight = async (tab) => (await tab.locator('#f').boundingBox()).height;
+// The parts of the page that scroll up and down in themselves, with something out of sight to scroll to. Only a box to
+// type in may.
+export const innerScrolls = (frame) =>
+  frame.evaluate(() => [...document.querySelectorAll('#nb, #nb *')].filter((e) => e.checkVisibility() && !e.matches('textarea') && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => e.id || e.className || e.localName));
 // Waits until the page has asked the host for the height it shows, and the chat has made the frame that tall (or as
 // tall as its cap allows).
-export const fitted = async (tab, frame, seen, cap = Infinity) => {
-  const sized = await until(async () => ({ asked: seen.sizes.at(-1), shows: await content(frame) }), ({ asked, shows }) => Math.abs(asked - shows) <= 1, 'the page to ask for its height');
-  await until(() => frameHeight(tab), (h) => Math.abs(h - Math.min(sized.asked, cap)) <= 1, 'the frame to take the height asked for');
-  return sized;
-};
+export const fitted = (tab, frame, seen, cap = Infinity) =>
+  until(
+    async () => ({ asked: seen.sizes.at(-1), shows: await content(frame), tall: await frameHeight(tab) }),
+    ({ asked, shows, tall }) => Math.abs(asked - shows) <= 1 && Math.abs(tall - Math.min(asked, cap)) <= 1,
+    'the page to ask for its height, and the frame to take it',
+  );
 
 // How every piece of text in these parts of the page stands out from what is behind it, as WCAG counts contrast. What
 // is behind it: the chat's colour, then each background from the page down to the text, with every opacity on the way.
@@ -505,9 +573,20 @@ export async function goTo(frame, id) {
   }
   assert.equal(await at(frame), `step-${id}`);
 }
+// Opens the card on a step's first line with a note: by its number, or on touch by its button under the code.
+export const openLine = (card) => card.locator('button.ln.noted:visible, .line-notes:visible button').first().click();
 export const blockOf = (example, type) => results[example].result.structuredContent.lesson.blocks.find((b) => b.type === type);
+// quicksort's five steps, over and over, each time with names of their own: a lesson of n steps, for show. (teach takes 12
+// at most; the page takes what it gets.)
+export const quicksortOf = (n) => ({
+  blocks: Array.from({ length: n }, (_, k) => {
+    const block = results.quicksort.result.structuredContent.lesson.blocks[k % 5];
+    const round = Math.floor(k / 5) + 1;
+    return round === 1 ? block : { ...block, id: `${block.id}-${round}`, title: `${block.title}, part ${round}` };
+  }),
+});
 
-// A one-second clip recorded in the browser, as Film my try records one, as bytes (as host-skill.js makes one).
+// A one-second clip recorded in the browser, as Film my try records one (its webm has no length in its header), as bytes.
 const recordClip = async (tab) =>
   Buffer.from(
     await tab.evaluate(async () => {
@@ -569,10 +648,10 @@ export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) 
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
 // with the Next line under it, a run under way, the question it asks before a round (one with a bar set aside), its end
-// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, the Steps list, a
-// review card, a diagram, code with a line's note, the same code in another language, a cycle, flashcards front and
-// back, the how-to steps beside their 3D model with a mistake, a why and Try it, the footage step, the 3D model's own
-// card, a lucky guess with its reason, a put-in-order and a label question.
+// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, Contents (from 1050px
+// the outline, folded) and Settings in the card's place, a review card, a diagram, code with a line's note, the same code
+// in another language, a cycle, flashcards front and back, the how-to steps beside their 3D model with a mistake, a why
+// and Try it, the footage step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
 const WALKS = {
   quicksort: async ({ frame, card, look }) => {
     await look('the opening card');
@@ -610,10 +689,12 @@ const WALKS = {
     await look('practice, after a miss');
     await goTo(frame, 'recap');
     await look('the recap');
-    await frame.locator('[aria-controls="step-map"]:visible').click();
-    await look('the Steps list');
-    await frame.locator('[aria-controls="step-map"]:visible').click();
-    await press(frame); // Review the 2 I missed
+    for (const [scene, opener] of [['Contents', '#segs:visible, #map-btn:visible'], ['Settings', '#settings-btn']]) {
+      await frame.locator(opener).click();
+      await look(scene);
+      await frame.locator(opener).click();
+    }
+    await press(frame); // Review the 2
     await look('a review card');
   },
   'python-basics': async ({ frame, card, look }) => {
@@ -621,7 +702,7 @@ const WALKS = {
     await goTo(frame, 'indexes');
     await look('a diagram');
     await goTo(frame, 'predict-list');
-    await card.locator('.code-gutter .ln.noted').first().click();
+    await openLine(card);
     await look('code, with a line opened');
     await card.getByRole('tab', { name: 'Java', exact: true }).click();
     await look('code in another language');
@@ -695,7 +776,7 @@ export async function everyStep({ theme, context = claude(theme), choose = [], e
       await show(host, { example, photo: example === 'quicksort' ? 'landscape' : null });
       if (full) {
         await tab.setViewportSize({ width, height: 900 });
-        await frame.locator('#full-top').click();
+        await frame.locator('#full-btn').click();
         await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
       }
       if (choose.length) {

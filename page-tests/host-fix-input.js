@@ -95,14 +95,15 @@ const focusOf = (frame) =>
   frame.evaluate(() => {
     const f = document.activeElement;
     if (!f || f === document.body || f === document.documentElement) return 'page';
-    const where = f.closest('#settings') ? 'settings' : f.closest('#outline') ? 'outline' : f.closest('.ask-list') ? 'ask list' : f.closest('#bar, .title-row') ? 'bar' : f.closest('#room') ? 'room' : f.closest('.step') ? f.closest('.step').id : 'elsewhere';
+    const where = f.closest('#settings') ? 'settings' : f.closest('#step-map') ? 'contents' : f.closest('#outline') ? 'outline' : f.closest('.ask-list') ? 'ask list' : f.closest('#bar, .title-row') ? 'bar' : f.closest('#room') ? 'room' : f.closest('.step') ? f.closest('.step').id : 'elsewhere';
     const radio = f.type === 'radio' ? `${f.name}=${f.value}${f.checked ? ' checked' : ''}` : '';
     const name = (f.getAttribute('aria-label') ?? (radio || f.textContent)).trim().replace(/\s+/g, ' ').slice(0, 50);
     return `${where}: ${f.tagName.toLowerCase()}${f.id ? `#${f.id}` : ''} ${radio ? `(${radio})` : JSON.stringify(name)}`;
   });
 // Where the lesson is, as the student sees it: the open step, the part of it in play (a how-to card's "2 of 4"), the
-// answer picked there and what its comments say (their heads: "Not quite", or "Not quite, Hint"), what is open over or
-// beside it, the view and its display mode, and the choices in the settings.
+// answer picked there and what its comments say (their heads: "Not quite", or "Not quite, Hint"), what is open in its
+// place (Contents: rows) or beside it (the outline, or the rail), the view and its display mode, and the choices in the
+// settings.
 const state = (frame) =>
   frame.evaluate(() => {
     const $ = (id) => document.getElementById(id);
@@ -115,6 +116,7 @@ const state = (frame) =>
       band: [...(card?.querySelectorAll('.band:not([hidden]) .band-h') ?? [])].map((h) => h.textContent.trim()).join(', '),
       settings: !$('settings').hidden,
       rows: !$('step-map').hidden,
+      outline: $('nb').dataset.outline ?? '',
       ask: [...document.querySelectorAll('.ask-list')].some((l) => !l.hidden),
       display: document.documentElement.dataset.display,
       whole: $('nb').classList.contains('whole'),
@@ -194,21 +196,19 @@ const listen = (frame) =>
   });
 const said = (frame) => frame.evaluate(() => window.__said.splice(0));
 
-// The lesson's own steps by keyboard: Show me step 1 from the page itself, then Continue from each heading.
+// The lesson's own steps by keyboard: Start from the page itself, then Continue from each heading.
 const start = async (host) => {
   await pageHasKeys(host.frame);
   const first = await host.frame.evaluate(() => document.querySelectorAll('#steps > .step')[1].id);
-  // The outline comes with the first step, open where the frame is wide.
-  await key(host, 'Enter', { step: first, focus: new RegExp(`^${first}: h2`), rows: () => true }, 'Enter on the opening card');
+  await key(host, 'Enter', { step: first, focus: new RegExp(`^${first}: h2`) }, 'Enter on the opening card');
 };
 // The keyboard in the lesson's frame, on the page itself (nothing in it focused), as after a click on its text.
 const pageHasKeys = async (frame) => {
   await frame.locator('.step[data-state="now"] [data-primary]').focus();
   await frame.evaluate(() => document.activeElement.blur());
 };
-// Goes straight to a step by its place in the outline (the goal is 0), with a click, as a student would point at it: its
-// row where the outline is open, else its number in the strip, else (one the strip leaves out in the chat) its row in
-// the outline, opened for it.
+// Goes straight to a step by its place in the list (the goal is 0), with a click, as a student would point at it: its row
+// in the outline or its number in the rail, else (one the rail leaves out) its row in Contents, opened for it.
 const toStep = async (frame, k) => {
   const row = frame.locator('#map-list .map-row').nth(k);
   const number = frame.locator('#chips .chip').nth(k);
@@ -223,7 +223,7 @@ async function wholeLesson(name, options = {}) {
   const { frame } = host;
   await press(frame);
   await frame.locator('#settings-btn').click();
-  await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+  await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
   await until(() => state(frame), (s) => s.whole, 'the whole lesson');
   await frame.locator('#settings-btn').click();
   return host;
@@ -250,6 +250,7 @@ test('keys-1: Enter or Ctrl+Enter on a settings choice, or in About’s copy box
 
     // On a reading step, Enter and Ctrl+Enter on a Font choice leave the step where it is.
     await toStep(frame, 1);
+    await frame.locator('#settings-btn').click();
     await frame.locator('input[name="font"][value="plain"]').focus();
     await key(host, 'Enter', {}, 'Enter on the Font choice "Plain"');
     await key(host, 'Control+Enter', {}, 'Ctrl+Enter on the Font choice "Plain"');
@@ -260,7 +261,9 @@ test('keys-1: Enter or Ctrl+Enter on a settings choice, or in About’s copy box
     await key(host, 'Control+Enter', {}, 'Ctrl+Enter in About’s copy box');
     await key(host, 'Enter', {}, 'Enter in About’s copy box');
 
-    // From the page itself and from the card, Enter still presses the card's main button.
+    // From the page itself, Enter presses the main button of what shows: Done, then the card's own.
+    await frame.evaluate(() => document.activeElement.blur());
+    await key(host, 'Enter', { settings: false, focus: new RegExp(`^step-${blocks[0].id}: h2`) }, 'Enter on the page itself, with the settings open');
     await frame.evaluate(() => document.activeElement.blur());
     await key(host, 'Enter', { step: `step-${blocks[1].id}`, focus: new RegExp(`^step-${blocks[1].id}: h2`) }, 'Enter on the page itself');
     assert.deepEqual(errorsOf(seen), []);
@@ -324,7 +327,7 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
   }
 
   // The same program in another language: its code is a Tab stop, to scroll by the arrows. Enter there does not check a
-  // guess typed above; Enter in the guess box does (Python doesn't load here, so the check says so).
+  // guess typed above; Enter in the guess box does (Python doesn't load here, so Claude gets it to check).
   const py = await lessonIn('python-basics', inChat(717));
   try {
     const { frame: f } = py;
@@ -339,10 +342,10 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await listen(f);
     await key(py, 'Enter', {}, `Enter on the ${b.also[0].language} code`);
     await key(py, 'Alt+ArrowRight', {}, `Alt+→ on the ${b.also[0].language} code`);
-    assert.deepEqual(await said(f), [], 'nothing checked');
+    assert.deepEqual([await said(f), py.seen.messages], [[], []], 'nothing checked');
     await guess.focus();
     await py.tab.keyboard.press('Enter');
-    await until(() => said(f), (s) => s.some((x) => x.text === "Python isn't loaded"), 'Enter in the guess box to check it');
+    await until(() => Promise.resolve(py.seen.messages), (m) => m.length === 1 && /My guess at what it prints:\n```\n4 pear\n```/.test(m[0]), 'Enter in the guess box to check it');
   } finally {
     await py.tab.close();
   }
@@ -361,8 +364,8 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await toStepByChips(f, k + 1);
     const table = now(f).locator('.table-scroll');
     assert.ok(await table.evaluate((t) => t.scrollWidth > t.clientWidth), 'a table wider than its card');
-    await now(f).locator('.ask').focus();
-    await key(phone, 'Tab', { focus: /: div / }, 'Tab from Ask to the table');
+    await f.locator('#settings-btn').focus();
+    await key(phone, 'Tab', { focus: /: div / }, 'Tab from the head to the table');
     await key(phone, 'ArrowRight', {}, '→ on the table');
     assert.ok((await table.evaluate((t) => t.scrollLeft)) > 0, '→ scrolls the table');
     for (const stroke of ['Enter', 'Alt+ArrowRight', 'Alt+ArrowLeft']) await key(phone, stroke, {}, `${stroke} on the table`);
@@ -452,33 +455,30 @@ test('keys-3: Esc closes the innermost open layer and gives the keyboard back to
   const { frame } = host;
   try {
     await start(host);
-    // The outline over the card: Esc folds it, and the keyboard is back on its button.
+    // Contents, in the card's place: Esc closes it, and the keyboard is back on its button.
     await frame.locator('#map-btn').focus();
-    await key(host, 'Enter', { rows: true, focus: /^outline: button "1\. / }, 'Enter on the Steps button');
-    await key(host, 'Escape', { rows: false, focus: 'outline: button#map-btn "Steps"' }, 'Esc in the outline');
+    await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, 'Enter on the Contents button');
+    await key(host, 'Escape', { rows: false, focus: 'outline: button#map-btn "Contents"' }, 'Esc in Contents');
 
     // The settings: Esc closes them from a choice inside, and the keyboard is back on the Settings button.
     await frame.locator('#settings-btn').focus();
-    await key(host, 'Enter', { settings: true }, 'Enter on Settings');
+    await key(host, 'Enter', { settings: true, focus: 'settings: h2#settings-h "Settings"' }, 'Enter on Settings');
     await key(host, 'Tab', { focus: 'settings: input (view=steps checked)' }, 'Tab into the settings');
     await key(host, 'Escape', { settings: false, focus: 'bar: button#settings-btn "Settings"' }, 'Esc in the settings');
     assert.equal(await frame.locator('#settings-btn').getAttribute('aria-expanded'), 'false');
 
-    // Both open: the outline over the card, then the settings. Esc in the settings folds the outline (the inner layer)
-    // and leaves the keyboard where it is; the next Esc closes the settings. (Where opening the settings folds the
-    // outline itself, the first Esc closes the settings.)
+    // One at a time: the settings take the place of Contents, and one Esc is back on the card.
     await frame.locator('#map-btn').click();
-    await frame.locator('#settings-btn').click();
+    await frame.locator('#settings-btn').focus();
+    await key(host, 'Enter', { rows: false, settings: true, focus: 'settings: h2#settings-h "Settings"' }, 'Enter on Settings, with Contents open');
     await frame.locator('input[name="text"][value="normal"]').focus();
-    if (await frame.locator('#step-map').isVisible()) await key(host, 'Escape', { rows: false }, 'Esc in the settings, with the outline over the card');
     await key(host, 'Escape', { settings: false, focus: 'bar: button#settings-btn "Settings"' }, 'Esc in the settings, with nothing else open');
 
-    // Ask's list and the settings: Esc closes the list first, then the settings, and leaves the keyboard on Ask.
+    // Ask is about the card, which comes back for it: Esc closes its list, with the keyboard on Ask.
     await frame.locator('#settings-btn').click();
-    await now(frame).locator('.ask').focus();
-    await key(host, 'Enter', { ask: true, focus: /^ask list: button/ }, 'Enter on Ask');
-    await key(host, 'Escape', { ask: false, focus: /^step-idea: button/ }, 'Esc in Ask’s list');
-    await key(host, 'Escape', { settings: false }, 'Esc on Ask, with the settings open');
+    await frame.locator('#ask-btn').focus();
+    await key(host, 'Enter', { ask: true, settings: false, focus: /^ask list: button/ }, 'Enter on Ask, with the settings open');
+    await key(host, 'Escape', { ask: false, focus: 'bar: button#ask-btn "Ask about this step"' }, 'Esc in Ask’s list');
   } finally {
     await host.tab.close();
   }
@@ -521,8 +521,10 @@ test('keys-3, keys-7: Esc in the whole lesson goes back to the chat on the card 
     // From a row of the recap, the keyboard is on the same row still, though the rows are drawn again on the way.
     await frame.locator('#full-btn').click();
     await until(() => state(frame), (s) => s.whole && s.display === 'fullscreen', 'the whole lesson in full screen again');
-    await frame.locator('#step-recap .look-again').getByRole('button', { name: 'Try again' }).focus();
-    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: 'step-recap: button "Try again"' }, 'Esc on a row of the recap, in the whole lesson');
+    await frame.locator('#step-recap .look-again .btn-row').first().focus();
+    const row = await focusOf(frame);
+    assert.ok(row.startsWith('step-recap: button "') && row.includes(quiz.title), row);
+    await key(host, 'Escape', { whole: false, view: 'steps', display: 'inline', modes: (m) => m.endsWith('inline'), step: 'step-recap', focus: row }, 'Esc on a row of the recap, in the whole lesson');
   } finally {
     await host.tab.close();
   }
@@ -575,7 +577,7 @@ test('keys-3, keys-7: Esc in full screen on a phone leaves the keyboard on the p
         await until(() => state(frame), (s) => s.display === 'fullscreen', 'full screen');
         if (whole && !(await state(frame)).whole) {
           await frame.locator('#settings-btn').click();
-          await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+          await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
           await until(() => state(frame), (s) => s.whole, 'the whole lesson');
           await frame.locator('#settings-btn').click();
         }
@@ -606,12 +608,12 @@ test('keys-3, keys-7: Esc in full screen on a phone leaves the keyboard on the p
     return { mode };
   };
   try {
-    // The card's parts in order: the goal, its photo, how long the lesson takes and the buttons.
-    const order = () => frame.locator('#cell-goal :is(#goal-title, .photo, .plan-h, .acts)').evaluateAll((parts) => parts.map((e) => e.id || e.classList[0]));
-    assert.deepEqual(await order(), ['goal-title', 'photo', 'eyebrow', 'acts']);
+    // The card's parts in order: the goal, its photo, the steps (folded to a line under the chat's cap) and the buttons.
+    const order = () => frame.locator('#cell-goal :is(#goal-title, .photo, .plan, .plan-more, .acts)').evaluateAll((parts) => parts.filter((e) => e.checkVisibility()).map((e) => e.id || e.classList[0]));
+    assert.deepEqual(await order(), ['goal-title', 'photo', 'plan', 'acts']);
     await frame.locator('#cell-goal .photo a').focus();
     await key(host, 'Escape', { display: 'inline', modes: 'inline' }, 'Esc on the photo’s credit, in full screen');
-    assert.deepEqual(await order(), ['goal-title', 'eyebrow', 'acts', 'photo']);
+    assert.deepEqual(await order(), ['goal-title', 'plan-more', 'acts', 'photo']);
   } finally {
     await host.tab.close();
   }
@@ -625,7 +627,7 @@ test('keys-7: the 3D model takes the keyboard along to its new place as the host
     await start(host);
     await frame.locator('#segs').click();
     await frame.locator('#map-list .map-row').nth(how + 1).click();
-    const speed = frame.locator('.rig-acts select');
+    const speed = frame.locator('.rig-acts input:checked');
     await speed.focus();
     const has = await focusOf(frame);
     setContext({ displayMode: 'inline' });
@@ -694,7 +696,7 @@ test('keys-7: after Back to the chat under a sent question, in full screen on a 
   const { frame, seen } = host;
   try {
     await start(host);
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the question in the chat');
     await until(() => frame.locator('#tutor-back').isVisible(), Boolean, 'the way back to the chat');
@@ -706,18 +708,18 @@ test('keys-7: after Back to the chat under a sent question, in full screen on a 
 });
 
 test('keys-8: in the whole lesson, a step picked in the outline takes the keyboard to its heading and says its name', { timeout: 90000 }, async () => {
-  for (const [width, list] of [[1200, '#map-list .map-row'], [620, '#chips .chip']]) {
+  for (const width of [1200, 620]) {
     const host = await lessonIn('quicksort', filled(width, 800), { width, height: 800 });
     const { frame } = host;
     try {
       const blocks = lessonOf('quicksort').blocks;
       await press(frame);
       await frame.locator('#settings-btn').click();
-      await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+      await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
       await until(() => state(frame), (s) => s.whole, 'the whole lesson');
       await frame.locator('#settings-btn').click();
       await listen(frame);
-      await frame.locator(list).nth(4).focus();
+      await frame.locator('#chips .chip').nth(4).focus();
       await host.tab.keyboard.press('Enter');
       await until(() => focusOf(frame), (f) => f.startsWith(`step-${blocks[3].id}: h2`), `at ${width}px, the keyboard on step 4’s heading`);
       await until(() => said(frame), (s) => s.some((x) => x.text.startsWith(`Step 4 of ${blocks.length}`) && x.text.includes(blocks[3].title)), `at ${width}px, step 4 named`);
@@ -756,7 +758,6 @@ test('keys-9: a held Enter acts once: on Continue it goes one step, and on Check
 
     // Ctrl+Enter held in the recap's box sends it once.
     await toStep(frame, blocks.length + 1);
-    await now(frame).locator('.explain-back > summary').click();
     await frame.locator('#explain-text').fill('It compares every item with the pivot each time.');
     for (let k = 0; k < 9; k++) {
       await tab.keyboard.down('Control');
@@ -794,7 +795,7 @@ test('keys-9: a held Esc closes one layer, without going on to leave full screen
     await frame.locator('#settings-btn').click();
     await frame.locator('input[name="text"][value="normal"]').focus();
     await held('Escape', { settings: false }, 'Esc held in the settings closes them and stays in full screen');
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await held('Escape', { ask: false }, 'Esc held in Ask’s list closes it and stays in full screen');
     await now(frame).locator('h2').focus();
     await held('Alt+ArrowRight', { step: `step-${blocks[1].id}` }, 'Alt+→ held on the card goes one step');
@@ -870,7 +871,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await settle(frame, 200);
     assert.deepEqual((await said(frame)).map((x) => x.text), [`Correct. Why: ${plainText(because)}`]);
 
-    // A number in the strip: named for its step and how it went, described by what the step is for.
+    // A number in the rail: named for its step and how it went, described by what the step is for.
     const chip = await ax(host, '#chips .chip[aria-current="step"]');
     assert.equal(chip.name, `Step ${quiz + 1}: ${blocks[quiz].title}, not quite`, 'the first answer’s result, on the open step’s number too');
     assert.equal(chip.description, blocks[quiz].summary, 'described by its summary, not its name again');
@@ -878,7 +879,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     assert.equal(done.description, blocks[0].summary);
 
     // Ask's list: the note on where Claude answers is read with it; a question sent says what happened, aloud.
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     const group = await ax(host, '.step[data-state="now"] .ask-list');
     assert.equal(group.role, 'group');
     assert.equal(group.description, (await now(frame).locator('.ask-list .small-note').textContent()).trim());
@@ -889,23 +890,23 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await host.tab.close();
   }
 
-  // The open outline: a row is named with how its step went, and described by what it is for, with nothing twice.
+  // The open outline: a row is named for its step, and described by what it is for, with nothing twice.
   const full = await lessonIn('quicksort', filled(1200, 800), { width: 1200, height: 800 });
   try {
     const blocks = lessonOf('quicksort').blocks;
     await start(full);
-    const here = await ax(full, '#map-list .map-row[aria-current="step"]');
-    assert.equal(here.name, `1. ${blocks[0].title}, you are here`);
+    const here = await ax(full, '#chips .chip[aria-current="step"]');
+    assert.equal(here.name, `Step 1: ${blocks[0].title}`);
     assert.equal(here.description, blocks[0].summary);
-    const goal = await ax(full, '#map-list li:first-child .map-row');
-    assert.ok(goal.name.includes(lessonOf('quicksort').goal), goal.name);
-    assert.ok(!goal.description.includes(lessonOf('quicksort').goal), `the goal said once: ${goal.description}`);
+    const goal = await ax(full, '#chips li:first-child .chip');
+    assert.match(goal.name, /^Goal/);
+    assert.equal(`${goal.name} ${goal.description}`.split(lessonOf('quicksort').goal).length, 2, `the goal said once: ${JSON.stringify(goal)}`);
   } finally {
     await full.tab.close();
   }
 
   // A button that shows only a sign has a tooltip in the words of its name, which are not read out again: Expand, and
-  // an end of the strip, which counts the steps it leaves out.
+  // an end of the rail, which counts the steps it leaves out.
   const long = await lessonIn('python-basics', inChat(717, 600));
   try {
     const { frame: page } = long;
@@ -915,10 +916,10 @@ test('keys-13: each thing is said once; a row and a number are described by what
       assert.equal(await page.locator(selector).getAttribute('title'), said.name, 'the tooltip');
       assert.equal(said.description, '', `${selector} is said once: ${JSON.stringify(said)}`);
     };
-    await once('#full-top', /^Expand$/);
+    await once('#full-btn', /^Expand$/);
     await start(long);
     await once('#full-btn', /^Expand$/);
-    await once('#more-down', /^\d+ more below: show every step$/);
+    await once('#more-down', /^\d+ more below$/);
   } finally {
     await long.tab.close();
   }
@@ -959,7 +960,7 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
     await once(rig.keyframes[2].caption, 'Next pose again');
     await card.getByRole('button', { name: 'Previous pose' }).click();
     await once(rig.keyframes[1].caption, 'Previous pose');
-    await card.locator('.rig-scrub input').focus();
+    await card.locator('.rig-scrub input[type="range"]').focus();
     await tab.keyboard.press('End');
     await once(rig.keyframes.at(-1).caption, 'End on the slider');
 
@@ -989,7 +990,7 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
       assert.deepEqual(all.filter((t) => t.startsWith('Match')).length, tracker === 'hands' ? 1 : 0, 'the match, once');
     }
     // A message sent from the report: what happened to it is said once too, now that the report is not read by itself.
-    await card.getByRole('button', { name: 'Ask the tutor about this', exact: true }).click();
+    await card.getByRole('button', { name: 'Ask Claude about this', exact: true }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the message');
     await once('Check the chat: send it there if Claude asks.', 'the note under the report');
     assert.deepEqual(errorsOf(seen), []);
@@ -1113,16 +1114,16 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
   }
 });
 
-// By keyboard, on the lesson's how-to card: Continue from the step before it, Next as far as part `from`, then Previous,
-// which keeps the keyboard, or gives it to Next on the first part.
+// By keyboard, on the lesson's how-to card: the Next line of the step before it, Next as far as part `from`, then
+// Previous, which keeps the keyboard, or gives it to Next on the first part.
 async function previousFrom(host, { blocks }, from, at) {
   const { frame } = host;
   const how = blocks.find((b) => b.type === 'steps');
   const part = (k) => `${k} of ${how.items.length}`;
   await press(frame);
-  await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Continue
-  await now(frame).locator('[data-primary]').focus();
-  await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on Continue, ${at}`);
+  await toStep(frame, blocks.indexOf(how)); // the step before it, down to its Next line
+  await frame.locator('.next').focus();
+  await key(host, 'Enter', { step: `step-${how.id}`, part: part(1), focus: new RegExp(`^step-${how.id}: h2`) }, `Enter on the Next line, ${at}`);
   for (let k = 2; k <= from; k++) await key(host, 'Enter', { part: part(k) }, `Enter: Next, ${at}`);
   await tabTo(host, /: button "Previous"/);
   await key(host, 'Enter', { part: part(from - 1), focus: new RegExp(`: button "${from === 2 ? 'Next' : 'Previous'}`) }, `Enter on Previous, ${at}`);
@@ -1296,7 +1297,7 @@ test('keys-1: back on a step whose last question was skipped, Enter goes on, and
     await until(() => state(frame), (s) => s.step === `step-${blocks[k].id}`, 'the skipped question again');
     await key(host, 'Enter', { step: `step-${blocks[k + 1].id}`, picked: '', focus: /: h2/ }, 'Enter on the skipped question’s card');
     const at = await frame.locator('#chips .chip').nth(k + 1).getAttribute('aria-label');
-    assert.match(at, /, not sure$/, `it stays skipped: ${at}`);
+    assert.match(at, /, skipped$/, `it stays skipped: ${at}`);
     assert.deepEqual(errorsOf(seen), []);
   } finally {
     await host.tab.close();
@@ -1304,17 +1305,18 @@ test('keys-1: back on a step whose last question was skipped, Enter goes on, and
 });
 
 test('keys-13: Python is said once: that it didn’t load, on a card it is for, however many cards wait on it; and that it runs, though Check runs the lesson’s solution too', { timeout: 90000 }, async () => {
-  const WORDS = "Python didn't load, so this can't run here.";
+  const words = "Python didn't load. Claude can check your answer in the chat.";
   const { blocks } = lessonOf('python-basics');
   const code = blocks.flatMap((b, k) => (b.type === 'code' ? [k + 1] : []));
   for (const [where, open, says] of [
-    ['on a code card', async (f) => toStep(f, code[2]), [WORDS]],
+    ['on a code card', async (f) => toStep(f, code[2]), [words]],
     ['on a card to read', async (f) => toStep(f, 1), []],
     ['in the whole lesson', async (f) => {
       await f.locator('#settings-btn').click();
-      await f.locator('label.seg', { hasText: 'The whole lesson' }).click();
+      await f.locator('label.seg', { hasText: 'Whole lesson' }).click();
       await until(() => state(f), (s) => s.whole, 'the whole lesson');
-    }, [WORDS]],
+      await f.locator('#settings-btn').click();
+    }, [words]],
   ]) {
     const host = await lessonIn('python-basics', filled(1200, 800), { width: 1200, height: 800, python: 'wait' });
     const { frame } = host;
@@ -1361,7 +1363,7 @@ test('keys-13: Python is said once: that it didn’t load, on a card it is for, 
 const outlineFocus = (frame, list) => frame.evaluate((sel) => [...document.querySelectorAll(sel)].indexOf(document.activeElement), list);
 
 test('keys-15, wide-5: the outline is one Tab stop; the arrows, Home and End move in it, and Enter opens the step', { timeout: 120000 }, async () => {
-  for (const [context, width, height, list] of [[inChat(717), 717, 900, '#chips .chip'], [filled(1200, 800), 1200, 800, '#map-list .map-row'], [inChat(390), 390, 900, '#map-list .map-row']]) {
+  for (const [context, width, height, list] of [[inChat(717), 717, 900, '#chips .chip'], [filled(1200, 800), 1200, 800, '#chips .chip'], [inChat(390), 390, 900, '#map-list .map-row']]) {
     const host = await lessonIn('python-basics', context, { width, height });
     const { frame } = host;
     try {
@@ -1370,7 +1372,7 @@ test('keys-15, wide-5: the outline is one Tab stop; the arrows, Home and End mov
       await start(host);
       const phone = width < 600;
       if (!phone) {
-        // From Settings to the open card: the Steps button, the step you are on, then the card.
+        // From Settings to the open card: the button at the top of the steps, the step you are on, then the card.
         await frame.locator('#settings-btn').focus();
         const stops = [];
         for (let k = 0; k < 4; k++) {
@@ -1379,20 +1381,20 @@ test('keys-15, wide-5: the outline is one Tab stop; the arrows, Home and End mov
           if (stops.at(-1).startsWith('step-')) break;
         }
         assert.equal(stops.length, 3, `${at}, three Tabs from Settings to the card: ${JSON.stringify(stops)}`);
-        assert.equal(stops[0], 'outline: button#map-btn "Steps"');
+        assert.equal(stops[0], 'outline: button#map-btn "Contents"');
         assert.ok(stops[1].includes(blocks[0].title), `${at}, the second stop is the step you are on: ${stops[1]}`);
         // And back.
         await host.tab.keyboard.press('Shift+Tab');
         assert.equal(await outlineFocus(frame, `${list}[aria-current="step"]`), 0);
         await host.tab.keyboard.press('Shift+Tab');
-        assert.equal(await focusOf(frame), 'outline: button#map-btn "Steps"');
+        assert.equal(await focusOf(frame), 'outline: button#map-btn "Contents"');
         await frame.locator(`${list}[aria-current="step"]`).focus();
       } else {
-        // On a phone the bar's segments open the rows in place of the card, with the keyboard on the step you are on.
+        // On a phone the head's marks open Contents in place of the card, with the keyboard on the step you are on.
         await frame.locator('#segs').focus();
-        await key(host, 'Enter', { rows: true, focus: /^outline: button "1\. / }, 'Enter on the segments');
+        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, 'Enter on the marks');
       }
-      const moved = (f, was) => f !== was && f.startsWith('outline: button');
+      const moved = (f, was) => f !== was && f.startsWith(phone ? 'contents: button' : 'outline: button');
       await key(host, 'ArrowDown', { focus: moved }, 'ArrowDown');
       assert.equal(await outlineFocus(frame, list), 2, `${at}, ArrowDown goes to the next step`);
       await key(host, 'ArrowUp', { focus: moved }, 'ArrowUp');
@@ -1410,20 +1412,20 @@ test('keys-15, wide-5: the outline is one Tab stop; the arrows, Home and End mov
         await host.tab.keyboard.press('Shift+Tab');
         assert.equal(await outlineFocus(frame, list), 2, `${at}, Shift+Tab comes back to the step the arrows were on`);
       }
-      await key(host, 'Enter', { step: `step-${blocks[1].id}`, focus: new RegExp(`^step-${blocks[1].id}: h2`), rows: (r) => (phone ? r === false : true) }, 'Enter on step 2');
+      await key(host, 'Enter', { step: `step-${blocks[1].id}`, focus: new RegExp(`^step-${blocks[1].id}: h2`), rows: false }, 'Enter on step 2');
     } finally {
       await host.tab.close();
     }
   }
 });
 
-test('keys-15: in a panel under 600px, where the step bar sticks to the top, each row the arrows reach in the list of steps shows whole, clear of the bar', { timeout: 60000 }, async () => {
+test('keys-15: in a panel under 600px, where the head and the foot of Contents stick, each row the arrows reach there shows whole, clear of both', { timeout: 60000 }, async () => {
   const host = await lessonIn('python-basics', filled(420, 560), { height: 560 });
   const { tab, frame } = host;
   try {
     await start(host);
     await frame.locator('#segs').focus();
-    await key(host, 'Enter', { rows: true, focus: /^outline: button "1\. / }, 'Enter on the segments');
+    await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, 'Enter on the marks');
     const rows = await frame.locator('#map-list .map-row').count();
     const hidden = [];
     for (const k of ['End', ...Array(rows - 1).fill('ArrowUp'), ...Array(rows - 1).fill('ArrowDown')]) {
@@ -1431,9 +1433,12 @@ test('keys-15: in a panel under 600px, where the step bar sticks to the top, eac
       await settle(frame, 0);
       const row = await frame.evaluate(() => {
         const { top, bottom } = document.activeElement.getBoundingClientRect();
-        return { row: document.activeElement.getAttribute('aria-label'), top, bottom, bar: document.getElementById('bar').getBoundingClientRect().bottom, window: innerHeight };
+        const head = document.getElementById('head').getBoundingClientRect().bottom;
+        const foot = document.querySelector('#step-map .acts').getBoundingClientRect().top;
+        return { row: document.activeElement.getAttribute('aria-label'), top, bottom, head, foot, window: innerHeight };
       });
-      if (row.top < row.bar - 1 || row.bottom > row.window + 1) hidden.push({ k, ...row });
+      assert.ok(row.foot < row.window - 44, `the foot sticks, with its button in view: ${JSON.stringify(row)}`);
+      if (row.top < row.head - 1 || row.bottom > row.foot + 1) hidden.push({ k, ...row });
     }
     assert.deepEqual(hidden, []);
     assert.equal(await outlineFocus(frame, '#map-list .map-row'), rows - 1, 'and the arrows went all the way');
@@ -1442,10 +1447,10 @@ test('keys-15: in a panel under 600px, where the step bar sticks to the top, eac
   }
 });
 
-test('keys-15: the step the keyboard is on in the outline is its one Tab stop, however the keyboard came there: the list opened again after the arrows, or from an end of the strip, or a press', { timeout: 120000 }, async () => {
+test('keys-15: the step the keyboard is on in the outline or in Contents is its one Tab stop, however the keyboard came there: Contents opened again after the arrows, or from an end of the rail, or a press', { timeout: 120000 }, async () => {
   const [rows, numbers] = ['#map-list .map-row', '#chips .chip'];
-  // Over the card in the chat; in its place on a phone, in the chat and in full screen; and beside the card.
-  for (const [context, width, height, button] of [[inChat(717, 600), 717, 900, '#map-btn'], [inChat(390), 390, 900, '#segs'], [filled(390, 780), 390, 780, '#segs'], [filled(1200, 800), 1200, 800, '#map-btn']]) {
+  // Contents, from the rail in the chat, and from a phone's head in the chat and in full screen.
+  for (const [context, width, height, button] of [[inChat(717, 600), 717, 900, '#map-btn'], [inChat(390), 390, 900, '#segs'], [filled(390, 780), 390, 780, '#segs']]) {
     const host = await lessonIn('balisong-y2k', context, { width, height });
     const { tab, frame } = host;
     const at = `${context.displayMode} at ${width}px`;
@@ -1454,8 +1459,8 @@ test('keys-15: the step the keyboard is on in the outline is its one Tab stop, h
       // Opened with their button, and closed with it first where they are open.
       const open = async () => {
         await frame.locator(button).focus();
-        if (await frame.locator('#step-map').isVisible()) await key(host, 'Enter', { rows: false }, `${at}, the steps put away`);
-        await key(host, 'Enter', { rows: true, focus: /^outline: button "1\. / }, `${at}, the steps opened`);
+        if (await frame.locator('#step-map').isVisible()) await key(host, 'Enter', { rows: false }, `${at}, Contents put away`);
+        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, `${at}, Contents opened`);
       };
       for (const out of ['Tab', 'Shift+Tab']) {
         await open();
@@ -1470,16 +1475,36 @@ test('keys-15: the step the keyboard is on in the outline is its one Tab stop, h
     }
   }
 
+  // The outline: folded and opened again after the arrows, the step they went to is its Tab stop still.
+  const wide = await lessonIn('balisong-y2k', filled(1200, 800), { width: 1200, height: 800 });
+  try {
+    const { tab, frame } = wide;
+    await start(wide);
+    await frame.locator(`${numbers}[aria-current="step"]`).focus();
+    await tab.keyboard.press('End');
+    const last = (await frame.locator(numbers).count()) - 1;
+    assert.equal(await outlineFocus(frame, numbers), last, 'End goes to the recap');
+    await frame.locator('#map-btn').focus();
+    await key(wide, 'Enter', { outline: 'strip' }, 'the outline folded, with the keyboard on its button');
+    await key(wide, 'Enter', { outline: 'side' }, 'the outline opened, with the keyboard on its button');
+    await key(wide, 'Tab', { focus: /^outline: button "Recap/ }, 'Tab from the button to the step the arrows went to');
+    await key(wide, 'Tab', { focus: /^step-/ }, 'Tab from there to the card');
+  } finally {
+    await wide.tab.close();
+  }
+
   const host = await lessonIn('python-basics', inChat(717, 460));
   const { tab, frame } = host;
   try {
     await start(host);
-    // The end of the strip opens the rows with the keyboard on the first step it counts that shows.
+    // The end of the rail opens Contents with the keyboard on the first step it counts.
+    const shown = await frame.evaluate(() => [...document.querySelectorAll('#chips > li')].findLastIndex((li) => !li.hidden));
     await frame.locator('#more-down').click();
     const row = await outlineFocus(frame, rows);
-    assert.ok(row > 1, `the keyboard is on a row past step 1: ${row}`);
-    await key(host, 'Shift+Tab', { focus: 'outline: button#map-btn "Steps"' }, 'Shift+Tab from the row the end opened at');
-    await key(host, 'Enter', { rows: false }, 'the steps put away');
+    assert.equal(row, shown + 1, 'the keyboard is on the first row past those the rail shows');
+    await key(host, 'Shift+Tab', { focus: (f) => !f.startsWith('contents: button') }, 'Shift+Tab from the row the end opened at');
+    await frame.locator('#map-btn').focus();
+    await key(host, 'Enter', { rows: false }, 'Contents put away');
     // The number of the step you are on, pressed with the mouse after the arrows went on to another.
     await frame.locator(numbers).nth(1).focus();
     await tab.keyboard.press('ArrowDown');
@@ -1499,25 +1524,25 @@ test('panel-8: when the outline folds or opens by itself, the keyboard stays on 
   try {
     const mode = () => frame.evaluate(() => document.getElementById('nb').dataset.outline ?? null);
     await start(host);
-    await frame.locator('#map-list .map-row').nth(3).focus();
+    await frame.locator('#chips .chip').nth(3).focus();
     await setWidth(tab, frame, 747);
     await until(mode, (m) => m === 'strip', 'the strip at 747px');
     assert.equal(await outlineFocus(frame, '#chips .chip'), 3, 'folded: on the same step’s number');
     await setWidth(tab, frame, 1100);
     await until(mode, (m) => m === 'side', 'the rows at 1100px');
-    assert.equal(await outlineFocus(frame, '#map-list .map-row'), 3, 'open: on the same step’s row');
+    assert.equal(await outlineFocus(frame, '#chips .chip'), 3, 'open: on the same step’s row');
     await setWidth(tab, frame, 390);
     await until(mode, (m) => m === null, 'no outline at 390px');
-    assert.equal(await focusOf(frame), 'bar: button#segs "Steps"', 'on a phone: on the button that opens the steps');
+    assert.equal(await focusOf(frame), 'bar: button#segs "Contents"', 'on a phone: on the button that opens Contents');
 
-    // Opened over the card, then widened past 1050px and back.
+    // Contents in the card's place, then widened past 1050px, where the outline has its steps, and back.
     await setWidth(tab, frame, 700);
     await until(mode, (m) => m === 'strip', 'the strip at 700px');
     await frame.locator('#map-btn').click();
     await frame.locator('#map-list .map-row').nth(2).focus();
     await setWidth(tab, frame, 1100);
     await until(mode, (m) => m === 'side', 'the rows beside the card');
-    assert.equal(await outlineFocus(frame, '#map-list .map-row'), 2);
+    assert.equal(await outlineFocus(frame, '#chips .chip'), 2);
     await setWidth(tab, frame, 1049);
     await until(mode, (m) => m === 'strip', 'the strip at 1049px');
     assert.equal(await outlineFocus(frame, '#chips .chip'), 2, 'folded: on the same step’s number');
@@ -1688,22 +1713,22 @@ test('wide-6, wide-11: a review card names its question in brackets, and its lin
       await frame.locator('#chips .chip, #map-list .map-row, #segs').filter({ visible: true }).last().click();
       if (await frame.locator('#segs').isVisible()) await frame.locator('#map-list .map-row').last().click();
       await until(() => state(frame), (st) => st.step === 'step-recap', 'the recap');
+      await listen(frame);
       await back(frame);
       await until(() => frame.locator('.step[data-state="now"][id$="-review"]').count(), (n) => n === 1, 'the review card');
+      await until(() => said(frame), (s) => s.some((x) => new RegExp(`^Review 1 of 1, ${long} \\(question 1\\)$`).test(x.text)), 'the question named as its card opens');
       const card = now(frame);
       assert.equal(await card.count(), 1);
       const fits = await card.evaluate((step) => {
         const cell = step.querySelector('.cell').getBoundingClientRect();
-        const ask = step.querySelector('.ask').getBoundingClientRect();
         const words = document.createRange();
         words.selectNodeContents(step.querySelector('h2'));
         const lines = [...words.getClientRects()];
-        return { right: Math.max(...lines.map((l) => l.right)), cell: cell.right, underAsk: lines.some((l) => l.right > ask.left + 0.5 && l.bottom > ask.top + 0.5 && l.top < ask.bottom - 0.5) };
+        return { right: Math.max(...lines.map((l) => l.right)), cell: cell.right };
       });
       assert.ok(fits.right <= fits.cell, `at ${width}px the line stays in the card: ${JSON.stringify(fits)}`);
-      assert.ok(!fits.underAsk, `at ${width}px the line keeps clear of Ask: ${JSON.stringify(fits)}`);
       const named = await frame.locator('#chips .chip[aria-current="step"], #map-list .map-row[aria-current="step"]').first().getAttribute('aria-label');
-      assert.match(named, new RegExp(`${long} \\(question 1\\)`), named);
+      assert.equal(named, 'Review, 1 to go over', 'the steps have the review as one row');
       if (width === 390) await shoot(host.tab, frame, 'fix-input-review');
     } finally {
       await host.tab.close();
@@ -1718,7 +1743,7 @@ test('wide-10: in the whole lesson, a card with nothing to press keeps room unde
     const blocks = lessonOf('quicksort').blocks;
     await press(frame);
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await until(() => state(frame), (s) => s.whole, 'the whole lesson');
     await frame.locator('#settings-btn').click();
     for (const b of blocks.filter((x) => x.type === 'note' || x.type === 'compare')) {
@@ -1776,7 +1801,7 @@ async function walkLesson(host) {
   const heading = (k) => new RegExp(`^${id(k)}: h2`);
   const reached = [];
   await pageHasKeys(frame);
-  reached.push((await key(host, 'Enter', { step: id(0), focus: heading(0), rows: () => true }, 'Enter on the opening card: Show me step 1')).step);
+  reached.push((await key(host, 'Enter', { step: id(0), focus: heading(0) }, 'Enter on the opening card: Start')).step);
   for (const [k, b] of blocks.entries()) {
     const next = { step: id(k + 1), focus: heading(k + 1), band: '', picked: '' };
     if (b.type === 'quiz') {
@@ -1797,13 +1822,25 @@ async function walkLesson(host) {
         const last = i === b.problems.length - 1;
         reached.push((await key(host, 'Enter', last ? next : { band: '', focus: new RegExp(`^${id(k)}: input`) }, last ? 'Enter: Continue' : 'Enter: Next problem')).step);
       }
+    } else if (b.type === 'algorithm') {
+      // Enter makes one move of the run and leaves the keyboard where it is; then the step is left by the line that says
+      // what comes next, or, where the open outline shows that, by its row there.
+      await key(host, 'Enter', {}, `Enter: Next move of ${b.id}`);
+      assert.match(await now(frame).locator('.algo-controls .count').textContent(), /^Move 1 of /);
+      if (await frame.locator('.next').isVisible()) await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button#next "Next ?${k + 2} `));
+      else {
+        await tabTo(host, /^outline: button#map-btn/, true);
+        await tabTo(host, new RegExp(`^outline: button "Step ${k + 1}: `));
+        await key(host, 'ArrowDown', { focus: new RegExp(`^outline: button "Step ${k + 2}: `) }, 'ArrowDown: the next step');
+      }
+      reached.push((await key(host, 'Enter', next, `Enter: on from ${b.id}`)).step);
     } else reached.push((await key(host, 'Enter', next, `Enter: Continue from ${b.id}`)).step);
   }
   return [...new Set(reached)];
 }
 // Tab or Shift+Tab, until the keyboard is where wanted, each press moving only the keyboard.
 async function tabTo(host, want, back = false) {
-  for (let k = 0; k < 12; k++) {
+  for (let k = 0; k < 14; k++) {
     if (want.test(await focusOf(host.frame))) return;
     await key(host, back ? 'Shift+Tab' : 'Tab', { focus: (f, was) => f !== was }, back ? 'Shift+Tab' : 'Tab');
   }
@@ -1820,38 +1857,40 @@ test('a keyboard-only walk of quicksort, in the chat at 717px and full screen at
       const reached = await walkLesson(host);
       assert.deepEqual(reached, [...blocks.map((b) => `step-${b.id}`), 'step-recap'], `at ${width}px every step, then the recap`);
 
-      // The outline: its button, then the step you are on, by Shift+Tab from the recap's heading.
+      // The steps: the button at their top, by Shift+Tab from the recap's heading.
       await tabTo(host, /^outline: button#map-btn/, true);
       if (!full) {
-        // In the chat it opens over the card, with the keyboard on the step you are on.
-        await key(host, 'Enter', { rows: true, focus: /^outline: button "R/ }, 'Enter on Steps');
+        // In the chat it opens Contents in the card's place, with the keyboard on the step you are on.
+        await key(host, 'Enter', { rows: true, focus: /^contents: button "Recap/ }, 'Enter on Contents');
       } else {
-        // Beside the card it is open: Enter folds it, with the keyboard kept on the button, and opens it again with the
-        // keyboard on the step you are on.
-        await key(host, 'Enter', { rows: false }, 'Enter on Steps: fold');
-        await key(host, 'Enter', { rows: true, focus: /^outline: button "R/ }, 'Enter on Steps: open');
+        // Beside the card the outline is open: Enter folds it, and opens it again, with the keyboard kept on the button.
+        // Tab goes on to the step you are on.
+        await key(host, 'Enter', { outline: 'strip' }, 'Enter on Contents: fold');
+        await key(host, 'Enter', { outline: 'side' }, 'Enter on Contents: open');
+        await key(host, 'Tab', { focus: /^outline: button "Recap/ }, 'Tab to the step you are on');
       }
-      await key(host, 'Home', { focus: /^outline: button "G/ }, 'Home: the goal');
-      await key(host, 'ArrowDown', { focus: /^outline: button "1\. / }, 'ArrowDown: step 1');
-      await key(host, 'ArrowDown', { focus: /^outline: button "2\. / }, 'ArrowDown: step 2');
+      const list = full ? 'outline' : 'contents';
+      await key(host, 'Home', { focus: new RegExp(`^${list}: button "Goal`) }, 'Home: the goal');
+      await key(host, 'ArrowDown', { focus: new RegExp(`^${list}: button "Step 1: `) }, 'ArrowDown: step 1');
+      await key(host, 'ArrowDown', { focus: new RegExp(`^${list}: button "Step 2: `) }, 'ArrowDown: step 2');
       // The screenshot: the keyboard on a row the arrows moved to, beside the recap.
       if (full) await shoot(host.tab, frame, 'fix-input');
-      await key(host, 'Enter', { step: `step-${blocks[1].id}`, focus: new RegExp(`^step-${blocks[1].id}: h2`), rows: full }, 'Enter on step 2');
+      await key(host, 'Enter', { step: `step-${blocks[1].id}`, focus: new RegExp(`^step-${blocks[1].id}: h2`), rows: false }, 'Enter on step 2');
       if (!full) {
         await tabTo(host, /^outline: button#map-btn/, true);
-        await key(host, 'Enter', { rows: true, focus: /^outline: button "2\. / }, 'Enter on Steps again');
-        await key(host, 'Escape', { rows: false, focus: /^outline: button#map-btn/ }, 'Esc: the outline folds');
+        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 2: / }, 'Enter on Contents again');
+        await key(host, 'Escape', { rows: false, focus: /^outline: button#map-btn/ }, 'Esc: back to the card');
       }
 
       // Ask: its list opens with the keyboard on the first question, and Esc closes it, back on Ask.
-      await tabTo(host, /^step-[\w-]+: button "Ask/);
+      await tabTo(host, /^bar: button#ask-btn/, true);
       await key(host, 'Enter', { ask: true, focus: /^ask list: button/ }, 'Enter on Ask');
-      await key(host, 'Escape', { ask: false, focus: /^step-[\w-]+: button "Ask/ }, 'Esc in Ask’s list');
+      await key(host, 'Escape', { ask: false, focus: /^bar: button#ask-btn/ }, 'Esc in Ask’s list');
 
       // The settings: open, into Show, the arrows look without asking for full screen, Enter on a choice does nothing
       // more, and Esc closes them, back on Settings.
-      await tabTo(host, /^bar: button#settings-btn/, true);
-      await key(host, 'Enter', { settings: true }, 'Enter on Settings');
+      await tabTo(host, /^bar: button#settings-btn/);
+      await key(host, 'Enter', { settings: true, focus: 'settings: h2#settings-h "Settings"' }, 'Enter on Settings');
       await key(host, 'Tab', { focus: 'settings: input (view=steps checked)' }, 'Tab into Show');
       if (!full) {
         await key(host, 'ArrowDown', { focus: 'settings: input (view=whole)' }, 'ArrowDown in Show');
@@ -1861,7 +1900,7 @@ test('a keyboard-only walk of quicksort, in the chat at 717px and full screen at
       await key(host, 'Escape', { settings: false, focus: /^bar: button#settings-btn/ }, 'Esc: the settings close');
       if (full) {
         // Nothing open: Esc from the card goes back to the chat.
-        await tabTo(host, /^step-[\w-]+: button "Ask/);
+        await tabTo(host, /^step-[\w-]+: /);
         await key(host, 'Escape', { display: 'inline', modes: 'inline' }, 'Esc: back to the chat');
       }
       assert.deepEqual(seen.messages, [], 'nothing was sent to the chat');

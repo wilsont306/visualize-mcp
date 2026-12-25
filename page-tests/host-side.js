@@ -11,7 +11,7 @@
 // told the page, to copy.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, steady, stopped, hostColours, SHOTS, checkAs } from './harness.js';
+import { useHost, results, client, load, openHost, until, now, press, opened, shoot, at, steady, stopped, hostColours, lowContrast, CHATS, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -102,7 +102,8 @@ function shownProblems() {
     return [cs.overflowX !== 'visible', cs.overflowY !== 'visible'];
   };
   // What shows of a control: its box, cut by each box around it that scrolls or clips it, across or down, to the
-  // inside of that box's borders and scrollbar. A row scrolled up out of its list shows nothing of it there.
+  // inside of that box's borders and scrollbar, and by its card's foot where that stays at the end of the view, over the
+  // rest of the card. A row scrolled up out of its list shows nothing of it there.
   const showing = (e) => {
     const b = e.getBoundingClientRect();
     const r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
@@ -115,6 +116,8 @@ function shownProblems() {
       if (x) [r.left, r.right] = [Math.max(r.left, left), Math.min(r.right, left + p.clientWidth)];
       if (y) [r.top, r.bottom] = [Math.max(r.top, top), Math.min(r.bottom, top + p.clientHeight)];
     }
+    const foot = e.closest('.cell, .panel')?.querySelector(':scope > .acts.stuck');
+    if (foot && !foot.contains(e)) r.bottom = Math.min(r.bottom, foot.getBoundingClientRect().top);
     return r;
   };
   scrollTo(0, 0);
@@ -133,12 +136,21 @@ function shownProblems() {
   }
   const walker = document.createTreeWalker(document.getElementById('nb'), NodeFilter.SHOW_TEXT);
   const range = document.createRange();
+  // Where a text's words are. (The spaces that hang at the end of a line of code go past it, and show nothing.)
+  const written = (t) => {
+    const words = [...t.nodeValue.matchAll(/\S+/g)].flatMap(({ index, 0: word }) => {
+      range.setStart(t, index);
+      range.setEnd(t, index + word.length);
+      return [...range.getClientRects()];
+    });
+    const end = (side, last) => last(...words.map((r) => r[side]));
+    return { left: end('left', Math.min), top: end('top', Math.min), right: end('right', Math.max), bottom: end('bottom', Math.max) };
+  };
   for (let t = walker.nextNode(); t; t = walker.nextNode()) {
     const e = t.parentElement;
     if (!t.nodeValue.trim() || !e || !shown(e) || e.closest('svg')) continue;
-    range.selectNodeContents(t);
-    const r = range.getBoundingClientRect();
-    if (!r.width) continue;
+    const r = written(t);
+    if (!(r.right > r.left)) continue;
     const said = `"${t.nodeValue.trim().slice(0, 28)}"`;
     const clip = clipperOf(e, e);
     if (!clip) {
@@ -149,9 +161,11 @@ function shownProblems() {
       const meant = [clip, e].some((x) => getComputedStyle(x).textOverflow === 'ellipsis') || getComputedStyle(clip).webkitLineClamp !== 'none';
       if (!meant && (r.right > c.right + 1 || r.left < c.left - 1)) out.push({ kind: 'text cut off', what: `${name(e)} ${said}`, by: `${Math.round(Math.max(r.right - c.right, c.left - r.left))}px` });
     }
-    // (The Next line is one line: a step's name too long for it ends in "…", as a chip's does.)
+    // (The Next line is one line: a step's name too long for it ends in "…", as a chip's does. So do a step's name and
+    // what it is for in Contents, where the row's tooltip has the whole of each.)
     const box = e.closest('button, .btn, .seg, .opt, select, th, td');
-    if (box && !e.closest('.chips, .next b')) {
+    const told = clip?.matches('.map-row > *') && getComputedStyle(clip).textOverflow === 'ellipsis' && box.title.includes(clip.textContent);
+    if (box && !told && !e.closest('.chips, .next b')) {
       const b = box.getBoundingClientRect();
       const by = Math.max(r.right - b.right, b.left - r.left, r.bottom - b.bottom, b.top - r.top);
       if (by > 1) out.push({ kind: 'label spills', what: `${name(box)} ${said}`, by: `${Math.round(by)}px` });
@@ -306,9 +320,10 @@ async function answerAll(frame, look, id, questions = []) {
 }
 
 // Walks a lesson from its opening card to its recap, as a student would meet it, and at every stop calls look(where).
-// A stop is a step as it opens, and what it shows once used: the list of steps on the opening card, every question
-// and problem (answerAll), each how-to step and Try it, a card's back, the algorithm mid-run and its practice, the
-// code's line note and other language, the settings, and the recap's folds. blocks: the lesson's, for its answers.
+// A stop is a step as it opens, and what it shows once used: every question and problem (answerAll), each how-to step
+// and Try it, a card's back, the algorithm mid-run and its practice, the code's line note and other language, the
+// settings, and the recap's folds; then the steps by name, with how each went (Contents, or the outline folded where it
+// is open), and Start over. blocks: the lesson's, for its answers.
 async function walk(frame, look, blocks) {
   const open = (summary) => summary.evaluate((s) => (s.parentElement.open = true));
   for (let n = 0; n < 40; n++) {
@@ -316,14 +331,14 @@ async function walk(frame, look, blocks) {
     await look(`${id}, as it opens`);
     const card = now(frame);
     const block = blocks.find((b) => `step-${b.id}` === id);
-    if (id === 'step-goal') {
-      await open(card.locator('.plan-more > summary'));
-      await look(`${id}, its steps listed`);
-    } else if (id === 'step-recap') {
+    if (id === 'step-recap') {
       for (const fold of await card.locator('details > summary').all()) await open(fold);
       await look(`${id}, its folds open`);
-      await card.getByRole('button', { name: 'Start over' }).click();
-      await look(`${id}, asking before it clears`);
+      await frame.locator((await frame.locator('#segs').isVisible()) ? '#segs' : '#map-btn').click();
+      await look(`${id}, with Contents`);
+      await frame.locator('#settings-btn').click();
+      await frame.locator('#restart').getByRole('button', { name: 'Start over' }).click();
+      await look(`${id}, with Start over asking before it clears`);
       return;
     } else if ((await card.locator('.algo').count()) > 0) {
       for (let k = 0; k < 6; k++) await card.getByRole('button', { name: 'Next move' }).click();
@@ -495,7 +510,7 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
     await walkTo(frame, 'run');
     const run = await parts(frame, { bars: '.bars', code: '.pseudo' });
     assert.equal(run.card[0], 696);
-    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 368, 220]);
+    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 383, 220]);
     assert.ok(run.code[0] >= run.bars[0] + run.bars[2] && run.code[1] < run.bars[1] + run.bars[3], `the pseudocode beside the bars: ${JSON.stringify(run)}`);
     assert.ok(await frame.locator('#room').isHidden());
     assert.deepEqual(errors(quick.seen), []);
@@ -509,12 +524,12 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
     await walkTo(frame, 'move');
     const move = await parts(frame, { stage: '.rig-stage' });
     assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [25, 646, 360]);
-    // The how-to steps: the model, 300px tall, with the list beside it.
+    // The how-to steps: the model, square, with the list beside it, 24px from it.
     await walkTo(frame, 'how');
     const how = await parts(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
-    assert.deepEqual([how.figure[0], how.figure[2]], [25, 337]);
-    assert.equal(how.stage[3], 300);
-    assert.deepEqual([how.list[0], how.list[2]], [378, 293]);
+    assert.deepEqual([how.figure[0], how.figure[2]], [25, 333]);
+    assert.deepEqual([how.stage[2], how.stage[3]], [333, 333]);
+    assert.deepEqual([how.list[0], how.list[2]], [382, 289]);
     assert.equal(how.list[1], how.figure[1], 'side by side');
     assert.deepEqual(errors(bali.seen), []);
   } finally {
@@ -621,7 +636,7 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
   const lesson = await openLesson('quicksort', offered, { width: 760 });
   try {
     assert.deepEqual(lesson.bridge.getAppCapabilities().availableDisplayModes, BOTH);
-    assert.ok(await lesson.frame.locator('#full-top').isVisible(), 'a full screen button on the lesson');
+    assert.ok(await lesson.frame.locator('#full-btn').isVisible(), 'a full screen button on the lesson');
   } finally {
     await lesson.tab.close();
   }
@@ -647,14 +662,14 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await opened(frame);
-    assert.ok(await frame.locator('#full-top').isHidden(), 'no full screen button on the opening card');
+    assert.ok(await frame.locator('#full-btn').isHidden(), 'no full screen button on the opening card');
     await press(frame);
     assert.equal(await at(frame), 'step-practice');
     assert.ok(await frame.locator('#full-btn').isHidden(), 'nor in the step bar');
     assert.equal(await shownStyle(frame), 'claude', "Claude's look, in the chat");
     // The whole lesson is not offered: the chat caps the view, and there is no full screen to open it in.
     await frame.locator('#settings-btn').click();
-    assert.ok(await frame.locator('label.seg', { hasText: 'The whole lesson' }).isHidden(), 'no choice of the whole lesson');
+    assert.ok(await frame.locator('label.seg', { hasText: 'Whole lesson' }).isHidden(), 'no choice of the whole lesson');
     assert.equal(await frame.locator('.step[data-state="now"]').count(), 1, 'one step at a time');
     assert.deepEqual(seen.modes, [], 'no display mode was asked for');
     assert.deepEqual(seen.errors, []);
@@ -663,16 +678,18 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
   }
 });
 
-// The 3D model's picture, as shown: how many of its pixels are not its background, along its edges (the corners are
-// rounded off, so left out) and in all. A move that swings out of the picture shows on its edges.
+// The 3D model's picture, as shown but for the words in its corners: how many of its pixels are not its background,
+// along its edges (the corners are rounded off, so left out) and in all. A move that swings out of the picture shows on
+// its edges.
 async function drawnIn(tab, canvas) {
-  const png = await canvas.screenshot();
-  return tab.evaluate(async (b64) => {
+  const png = await canvas.screenshot({ style: '.rig-stage > .caption { visibility: hidden; }' });
+  const ground = await canvas.evaluate((c) => getComputedStyle(c.parentElement).backgroundColor.match(/[\d.]+/g).map(Number));
+  return tab.evaluate(async ([b64, ground]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    const drawn = (x, y) => [247, 244, 236].some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
+    const drawn = (x, y) => ground.some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
     let [edges, all] = [0, 0];
     for (let y = 14; y < img.height - 14; y++) {
       for (let x = 14; x < img.width - 14; x++) all += drawn(x, y) ? 1 : 0;
@@ -680,7 +697,7 @@ async function drawnIn(tab, canvas) {
     }
     for (let x = 14; x < img.width - 14; x++) for (const y of [1, 2, img.height - 3, img.height - 2]) edges += drawn(x, y) ? 1 : 0;
     return { edges, all };
-  }, png.toString('base64'));
+  }, [png.toString('base64'), ground]);
 }
 // The picture's size on the page, and the size it was drawn at.
 const picture = (frame) =>
@@ -704,22 +721,25 @@ test('the 3D move stays in its picture in a narrow panel, and the picture is dra
       assert.equal(edges, 0, `pose ${pose + 1} is clear of the picture's edges`);
       if (pose < rig.keyframes.length - 1) await now(narrow.frame).getByRole('button', { name: 'Next pose' }).click();
     }
-    // The how-to steps follow the width too, as on a phone: the model above the list, staying in view while it scrolls.
+    // The how-to steps follow the width too, as on a phone: the model above the list, as wide as its rows, staying in
+    // view while it scrolls.
     await walkTo(narrow.frame, results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps').id);
     const how = await now(narrow.frame).evaluate((card) => {
       const model = card.querySelector('.steps-rig').getBoundingClientRect();
-      const list = card.querySelector('.steps-walk').getBoundingClientRect();
-      return { sticks: getComputedStyle(card.querySelector('.steps-rig')).position, above: model.bottom <= list.top + 1, sameColumn: Math.abs(model.left - list.left) <= 1 };
+      const row = card.querySelector('.step-list .btn-row').getBoundingClientRect();
+      return { sticks: getComputedStyle(card.querySelector('.steps-rig')).position, above: model.bottom <= row.top + 1, asWide: [model.left - row.left, model.right - row.right].every((px) => Math.abs(px) <= 1) };
     });
-    assert.deepEqual(how, { sticks: 'sticky', above: true, sameColumn: true });
+    assert.deepEqual(how, { sticks: 'sticky', above: true, asWide: true });
   } finally {
     await narrow.tab.close();
   }
 
   // In the chat the stage is kept short. Moved beside the chat at the same width, only its height changes: the model is
-  // drawn at the new shape, not stretched.
+  // drawn at the new shape, not stretched. (Beside the chat the page leaves the room a scrollbar takes: here one takes
+  // none, as on a Mac or a phone.)
   const { tab, frame, setContext } = await openLesson('balisong-y2k', inChat(760), { width: 760 });
   try {
+    await frame.evaluate(() => (document.head.appendChild(document.createElement('style')).textContent = ':root, body::after { scrollbar-width: none !important; }'));
     await walkTo(frame, results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'rig').id);
     const inline = await until(() => picture(frame), (p) => p.shown[1] > 0 && p.drawn.join() === p.shown.join(), 'the model drawn in the chat');
     setContext(beside(760));
@@ -748,6 +768,8 @@ test('About this view, at the foot of the settings, lists what the host told the
   const { tab, frame, bridge, seen, setContext } = host;
   try {
     await press(frame);
+    await about(frame);
+    await settled(host, told); // the frame grows as the fold opens, and the rows follow it
     const rows = await about(frame);
     assert.deepEqual(rows, {
       Page: `learn lesson page ${bridge.getAppVersion().version}`,
@@ -772,13 +794,12 @@ test('About this view, at the foot of the settings, lists what the host told the
       'Also offered': 'logging',
     });
     assert.match(rows.Page, /\d+\.\d+\.\d+$/);
-    await settled(host, told);
     assert.deepEqual(await problems(frame), [], 'the open fold fits the frame');
 
     // The host moves the view beside the chat and its window narrows: the rows follow.
     await frameWidth(tab, 620);
     setContext({ ...beside(620), safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 8 } });
-    await until(() => about(frame), (r) => r['Display mode'] === 'fullscreen' && r.Window.startsWith('620 '), 'the rows after the move');
+    await until(() => about(frame), (r) => r['Display mode'] === 'fullscreen' && r.Window === `620 × ${HEIGHT}`, 'the rows after the move');
     const moved = await about(frame);
     assert.equal(moved.Container, `width 620 · height ${HEIGHT}`);
     assert.equal(moved['Safe area'], 'top 0 · right 0 · bottom 0 · left 8');
@@ -854,18 +875,12 @@ test("beside a light chat the lesson takes Claude's light colours, and the setti
     assert.ok(await hostColours(frame), "on Claude's own colours");
     assert.deepEqual(await problems(frame), []);
     await shoot(tab, frame, 'side-light');
-    // The report's names and values against the settings panel behind them: 4.5:1 or better.
-    await about(frame);
-    const contrast = await frame.evaluate(() => {
-      const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
-      const lum = (c) => rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, k) => sum + v * [0.2126, 0.7152, 0.0722][k], 0);
-      const back = getComputedStyle(document.getElementById('settings')).backgroundColor;
-      return ['#about-list dt', '#about-list dd', '#about > summary', '#about .small-note'].map((sel) => {
-        const [hi, lo] = [lum(getComputedStyle(document.querySelector(sel)).color), lum(back)].sort((a, b) => b - a);
-        return [sel, +((hi + 0.05) / (lo + 0.05)).toFixed(2)];
-      });
-    });
-    for (const [what, ratio] of contrast) assert.ok(ratio >= 4.5, `${what} reads at ${ratio}:1`);
+    // The settings with the report's names and values, on what is behind them: 4.5:1 or better on every colour Claude
+    // may have behind the page, which paints none of its own.
+    const report = Object.keys(await about(frame)).length;
+    const { low, texts } = await lowContrast(frame, '#settings', CHATS.light);
+    assert.deepEqual(low, []);
+    assert.ok(texts >= 2 * report + 15, `${texts} texts measured`);
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();

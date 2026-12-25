@@ -82,6 +82,11 @@
     "topic": "Quicksort, with a last-item pivot",
     "level": "intermediate",
     "goal": "Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.",
+    "keyPoints": [
+      "Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place, and each side is sorted the same way.",
+      "On a list already in order the last item is always the largest, so each split compares every item left and takes out only the pivot.",
+      "That is the slowest case for a last-item pivot. A random pivot makes it unlikely, not impossible."
+    ],
     "blocks": [
       {
         "type": "note",
@@ -135,10 +140,10 @@
             ],
             "answer": 2,
             "why": [
-              "A partition compares the pivot with every other item in its range, not one item per partition: the first one alone makes 7.",
-              "In order, the pivot is the largest item every time, so each partition peels off only one item instead of splitting the list.",
+              "The first partition alone makes 7 comparisons, one with each of the other items, and more partitions follow.",
+              "17 is the shuffled list's count. In order, the first pivot is another number, so the splits are different.",
               null,
-              "That is 8 × 8, but each partition compares only the items left in its range, one fewer each time: 7 + 6 + 5 + 4 + 3 + 2 + 1."
+              "That is 8 × 8: as if all 8 items were compared each time. The range gets shorter after each partition."
             ],
             "because": "In order, the last item is always the largest, so each partition compares every other item with it and peels off only the pivot: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
             "hint": "The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?",
@@ -152,10 +157,10 @@
               ],
               "answer": 1,
               "why": [
-                "A partition compares the pivot with every other item in its range, not one item per partition: the first one alone makes 9.",
+                "The first partition alone makes 9 comparisons, one with each of the other items, and more partitions follow.",
                 null,
-                "That counts the pivot too, but it is not compared with itself: the first partition makes 9, then 8, down to 1.",
-                "That is 10 × 10, but each partition compares only the items left in its range, one fewer each time: 9 + 8 + … + 1."
+                "That counts the pivot too, but a pivot is not compared with itself.",
+                "That is 10 × 10: as if all 10 items were compared each time. The range gets shorter after each partition."
               ],
               "because": "Each pivot is the largest item left, so each partition compares all the others with it and peels off only the pivot: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
               "hint": "The first partition compares the pivot with the other 9. How many are left for the next one?"

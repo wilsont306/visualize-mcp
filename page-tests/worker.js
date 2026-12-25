@@ -1,12 +1,15 @@
 // npm run test:worker
 //
 // Runs the Cloudflare Worker in Cloudflare's own runtime (wrangler dev, with a local KV namespace) and talks to it as
-// Claude would: over Streamable HTTP. Slower than npm test, and npx fetches wrangler the first time.
+// Claude would: over Streamable HTTP. Photos come from a stand-in for Wikimedia Commons in this file: worker-commons.js
+// is the Worker, pointed at it. Slower than npm test, and npx fetches wrangler the first time.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
@@ -16,10 +19,26 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const load = async (name) => JSON.parse(await readFile(new URL(`docs/examples/${name}.json`, ROOT), 'utf8'));
 const PY = await load('python-basics');
 
+// The stand-in for Commons. The search "bowline knot" finds three photos: one whose small copy comes, one whose copy has
+// moved, and one whose copy is too big for a chat. Any other search is one too many.
+const PICTURE = Uint8Array.from({ length: 60_000 }, (_, i) => (i * 31 + (i >> 8)) & 255);
+const commons = createServer((req, res) => {
+  const { pathname, searchParams } = new URL(req.url, `http://${req.headers.host}`);
+  const send = (type, body) => res.writeHead(200, { 'content-type': type }).end(body);
+  if (pathname === '/small.jpg') return send('image/jpeg', PICTURE);
+  if (pathname === '/big.gif') return send('image/gif', Buffer.alloc(400_000, 1));
+  if (pathname === '/moved.jpg') return res.writeHead(302, { location: '/small.jpg' }).end();
+  if (searchParams.get('gsrsearch') !== 'bowline knot') return res.writeHead(429).end('Too many requests');
+  const photo = (name, copy, index) => ({ title: `File:${name}`, index, imageinfo: [{ mime: 'image/jpeg', width: 1600, height: 1200, thumburl: `http://${req.headers.host}/${copy}`, thumbwidth: 250, thumbheight: 188, extmetadata: { ImageDescription: { value: '<p>A bowline</p>' } } }] });
+  return send('application/json', JSON.stringify({ query: { pages: [photo('Moved.jpg', 'moved.jpg', 2), photo('Knot.jpg', 'small.jpg', 1), photo('Big.gif', 'big.gif', 3)] } }));
+});
+
 let dev;
 let output = '';
 before(async () => {
-  dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1'], {
+  commons.listen(0, '127.0.0.1');
+  await once(commons, 'listening');
+  dev = spawn('npx', ['wrangler', 'dev', 'page-tests/worker-commons.js', '--var', `COMMONS:http://127.0.0.1:${commons.address().port}`, '--port', String(PORT), '--ip', '127.0.0.1'], {
     cwd: ROOT,
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
     shell: process.platform === 'win32',
@@ -36,6 +55,7 @@ before(async () => {
   throw new Error(`wrangler dev did not start:\n${output.slice(-2000)}`);
 });
 after(() => {
+  commons.close();
   if (!dev) return;
   if (process.platform === 'win32') spawn('taskkill', ['/pid', String(dev.pid), '/t', '/f']);
   else process.kill(-dev.pid, 'SIGTERM');
@@ -51,11 +71,11 @@ const call = async (client, name, args) => {
   return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
 };
 
-test('in the Workers runtime the server offers the four tools and the lesson page built ahead of time', { timeout: 60000 }, async () => {
+test('in the Workers runtime the server offers the five tools and the lesson page built ahead of time', { timeout: 60000 }, async () => {
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
     // The page's address carries a hash of the page built ahead of time.
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
@@ -97,6 +117,26 @@ test('research saved to KV in one connection is taught from in another; unknown 
     assert.match(missing.text, /Research comes first/);
   } finally {
     await b.close();
+  }
+});
+
+test('in the Workers runtime find_photos gives each photo with its picture, or without one that did not come', { timeout: 60000 }, async () => {
+  const client = await connect();
+  try {
+    const r = await client.callTool({ name: 'find_photos', arguments: { search: ['bowline knot'] } });
+    assert.notEqual(r.isError, true, r.content[0].text);
+    assert.deepEqual(r.content.map((c) => c.type), ['text', 'image', 'text', 'text', 'text'], JSON.stringify(r.content).slice(0, 2000));
+    const [knot, picture, moved, big] = r.content;
+    assert.match(knot.text, /^"Knot\.jpg"\nCommons says it shows: “A bowline”/);
+    assert.equal(picture.mimeType, 'image/jpeg');
+    assert.deepEqual(Buffer.from(picture.data, 'base64'), Buffer.from(PICTURE), 'the picture, byte for byte');
+    assert.match(moved.text, /^"Moved\.jpg"[\s\S]*No picture here: Wikimedia answered 302/, 'a redirect is not followed');
+    assert.match(big.text, /^"Big\.gif"[\s\S]*No picture here: it is too big/);
+    const busy = await call(client, 'find_photos', { search: ['rope'] });
+    assert.equal(busy.refused, true);
+    assert.match(busy.text, /Wikimedia Commons could not be reached \(it answered 429\)/);
+  } finally {
+    await client.close();
   }
 });
 

@@ -5,7 +5,7 @@
 // reaches the answers, code, fields, tables and cards; diagram labels stay readable on a phone.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, opened, shoot, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, client } from './harness.js';
 
 useHost();
 
@@ -34,7 +34,7 @@ async function jump(frame, id) {
 // Errors other than the requests a test blocks on purpose.
 const unexpected = (seen) => seen.errors.filter((e) => !/net::ERR_FAILED/.test(e));
 
-test("when Python can't load, a code step says so in one plain line, can try again, and can ask Claude to check the guess", { timeout: 60000 }, async () => {
+test("when Python can't load, a code step says so in one plain line, can try again, and its main button has Claude check the guess", { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ message: { text: {} }, updateModelContext: { text: {} } });
   try {
     // The CDN that Python comes from is blocked, as on some school and office networks.
@@ -50,7 +50,8 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     const step = now(frame);
     const down = step.locator('.py-down');
     await down.waitFor({ timeout: 30000 });
-    assert.equal(await down.locator('.band-h').textContent(), "Python didn't load, so this can't run here.");
+    assert.equal(await down.locator('.band-h').textContent(), "Python didn't load.");
+    assert.equal(await down.locator('.band-h + p').textContent(), 'Claude can check your answer in the chat.');
     assert.equal(await step.locator('.status').textContent(), '', 'no other line about it');
     // What the browser said is folded away.
     const more = down.locator('details');
@@ -58,17 +59,19 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     assert.match(await more.textContent(), /Details.*pyodide/s);
     assert.ok(await more.locator('.msg-detail').isHidden(), 'the raw error is folded');
 
-    // Run to check stays off, with the reason beside it, even with a guess typed.
+    // Nothing offers to run it. The main button checks the guess without running: it waits for a guess, as ever, and
+    // says so.
+    assert.deepEqual([await label(frame), await primary(frame).getAttribute('aria-disabled'), await step.locator('.why-off').textContent()], ['Check without running', 'true', 'Type a guess first']);
     await step.locator('.code-guess').fill('4 pear');
-    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true');
-    assert.equal(await step.locator('.why-off').textContent(), "Python isn't loaded");
+    assert.equal(await primary(frame).getAttribute('aria-disabled'), null, 'on, once there is a guess');
 
-    // Claude can check the guess instead: the message has the code and the guess.
-    await down.getByRole('button', { name: 'Ask Claude to check my guess' }).click();
+    // Claude checks the guess: the message has the code and the guess.
+    await press(frame);
     await until(() => seen.messages, (m) => m.length === 1, 'the message to the chat');
     assert.match(seen.messages[0], /fruits = \['fig', 'kiwi', 'lime'\]\nfruits\.append\('pear'\)\nprint\(len\(fruits\), fruits\[-1\]\)/);
     assert.match(seen.messages[0], /My guess[^\n]*\n```\n4 pear\n```/);
     await until(() => down.locator('[role="status"]').textContent(), (t) => /Check the chat/.test(t), 'the sent note');
+    assert.equal(await label(frame), 'Continue', 'sent, the step can go on');
     await tab.mouse.move(0, 0);
     await shoot(tab, frame, 'robust-python-failed');
 
@@ -89,7 +92,14 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await until(() => frame.evaluate(() => window.__workers), (n) => n === 1, 'a new runner trying a worker');
     await until(() => cdn.length, (n) => n > asked, 'Python asked for again');
     await down.waitFor({ state: 'visible' });
-    assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', 'still off while Python is not loaded');
+    assert.equal(await label(frame), 'Continue', 'Claude still has the guess');
+    // The next code step has code to write: Claude checks that, too. The one sent is called neither right nor wrong.
+    await jump(frame, 'squares');
+    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, sent');
+    await now(frame).locator('.py-down').waitFor({ timeout: 30000 });
+    assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your answer in the chat.');
+    assert.equal(await label(frame), 'Check without running');
+    assert.equal(await now(frame).getByRole('button', { name: 'Run', exact: true }).count(), 0, 'and nothing to press that cannot run');
     assert.deepEqual(unexpected(seen), []);
   } finally {
     await tab.close();
@@ -101,7 +111,7 @@ const phone = (tab, width = 390) => tab.evaluate((w) => (document.getElementById
 // Python is left loading: these tests are about the code, not running it.
 const pythonLoading = (tab) => tab.route(/cdn\.jsdelivr\.net/, () => {});
 
-test('code wider than its box shows a fade at the right edge and a note to swipe, at any width; on a phone code is 15px, as everywhere, its line numbers level', { timeout: 60000 }, async () => {
+test('code wider than its box shows a fade at the right edge and a note to scroll, at any width; in a narrow frame code is 15px, as everywhere with a mouse, its line numbers level', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     await pythonLoading(tab);
@@ -122,12 +132,12 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     await step.getByRole('tab', { name: 'Java', exact: true }).click();
     // The page measures the code once the tab shows it.
     await until(cue, (c) => c.fade && c.note, 'the fade and the note, once the Java shows');
-    assert.match(await panel.locator('.code-more').textContent(), /^Swipe the code sideways/);
+    assert.match(await panel.locator('.code-more').textContent(), /^Scroll the code sideways/);
     // At the end of the line, nothing is hidden: the fade goes, the note stays.
     await panel.locator('.code-alt').evaluate((pre) => pre.scrollTo({ left: pre.scrollWidth }));
     await until(cue, (c) => !c.fade && c.note, 'the fade to go at the end');
 
-    // On a phone: code at 15px, each line number level with its line.
+    // In a frame as narrow as a phone's: code at 15px, each line number level with its line.
     await phone(tab);
     await step.getByRole('tab', { name: 'Python', exact: true }).click();
     const rows = await panel.evaluate((p) => {
@@ -139,8 +149,10 @@ test('code wider than its box shows a fade at the right edge and a note to swipe
     });
     assert.equal(rows.size, '15px');
     for (const [dy, dh] of rows.off) assert.ok(Math.abs(dy) < 0.5 && Math.abs(dh) < 0.5, `line numbers level with the lines: ${JSON.stringify(rows)}`);
-    // The last of these three lines is wider than the box there. The next step's lines fit; a longer one typed in the
-    // editor brings the cue.
+    // All three lines fit there, the longest of them (33 characters) too; the Java doesn't. The next step's lines fit; a
+    // longer one typed in the editor brings the cue.
+    assert.deepEqual(await cue(), { fade: false, note: false });
+    await step.getByRole('tab', { name: 'Java', exact: true }).click();
     await until(cue, (c) => c.fade && c.note, 'the fade and the note, on the phone');
     await jump(frame, 'squares');
     const code = now(frame).locator('.code-edit');
@@ -198,13 +210,18 @@ test('the Larger text setting scales the options, how sure, code with its line n
     await bridge.sendToolResult(python.result);
     await opened(frame);
     await primary(frame).click();
-    await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    // Settings stands in the lesson's place, so it is shut again after each choice.
+    const choose = async (words) => {
+      await frame.locator('#settings-btn').click();
+      await frame.locator('label.seg', { hasText: words }).click();
+      await frame.locator('#settings-btn').click();
+    };
+    await choose('Whole lesson');
     await frame.locator('#step-check .opt').first().click(); // How sure shows with an answer
     const normal = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.equal(normal[name], px, `${name} at Normal`);
     assert.deepEqual(normal.rows, [24, 24], 'a line number row is a code line high');
-    await frame.locator('label.seg', { hasText: 'Larger' }).click();
+    await choose('Larger');
     const larger = await sizes(frame);
     for (const [name, [, px]] of Object.entries(READ)) assert.ok(Math.abs(larger[name] - px * 1.25) < 0.05, `${name} at Larger: ${larger[name]}px, not ${px * 1.25}px`);
     assert.ok(Math.abs(larger.rows[0] - 24 * 1.25) < 0.05 && Math.abs(larger.rows[1] - 24 * 1.25) < 0.05, `rows ${larger.rows}`);
@@ -288,9 +305,9 @@ test('on a phone a long link or name wraps inside its card, and a compare table 
   }
 });
 
-// The open step's diagram as the student sees it: each label's text and the size it shows at in px, whether every
-// part and label is inside the drawing and the card, and labels that overlap. Waits a frame first: a diagram fits its
-// column when it is first laid out, before it is painted.
+// The open step's diagram as the student sees it: how wide it and its column are, each label's text and the size it
+// shows at in px, whether every part and label is inside the drawing and the card, and labels that overlap. Waits a
+// frame first: a diagram fits its column when it is first laid out, before it is painted.
 const diagram = (frame) =>
   frame.evaluate(async () => {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -299,19 +316,21 @@ const diagram = (frame) =>
     const card = svg.closest('.cell').getBoundingClientRect();
     const labels = [...svg.querySelectorAll('.label')].map((g) => {
       const t = g.querySelector('text');
-      return { on: g.dataset.label, text: t.textContent, px: t.getScreenCTM().a * parseFloat(getComputedStyle(t).fontSize), rect: t.getBoundingClientRect() };
+      return { on: g.dataset.label, text: [...t.children].map((line) => line.textContent).join(' '), px: t.getScreenCTM().a * parseFloat(getComputedStyle(t).fontSize), rect: t.getBoundingClientRect() };
     });
     const within = (r, o) => r.left >= o.left - 0.5 && r.right <= o.right + 0.5 && r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5;
     const parts = [...svg.querySelectorAll('.shape, .label')].map((g) => g.getBoundingClientRect());
     const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     return {
+      width: Math.round(box.width),
+      column: svg.parentElement.clientWidth,
       labels: labels.map(({ on, text, px }) => ({ on, text, px: Math.round(px * 10) / 10 })),
       inView: parts.every((r) => within(r, box)) && box.left >= card.left && box.right <= card.right,
       overlaps: labels.flatMap((a, i) => labels.slice(i + 1).filter((b) => meet(a.rect, b.rect)).map((b) => `${a.on}/${b.on}`)),
     };
   });
 
-test('on a phone diagram labels show at 13px or more with every part in view; in the label quiz the numbers stay the question', { timeout: 60000 }, async () => {
+test('on a phone diagram labels show at the size of the page’s small text, 14px, with every part in view; in the label quiz the numbers stay the question', { timeout: 60000 }, async () => {
   for (const [lesson, ids] of [['python', ['indexes', 'alias']], ['balisong-y2k', ['parts', 'check']]]) {
     const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
     try {
@@ -329,7 +348,7 @@ test('on a phone diagram labels show at 13px or more with every part in view; in
         const drawn = await diagram(frame);
         const where = `${lesson} ${id}: ${JSON.stringify(drawn.labels)}`;
         assert.ok(drawn.labels.length > 0, where);
-        for (const l of drawn.labels) assert.ok(l.px >= 13, `${where}: "${l.text}" shows at ${l.px}px`);
+        for (const l of drawn.labels) assert.equal(l.px, 14, `${where}: "${l.text}" shows at ${l.px}px`);
         assert.ok(drawn.inView, `${where}: a part is out of view`);
         assert.deepEqual(drawn.overlaps, [], where);
         if (q) {
@@ -337,8 +356,8 @@ test('on a phone diagram labels show at 13px or more with every part in view; in
           const shown = Object.fromEntries(drawn.labels.map((l) => [l.on, l.text]));
           assert.deepEqual(q.targets.map((t) => shown[t]), q.targets.map((_, k) => String(k + 1)), where);
           const names = result.structuredContent.lesson.blocks.find((b) => b.id === q.diagram).labels.filter((l) => q.targets.includes(l.on)).map((l) => l.text);
-          const text = await now(frame).locator('svg.doodle').textContent();
-          assert.deepEqual(names.filter((n) => text.includes(n)), [], `${where}: a name asked for is shown`);
+          const text = await now(frame).locator('svg.doodle').evaluate((svg) => [svg.getAttribute('aria-label'), ...[...svg.querySelectorAll('tspan')].map((line) => line.textContent)].join(' '));
+          assert.deepEqual(names.filter((n) => text.includes(n)), [], `${where}: a name asked for is shown, or said`);
         }
         if (id === 'parts') await shoot(tab, frame, 'robust-diagram-phone');
       }
@@ -362,19 +381,25 @@ test('a diagram fits again when the frame changes width, and keeps what it light
     await bridge.sendToolResult({ ...results['balisong-y2k'].result, structuredContent: { ...base, lesson } });
     await opened(frame);
     await jump(frame, 'how');
-    const sides = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] svg.doodle .label')].map((g) => g.querySelector('text').getAttribute('text-anchor')));
     const lit = () => frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] svg.doodle .lit')].map((g) => g.dataset.shape ?? g.dataset.label));
     await now(frame).locator('.step-list button').nth(1).click();
-    const wide = { lit: await lit(), labels: (await diagram(frame)).labels };
+    // Beside the steps in a wide frame, over them on a phone, and back: the drawing is as wide as its column, or as its
+    // height lets it be, its labels keep their size, and what the step lit stays lit.
+    const fits = async (why) => {
+      const drawn = await until(() => diagram(frame), (d) => d.width <= d.column && d.inView, why);
+      for (const l of drawn.labels) assert.equal(l.px, 14, `${why}: "${l.text}" at ${l.px}px`);
+      assert.deepEqual(drawn.overlaps, [], why);
+      return { lit: await lit(), text: drawn.labels.map((l) => `${l.on}: ${l.text}`).sort(), width: drawn.width };
+    };
+    const wide = await fits('in the wide frame');
     assert.ok(wide.lit.length > 0, 'the step lights its parts');
-    assert.ok((await sides()).some((a) => a !== 'middle'), 'labels in the side margins at full width');
     await phone(tab);
-    await until(sides, (a) => a.every((x) => x === 'middle'), 'labels above and below on a phone');
-    const narrow = await diagram(frame);
-    for (const l of narrow.labels) assert.ok(l.px >= 13, `"${l.text}" at ${l.px}px`);
-    assert.deepEqual(await lit(), wide.lit, 'the same parts lit after the redraw');
+    await until(() => diagram(frame), (d) => d.width !== wide.width, 'the drawing for the phone');
+    const narrow = await fits('on a phone');
+    assert.deepEqual([narrow.lit, narrow.text], [wide.lit, wide.text], 'the same labels, and the same parts lit, after the redraw');
     await phone(tab, 760);
-    await until(sides, (a) => a.some((x) => x !== 'middle'), 'the full layout back');
+    await until(() => diagram(frame), (d) => d.width === wide.width, 'the drawing for the wide frame');
+    assert.deepEqual(await fits('in the wide frame again'), wide);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

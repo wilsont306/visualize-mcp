@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, SHOTS, checkAs } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, steady, SHOTS, checkAs } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -68,8 +68,10 @@ const quick = () => structuredClone(results.quicksort.result.structuredContent.l
 const withLesson = (lesson, name = 'quicksort') => ({ ...results[name].result, structuredContent: { ...results[name].result.structuredContent, lesson } });
 
 // Gives the frame Python from a local copy in place of the CDN: Pyodide's files, as page-tests/python.js gets them (from
-// npm the first time).
+// npm the first time). No module worker starts in this frame, so Python starts on the page itself, and a press waits for
+// it: on a busy machine, longer than this file waits for anything else.
 async function servePython(tab) {
+  tab.setDefaultTimeout(60000);
   const dir = join(fileURLToPath(new URL('../', import.meta.url)), 'node_modules', '.cache', `pyodide-${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`);
   const pkg = join(dir, 'package');
   if (!existsSync(join(pkg, 'pyodide.mjs'))) {
@@ -107,7 +109,7 @@ async function picture(tab, frame, seen, name) {
 // The open card's list of questions, its questions as the student reads them, and Ask.
 const list = (frame) => now(frame).locator('.ask-list');
 const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
-const askButton = (frame) => now(frame).locator('.ask');
+const askButton = (frame) => frame.locator('#ask-btn');
 // Presses Ask on the open card and gives the questions its list shows.
 async function ask(frame) {
   await askButton(frame).click();
@@ -150,7 +152,7 @@ async function toStep(frame, k) {
   await frame.locator('#map-btn').click();
   await frame.locator('#map-list .map-row').nth(k).click();
 }
-const toRecap = async (frame) => toStep(frame, (await frame.locator('#chips .chip').count()) - 1);
+const toRecap = (frame) => toStep(frame, -1);
 
 test('decisions: a second press on Ask closes its list; Enter or Space on Ask opens it on the first question; the arrows move through it; Enter sends the one the keyboard is on; Esc closes it and gives the keyboard back to Ask', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
@@ -374,11 +376,11 @@ test('one name in any host: the button reads Ask and is called “Ask about this
       if (step !== 'the opening card') await press(frame);
       const button = askButton(frame);
       assert.equal((await button.textContent()).trim(), 'Ask', step);
-      assert.equal(await button.getAttribute('aria-label'), NAME, `${step}: closed`);
-      assert.equal(await button.getAttribute('title'), null);
+      // Its tooltip too, for a panel so narrow that it is its icon alone.
+      const names = () => button.evaluate((b) => [b.getAttribute('aria-label'), b.title]);
+      assert.deepEqual(await names(), [NAME, NAME], `${step}: closed`);
       await ask(frame);
-      assert.deepEqual([(await button.textContent()).trim(), await button.getAttribute('aria-label')], ['Close', 'Close the questions'], `${step}: open, it says what a press does`);
-      assert.equal(await button.getAttribute('title'), null);
+      assert.deepEqual([(await button.textContent()).trim(), ...(await names())], ['Close', 'Close the questions', 'Close the questions'], `${step}: open, it says what a press does`);
       assert.equal(await list(frame).getAttribute('aria-label'), 'Questions to ask');
       assert.equal(await list(frame).locator('.small-note').textContent(), FOOT);
       assert.doesNotMatch(await list(frame).evaluate((l) => `${l.getAttribute('aria-label')} ${l.textContent}`), /Claude|tutor/, 'nothing names one host');
@@ -414,14 +416,15 @@ test('phone-11: a tap outside the open list only closes it: it picks no answer, 
     assert.ok(await list(frame).isHidden(), 'the tap closes the list');
     assert.equal(await picked(frame), -1, 'and picks no answer');
     assert.ok(await now(frame).locator('.sure').isHidden(), 'How sure does not come');
-    // Skip, and the bar's arrow to the next step, do nothing either.
+    // Skip, and the head's track of steps, do nothing either.
     await openList();
     await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).tap();
     assert.ok(await list(frame).isHidden());
     assert.equal(await at(frame), `step-${blocks[quiz].id}`, 'the question is not skipped');
     await openList();
-    await frame.locator('#onward').tap();
+    await frame.locator('#segs').tap();
     assert.ok(await list(frame).isHidden());
+    assert.ok(await frame.locator('#step-map').isHidden(), 'Contents stays closed');
     assert.equal(await at(frame), `step-${blocks[quiz].id}`, 'and the step is still the same');
     // Closed, the next tap does what it is for; and a tap on a question in the list sends it.
     await now(frame).locator('.opt').nth(1).tap();
@@ -702,12 +705,15 @@ test('content-3: code changed while it was checked or run: Claude hears of the c
   }
 });
 
-test('content-4: the recap’s messages carry Try it’s count; More practice asks to aim at what is still to work on only when something is', { timeout: 90000 }, async () => {
+test('content-4: the recap’s messages carry Try it’s count; Practise more asks to aim at what is still to work on only when something is', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
-    const { topic, blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+    // Without its question, so nothing but Try it is left to do.
+    const lesson = structuredClone(results['balisong-y2k'].result.structuredContent.lesson);
+    lesson.blocks = lesson.blocks.filter((b) => b.type !== 'quiz');
+    const { topic, blocks } = lesson;
     const how = blocks.find((b) => b.type === 'steps');
-    await teach(bridge, 'balisong-y2k');
+    await bridge.sendToolResult(withLesson(lesson, 'balisong-y2k'));
     await opened(frame);
     await press(frame);
     await toStep(frame, blocks.indexOf(how) + 1);
@@ -721,7 +727,7 @@ test('content-4: the recap’s messages carry Try it’s count; More practice as
     const tried = `Try it: 9 of ${how.tries.count} worked, target ${how.tries.target}`;
     await ask(frame);
     assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. My results: ${tried}. Can you quiz me on this lesson?`);
-    assert.equal(await now(frame).locator('[data-primary] .go-label').textContent(), 'More practice');
+    assert.equal(await now(frame).locator('[data-primary] .go-label').textContent(), 'Practise more');
     assert.equal(await sent(frame, seen, now(frame).locator('[data-primary]')), `Please give me more practice on ${topic} (use the practice tool). My results: ${tried}.`);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -729,7 +735,7 @@ test('content-4: the recap’s messages carry Try it’s count; More practice as
   }
 });
 
-test('content-4: with the run’s practice right and a question missed, the recap says both, and More practice names what to work on; the opening card says the student is back at the start', { timeout: 90000 }, async () => {
+test('content-4: with the run’s practice right and a question missed, the recap says both, and once all is done Practise more names what to work on; the opening card says the student is back at the start', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
@@ -765,9 +771,27 @@ test('content-4: with the run’s practice right and a question missed, the reca
       await tap(frame, seen, 'Can you go over what I got wrong?'),
       `I’m at the recap of the lesson “${topic}”. My results: ${said}. Still to put right: step ${quiz + 1}, “${check.title}”. Can you go over what I got wrong?`,
     );
+    // The recap's one button, each time what is most worth doing: the review (skipped here), then the first step not
+    // opened, on through the practice (both right), and only then more practice, aimed at the question still missed.
+    const next = async (words) => {
+      assert.equal(await label(frame), words);
+      await press(frame);
+    };
+    await next('Review the 1');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    await next('Go to step 4');
+    await next('Continue');
+    for (const answer of ['15', 'none']) {
+      await now(frame).locator('.answer').fill(answer);
+      await press(frame);
+      assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
+      await press(frame);
+    }
+    assert.equal(await at(frame), 'step-recap');
+    assert.equal(await label(frame), 'Practise more');
     assert.equal(
-      await sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'More practice' })),
-      `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: ${said}.`,
+      await sent(frame, seen, now(frame).locator('[data-primary]')),
+      `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; algorithm practice: 1 of 1 right first time.`,
     );
     // Back on the opening card.
     await toStep(frame, 0);
@@ -779,19 +803,23 @@ test('content-4: with the run’s practice right and a question missed, the reca
   }
 });
 
-test('content-4: for a code exercise, More practice says what the student predicted, or what their own code did when it was checked', { timeout: 180000 }, async () => {
+test('content-4: for a code exercise, Practise more says what the student predicted, or what their own code did when it was checked', { timeout: 180000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     await servePython(tab);
+    // The lesson's four exercises alone, so nothing else is left to do once they are answered.
     const result = await taught('python-basics');
-    const { topic, blocks } = result.structuredContent.lesson;
+    const { lesson } = result.structuredContent;
+    lesson.blocks = ['predict-list', 'predict-copy', 'squares', 'total'].map((id) => lesson.blocks.find((b) => b.id === id));
+    const { topic, blocks } = lesson;
     blocks.find((b) => b.id === 'squares').title = 'Make “range” reach 5';
     await bridge.sendToolResult(result);
     await opened(frame);
-    // Misses each exercise on its first check, then presses More practice in the recap: the message names each, with
-    // what the student did there. Curly quotes in a title or a guess are straight in the message, inside its own.
+    // Misses each exercise on its first check and skips the review, then presses Practise more in the recap: the message
+    // names each, with what the student did there. Curly quotes in a title or a guess are straight in the message, inside
+    // its own.
     const missed = async (list) => {
-      await press(frame); // Show me step 1
+      await press(frame); // Start
       const named = [];
       for (const [id, text, did] of list) {
         const k = blocks.findIndex((b) => b.id === id);
@@ -802,25 +830,33 @@ test('content-4: for a code exercise, More practice says what the student predic
         assert.match(await now(frame).locator('.band').textContent(), /^Not quite/, id);
         named.push(`step ${k + 1}, “${blocks[k].title.replace(/[“”]/g, '"')}”, where ${did}`);
       }
-      await toRecap(frame);
+      await toRecap(frame); // the next step, after the review
+      for (const [id] of list) {
+        assert.equal(await at(frame), `step-${id}-0-review`);
+        await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+      }
       assert.equal(await at(frame), 'step-recap');
+      assert.equal(await label(frame), 'Practise more');
       assert.equal(
-        await sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'More practice' })),
+        await sent(frame, seen, now(frame).locator('[data-primary]')),
         `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: ${named.join('; ')}. My results: code exercises: 0 of ${list.length} right first time.`,
       );
     };
-    // A wrong prediction, code that prints nothing, and code that stops on a misspelt name.
+    // Wrong predictions, code that prints nothing, and code that stops on a misspelt name.
     await missed([
       ['predict-list', '3\nlime', 'I predicted “3 lime”'],
+      ['predict-copy', '[70, 85]', 'I predicted “[70, 85]”'],
       ['squares', 'for n in range(1, 6):\n    n * n', 'my code printed nothing'],
       ['total', 'print(totl)', 'my code stopped with an error'],
     ]);
     // Started over: a guess typed on a phone, whose keyboard curls the quotes; code that prints the wrong thing; and a
     // loop that never ends, which the page stops.
-    await now(frame).getByRole('button', { name: 'Start over' }).click();
-    await now(frame).getByRole('button', { name: 'Clear and start again' }).click();
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#restart').getByRole('button', { name: 'Start over' }).click();
+    await frame.locator('#restart').getByRole('button', { name: 'Clear and start again' }).click();
     await until(() => at(frame), (id) => id === 'step-goal', 'the opening card');
     await missed([
+      ['predict-list', 'lime', 'I predicted “lime”'],
       ['predict-copy', '“[70, 85]”', 'I predicted “"[70, 85]"”'],
       ['squares', 'for n in range(1, 4):\n    print(n * n)', 'my code printed “1 4 9”'],
       ['total', 'while True:\n    pass', 'my code ran too long and was stopped'],
@@ -831,7 +867,7 @@ test('content-4: for a code exercise, More practice says what the student predic
   }
 });
 
-test('content-4: with nothing done, the recap says the student is at it, and More practice asks for practice only; with every step opened and every check answered or skipped, it says they have finished', { timeout: 90000 }, async () => {
+test('content-4: with nothing done, the recap says the student is at it, and offers the step they left off at; with every step opened and every check answered or skipped, it says they have finished, and Practise more names what was skipped; with nothing to get right, it asks for practice only', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
@@ -841,12 +877,11 @@ test('content-4: with nothing done, the recap says the student is at it, and Mor
     await toRecap(frame);
     await ask(frame);
     assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. Can you quiz me on this lesson?`);
-    assert.equal(await sent(frame, seen, now(frame).locator('[data-primary]')), `Please give me more practice on ${topic} (use the practice tool).`);
+    assert.equal(await label(frame), 'Go to step 2', 'step 1 was opened; the run was not');
 
     // Every step opened, and every check skipped: done, with each one still to put right.
-    await toStep(frame, 0);
-    await press(frame); // Show me step 1
-    await press(frame); // on to the run
+    await press(frame);
+    assert.equal(await at(frame), `step-${blocks[1].id}`);
     await now(frame).getByRole('button', { name: 'Try one yourself' }).click();
     await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), `step-${blocks[2].id}`);
@@ -858,6 +893,25 @@ test('content-4: with nothing done, the recap says the student is at it, and Mor
     assert.equal(await at(frame), 'step-recap');
     await ask(frame);
     assert.match(await tap(frame, seen, 'Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}”\\. Still to put right: step 2, `));
+    // The review skipped too: more practice, aimed at the four.
+    assert.equal(await label(frame), 'Review the 4');
+    await press(frame);
+    for (let k = 0; k < 4; k++) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    const skipped = (k, which = '') => `step ${k + 1}, “${blocks[k].title}”${which}, which I skipped`;
+    assert.equal(
+      await sent(frame, seen, now(frame).locator('[data-primary]')),
+      `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: ${[skipped(1), skipped(2), skipped(4, ', problem 1'), skipped(4, ', problem 2')].join('; ')}.`,
+    );
+
+    // A lesson to read, with nothing to get right: practice, aimed at nothing.
+    const read = { ...quick(), topic: 'Quicksort, to read', blocks: blocks.filter((b) => ['note', 'compare'].includes(b.type)) };
+    assert.equal(read.blocks.length, 2);
+    await bridge.sendToolResult(withLesson(read));
+    await until(() => frame.locator('#title').textContent(), (t) => t === read.topic, 'the lesson to read');
+    await press(frame);
+    await toRecap(frame);
+    assert.equal(await label(frame), 'Practise more');
+    assert.equal(await sent(frame, seen, now(frame).locator('[data-primary]')), `Please give me more practice on ${read.topic} (use the practice tool).`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -874,9 +928,11 @@ test('content-4: in the whole lesson on one page, the opening card says the stud
     await bridge.sendToolResult(withLesson(lesson));
     await opened(frame);
     assert.equal(await frame.locator('.step[data-state="now"]').count(), blocks.length + 2, 'every card is open');
+    // Ask is for the card they are on: the opening card, once they pick it.
     const goalAsk = async () => {
       const before = seen.messages.length;
-      await frame.locator('#step-goal .ask').click();
+      await toStep(frame, 0);
+      await frame.locator('#ask-btn').click();
       await frame.locator('#step-goal .ask-list').getByRole('button', { name: 'Can you explain this goal?', exact: true }).click();
       await until(() => seen.messages.length, (n) => n === before + 1, 'the question about the goal');
       return seen.messages.at(-1);
@@ -992,7 +1048,7 @@ test('content-8: on the step that says a part could not be shown, Ask offers to 
   }
 });
 
-test('content-9: Ask the tutor to check it names the question, for order and label questions too', { timeout: 90000 }, async () => {
+test('content-9: Ask Claude to check it names the question, for order and label questions too', { timeout: 90000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     const { topic, blocks } = results['balisong-y2k'].result.structuredContent.lesson;
@@ -1012,7 +1068,7 @@ test('content-9: Ask the tutor to check it names the question, for order and lab
       await checkAs(frame, 'Not sure');
       await now(frame).locator('.band textarea.explain').fill(reason);
       await press(frame); // Explain
-      return sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'Ask the tutor to check it' }));
+      return sent(frame, seen, now(frame).locator('.acts .sec').getByRole('button', { name: 'Ask Claude to check it' }));
     };
 
     // The order question, put right with ↑.
@@ -1039,11 +1095,8 @@ test('content-9: Ask the tutor to check it names the question, for order and lab
   }
 });
 
-// The rows of the opening card's list: each step's name and the line under it.
-async function planRows(frame) {
-  await now(frame).locator('.plan-more summary').click();
-  return now(frame).locator('.plan .map-row').evaluateAll((rows) => rows.map((r) => [r.querySelector('.t').textContent, r.querySelector('.s')?.textContent ?? '']));
-}
+// The rows of the list of steps: each one's name and the line under it, from step 1 on.
+const planRows = (frame) => frame.locator('#map-list .map-row').evaluateAll((rows) => rows.filter((r) => /^\d/.test(r.querySelector('.n').textContent)).map((r) => [r.querySelector('.t').textContent, r.querySelector('.s')?.textContent ?? '']));
 const wordsOf = (t) => new Set(String(t).toLowerCase().replace(/’/g, "'").match(/[\p{L}\p{N}]+/gu) ?? []);
 
 test('content-15: a line the page makes up for a step without a summary says something its name does not', { timeout: 60000 }, async () => {
@@ -1105,17 +1158,18 @@ test('content-17: a summary or a question in a right-to-left script reads from t
         const box = e.getBoundingClientRect();
         return { dir: getComputedStyle(e).direction, left: Math.round(text.left - box.left), right: Math.round(box.right - text.right) };
       });
-    await now(frame).locator('.plan-more summary').click();
-    const line = now(frame).locator('.plan .map-row .s').first();
+    await press(frame);
+    await frame.locator('[aria-controls="step-map"]:visible').click();
+    const line = frame.locator('#map-list .map-row .s', { hasText: summary });
     assert.equal(await line.textContent(), summary);
     const s = await sides(line);
     assert.equal(s.dir, 'rtl', JSON.stringify(s));
     assert.ok(s.right <= 1 && s.left > 20, `the line sits at the right of its row: ${JSON.stringify(s)}`);
     // An English summary beside it reads from the left, as before.
-    const english = await sides(now(frame).locator('.plan .map-row .s').nth(1));
+    const english = await sides(frame.locator('#map-list .map-row .s', { hasText: lesson.blocks[1].summary }));
     assert.ok(english.dir === 'ltr' && english.left <= 1, JSON.stringify(english));
+    await frame.locator('[aria-controls="step-map"]:visible').click();
 
-    await press(frame);
     await ask(frame);
     const q = list(frame).getByRole('button', { name: question, exact: true });
     const w = await sides(q.locator('span').first());
@@ -1134,7 +1188,7 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
     const host = await openHost(BOTH, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('dark') }, { width: 1200 });
     const { tab, frame, bridge, seen, setContext } = host;
     try {
-      await tab.setViewportSize({ width: 1200, height: 800 });
+      await tab.setViewportSize({ width: 1200, height: 1000 }); // room for the 14 rows of the longest
       setContext({});
       await inChat(tab, 'dark');
       await tab.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
@@ -1143,7 +1197,7 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
       await opened(frame);
       await press(frame);
       const rows = await frame.evaluate(() =>
-        [...document.querySelectorAll('#step-map .map-row .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
+        [...document.querySelectorAll('#chips .chip .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
       );
       const { blocks } = result.structuredContent.lesson;
       assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: the open outline shows every summary`);
@@ -1200,9 +1254,9 @@ test('panel-5: a page of practice opens on how many problems it has, with one wa
     await bridge.sendToolResult(withLesson(only));
     await opened(frame);
     assert.match(await now(frame).locator('.plan-h').textContent(), /^2 problems · about \d+ min$/);
-    assert.equal(await now(frame).locator('.plan-more').count(), 0, 'no list of the one step');
-    assert.equal(await now(frame).getByRole('button', { name: 'I can already: test me' }).count(), 0, 'the one step is the test: one way in');
-    assert.equal((await now(frame).locator('[data-primary] .go-label').textContent()).trim(), 'Show me problem 1');
+    assert.equal(await now(frame).locator('.plan').count(), 0, 'no list of the one step');
+    assert.equal(await now(frame).getByRole('button', { name: 'Test me first' }).count(), 0, 'the one step is the test: one way in');
+    assert.equal((await now(frame).locator('[data-primary] .go-label').textContent()).trim(), 'Start');
     await press(frame);
     assert.equal(await at(frame), 'step-practice');
     // A lesson whose first check comes later keeps both ways in, and says how many steps.
@@ -1211,8 +1265,8 @@ test('panel-5: a page of practice opens on how many problems it has, with one wa
       await b2.sendToolResult(results.quicksort.result);
       await opened(f2);
       assert.match(await now(f2).locator('.plan-h').textContent(), /^5 steps · /);
-      assert.equal(await now(f2).locator('.plan-more > summary').textContent(), 'See the 5 steps');
-      assert.equal(await now(f2).getByRole('button', { name: 'I can already: test me' }).count(), 1);
+      assert.deepEqual(await now(f2).locator('.plan > li').allTextContents(), results.quicksort.result.structuredContent.lesson.blocks.map((b, k) => `${k + 1}${b.title}`));
+      assert.equal(await now(f2).getByRole('button', { name: 'Test me first' }).count(), 1);
     } finally {
       await t2.close();
     }
@@ -1222,7 +1276,7 @@ test('panel-5: a page of practice opens on how many problems it has, with one wa
   }
 });
 
-test('panel-5: “I can already: test me” is offered where it goes a way of its own: in a lesson that opens with a question it goes from check to check, and one that opens with a run opens on its practice; where every step is a question, the main button goes the same way', { timeout: 120000 }, async () => {
+test('panel-5: “Test me first” is offered where it goes a way of its own: in a lesson that opens with a question it goes from check to check, and one that opens with a run opens on its practice; where every step is a question, the main button goes the same way', { timeout: 120000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(BOTH);
   try {
     // A lesson of these blocks of the example, open on its goal.
@@ -1232,10 +1286,11 @@ test('panel-5: “I can already: test me” is offered where it goes a way of it
       lesson.blocks = ids.map((id) => lesson.blocks.find((b) => b.id === id));
       await bridge.sendToolResult(withLesson(lesson));
       await until(() => frame.locator('#title').textContent(), (t) => t === lesson.topic, 'the lesson');
+      await steady(frame);
       assert.equal(await at(frame), 'step-goal');
     };
-    const testMe = () => now(frame).getByRole('button', { name: 'I can already: test me' });
-    const main = () => now(frame).getByRole('button', { name: 'Show me step 1' });
+    const testMe = () => now(frame).getByRole('button', { name: 'Test me first' });
+    const main = () => now(frame).getByRole('button', { name: 'Start' });
     const practising = () => now(frame).locator('.algo-practice').isVisible();
     // The steps a way in goes through, to the first that comes back in the review: Skip on each question of a step
     // that has one open, else the main button.

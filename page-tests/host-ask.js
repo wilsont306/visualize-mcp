@@ -73,7 +73,7 @@ const list = (frame) => now(frame).locator('.ask-list');
 const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
 // Presses Ask on the open card and gives the questions its list shows.
 async function ask(frame) {
-  await now(frame).locator('.ask').click();
+  await frame.locator('#ask-btn').click();
   await list(frame).waitFor();
   return questions(frame);
 }
@@ -117,7 +117,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
 
     // The opening card: about the goal. The list names itself, Ask says it is open and that a press closes it, and a line
     // says where anything else goes.
-    const button = now(frame).locator('.ask');
+    const button = frame.locator('#ask-btn');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     assert.equal(await button.getAttribute('aria-label'), NAME);
     assert.equal((await button.innerText()).trim(), 'Ask');
@@ -409,7 +409,7 @@ test('on a step with several problems, the lesson’s own questions wait until e
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Not quite/.test(t), 'the second problem missed');
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', SIMILAR, NEEDED], 'a try is left: nothing that leans on the answer');
-    await now(frame).locator('.ask').click(); // a second press closes the list
+    await frame.locator('#ask-btn').click(); // a second press closes the list
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...practice.ask, IDEA, 'Can you ask me another one like this?']);
@@ -456,7 +456,7 @@ test('Enter sends the first question; a second press on Ask closes the list; Esc
     await teach(bridge);
     await opened(frame);
     await press(frame);
-    const button = now(frame).locator('.ask');
+    const button = frame.locator('#ask-btn');
     const focused = () => frame.evaluate(() => {
       const e = document.activeElement;
       return e.classList.contains('ask') ? 'Ask' : e.closest('.ask-list') ? `question ${[...e.closest('.ask-list').querySelectorAll('button')].indexOf(e) + 1}` : e.tagName;
@@ -535,22 +535,26 @@ test('a tap outside closes the list and does nothing else; so does leaving the s
     await now(frame).locator('h2').press('Alt+ArrowLeft');
     assert.equal(await at(frame), `step-${blocks[quiz].id}`);
     assert.ok(await list(frame).isHidden(), 'closed with its step');
-    assert.equal(await now(frame).locator('.ask').getAttribute('aria-expanded'), 'false');
+    assert.equal(await frame.locator('#ask-btn').getAttribute('aria-expanded'), 'false');
 
-    // The whole lesson on one page: a press on another card's Ask, outside the open list, closes it; the next opens that
-    // card's. One list is open at a time.
+    // The whole lesson on one page: Ask opens the list of the card they are on. A press on another card, outside the open
+    // list, only closes it. One list is open at a time.
     await frame.locator('#settings-btn').click();
-    await frame.locator('label.seg', { hasText: 'The whole lesson' }).click();
+    await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
     await frame.locator('#settings-btn').click();
     const open = () => frame.locator('.ask-list:not([hidden])');
-    await frame.locator(`#step-${blocks[0].id} .ask`).click();
-    assert.equal(await open().count(), 1);
-    assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[0].id}`);
-    await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
-    assert.equal(await open().count(), 0, 'the press outside the list only closes it');
-    await frame.locator(`#step-${blocks[quiz].id} .ask`).click();
-    assert.equal(await open().count(), 1, 'one list at a time');
-    assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[quiz].id}`);
+    const opensOn = async (k) => {
+      await frame.locator('.chip').nth(k + 1).click();
+      await frame.locator('#ask-btn').click();
+      assert.equal(await open().count(), 1, 'one list at a time');
+      assert.equal(await open().evaluate((l) => l.closest('.step').id), `step-${blocks[k].id}`);
+    };
+    const check = frame.locator(`#step-${blocks[quiz].id}`);
+    await opensOn(0);
+    await check.locator('.opt').nth(1).click();
+    assert.equal(await open().count(), 0, 'the press outside the list closes it');
+    assert.equal(await check.locator('.opt input:checked').count(), 0, 'and does nothing else');
+    await opensOn(quiz);
     assert.deepEqual(seen.messages, [], 'none of this sends anything');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -572,8 +576,8 @@ async function settled(tab, frame, seen, cap = Infinity) {
   await until(async () => (await tab.locator('#f').boundingBox()).height, (h) => h === Math.min(cap, seen.sizes.at(-1)), 'the frame to follow');
 }
 
-// Where the open list sits in the frame, with the step bar, the card's buttons and what the student is on: the question
-// (or on a reading step its text) and what a check said of the answer. scrolled: how far the page has scrolled.
+// Where the open list sits in the frame, with the head, the card's buttons and what the student is on: the question (or on
+// a reading step its text) and what a check said of the answer. scrolled: how far the page has scrolled.
 const placed = (frame) =>
   frame.evaluate(() => {
     const box = (e) => {
@@ -581,12 +585,12 @@ const placed = (frame) =>
       return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
     };
     const open = document.querySelector('.step[data-state="now"]');
-    const bar = document.getElementById('bar');
+    const head = document.getElementById('head');
     return {
       view: { width: innerWidth, height: innerHeight },
       page: document.documentElement.scrollWidth,
-      // The step bar is in the way only where it sticks to the top (a phone); at 600px and wider it scrolls away.
-      under: !bar.hidden && getComputedStyle(bar).position === 'sticky' ? box(bar).bottom : 0,
+      // The head is in the way only where it sticks to the top of the view; in the chat it scrolls away.
+      under: getComputedStyle(head).position === 'sticky' ? box(head).bottom : 0,
       list: box(open.querySelector('.ask-list')),
       acts: box(open.querySelector('.acts')),
       buttons: [...open.querySelectorAll('.ask-list button')].map(box),
@@ -603,13 +607,13 @@ function assertRows(p, what) {
     if (k) assert.equal(b.top, p.buttons[k - 1].bottom, `${what}, one row under another: ${JSON.stringify(p.buttons)}`);
   }
 }
-// The list is whole inside the frame, under the step bar, with the card's buttons after it. It stands at the end of the
+// The list is whole inside the frame, under the head, with the card's buttons after it. It stands at the end of the
 // section, under what the check said, so nothing the student was on lies under it or has moved (before: where that was).
 function assertFits(p, before, what) {
   const at = `${what}: ${JSON.stringify(p)}`;
   assert.ok(p.page <= p.view.width, `nothing wider than the frame, ${at}`);
   assert.ok(p.list.left >= 0 && p.list.right <= p.view.width, `inside the frame’s width, ${at}`);
-  assert.ok(p.list.top >= p.under && p.list.bottom <= p.view.height, `inside the frame’s height, under the step bar, ${at}`);
+  assert.ok(p.list.top >= p.under && p.list.bottom <= p.view.height, `inside the frame’s height, under the head, ${at}`);
   assert.ok(p.list.top >= p.said.bottom, `under what the card says, ${at}`);
   assert.ok(p.acts.top >= p.list.bottom && p.acts.bottom <= p.view.height, `over the card’s buttons, which are in view with it, ${at}`);
   for (const part of ['q', 'said']) assert.equal(p[part].top + p.scrolled, before[part].top + before.scrolled, `what the student was on stays where it was in the step (${part}), ${at}`);

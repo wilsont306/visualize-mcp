@@ -70,7 +70,7 @@ function onCard() {
       const [key, ...rest] = [...row.children].filter((part) => !part.matches('input'));
       return `${key.firstElementChild ? sign(key.firstElementChild) : read(key)}: ${rest.map(read).filter(Boolean).join(' ')}`;
     }),
-    caption: read(cell.querySelector('.caption')),
+    caption: read(cell.querySelector('.q ~ .caption')),
     letters: all('.letter', scene).map((letter) => letter.textContent).sort().join(''),
     names: all('.scene-name', scene).map(read).sort(),
     lit: all('[data-lit="true"] .letter, .scene-name[data-lit="true"]', scene).map((name) => name.textContent.replace('\n', ' ')).sort(),
@@ -216,7 +216,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     is(proved, { answers: [right.replace('right', 'unsure')], said: ['Correct, but you weren’t sure Explain why it is right, in a few words:'], buttons: ['Skip', 'Explain'] }, 'the proof');
     await now(frame).locator('.explain').fill('I saw it.');
     await press(frame);
-    is(await look(frame), { said: [`Correct, but you weren’t sure Your reason: “I saw it.” Why it is right: ${why}${back} ${source}`], buttons: ['Ask the tutor to check it', on] }, 'the reason given');
+    is(await look(frame), { said: [`Correct, but you weren’t sure Your reason: “I saw it.” Why it is right: ${why}${back} ${source}`], buttons: ['Ask Claude to check it', on] }, 'the reason given');
   }
   assert.ok((await marks(frame)).length > before.length, 'now it is marked');
   await keep('proof');
@@ -274,7 +274,7 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
         await nameOf(frame, part.id).click();
         assert.equal((await rests(frame, true)).near, slipOf(name, part.id));
         await press(frame);
-        assert.match(await went(frame, `step-${name}-0-review`), /^right this time/);
+        assert.match(await went(frame, `step-${name}`), / · 1 put right in review$/);
       }
     });
     if (SHOTS) await saveSheet(width < 600 ? `scene-phone-${theme}` : `scene-${theme}`, [...shots.values()], width < 600 ? width : 560);
@@ -550,6 +550,25 @@ test('an answer that is left before its proof counts as it was given, says nothi
       [stages[1].do],
       '3D',
     ]);
+  });
+});
+
+test('Settings and Contents, opened before the proof, leave the picture as it was: nothing says yet how the answer went, and the way to the proof goes on', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
+    const { stages } = PICTURES.lock;
+    await answered(frame);
+    const before = await marks(frame);
+    const stood = await look(frame);
+    for (const button of ['#settings-btn', '#map-btn']) {
+      await frame.locator(button).click();
+      await until(() => now(frame).isVisible(), (seen) => !seen, `${button} to take the card's place`);
+      assert.deepEqual(await marks(frame), before, `${button}: nothing is marked`);
+      await tab.keyboard.press('Escape');
+      assert.deepEqual(await at(frame, 0), stood, `${button}: the card is as it was`);
+    }
+    await press(frame);
+    const proved = await at(frame, 1);
+    assert.deepEqual([proved.told, proved.said.length], [stages[0].then, 1]);
   });
 });
 
@@ -1164,7 +1183,7 @@ test('Escape closes what lies over the card, then goes back from a part, then to
     // Two pictures on one page, a part of each from near.
     await frame.locator('#full-btn:visible, #full-top:visible').click();
     await until(display, (d) => d === 'fullscreen', 'full screen');
-    await choose(frame, 'The whole lesson');
+    await choose(frame, 'Whole lesson');
     const scene = (name) => frame.locator(`#step-${name} .scene`);
     const state = async () => Object.fromEntries(await Promise.all(['lock', 'roman-bath'].map(async (name) => [name, await scene(name).evaluate(({ dataset }) => dataset.near ?? dataset.moving ?? 'whole')])));
     const bath = frame.locator('#step-roman-bath');
@@ -1313,7 +1332,7 @@ test('from near a part the picture follows a change of theme, width and text siz
       [() => setWidth(tab, frame, 640), (d) => d.wide < first.wide, 'narrower'],
       [() => setWidth(tab, frame, 390), (d) => d.wide < 400, 'as narrow as a phone'],
       [() => choose(frame, 'Larger'), (d) => d.size > first.size * 1.2, 'larger text'],
-      [() => setWidth(tab, frame, 717), (d) => d.wide === first.wide, 'wide again'],
+      [() => setWidth(tab, frame, 717), (d) => d.named > 0 && d.wide > 480, 'wide again'], // the steps down the side take more room with larger text,
     ]) {
       await change();
       await until(() => drawing(frame), ok, what);
@@ -1325,7 +1344,7 @@ test('from near a part the picture follows a change of theme, width and text siz
     if (SHOTS) await saveSheet('scene-near', [['light', 'dark'], ['as narrow as a phone']].map((column) => column.map((what) => shots.get(what))), 560);
     await choose(frame, 'Normal');
     await setContext(claude('light'));
-    await until(() => drawing(frame), (d) => d.paper === LOOKS.light.paper && d.size === first.size, 'as at first');
+    await until(() => drawing(frame), (d) => d.paper === LOOKS.light.paper && d.size === first.size && d.wide === first.wide, 'as at first');
     await rests(frame, true);
     await now(frame).getByRole('button', { name: 'Whole picture' }).click();
     assert.deepEqual(await rests(frame, false), whole);
@@ -1502,7 +1521,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
       window.__put ??= canvas.putImageData;
       canvas.putImageData = works ? window.__put : () => { throw new Error('test: no dots'); };
     }, on);
-  const sorry = 'This part couldn’t be shown on this page. Ask the tutor about it.';
+  const sorry = 'This part couldn’t be shown on this page. Ask Claude about it.';
   const errors = [];
   await lessonIn({ blocks: [note('before'), block('cone'), block('lock', { id: 'grows' }), block('lock'), block('roman-bath'), block('lock', { id: 'near' }), block('lock', { id: 'pointed' }), note('after')], errors }, async ({ tab, frame, seen }) => {
     const fault = async (n, what) => {
@@ -1586,7 +1605,7 @@ test('in the whole lesson each picture has its own answer, and is drawn once the
     await tab.setViewportSize({ width: 860, height: 700 });
     await frame.locator('#full-btn:visible, #full-top:visible').click();
     await until(() => frame.evaluate(() => document.documentElement.dataset.display), (d) => d === 'fullscreen', 'full screen');
-    await choose(frame, 'The whole lesson');
+    await choose(frame, 'Whole lesson');
     const card = (name) => frame.locator(`#step-${name}`);
     const drawn = () => frame.evaluate((all) => all.map((name) => document.querySelector(`#step-${name} .scene`).dataset.sharp ?? null), names);
     const high = () => card('cone').locator('.scene').evaluate((scene) => scene.offsetHeight);
@@ -1630,7 +1649,7 @@ test('what the student asks about a picture has the parts by name', { timeout: 6
     await at(frame, 0);
     await press(frame);
     await at(frame, 1);
-    await now(frame).locator('.ask').click();
+    await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list button').first().click();
     const [message] = await until(() => seen.messages, (all) => all.length === 1, 'the question to reach the chat');
     for (const words of [guess.q, guess.options[1]]) assert.ok(message.includes(plain(words)), `“${plain(words)}” is in what is asked: ${message}`);

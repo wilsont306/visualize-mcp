@@ -15,6 +15,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkLesson } from '../src/lesson/check.js';
 import { buildLesson } from '../src/page.js';
 import { PYTHON } from '../src/page/python.js';
 
@@ -100,18 +101,13 @@ const reach = async (id) => {
   for (let k = 0; k < 20 && (await now().getAttribute('id')) !== `step-${id}`; k++) await primary().click();
   assert.equal(await now().getAttribute('id'), `step-${id}`);
 };
-// Straight to a step by its chip in the step bar, which shows once past the opening card.
+// Straight to a step by its number beside the card. The review cards have one row, which opens the first of them.
 const jump = async (id, p = page) => {
-  if (await p.locator('#bar').isHidden()) await primary(p).click();
-  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
-  await p.locator('.chip').nth(ids.indexOf(`step-${id}`)).click();
+  await p.locator(`#chips [data-step="${id.endsWith('-review') ? '.review' : id}"]`).click();
   assert.equal(await now(p).getAttribute('id'), `step-${id}`);
 };
-// How a step went, as its row in the outline says it once another step is open.
-const went = async (id, p = page) => {
-  const ids = await p.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id));
-  return p.locator(`#map-list [data-step="${ids.indexOf(`step-${id}`)}"] .o`).textContent();
-};
+// How a step went, in full, once another step is open: its row's tooltip in Contents, after the name and what it is for.
+const went = (id, p = page) => p.locator(`#map-list [data-step="${id}"]`).evaluate((row) => row.title.split('\n').slice(row.querySelector('.s') ? 2 : 1).join('\n'));
 const band = () => now().locator('.band');
 const out = (p = page) => now(p).locator('.code-out');
 // Waits for a run to finish: the primary is no longer busy and the status line is clear.
@@ -172,6 +168,7 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   assert.match(text, /^Not quite/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
+  assert.match(text, /It comes back at the end\.$/, 'the last thing it says is that the review asks it again');
   await primary().click(); // Continue
   assert.match(await went('predict-copy'), /Python said/);
 });
@@ -182,7 +179,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25/s);
+  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25\s*Try once more, or take a hint\. It comes back at the end\.$/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
@@ -214,13 +211,13 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   const predict = block('predict-list');
   await jump(predict.id);
   await now().getByRole('button', { name: 'Reset code' }).click();
-  await now().locator('.ask').click();
+  await page.locator('#ask-btn').click();
   assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
   assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   // The one that did not: the prediction and what Python printed, side by side.
   const copied = block('predict-copy');
   await jump(copied.id);
-  await now().locator('.ask').click();
+  await page.locator('#ask-btn').click();
   assert.equal(
     await pick('Why does it print that?'),
     `${where(copied)} The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
@@ -229,7 +226,7 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   // The change-it exercise, matched on the third try: the code that worked and what it printed go with the question.
   const modify = block('squares');
   await jump(modify.id);
-  await now().locator('.ask').click();
+  await page.locator('#ask-btn').click();
   assert.deepEqual(await questions(), ['Can you explain why this works?', ...modify.ask.map(plain), 'Is there a better way to write it?', 'Can you ask me another one like this?']);
   assert.equal(
     await pick('Can you explain why this works?'),
@@ -326,7 +323,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   // The recap: what was missed goes in before it. The prediction, the change-it exercise and the quiz question.
   await page.locator('#chips .chip').last().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
-  assert.equal(await label(), 'Review the 3 I missed');
+  assert.equal(await label(), 'Review the 3');
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
   // Python's output was shown, so the same guess again would test memory: the review asks why instead.
@@ -357,7 +354,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click(); // Check
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
-  assert.match(await now().locator('.tally').textContent(), /\D2\s*put right in the review\s*1\s*explained in the review/);
+  assert.match(await now().locator('.tally').textContent(), /^1 correct 2 put right in the review 1 explained in the review 8 not tried $/);
   assert.match(await went('predict-copy'), /Python said .* · 1 explained in review/);
   assert.match(await went('squares'), /1 put right in review/);
 });
@@ -366,7 +363,7 @@ test('in the review and at the recap, Ask says which step a card came from, what
   const lesson = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
   const copied = lesson.blocks.find((b) => b.id === 'predict-copy');
   const pick = async (words) => {
-    await now().locator('.ask').click();
+    await page.locator('#ask-btn').click();
     await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
     return page.locator('#copy-text').inputValue();
   };
@@ -419,16 +416,16 @@ test('after the guess, another language’s note on a line opens; once the code 
       return tab.locator('#copy-text').inputValue();
     };
     const changed = `${where} The code exercise: “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now:\n\`\`\`python\n`;
-    await now(tab).locator('.ask').click();
+    await tab.locator('#ask-btn').click();
     assert.equal(await asked('Why does it print that?'), `${changed}${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5 fig\n\`\`\`\nWhy does it print that?`);
     // Changed again and not run: it says so, and asks about the code, not about an output it has not printed.
     await now(tab).locator('.code-edit').fill(`${mine}\nprint(fruits)`);
-    await now(tab).locator('.ask').click();
+    await tab.locator('#ask-btn').click();
     assert.deepEqual(await list.locator('button > span:first-child').allTextContents(), ['What does this code do?', predict.ask[0].replace(/`/g, ''), 'Can you explain it line by line?', 'What should I try changing?']);
     assert.equal(await asked('What does this code do?'), `${changed}${mine}\nprint(fruits)\n\`\`\`\nI haven’t run it since I changed it. What does this code do?`);
     // Back to the lesson's code: the prediction and what it printed, as before any change.
     await now(tab).getByRole('button', { name: 'Reset code' }).click();
-    await now(tab).locator('.ask').click();
+    await tab.locator('#ask-btn').click();
     assert.equal(await asked('Why does it print that?'), `${where} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   } finally {
     await tab.close();
@@ -446,12 +443,13 @@ async function alone(html = null) {
   return tab;
 }
 async function asked(tab) {
-  await now(tab).locator('.ask').click();
+  await tab.locator('#ask-btn').click();
   const questions = await now(tab).locator('.ask-list button > span:first-child').allTextContents();
   await now(tab).locator('.ask-list button').first().click();
   return { questions, message: await tab.locator('#copy-text').inputValue() };
 }
 const example = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
+const research = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
 // The parts of a message from a code step: how it starts, a piece of code, and what it printed.
 const exercise = (lesson, b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”. The code exercise: “${b.prompt}”`;
 const source = (whose, code) => `Here is ${whose}:\n\`\`\`python\n${code.trim()}\n\`\`\`\n`;
@@ -573,7 +571,7 @@ test('the worked solution seen, then the code written again as the card says to:
 
 // The page of the example lesson as a test changed it.
 function pageOf(lesson) {
-  const { topic, kind, sources } = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
+  const { topic, kind, sources } = research();
   return buildLesson({ brief: { topic, kind, sources, references: [], safety: [] }, lesson });
 }
 
@@ -613,6 +611,52 @@ test('code the lesson wrote with Windows line ends, not touched by the student: 
     assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
     const got = await asked(tab);
     assert.equal(got.message, `${exercise(lesson, b)} ${source('the code', code)}I predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  } finally {
+    await tab.close();
+  }
+});
+
+// teach's description says what the page's Python has (its standard library, with sqlite3) and what it doesn't.
+test('a run block can teach SQL: tables made with sqlite3, and the rows a LEFT JOIN gives; numpy, pandas, turtle, threads and the network are not there', { timeout: 120000 }, async () => {
+  const code = `import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE owners (id, name);
+INSERT INTO owners VALUES (1, 'Ana'), (2, 'Ben'), (3, 'Cho');
+CREATE TABLE dogs (name, owner_id);
+INSERT INTO dogs VALUES ('Rex', 1), ('Milo', 1), ('Luna', 1), ('Kiki', 2);
+""")
+
+query = """
+SELECT owners.name, dogs.name
+FROM owners
+LEFT JOIN dogs ON dogs.owner_id = owners.id
+ORDER BY owners.id, dogs.name
+"""
+for row in db.execute(query):
+    print(row)`;
+  const b = { type: 'code', id: 'joins', title: 'LEFT JOIN keeps every owner', summary: 'See who is left with no dog', language: 'python', task: 'run', prompt: 'Run it. Which owner has no dog?', code, sources: [1] };
+  const lesson = { ...example(), blocks: [b] };
+  assert.deepEqual(checkLesson(lesson, { brief: research() }), [], 'the server takes it');
+  const tab = await alone(await pageOf(lesson));
+  try {
+    await jump(b.id, tab);
+    await primary(tab).click();
+    await settled(90000, tab);
+    assert.equal(await out(tab).textContent(), "('Ana', 'Luna')\n('Ana', 'Milo')\n('Ana', 'Rex')\n('Ben', 'Kiki')\n('Cho', None)\n");
+    for (const [missing, stops] of [
+      ['import numpy', /ModuleNotFoundError: .*'numpy'/],
+      ['import pandas', /ModuleNotFoundError: .*'pandas'/],
+      ['import turtle', /ModuleNotFoundError: .*'turtle'/],
+      ['import threading\nthreading.Thread(target=print).start()', /RuntimeError: can't start new thread/],
+      ['from urllib.request import urlopen\nurlopen("http://example.com")', /RemoteDisconnected|URLError/],
+    ]) {
+      await now(tab).locator('.code-edit').fill(missing);
+      await now(tab).getByRole('button', { name: 'Run again' }).click();
+      await settled(60000, tab);
+      assert.match(await out(tab).textContent(), stops);
+    }
   } finally {
     await tab.close();
   }
@@ -674,12 +718,11 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
     const down = now(tab).locator('.py-down');
     await down.waitFor({ timeout: 60000 });
     await now(tab).locator('.code-guess').fill('4 pear');
-    assert.equal(await primary(tab).getAttribute('aria-disabled'), 'true', 'no Run to check while Python is not loaded');
-    await primary(tab).click({ force: true });
-    assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Try again', 'a press on it goes to what puts it right');
+    assert.equal(await primary(tab).textContent(), 'Check without running', 'no Run to check while Python is not loaded');
     flaky.down = false;
     await down.getByRole('button', { name: 'Try again' }).click();
     assert.ok(await down.isHidden(), 'the notice goes while Python loads again');
+    assert.equal(await primary(tab).textContent(), 'Run to check', 'and the step runs its code again');
     await tab.waitForFunction(() => !document.querySelector('.step[data-state="now"] .status').textContent, null, { timeout: 90000 });
     assert.ok(await down.isHidden());
     assert.equal(await primary(tab).getAttribute('aria-disabled'), null, 'Run to check is on');

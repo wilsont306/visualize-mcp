@@ -1,34 +1,79 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { layoutLabels, fitLabels, shownAt } from '../src/page/doodle.js';
+import { fitLabels } from '../src/page/doodle.js';
+import { checkLesson, LIMITS } from '../src/lesson/check.js';
 
-// Points every px along each outline; a label is on the drawing if any of them falls inside its text box.
-function crossings(ideal, box) {
-  const hits = [];
-  for (const [id, pts] of ideal) {
-    for (let i = 1; i < pts.length; i++) {
-      const [a, b] = [pts[i - 1], pts[i]];
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
-      for (let k = 0; k <= n; k++) {
-        const [x, y] = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
-        if (x > box[0] && x < box[2] && y > box[1] && y < box[3]) {
-          hits.push(id);
-          break;
-        }
-      }
+// The columns a drawing stands in: a card in a 360px, a 375px and a 390px phone, in Claude's side panel, in the chat and
+// on a wide screen. A picture is at most 360px tall, and 280px in the chat.
+const COLUMNS = [294, 309, 324, 475, 572, 648];
+const HIGH = 360;
+const CHAT = 280;
+
+// The points on a line through some others, at most a px apart.
+const dense = (pts) =>
+  pts.slice(1).flatMap((b, i) => {
+    const a = pts[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    return Array.from({ length: n + 1 }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  });
+const outlines = (L) => new Map([...L.ideal].map(([id, pts]) => [id, dense(pts)]));
+const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const holds = (box, pts) => pts.some(([x, y]) => meet(box, [x, y, x, y]));
+const middle = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2];
+// How far a box is from some points.
+const gap = ([x0, y0, x1, y1], pts) => pts.reduce((least, [x, y]) => Math.min(least, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1))), Infinity);
+// Is the point inside the closed outline (even-odd rule)?
+function inside([x, y], pts) {
+  let hit = false;
+  for (let i = 1; i < pts.length; i++) {
+    const [[ax, ay], [bx, by]] = [pts[i - 1], pts[i]];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) hit = !hit;
+  }
+  return hit;
+}
+
+// Each label is clear of every outline and of the other labels, and no leader line runs through words. It stands in its
+// shape, or its line ends in it or on it.
+function assertClear(L, where = '') {
+  const drawn = outlines(L);
+  for (const l of L.labels) {
+    const [x0, y0, x1, y1] = l.box;
+    const off = l.side === 'in' ? 0 : 5; // letters are lower than their line
+    const on = [...drawn].filter(([, pts]) => holds([x0 - 5, y0 - off, x1 + 5, y1 + off], pts)).map(([id]) => id);
+    assert.deepEqual(on, [], `${where}: "${l.text}" is on the drawing`);
+    const end = l.leader?.[1] ?? middle(l.box);
+    assert.equal(!l.leader, l.side === 'in', where);
+    assert.ok(inside(end, L.ideal.get(l.on)) || gap([...end, ...end], drawn.get(l.on)) < 1, `${where}: "${l.text}" stands in its shape, or its line ends in it`);
+    for (const o of L.labels.filter((x) => x !== l)) {
+      assert.ok(!meet([x0 - 13, y0 - 3, x1 + 13, y1 + 3], o.box), `${where}: "${l.text}" and "${o.text}" read as one`);
+      assert.ok(!l.leader || !holds(o.box, dense(l.leader)), `${where}: the line of "${l.text}" runs through "${o.text}"`);
     }
   }
-  return [...new Set(hits)];
+  return L.labels;
 }
-const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-function assertClear(block) {
-  const { labels, ideal, tops } = layoutLabels(block);
-  for (const l of labels.filter((x) => x.place)) assert.deepEqual(crossings(ideal, l.place.box), [], `label on "${l.on}" crosses the drawing`);
-  tops.forEach((a, i) => tops.slice(i + 1).forEach((b) => assert.ok(!meet(a, b), 'two labels overlap')));
-  return labels;
+// Each label is read as its own shape's: it is in no other. Of those with a label, its line runs through none and along
+// the edge of none, and it is right by one (within a line's height) only if its own is as near.
+function assertOwn(L, where) {
+  const drawn = outlines(L);
+  for (const l of L.labels) {
+    const own = L.ideal.get(l.on);
+    for (const [id, other] of L.ideal) {
+      if (id === l.on || !L.forms.get(id).closed || own.some((p) => inside(p, other))) continue;
+      assert.ok(!inside(middle(l.box), other), `${where}: "${l.text}" stands in "${id}"`);
+      if (!l.leader || !L.labels.some((o) => o.on === id)) continue;
+      assert.ok(!dense(l.leader).some((p) => inside(p, other) || gap([...p, ...p], drawn.get(id)) < 2), `${where}: the line of "${l.text}" runs through "${id}", or along it`);
+      const near = gap(l.box, drawn.get(id));
+      assert.ok(near > 20 || gap(l.box, drawn.get(l.on)) < near + 2, `${where}: "${l.text}" is right by "${id}"`);
+    }
+  }
 }
+const topOf = (L, id) => Math.min(...L.ideal.get(id).map((p) => p[1]));
+const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
+const diagrams = async (name) => (await read(`../docs/examples/${name}.json`)).lesson.blocks.filter((x) => x.type === 'diagram');
+// The drawings of five lessons that Claude wrote (salt to pyramid), and everyday ones.
+const drawings = await read('drawings.json');
 
 // The diagram from a real lesson: the parameters box sits inside the body box, so its label, asked for above, landed
 // on the body's top edge.
@@ -53,22 +98,155 @@ const FUNCTION_CALL = {
 };
 
 test('a label above a shape inside another shape is lifted clear of the outer one, with a leader line', () => {
-  const labels = assertClear(FUNCTION_CALL);
-  const by = Object.fromEntries(labels.map((l) => [l.on, l]));
+  const L = fitLabels(FUNCTION_CALL, { width: 475, height: HIGH });
+  const by = Object.fromEntries(assertClear(L).map((l) => [l.on, l]));
   assert.equal(by.params.side, 'above');
-  assert.ok(by.params.place.off > 0, 'lifted');
-  assert.ok(by.params.place.box[3] <= 12 * layoutLabels(FUNCTION_CALL).S, 'above the body box');
-  for (const id of ['args', 'body', 'ret']) assert.equal(by[id].place.off, 0, `"${id}" had room and stays put`);
+  const [body, params] = ['body', 'params'].map((id) => topOf(L, id));
+  assert.ok(by.params.box[3] <= body, 'above the body box');
+  const [from, into] = by.params.leader;
+  assert.ok(from[1] < body && into[1] > params, 'the line goes from the label into its shape');
+  assert.equal(by.args.side, 'in', '"args" fits in its box');
+  for (const id of ['body', 'ret']) assert.equal(Math.round(gap(by[id].box, outlines(L).get(id))), 8, `"${id}" had room and stays by its shape`);
 });
 
-test('labels in the example lessons cross no shape and no other label', async () => {
-  for (const name of ['balisong-y2k', 'python-basics']) {
-    const ex = JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
-    for (const b of ex.lesson.blocks.filter((x) => x.type === 'diagram')) assertClear(b);
+test('in every column the labels of the example lessons keep their size, and are clear of the drawing and of each other', async () => {
+  for (const b of [...(await diagrams('balisong-y2k')), ...(await diagrams('python-basics')), FUNCTION_CALL]) {
+    for (const width of COLUMNS) {
+      const L = fitLabels(b, { width, height: HIGH });
+      const where = `${b.id} at ${width}px`;
+      assertClear(L, where);
+      assertOwn(L, where);
+      assert.ok(L.W <= width && L.H <= HIGH, `${where}: ${L.W} by ${L.H}`);
+      // As wide as its words and 20px a line, whatever the shapes' scale: the drawing gives way, not the words.
+      for (const l of L.labels) {
+        assert.equal(l.lines.join(' '), l.text, where);
+        const [x0, y0, x1, y1] = l.box;
+        const off = [x1 - x0 - Math.max(...l.lines.map(L.type.width)), y1 - y0 - 20 * l.lines.length];
+        assert.ok(off.every((v) => Math.abs(v) < 0.01), `${where}: "${l.text}" is ${off} px off its words' size`);
+      }
+    }
   }
 });
 
-test('labels asked for the same spot are stacked apart, and a label boxed in on every side goes to a margin', () => {
+// The shapes keep nine tenths of the size they would have with no labels, but where names stand beside a drawing as wide
+// as the column: five names by five rows, seven names of two words by two rows of boxes, and the name of a lane.
+const SMALLEST = { 'sort-picture': 0.65, joins: 0.75, 'swim-lanes': 0.85 };
+test('in drawings of real lessons each name is by its own shape, no line runs through a word, and the shapes stay big', () => {
+  for (const b of drawings) {
+    for (const [width, height] of [...[294, 309, 324, 475].flatMap((w) => [[w, CHAT], [w, HIGH]]), [572, CHAT]]) {
+      const L = fitLabels(b, { width, height });
+      const where = `${b.id} at ${width} by ${height}`;
+      assertClear(L, where);
+      assertOwn(L, where);
+      assert.ok(L.share > (SMALLEST[b.id] ?? 0.9) - 0.01, `${where}: the shapes are at ${L.share} of their size`);
+      assert.ok(L.W <= width && L.H <= height * 1.25, `${where}: ${L.W} by ${L.H}`);
+    }
+  }
+});
+
+// Owners on the left, dogs on the right, a line for each match: a name beside its box can have another box in between.
+test('in the joins drawing no pointer line runs through another box, in a narrow column or a wide one', () => {
+  const joins = drawings.find((b) => b.id === 'joins');
+  for (const width of [330, 390, 470, 530, 560, 760]) {
+    for (const height of [CHAT, HIGH]) {
+      const L = fitLabels(joins, { width, height });
+      assertClear(L, `${width} by ${height}`);
+      assertOwn(L, `${width} by ${height}`);
+    }
+  }
+});
+
+test('as numbers of a question, and in Larger text, the names of those drawings are clear of each other and their lines', () => {
+  const { type } = fitLabels(FUNCTION_CALL, { width: 324, height: CHAT });
+  const larger = { ...type, line: type.line * 1.25, width: (words) => type.width(words) * 1.25 };
+  for (const b of drawings) {
+    for (const [width, height] of [[324, CHAT], [475, HIGH]]) {
+      const where = `${b.id} at ${width} by ${height}`;
+      const quiz = fitLabels(b, { width, height, numbered: b.labels.map((l) => l.on) });
+      assertClear(quiz, `${where}, numbers`);
+      assertOwn(quiz, `${where}, numbers`);
+      const L = fitLabels(b, { width, height, type: larger });
+      assertClear(L, `${where}, larger`);
+      assert.ok(L.W <= width, `${where}, larger: ${L.W} wide`);
+    }
+  }
+});
+
+test('names of rows stand by their rows, in their order', () => {
+  const rows = drawings.find((b) => b.id === 'sort-picture');
+  for (const width of COLUMNS) {
+    const L = fitLabels(rows, { width, height: CHAT });
+    const drawn = outlines(L);
+    const tops = L.labels.map((l) => l.box[1]);
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b), `${width}px`);
+    for (const l of L.labels) for (const o of L.labels) assert.ok(gap(l.box, drawn.get(l.on)) < gap(l.box, drawn.get(o.on)) + 2, `${width}px: "${l.text}" is by the row of "${o.text}"`);
+  }
+});
+
+test('a name that fits in its shape stands there, and needs no line', () => {
+  const inAll = (id, width) => fitLabels(drawings.find((b) => b.id === id), { width, height: CHAT }).labels.every((l) => l.side === 'in');
+  for (const width of COLUMNS) for (const id of ['search-tree', 'stack', 'stack-right']) assert.ok(inAll(id, width), `${id} at ${width}px`);
+  // But not on a solid shape, where it would not show, nor in one with its own parts in it.
+  const box = (more) => ({ view: [100, 40], shapes: [{ id: 'box', kind: 'rect', at: [5, 5], size: [90, 30], ...more }, { id: 'part', kind: 'circle', at: [80, 20], r: 5 }], labels: [{ on: 'box', text: 'box' }] });
+  const side = (b) => assertClear(fitLabels(b, { width: 324, height: HIGH }))[0].side;
+  assert.equal(side({ ...box(), shapes: box().shapes.slice(0, 1) }), 'in');
+  assert.notEqual(side({ ...box({ style: 'filled' }), shapes: box({ style: 'filled' }).shapes.slice(0, 1) }), 'in');
+  assert.notEqual(side(box()), 'in');
+  const night = { view: [100, 60], shapes: [{ id: 'sky', kind: 'rect', at: [5, 5], size: [90, 50], style: 'filled' }, { id: 'moon', kind: 'circle', at: [50, 30], r: 6 }], labels: [{ on: 'moon', text: 'the moon' }] };
+  for (const width of COLUMNS) {
+    const { labels, ideal } = fitLabels(night, { width, height: HIGH });
+    assert.ok(!inside(middle(labels[0].box), ideal.get('sky')), `${width}px: nor on a solid shape round its own`);
+  }
+});
+
+test('four boxes of one size have their names all in them or all outside', () => {
+  const names = ['fetch', 'decode', 'execute', 'write back'];
+  const row = { view: [160, 40], shapes: names.map((id, i) => ({ id, kind: 'rect', at: [5 + i * 40, 12], size: [28, 16] })), labels: names.map((id) => ({ on: id, text: id })) };
+  for (const width of COLUMNS) {
+    const sides = assertClear(fitLabels(row, { width, height: CHAT }), `${width}px`).map((l) => l.side === 'in');
+    assert.equal(new Set(sides).size, 1, `${width}px: ${sides}`);
+  }
+});
+
+test('the line of a name ends where only its own shape is', () => {
+  // Two circles that share more than half of themselves, and a house drawn round its rooms.
+  const circles = { view: [120, 80], shapes: [['a', 53], ['b', 67]].map(([id, x]) => ({ id, kind: 'circle', at: [x, 40], r: 30 })), labels: [{ on: 'a', text: 'Mammals' }, { on: 'b', text: 'Swimmers' }] };
+  const house = drawings.find((b) => b.id === 'house');
+  const end = (l) => l.leader?.[1] ?? middle(l.box);
+  for (const width of COLUMNS) {
+    const L = fitLabels(circles, { width, height: HIGH });
+    const [a, b] = assertClear(L, `circles at ${width}px`);
+    assert.ok(!inside(end(a), L.ideal.get('b')) && !inside(end(b), L.ideal.get('a')), `${width}px: a name points at what both circles share`);
+    const rooms = fitLabels(house, { width, height: CHAT });
+    const whole = rooms.labels.find((l) => l.text === 'The whole house');
+    assert.ok(gap([...end(whole), ...end(whole)], outlines(rooms).get(whole.on)) < 1, `${width}px: the house is named at its edge, not between its rooms`);
+  }
+});
+
+test('a name over a curve is clear of the bulge between its points', () => {
+  const hill = {
+    view: [100, 40],
+    shapes: [{ id: 'hill', kind: 'path', curve: true, points: [[10, 30], [40, 10], [60, 10], [90, 30]] }],
+    labels: [{ on: 'hill', text: 'top of the hill', side: 'above' }],
+  };
+  const L = fitLabels(hill, { width: 572, height: HIGH });
+  const [name] = assertClear(L, 'the hill');
+  assert.ok(Math.abs(topOf(L, 'hill') - name.box[3] - 8) < 0.5, 'as near as to any other shape');
+});
+
+test('the blank a lesson leaves round its shapes is not drawn, and one small part is not blown up to fill the card', () => {
+  const pair = {
+    shapes: [{ id: 'box', kind: 'rect', at: [30, 20], size: [20, 20] }, { id: 'ball', kind: 'circle', at: [80, 30], r: 10 }],
+    labels: [{ on: 'box', text: 'a box' }, { on: 'ball', text: 'a ball' }],
+  };
+  const [close, blank] = [[92, 42], [180, 60]].map((view) => fitLabels({ view, ...pair }, { width: 324, height: HIGH }));
+  assert.deepEqual([blank.S, blank.W, blank.H], [close.S, close.W, close.H]);
+  const dot = { view: [120, 90], shapes: [{ id: 'dot', kind: 'circle', at: [60, 45], r: 3 }], labels: [{ on: 'dot', text: 'a dot', side: 'above' }] };
+  const across = 6 * fitLabels(dot, { width: 324, height: HIGH }).S;
+  assert.ok(across < 60, `the dot is ${across}px across`);
+});
+
+test('labels asked for the same spot are set apart, and a label boxed in on every side finds a place', () => {
   const twins = {
     view: [100, 40],
     shapes: [
@@ -80,8 +258,7 @@ test('labels asked for the same spot are stacked apart, and a label boxed in on 
       { on: 'b', text: 'second long label here', side: 'above' },
     ],
   };
-  const [a, b] = assertClear(twins);
-  assert.ok(a.place && b.place);
+  for (const width of [220, 324, 648]) assertClear(fitLabels(twins, { width, height: HIGH }), `twins at ${width}px`);
   const caged = {
     view: [100, 100],
     shapes: [
@@ -90,54 +267,93 @@ test('labels asked for the same spot are stacked apart, and a label boxed in on 
     ],
     labels: [{ on: 'in', text: 'trapped', side: 'above' }],
   };
-  const [trapped] = layoutLabels(caged).labels;
-  assert.ok(trapped.side === 'left' || trapped.side === 'right' || trapped.place, 'placed somewhere');
+  for (const width of COLUMNS) assertClear(fitLabels(caged, { width, height: HIGH }), `caged at ${width}px`);
 });
 
-// Does the segment a-b pass through box? Sampled every px, like crossings().
-function segmentCrosses([a, b], box) {
-  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
-  for (let k = 0; k <= n; k++) {
-    const [x, y] = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
-    if (x > box[0] && x < box[2] && y > box[1] && y < box[3]) return true;
-  }
-  return false;
-}
+test('in a column a phone wide the short names of small parts are by them, and a narrower one has smaller shapes', async () => {
+  const [parts] = await diagrams('balisong-y2k');
+  const L = fitLabels(parts, { width: 324, height: HIGH });
+  for (const l of L.labels) assert.ok(l.side === 'above' || l.side === 'below', `"${l.on}" is ${l.side}`);
+  const off = Object.fromEntries(L.labels.map((l) => [l.on, gap(l.box, outlines(L).get(l.on))]));
+  for (const short of ['pivot', 'latch', 'blade']) assert.ok(off[short] <= 15, `"${short}" is by its part: ${JSON.stringify(off)}`);
+  // A narrower column makes the shapes smaller, not the words.
+  const least = fitLabels(parts, { width: 260, height: HIGH });
+  assert.ok(least.S < L.S && least.W <= 260);
+  assertClear(least, 'at 260px');
+});
 
-test('in a column a phone wide, labels go above and below their shapes, drawn big enough to read, and stay clear', async () => {
-  for (const name of ['balisong-y2k', 'python-basics']) {
-    const ex = JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
-    for (const b of ex.lesson.blocks.filter((x) => x.type === 'diagram')) {
-      // 316px: the column of a lesson in a 390px frame. 365px: a diagram beside its steps on a wide screen.
-      for (const width of [316, 365]) {
-        const L = fitLabels(b, width);
-        const full = layoutLabels(b);
-        if (shownAt(full, width) >= 13) {
-          assert.equal(L.narrow, false, `${b.id} at ${width}px keeps its full layout`);
-          continue;
-        }
-        assert.equal(L.narrow, true, `${b.id} at ${width}px`);
-        assert.ok(shownAt(L, width) >= 13, `${b.id} at ${width}px: labels show at ${shownAt(L, width).toFixed(1)}px`);
-        for (const l of L.labels) {
-          assert.ok(l.side === 'above' || l.side === 'below', `${b.id}: "${l.on}" is ${l.side}`);
-          assert.deepEqual(crossings(L.ideal, l.place.box), [], `${b.id} at ${width}px: label on "${l.on}" crosses the drawing`);
-          for (const o of L.labels.filter((x) => x !== l)) {
-            assert.ok(!meet(l.place.box, o.place.box), `${b.id} at ${width}px: "${l.on}" and "${o.on}" overlap`);
-            assert.ok(!segmentCrosses(l.place.leader, o.place.box), `${b.id} at ${width}px: the leader line of "${l.on}" crosses "${o.on}"`);
-          }
-        }
+test('a label stands on the side its lesson asks for while there is room, unless it fits in its shape', async () => {
+  const cell = {
+    id: 'cell',
+    view: [100, 90],
+    shapes: [
+      { id: 'wall', kind: 'rect', at: [6, 6], size: [88, 78], corner: 10 },
+      { id: 'vacuole', kind: 'ellipse', at: [56, 48], r: [22, 18] },
+      { id: 'nucleus', kind: 'circle', at: [24, 28], r: 9 },
+    ],
+    labels: [
+      { on: 'wall', text: 'cell wall', side: 'left' },
+      { on: 'vacuole', text: 'vacuole (stores water)', side: 'right' },
+      { on: 'nucleus', text: 'nucleus (holds the DNA)', side: 'left' },
+    ],
+  };
+  const wide = fitLabels(cell, { width: 648, height: HIGH });
+  assert.deepEqual(wide.labels.map((l) => l.side), ['left', 'in', 'left']);
+  assertClear(wide, 'cell at 648px');
+  const phone = fitLabels(cell, { width: 324, height: HIGH });
+  assertClear(phone, 'cell at 324px');
+  assert.ok(phone.S > wide.S * 0.75, 'on a phone its shapes stay big');
+  assert.deepEqual(phone.labels[1].lines, ['vacuole', '(stores water)'], 'in even lines');
+  // On a phone and wider, two variables and their list are named in their boxes, or right by them.
+  const alias = (await diagrams('python-basics')).find((b) => b.id === 'alias');
+  for (const width of COLUMNS) {
+    const L = fitLabels(alias, { width, height: HIGH });
+    for (const l of L.labels) assert.ok(l.side === 'in' || gap(l.box, outlines(L).get(l.on)) < 9, `${width}px: "${l.text}" ${l.side}`);
+  }
+});
+
+test('a label of the quiz is a number in a disc of its own size, and takes no room for its name', async () => {
+  const [parts] = await diagrams('balisong-y2k');
+  const on = parts.labels.slice(0, 3).map((l) => l.on);
+  const L = fitLabels(parts, { width: 324, height: HIGH, numbered: on });
+  assertClear(L, 'numbered');
+  const discs = on.map((id) => L.labels.find((l) => l.on === id));
+  assert.deepEqual(discs.map(({ lines, box: [x0, y0, x1, y1] }) => [lines, Math.round(x1 - x0), Math.round(y1 - y0)]), ['1', '2', '3'].map((n) => [[n], 24, 24]));
+  assert.ok(L.H < fitLabels(parts, { width: 324, height: HIGH }).H, 'less tall than with its names');
+});
+
+// How long a drawing keeps the page from answering is how much its labels are held against each other and the shapes.
+// It is counted here, as a clock would tell more of the machine.
+test('the biggest drawing a lesson may hold is laid out in so many comparisons, and those of real lessons in far fewer', async () => {
+  const { lesson } = await read('../docs/examples/balisong-y2k.json');
+  const all = Array.from({ length: LIMITS.shapes }, (_, i) => i);
+  // Parts in rows, with short names; and curves of as many points as they may have, all across each other, each with a
+  // label as long as it may be.
+  const parts = {
+    view: [160, 110],
+    shapes: all.map((i) => ({ id: `s${i}`, kind: 'circle', at: [10 + (i % 8) * 20, 11 + Math.floor(i / 8) * 22], r: 3 })),
+    labels: all.map((i) => ({ on: `s${i}`, text: `part ${i}` })),
+  };
+  const star = (cx, cy, turn) => Array.from({ length: LIMITS.points }, (_, k) => [cx + (k % 2 ? 55 : 18) * Math.cos(turn + (k * Math.PI) / 20), cy + (k % 2 ? 55 : 18) * Math.sin(turn + (k * Math.PI) / 20)]);
+  const stars = {
+    view: [200, 200],
+    shapes: all.map((i) => ({ id: `s${i}`, kind: 'path', closed: true, curve: true, points: star(60 + (i % 8) * 11, 60 + Math.floor(i / 8) * 16, i / 7) })),
+    labels: all.map((i) => ({ on: `s${i}`, text: `${i} is a part with a long name in a drawing that has as many as there may be`.padEnd(LIMITS.short, '.') })),
+  };
+  for (const [name, b] of Object.entries({ parts, stars })) {
+    assert.deepEqual(checkLesson({ ...lesson, blocks: [{ type: 'diagram', id: name, title: name, ...b }] }), [], `a lesson may hold the ${name}`);
+    for (const width of COLUMNS) {
+      for (const height of [CHAT, HIGH]) {
+        const L = fitLabels(b, { width, height });
+        assert.equal(L.labels.length, LIMITS.shapes);
+        assert.ok(L.compared <= 2000000, `${name} at ${width} by ${height}: ${L.compared} comparisons`);
       }
     }
   }
-});
-
-test('a wide column, or one not yet measured, gets the full layout', async () => {
-  const ex = JSON.parse(await readFile(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
-  const parts = ex.lesson.blocks.find((b) => b.id === 'parts');
-  for (const width of [0, 780, 1200]) {
-    const L = fitLabels(parts, width);
-    assert.equal(L.narrow, false, `${width}px`);
-    assert.deepEqual(L.labels.map((l) => l.side), layoutLabels(parts).labels.map((l) => l.side));
+  for (const b of drawings) {
+    for (const width of COLUMNS) {
+      const { compared } = fitLabels(b, { width, height: CHAT });
+      assert.ok(compared < 100000, `${b.id} at ${width}px: ${compared} comparisons`);
+    }
   }
-  assert.equal(fitLabels(parts, 316).narrow, true);
 });

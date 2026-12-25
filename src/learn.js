@@ -6,20 +6,34 @@
 //   3. teach builds an interactive lesson from a saved brief: 2D diagrams, a 3D rig that plays a move, an algorithm
 //      the engine really runs, flashcards, quizzes, practice that does not copy the sources, and footage comparison
 //      that tracks the student's hands or body against the pro's. practice sets more problems from the same brief.
+// find_photos shows the model photos from Wikimedia Commons, so that it has seen the ones it puts in a lesson.
 // The model writes the content; the server refuses what does not cite the research, copies its exercises, or does not
 // hold together. Only the algorithm engine and the footage comparison compute anything.
 import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { checkLesson, cleanLesson, cleanBrief, lessonNotes, LIMITS } from './lesson/check.js';
-import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
+import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
+import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
-import { COMMONS, findPhotos } from './media/commons.js';
+import { clip, quoted } from './page/asks.js';
+import { COMMONS, LOOK, findPhotos, lookForPhotos } from './media/commons.js';
 
-const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
+// The largest call the server takes, in bytes, over HTTP (web.js) and over stdio (server.js), and what a larger one hears. The
+// fullest lesson the limits allow, with a block of every kind, is 0.4 MB, or 1 MB in letters of three bytes.
+export const MAX_CALL = 2 * 1024 * 1024;
+export const TOO_LARGE = `This call is too large: at most ${MAX_CALL / 1024 / 1024} MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one.`;
+
+export const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// A text of at most max characters, as the limits count them. A longer one is cut after a word, or inside a very long one
+// (some languages put no spaces between words), and ends in ….
+const cut = (text, max) => {
+  const t = text.trim();
+  return t.length <= max ? t : `${clip(t, max).slice(0, -1).replace(/[\s,;:]+\S{0,24}$/, '')}…`;
+};
 
 // Web crypto, so the same code runs in Node and in a Cloudflare Worker.
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -45,6 +59,48 @@ const PREFERRED = { lesson: 'fullscreen' };
 const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
 
 const ID = /^r-[0-9a-f]{8,32}$/;
+const researchId = text(34).describe('The id save_research returned');
+
+// A tool's input, with the JSON Schema a chat reads in tools/list made once, as this file loads. The SDK asks for it at
+// every tools/list, and a hosted server answers each request with a new instance: made there, it took most of the time.
+const listed = (schema) => {
+  const standard = schema['~standard'];
+  const json = standard.jsonSchema.input({ target: 'draft-2020-12' });
+  return { '~standard': { ...standard, jsonSchema: { ...standard.jsonSchema, input: () => json } } };
+};
+// A photo's name on Wikimedia Commons, of at most the length Commons takes, as in a lesson. "File:" in front does not count.
+const photoName = z
+  .string()
+  .min(1)
+  .refine((s) => fileName(s).length <= LIMITS.file, { error: ({ input }) => `must be at most ${LIMITS.file} characters, not ${fileName(input).length}` })
+  .meta({ maxLength: LIMITS.file });
+const INPUTS = {
+  research_plan: listed(
+    z.strictObject({
+      topic: z.string().max(160).describe('What the student wants to learn'),
+      kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else'),
+      minutes: z.number().int().min(1).optional().describe('How long they have, in minutes, when they say so'),
+    }),
+  ),
+  save_research: listed(briefSchema),
+  find_photos: listed(
+    z
+      .strictObject({
+        search: z.array(z.string().min(1).max(LIMITS.short)).min(1).max(3).optional().describe('1 to 3 searches, each a few words for what the photo should show, e.g. ["bowline knot", "tying a bowline"]'),
+        files: z.array(photoName).min(1).max(LOOK.photos).optional().describe(`Or the exact names of 1 to ${LOOK.photos} files on Wikimedia Commons, the part after "File:", to see those`),
+      })
+      .refine((v) => Boolean(v.search) !== Boolean(v.files), 'Give "search" or "files", one of the two'),
+  ),
+  teach: listed(z.strictObject({ research: researchId, lesson: lessonSchema })),
+  practice: listed(
+    z.strictObject({
+      research: researchId,
+      title: text(LIMITS.title).optional(),
+      problems: problemsSchema,
+      sources: sources.describe('Ids of the research sources the problems draw on'),
+    }),
+  ),
+};
 
 // What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
 // Wikimedia Commons, which the page only loads as images.
@@ -58,9 +114,13 @@ const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS
 const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain this another way". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place.`;
 const HINT_RULE = 'Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again.';
 
+// The search takes minutes, so the student gets something to read first. Said in the same words in the instructions, in
+// the plan, which the model reads just before it searches, and in the learn prompt.
+const FIRST_WORDS = "Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes. Don't give away what the lesson will ask them to guess.";
+
 // Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
 // practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
-export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
+export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach. ${FIRST_WORDS} If they only want a quick answer, give it and offer a lesson.
 
 While the student works through a lesson, tutor them; don't lecture:
 - ${TOPIC_RULE}
@@ -96,15 +156,48 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
 
-  function researchPlan({ topic, kind }) {
+  // minutes: how long the student has, when they say so. From 8 to 14, a lesson fits as teach describes it.
+  function researchPlan({ topic, kind, minutes }) {
+    const few = minutes < 8;
     const lines = [
-      `Research plan for "${topic}" (${kind}). Do this with web search before writing any lesson:`,
-      ...[...PLAN.common, ...PLAN[kind]].map((s, i) => `${i + 1}. ${s}`),
+      `Research plan for "${topic}" (${kind}).`,
+      FIRST_WORDS,
+      ...(few ? [`They have ${plural(minutes, 'minute')}: research and teach one small part of it, in 3 or 4 blocks whatever teach's text says, and offer the rest in the chat.`] : []),
+      ...(minutes >= 15 ? [`They have ${minutes} minutes: make a lesson of about ten minutes, then the next part.`] : []),
       '',
-      `Then call save_research with what you found. It needs: ${BRIEF_LIMITS.sources[0]}+ sources (from ${BRIEF_LIMITS.domains}+ websites), ${BRIEF_LIMITS.facts[0]}+ facts and ${BRIEF_LIMITS.misconceptions[0]}+ misconceptions, each citing source ids${kind === 'skill' ? ', at least one reference (a moment in a pro video, with start and end in seconds) and safety advice' : ''}. Put the sources' own exercises in examples: practice problems will be checked against them.`,
-      'Do not invent sources or URLs: cite only pages you actually read in this conversation.',
+      ...[...PLAN.common, ...PLAN[kind]].map((s, i) => `${i + 1}. ${s}`),
+      PLAN.extra[kind],
+      `Stop with ${BRIEF_LIMITS.sources[0]} sources, the facts${kind === 'skill' ? ', the mistakes and the safety advice' : ' and the mistakes'} in hand: the student is waiting. About ${few ? '4' : '6 to 10'} searches are enough; send several at once when one doesn't need another's answer.`,
+      '',
+      'Then call save_research, with source ids on every fact and mistake.',
+      'Do not invent sources or URLs: cite only pages you found in this conversation.',
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }] };
+  }
+
+  // ---- Photos to choose from ---------------------------------------------------------------------------------------
+
+  // Each photo in words, then its picture, so there is something to choose by in a chat that shows the model no pictures.
+  // Last, what was not found and how to use what was.
+  async function seePhotos(asked) {
+    let looked;
+    try {
+      looked = await lookForPhotos(asked, { fetch: fetchImpl });
+    } catch (err) {
+      return failure(`Wikimedia Commons could not be reached (${err.message}). Try once more, or go on without photos.`);
+    }
+    const inWords = (p) =>
+      [
+        `"${p.file}"${asked.search?.length > 1 ? ` (found for "${p.searched}")` : ''}`,
+        p.says ? `Commons says it shows: ${quoted(p.says)}` : 'Commons says nothing about what it shows.',
+        `${p.width} × ${p.height} px${p.moves ? ', may move (GIF)' : ''}. Licence: ${p.license ?? 'not given'}. Author: ${p.author ?? 'not given'}.`,
+        ...(p.picture ? [] : [`No picture here: ${p.without}.`]),
+      ].join('\n');
+    const content = looked.photos.flatMap((p) => [{ type: 'text', text: inWords(p) }, ...(p.picture ? [{ type: 'image', data: p.picture.data, mimeType: p.picture.type }] : [])]);
+    const next = looked.photos.length
+      ? 'Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.'
+      : `${asked.files ? 'Search with a few words instead' : 'Try other words (fewer find more)'}, or leave the photo out.`;
+    return { content: [...content, { type: 'text', text: [...looked.notes, next].join('\n') }] };
   }
 
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
@@ -119,15 +212,26 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     } catch (err) {
       return failure(`Could not save the research: ${err.message}`);
     }
+    const { misconceptions, prerequisites = [], safety = [] } = cleanBrief(brief); // each text on one line
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${brief.sources.length} sources, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
       ...{
-        skill: ['- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment, and tries: the student does the whole move a number of times and counts how many worked, against the goal\'s target', '- a diagram of the parts and grip', '- footage: the student films their attempt and compares it with the pro references', '- a quiz on the misconceptions, and a note on safety'],
+        skill: [
+          "- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target",
+          '- a diagram of the parts and grip',
+          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn on a hinge (a balisong, gears, a key in a lock), not for parts that slide, rope, cloth, dough, paper or a whole body',
+          ...(brief.references?.length ? ['- footage, when the student wants to film themselves: they compare their attempt with the pro references'] : []),
+          '- a quiz on the misconceptions',
+        ],
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
+      "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
+      ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
+      ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
+      ...(safety.length ? ['The safety lines show on the first card as written, so the lesson need not close by repeating them.'] : []),
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { research: id } };
   }
@@ -148,8 +252,12 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const photos = await findPhotos(lesson, { fetch: fetchImpl });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
-    // The page gets only what it shows from the brief: the sources to link, the footage references and the safety notes.
-    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] });
+    // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that
+    // these and the lesson's blocks cite. A lesson with nothing to cite, such as an algorithm on its own, lists all the
+    // sources it was made from.
+    const { references = [], safety = [] } = brief;
+    const used = new Set([...lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
+    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.size === 0 || used.has(s.id)), references, safety });
     let file = null;
     if (store.saveLesson) {
       try {
@@ -159,7 +267,6 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       }
     }
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
-    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
     const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
     const problemCount = count('practice', 'problems');
@@ -176,13 +283,14 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
             `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
             Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
             ...photos.notes,
+            ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
       ...(practice ? [] : lessonNotes(lesson)),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
-      ...(practice ? [] : ['The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.']),
+      ...(practice ? [] : [`The page opens on the goal${media.lesson ? ', its photo' : ''} and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.`]),
       `Tutor, don't lecture. ${TOPIC_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
@@ -197,50 +305,60 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
   async function practice({ research, title, problems, sources }) {
     const brief = await findBrief(research);
     if (!brief) return failure(MISSING(research));
-    const lesson = { topic: title ?? `Practice: ${brief.topic}`, goal: `More practice on ${brief.topic}, new problems each time.`, blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }] };
+    // Research takes a longer topic than a heading or a goal holds with the words round it.
+    const about = (before, after, max) => `${before}${cut(brief.topic, max - before.length - after.length)}${after}`;
+    const lesson = {
+      topic: title ?? about('Practice: ', '', LIMITS.title),
+      goal: about('More practice on ', ', new problems each time.', LIMITS.goal),
+      blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }],
+    };
     return render(research, brief, lesson, { practice: true });
   }
 
   // ---- Tools -------------------------------------------------------------------------------------------------------
 
-  const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
+  const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). It works for any topic: a skill (a balisong trick, a dance move), an algorithm or a concept.
 
-The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
+The page opens on the goal, its photo and every step's title, with "Start" and "Test me first" (from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap: they explain the goal in their own words, sent to you, and see what to go over. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
 
 Make a lesson someone can learn from now:
 - One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
-- Write "goal" as one sentence: what they will be able to do.
+- Write "goal" as one sentence that starts with a verb: what they will be able to do ("Explain why ice floats."). The recap asks it back as a question.
 - Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
 - Give every block a "summary": a short line, about 40 characters, that says what the step is for and does not repeat its title ("Guess first: what does a sorted list do?"). The page shows it under the step's name in the outline of steps.
 - One idea per note, and one action per step, starting with a verb.
+- When a rule doesn't hold everywhere, say where it stops, in the block that gives it ("on most coasts").
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
 - Ask a predict question before the block that shows its answer, not after.
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
-- Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
-- Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
-- Add "again" to choice and predict questions and number and text problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
+- Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
+- Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss that does not give the answer away.
+- Add "again" to choice and predict questions and to number, text and choice problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.
+- Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
 
 Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
-Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Add "alt": what the photo shows. A file that does not exist is refused.
+Photos make a lesson faster to follow. Give the lesson an "image" of the goal (the result, done right), and give steps an "image" where a photo shows the move or the state better than words. Use photos you have seen: find_photos shows them, each with the exact name for "file". A step's photo has to show what the step says at that moment, from the student's side where that matters. When two parts could be mixed up, name them in the caption ("the taped tip is the tail"); "alt" is what is really in the picture. "search" is for when the exact picture does not matter. A GIF loops with no way to stop it, so prefer a still unless the motion is the point. A file that does not exist is refused.
 
-Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
-- note: a few short sentences, with an optional photo.
-- diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand. Labels go in the margins.
+Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice, code) must cite the research's source ids in "sources".
+- note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces, as in every text but code.
+- diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand, each label in or by its shape.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
-- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. Use it to show a physical move, e.g. a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end.
+- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. It can be anything made of stiff parts that turn (gears, a lock, planets, a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end), and the whole of it can slide; not rope, cloth, dough, paper or a whole body. Tones: ink (dark blue-grey), metal (light grey), wood (brown), skin (tan), accent (orange), paper (cream), blue, green. The key under it shows each part's id, or its label on the steps' diagram, so make ids words a student can read.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
-- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. No input(). Add notes on the lines that trip people up ({line, text}): the student taps a line number to read one (a predict block's open after the guess, and must not give away what it prints). When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to 3 other languages, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes; on a predict block they open after the guess). They are shown in tabs, not run.
-- cycle, compare, flashcards.
-- quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
-- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
+- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up: the student taps a line number to read one. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages, in tabs and not run, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes).
+- cycle: stages in order, each with what happens in it; loop, when the last leads back to the first.
+- compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.
+- flashcards: cards to turn over, for what has to be known by heart: terms, signs, numbers.
+- quiz: choice and predict, order (items in the right order, each clear on its own: the page shuffles them), label (put a diagram's labels back). Options are alike in length and form, and each wrong one is a mistake learners make. They show in the order written, so vary the place of the right one. Each wrong option has a "why" (null for the right one), read before a second try: say what is wrong with that option, and leave the right answer and the way to it for them to find.
+- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem "wrong": 1 to ${LIMITS.wrong} likely wrong answers, each with a "why" that says what went wrong on the way there, without the right answer.
 
-A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
+The lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store and the same page.
@@ -252,8 +370,8 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       'research_plan',
       {
         title: 'Plan the research',
-        description: 'Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept). Call it first, then search, then save_research.',
-        inputSchema: z.strictObject({ topic: z.string().max(160).describe('What the student wants to learn'), kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else') }),
+        description: 'Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept), and when to stop. Call it first, then search, then save_research.',
+        inputSchema: INPUTS.research_plan,
         annotations: { readOnlyHint: true },
       },
       researchPlan,
@@ -263,10 +381,21 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       'save_research',
       {
         title: 'Save the research',
-        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill at least one pro video reference (start and end in seconds) and safety advice. Returns the research id for teach and practice.`,
-        inputSchema: briefSchema,
+        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with their real URLs, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. Returns the research id for teach and practice.`,
+        inputSchema: INPUTS.save_research,
       },
       saveResearch,
+    );
+
+    server.registerTool(
+      'find_photos',
+      {
+        title: 'Find photos',
+        description: 'Shows you photos from Wikimedia Commons to choose from for a lesson: for each one its exact file name, what Commons says it shows, and a small picture, so you have seen a photo before you use it. Call it in place of web searches for pictures, for a photo of the goal and of a step a photo shows better than words. Give "search" or "files", one of the two. The words you search with name what the photo should show, and nothing about the student.',
+        inputSchema: INPUTS.find_photos,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      seePhotos,
     );
 
     registerAppTool(
@@ -275,7 +404,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       {
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
-        inputSchema: z.strictObject({ research: z.string().describe('The id save_research returned'), lesson: lessonSchema }),
+        inputSchema: INPUTS.teach,
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
       teach,
@@ -287,12 +416,7 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
       {
         title: 'More practice',
         description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. Same problem format as teach's practice block.",
-        inputSchema: z.strictObject({
-          research: z.string().describe('The id save_research returned'),
-          title: z.string().optional(),
-          problems: problemsSchema,
-          sources: z.array(z.number().int()).describe('Ids of the research sources the problems draw on'),
-        }),
+        inputSchema: INPUTS.practice,
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },
       practice,
@@ -343,8 +467,9 @@ A lesson that breaks a rule is refused with every problem listed: fix them all a
 
     const LEARN_STEPS = [
       'Ask what the student wants to learn and what they already know, if that is not clear.',
-      'Call research_plan with the topic and its kind (skill, algorithm or concept).',
-      'Search the web as it says. Read the sources; do not write from memory.',
+      'Call research_plan with the topic, its kind (skill, algorithm or concept) and, if they said, how many minutes they have.',
+      FIRST_WORDS,
+      'Search the web as the plan says, and stop when it says. Read the sources; do not write from memory.',
       'Call save_research with the brief. If it is refused, fix every problem it lists and send it again.',
       'Call teach with the research id and a lesson that is a path: a short idea, then something to do with it (predict, run, try a step, answer), then the next idea. Mix something to see (diagram, rig, algorithm), something to do (code, steps, footage) and something to check (quiz, practice).',
       'Stay with the student as a tutor: when they ask for help, ask what they think or give a hint before the answer; answer from the sources; and when they finish the practice, call practice for new problems aimed at what they missed.',

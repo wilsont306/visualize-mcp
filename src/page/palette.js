@@ -22,8 +22,9 @@ export function cssTokens() {
     .join('\n  ');
 }
 
-// The parts of a 3D model, by the tone the lesson gives each, with their edges in ink, and the skeleton drawn over a
-// clip, which wears the accent; and the light on the model, from above and off the floor. One set for both looks: the
-// stage behind them keeps one ground.
-export const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2' };
+// The parts of a 3D model, by the tone the lesson gives each, the same in both looks, and the line of their edges, which
+// stands out on the ground of each look; the skeleton drawn over a clip wears the accent; and the light on the model,
+// from above and off the floor.
+export const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2', blue: '#4a7fb5', green: '#5f9a6b' };
+export const EDGES = { light: '#2b3448', dark: '#dedcd1' };
 export const LIGHTS = { sky: '#ffffff', floor: '#b8b0a0' };

@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { createLearn } from '../src/learn.js';
+import { createLearn, MAX_CALL } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
@@ -23,13 +23,10 @@ const BALI = await load('balisong-y2k');
 const QUICK = await load('quicksort');
 const PY = await load('python-basics');
 
-let client;
-let tmp;
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
-  client = new Client({ name: 'learn-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp } }));
-});
+// Started before any test is there, so that after() can close it even when no test here has the name asked for.
+const tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
+const client = new Client({ name: 'learn-test', version: '0.0.0' });
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 after(async () => {
   await client.close();
   await rm(tmp, { recursive: true, force: true });
@@ -44,10 +41,10 @@ async function call(name, args) {
   }
 }
 
-test('the tools are research_plan, save_research, teach and practice; teach shows the lesson page and practice the practice page', async () => {
+test('the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(byName).sort(), ['practice', 'research_plan', 'save_research', 'teach']);
+  assert.deepEqual(Object.keys(byName).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
   assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);
@@ -190,6 +187,24 @@ test('the page is built once, however many server instances read it', async () =
   assert.equal(builds, 1);
 });
 
+test('the tools’ schemas are turned into JSON once, however many server instances list them', async () => {
+  // As the server sends it: in memory, a message is handed over as it is.
+  const build = createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>' });
+  const list = async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await (await build()).connect(a);
+    const reply = new Promise((resolve) => (b.onmessage = resolve));
+    await b.start();
+    await b.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const { result } = await reply;
+    await b.close();
+    return result.tools.map((t) => t.inputSchema.properties);
+  };
+  const [first, second] = [await list(), await list()];
+  assert.equal(first.length, 5);
+  first.forEach((properties, i) => assert.ok(properties && properties === second[i]));
+});
+
 test('the lesson page asks for the tracker domains and the camera, and nothing else', async () => {
   const r = await client.readResource({ uri: await addressOf(client) });
   const ui = r.contents[0]._meta.ui;
@@ -198,7 +213,7 @@ test('the lesson page asks for the tracker domains and the camera, and nothing e
   assert.match(r.contents[0].text, /<title>Lesson<\/title>/);
 });
 
-test('research_plan asks a skill for pro footage and safety', async () => {
+test('research_plan asks a skill for safety advice, and for a pro video if one turns up', async () => {
   const r = await call('research_plan', { topic: 'Balisong Y2K rollover', kind: 'skill' });
   assert.match(r.text, /professional or expert video/);
   assert.match(r.text, /safety/i);
@@ -209,6 +224,18 @@ test('teach refuses a lesson without saved research', async () => {
   const r = await call('teach', { research: 'r-00000000', lesson: QUICK.lesson });
   assert.equal(r.refused, true);
   assert.match(r.text, /Research comes first/);
+});
+
+test('a call that is too large is answered with how large one may be and what to do, and the next one is taken', async () => {
+  const saved = await call('save_research', QUICK.research);
+  const lesson = (length) => ({ research: saved.data.research, lesson: { ...QUICK.lesson, topic: 'x'.repeat(length) } });
+  // The rest of the lesson and the call round it take about 10 kB.
+  const taken = await call('teach', lesson(MAX_CALL - 20_000));
+  assert.match(taken.text, /^Lesson refused\..*\n- topic: must be at most 120 characters/);
+  const large = await call('teach', lesson(MAX_CALL));
+  assert.equal(large.refused, true);
+  assert.match(large.text, /^This call is too large: at most 2 MB\. .*send a shorter one/);
+  assert.equal((await call('teach', { research: saved.data.research, lesson: QUICK.lesson })).refused, false);
 });
 
 test('research is refused with every problem listed', async () => {
@@ -234,7 +261,9 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     assert.equal((await stat(file)).mode & 0o777, 0o600);
     const baked = JSON.parse((await readFile(file, 'utf8')).match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
     assert.deepEqual(baked.lesson, ex.lesson);
-    assert.deepEqual(baked.brief.sources, ex.research.sources);
+    const { sources, references = [], safety = [] } = ex.research;
+    const used = new Set([...ex.lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
+    assert.deepEqual(baked.brief.sources, sources.filter((s) => used.has(s.id)), 'the sources of what the page shows');
     assert.deepEqual(r.data, baked, 'the result carries what the page shows, for hosts that render it inline');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
     assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
@@ -291,9 +320,9 @@ test('the "again" rule names the questions and problems that take one, and each 
   const takers = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf.filter((k) => k.properties.again);
   const questions = takers('quiz', 'questions');
   const problems = takers('practice', 'problems');
-  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(' and ');
-  assert.equal(`${kinds(questions)} questions and ${kinds(problems)} problems`, 'choice and predict questions and number and text problems');
-  assert.match(teach.description, /^- Add "again" to choice and predict questions and number and text problems\b/m);
+  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(', ').replace(/, (\w+)$/, ' and $1');
+  assert.equal(`${kinds(questions)} questions and to ${kinds(problems)} problems`, 'choice and predict questions and to number, text and choice problems');
+  assert.match(teach.description, /^- Add "again" to choice and predict questions and to number, text and choice problems\b/m);
   for (const k of [...questions, ...problems]) {
     const { again, ...own } = k.properties;
     for (const field of Object.keys(own).filter((f) => !(f in again.properties))) {
