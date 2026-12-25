@@ -100,13 +100,15 @@ export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1
 // What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
 // the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
 const TEN = 10;
+// The least a lesson can be cut to: the opening, a note, a question and the recap take about four minutes.
+const LEAST = 4;
 // Whether the student has less time than a lesson takes as teach describes it.
 export const isFew = (minutes) => minutes < 8;
 export function timeNote(lesson, { minutes, references } = {}) {
   const { all, steps } = secondsOf(lesson, references);
   const said = minutesSaid(all);
   const few = isFew(minutes);
-  if (all <= (few ? minutes : TEN) * 60 * 1.25) return null; // about as long is near enough
+  if (all <= (few ? Math.max(minutes, LEAST) : TEN) * 60 * 1.25) return null; // about as long is near enough
   const longest = lesson.blocks
     .map((b, k) => [b.id, steps[k]])
     .sort((a, b) => b[1] - a[1])

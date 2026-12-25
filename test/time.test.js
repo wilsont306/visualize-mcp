@@ -62,6 +62,13 @@ test('teach says when a lesson takes longer than about ten minutes, or than the 
   const [short] = await taught(QUICK, 5);
   assert.match(short, /^It takes about 12 min, more than the 5 they have\. /);
   assert.equal(timeNote({ goal: 'x', blocks: PY.lesson.blocks.slice(0, 2) }), null);
+  // Two minutes, or one, can't hold the shortest of lessons, and nothing is left to cut there.
+  const { questions, ...quiz } = QUICK.lesson.blocks.find((b) => b.type === 'quiz');
+  const least = { goal: QUICK.lesson.goal, blocks: [QUICK.lesson.blocks.find((b) => b.type === 'note'), { ...quiz, questions: questions.slice(0, 1) }] };
+  for (const minutes of [1, 2, 3]) {
+    assert.equal(timeNote(least, { minutes }), null);
+    assert.match(timeNote(QUICK.lesson, { minutes }), new RegExp(`more than the ${minutes} they have\\. Unless they have begun, cut it`));
+  }
 });
 
 test('research_plan passes the few minutes a student has on to save_research, which takes a whole number of them', async () => {
