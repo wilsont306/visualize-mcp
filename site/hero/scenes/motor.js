@@ -1,20 +1,47 @@
-// An electric motor, cut across its shaft: what its parts are called and do, where their names stand, and how near one can go.
-import { place, plan } from '../plans/motor.js';
-import { can, HEIGHTS } from '../plans/motor.js';
+// An electric motor, cut across its shaft: what its parts are called and do, where their names stand, and what one sees when one goes up to them.
+import { CELL, FLOOR, RING, UP, WALL, WIRES, can, cable, place, plan, rule, sign } from '../plans/motor.js';
 
+// What each part is called, and what it does in a few words.
 const PARTS = {
-  magnet: ['Magnet', 'Pushes on every wire that carries current'], coil: ['Coil', 'One long copper wire, wound round the core'], commutator: ['Commutator', 'A split ring: it swaps the current every half turn'],
-  brush: ['Brush', 'Presses on the ring and lets the current in'], core: ['Iron core', 'Leads the magnets’ field through the coil'], battery: ['Battery', 'Drives the current round, from plus to minus'],
-  housing: ['Housing', 'Thin steel that holds everything'], shaft: ['Shaft', 'What turns is fixed on it'], holder: ['Holder', 'Keeps the brush in its place'], field: ['Field', 'Goes from the north pole to the south pole'], push: ['Push', 'Up on one side, down on the other: so it turns'], cable: ['Wire', 'Brings the current in, or takes it back'],
+  magnet: ['Magnet', 'Stays still, and its field pushes on the coil'], coil: ['Coil', 'One long wire, wound round the iron core'], commutator: ['Commutator', 'Swaps the current’s way every half turn'],
+  brush: ['Brush', 'Rubs on the ring and hands the current on'], core: ['Iron core', 'Leads the field right through the coil'], battery: ['Battery', 'Keeps the current going round'],
+  current: ['Current', 'It comes up on this side, and goes down on the other'], field: ['Field', 'It runs from the north pole to the south pole'], push: ['Push', 'Always at right angles to the field and the current'],
+  gap: ['Gap', 'When it passes the brushes, the current swaps its way'], lead: ['Wire to the coil', 'Joins one half of the ring to the coil'], shaft: ['Shaft', 'Turns with the core, and drives the wheel or the fan'], spring: ['Spring', 'Keeps the brush pressed on the ring'], holder: ['Holder', 'Lets no current through'],
+  sheet: ['Iron sheets', 'Thin ones stay cooler than one thick block'], back: ['Back of the coil', 'Each wire goes round here, and up again on the other side'], housing: ['Housing', 'Steel that leads the field back round'], cable: ['Wire', 'Brings the current in, or takes it back'],
 };
-const OWN = { housing: 'magnet', shaft: 'core', holder: 'brush', field: 'magnet', push: 'coil', cable: 'battery' };
+// From far the small parts count as the one they belong to.
+const OWN = { housing: 'magnet', shaft: 'commutator', gap: 'commutator', lead: 'coil', holder: 'brush', spring: 'brush', field: 'magnet', push: 'coil', current: 'coil', back: 'coil', sheet: 'core', cable: 'battery' };
 
-const LAYOUTS = {
-  wide: { fit: { tall: 5.67, wide: 9.4, words: 190 }, rest: -2.25, names: [['magnet', [-2.6, -.72], .2, [-5.0, -.7]], ['core', [-1.02, .5], .32, [-4.8, 1.75]], ['brush', [.12, -.98], .58, [1.35, -1.72]], ['commutator', [.6, -.16], .62, [1.95, -.78]], ['coil', [1.78, .2], .44, [2.0, .35]], ['battery', [5.72, .45], .44, [4.85, .5]]] },
-  phone: { fit: { tall: 6.9, wide: 6.5, words: 0 }, rest: -.9, over: true, names: [['magnet', [-2.5, -.72], .2, [-2.6, -3.3]], ['commutator', [.1, -.6], .62, [.02, -3.3]], ['coil', [1.6, -.4], .44, [2.55, -3.3]]] },
+/* ---- Up close ---- */
+// What one sees when one goes up to a part: the middle of it, how many units around it, how steeply and from which side, and the smaller parts with a name there: the place its line goes to, and where the name stands,
+// from the middle to the right and down, 1 being as far as one sees. `there` is where one has clicked, or where the line of its name ends: what is there twice one sees where one has clicked.
+const near = (L, phone) => {
+  const on = (u, v, h) => place(L, [u, v], h), [x, , z] = on(0, 0, 0), side = ([a]) => (a < x ? -1 : 1), end = ([, , c]) => (c < z ? -1 : 1), off = ([a, b, c], d, e, f) => [a + d, b + e, c + f];
+  const views = {
+    magnet: (there) => { const s = side(there); return { at: on(s * 2.2, 0, .1), r: 1.25, rise: 50, turn: -s * .3, inner: [['field', on(s * 2.07, -.36, .3), [-s * 1.1, -.8]], ['housing', on(s * 3.04, .3, UP.housing), [s, .85]]] }; },
+    coil: (there) => { const s = side(there), { at, field, current, push } = rule(L, s); return { at: off(at, 0, .2, 0), r: .95, rise: 46, turn: .5, inner: [['current', off(current[s < 0 ? 1 : 0], 0, -.1, 0), [-.55, -.9]], ['field', off(field[1], -.1, 0, 0), [1.1, .35]], ['push', off(push[1], 0, 0, -s * .1), s < 0 ? [1, -.62] : [-1, .6]]] }; },
+    commutator: () => ({ at: on(.05, 0, .45), r: .98, rise: 50, turn: -.2, inner: [['gap', on(.57, 0, UP.core), [1.15, .1]], ['shaft', on(.02, .08, UP.shaft), [-1.05, .5]], ['lead', on(.9, -.72, .5), [1.05, -.75]]] }),
+    brush: (there) => { const e = end(there); return { at: on(0, e * 1.2, .5), r: .72, rise: 50, turn: -.25, inner: [['spring', on(.1, e * 1.46, .55), [1.1, -.45]], ['holder', on(-.22, e * 1.3, UP.holder), [-1.1, .3]]] }; },
+    core: () => ({ at: on(-.35, 1.35, 0), r: .95, rise: 38, turn: -.2, inner: [['sheet', on(-.7, 1.17, .1), [-1.05, -.4]], ['back', on(-.55, 1.45, -.3), [-1.05, .75]]] }),
+    battery: () => ({ at: on(L.battery ?? L.ends, 0, .3), r: 1.45, rise: 54, inner: L.battery ? [['cable', on(...sign(L, 1)[1], .5), [-1, .85]]] : [] }),
+    field: (there) => { const s = side(there); return { at: on(s * 2.05, 0, .3), r: .6, rise: 56 }; }, current: (there) => { const { at } = rule(L, side(there)); return { at: off(at, 0, .35, 0), r: .6, rise: 40, turn: .5 }; }, push: (there) => { const s = side(there); return { at: off(rule(L, s).at, 0, .24, s * .3), r: .6, rise: 46, turn: .5 }; },
+    gap: () => ({ at: on(.55, 0, .45), r: .4, rise: 56 }), shaft: () => ({ at: on(0, 0, .7), r: .5, rise: 48 }), lead: () => ({ at: on(.9, -.7, .5), r: .5, rise: 54 }), spring: (there) => ({ at: on(0, end(there) * 1.47, .5), r: .4, rise: 50 }), holder: (there) => ({ at: on(0, end(there) * 1.5, .5), r: .62, rise: 52 }),
+    sheet: () => ({ at: on(-.7, 1.2, .05), r: .42, rise: 34, turn: -.4 }), back: () => ({ at: on(-.6, 1.5, -.35), r: .7, rise: 48, turn: -.3 }), housing: (there) => ({ at: there, r: .7, rise: 50 }), cable: (there) => ({ at: there, r: .8, rise: 54 }),
+  };
+  void RING; void CELL; void cable; void WIRES; void phone;
+  return (part, there) => { const view = views[part]?.(there); return view && { rise: 50, turn: 0, inner: [], ...view }; };
 };
+
+/* ---- The whole picture ---- */
+// `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest.
+// Names: the part, the place on the page where its line ends, how high above it, and where the name stands, counted from the middle of the picture; `over`: they stand in a row above it, with their lines going down.
+const LAYOUTS = {
+  wide: { fit: { tall: 5.67, wide: 9.4, words: 190 }, rest: -2.09, names: [['core', [-.93, .9], UP.core, [-4.8, 1.75]], ['magnet', [-2.6, -.72], UP.magnet, [-5, -.7]], ['brush', [.12, -.98], UP.brush, [1.75, -1.72]], ['commutator', [.6, -.16], UP.ring, [1.98, -.78]], ['coil', [1.78, .2], UP.coil, [2.02, .35]], ['battery', [5.72, .45], .44, [4.85, .5]]] },
+  phone: { fit: { tall: 6.9, wide: 6.5, words: 0 }, rest: -.79, over: true, names: [['magnet', [-2.5, -.72], UP.magnet, [-2.6, -3.3]], ['commutator', [.1, -.6], UP.ring, [.02, -3.3]], ['coil', [1.6, -.4], UP.coil, [2.55, -3.3]]] },
+};
+
 export default {
   name: 'motor', parts: PARTS, own: OWN,
-  layout(phone) { const L = plan(phone), { names, ...rest } = LAYOUTS[phone ? 'phone' : 'wide']; return { eye: L.eye, ...rest, names: names.map(([part, p, h, to]) => [part, place(L, p, h), to]), near: () => undefined }; },
-  ground(phone) { const L = plan(phone), hole = can(.05).map((p) => { const [x, , z] = place(L, p, .26); return [x, z]; }).reverse(); return { bounds: L.bounds, heights: HEIGHTS, hole: [hole] }; },
+  layout(phone) { const L = plan(phone), { names, ...rest } = LAYOUTS[phone ? 'phone' : 'wide']; return { eye: L.eye, ...rest, names: names.map(([part, p, h, to]) => [part, place(L, p, h), to]), near: near(L, phone) }; },
+  ground(phone) { const L = plan(phone); return { bounds: L.bounds, heights: [FLOOR, 1.1], hole: [can(WALL / 3).map((p) => { const [x, , z] = place(L, p, UP.housing); return [x, z]; }).reverse()] }; },
 };

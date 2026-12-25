@@ -1,98 +1,109 @@
 // Cuts an electric motor, open across its shaft, out of sheets. Runs in the worker; the plan says where everything lies.
-import { Pile, TAU, disc, mix, ringed, steps, tint } from '../sheets.js';
+import { Pile, V, TAU, mix, steps, tint } from '../sheets.js';
 import { letters, shapes } from '../letters.js';
-import { BRUSH, CELL, CORE, HEIGHTS, LINES, SHAFT, SLEEVE, SPRING, WIRE, WIRES, arrow, bow, brush, cable, can, cell, half, holder, inside, lead, magnet, place, plan, push, wall, way } from '../plans/motor.js';
+import { CELL, CORE, FLOOR, LINES, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, place, plan, push, rule, shaft, sight, sign, spin, turn, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in. North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
-const INK = 0x1f2f57, P = {
-  north: [0xb8463f, 0xee8f7f], northInk: 0x7a2323, south: [0x5577c4, 0xa9c0ee], southInk: 0x243c80, copper: [0xc98a3c, 0xf3cd92], copperInk: 0x74480f, field: [0x8b86c9, 0xc3bfe9], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
-  steel: [0x9cb3da, 0xf7f9fe], steelInk: 0x5d77a8, rim: 0xf6f8fd, floor: 0xd3dff3, cream: [0xd9c48f, 0xfaf1d8], creamInk: 0x7d6a35, carbon: [0x39435f, 0x7f8aa8],
+// NEAR: from how many pixels to a unit the small things show.
+const NEAR = 115, INK = 0x1f2f57, P = {
+  north: [0xb8463f, 0xee8f7f], northInk: 0x7a2323, south: [0x5577c4, 0xa9c0ee], southInk: 0x243c80, gold: [0xc98a3c, 0xf3cd92], goldInk: 0x74480f, field: [0x6f69b5, 0x9a95d2], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
+  steel: [0x9cb3da, 0xf7f9fe], steelInk: 0x5d77a8, rim: 0xf6f8fd, floor: 0xd3dff3, cream: [0xe6d5a6, 0xfaf1d8], creamInk: 0x7d6a35, carbon: [0x55607f, 0x7f8aa8],
 };
-const FLOOR = HEIGHTS[0];
 
 export function* parts(phone) {
   const L = plan(phone), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use });
-  // What lies on the page at (u, v) from the shaft, there where one sees it so high up. A thing goes straight down from its upper face.
-  const at = (h) => (p) => { const [x, , z] = place(L, p, h); return [x, z]; }, on = ({ outer, holes }, h) => ({ outer: outer.map(at(h)), holes: holes.map((l) => l.map(at(h))) }), spot = (p, h) => place(L, p, h), round = (r, [u, v] = [0, 0], n = Math.max(20, Math.round(r * 60))) => ({ outer: bow(r, 0, TAU, [u, v], n).slice(1), holes: [] });
+  // What lies on the page at [u, v] from the shaft, there where one sees it so high up. A thing goes straight down from its upper face.
+  const spot = (p, h) => place(L, p, h), at = (h) => (p) => { const [x, , z] = spot(p, h); return [x, z]; }, on = ({ outer, holes }, h) => ({ outer: outer.map(at(h)), holes: holes.map((l) => l.map(at(h))) }), beside = ({ outer, holes }, u) => ({ outer: outer.map(([a, b]) => [a + u, b]), holes });
+  const print = (p, words, u, v, size, h, top = INK) => { for (const s of shapes(letters(words, u, v + size * .34, size, .5))) p.sheet(on(s, h), { y: h, t: .02, top, side: top, bevel: .003 }); };
+  // A wire as a pen draws it: round, with a line along either side of it as the reader sees them
+  const wire = (p, points, r, { top, print, pen, sides = 8 }) => { const l = points.map((q) => V(...q)), thick = typeof r === 'function' ? r : () => r; p.rod(points, r, { top, print, sides }); for (const s of [-1, 1]) p.pen(l.map((q, i) => { const along = l[Math.min(l.length - 1, i + 1)].clone().sub(l[Math.max(0, i - 1)]); return q.clone().addScaledVector(along.cross(sight(L, q)).normalize(), s * thick(i / (l.length - 1))).toArray(); }), pen); };
+  const dart = (p, [from, to], { top, print, pen }) => { const a = V(...from), b = V(...to), n = a.clone().lerp(b, 1 - .2 / a.distanceTo(b)); wire(p, [a.toArray(), n.toArray()], .03, { top, print, pen, sides: 10 }); wire(p, [n.toArray(), b.toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); wire(p, [n.toArray(), n.clone().lerp(b, -.012).toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); };   // an arrow that stands in space
 
   /* The housing: a rim of thin steel, and inside it goes down to a pale floor */
   {
-    const rim = pile(), bowl = pile(), top = .26, wide = (d) => on({ outer: can(d), holes: [can(inside + d / 2).reverse()] }, top), n = 5, tone = steps(0xeef3fb, P.steel[0], n + 1);
-    rim.sheet(on(wall, top), { y: top, t: .055, top: P.rim, side: 0xd3def2, print: 0xe4ebf8, pen: [INK, 1.5, 1.7] });
-    for (let i = 0; i < n; i++) bowl.sheet(wide(i % 2 ? .016 : .03), { y: top - .07 - i * .2, t: .185, top: tone[i], side: tint(tone[i], 0xffffff, .45), print: P.floor, bevel: .012, pen: [P.steelInk, .4, 0] });
-    bowl.sheet(on({ outer: can(.05), holes: [] }, top), { y: FLOOR, t: .03, top: tone.at(-1), print: P.floor }); yield thing('housing', rim); yield thing('housing', bowl);
+    const rim = pile(), bowl = pile(), h = UP.housing, n = 5, tone = steps(0xeef3fb, P.steel[0], n + 1);
+    rim.sheet(on(wall(), h), { y: h, t: .055, top: P.rim, side: 0xd3def2, print: 0xe4ebf8, pen: [INK, 1.5, 1.7] });
+    for (let i = 0; i < n; i++) bowl.sheet(on(wall(i % 2 ? .02 : .034), h), { y: h - .07 - i * .2, t: .185, top: tone[i], side: tint(tone[i], 0xffffff, .45), print: P.floor, bevel: .012, pen: [P.steelInk, .4, 0] });
+    bowl.sheet(on({ outer: can(WALL / 2), holes: [] }, h), { y: FLOOR, t: .03, top: tone.at(-1), print: P.floor }); yield thing('housing', rim); yield thing('housing', bowl);
   }
 
   /* The magnets: thick curved blocks */
   for (const side of [-1, 1]) {
-    const p = pile(), top = .18, [deep, pale] = side < 0 ? P.north : P.south, ink = side < 0 ? P.northInk : P.southInk, n = 6, tone = steps(pale, deep, n + 2);
-    for (let i = 0; i < n; i++) p.sheet(on(magnet(side, i % 2 ? .014 : 0), top), { y: top - i * .163, t: .15, top: tone[i ? i + 1 : 0], side: tone[i + 1], lip: tint(tone[i], 0xffffff, .35), print: tone[1], pen: i ? [ink, .45, 0] : [ink, 1.3, 1.6] });
-    const [name] = shapes(letters(side < 0 ? 'N' : 'S', side * 2.57, .62 * .34, .62, .5)); p.sheet(on(name, top + .02), { y: top + .02, t: .022, top: INK, side: INK, print: INK, bevel: .004 }); yield thing('magnet', p);
+    const p = pile(), h = UP.magnet, [deep, pale] = side < 0 ? P.north : P.south, ink = side < 0 ? P.northInk : P.southInk, n = 6, tone = steps(pale, deep, n + 2);
+    for (let i = 0; i < n; i++) p.sheet(on(magnet(side, i % 2 ? .014 : 0), h), { y: h - i * .163, t: .15, top: tone[i ? i + 1 : 0], side: tone[i + 1], lip: tint(tone[i], 0xffffff, .35), print: tone[1], pen: i ? [ink, .45, 0] : [ink, 1.3, 1.6] });
+    print(p, side < 0 ? 'N' : 'S', side * 2.57, 0, .62, h + .02); yield thing('magnet', p);
   }
 
-  /* The core: thin sheets of iron, one behind the other */
+  /* The core: thin sheets of iron, one behind the other, and rivets that hold them */
   {
-    const p = pile(), top = .3, n = 11, down = (top - FLOOR) / n, disc = on(round(CORE), top), small = on(round(CORE - .014), top);
-    for (let i = 0; i < n; i++) p.sheet(i % 2 ? small : disc, { y: top - i * down, t: down * .86, top: i ? 0xb7c5e0 : 0xc6d2e9, side: i % 2 ? 0x9fb1d3 : 0xd5dff1, print: 0xd6dfef, pen: i ? [P.steelInk, .4, 0] : [INK, 1.4, 1.7] });
+    const p = pile(), h = UP.core, n = 7, down = .078; for (let i = 0; i < n; i++) p.sheet(on(circle(CORE - (i % 2 ? .014 : 0)), h), { y: h - i * down, t: down * .86, top: i ? 0xa3b4d6 : 0xbccae5, side: i % 2 ? 0x8ea2c9 : 0xcbd7ed, print: 0xd0daed, pen: i ? [P.steelInk, .45, 0] : [INK, 1.4, 1.7] });
     yield thing('core', p);
   }
 
-  /* The coil: the ends of its wires, copper in a skin of varnish, with a dot where the current comes towards the reader and a cross where it goes away; and the wires that go to the ring */
+  /* The coil: its wires, cut through, copper in a skin of varnish; each goes round behind the core and comes back at the other side. A dot says where the current comes towards the reader, and a cross where it goes away. */
   {
-    const p = pile(), sign = pile(), top = .42;
-    for (const { side, at: c } of WIRES) {
-      p.sheet(on(round(WIRE, c, 22), top), { y: top, t: top - FLOOR, top: 0xb9742c, side: 0xe0a458, lip: 0xf3cd92, print: 0xe2ab63, bevel: .012, pen: [P.copperInk, 1, 1.25] }).sheet(on(round(WIRE - .03, c, 20), top + .012), { y: top + .012, t: .014, top: 0xf6d09a, side: 0xe9b873, print: 0xf3cd92, bevel: .004 });
-      const [u, v] = c, h = top + .024; if (way(side) > 0) sign.sheet(on(round(.042, c, 14), h), { y: h, t: .012, top: INK, print: INK, bevel: 0 });
-      else for (const s of [-1, 1]) { const e = .062, w = .0115, l = [[-e, -w], [e, -w], [e, w], [-e, w]].map(([a, b]) => [u + (a - s * b) * .7071, v + (s * a + b) * .7071]); sign.sheet(on({ outer: l, holes: [] }, h), { y: h, t: .012, top: INK, print: INK, bevel: 0 }); }
+    const p = pile(), signs = pile(), h = UP.coil, copper = { top: 0xe3a85c, print: 0xe2ab63, pen: [P.goldInk, .85, 1] };
+    for (const one of WIRES) {
+      if (one.side > 0) wire(p, turn(one).map((q) => { const [x, z] = at(h)(q.p); return [x, q.h, z]; }), WIRE, copper);
+      const { side, at: c } = one, [u, v] = c, top = h + .012; p.sheet(on(circle(WIRE, c, 22), h), { y: h, t: .05, top: 0xb9742c, side: 0xe0a458, print: 0xe2ab63, bevel: .006, pen: [P.goldInk, 1, 1.25] }).sheet(on(circle(WIRE - .03, c, 20), top), { y: top, t: .014, top: 0xf6d09a, side: 0xe9b873, print: 0xf3cd92, bevel: .004 });
+      if (current(side) > 0) signs.sheet(on(circle(.043, c, 14), top + .012), { y: top + .012, t: .012, top: INK, print: INK, bevel: 0 });
+      else for (const s of [-1, 1]) { const e = .064, w = .012; signs.sheet(on({ outer: [[-e, -w], [e, -w], [e, w], [-e, w]].map(([a, b]) => [u + (a - s * b) * Math.SQRT1_2, v + (s * a + b) * Math.SQRT1_2]), holes: [] }, top + .012), { y: top + .012, t: .012, top: INK, print: INK, bevel: 0 }); }
     }
-    for (const side of [1, -1]) { const l = lead(side, 18), h = (t) => mix(.52, .44, t); p.strip(l.map((c, i) => spot(c, h(i / (l.length - 1)))), .12, { t: .06, top: 0xecb566, side: 0xc98a3c, print: 0xf3cd92, pen: [P.copperInk, 1, 1.25] }); }
-    yield thing('coil', p); yield thing('coil', sign, { bare: true });
+    for (const side of [1, -1]) { const l = lead(side, 18); p.strip(l.map((c, i) => spot(c, mix(.52, h + .02, i / (l.length - 1)))), .12, { t: .06, top: 0xecb566, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1, 1.25] }); }
+    yield thing('coil', p); yield thing('coil', signs, { bare: true });
   }
 
   /* The ring in two halves on a sleeve that lets no current through, and the shaft */
   {
-    const ring = pile(), shaft = pile(), top = .62; for (const side of [1, -1]) for (let i = 0; i < 4; i++) ring.sheet(on(half(side), top), { y: top - i * .08, t: .07, top: i ? 0xd49a4c : 0xf0be78, side: i % 2 ? 0xd9a052 : 0xf3cd92, print: 0xedbb74, pen: i ? [P.copperInk, .45, 0] : [P.copperInk, 1.3, 1.6] });
-    shaft.sheet(on(round(SLEEVE), .54), { y: .54, t: .24, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, .8, 1] });
-    for (let i = 0; i < 3; i++) shaft.sheet(on(round(SHAFT - i * .02 + .02), .78), { y: .78 - i * .09, t: .08, top: i ? 0xc3cfe6 : 0xe7edf8, side: 0xaebddb, print: 0xe4ebf8, pen: [INK, i ? .5 : 1.2, i ? 0 : 1.5] }); yield thing('commutator', ring); yield thing('shaft', shaft);
+    const ring = pile(), axle = pile(), h = UP.ring, s = UP.sleeve, a = UP.shaft; for (const side of [1, -1]) for (let i = 0; i < 4; i++) ring.sheet(on(half(side), h), { y: h - i * .08, t: .07, top: i ? 0xd49a4c : 0xf0be78, side: i % 2 ? 0xd9a052 : 0xf3cd92, print: 0xedbb74, pen: i ? [P.goldInk, .45, 0] : [P.goldInk, 1.3, 1.6] });
+    axle.sheet(on(circle(SLEEVE), s), { y: s, t: .24, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, .8, 1] });
+    for (let i = 0; i < 3; i++) axle.sheet(on(shaft(), a), { y: a - i * .085, t: .075, top: i ? 0xb7c5e0 : 0xdde6f5, side: i % 2 ? 0x9fb1d3 : 0xc3cfe6, print: 0xdbe4f4, pen: [INK, i ? .5 : 1.2, i ? 0 : 1.5] }); axle.sheet(on(circle(.05, [0, 0], 14), a + .004), { y: a + .004, t: .004, top: 0x8ea2c9, print: 0xb7c5e0, bevel: 0 });
+    yield thing('commutator', ring); yield thing('shaft', axle);
   }
 
   /* The brushes, each with its spring, in a holder on the housing */
   {
-    const p = pile(), hold = pile(), spring = pile(), top = .6;
+    const p = pile(), hold = pile(), spring = pile(), h = UP.brush, [a, b] = SPRING, n = 6 * 16;
     for (const end of [-1, 1]) {
-      hold.sheet(on(holder(end), top), { y: top, t: .3, top: P.cream[1], side: 0xe6d5a6, print: 0xf6ecd0, pen: [P.creamInk, 1, 1.2] });
-      for (let i = 0; i < 3; i++) p.sheet(on(brush(end), top - .02), { y: top - .02 - i * .085, t: .076, top: i ? 0x55607f : 0x626d8c, side: i % 2 ? 0x5a6585 : 0x7f8aa8, print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
-      const [a, b] = SPRING, turns = 6, n = turns * 14; spring.rod(Array.from({ length: n + 1 }, (_, i) => { const w = i / 14 * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], .47 + .1 * Math.cos(w)); }), .017, { top: 0x7d8fb5, print: 0x9cb3da, sides: 6 });
+      hold.sheet(on(holder(end), UP.holder), { y: UP.holder, t: .3, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, 1, 1.2] });
+      for (let i = 0; i < 3; i++) p.sheet(on(brush(end), h), { y: h - i * .085, t: .076, top: i ? P.carbon[0] : 0x626d8c, side: i % 2 ? 0x5a6585 : P.carbon[1], print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
+      wire(spring, Array.from({ length: n + 1 }, (_, i) => { const w = i / 16 * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], .47 + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, sides: 6, pen: [P.goldInk, .5, .6] });
     }
     yield thing('brush', p); yield thing('brush', spring); yield thing('holder', hold);
   }
 
-  /* The field: arrows from the north pole into the core, and out of it to the south pole */
+  /* The field: from the north pole into the core, and out of it to the south pole */
   {
-    const p = pile(), h = .3; for (const { side, line } of LINES) {
-      const to = (r) => { const i = Math.max(0, line.findIndex(([x, y]) => (side < 0 ? Math.hypot(x, y) <= r : Math.hypot(x, y) >= r))), [c, d] = line[i], k = r / Math.hypot(c, d); return [c * k, d * k]; };
-      p.strip(line.map((c) => spot(c, h - .02)), .03, { t: .015, top: P.field[0], pen: [P.fieldInk, .6, .8] }); p.sheet(on(arrow([to(side < 0 ? 2.18 : 1.97), to(side < 0 ? 1.96 : 2.19)], 0, .2, .17), h), { y: h, t: .03, top: 0x8b86c9, side: 0x6f69b5, print: 0x9a95d2, pen: [P.fieldInk, .9, 1.1], bevel: .006 });
+    const p = pile(), h = .3; for (const { k, line, head } of LINES) {
+      p.strip(line.filter(([u, v]) => Math.hypot(u, v) > 1.45 || Math.abs(k) > 2).map((c) => spot(c, h - .02)), .03, { t: .015, top: P.field[0], pen: [P.fieldInk, .6, .8] });
+      p.sheet(on(arrow(head, 0, .2, .17), h), { y: h, t: .03, top: 0x8b86c9, side: P.field[0], print: P.field[1], pen: [P.fieldInk, .9, 1.1], bevel: .006 });
     } yield thing('field', p);
   }
 
-  /* The push on both sides of the coil */
+  /* The push on both sides of the coil, and which way all turns by it */
   {
-    const p = pile(), h = .74; for (const side of [-1, 1]) for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), .17, .4, .42), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? 0x3d8f86 : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] }); yield thing('push', p);
+    const p = pile(), q = pile(), h = UP.push; for (const side of [-1, 1]) {
+      for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), .17, .38, .42), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? P.push[0] : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] });
+      const [r, from, to] = spin(side), y = UP.core + .045; q.sheet(on(around(r, from, to, .1, .3, .3), y), { y, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
+    } yield thing('push', p); yield thing('push', q);
+    const three = { field: { top: 0x8b86c9, print: P.field[1], pen: [P.fieldInk, .8, 1] }, current: { top: 0xf0be78, print: 0xedbb74, pen: [P.goldInk, .8, 1] }, push: { top: 0x66b3a6, print: 0x6fbdb0, pen: [P.pushInk, .8, 1] } };
+    for (const name in three) { const one = pile(); for (const side of [-1, 1]) dart(one, rule(L, side)[name], three[name]); yield thing(name, one, { from: NEAR, bare: true }); }
   }
 
   /* The battery, or the two ends of the wires where one belongs */
   {
-    const wire = pile(), body = pile();
-    for (const end of [-1, 1]) {
-      const l = cable(L, end), path = end < 0 ? [...l].reverse() : l, n = path.length - 1, far = L.battery ? .22 : .1, line = path.map((c, i) => spot(c, mix(.64, far, (i / n) ** 1.6))); wire.strip(line, .12, { t: .05, top: 0xecb566, side: 0xc98a3c, print: 0xf3cd92, pen: [P.copperInk, 1.05, 1.3] });
+    const wires = pile(), body = pile(), ends = [-1, 1], x = L.battery;
+    for (const end of ends) {
+      const line = cable(L, end), path = end < 0 ? line.toReversed() : line, run = [0]; path.forEach((c, i) => { if (i) run.push(run[i - 1] + Math.hypot(c[0] - path[i - 1][0], c[1] - path[i - 1][1])); }); const high = (d) => (d < 1 ? UP.cable : mix(UP.cable, x ? .24 : .16, (d - 1) / (run.at(-1) - 1)));
+      wires.strip(path.map((c, i) => spot(c, high(run[i]))), .12, { t: .05, top: 0xecb566, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.05, 1.3] });
+      const tip = sign(L, end), y = high(tip[1][0] + .3) + .03; wires.sheet(on(arrow(tip, 0, .34, .32), y), { y, t: .045, top: 0xf0be78, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.1, 1.4] });
     }
-    if (L.battery) {
-      const x = L.battery, n = 6, high = .46, shift = ({ outer }) => ({ outer: outer.map(([c, d]) => [x + c, d]), holes: [] }), [w, h] = CELL.nub, tone = steps(0x8fa3cf, 0xf1f5fc, n);
-      for (let i = 0; i < n; i++) { const y = high * Math.sin((i + 1) / n * TAU / 4), inn = CELL.r * (1 - Math.cos(Math.asin(Math.min(1, (i + .35) / n)))); body.sheet(on(shift(cell(inn)), y), { y, t: .07, top: tone[i], print: 0xe4ebf8, pen: [INK, i < n - 1 ? .5 : 1, i ? 0 : 1.6] }); }
-      body.sheet(on({ outer: [[x - w, CELL.top - h], [x + w, CELL.top - h], [x + w, CELL.top + .02], [x - w, CELL.top + .02]], holes: [] }, .3), { y: .3, t: .16, top: 0xf0be78, side: 0xd49a4c, print: 0xedbb74, pen: [P.copperInk, 1.1, 1.3] });
-      for (const [text, v] of [['+', CELL.top + .36], ['−', CELL.foot - .34]]) for (const s of shapes(letters(text, x, v + .62 * .34, .62, .5))) body.sheet(on(s, high + .015), { y: high + .015, t: .015, top: INK, side: INK, print: INK, bevel: .003 });
-    } else for (const end of [-1, 1]) { const l = cable(L, end), c = end < 0 ? l[0] : l.at(-1), y = .16; body.sheet(on(round(.2, c, 30), y), { y, t: .08, top: 0xf0be78, side: 0xd49a4c, print: 0xedbb74, pen: [P.copperInk, 1.2, 1.4] }); for (const s of shapes(letters(end < 0 ? '+' : '−', c[0], c[1] + .44 * .34, .44, .5))) body.sheet(on(s, y + .014), { y: y + .014, t: .013, top: INK, side: INK, print: INK, bevel: .003 }); }
-    yield thing('cable', wire); yield thing('battery', body);
+    if (x) {
+      const n = 7, high = .5, body_ = steps(P.gold[0], P.gold[1], n), cap = steps(0x3f4a68, 0x7f8aa8, n);
+      for (let i = 0; i < n; i++) { const a = (i + 1) / n * TAU / 4 * .96, y = high * Math.sin(a), wide = CELL.r * Math.cos(i / n * TAU / 4), pen = [i ? .5 : 1.3, i ? 0 : 1.6]; body.sheet(on(beside(cell(wide, CELL.cap), x), y), { y, t: .075, top: body_[i], print: 0xf3cd92, pen: [P.goldInk, ...pen] }).sheet(on(beside(cell(wide, CELL.top, CELL.cap - .012), x), y), { y, t: .075, top: cap[i], print: 0x7f8aa8, pen: [INK, ...pen] }); }
+      for (let i = 0; i < 3; i++) { const y = .22 + i * .055; body.sheet(on(beside(cell(CELL.nub * [1, .92, .7][i], CELL.top - CELL.nub, CELL.top - .012), x), y), { y, t: .05, top: [0xb7c5e0, 0xcbd7ed, 0xe7edf8][i], print: 0xdbe4f4, pen: [INK, i ? .5 : 1.1, i ? 0 : 1.3] }); }
+      print(body, '+', x, (CELL.top + CELL.cap) / 2, .56, high + .02, 0xffffff); print(body, '−', x, CELL.foot - .34, .56, high + .02);
+    } else for (const end of ends) { const l = cable(L, end), c = end < 0 ? l[0] : l.at(-1), y = .18; body.sheet(on(circle(.21, c, 30), y), { y, t: .1, top: 0xf0be78, side: P.gold[0], print: 0xedbb74, pen: [P.goldInk, 1.2, 1.4] }); print(body, end < 0 ? '+' : '−', ...c, .44, y + .014); }
+    yield thing('cable', wires); yield thing('battery', body);
   }
-  void disc; void ringed; void BRUSH;
 }
