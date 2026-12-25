@@ -152,7 +152,7 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
   // The notes open once the guess is in.
   await now().locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(1).click();
-  assert.match(await now().locator('.line-card').textContent(), /adds one item to the end of the list/);
+  assert.match(await now().locator('.line-card').textContent(), /puts one item on the end of the list/);
   await now().locator('.code-edit').fill("print(['fig'] * 2)");
   await now().getByRole('button', { name: 'Edit and run' }).click();
   await settled();
@@ -334,7 +334,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   // The lesson's note on the line that explains it, under the student's reason; the student says if they had it.
   assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
-  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] slices the whole list/);
+  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] is like a photocopy of the whole list/);
   assert.equal(await label(), 'I had it');
   await primary().click();
 

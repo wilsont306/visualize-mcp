@@ -267,7 +267,7 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
     const notes = block('predict-list').notes;
     assert.deepEqual(await fold.locator('p').allTextContents(), notes.map((n) => `Why, line ${n.line}: ${n.text.replace(/`/g, '')}`));
     assert.doesNotMatch(await card().textContent(), /opens after your guess/, 'the card is not stale');
-    assert.match(await card().textContent(), /adds one item to the end of the list/, 'the open card shows its note now');
+    assert.match(await card().textContent(), /puts one item on the end of the list/, 'the open card shows its note now');
 
     // A wrong guess: the diff marks only the extra 90, and the line note says why, under it.
     await reach('predict-copy');

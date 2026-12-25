@@ -26,6 +26,9 @@ const FOOT = 'The answer comes in the chat. Ask anything else there.';
 const NAME = 'Ask about this step';
 const HINT = 'Can you give me a hint?';
 const SAY = 'Can you say the question another way?';
+// The one wish in the list, and what goes to the chat for it.
+const FIVE = 'Explain it like I’m 5';
+const FIVE_SENT = `${FIVE} with a new comparison, not one from the lesson.`;
 const NEEDED = 'Which idea do I need here?';
 const SIMILAR = 'Can you show me a similar example?';
 const IDEA = 'Can you explain the idea behind this?';
@@ -96,7 +99,7 @@ const from = (k, n, block, topic) => `I’m on step ${k} of ${n}, “${block.tit
 // JSON in it, and is well under the 8,000 characters Claude takes.
 function assertStands(m, start) {
   assert.ok(m.startsWith(start), `${m}\n  should start: ${start}`);
-  assert.match(m, /\?( A hint first, please\.)?$/, `it ends on its question: ${m}`);
+  if (!m.endsWith(` ${FIVE_SENT}`)) assert.match(m, /\?( A hint first, please\.)?$/, `it ends on its question: ${m}`);
   assert.doesNotMatch(m, /JSON|\{"|"\w+":|undefined|\[object/, `no JSON: ${m}`);
   assert.ok(m.length < 4000, `well under 8,000 characters: ${m.length}`);
 }
@@ -137,20 +140,20 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     // A reading step: the lesson's own two come after the first.
     await press(frame);
     assert.equal(await at(frame), `step-${idea.id}`);
-    assert.deepEqual(await ask(frame), ['Can you explain this another way?', ...idea.ask, 'Can you give me an example?']);
+    assert.deepEqual(await ask(frame), [FIVE, ...idea.ask, 'Can you give me an example?']);
     assert.equal(await tap(frame, seen, idea.ask[0]), `${from(1, n, idea, topic)} ${idea.ask[0]}`);
 
     // The algorithm run: what to watch for before it starts, then the move on screen. Its own question has code in it.
     await frame.locator('.chip').nth(2).click();
     assert.equal(await at(frame), `step-${run.id}`);
     const own = run.ask[0].replace(/`/g, '');
-    assert.deepEqual(await ask(frame), ['What should I watch for here?', own, 'Can you explain the idea in plain words?', 'Where is this used?']);
+    assert.deepEqual(await ask(frame), ['What should I watch for here?', own, FIVE, 'Where is this used?']);
     assert.equal(await list(frame).locator('code').textContent(), 'i', 'code in a question shows as code');
     await now(frame).getByRole('button', { name: 'Next move' }).click();
     assert.ok(await list(frame).isHidden(), 'a press elsewhere closes the list');
     assert.ok(await now(frame).locator('.algo-note').textContent().then((t) => t.startsWith('Press Next move')), 'and does nothing else');
     await now(frame).getByRole('button', { name: 'Next move' }).click();
-    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Can you explain the idea in plain words?', 'What should I watch for here?']);
+    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, FIVE, 'What should I watch for here?']);
     const move = await tap(frame, seen, 'Why does it make this move?');
     assertStands(move, from(2, n, run, topic));
     assert.match(move, new RegExp(`In the quicksort run on ${run.input.join(', ')}, move 1 of \\d+: “[^”]+” Why does it make this move\\?$`));
@@ -243,8 +246,8 @@ test('the list follows what the student has done: the how-to step in play and th
     await press(skill.frame);
     await skill.frame.locator('.chip').nth(k).click();
     assert.equal(await at(skill.frame), `step-${how.id}`);
-    assert.deepEqual(await ask(skill.frame), ['Can you explain this another way?', ...how.ask, 'What is the most common mistake here?']);
-    assert.equal(await tap(skill.frame, skill.seen, 'Can you explain this another way?'), `${start} I’m at part 1 of ${how.items.length} there: “${how.items[0].text}” Can you explain this another way?`);
+    assert.deepEqual(await ask(skill.frame), [FIVE, ...how.ask, 'What is the most common mistake here?']);
+    assert.equal(await tap(skill.frame, skill.seen, FIVE), `${start} I’m at part 1 of ${how.items.length} there: “${how.items[0].text}” ${FIVE_SENT}`);
     await press(skill.frame);
     await ask(skill.frame);
     assert.equal(await tap(skill.frame, skill.seen, how.ask[0]), `${start} I’m at part 2 of ${how.items.length} there: “${how.items[1].text}” ${how.ask[0]}`);
@@ -286,7 +289,7 @@ test('the list follows what the student has done: the how-to step in play and th
     await opened(py.frame);
     await press(py.frame);
     await toStep(py.frame, blocks.indexOf(loop) + 1);
-    assert.deepEqual(await ask(py.frame), ['Can you explain this another way?', ...loop.ask, 'Why does it happen in this order?', 'Can you give me an example?']);
+    assert.deepEqual(await ask(py.frame), [FIVE, ...loop.ask, 'Why does it happen in this order?', 'Can you give me an example?']);
     assert.equal(await tap(py.frame, py.seen, 'Why does it happen in this order?'), `${where(loop)} Why does it happen in this order?`);
     await now(py.frame).locator('.stage-card').nth(1).click();
     await ask(py.frame);
@@ -355,7 +358,8 @@ test('every question of every list, on every step of the three examples, sends o
           if (i > 0) assert.deepEqual(await ask(frame), shown, `${what}: the same list each time it opens`);
           const m = await tap(frame, seen, words);
           assertStands(m, start);
-          assert.match(m.replace(/`/g, ''), new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( A hint first, please\\.)?$`), `${what}: it ends on “${words}”`);
+          if (words === FIVE) assert.ok(m.endsWith(` ${FIVE_SENT}`), `${what}: ${m}`);
+          else assert.match(m.replace(/`/g, ''), new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( A hint first, please\\.)?$`), `${what}: it ends on “${words}”`);
         }
         return shown;
       };
@@ -452,7 +456,7 @@ test('Enter sends the first question; a second press on Ask closes the list; Esc
   try {
     const { topic, blocks } = results.quicksort.result.structuredContent.lesson;
     const [idea] = blocks;
-    const first = `${from(1, blocks.length, idea, topic)} Can you explain this another way?`;
+    const first = `${from(1, blocks.length, idea, topic)} ${FIVE_SENT}`;
     await teach(bridge);
     await opened(frame);
     await press(frame);
@@ -807,14 +811,14 @@ test('a block with an "ask" the page cannot read is shown without it; a good one
     await press(frame);
     assert.equal(await now(frame).locator('h2 .words').textContent(), idea.title);
     assert.equal(await frame.locator('.left-out').count(), 0, 'nothing is left out of the lesson');
-    assert.deepEqual(await ask(frame), ['Can you explain this another way?', 'Can you give me an example?', 'Why does this matter?']);
+    assert.deepEqual(await ask(frame), [FIVE, 'Can you give me an example?', 'Why does this matter?']);
     await frame.locator('body').press('Escape');
     await frame.locator('.chip').nth(2).click();
-    assert.deepEqual(await ask(frame), ['What should I watch for here?', 'Can you explain the idea in plain words?', 'Where is this used?']);
+    assert.deepEqual(await ask(frame), ['What should I watch for here?', FIVE, 'Where is this used?']);
     await frame.locator('body').press('Escape');
     await frame.locator('.chip').nth(4).click();
     assert.equal(await at(frame), `step-${vs.id}`);
-    assert.deepEqual(await ask(frame), ['Can you explain the difference?', ...vs.ask, 'When would I use each one?']);
+    assert.deepEqual(await ask(frame), ['Can you explain the difference?', ...vs.ask, FIVE]);
     // The model hears what the page dropped.
     const told = await until(() => seen.context, (c) => c.some((t) => /"leftOut":\[/.test(t)), 'what was dropped, in the context');
     assert.match(told.at(-1), /blocks\[0\]\.ask: must be a list of 0 to 2/);
