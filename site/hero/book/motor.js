@@ -5,7 +5,7 @@ import { CELL, CORE, LINES, SLEEVE, SPRING, WALL, WIRE, WIRES, arrow, brush, cab
 import { INK, printer } from './print.js';
 
 // N, S and F already mean something here, so what has to be named has numbers. Where they stand, [right, down] from the shaft; on a phone they stand in a row above it.
-const SIGNS = { core: [-3.5, 1.72], magnet: [-3.72, -.62], brush: [3.12, -1.62], commutator: [3.45, -.78], coil: [3.5, .42], battery: [6.42, .86] }, ROW = { magnet: -1.05, commutator: .5, coil: 2.55 };
+const SIGNS = { core: [-3.5, 1.72], magnet: [-3.72, -.62], brush: [3.12, -1.62], commutator: [3.45, -.78], coil: [3.5, .42], battery: [6.42, .86] }, ROW = { magnet: -1.55, commutator: .5, coil: 2.55 };
 
 export default function page({ spot, u, W, H, phone, letters }) {
   const L = plan(phone), p = printer(spot, u, W, H), [a, b] = L.axis, on = ([x, y]) => [W / 2 + (a + x) * u, H / 2 + (b + y) * u], flat = (line) => line.map(on), shape = ({ outer, holes }, use) => p.shape([outer, ...holes].map(flat), use), beside = ({ outer }, x) => ({ outer: outer.map(([c, d]) => [c + x, d]), holes: [] });
@@ -31,6 +31,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   for (const side of [-1, 1]) { black([arrow(push(side), .085, .3, .25).outer]); write('F', side * 1.02, side * 1.42, .44); }
 
   p.letters(letters.map(({ part, end }) => { const [x, y] = on(phone ? [ROW[part], -2.74] : SIGNS[part]); return { part, end, x, y }; }), { signs: '123456' });
-  if (phone) p.caption('17.3', ['Name 1 to 3.', 'Which way\xa0does it turn?']); else { p.caption('17.3', ['An electric motor.', 'Name 1 to 6.', 'Which way does it turn?'], ['Name 1 to 6.', 'Which way does it turn?']); p.text(24, H - 18, ['318'], { size: 14 }); }
+  // On a phone the question stands over the last number: under the caption the line would push the first one over it.
+  if (phone) { const [x, y] = on([3.1, -2.74]); p.caption('17.3', ['Name 1 to 3.']); p.text(x - 75, y - 31, ['Which way', 'does it turn?'], { size: 13 }); } else { p.caption('17.3', ['An electric motor.', 'Name 1 to 6.', 'Which way does it turn?'], ['Name 1 to 6.', 'Which way does it turn?']); p.text(24, H - 18, ['318'], { size: 14 }); }
   return p.page;
 }

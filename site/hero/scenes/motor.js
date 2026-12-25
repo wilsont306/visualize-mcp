@@ -39,7 +39,7 @@ const near = (L) => {
 // Names: the part, the place on the page where its line ends, how high above it, and where the name stands, counted from the middle of the picture; `over`: they stand in a row above it, with their lines going down.
 const LAYOUTS = {
   wide: { fit: { tall: 5.67, wide: 9.4, words: 190 }, rest: -2.09, names: [['core', [-.93, .9], UP.core, [-4.8, 1.75]], ['magnet', [-2.6, -.72], UP.magnet, [-5, -.7]], ['brush', [.12, -.98], UP.brush, [1.62, -1.72]], ['commutator', [.6, -.16], UP.ring, [1.8, -.8]], ['coil', [1.78, .2], UP.coil, [1.94, .38]], ['battery', [5.74, .5], .44, [4.85, .98]]] },
-  phone: { fit: { tall: 6.9, wide: 6.5, words: 0 }, rest: -.79, over: true, names: [['magnet', [-2.5, -.72], UP.magnet, [-1.05, -3.3]], ['commutator', [.44, -.44], UP.ring, [.5, -3.3]], ['coil', [1.6, -.4], UP.coil, [2.55, -3.3]]] },
+  phone: { fit: { tall: 6.9, wide: 6.5, words: 0 }, rest: -.79, over: true, names: [['magnet', [-2.5, -.72], UP.magnet, [-1.55, -3.3]], ['commutator', [.44, -.44], UP.ring, [.5, -3.3]], ['coil', [1.6, -.4], UP.coil, [2.55, -3.3]]] },
 };
 
 export default {
