@@ -25,9 +25,9 @@ const near = (spot) => ({
   slabs: { at: spot(89.4, 21.8, .22), r: .2, inner: [['hidden', spot(84.5, 20.95, DEEP), [.55, .62]]] }, hidden: { at: spot(86.6, 21.8, .2), r: .2 },
   pit: { at: spot(-3, -27, -.3), r: .5, rise: 62, inner: [['rock', spot(-24, -22, -.25), [.75, -.3]], ['well', spot(21.5, -20, dug(-20)), [-.75, -.4]]] }, blind: { at: spot(-14.5, -29.5, -.3), r: .4, rise: 62 }, well: { at: spot(33, 2, 0), r: .95, rise: 54 },
 });
-// What there is much of, one sees there where one has pointed. `sees`: which place of the plan that is.
+// What there is much of, one sees there where one has pointed; and who points at the front of the casing sees the stones over it. `sees`: which place of the plan that is.
 const here = (spot, sees) => ({
-  casing(at) { const place = core(sees(at)); return { at, r: .42, inner: [['stone', spot(...place, stone(place)[0]), [Math.sign(at[0]) * -.6, .72]]] }; },
+  casing(at) { const [n, low] = sees(at), h = Math.max(2, low), place = core([n, h]); return { at: spot(n, h, cased(h, n > 0)), r: .42, inner: [['stone', spot(...place, stone(place)[0]), [Math.sign(n) * .6, .72]]] }; },
   stone: (at) => ({ at, r: .3 }), rock: ([x, y, z]) => ({ at: [x, y, Math.min(z, 2.45)], r: .55 }), way: (at) => ({ at, r: .32 }), shaft: (at) => ({ at, r: .36 }),
 });
 const wide = (spot) => ({
