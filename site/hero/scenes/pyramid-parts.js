@@ -90,7 +90,7 @@ export function* parts(phone) {
     const tone = steps(P.stone[1], P.stone[0], 9), rooms = all([...['down', 'up', 'level', 'queen', 'gallery', 'ante'].map((k) => lining(k)), TOWER]), corners = rooms.map((l) => broken([l], [low, ...foot]).map(([p]) => p)), corridor = joined([wider(BEHIND, -.1)], [HIDDEN]), ring = Math.max(...UNSEEN.map(over));
     // … `covered`: what the rooms are on the page; `walls`: where they stand on stone that is so high
     const covered = [...rooms, BEHIND], walls = (y) => [...corners.map((l) => l.map((p) => under(p, lined(p[1]), y))), ...corridor], near = nearestOf([...covered, ...walls(.02)]);
-    yield thing('stone', pile().sheet(plain([[6 - HALF, .4], [HALF - 6, .4], [0, TOP - 8]]), { y: .01, t: .03, top: 0x8d6248, print: 0xd9bda0, bevel: 0 }));
+    yield thing('stone', pile().sheet(plain([[6 - HALF, .4], [HALF - 6, .4], [0, TOP - 8]]), { y: .01, t: .03, top: tone[7], print: tint(tone[7], 0xffffff, .35), bevel: 0 }));
     for (const [fine, use] of [[1, { upto: NEAR }], [4, { from: NEAR }]]) {
       const p = pile(), hid = pile(), lines = courses(1), rows = courses(fine), clear = use.upto ? GLASS : .02; for (const l of cracks) p.pen(p.line(l, clear), [P.rockInk, 0, .4]); p.pen(p.line([[HALF, 0], [-HALF, 0]], clear), [INK, 0, EDGE[2]]);
       // First where each block lies, course by course from the ground up: from n to m, how high, and how many steps down …
