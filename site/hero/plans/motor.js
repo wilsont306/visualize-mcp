@@ -105,8 +105,8 @@ export const cell = (wide = CELL.r, from = CELL.top, to = CELL.foot) => ({ outer
 /* ---- For whoever draws it, at rest and while it turns ---- */
 // The line of sight of someone who stands where the reader does, from a place in the scene: for the outlines of round things
 export const sight = ({ eye }, at) => V(...reader(eye)).sub(at).normalize();
-// What turns, or lights up when the current comes, is cut in things that each have a number, as a story needs them. In `rotor`: the two halves of the ring, the shaft and the sleeve on it, the arrows on the core and those of the push, each for the right side and then for the left one; the ends of the wires, a dot and a cross for each; and the points of the two wires to the ring.
-export const ROTOR = { ring: 0, shaft: 2, sleeve: 3, spin: 4, push: 6, wire: 8, dot: 30, cross: 52, lead: 74 }, nth = (side) => (side > 0 ? 0 : 1);
+// What turns, or lights up when the current comes, is cut in things that each have a number, as a story needs them. In `rotor`: the two halves of the ring, the shaft and the sleeve on it, the arrows on the core and those of the push, each for the right side and then for the left one; the ends of the wires; and the points of the two wires to the ring. In `signs`: a dot for each wire, and then a cross for each.
+export const ROTOR = { ring: 0, shaft: 2, sleeve: 3, spin: 4, push: 6, wire: 8, lead: 30 }, nth = (side) => (side > 0 ? 0 : 1);
 // The turns of the coil behind that, those of a row together, each with so many points. And where their outline is drawn: not in the bends, where one looks along them. So many of them share one player.
 export const LOOPS = [0, 1].map((row) => WIRES.filter((w) => w.side > 0 && w.row === row)), POINTS = turn(LOOPS[0][0]).length, BEND = 8, EDGES = [0, ...Array.from({ length: POINTS - 1 - 2 * BEND }, (_, i) => i + BEND), POINTS - 2], SHARE = Math.floor(256 / EDGES.length / 2);
 // The points of a turn in the scene when the core has turned so far: [x, y, z]; and of a wire to the ring: [u, v] and how high

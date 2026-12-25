@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, MAGNET, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, brush, cable, can, circle, current, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
+import motor from '../site/hero/scenes/motor.js';
 import { story, turnedBy } from '../site/hero/scenes/motor-story.js';
 import { T, reader } from '../site/hero/sheets.js';
 
@@ -165,13 +166,13 @@ for (const phone of [false, true]) {
     let was = current(1);
     for (let t = begins + 0.4; t < last; t += 0.02) {
       const by = turnedBy(t);
-      const { rotor } = shown(t);
+      const { rotor, signs } = shown(t);
       const when = `at ${((by / DEGREE) % 360).toFixed(1)} degrees`;
       for (const side of [1, -1]) {
         const right = turned([side, 0], by)[0] > 0;
         const [goes, lit] = [current(side, by), rotor[ROTOR.ring + nth(side)].lit];
         WIRES.forEach((wire, i) => {
-          if (wire.side === side) assert.deepEqual([rotor[ROTOR.dot + i], rotor[ROTOR.cross + i]].map(Boolean), [!right, right].map((is) => is && flow(by) > 0.01), `${when} a wire has the wrong sign`);
+          if (wire.side === side) assert.deepEqual([signs[i], signs[WIRES.length + i]].map(Boolean), [!right, right].map((is) => is && flow(by) > 0.01), `${when} a wire has the wrong sign`);
         });
         assert.ok(goes < 0 ? right && lit > 0 === flow(by) > 0 : !lit, `${when} the current comes in by the half of the ring that is at the upper brush`);
         // The arrow goes where the sum of all pushes goes, and is as long as that is strong.
@@ -187,6 +188,27 @@ for (const phone of [false, true]) {
       if (current(1, by) === -was) [was, swaps] = [-was, swaps + 1];
     }
     assert.equal(swaps, 6, 'in three turns it swaps six times');
+  });
+
+  test(`${where} a cross looks like a cross, and like no plus, from wherever one goes near`, () => {
+    const tale = story(phone);
+    let signs;
+    const light = { put: (name, things) => name === 'signs' && (signs = things), mark() {} };
+    tale.put(light);
+    const i = WIRES.findIndex(({ side }) => side > 0);
+    const [u, v] = WIRES[i].at;
+    for (const part in motor.parts)
+      for (const side of [-1, 1]) {
+        const view = motor.layout(phone).near(part, place(L, [side * 2, side], 0));
+        const [turn, rise] = [view.turn, view.rise * DEGREE];
+        const [right, up] = [[Math.cos(turn), 0, -Math.sin(turn)], [-Math.sin(turn) * Math.sin(rise), Math.cos(rise), -Math.cos(turn) * Math.sin(rise)]];
+        tale.face(light, turn);
+        for (const slope of [-1, 1]) {
+          const line = way([-0.04, 0.04].map((far) => new T.Vector3(...place(L, [u + far, v + slope * far], UP.coil)).applyMatrix4(signs[WIRES.length + i].m).toArray()));
+          const steep = Math.abs(Math.atan2(dot(line, up), Math.abs(dot(line, right)))) / DEGREE;
+          assert.ok(steep > 30 && steep < 60, `at the ${part} a line of it is ${steep.toFixed(0)} degrees steep`);
+        }
+      }
   });
 
   test(`${where} in the end all lies where it lay before, and nothing is lit`, () => {

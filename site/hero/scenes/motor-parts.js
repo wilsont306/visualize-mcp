@@ -47,10 +47,10 @@ export function* parts(phone) {
     const h = UP.coil, ends = pile(), signs = pile(), ink = [P.goldInk, .85, 1], flat = (p, shapes, top) => p.sheet(on(shapes, top), { y: top, t: .012, top: INK, print: INK, bevel: 0 });
     WIRES.forEach(({ side, at: c }, i) => {
       const gold = own[side], [u, v] = c, e = .064, w = .012; ends.one(ROTOR.wire + i).sheet(on(circle(WIRE, c, 22), h), { y: h, t: .05, top: gold(0xb9742c), side: gold(0xe0a458), print: gold(0xe2ab63), bevel: .006, pen: [P.goldInk, 1, 1.25] }).sheet(on(circle(WIRE - .03, c, 20), h + .012), { y: h + .012, t: .014, top: gold(0xf6d09a), side: gold(0xe9b873), print: gold(0xf3cd92), bevel: .004 });
-      flat(signs.one(ROTOR.dot + i), circle(.043, c, 14), h + .024); for (const s of [-1, 1]) flat(signs.one(ROTOR.cross + i), { outer: [[-e, -w], [e, -w], [e, w], [-e, w]].map(([a, b]) => [u + (a - s * b) * Math.SQRT1_2, v + (s * a + b) * Math.SQRT1_2]), holes: [] }, h + .024);
+      flat(signs.one(i), circle(.043, c, 14), h + .024); for (const s of [-1, 1]) flat(signs.one(WIRES.length + i), { outer: [[-e, -w], [e, -w], [e, w], [-e, w]].map(([a, b]) => [u + (a - s * b) * Math.SQRT1_2, v + (s * a + b) * Math.SQRT1_2]), holes: [] }, h + .024);
     });
     for (const side of [1, -1]) ends.strip(link(side).map(({ p, h }) => spot(p, h)), .12, { t: DEEP.lead, top: own[side](0xecb566), side: own[side](P.gold[0]), print: own[side](P.gold[1]), pen: [P.goldInk, 1, 1.25], first: ROTOR.lead + nth(side) * LEAD });
-    yield thing('coil', ends, { player: 'rotor' }); yield thing('coil', signs, { player: 'rotor', bare: true });
+    yield thing('coil', ends, { player: 'rotor' }); yield thing('coil', signs, { player: 'signs', bare: true });
     for (const row in LOOPS) { const p = pile(); LOOPS[row].forEach((one, i) => { const line = strand(L, one), half = POINTS >> 1, first = i * POINTS; for (const [side, from, to] of [[1, 0, half], [-1, half, POINTS - 1]]) p.rod(line.slice(from, to + 1), WIRE, { top: own[side](0xf0bb73), print: own[side](0xecb974), sides: 8, first: first + from }); }); yield thing('coil', p, { player: `turns ${row}` }); }
     for (let i = 0; i < LOOPS.flat().length; i += SHARE) { const p = pile(), many = Math.min(SHARE, LOOPS.flat().length - i) * EDGES.length * 2; for (let k = 0; k < many; k++) p.one(k).pen([[0, 0, 0], [1, 0, 0]], ink); yield thing('coil', p, { player: `edges ${i / SHARE}` }); }
   }
