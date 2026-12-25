@@ -1,141 +1,196 @@
 # Features
 
-What the lesson page does for a learner, and how to check each part. Every feature has a driver: a page test that walks
-the page to the feature's end state in a stand-in MCP Apps host and saves a screenshot of it.
+What the lesson page does for a student. Each part names the page tests that walk there in a stand-in chat, and shows the picture one of them takes.
 
-Run every driver and save every screenshot:
+- [The goal and the way there](#the-goal-and-the-way-there)
+- [Finding your way](#finding-your-way)
+- [Your own notes](#your-own-notes)
+- [Answers that say why](#answers-that-say-why)
+- [Questions with a picture, an order or names](#questions-with-a-picture-an-order-or-names)
+- [Marks, the review and the recap](#marks-the-review-and-the-recap)
+- [Sorting that really runs](#sorting-that-really-runs)
+- [A skill, with a model that moves](#a-skill-with-a-model-that-moves)
+- [Your try beside a professional's](#your-try-beside-a-professionals)
+- [Python you can change](#python-you-can-change)
+- [Ask](#ask)
+- [In the chat, beside it or full screen](#in-the-chat-beside-it-or-full-screen)
+- [More practice](#more-practice)
+- [Looks and settings](#looks-and-settings)
+- [On a phone, by keyboard, in large text](#on-a-phone-by-keyboard-in-large-text)
+- [When something goes wrong](#when-something-goes-wrong)
+- [On the page, but not offered yet](#on-the-page-but-not-offered-yet)
+- [Before the page](#before-the-page)
+- [Run a test, take a picture](#run-a-test-take-a-picture)
+
+## The goal and the way there
+
+A lesson opens on its goal: what you will be able to do, each step by name, about how long it takes, and how to stay safe where that matters. **Start** goes through the steps. **Test me first** goes from question to question.
+
+Tests: `page-tests/host-guidance.js`, "the worked examples follow the guidance"; `page-tests/host-d-pages.js`, "from 3 steps to 20 each shows by name"; `page-tests/host-map.js`, "test me: it opens on the first check"; `page-tests/host-look.js`, "safety notes stand under the steps"
+
+<img src="docs/screenshots/guidance.webp" width="520" alt="The opening card of a lesson on quicksort: the goal, five steps by name, about 12 minutes, Start and Test me first">
+
+## Finding your way
+
+The numbers of the steps stand beside the lesson, each with a mark for how it went. Point at them, or press the button on top, and their names come out over the lesson. Any step can be opened at any time, and any question can be skipped. A line under the step says what comes next. On a phone the title is a button with a mark for each step, and a tap lists them.
+
+Tests: `page-tests/host-outline.js`, "in the chat, at 760px and in the widest frame, the rail shows"; `page-tests/host-names.js`, "the names come out for a mouse that stays on the numbers"; `page-tests/host-map.js`, "on a phone the head has a mark for every step under the title" and "the open card says what comes next, at every width"
+
+<img src="docs/screenshots/outline-chat-open-light.webp" width="520" alt="The names of the steps, out over the lesson beside their numbers, each with a line on what it is for"> <img src="docs/screenshots/map-phone-list.webp" width="250" alt="On a phone: the list of steps, each with its mark and what it is for">
+
+## Your own notes
+
+A lesson on your notes, slides, a chapter or a worksheet says at each step which part of them it is from, and names the web pages that check it. The recap and more practice say it too.
+
+Tests: `page-tests/host-notes.js`, "each step says which part of their notes it is from", "several things of theirs go by their own names" and "practice from the same research says it too"
+
+<img src="docs/screenshots/notes-question-717-light.webp" width="520" alt="A question answered: the reason says which line of the notes needs changing, and under it stand the part of the notes and the source on the web">
+
+## Answers that say why
+
+You say how sure you are, then check. After a first miss you can try again, take a hint or see the answer. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "the stroma" for "stroma".
+
+Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and "a first miss keeps the answer back"; `page-tests/host.js`, "how sure: a confident mistake is a surprise the tutor hears of"; `page-tests/host-as-written.js`, "a likely wrong answer gets the reason written for it"; `test/as-written.test.js`, "may be left out, but not an"; `test/fix-input.test.js`, "a number reads a comma as the decimal point"
+
+<img src="docs/screenshots/feedback.webp" width="520" alt="A right answer, marked, with the reason under it and a fold that says why each wrong answer is wrong">
+
+## Questions with a picture, an order or names
+
+A question can show a drawing or a photo. A name in the drawing that would give the answer away is a question mark until you have answered. When you put things in order or give the parts of a drawing their names, what is right stays after a miss, and a hint puts the first missed one right.
+
+Tests: `page-tests/host-questions.js`, "a question shows its drawing", "a photo stands with its question", "an order: the hint puts the first missed place right" and "the hint names the first one missed"
+
+<img src="docs/screenshots/question-picture.webp" width="400" alt="A question about the lit part of a drawing of a lever: the names that would tell are question marks"> <img src="docs/screenshots/order-hint.webp" width="400" alt="Five steps to put in order: three are right and stay, and a hint says which one it has put in its place">
+
+## Marks, the review and the recap
+
+A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or guessed comes back at the end, as a new case where the lesson has one.
+
+The recap first asks you to explain the goal in your own words, which Claude checks in the chat. Under it is how you did, what to go over, each with a fresh try, then the key points and the sources.
+
+Tests: `page-tests/host-progress.js`, "each mark shows what was done there", "a missed question with a new case" and "the recap asks the goal back first"; `page-tests/host-walk-page.js`, "Go over these gives a fresh try at what is still to put right"
+
+<img src="docs/screenshots/progress.webp" width="520" alt="The recap: a box to explain the goal, how it went, and what to go over">
+
+## Sorting that really runs
+
+The page runs bubble, insertion, selection, merge, quick and heap sort. You go move by move, with what each move does in words and the line of pseudocode it is on. **Try one yourself** gives a new list to work out, as often as you like. Under **More controls**, **In order** and **Reversed** run the same numbers sorted and largest first, and the comparisons of each stand side by side.
+
+Tests: `page-tests/host-algorithm.js`, "watch first: the bars" and "try one yourself: a first miss gets Try again"; `page-tests/host-walk-content.js`, "In order and Reversed run the same numbers"; `page-tests/host-small.js`, "the bars of a merge keep one scale"
+
+<img src="docs/screenshots/algorithm.webp" width="400" alt="A quicksort run: the bars, the pivot, what the move compares, and Next move"> <img src="docs/screenshots/walk-content.webp" width="400" alt="The same numbers run in order: 28 comparisons, against 17 shuffled">
+
+## A skill, with a model that moves
+
+The steps stand beside a 3D model that plays each of them, at full, half or quarter speed, with the names of its parts beside them. You can turn it. **Try it** asks how many of your tries worked, against a target, and goes over the step that went wrong. On a phone in full screen the model stays in view while the steps scroll under it.
+
+Tests: `page-tests/host-skill.js`, "the 3D move plays beside its steps" and "Try it: the student counts how many tries worked"; `page-tests/host-names.js`, "parts have their names in the picture"; `page-tests/host-walk-skill.js`, "in full screen on a phone the model stays in view"
+
+<img src="docs/screenshots/skill-steps.webp" width="400" alt="A how-to step beside the 3D model: the handle it is about is lit, and each part has its name"> <img src="docs/screenshots/skill.webp" width="400" alt="Try it: 6 of 10 tries worked, and the steps to pick the one that went wrong">
+
+## Your try beside a professional's
+
+You film your try, or load a clip of it, and watch it slowly. With a clip of a professional too, the page tracks the hands or the body in both, lines the two up and says where they differ. Both clips stay on your device.
+
+Tests: `page-tests/host-skill.js`, "footage starts with what to look for" and "Film my try records the student"; `page-tests/host-d-work.js`, "d-work driver"; `test/engines.test.js`, "a slower attempt with straighter fingers mid-move is reported as both"
+
+<img src="docs/screenshots/skill-footage.webp" width="400" alt="What to look for, two moments of a professional to watch, and a clip loaded, here a made-up one">
+
+## Python you can change
+
+You say what a program prints and then run it, change one until it does what is asked, or write one. A wrong guess stands beside what Python printed, with why. A line with a note has its number underlined: tap it. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
+
+Tests: `page-tests/python.js`, "a prediction is marked against what the code really prints", "a line number opens its note", "a run block can teach SQL", "a change-it exercise is marked against its solution" and "a loop that never ends is stopped after 5 seconds"; `page-tests/host-feedback.js`, "code: a wrong prediction says why from the line notes"; `page-tests/host-robust.js`, "a code step says so in one plain line"
+
+<img src="docs/screenshots/feedback-code.webp" width="400" alt="A wrong prediction beside what Python printed, the difference underlined, and why"> <img src="docs/screenshots/robust-python-failed.webp" width="400" alt="Python didn't load: the step says so, with Try again">
+
+## Ask
+
+**Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
+
+A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in.
+
+Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab"
+
+<img src="docs/screenshots/ask-light.webp" width="520" alt="Ask, open under the text of a step: Explain it like I'm 5, and three more questions to pick from">
+
+## In the chat, beside it or full screen
+
+A lesson asks to open beside the chat, where the app can do that. In the chat it is as tall as its step. Where the chat gives it less room, the step says so, with **Expand** beside it for full screen. Your place and your answers stay as it moves.
+
+Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then shown beside it" and "beside a light chat the lesson takes"; `page-tests/host-fit.js`, "inline, the frame is as tall as the step" and "a step taller than the chat lets the view be says so"
+
+<img src="docs/screenshots/side-light.webp" width="400" alt="The lesson as wide as the panel beside the chat: a question answered right, with why"> <img src="docs/screenshots/fit.webp" width="400" alt="A run in a chat that gives it 600 pixels: This step needs more room, and Expand">
+
+## More practice
+
+`practice` sets more problems from the same research. They come on a page of their own in the chat, so the lesson stays where it is.
+
+Tests: `page-tests/host-fix-safe.js`, "the practice page reads as a set of problems" and "the practice page works with only what it asks for"; `page-tests/host-side.js`, "the practice page inline only"
+
+<img src="docs/screenshots/fix-safe-practice.webp" width="520" alt="More practice in a dark chat: what it is on, 2 problems, about 5 minutes, and Start">
+
+## Looks and settings
+
+The page takes the chat's colours, light or dark, and its font. **Settings** has one step or the whole lesson, light or dark, the size of the text, three fonts, and whether to ask how sure you are. Beside the chat and in full screen there are three styles too: Claude, Paper and Bold.
+
+Tests: `page-tests/host-d-base.js`, "the styles are a row of three beside the chat and in full screen" and "the Text and Font settings reach every size"; `page-tests/host.js`, "the page shows the chat through"; `page-tests/host-d-frame.js`, "Settings is a card with a row a setting"; `page-tests/host-fix-outline.js`, "on a phone in full screen the settings open in the card"
+
+<img src="docs/screenshots/fix-outline-settings-phone.webp" width="250" alt="Settings on a phone in the dark: a row each for steps, mode, text, font, checks and style">
+
+## On a phone, by keyboard, in large text
+
+Everything works by keyboard alone, and at the end of a step the keyboard goes on to the next thing to do. Larger text reaches answers, code and tables too. On a phone the labels of a drawing stay as large as the page's small text. A result has a sign and a word, never a colour alone. The page keeps to the colours a reader has set for all pages, and reads from the right in a right-to-left script. For who asked for less motion, a 3D model shows each step at once instead of playing it.
+
+Tests: `page-tests/host-fix-input.js`, "a keyboard-only walk of quicksort"; `page-tests/host-robust.js`, "the Larger text setting scales the options" and "on a phone diagram labels show at the size"; `page-tests/host-d-answers.js`, "their signs still tell them apart"; `page-tests/host-d-base.js`, "own colours the main button and what is chosen are filled"; `page-tests/host-as-written.js`, "a lesson in a right-to-left script reads from the right"; `page-tests/host-skill.js`, "the 3D move plays beside its steps"
+
+<img src="docs/screenshots/robust-diagram-phone.webp" width="250" alt="A labelled drawing on a phone">
+
+## When something goes wrong
+
+While Claude writes the lesson, the page fills in what is there. A step it can't show is left out with a note, and the rest is shown. A lesson it can't show at all says so, with a button that asks Claude to make it again. A lesson written for a newer or an older page opens too.
+
+Tests: `page-tests/host-tutor.js`, "while the lesson is written the page says so" and "offers a one-press retry"; `page-tests/host.js`, "a block or a question the page cannot show is left out" and "a lesson written for a newer page opens"
+
+<img src="docs/screenshots/lesson-left-out.webp" width="400" alt="A question with two notes over it: a step and a question that this page couldn't show"> <img src="docs/screenshots/tutor-retry.webp" width="400" alt="This lesson can't be shown, with Ask Claude to make it again">
+
+## On the page, but not offered yet
+
+A picture in 3D starts as a page of a textbook. You guess what it doesn't show, and the page turns into the thing itself, cut open; a press on a part goes near it. The page can show these, but the tools don't describe them, and `teach` refuses them. Six are in [`docs/examples/scenes`](docs/examples/scenes).
+
+Tests: `page-tests/host-scene.js`, "the picture shows how the answer went before the page says it", "the thing grows out of the page it was, and back into it" and "from the 3D on a press on a part goes near it"
+
+<img src="docs/screenshots/scene-change-light.webp" width="820" alt="The drawing of a door lock, as in a textbook, turning into a model in 3D, cut open, in four moments">
+
+## Before the page
+
+What Claude is asked for, and what the server holds it to, is covered by `npm test`:
+
+- research from enough websites, each fact with its source, and no exercise copied from one: `test/rules.test.js`
+- a lesson on the student's own notes: `test/notes.test.js`
+- questions with a reason to each answer, and none that gives its answer away: `test/questions.test.js`
+- pictures with questions, and hints: `test/pictures.test.js`
+- plain words where the lesson teaches: `test/plain.test.js`
+- how long a lesson takes, and what to do when the student has little time: `test/time.test.js`
+- a look at photos before one is picked, their credits, and a file that isn't there: `test/find-photos.test.js`, `test/photos.test.js`
+- a word to the student before the search, when to stop searching, and where the research is kept: `test/sooner.test.js`
+- limits the tools state themselves: `test/limits.test.js`
+- the hosted server: `test/http.test.js`
+
+`page-tests/worker.js` (`npm run test:worker`) runs the tools in Cloudflare's runtime.
+
+## Run a test, take a picture
+
+The names above are parts of the tests' names. One test runs with
 
 ```bash
-SHOTS=docs/screenshots npm run test:host
+node --test --test-name-pattern="the steps as a list" page-tests/host-map.js
 ```
 
-Run one driver: `SHOTS=docs/screenshots node --test --test-name-pattern="<driver>" <file>`.
-Without `SHOTS` the tests run the same and save nothing.
+Node reports a pass for a name that no test has, so `test/features.test.js` checks the names and the pictures of this file.
 
-## guidance
+To take pictures again, name a folder of your own: `SHOTS=<folder>` in front of the command saves what the test sees there, as `<name>.png`. Copy only the ones this file shows, as WebP without loss, about a quarter of the size:
 
-Claude is asked for lessons that teach. That means plain words, one small goal, every step named, a guess before the
-explanation, a reason with every answer, and about ten minutes long. A question or problem can carry a new case
-(`again`) for the review. Order and label questions can say why too, and a diagram can say what to notice. teach shows
-the lesson and names what the next one should do better: questions with no reason, steps with no title, right options
-that are the longest, new cases with the same right answer, and no key points.
-
-- Driver: `page-tests/host-guidance.js`, "the worked examples follow the guidance"
-- Also: `test/rules.test.js`, `test/questions.test.js`, `test/limits.test.js`, `test/server.test.js` (`npm test`);
-  `page-tests/host-walk-content.js`, "a balisong order question missed, then shown, says why" and "a Python diagram step
-  says what to notice"
-- Screenshots: `guidance.png` (the opening card with the goal and every step by name), `walk-content-why.png`,
-  `walk-content-diagram.png`
-
-## map
-
-You always know where you are and what comes next.
-- Every step has a heading that names it.
-- A Next line under the card says where Continue goes.
-- The steps' numbers and marks run down the side. Their names and summaries come out over the lesson, for a mouse that
-  stays on the numbers, the keyboard or a press of the button on top, and nothing under them moves.
-- On a phone a thin bar with a mark per step stands in for them, and a tap on it opens the list.
-- "I can already: test me" goes from check to check; a run opens on its practice.
-
-- Driver: `page-tests/host-map.js`, "the steps as a list"
-- Also: `page-tests/host-names.js`, "the names come out for a mouse that stays on the numbers"
-- Screenshots: `map.png` (the Steps list), `map-next.png`, `map-phone.png`, `map-phone-list.png`, `map-phone-20.png`
-
-## progress
-
-Each step's mark shows what was done there:
-- grey: not tried;
-- amber: skipped or guessed;
-- red: wrong;
-- green: right first time.
-
-Going back keeps the marks. Misses, skips and guesses come back in a review, as a new case where the lesson gives one.
-The recap names the goal and asks you to explain it in your own words. It counts what was right first time and what is
-still to put right, offers "Try again" for each of those, and asks before clearing.
-
-- Driver: `page-tests/host-progress.js`, "the recap names the goal"
-- Also: `page-tests/host-walk-page.js`, "Try these again gives a fresh try"
-- Screenshots: `progress.png` (the recap), `progress-bar.png` (the marks), `walk-page.png` (Try again)
-
-## feedback
-
-Every checked answer says why the right answer is right, straight under the options. A first miss keeps the answer
-back so you can try again. Practice offers the worked solution after two misses, or after one when there is no hint. A
-wrong code prediction says why, from the lesson's line notes, and marks only the words that differ. Under the chat's
-height cap, what a check says comes into view with the button after it.
-
-- Driver: `page-tests/host-feedback.js`, "a right answer says why it is right"
-- Also: `page-tests/host-walk-page.js`, "under the cap, a code step shows what its check says"
-- Screenshots: `feedback.png`, `feedback-code.png`, `walk-page-band.png`
-
-## fit
-
-The lesson fits the chat.
-- Inline, the frame is as tall as the step and shrinks after a tall one.
-- A step taller than the chat allows says so at its top, with one button to full screen.
-- On a phone the step gets the room.
-- The step bar's buttons are 44px tall to tap.
-
-- Driver: `page-tests/host-fit.js`, "a step taller than the chat"
-- Screenshots: `fit.png`, `fit-shrink.png`, `fit-opening.png`, `fit-phone.png`
-
-## algorithm
-
-You watch the run first, with the pivot and the boundary marked and named in the note. Practice comes after the run,
-on a fresh list: a first miss gets Try again before the answer shows. The first answer counts as a check. A miss comes
-back in the review as the same kind of problem on a new list. In order and Reversed run the same numbers sorted and
-largest first, with the comparisons side by side (17 against 28 in the quicksort example).
-
-- Driver: `page-tests/host-algorithm.js`, "try one yourself"
-- Also: `page-tests/host-walk-content.js`, "In order and Reversed run the same numbers"
-- Screenshots: `algorithm.png` (mid-run), `algorithm-practice.png`, `walk-content.png` (in order, with the counts)
-
-## skill
-
-How-to steps have one forward button, and the 3D move plays each step's moment beside it, with the step's parts lit.
-The names of the parts stand at them in the picture and go with them as it turns; a key has only what the picture does not
-say (and any part the model doesn't have). On a phone the model stays in view while the steps scroll under it. Try it counts how many
-tries worked against a target, goes over the step that went wrong, and shows in the recap. The 3D card opens with its
-caption and Play. The footage step starts with what to look for, and on a phone says Load my clip can film the try.
-
-- Driver: `page-tests/host-skill.js`, "Try it: the student counts how many tries worked"
-- Also: `page-tests/host-walk-skill.js`, "on a phone the model stays in view"
-- Also: `page-tests/host-names.js`, "parts have their names in the picture"
-- Screenshots: `skill.png`, `skill-steps.png`, `skill-footage.png`, `walk-skill.png` (a phone, mid-steps),
-  `walk-skill-rig.png`, `walk-skill-steps.png`, `walk-skill-glass.png`
-
-## tutor
-
-Ask sends a whole question to Claude in one press, in plain words with no JSON. Where you are still reaches Claude
-through the model context. What happened to a message shows right by the button that sent it. If it did not reach the
-chat, it is offered to copy. While the lesson is written the page says so. A lesson that can't be shown offers "Ask
-Claude to make it again".
-
-- Driver: `page-tests/host-tutor.js`, "Ask’s first question is one full request"
-- Screenshots: `tutor.png`, `tutor-check.png`, `tutor-retry.png`, `tutor-loading.png`
-
-## robust
-
-The page holds up when things go wrong, and on small screens.
-- Code wider than its box fades at the right edge, with a note to swipe.
-- Esc, then Tab, leaves the code editor.
-- When Python can't load, a code step says so in one line, can try again, and can ask Claude to check the guess.
-- A loop that never ends is stopped after 5 seconds, even one that catches the stop.
-- If Python itself breaks while code runs, nothing is marked: the step says so, and the next run starts Python afresh.
-- Larger text scales the answers, code and tables too.
-- On a phone, long words wrap and diagram labels stay at 13px or more.
-
-- Driver: `page-tests/host-robust.js`, "code wider than its box shows a fade"
-- Also: `page-tests/python.js` (`npm run test:python`), with real Python
-- Screenshots: `robust.png` (code on a phone), `robust-python-failed.png`, `robust-diagram-phone.png`
-
-## Also checked
-
-`page-tests/host.js` covers the main paths: the bridge, the step bar, the review, the recap, the chat look, and the
-screens for lessons that can't be shown. Its screenshots are `lesson-newer-fields.png`, `lesson-left-out.png` and
-`lesson-cannot-show.png`. `page-tests/python.js` runs code steps with real Python.
-
-`npm test` also covers what comes before the page: `test/sooner.test.js`, what the research asks for, when it stops and
-where it is kept; `test/find-photos.test.js`, the photos the model looks at before it uses one; `test/limits.test.js`,
-the limits the tools state and hold a lesson to, and that no call holds the server up. `page-tests/worker.js`
-(`npm run test:worker`) runs the tools in Cloudflare's runtime, with a stand-in for Wikimedia Commons.
+```bash
+node -e "require('sharp')(process.argv[1]).webp({ lossless: true, effort: 6 }).toFile(process.argv[2])" <folder>/<name>.png docs/screenshots/<name>.webp
+```

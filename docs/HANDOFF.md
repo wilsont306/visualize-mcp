@@ -1,156 +1,158 @@
 # Handoff
 
-Where the project stands as of 20 December 2026, so the next person or session can carry on without the history.
+For whoever takes this work over. As of 25 December 2026.
 
-## What it is
+**learn** (npm `visualize-mcp`, MIT) is an MCP server that gives lessons in an AI chat. [`README.md`](../README.md) says what it does, how to add it and what it keeps. [`FEATURES.md`](../FEATURES.md) goes through the lesson page, feature by feature. This file says what is live, how the parts hang together, how to test and release them, what was never tried and what is open.
 
-**learn** (npm `visualize-mcp`, MIT) is an MCP server that teaches anything inside an AI chat. The chat model researches the topic with its own web search, and the server saves that research only if it holds together: 3+ sources from 2+ sites, with cited facts and misconceptions. The model then builds an interactive lesson from it, which shows inline in the chat (MCP Apps) and, run locally, is also saved as a standalone HTML file. The server writes no content of its own; it checks what the model writes and refuses lessons that don't cite the research or that copy its exercises. Two kinds of block do compute things: sorting algorithms, which the engine runs, and Python code exercises, which run in the browser. Footage comparison is computed too, with MediaPipe on the device.
+## What is live, and what is only here
 
-Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, and the prompt `learn`. The server also sends MCP `instructions`: use these tools when someone wants to learn, and tutor rather than lecture (ask before telling, hint before answering).
+| What | Live | Where |
+|---|---|---|
+| npm package | 0.5.0, since 20 December 2026 | `visualize-mcp` |
+| Claude Desktop bundle | 0.5.0, since 20 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.5.0 |
+| Hosted server | 0.5.0, since 20 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
+| Website | the home page with four subjects, since 25 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
-## Where things are
+`main` holds 0.5.0, with an older website than the live one.
 
-| Path | What |
-|---|---|
-| `src/learn.js` | The tools, prompt, instructions and UI resource, as a factory over a store (`createLearn(store, { page, bake })`) |
-| `src/server.js` | Stdio entry, for Claude Desktop and Claude Code; `--http` starts `http.js` |
-| `src/http.js`, `src/web.js` | Hosted server: a Node HTTP adapter, and a fetch handler shared with the Worker |
-| `worker/index.js`, `wrangler.toml`, `scripts/build-worker.js` | Cloudflare Workers deployment, with research in KV |
-| `src/store.js`, `src/kv-store.js` | Research storage, 30 days: the user's data folder on their own computer (`userDataDir`, or `LEARN_DATA_DIR`), hosted memory or dir, Workers KV |
-| `src/research/brief.js` | Research plans, the brief's rules, and the copy check |
-| `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (strict on the server, lenient on the page: `readLesson`) and the input schemas |
-| `src/media/commons.js` | Photos from Wikimedia Commons: what `find_photos` shows the model, and what `teach` looks up |
-| `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
-| `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
-| `docs/lesson-format.md` | The research and lesson format |
-| `FEATURES.md` | Each feature of the lesson page, the test that drives it and its screenshot |
-| `docs/handoff-t3-code.md` | The handoff for an agent on the owner's computer (T3 Code): first jobs, checks, gotchas, open items |
-| `docs/releases/` | Release notes, for `gh release create --notes-file` |
-| `docs/examples/` | Worked examples: balisong Y2K, quicksort, Python first steps (with code exercises) |
-| `site/` | The website, live at https://learn-mcp.pages.dev: `index.html`, `style.css` and `main.js`, the drawn pictures of the first screen in `hero/`, five real lessons in `lessons/`, and in `tools/` its checks and what makes some of its files |
-| `docs/design/` | Five UI redesign options and a comparison (`README.md`): calm focus here, the other four in `variants/`, with tools to check and screenshot them (see Open decisions) |
-| `docs/business/plan.md` | Positioning, business model, pricing, launch plan and risks |
+`claude/release-next` holds what becomes 0.6.0: the new lesson page, lessons on the student's own notes, and the website with five subjects. The version number still says 0.5.0. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md).
 
-## How to run and test
+## How the parts hang together
+
+A lesson comes about like this:
+
+1. The student asks. The server's instructions (`INSTRUCTIONS` in `src/learn.js`) tell the model to use the tools, and to tutor rather than lecture.
+2. `research_plan` says what to look up. The model searches with its own web search and reads the student's own material in the chat. The server never searches the web for facts, and never gets the student's file.
+3. `save_research` checks the brief (`src/research/brief.js`) and keeps it for 30 days under a random id.
+4. `find_photos` shows the model photos from Wikimedia Commons (`src/media/commons.js`).
+5. `teach` checks the lesson against the brief (`src/lesson/check.js`) and looks up its photos. It refuses a lesson that breaks a rule and lists every problem. Otherwise it answers with the lesson as data, and tells the model what to write better: hard sentences (`plain.js`), a lesson that takes too long (`time.js`), questions with no reason (`lessonNotes`).
+6. The chat opens the lesson page, an MCP Apps resource, and hands it that data. The page is one HTML file that `src/page.js` puts together from `src/page/`, `src/engines/`, `src/lesson/`, `src/scene/`, three.js and the MCP Apps bundle. It runs the sorting, the 3D, the Python and the comparison of two clips by itself.
+7. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own.
+
+The same tools run in three places:
+
+| Entry | For | Research is kept in |
+|---|---|---|
+| `src/server.js` | the student's own computer, over stdio | their data folder (`src/store.js`) |
+| `src/http.js` | any host that runs Node | memory, and `LEARN_DATA_DIR` |
+| `worker/index.js` | Cloudflare | Workers KV (`src/kv-store.js`) |
+
+The last two share the routes in `src/web.js`. A Worker can't read files, so `scripts/build-worker.js` builds the page before each deploy. On the student's own computer `teach` also writes the lesson as an HTML file, for a chat that can't show the page.
+
+Four rules hold this together:
+
+- **The server is strict, the page is not.** `checkLesson` refuses what breaks a rule. `readLesson` leaves out what the page can't show and shows the rest, so an older page opens a newer lesson. A new field has to be optional.
+- **The page's address changes with the page.** It is `ui://learn/lesson-<hash>.html`, since a chat may keep a page under its address. Earlier addresses answer with the current page. Never write an address into the code.
+- **A limit stands in one place.** `LIMITS` in `src/lesson/check.js` and `BRIEF_LIMITS` in `src/research/brief.js` give the numbers to the checks, the input schemas and the tools' texts. `docs/lesson-format.md` is the full format.
+- **The page asks for little.** `ACCESS` in `src/learn.js` lists the addresses it may load from, and the camera. The practice page may load only Claude's font.
+
+## The lesson page's design
+
+The page is built to [`design/system.md`](design/system.md): every size, colour, part and state is there. In short:
+
+- A lesson is a document one works through: numbered steps, one task a step, one main button at its end.
+- It wears Claude's look. The only colour of our own is the green main button.
+- A 3px rule in the margin says "this one": the step you are on, the answer you chose, the result. A result always has its sign (✓, ✗ or ?) and its word, never the colour alone.
+- Nothing moves unless the student moved it. The names of the steps come out over the card, from numbers that stay where they are.
+- Few values, all of them tokens (`--ds-*`), and two widths where the layout changes, 600 and 1050px. The three styles, Claude, Paper and Bold, change tokens and nothing else.
+
+A new value goes into that file first. `page-tests/host-d-base.js` checks the stylesheet against these rules.
+
+## Run and test
+
+Use Node 22, as all of this was run on: 20.6, which is enough for the server, is too old for some of it.
 
 ```bash
 npm install
-npm test                 # unit tests: engines, rules, server over stdio and HTTP, labels (about 10 s)
-npm run test:host        # page-tests/host*.js: the lesson in a stand-in MCP Apps host (Playwright + Chromium)
-SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's screenshots at 2x (see FEATURES.md)
-npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
-npm run test:worker      # 4: the Worker in Cloudflare's runtime (wrangler dev)
-node site/tools/check.mjs   # the website: the first screen in every window, the lessons, every way to install, layout from 320 to 1920
-node site/tools/hero.mjs    # its pictures: the textbook page, the 3D beside it, the way to a part and back, the steps of each story (or only some: cell sort sn2 area motor)
+npm test                    # the rules, the engines, the tools, the servers over stdio and HTTP
+npm run test:host           # the lesson page in a stand-in chat
+npm run test:python         # the code steps with real Python, fetched once from npm
+npm run test:worker         # the Worker in Cloudflare's runtime
+node site/tools/check.mjs   # the website, as its visitors use it
+node site/tools/hero.mjs    # the 3D pictures of its first screen
 ```
 
-The website has no build step, but some of its files are made from others by `site/tools/`. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or to its page in the textbook (`site/hero/book/<name>.js`), run `book.mjs <name>`: it prints that page again, which lies at the left of the line and is all one sees until the 3D is there, or where there is none. That makes two drawings beside it, for a computer and a phone, and puts its letters and its caption into `index.html`. Then `share.mjs` if it was the cell, for the picture that goes along with a shared link, and `vendor.mjs`, for three.js cut down to the names that are used. `lessons.mjs` takes in new lessons, and runs `vendor.mjs` itself. Run again without a change, they change nothing.
+The page tests need Playwright and its Chromium, in the project or in the global npm folder. All of `test:host` is 34 files, and 18 of them took 19 minutes one after another. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
-Playwright is not a dependency: the page tests find it locally or in the global npm folder. [`FEATURES.md`](../FEATURES.md) lists each feature of the page with the test that drives it and its screenshot. `page-tests/harness.js` is the stand-in host: it sizes the frame as Claude does (as tall as the page asks, up to `containerDimensions.maxHeight`), so tests can check what is in view under the chat's cap.
+`page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
-Gotchas found along the way:
-- Pyodide 314 only runs in **module** workers.
-- Playwright can intercept a worker's requests but not reliably answer them, and a page opened as `file://` can't load Pyodide into a worker. So `page-tests/python.js` serves the page and Pyodide from a local server, and sets `globalThis.__PYTHON_BASE__`, a test-only hook.
-- Inside a `bash -c` command, `pkill -f "wrangler dev"` matches its own shell.
-- The page's address carries a hash of the page: `ui://learn/lesson-<the first 12 hex digits of its SHA-256>.html`. Hosts may keep a copy of a page under its address, and Claude drew 0.4.0 lessons with a 0.3.0 page it had kept, which refused them. A changed page now gets a new address, so hosts fetch it; earlier addresses still answer with the current page, for old chats. The page also reads lessons leniently (`readLesson`), so an older page shows what it can of a newer lesson.
+To see a lesson yourself, run `node src/server.js` in Claude Desktop, or open the file that `teach` names in its reply.
 
-## Release state
+## Release
 
-| What | State |
-|---|---|
-| `main` | **0.5.0**: the learning pass (pull request #20, see "The learning pass (0.5.0)" below), on top of 0.4.1's page address that changes with the page |
-| npm | **0.5.0**, published by the owner on 20 December 2026 from `main` at `49726ba` (0.4.1 was never published). 0.4.0 was published by the owner on 20 December 2026 from a clone at `~/proj/visualize-mcp` on their Mac, logged in to npm as `banana306`, the package's only maintainer. 0.3.2 was never published |
-| GitHub release | **v0.5.0**, made by the owner on 20 December 2026: tag on `main`, notes from `docs/releases/0.5.0.md`, and the bundle attached as `visualize-mcp.mcpb` (5,404,298 bytes, from `npm run bundle`). v0.4.0 was made by the owner, with the bundle attached as `visualize-mcp.1.mcpb` (the same 5,355,535-byte file `npm run bundle` built). There is no v0.3.2 release. Cloud sessions are not allowed to create releases, so the owner makes them |
-| Hosted (Cloudflare) | **Live, 0.5.0** (deployed from `main` on 20 December 2026), at `https://learn-mcp.wilstang306.workers.dev/mcp` (Worker `learn-mcp`, KV namespace `9d95af8c11fb40438f06806a0981ab4f`, set in `wrangler.toml`). To redeploy: `npm run deploy:worker` |
-| Website | **Live** at `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the link to share) and at its first address, `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`). These are two copies: `npm run deploy:site` updates only the Worker, so publish the Pages copy as well. Redeploy the Worker with `npm run deploy:site` from a machine logged in with `npx wrangler login`. Deploys from a cloud session go up as a Worker with the files inside its script, because the session's proxy cannot pass Cloudflare's asset upload; the next `npm run deploy:site` replaces that with the normal static-files Worker |
+Publishing can't be undone. The package has one maintainer on npm, and the Cloudflare account and the GitHub releases have one owner: each of these steps is theirs, or done with their consent.
 
-Both Workers were deployed with an API token from the "Edit Cloudflare Workers" template plus Cloudflare Pages edit. `wrangler` 4.176 turns `wrangler pages ...` commands into Worker deploys, so use `npm run deploy:site` for the website, not `wrangler pages`. On Windows PowerShell 5, run each command separately (`&&` doesn't work there).
+1. **The version.** It stands in five places: `package.json`, `package-lock.json` (twice), `version` in `src/learn.js`, `VERSION` in `src/page/lesson.js`. Write `docs/releases/<version>.md`. Run every test above, then merge into `main`.
+2. **npm.** On `main`: `npm pack --dry-run` lists what goes out. Then `npm publish`, and `npm view visualize-mcp version` to see it there.
+3. **The bundle and the GitHub release.** The README and the website link to `visualize-mcp.mcpb` on the latest release, so the file keeps that name.
 
-## Not verified yet
+   ```bash
+   npm run bundle
+   gh release create v0.6.0 visualize-mcp.mcpb --target main --title "0.6.0" --notes-file docs/releases/0.6.0.md
+   ```
 
-- **Inline lessons in a real host.** Only tested in a stand-in host built on the official `AppBridge`. Check claude.ai (custom connector), Claude Desktop, VS Code and ChatGPT.
-- **Python inside a real host's CSP.** Python needs WebAssembly (`wasm-unsafe-eval`) and, ideally, blob module workers. If a host blocks WebAssembly, a code step says Python can't load, offers Try again, and can ask Claude to check the guess. If it blocks workers, code runs on the page and is stopped after 5 s at its next line (`sys.monitoring`), which can't stop a loop inside one C call such as `sum(itertools.count())`.
-- **Real hand and body tracking.** Only tested on synthetic clips, because no real footage was available.
-- **Balisong example:** the pro clip timestamps are placeholders (0–20 s, 0–30 s), and the rig keyframes are an illustrative guess.
-- **Claude Code** shows no inline page; it prints a `File:` path to open in a browser. With the new server instructions it should use the tools without being asked, but that hasn't been tried.
-- **The lesson page in real hosts.** The owner tried the notebook version in claude.ai (dark), which led to the clean and plain version. That version, its photos and the goal card were tested only in the stand-in host and in Chromium.
-- **Photo lookups in production.** The lookup was checked once against the real Commons API (a real file with author and licence, a missing file refused). Searches and most lookups from the cloud session were rate-limited (HTTP 429): Commons limits anonymous requests per address. From the Worker and from people's own computers this should be rare, but it hasn't been watched.
+4. **The hosted server.** `npx wrangler login` once, then `npm run deploy:worker`. `/health` answers `ok`. Ask for a lesson in Claude, and look at the processor time with `npx wrangler tail --format json` (`cpuTime`): the free plan gives a request 10 ms, and a lesson can take more.
+5. **The website.** Both copies are live as one script that holds the files of `site/`. `npm run deploy:site` does not make that script: it sends the files as they are, without those `site/.assetsignore` names, and only to the Worker. The Pages project needs the same ones. Change the website's words about sources first (under Open).
 
-## The learning pass (0.5.0)
+Then change the table at the top of this file.
 
-The owner saw a lesson that "literally has no structure" and asked for six hours on making it help people learn. What was done:
+If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 takes the research 0.6.0 kept, but its page fails at the recap of a lesson on somebody's own notes, and it doesn't know the address of a practice page.
 
-1. **Audit.** Six lenses (a learner, structure, learning science, fit in the host, access, errors) looked at 163 screenshots of the 0.4.1 page; 68 findings, 67 confirmed by a second agent that tried to refute each.
-2. **Nine builds**, each a builder and a separate reviewer in its own worktree, looped until the review passed: guidance (lessons that teach: a goal, every step named, a guess before the explanation, a reason with every answer, `again` cases for the review), map (step names, a Next line, a Steps list, a phone bar), progress (marks that show what was done, misses back in the review, a real recap), feedback (why the right answer is right, under the options), fit (the frame as tall as the step, full screen when a step is too tall), algorithm (watch first, practice after, which counts), skill (one button through how-to steps, the 3D move beside them, Try it counts), tutor (one-press Ask with no JSON, a retry for a lesson that can't show), robust (code overflow, keyboard, Python failing plainly and stopping endless loops, text that scales, labels on a phone).
-3. **Learner walkthrough.** Three agents walked the three examples as learners, inline under a 600 px cap and on a phone; 24 findings, all confirmed. Three more builds fixed them: walk-page (Try again from the recap, answers in view under the cap, the worked solution where promised, a plain tally), walk-content (In order and Reversed runs with the comparisons, `because` on order and label questions, `text` on diagrams, Try it in the balisong example), walk-skill (the 3D model in view on a phone, parts lit and named, the footage note on a phone).
+### The website's files
 
-The briefs, findings and screenshots of each round were working files in the session; the result is in the code, the tests and FEATURES.md.
+`site/` has no build step, but some of its files are made from others. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or its textbook page (`site/hero/book/<name>.js`), run `node site/tools/book.mjs <name>`: it prints that page again, as two drawings and the letters in `index.html`. Then `share.mjs` if it was the cell (the picture that goes with a shared link), and `vendor.mjs` (three.js with only the names in use). `lessons.mjs` takes in new lessons and runs `vendor.mjs` itself. Run again without a change, they change nothing.
 
-## Lesson page design
+## Never tried
 
-The owner first chose the **living notebook** from five options (`docs/design/README.md` compares them). After trying it in claude.ai, they found it too decorated and too wordy for someone who wants to learn something now. So the page was changed to **clean and plain**, with photos and the goal first:
+- **Claude itself, with this version**: on the web, in Claude Desktop, on a phone. So nobody has seen yet whether a lesson opens beside the chat, whether Claude sees the photos that `find_photos` hands it, how Python and the camera do there, or how long Claude keeps an older list of tools or an older page.
+- **Safari and Firefox.** Every test runs in Chromium.
+- **A real phone.** Phones were a narrow window with touch.
+- **A real graphics card.** The 3D was drawn by software.
+- **A screen reader.** The tests read the names and the order of the parts, not what is said aloud.
+- **Python, the hand and body tracker and photos from their real addresses** in the page. Python was the real one, from a local copy. The tracker saw made-up clips, and the photos were stand-ins.
+- **Cloudflare's own processor time** for this version, and whether it ends a request that takes more than 10 ms.
+- **The Docker image** of this version was not built, and the bundle was not opened in Claude Desktop.
 
-- **Clean and plain.** One column and plain type throughout, a drawing's labels too, with a neutral palette in light and dark. The notebook's squared margin, step-number rings, heading underlines and margin notes are gone.
-- **Goal first.** The first card shows the goal sentence, its photo, any safety notes and the numbered list of steps, then Start. The old meta line under the title is gone; "written by the AI from these sources" moved to the sources list in the recap.
-- **Photos from Wikimedia Commons** on the goal, on notes and on each how-to step (`src/media/commons.js`). `find_photos` shows the model up to 6 with what Commons says of each, so it uses ones it has seen. `teach` looks each one up: a missing file refuses the lesson, and the page gets a sized image with author and licence for the credit line. If Commons can't be reached, named photos show unchecked and searched ones are left out. The page may load images from commons, upload and thumb.wikimedia.org.
-- **Less filler.** Notes are at most 360 characters, steps 200 and the goal 160. The model is told to write like a coach (short, direct, a verb first, no filler), and the page's own labels are shorter.
-- **Move freely** (after the owner's second test: being held on a question was the most annoying thing). A step bar under the title has a chip for the goal, every step, the review cards and Done: tap any to go there, or use ‹ › (Alt+← →). Every question can be skipped. Review covers only questions answered wrong or skipped on purpose, not ones jumped past. Settings switch between one step at a time and the whole lesson, and between Light, Dark and Match the chat; they are kept between lessons where the frame allows storage.
-- **Bold and clear, on a yellow pad** (after the owner picked the bold look from six light designs, and research on what people like to study with: `docs/design/light/`). The default style is Bold: black text, thick outlines with a hard shadow, black buttons, 18 px text. The page is yellow squared paper with warm off-white cards, since warm backgrounds read best (Rello & Bigham 2017). Settings add Style (Bold, Clean), Paper (Yellow, Cream, White, Blue; light mode only), Text (Normal, Large, Larger) and Font (Plain, Wide, Book). Each is a `data-` attribute on `<html>` (`style`, `paper`, `text`, `font`) that only changes colour tokens and a few outline rules, so the layout is the same in all of them. Text size scales the type tokens through `--k`; Book is 8% larger through `--kf`, since a serif reads smaller.
-- **Fit inside Claude, and the "Now" ideas** (from `docs/ideas/README.md`, after five research agents and a check of Claude's docs):
-  - Paper "None" is the default: the page paints no background (`data-paper="chat"`), takes the host's colours and font through `applyHostStyleVariables` and `applyHostFonts` while the mode follows the chat (`data-host-colors="on"`), and paints a plain page of its own if the student picks a mode the chat is not in (`data-paint="solid"`). The resource asks for no border, and allows `assets.claude.ai` for the font.
-  - One step shows at a time: Claude caps an inline view's height and clips the rest, so the page no longer grows; the step bar is the way around. A fullscreen button in the bar appears where the host offers fullscreen (the app declares `availableDisplayModes`).
-  - The opening card is the goal, its photo, the steps and minutes, **Show me step 1**, and **I can already: test me** (to the first quiz, practice or code block). The step bar and settings appear once started.
-  - The first check of a question is **Guess / Think so / Sure** (Enter is Think so; a setting turns it off). A right guess comes back in the review; a wrong answer the student was sure of is a "Surprise" card with the option's `why`. The recap counts "right when sure", and the model context lists `sureButWrong` and `luckyGuesses`.
-  - Code blocks: line numbers to tap (`notes` on lines; a predict block's open after the guess), plain-words cards for common Python errors with the line marked, and `also`: the same program in up to 3 other languages in tabs, with `match` and `differs`.
-- **Visual answers** (the owner: "wrong x, correct check mark, unsure question mark, because you have to explain your answer"): every answer is marked ✓ correct (green), ✗ wrong (red) or ? correct but not sure (amber), on the banner and in the picked option's circle. The confidence buttons are **Not sure / Think so / Sure**; **?** asks the student to explain why it is right (Explain, or Skip), then shows their reason beside the question's optional `because`, tells the model (`explained`), and brings the question back in the review.
-- **After researching 20 learning products** (`docs/design/competitors.md`):
-  - **Two layers of style.** Inline in the chat the page wears Claude's own look (`data-style="native"`: host colours and font, radius 8 to 12 px, thin borders, no shadows), as the chat platforms' guidelines ask. The chosen style shows in fullscreen and when the page is open on its own: sixteen in a list in settings (Playful, the default, Soft, Clean, Sage, Glass, Bold, Swiss, Editorial, Pop, Pastel, Comic, Retro, Terminal, Sport, Blueprint, Chalkboard; the twelve from `docs/design/styles/` are scoped into the page, and the ones with their own colours set the mode). Tests and screenshots set `__DISPLAY__` to pick inline or fullscreen.
-  - **"Not quite"** beside the red ✗, as Duolingo, Khan Academy and freeCodeCamp word it.
-  - **The step bar shows results**: green done, red not quite, amber not sure or skipped, grey not started.
-  - **A hint before the answer** on quiz questions: the question's `hint`, or with four or more options one more wrong option ruled out, with why.
-  - **One extra button at a time** beside the main one (Claude's guidelines: at most two actions inline): Skip before trying; after a miss, a hint, then Show answer or the worked solution. Code steps keep Run beside them.
-  - **A dark code area** in every style and mode (`--code-*` tokens), as most coding products use.
-  - **The recap** counts ✓ correct, ✗ not quite and ? not sure, and offers "Review the N I missed" when reviews are still waiting.
-- **Diagram labels point into their part.** Every label's leader line ends in the middle of its shape (or halfway along a line), so on a grid of parts it is clear which one is meant.
-- **Kept from the notebook:** one step at a time, finished steps folding to a line that keeps how it went (the older ones fold under the title in a chat), one primary button that Enter presses, Check or Run off until there is a guess, "Not yet" in amber with one more try, hints before solutions, Skip, misses back one per card, then the recap.
+## Open
 
-Not done yet: a dark stage for the 3D rig, photos in the example lessons (Commons rate-limited the cloud session that built this, so no file names could be verified), `again` on code blocks (a missed prediction comes back as "why did it print that?" instead), and checking the page in real hosts (see Not verified yet).
+**Before or at the release**
 
-## Open decisions (for the owner)
+- Two sentences in `site/index.html` stop being true once the hosted server gives lessons on own notes: "It needs at least 3 from 2 sites, or it makes no lesson." (own notes need 2 web pages) and "Every written part links to the pages it came from." (a page of somebody's notes has no link). `site/tools/check.mjs` holds the first.
+- The history of `claude/release-next` holds about 170 MB of test pictures that are no longer in the folder. Merged as it is, every clone gets them for good. To keep them out, merge it as one commit, then delete the branches that hold them.
 
-1. **Name.** The business plan says "learn" is too generic to search for or protect. Pick a distinctive name and domain, without "Claude" in it.
-2. **Business model.** The plan recommends open source plus sponsors first, then a hosted tier with sign-in, then a paid tier (about $5/month) with spaced review across sessions, a lesson library and progress. None of those paid features exist.
+**The page**
 
-## Suggested next steps, in order
+- Pictures in 3D (`scene`) work on the page, and six are in `docs/examples/scenes`, but the tools don't offer them and `teach` refuses them. `src/scene/author.js`, `open.js` and `check.js` wait for that.
+- In a chat that caps the lesson at 600px, a run's **Next move** is below the edge when the step opens. **Expand** stands at the top.
+- In the balisong example, the times in the professional's clips are guesses and the 3D move is an illustration. The four examples have no photos.
+- Nothing about a student's progress is kept from one lesson to the next.
 
-1. Done: the design options (#7) and the notebook page (#8) are merged.
-2. Done: 0.5.0 is on `main`, the hosted server, npm and the v0.5.0 GitHub release.
-3. Test in real hosts and write a "works in" table. Fix CSP issues if Python or tracking is blocked.
-4. Add `mcpName` and `server.json`, and list the server in the MCP Registry.
-5. Ideas borrowed from similar tools (see the research below):
-   - spaced repetition across sessions, as in Memora;
-   - hints chosen from the student's actual wrong answer;
-   - per-body-part scores and "jump to my weakest moment" for footage.
+**Around it**
 
-## Research behind the design
+- The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
+- GitHub holds about a hundred `claude/...` branches, and all but about 15 are merged into `claude/release-next`. Those can be deleted once 0.6.0 is out.
+- For the owner to decide: a name that can be found ("learn" can't), and how the project pays for itself. [`business/plan.md`](business/plan.md) has the choices, [`ideas/README.md`](ideas/README.md) what could be built next.
 
-- **Learning science:**
-  - Practice testing and spacing are the high-value techniques (Dunlosky et al. 2013).
-  - Desirable difficulties: keep the effort of thinking, remove other friction (Bjork & Bjork).
-  - AI without guardrails hurt exam scores, and a guardrailed tutor didn't (Bastani et al., PNAS 2025).
-  - A step-by-step AI tutor beat active learning in a class (Kestin et al., Scientific Reports 2025).
-  - Worked examples should fade as learners improve (Renkl, Kalyuga).
-  - PRIMM for programming: predict, run, investigate, modify, make (Sentance et al.).
-- **Similar tools:** nothing found does the whole combination.
-  - **Memora:** an MCP App with flashcards and FSRS spaced repetition, the closest.
-  - **ChatGPT Study Mode, Gemini Guided Learning and Claude learning modes:** quizzes and Socratic chat.
-  - **Oboe:** AI courses, about $15–40/month.
-  - **Move Mirror AI, ChoreoSync, FormUp:** video comparison for dance and sport.
-  - **2ndtry:** a hackathon project with in-browser Python predict-and-fix.
+## Good to know
 
-## Working conventions
+- **Python.** The page starts it in a module worker, else in a classic one. In a frame with an origin of its own, as in a sandbox, only the classic one starts. Playwright sees a worker's requests but can't answer them reliably, so `page-tests/python.js` serves Python from a local server and sets `globalThis.__PYTHON_BASE__`, which only tests use.
+- **Scrolling.** The chat may still be growing the frame when the page scrolls, which undoes the scroll. `inView` in `src/page/lesson.js` scrolls again after that: use it for whatever comes into view after the content grew.
+- **A refusal costs a whole lesson sent again.** Prefer a remark in `teach`'s reply to a new reason to refuse.
+- **Wikimedia Commons** limits requests by address and answers 429 when there are too many. A call waits that out once, if it fits into its 45 seconds. Otherwise a photo named by its file is shown with a link to its credit, and one that was searched for is left out.
+- **Windows.** PowerShell 5 has no `&&`, and needs quotes round `--`.
 
-- Develop on a `claude/...` branch, then open a pull request into `main`. The learning pass was built on `claude/learn-better`, from `claude/lb-<build>` branches merged into it.
-- Commit messages end with the session's co-author and session lines.
-- No personal details of the owner in code, commits or requests to outside services.
-- The owner works on Windows with PowerShell (which doesn't support `&&` in version 5) and on a Mac (zsh, clone at `~/proj/visualize-mcp`); 0.5.0 was published from the Windows clone.
+## How the work is done
+
+- On a `claude/...` branch, with a pull request into `main`. Commit messages say in plain words what changed.
+- For a bug, first a test that fails. Never weaken a test to make it pass, and don't mend timing with `setTimeout`.
+- A feature of the page gets its test, its picture and its place in `FEATURES.md`; `test/features.test.js` checks that they are there.
+- Nothing private goes into code, commits or requests to other services.
+
+## Why the page teaches as it does
+
+- Being asked, with time in between, helps most ([Dunlosky et al. 2013](https://pubmed.ncbi.nlm.nih.gov/26173288/)): a guess before each explanation, and what was missed comes back at the end.
+- A tutor that hands out answers can make people learn less, and one that gives hints largely avoids that ([Bastani et al. 2025](https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/)): a hint first, and the answer after a try.
+- A mistake one was sure of is the likeliest to be put right, and after a week also the likeliest to come back ([Butler et al. 2011](https://pubmed.ncbi.nlm.nih.gov/21989771/)): so each check asks how sure one is, and asks again what was missed.
+- For code: predict, run, change, then make ([PRIMM, Sentance et al. 2019](https://doi.org/10.1080/08993408.2019.1608781)).
+
+[`design/competitors.md`](design/competitors.md) has what other learning products do.
