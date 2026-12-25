@@ -8,7 +8,7 @@ An MCP server that teaches anything: a skill like a balisong Y2K rollover, an al
 
 ### Add by URL, nothing to install
 
-A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude (on the web, on a phone or in Claude Desktop), open Settings → Connectors → Add custom connector and paste that address. In Claude Code:
+A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude (on the web or in Claude Desktop), open [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector and paste that address. Once added, it works in Claude on your phone too. In Claude Code:
 
 ```bash
 claude mcp add --transport http learn https://learn-mcp.wilstang306.workers.dev/mcp
@@ -55,7 +55,7 @@ node src/server.js
 
 ## Host it (add by URL, nothing to install)
 
-The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: Settings → Connectors → Add custom connector. That works in claude.ai on the web and on phones as well as in Claude Desktop, with no Node and no config file.
+The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector. That works in claude.ai on the web and in Claude Desktop, and once added on phones as well, with no Node and no config file.
 
 ```bash
 npm run start:http      # serves http://127.0.0.1:3000/mcp
@@ -78,7 +78,7 @@ Put it behind HTTPS (most hosts do this for you) and give people `https://<your 
 | `LEARN_KEEP_DAYS` | 30 | how long saved research is kept |
 | `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory; the oldest go first |
 
-Hosted, it keeps nothing about the people using it: only the research briefs the model saves, which hold public web sources, under random 96-bit ids. It writes no lesson files; the lesson shows in the chat. There is no sign-in, so anyone with the URL can use it. Each request gets a fresh server instance and nothing is held between requests except the briefs, so it runs on one small machine. If research is lost (no data volume and a restart), `teach` says so and the model saves it again.
+Hosted, it keeps nothing about the people using it: only the research briefs the model saves, under random 96-bit ids. A brief holds public web sources and, for a lesson on the student's own notes, what those notes teach, in short, and their questions; also how many minutes the student has, when they said so. The model is told to leave out names and anything private; the server can't check that. It writes no lesson files; the lesson shows in the chat. There is no sign-in, so anyone with the URL can use it. Each request gets a fresh server instance and nothing is held between requests except the briefs and, in memory, what Wikimedia Commons said about photos, so it runs on one small machine. If research is lost (no data volume and a restart), `teach` says so and the model saves it again.
 
 ### On Cloudflare Workers
 
@@ -94,10 +94,10 @@ The repo is set up for Workers: `worker/index.js` serves the same routes, resear
 
 ## How it works
 
-1. **`research_plan({ topic, kind, minutes? })`** says what to look up before writing anything, and when to stop, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs the steps as experts teach them and safety advice. An algorithm needs a standard description, pseudocode and complexities. A concept needs a clear definition and how its parts relate. Every kind needs 3+ sources from 2+ websites and the mistakes learners make. The sources' own exercises, and for a skill a professional's video, are kept if they turn up on the way.
+1. **`research_plan({ topic, kind, minutes?, material? })`** says what to look up before writing anything, and when to stop, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs the steps as experts teach them and safety advice. An algorithm needs a standard description, pseudocode and complexities. A concept needs a clear definition and how its parts relate. Every kind needs 3+ sources from 2+ websites and the mistakes learners make. When the student gives notes, slides, a chapter or a worksheet (`material`), the lesson is on exactly that: its parts are sources too, and 2 web pages check it. The sources' own exercises, and for a skill a professional's video, are kept if they turn up on the way.
 2. **`save_research(brief)`**: the model searches with its own web search (no API key), then saves a brief: sources with URLs, facts and misconceptions each citing source ids, safety advice for a skill, and what turned up on the way, such as the sources' own exercises and the moments to study in a pro's video. The server refuses a brief that doesn't hold together and lists every problem at once. Examples: a fact citing a source that isn't listed, a single website, or a skill with no safety advice. It returns a research id.
 3. **`find_photos({ search })`** shows the model up to 6 photos from Wikimedia Commons, each with its exact name, what Commons says it shows, its licence and a small picture, so the lesson uses photos the model has seen.
-4. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them with links at the end.
+4. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them at the end: web pages with links, the student's own notes by their page.
 5. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
 
 The **`learn`** prompt runs the whole flow for a topic.

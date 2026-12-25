@@ -51,7 +51,7 @@ const HOME = (base) => `<!doctype html><html lang="en"><head><meta charset="utf-
 <body><h1>learn: an MCP server that teaches anything</h1>
 <p>It researches a topic first, then builds an interactive lesson in the chat: diagrams, a 3D model of a move, algorithms it really runs, quizzes, practice, and a comparison of your footage with a pro's.</p>
 <h2>Add it to Claude</h2>
-<ol><li>In Claude, open Settings, then Connectors, then <b>Add custom connector</b>.</li>
+<ol><li>In Claude, open <a href="https://claude.ai/customize/connectors">Plugins</a>, then Add, then <b>Add custom connector</b>.</li>
 <li>Paste this URL: <code>${base.replace(/[<>"&]/g, '')}/mcp</code></li>
 <li>In a chat, turn on web search and ask: <i>Teach me quicksort.</i></li></ol>
 <p>Source: <a href="https://github.com/wilsont306/visualize-mcp">github.com/wilsont306/visualize-mcp</a></p></body></html>`;
