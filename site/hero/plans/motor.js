@@ -56,11 +56,12 @@ export const half = (side) => { const { inner, r, gap } = RING, a = Math.asin(ga
 // The coil lies on the core in two rows, the wires of its right side (1) and those of its left one (-1), each side turned half round against the other. `at`: where the middle of a wire is; `t`: at which angle from its side's middle.
 export const WIRE = .145; const ROWS = [[1.525, 6], [1.782, 5]], NEXT = .197;
 export const WIRES = [1, -1].flatMap((side) => ROWS.flatMap(([r, n], row) => Array.from({ length: n }, (_, i) => { const t = (i - (n - 1) / 2) * NEXT; return { side, row, i, r, t, at: [side * r * Math.cos(t), side * r * Math.sin(t)] }; })));
+export const BEND = 11;   // so many of the points of a turn are at each end of it, and in the bend there
 // Each wire of the right side goes down along the core, round behind it, and up again at the left: that is one turn of the coil. Half of them go round above the shaft and half below it. `line`: places [u, v] and how high each is.
 const BEHIND = [[[1.235, -.39], [1.525, -.68], [1.525, -.39]], [[1.235, -.68], [1.782, -.68], [1.782, -.39]]];   // how far from the shaft and how high, for the wires of each row, those farther off the middle later
 export const turn = ({ row, r, t }) => {
   const way = t < 0 ? -1 : 1, [q, y] = BEHIND[row][Math.floor(Math.abs(t) / NEXT + .01)], bend = .17, on = (a, h) => { const far = mix(r, q, smooth(0, .3, a)); return { p: [far * Math.cos(Math.abs(t) + a), way * far * Math.sin(Math.abs(t) + a)], h }; }, end = Math.PI - 2 * Math.abs(t), out = [on(0, UP.coil), on(0, (UP.coil + y + bend) / 2)];
-  for (let i = 0; i <= 5; i++) { const w = i / 5 * TAU / 4; out.push(on((1 - Math.cos(w)) * bend / r, y + bend * (1 - Math.sin(w)))); } const n = 26, a = bend / r; for (let i = 1; i <= n / 2; i++) out.push(on(mix(a, end / 2, i / n * 2), y));
+  for (let i = 0; i <= BEND - 3; i++) { const w = i / (BEND - 3) * TAU / 4; out.push(on((1 - Math.cos(w)) * bend / r, y + bend * (1 - Math.sin(w)))); } const n = 20, a = bend / r; for (let i = 1; i <= n / 2; i++) out.push(on(mix(a, end / 2, i / n * 2), y));
   return [...out, ...out.slice(0, -1).reverse().map(({ p: [u, v], h }) => ({ p: [-u, v], h }))];
 };
 // The coil begins and ends at the ring: a wire goes from each half to the first wire of its side.
@@ -108,13 +109,15 @@ export const cell = (wide = CELL.r, from = CELL.top, to = CELL.foot) => ({ outer
 export const sight = ({ eye }, at) => V(...reader(eye)).sub(at).normalize();
 // What turns, or lights up when the current comes, is cut in things that each have a number, as a story needs them. In `rotor`: the two halves of the ring, the shaft and the sleeve on it, the arrows on the core and those of the push, each for the right side and then for the left one; the ends of the wires; and the points of the two wires to the ring. In `signs`: a dot for each wire, and then a cross for each.
 export const ROTOR = { ring: 0, shaft: 2, sleeve: 3, spin: 4, push: 6, wire: 8, lead: 30 }, nth = (side) => (side > 0 ? 0 : 1);
-// The turns of the coil behind that, those of a row together, each with so many points. And where their outline is drawn: not in the bends, where one looks along them. So many of them share one player.
-export const LOOPS = [0, 1].map((row) => WIRES.filter((w) => w.side > 0 && w.row === row)), POINTS = turn(LOOPS[0][0]).length, BEND = 8, EDGES = [0, ...Array.from({ length: POINTS - 1 - 2 * BEND }, (_, i) => i + BEND), POINTS - 2], SHARE = Math.floor(256 / EDGES.length / 2);
+// The turns of the coil behind that, those of a row together, each with so many points. For their outline, so many of them share one player.
+export const LOOPS = [0, 1].map((row) => WIRES.filter((w) => w.side > 0 && w.row === row)), POINTS = turn(LOOPS[0][0]).length, SHARE = Math.floor(256 / (POINTS - 1) / 2);
 // The points of a turn in the scene when the core has turned so far: [x, y, z]; and of a wire to the ring: [u, v] and how high
 export const strand = (L, loop, by = 0) => turn(loop).map(({ p, h }) => { const [x, , z] = place(L, turned(p, by), UP.coil); return [x, h, z]; });
 export const link = (side) => lead(side).map((p, i, l) => ({ p, h: mix(UP.lead, UP.coil + .02, i / (l.length - 1)) }));
-// The two edges of a turn, as the reader sees them: from where to where each piece of EDGES goes, first on one side, then on the other
-export const edges = (L, line) => { const at = line.map((p) => V(...p)), out = at.map((p, i) => at[Math.min(at.length - 1, i + 1)].clone().sub(at[Math.max(0, i - 1)]).cross(sight(L, p)).setLength(WIRE)); return [1, -1].flatMap((s) => EDGES.map((i) => [i, i + 1].map((k) => at[k].clone().addScaledVector(out[k], s)))); };
+// The two edges of a turn, as the reader sees them: from where to where each piece of them goes, first on one side, then on the other
+export const edges = (L, line) => { const at = line.map((p) => V(...p)), out = at.map((p, i) => at[Math.min(at.length - 1, i + 1)].clone().sub(at[Math.max(0, i - 1)]).cross(sight(L, p)).setLength(WIRE)); return [1, -1].flatMap((s) => { const edge = at.map((p, i) => p.clone().addScaledVector(out[i], s)); return edge.slice(1).map((p, i) => [edge[i], p]); }); };
+// In a bend there is a place where one looks along the wire, and round that place it ends for whoever sees it: where it is at either end of a turn
+export const bends = (L, line) => [line, line.toReversed()].map((l) => { const at = l.slice(0, BEND + 2).map((p) => V(...p)), sum = V(); let all = 0; for (let i = 1; i <= BEND; i++) { const w = 1 / (at[i + 1].clone().sub(at[i - 1]).normalize().cross(sight(L, at[i])).lengthSq() ** 2 + 1e-6); all += w; sum.addScaledVector(at[i], w); } return sum.divideScalar(all); });
 // The way of the current outside: from the spring of the brush above (-1) or below (1) to the battery, in even steps: [u, v] and how high. Its points, the spring and the brush are the things of the player `outside`, and `begins` says at which number those of either way begin. The arrow heads on both are the player `heads`, as they go when no current flows.
 const EVERY = .06; export const outside = (L, end) => { const line = cable(L, end), path = even(end < 0 ? line.toReversed() : line, EVERY, false), far = (path.length - 1) * EVERY; return path.map((p, i) => ({ p, h: mix(UP.cable, L.battery ? .24 : .34, Math.max(0, (i * EVERY - 1) / (far - 1))) })); };
 export const begins = (L, end) => (end < 0 ? 0 : outside(L, -1).length + 2);

@@ -1,6 +1,6 @@
 // What happens in the motor when it is switched on, step by step: how far the current has come, how the coil is pushed, how far it has turned, and where one looks from. Times are in seconds, angles go with the clock.
 import { TAU, V, between, clamp, mix, smooth } from '../sheets.js';
-import { BEND, LEAD, LOOPS, POINTS, PUSH, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, rule, shaft, sign, spin, strand, turned } from '../plans/motor.js';
+import { BEND, LEAD, LOOPS, POINTS, PUSH, ROTOR, SHARE, UP, WIRES, around, arrow, bends, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, rule, shaft, sign, spin, strand, turned } from '../plans/motor.js';
 
 const RAD = TAU / 360, SIDES = [1, -1], soft = (t, a, b) => smooth(a, b, t);
 
@@ -65,8 +65,8 @@ export function story(phone) {
       }
       wires.forEach(({ side, at, go }, i) => { const to = turned(at, by), way = current(side, by), one = { to, k: on * (current(side) < 0 ? shown(2.9, 3.2) : shown(3.9, 4.2)) }; things[ROTOR.wire + i] = { ...go(to), lit: lit('turns', side > 0 ? 0 : 1) }; signs[i] = way > 0 ? one : null; signs[WIRES.length + i] = way < 0 ? one : null; });
       light.put('rotor', things); write(light);
-      const rims = loops.flatMap((row, i) => { const now = row.map(({ loop }) => strand(L, loop, by)); light.put(`turns ${i}`, row.flatMap(({ was }, k) => along(was, now[k], (s) => lit('turns', s)))); return now.map((line) => edges(L, line).map(([a, b]) => between(a, b))); });
-      for (let i = 0; i < rims.length; i += SHARE) light.put(`edges ${i / SHARE}`, rims.slice(i, i + SHARE).flat());
+      const lines = loops.flatMap((row, i) => { const now = row.map(({ loop }) => strand(L, loop, by)); light.put(`turns ${i}`, row.flatMap(({ was }, k) => along(was, now[k], (s) => lit('turns', s)))); return now; });
+      for (let i = 0; i < lines.length; i += SHARE) light.put(`edges ${i / SHARE}`, lines.slice(i, i + SHARE).flatMap((line) => edges(L, line).map(([a, b]) => between(a, b)))); light.put('bends', lines.flatMap((line) => bends(L, line).map((p) => ({ p }))));
       // Outside, both ways are numbered from the brush: the points of the wire, the spring and the brush. The arrow head on each comes with the current, and goes with it.
       const [a, b] = points.map((n, i) => Array.from({ length: n }, (_, k) => (i ? lit('wire back', k / (n - 1)) : lit('wire', 1 - k / (n - 1))))); light.put('outside', [...a, lit('spring'), told ? comes(t, 'brush') * first : 0, ...b, lit('spring back'), lit('brush back')].map((lit) => ({ lit })));
       light.put('heads', [['wire', .4], ['wire back', .6]].map(([name, s], i) => { const head = heads[i](0, begins ? 1 - soft(t, 0, .3) + comes(t, name, s) / LIT : on); return head && { ...head, lit: lit(name, s) }; }));

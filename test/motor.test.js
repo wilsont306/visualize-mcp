@@ -1,7 +1,7 @@
 // The electric motor on the first screen of the site, worked out again from where its parts are: which way the current goes through it, which way its field pushes, and which way it turns; that page and 3D lie over each other; and that what one sees when it is switched on is at every moment what the plan says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, MAGNET, PUSH, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, circle, current, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
+import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, LOOPS, MAGNET, POINTS, PUSH, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, bends, brush, cable, can, circle, current, edges, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, strand, turn, turned } from '../site/hero/plans/motor.js';
 import motor from '../site/hero/scenes/motor.js';
 import { parts } from '../site/hero/scenes/motor-parts.js';
 import { story, turnedBy } from '../site/hero/scenes/motor-story.js';
@@ -270,6 +270,28 @@ for (const phone of [false, true]) {
       }
       const [tail, tip] = push(1).map(now);
       assert.ok(Math.hypot(...way([tail, seen(L, name.at)])) < Math.hypot(...way([tail, tip])) / 5, 'the dot of its name covers no more of it than its end');
+    }
+  });
+
+  test(`${where} every wire of the coil has its outline all the way, round the bends too, and no seam where its two golds meet`, () => {
+    for (const row of LOOPS)
+      for (const loop of row)
+        for (let by = 0; by < 360; by += 15) {
+          const line = strand(L, loop, by * DEGREE).map((p) => new T.Vector3(...p));
+          const rims = edges(L, line.map((p) => p.toArray()));
+          const ends = bends(L, line.map((p) => p.toArray()));
+          assert.equal(rims.length, 2 * (POINTS - 1));
+          line.slice(1).forEach((p, i) => {
+            const [a, b] = rims[i];
+            const [was, is] = [a.clone().sub(line[i]), b.clone().sub(p)];
+            near([was.length(), is.length()], [WIRE, WIRE], 1e-6, 'it is as far from the middle of the wire as that is thick');
+            const middle = line[i].clone().lerp(p, 0.5);
+            if (was.angleTo(is) > 60 * DEGREE) assert.ok(Math.min(...ends.map((end) => end.distanceTo(middle))) < WIRE / 2, `at ${by} degrees it is open where one looks along the wire`);
+          });
+        }
+    for (const { sheets } of things.filter(({ player }) => player?.startsWith('turns'))) {
+      const tones = new Map(Array.from({ length: sheets.paper.length / 4 }, (_, i) => [sheets.paper[i * 4 + 3], [...sheets.paper.subarray(i * 4, i * 4 + 3)]]));
+      for (const [i, tone] of tones) if (i % POINTS) near(tone, tones.get(i - 1), 30, 'from one point of a wire to the next its colour hardly changes');
     }
   });
 

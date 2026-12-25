@@ -101,10 +101,10 @@ export class Pile {
     const at = (i) => q[closed ? (i + n) % n : i], on = (a, b) => b.map((v, i) => 2 * v - a[i]);
     for (let i = 0; i < n - !closed; i++) { const a = q[i], b = at(i + 1); L.a.push(...a); L.b.push(...b); L.before.push(...at(i - 1) ?? on(b, a)); L.after.push(...at(i + 2) ?? on(a, b)); L.ink.push(...tone, first === null ? this.i : first + i + 1); L.weight.push(weight, flat, full); } return this;
   }
-  // A round rod along points [x, y, z], r thick, or r(t) from 0 to 1. `first`: as above.
+  // A round rod along points [x, y, z], r thick, or r(t) from 0 to 1, and its colours may change along it like that, too. `first`: as above.
   rod(line, r, { top, print = top, sides = 6, pen = null, first = null }) {
-    top = rgb(top); print = rgb(print); const from = this.place.length / 3, n = line.length, thick = typeof r === 'function' ? r : () => r, up = V(0, 1), along = V(), s = V(), u = V();
-    line.forEach((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], R = thick(i / (n - 1)); if (first !== null) this.one(first + i); along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); s.crossVectors(along, Math.abs(along.y) > .9 ? V(1) : up).normalize(); u.crossVectors(s, along); for (let k = 0; k < sides; k++) { const w = k / sides * TAU, c = Math.cos(w), d = Math.sin(w), [x, y, z] = ['x', 'y', 'z'].map((q) => s[q] * c + u[q] * d); this.put(p[0] + x * R, p[1] + y * R, p[2] + z * R, x, y, z, top, print); } });
+    const from = this.place.length / 3, n = line.length, [thick, tone, flat] = [r, top, print].map((v) => (typeof v === 'function' ? v : () => v)), up = V(0, 1), along = V(), s = V(), u = V();
+    line.forEach((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], t = i / (n - 1), R = thick(t), top = rgb(tone(t)), print = rgb(flat(t)); if (first !== null) this.one(first + i); along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); s.crossVectors(along, Math.abs(along.y) > .9 ? V(1) : up).normalize(); u.crossVectors(s, along); for (let k = 0; k < sides; k++) { const w = k / sides * TAU, c = Math.cos(w), d = Math.sin(w), [x, y, z] = ['x', 'y', 'z'].map((q) => s[q] * c + u[q] * d); this.put(p[0] + x * R, p[1] + y * R, p[2] + z * R, x, y, z, top, print); } });
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) { const a = from + i * sides + k, b = from + i * sides + (k + 1) % sides; this.index.push(a, a + sides, b, b, a + sides, b + sides); }
     if (pen) this.pen(line.map(([x, y, z], i) => [x, y + thick(i / (n - 1)), z]), pen, false, first); return this;
   }

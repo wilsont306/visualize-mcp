@@ -1,15 +1,15 @@
 // Cuts an electric motor, open across its shaft, out of sheets. Runs in the worker; the plan says where everything lies.
-import { Pile, V, TAU, mix, steps, tint } from '../sheets.js';
+import { Pile, V, TAU, mix, smooth, steps, tint } from '../sheets.js';
 import { letters, shapes } from '../letters.js';
-import { CELL, CORE, DEEP, EDGES, FLOOR, LEAD, LINES, LOOPS, POINTS, PUSH, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, begins, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
+import { CELL, CORE, DEEP, FLOOR, LEAD, LINES, LOOPS, POINTS, PUSH, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, begins, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in (of the poles the third one). North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
 const INK = 0x1f2f57, P = {
   N: [0xb8463f, 0xee8f7f, 0x7a2323], S: [0x5577c4, 0xa9c0ee, 0x243c80], gold: [0xc98a3c, 0xf3cd92], goldInk: 0x74480f, field: [0x6f69b5, 0x9a95d2], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
   steel: [0x9cb3da, 0xf7f9fe], steelInk: 0x5d77a8, rim: 0xf6f8fd, floor: 0xd3dff3, cream: [0xe6d5a6, 0xfaf1d8], creamInk: 0x7d6a35, carbon: [0x55607f, 0x7f8aa8],
 };
-// Each side of the coil has a gold of its own, and so has the half of the ring that it hangs on: that one sees which is which when they have changed places.
-const own = { 1: (c) => tint(c, 0x97541a, .34), [-1]: (c) => tint(c, 0xfff2d4, .42) };
+// Each side of the coil has a gold of its own, and so has the half of the ring that it hangs on: that one sees which is which when they have changed places. Behind the core one goes over into the other (`t`: from 0 to 1 along a turn), as it is all one wire.
+const own = { 1: (c) => tint(c, 0x97541a, .34), [-1]: (c) => tint(c, 0xfff2d4, .42) }, over = (c) => (t) => tint(own[1](c), own[-1](c), smooth(.25, .75, t));
 
 export function* parts(phone) {
   const L = plan(phone), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use });
@@ -50,8 +50,9 @@ export function* parts(phone) {
     });
     for (const side of [1, -1]) ends.strip(link(side).map(({ p, h }) => spot(p, h)), .12, { t: DEEP.lead, top: own[side](0xecb566), side: own[side](P.gold[0]), print: own[side](P.gold[1]), pen: [P.goldInk, 1, 1.25], first: ROTOR.lead + nth(side) * LEAD });
     yield thing('coil', ends, { player: 'rotor' }); yield thing('coil', signs, { player: 'signs', bare: true });
-    for (const row in LOOPS) { const p = pile(); LOOPS[row].forEach((one, i) => { const line = strand(L, one), half = POINTS >> 1, first = i * POINTS; for (const [side, from, to] of [[1, 0, half], [-1, half, POINTS - 1]]) p.rod(line.slice(from, to + 1), WIRE, { top: own[side](0xf0bb73), print: own[side](0xecb974), sides: 8, first: first + from }); }); yield thing('coil', p, { player: `turns ${row}` }); }
-    for (let i = 0; i < LOOPS.flat().length; i += SHARE) { const p = pile(), many = Math.min(SHARE, LOOPS.flat().length - i) * EDGES.length * 2; for (let k = 0; k < many; k++) p.one(k).pen([[0, 0, 0], [1, 0, 0]], ink); yield thing('coil', p, { player: `edges ${i / SHARE}` }); }
+    for (const row in LOOPS) { const p = pile(); LOOPS[row].forEach((one, i) => p.rod(strand(L, one), WIRE, { top: over(0xf0bb73), print: over(0xecb974), sides: 12, first: i * POINTS })); yield thing('coil', p, { player: `turns ${row}` }); }
+    for (let i = 0; i < LOOPS.flat().length; i += SHARE) { const p = pile(), many = Math.min(SHARE, LOOPS.flat().length - i) * (POINTS - 1) * 2; for (let k = 0; k < many; k++) p.one(k).pen([[0, 0, 0], [1, 0, 0]], ink); yield thing('coil', p, { player: `edges ${i / SHARE}` }); }
+    const p = pile(), [a, b] = [V(1), sight(L, V())].map((v, i, l) => (i ? l[0].clone().cross(v).normalize() : v)), round = Array.from({ length: 24 }, (_, i) => { const t = i / 24 * TAU; return a.clone().multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)).multiplyScalar(WIRE).toArray(); }); for (let i = 0; i < WIRES.length; i++) p.one(i).pen(round, ink, true); yield thing('coil', p, { player: 'bends' });
   }
 
   /* The ring in two halves on a sleeve that lets no current through, and the shaft */
