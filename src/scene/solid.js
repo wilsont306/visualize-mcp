@@ -309,7 +309,7 @@ export function* solids(pieces, turns, close) {
   }
   const loopsOf = (l) => l.flatMap((q) => q.loops);
   /** Spun about an upright (stand) or a level (lie) line: all round, or its back half. others: what can open it. */
-  function spin({ loops, way, axis, sides: flat }, whole, inward, others, open) {
+  function* spin({ loops, way, axis, sides: flat }, whole, inward, others, open) {
     const even = others.every((q) => q.way === way && q.sides === flat && Math.abs(q.axis - axis) < 1e-6 && q.back === back);
     const all = loopsOf(others);
     const u = way === 'lie' ? 1 : 0;
@@ -349,6 +349,7 @@ export function* solids(pieces, turns, close) {
         const ringed = Math.abs(wide) > 1e-6 ? rows.flatMap((q) => q.far.map((d) => (d + axis - a[u]) / wide)) : [];
         const ts = !all.length ? [0, 1] : even ? cuts(a, b, all) : inOrder([...cuts(a, b, all), ...cuts(other(a), other(b), all), ...ringed]);
         wall(ts, ks, Math.hypot(b[0] - a[0], b[1] - a[1]), at, inward, all.length && open, { even, rows: rows.length > 0 });
+        yield;
       }
   }
   /** Round on every side, like a bag: all of it, or its back half. */
@@ -396,17 +397,19 @@ export function* solids(pieces, turns, close) {
     }
   }
   /** Straight back from the page. */
-  function push({ loops, far }, inward, others, open) {
+  function* push({ loops, far }, inward, others, open) {
     const all = loopsOf(others);
     // Where openings lie one behind the other, each begins and ends somewhere on the way back.
     const rows = others.some((q) => q.back !== back);
     const ks = rows ? inOrder([0, 1, ...others.flatMap(depths).map((d) => (d - back) / far)]).map((k) => k * far) : [0, far];
     for (const l of loops)
-      for (const { a, b, d, na, nb } of sides(l))
+      for (const { a, b, d, na, nb } of sides(l)) {
         wall(all.length ? cuts(a, b, all) : [0, 1], ks, d, (f, z) => [mix(a[0], b[0], f), mix(a[1], b[1], f), -z, mix(na[0], nb[0], f), mix(na[1], nb[1], f), 0], inward, all.length && open, { rows });
+        yield;
+      }
   }
   /** A liquid whose surface is level in something round: from every place of its outline back to the room's wall. */
-  function pool(g, whole, others, open) {
+  function* pool(g, whole, others, open) {
     const all = loopsOf(others);
     const ks = [...(whole ? [-1] : []), ...(all.length ? steps(1, 12) : [0, 1])];
     const bend = steps(HALF, 16).map((k) => (1 - Math.cos(k)) / 2); // closer at both ends, where it bends most
@@ -422,10 +425,11 @@ export function* solids(pieces, turns, close) {
           return [x, y, -k * (far && far + 0.03), mix(na[0], nb[0], f), mix(na[1], nb[1], f), 0]; // a hair into the wall, or between the two a crack would show
         };
         wall(inOrder([...bend, ...corners, ...(all.length ? cuts(a, b, all) : [])]), ks, d, at, false, all.length && open, { rows: true });
+        yield;
       }
   }
   /** A round pipe along a line, all of it or its back half; inward: a channel. */
-  function sweep({ run, wide }, whole, inward, others, open) {
+  function* sweep({ run, wide }, whole, inward, others, open) {
     const r = wide / 2;
     const ks = steps(whole ? 2 * HALF : HALF, turns(r) * (whole ? 2 : 1));
     const rows = others.some((q) => q.back !== back);
@@ -455,6 +459,7 @@ export function* solids(pieces, turns, close) {
       };
       const ts = all.length ? inOrder([0, HALF].flatMap((k) => cuts(at(0, k), at(1, k), all))) : [0, 1];
       wall(ts, ks, long, at, inward, all.length && open, { rows });
+      yield;
     }
     // Its two ends: of a pipe the ring round its bore, of a channel what closes it where it stops in the middle of something.
     for (const [i, s] of [[0, -1], [run.length - 1, 1]]) {
@@ -515,10 +520,13 @@ export function* solids(pieces, turns, close) {
       const { flat } = (turned = g.turn);
       back = flat.way === 'back' ? -flat.far / 2 : 0;
       if (flat.way === 'coil') coil(flat);
-      else if (flat.way === 'pipe') sweep(flat, true, false, []);
+      else if (flat.way === 'pipe') yield* sweep(flat, true, false, []);
       else if (flat.way === 'all') yield* blow(flat, true, false, []);
-      else if (round(flat.way)) spin(flat, true, false, []);
-      else push(flat, false, []), caps(flat);
+      else if (round(flat.way)) yield* spin(flat, true, false, []);
+      else {
+        yield* push(flat, false, []);
+        caps(flat);
+      }
       turned = null;
       continue;
     }
@@ -536,11 +544,11 @@ export function* solids(pieces, turns, close) {
     };
     const whole = !g.cut && g.way !== 'back'; // of a straight part there is nothing before the page
     if (g.way === 'coil') coil(g);
-    else if (g.way === 'pipe') sweep(g, whole, false, others, open);
-    else if (level(g)) pool(g, !g.cut, others, open);
+    else if (g.way === 'pipe') yield* sweep(g, whole, false, others, open);
+    else if (level(g)) yield* pool(g, !g.cut, others, open);
     else if (g.way === 'all') yield* blow(g, whole, false, others, open);
-    else if (round(g.way)) spin(g, whole, false, others, open);
-    else push(g, false, others, open);
+    else if (round(g.way)) yield* spin(g, whole, false, others, open);
+    else yield* push(g, false, others, open);
     if (g.cut || g.way === 'back') {
       const before = (q) => present(q) && !inked(q) && !q.back && !holes.includes(q) && touch(g, q);
       face(-g.back, g, null, [...holes.filter((q) => q.back <= g.back), ...(g.back ? [] : pieces.slice(i + 1).filter(before))], !g.back);
@@ -559,11 +567,11 @@ export function* solids(pieces, turns, close) {
         return !behind(g, px, py, deep) || rest.some((o) => reaches(o, px, py, deep, q.way === 'all' || o.way === 'all' ? SOFT : PAST)) || walls.some((h) => (h.way === 'all' ? reaches(h, px, py, deep, SOFT) : behind(h, px, py, deep)));
       };
       const full = q.back > g.back; // in a row behind it isn't cut
-      if (q.way === 'pipe') sweep(q, full, true, about, gone);
+      if (q.way === 'pipe') yield* sweep(q, full, true, about, gone);
       else if (q.way === 'all') yield* blow(q, whole || full, true, about, gone);
-      else if (round(q.way)) spin(q, whole || full, true, about, gone);
+      else if (round(q.way)) yield* spin(q, whole || full, true, about, gone);
       else {
-        push(q, true, about, gone);
+        yield* push(q, true, about, gone);
         const [end, ...less] = [g, ...walls].map((h) => ({ loops: section(h, q.back + q.far - h.back) }));
         face((-q.far - q.back) * rise, q, end, less);
       }

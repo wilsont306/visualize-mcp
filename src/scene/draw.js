@@ -130,7 +130,7 @@ function* corners({ W, H, near, who }, { s, eye: [, ey, D], y1, floor, times = 1
   }
   yield;
   for (let y = 0; y < h; y++) {
-    if (y % 40 === 39) yield;
+    if (y % 16 === 15) yield;
     for (let x = 0, o = y * w; x < w; x++, o++) {
       const here = deep[o];
       if (!here || (!of[o] && here > one * 1.35)) continue;
@@ -157,7 +157,7 @@ function* corners({ W, H, near, who }, { s, eye: [, ey, D], y1, floor, times = 1
   yield;
   for (const [from, to] of sun ? [[dark, soft], [lit, glow]] : [[dark, soft]])
     for (let y = 2; y < h - 2; y++) {
-      if (y % 40 === 39) yield;
+      if (y % 16 === 15) yield;
       for (let x = 2, o = y * w + 2; x < w - 2; x++, o++) {
         let sum = 0;
         let n = 0;
@@ -389,6 +389,7 @@ function* layFaces({ W, H, near, who, paint, face }, { s, x0, y1, eye: [ex, ey, 
     const and = f.and && rowsOf(f.and, f.z);
     const less = f.less.map((g) => rowsOf(g, f.z));
     for (const [r, own] of rowsOf(f.g, f.z)) {
+      if (!seen && r % 64 === 63) yield;
       let from = W;
       let to = -1;
       for (let i = 0; i < own.length; i += 2) {
@@ -426,8 +427,13 @@ function* layWalls(t, { s, x0, y1, eye: [ex, ey, D] }, { pos, nor, who, paint, c
   const Y = [0, 0, 0, 0];
   const Q = [0, 0, 0, 0];
   const M = new Float32Array(12);
+  let work = 0; // since the last pause: a wall can cover the whole picture from near, and a dot of it from far
   for (let k = 0; k < count; k++) {
-    if (k % 1500 === 1499) yield;
+    if (work > PAUSE) {
+      yield;
+      work = 0;
+    }
+    work += 500;
     const o = k * 12;
     let away = 0;
     for (let i = 0; i < 4; i++) {
@@ -442,11 +448,14 @@ function* layWalls(t, { s, x0, y1, eye: [ex, ey, D] }, { pos, nor, who, paint, c
       Y[i] = (y1 - ey - (y - ey) * m) * s;
       Q[i] = d;
     }
-    if (away === 4 || Math.max(...X) < 0 || Math.min(...X) > W || Math.max(...Y) < 0 || Math.min(...Y) > H) continue;
+    const [l, r, top, low] = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
+    if (away === 4 || r < 0 || l > W || low < 0 || top > H) continue;
+    work += (Math.min(r, W) - Math.max(l, 0)) * (Math.min(low, H) - Math.max(top, 0));
     for (let i = 0; i < 12; i++) M[i] = nor[o + i];
     fill(t, X, Y, Q, M, 0, 1, 2, who[k], paint[k]);
     fill(t, X, Y, Q, M, 0, 2, 3, who[k], paint[k]);
   }
+  yield;
 }
 /** Closes the cracks between them. Where the page shows a solid part, the eye meets it on the page or before it: what lies behind is
  *  seen through a crack. A dot alone among four of one part is one between two facets, and so is an empty dot between two others. */
@@ -463,7 +472,7 @@ function* closeCracks({ W, H, near, who, paint, face, front }, view, pieces, pag
   const behind = front * 0.9999;
   const box = around({ W, H, ...view });
   for (let y = Math.max(1, box.y0); y < Math.min(H - 1, box.y1); y++) {
-    if (y % 128 === 127) yield;
+    if (y % 32 === 31) yield;
     for (let o = y * W + Math.max(1, box.x0), end = y * W + Math.min(W - 1, box.x1); o < end; o++) {
       if (firm[page[o]] && near[o] < behind) {
         const from = [o - 1, o + 1, o - W, o + W].find((q) => who[q] === page[o]);
@@ -531,6 +540,7 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   const V = new Float32Array(n);
   const K = new Float32Array(n);
   for (let i = 0; i < n; i++) {
+    if (i % 8000 === 7999) yield;
     const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
     U[i] = across(x, z);
     V[i] = up(x, y, z);
@@ -539,11 +549,13 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   }
   // From near only what one sees matters: so the shadows are as fine as the rest.
   if (close)
-    for (let y = 0; y < H; y += 8)
+    for (let y = 0; y < H; y += 8) {
+      if (y % 128 === 120) yield;
       for (let x = 0; x < W; x += 8) {
         if (!reach(x, y, y * W + x)) continue;
         for (const d of [-0.4, 0.4]) widen(across(px, pz) + d, up(px, py, pz) + d);
       }
+    }
   const S = quick ? 256 : 640; // how many dots wide and high its picture is
   const m = n ? (S - 8) / Math.max(a1 - a0, b1 - b0) : 1;
   const map = clean('sun', Float32Array, S * S);
@@ -552,7 +564,7 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   const Y = [0, 0, 0, 0];
   const Q = [0, 0, 0, 0];
   for (let k = 0; k < count; k++) {
-    if (k % 500 === 499) yield;
+    if (k % 100 === 99) yield;
     for (let i = 0, o = k * 4; i < 4; i++, o++) {
       X[i] = (U[o] - a0) * m + 4;
       Y[i] = (V[o] - b0) * m + 4;
@@ -689,7 +701,7 @@ function* light(t, pieces, { look, layered, sheet, sees, under, deep }) {
     }
   };
   for (let y = 0; y < H; y++) {
-    if (y % 24 === 23) yield;
+    if (y % 8 === 7) yield;
     row(y);
   }
   return rgba;
@@ -857,6 +869,7 @@ export function* printing(pieces, given, { look = LOOKS.light, lit = false } = {
     leave();
   }
 }
+const PAUSE = 2e5; // so many dots are filled without a pause
 const HAIR = 5e-4; // so much of its depth moves nothing yet: with it one sees what of a thing would show with none
 /** The change from the page to 3D: one thing, which grows out of the page. Gives at(grown), a frame of it: 0 is the page, 1 a quick
  *  drawing in 3D, and between them the thing has so much of its depth and so much of its colours. at.pieces(grown): the same in pieces. */
