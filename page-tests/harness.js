@@ -109,10 +109,11 @@ const answered = new WeakMap();
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
-// touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
-export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource } = {}) {
+// touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page;
+// dots: how many of the screen there are to a pixel.
+export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource, dots = SHOTS ? 2 : 1 } = {}) {
   // The window holds the whole frame, as a host's does: the browser loads no photo that is off the screen.
-  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
+  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: dots, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {

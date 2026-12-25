@@ -19,13 +19,14 @@ const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[nam
 const note = (id) => ({ id, type: 'note', title: `Note ${id}`, text: 'A few words between the pictures.', sources: [1] });
 
 // A lesson of these blocks in Claude's chat, past its opening card: { tab, frame, seen, … }. Under 600px it is a phone's,
-// touched. moves: the student has not asked for less motion. errors: what the page is to report. Closed after use.
-async function lessonIn({ theme = 'light', width = 717, blocks, moves = false, errors = [] }, use) {
+// touched. moves: the student has not asked for less motion. errors: what the page is to report. dots: of the
+// screen to a pixel (openHost). Closed after use.
+async function lessonIn({ theme = 'light', width = 717, blocks, moves = false, errors = [], dots }, use) {
   const touch = width < 600;
   const host = await openHost(
     { updateModelContext: { text: {} }, message: { text: {} } },
     { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) },
-    { width, touch },
+    { width, touch, dots },
   );
   host.tab.setDefaultTimeout(10000);
   try {
@@ -618,7 +619,8 @@ const differs = (tab, one, other, more) =>
 
 for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark', 717], ['light', 390]] : [])]) {
   test(`the thing grows out of the page it was, and back into it; pressed on the way it turns round where it is, and then all is still: ${theme}, ${width}px`, { timeout: 120000 }, async () => {
-    await lessonIn({ theme, width, moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    // How much changes from picture to picture is counted at one dot to a pixel, with SHOTS too.
+    await lessonIn({ theme, width, moves: true, blocks: [block('lock')], dots: 1 }, async ({ tab, frame }) => {
       const scene = now(frame).locator('.scene');
       const side = () => scene.evaluate(({ dataset }) => dataset.side ?? null);
       const shot = () => scene.screenshot({ animations: 'allow' });
@@ -648,17 +650,18 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
         await scene.evaluate(over);
       };
 
+      // For the sheet, out of the pictures taken here anyway: one more of the whole page would move what is compared.
       const sheet = [];
-      const keep = async (name) => SHOTS && sheet.push([{ name: `lock, ${name}`, png: await snap(tab, frame) }]);
+      const keep = (name, png) => sheet.push([{ name: `lock, ${name}`, png }]);
 
       // The press: the first frame is the page itself, each next one is close to the one before, and the last is the picture in 3D.
       const shots = [await shot()];
-      await keep('answered');
+      keep('answered', shots[0]);
       await press(frame);
       while ((await side()) !== 'solid') {
         await frames(2);
         shots.push(await shot());
-        if ((await watched(frame)).grown.at(-1) > sheet.length / 3 - 0.02 && sheet.length < 3) await keep(`${sheet.length} of 3 on the way to 3D`);
+        if ((await watched(frame)).grown.at(-1) > sheet.length / 3 - 0.02 && sheet.length < 3) keep(`${sheet.length} of 3 on the way to 3D`, shots.at(-1));
       }
       const { grown } = await seen();
       assert.ok(grown.length >= 60 && grown.length <= 72, `1.1 seconds of 60 frames: ${grown.length}`);
@@ -674,7 +677,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       await settle(0);
       const solid = await shot();
       assert.ok((await differs(tab, shots.at(-1), solid, 40)) < 0.0005, 'it ends at what stands there');
-      await keep('in 3D');
+      keep('in 3D', solid);
       if (SHOTS) await saveSheet(`scene-change-${width < 600 ? 'phone-' : ''}${theme}`, sheet, width);
 
       // Back to the page, which is the page it was. It takes half as long.
