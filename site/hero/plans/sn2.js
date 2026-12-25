@@ -16,7 +16,7 @@ const WIDE = {
   moments: [[-3.12, 1.95, 1.60], [.02, 1.85, -.92], [2.68, 1.7, 1.50]],         // where the carbon is, before, halfway and after
   far: { O: 330, Br: 290 }, own: 35,     // how far the hydroxide still is before, and the bromide already is afterwards; and to which side the oxygen has its hydrogen, counted as in PLACES
   hill: { from: -5.7, to: 5.8, foot: 2.82, start: 1.42, end: 1.86, top: .02, mid: 0, wide: 1.55 }, thick: .12,   // the hill: from where to where it goes, where it ends towards the reader, how high it is before, after and at the top, where its top is and how wide; how thick its sheets are
-  energy: { at: [.40, 2.32], size: .57, up: 1.60 },                            // the word on it, right of where the line comes to rest, and the arrow after it that points up
+  energy: { at: [.42, 2.35], size: .54, up: 1.57 },                            // the word on it, right of where the line comes to rest, and the arrow after it that points up
   bracket: { left: -2.42, right: 2.6, top: -2.6, foot: .03, dagger: [2.9, -2.42] },   // what stands halfway has square brackets around it, and a double dagger, as in the books: [right, down]
 };
 // On a phone the hill is steep, and the three stand over each other, each a little further to the right or to the left. In print the line of the hill goes between their letters.

@@ -27,13 +27,14 @@ export function* parts(phone) {
   // Letters on a top so high above the middle of a ball or a badge. From far they stand in its middle as the reader sees it, and upright, not slanted as what lies on a table at one's side; up close one has them before one anyway.
   const { rise } = L.eye, slant = ({ x, y, z }) => { const a = rise * Math.PI / 180; return (eye.x - x) * Math.cos(a) / ((eye.y - y) * Math.sin(a) + (eye.z - z) * Math.cos(a)); };
   const write = ({ far, near }, at, loops, top, tone) => { const { x, y, z } = at; for (const [w, k, by] of [[far, slant(at), .75], [near, 0, .5]]) w.at(x, y, z).sheet(shapes(loops.map((l) => l.map(([a, b]) => [a + (eye.x - x) * by * top / (eye.y - y) + b * k, b + (eye.z - z) * by * top / (eye.y - y)]))), { y: top + .014, t: .008, bevel: 0, top: tone }); };
-  const under = (at) => { let h = 0, q = at; for (let i = 0; i < 2; i++) { q = eye.clone().lerp(at, (eye.y - h - .2) / (eye.y - at.y)); h = height(L, q.x, q.z); } return eye.clone().lerp(at, (eye.y - h - .2) / (eye.y - at.y)); };
+  // Where the disc for the shadow of a ball lies, `r` being how wide it is: behind it for the reader, close over the page or over the hill, and there not beyond its edge, or it would throw a cloud on the page before it.
+  const under = (at, r) => { let h = 0, q = at; const down = () => eye.clone().lerp(at, (eye.y - h - .2) / (eye.y - at.y)); for (let i = 0; i < 2; i++) { q = down(); h = height(L, q.x, Math.min(q.z, L.hill.foot)); } q = down(); if (h) q.z = Math.min(q.z, L.hill.foot - r - .1); return q; };
   const ball = (to, what, at, text = what) => {
     const { p, s } = to, { x, y, z } = at, r = RADIUS[what], high = r * FLAT, [foot, ...list] = DISCS[r < .35 ? 'small' : what === 'C' ? 'flat' : 'big'], n = r < .35 ? 28 : 44, [[low, light], ink, print] = P[what], tone = steps(low, light, list.length), top = list.at(-1) * high;
     p.at(x, y, z); list.forEach((h, i) => { const from = list[i - 1] ?? foot, far = Math.abs(h) > Math.abs(from) ? h : from; p.sheet(disc(0, far * high * LEAN, r * Math.sqrt(1 - far * far), n), { y: h * high, t: (h - from) * high, bevel: .007, top: tone[i], print }); });
     const m = V((eye.x - x) / r, (eye.y - y) / high, (eye.z - z - LEAN * (eye.y - y)) / r).normalize(), u = V(0, 1).cross(m).normalize(), v = u.clone().cross(m);
     p.pen(Array.from({ length: n + 12 }, (_, i) => { const t = i / (n + 12) * TAU, q = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t)).multiplyScalar(1.01); return [q.x * r, q.y * high, q.z * r + LEAN * q.y * high]; }), [ink, 1.5, 1.6], true);
-    const size = WRITTEN[what], q = under(at); write(to, at, formula(text, 0, size * .34 + (LOWER[what] ?? 0), size), top, what === 'C' ? 0xffffff : INK); s.at(q.x, q.y, q.z).sheet(disc(0, 0, r, 28), { y: 0, t: .06, bevel: 0, top: low });
+    const size = WRITTEN[what], q = under(at, r); write(to, at, formula(text, 0, size * .34 + (LOWER[what] ?? 0), size), top, what === 'C' ? 0xffffff : INK); s.at(q.x, q.y, q.z).sheet(disc(0, 0, r, 28), { y: 0, t: .06, bevel: 0, top: low });
   };
   // A bond: a bar from ball to ball, with a line along both its sides as the reader sees them. `half`: one that is only half there, in pieces.
   const bar = ({ p }, m, a, b, half = 0) => {

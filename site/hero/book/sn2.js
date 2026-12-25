@@ -49,7 +49,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   /* The line of the hill, a strong one, open where something is written on it */
   { let line = []; const end = () => { if (line.length > 1) p.line(thin(line), { wide: 2.2 }); line = []; }; for (const [x, y] of ridge) { if (written.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)) end(); else line.push([x, y]); } end(); }
 
-  p.letters(letters.map((one) => { const [x, y, ...to] = SIGNS[phone ? 'phone' : 'wide'][one.part] ?? [], end = to.length ? view(...to) : one.end; return x === undefined ? one : { ...one, x: view(x, y)[0], y: view(x, y)[1], end }; }), { signs: '12345' }); if (phone) p.text(10, 22, ['Figure 11.2', 'Name 1 to 3.'], { size: 13 }); else p.caption('11.2', ['An SN2 reaction.', 'Name 1 to 5.']);
+  p.letters(letters.toSorted((a, b) => a.x - b.x).map((one) => { const [x, y, ...to] = SIGNS[phone ? 'phone' : 'wide'][one.part] ?? [], end = to.length ? view(...to) : one.end; return x === undefined ? one : { ...one, x: view(x, y)[0], y: view(x, y)[1], end }; }), { signs: '12345' }); if (phone) p.text(10, 22, ['Figure 11.2', 'Name 1 to 3.'], { size: 13 }); else p.caption('11.2', ['An SN2 reaction.', 'Name 1 to 5.'], ['Name 1 to 5.']);
   if (W >= 960) p.text(24, H - 18, ['342'], { size: 14 });
   return p.page;
 }
