@@ -1,12 +1,12 @@
 // Cuts an electric motor, open across its shaft, out of sheets. Runs in the worker; the plan says where everything lies.
 import { Pile, V, TAU, mix, steps, tint } from '../sheets.js';
 import { letters, shapes } from '../letters.js';
-import { CELL, CORE, FLOOR, LINES, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, place, plan, push, rise, rule, shaft, sight, sign, spin, turn, wall } from '../plans/motor.js';
+import { CELL, CORE, FLOOR, LINES, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, turn, wall } from '../plans/motor.js';
 
-// One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in. North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
+// One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in (of the poles the third one). North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
 // NEAR: how far off the reader stands when what is only there up close begins to come, and when it has.
 const NEAR = [5.1, 4.85], INK = 0x1f2f57, P = {
-  north: [0xb8463f, 0xee8f7f], northInk: 0x7a2323, south: [0x5577c4, 0xa9c0ee], southInk: 0x243c80, gold: [0xc98a3c, 0xf3cd92], goldInk: 0x74480f, field: [0x6f69b5, 0x9a95d2], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
+  N: [0xb8463f, 0xee8f7f, 0x7a2323], S: [0x5577c4, 0xa9c0ee, 0x243c80], gold: [0xc98a3c, 0xf3cd92], goldInk: 0x74480f, field: [0x6f69b5, 0x9a95d2], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
   steel: [0x9cb3da, 0xf7f9fe], steelInk: 0x5d77a8, rim: 0xf6f8fd, floor: 0xd3dff3, cream: [0xe6d5a6, 0xfaf1d8], creamInk: 0x7d6a35, carbon: [0x55607f, 0x7f8aa8],
 };
 
@@ -29,9 +29,9 @@ export function* parts(phone) {
 
   /* The magnets: thick curved blocks */
   for (const side of [-1, 1]) {
-    const p = pile(), h = UP.magnet, [deep, pale] = side < 0 ? P.north : P.south, ink = side < 0 ? P.northInk : P.southInk, n = 6, tone = steps(pale, deep, n + 2);
+    const p = pile(), h = UP.magnet, name = pole(side), [deep, pale, ink] = P[name], n = 6, tone = steps(pale, deep, n + 2);
     for (let i = 0; i < n; i++) p.sheet(on(magnet(side, i % 2 ? .014 : 0), h), { y: h - i * .163, t: .15, top: tone[i ? i + 1 : 0], side: tone[i + 1], lip: tint(tone[i], 0xffffff, .35), print: tone[1], pen: i ? [ink, .45, 0] : [ink, 1.3, 1.6] });
-    print(p, side < 0 ? 'N' : 'S', side * 2.57, 0, .62, h + .02); yield thing('magnet', p);
+    print(p, name, side * 2.57, 0, .62, h + .02); yield thing('magnet', p);
   }
 
   /* The core: thin sheets of iron, one behind the other, and rivets that hold them */

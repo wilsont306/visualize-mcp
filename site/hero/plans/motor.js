@@ -40,7 +40,7 @@ export const can = (inn = 0) => {
 };
 export const wall = (inn = 0) => ({ outer: can(inn), holes: [can(WALL + inn / 2).reverse()] });
 // The magnets: the north pole of the left one is towards the core, and the south pole of the right one. So the field goes from left to right.
-export const MAGNET = { inner: 2.2, r: 2.93, half: 47 * RAD };
+export const MAGNET = { inner: 2.2, r: 2.93, half: 47 * RAD }, pole = (side) => (side < 0 ? 'N' : 'S');
 export const magnet = (side, inn = 0) => { const { inner, r, half } = MAGNET, m = side > 0 ? 0 : TAU / 2, a = inner + inn, b = r - inn, w = half - inn / 2.5, p = (r, t) => [r * Math.cos(t), r * Math.sin(t)]; return { outer: round([bow(b, m - w, m + w), [p(b, m + w), p(a, m + w)], bow(a, m + w, m - w), [p(a, m - w), p(b, m - w)]], .07), holes: [] }; };
 // The brushes press on the ring from above and from below (`end`: -1, 1), each with a spring behind it, in a holder on the housing.
 export const BRUSH = { wide: .28, from: .7, to: 1.22 }, SPRING = [1.22, 1.72];
