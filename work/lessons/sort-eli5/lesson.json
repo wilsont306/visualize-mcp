@@ -1,0 +1,1639 @@
+{
+  "topic": "How a computer sorts a list",
+  "goal": "Explain how merging sorts a list, and tell how many rounds it takes.",
+  "level": "beginner",
+  "image": {
+    "file": "IBM 077 Collator CHM.agr.jpg",
+    "alt": "A grey machine in a museum. Behind clear plastic: belts, gears and wires. A motor hangs below, a stack of cards stands at the top right.",
+    "caption": "The IBM 077 of 1937 made one sorted stack of cards out of two. That is called merging. Holes stood for numbers and letters."
+  },
+  "keyPoints": [
+    "One number alone is always in order. Merge sort starts from single numbers and merges neighbours, round by round.",
+    "Every round makes the sorted parts twice as long. So twice as many numbers need only one round more.",
+    "A million shuffled numbers take 20 rounds and about 20 million comparisons. Comparing every pair would take 500 billion.",
+    "There are other ways to sort. Merging needs room for a second list, and Python’s sort first looks for parts already in order."
+  ],
+  "blocks": [
+    {
+      "type": "quiz",
+      "id": "start",
+      "title": "Where does the order begin?",
+      "summary": "A guess before anything is explained",
+      "sources": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        10,
+        11
+      ],
+      "questions": [
+        {
+          "kind": "predict",
+          "q": "The machine in the photo merged two sorted stacks into one. Many programs sort by merging too. But in the list `6 3 9 4 7 1 8 2` neither half is in order, so the halves cannot be merged yet. What does the computer do first?",
+          "options": [
+            "Sort each half in some other way, then merge the two",
+            "Pick out the smallest number, then the next smallest",
+            "Cut the list up until every part is a single number",
+            "Cut the list in two, so that each half is in order"
+          ],
+          "answer": 2,
+          "why": [
+            "Merging the two halves at the end is right. But most of the work is sorting each half, and that is still to be done. Many programs do use another way, but only for very short parts.",
+            "That does sort a list, and it has a name: selection sort. But for each number it searches everything that is left. And it merges nothing.",
+            null,
+            "Cutting is right. But look at the left half, `6 3 9 4`: it is as shuffled as before."
+          ],
+          "because": "A queue of one person is always in order, and so is one number alone: nothing can be in the wrong place. So the single numbers are the first sorted parts. Merging joins them into longer parts, with the help of a second list. This is merge sort. Programmers call the list an array.",
+          "hint": "How short must a part be, so that it is in order whatever the numbers are?",
+          "again": {
+            "q": "Merge sort has cut the list `5 2 8 3` into four single numbers. Nothing has been compared yet. How many of the four parts are in order?",
+            "options": [
+              "None of them",
+              "Only the part with the 2",
+              "All four parts"
+            ],
+            "answer": 2,
+            "why": [
+              "Nothing has been compared, that is true. But look inside one part: what could be in the wrong place there?",
+              "The 2 is the smallest, so it will end up in front. But the question is about each part on its own.",
+              null
+            ],
+            "because": "A queue of one person is always in order, and so is a part with one number. So all four are in order, and merging can start."
+          }
+        }
+      ]
+    },
+    {
+      "type": "algorithm",
+      "id": "run",
+      "title": "Follow the 2: how many merges does it go through?",
+      "summary": "Press Play and watch the last bar",
+      "algorithm": "merge",
+      "input": [
+        6,
+        3,
+        9,
+        4,
+        7,
+        1,
+        8,
+        2
+      ],
+      "ask": [
+        "What happens when two numbers are the same?"
+      ]
+    },
+    {
+      "type": "quiz",
+      "id": "rounds",
+      "title": "Merging in rounds",
+      "summary": "From your count to what one round does",
+      "sources": [
+        1,
+        2,
+        5,
+        9
+      ],
+      "questions": [
+        {
+          "kind": "choice",
+          "q": "Did a number show twice, or go missing for a moment? In the run every merged part is put together in a second list, which is not drawn, and then copied back number by number. Now your count: how many merges did the 2 go through?",
+          "options": [
+            "2 merges",
+            "3 merges",
+            "4 merges",
+            "7 merges"
+          ],
+          "answer": 1,
+          "why": [
+            "You saw two of them. The first one is easy to miss: the 8 and the 2 were merged too, as two parts of one number each.",
+            null,
+            "The 2 was compared 4 times, that is right. But two of these belong to one merge: there it met the 1 first, then the 7.",
+            "7 is right for all the merges of the run. But in four of them the bar of the 2 was faded: it took no part."
+          ],
+          "hint": "Play step 2 once more. In every merge that the 2 goes through, it is copied back once.",
+          "because": "The 2 was merged with the 8, then with `1 7`, then with the left half. Every other number went through 3 merges too. So merging can go in rounds. In each round every part is merged with its neighbour, and the sorted parts get twice as long. A part without a neighbour waits for the next round.",
+          "again": {
+            "q": "A program sorts the list `9 4 6 1` by merging and starts from single numbers. How many merges does the 6 go through?",
+            "options": [
+              "1 merge",
+              "2 merges",
+              "3 merges",
+              "4 merges"
+            ],
+            "answer": 1,
+            "why": [
+              "The 6 is merged with the 1 first, that is right. But then there are still two parts. What happens to them?",
+              null,
+              "3 is right for all the merges of this list. But one of them joins the 9 and the 4, without the 6.",
+              "There are 4 numbers, that is right. But a merge joins two parts. It is not there for one number alone."
+            ],
+            "hint": "Write down the parts after each round: first four parts, then two, then one.",
+            "because": "First the 6 is merged with the 1. Then `1 6` is merged with `4 9`, and the list is in order: `1 4 6 9`."
+          }
+        },
+        {
+          "kind": "choice",
+          "q": "Now do a round yourself. After round 1 a new list has these sorted parts: `3 8`, `2 6`, `5 9` and `1 7`. What does it look like after round 2?",
+          "options": [
+            "2 3 6 8, 1 5 7 9",
+            "3 8 2 6, 5 9 1 7",
+            "1 2 3 5, 6 7 8 9",
+            "1 2 3 5 6 7 8 9"
+          ],
+          "answer": 0,
+          "why": [
+            null,
+            "The right neighbours are joined, but only one behind the other. Merging compares the two in front every time: is 3 or 2 smaller?",
+            "Two parts of four is right. But here all eight numbers were sorted first and then cut. One round merges only neighbours, so the 1 cannot reach the left part yet.",
+            "The list does end up like this, but that takes one round more."
+          ],
+          "hint": "Merge the first part with the second, and the third with the fourth. That is all one round does.",
+          "because": "Two queues, each in order of height, become one: the shorter of the two in front always goes first. Merging does this with numbers. When one part is empty, the rest of the other follows. So `3 8` and `2 6` become `2 3 6 8`.",
+          "again": {
+            "q": "After round 1 a list has these sorted parts: `4 6`, `1 9`, `2 8` and `3 5`. What does it look like after round 2?",
+            "options": [
+              "1 2 3 4, 5 6 8 9",
+              "4 6 1 9, 2 8 3 5",
+              "1 4 6 9, 2 3 5 8",
+              "1 2 3 4 5 6 8 9"
+            ],
+            "answer": 2,
+            "why": [
+              "Two parts of four is right. But here all eight numbers were sorted first and then cut. One round merges only neighbours.",
+              "The right neighbours are joined, but only one behind the other. Compare the two in front: 4 or 1?",
+              null,
+              "The list does end up like this, but that takes one round more."
+            ],
+            "hint": "Merge the first part with the second, and the third with the fourth.",
+            "because": "`4 6` and `1 9` become `1 4 6 9`, and `2 8` and `3 5` become `2 3 5 8`. The next round merges these two."
+          }
+        },
+        {
+          "kind": "predict",
+          "q": "Eight numbers took 3 rounds. Now take 16 numbers, twice as many. How many rounds do they need?",
+          "options": [
+            "3 rounds, the same as before",
+            "6 rounds, twice as many",
+            "16 rounds, one for each number",
+            "4 rounds, one more than before"
+          ],
+          "answer": 3,
+          "why": [
+            "Three rounds do make sorted parts of 8 numbers. But this list is longer than 8.",
+            "There is twice as much to merge in each round. But look at how fast the sorted parts grow.",
+            "Every number does go through the merging. But one round merges all the parts, not one number.",
+            null
+          ],
+          "because": "Every fold in a sheet of paper doubles the layers: 2, 4, 8. Every round doubles the sorted parts in the same way. After 3 rounds there are two of 8, and one more round merges them. So twice as many numbers need only one round more.",
+          "again": {
+            "q": "Merging a list of 64 names takes 6 rounds. How many rounds does a list of 32 names take?",
+            "options": [
+              "3 rounds",
+              "5 rounds",
+              "6 rounds"
+            ],
+            "answer": 1,
+            "why": [
+              "Half as many names do not mean half as many rounds. What does the last of the 6 rounds merge?",
+              null,
+              "The last of the 6 rounds merges two parts of 32 names. Is there anything like that to do in a list of 32?"
+            ],
+            "because": "The sixth round merges two sorted parts of 32 into one of 64. A list of 32 names is ready before that round."
+          }
+        }
+      ]
+    },
+    {
+      "type": "diagram",
+      "id": "picture",
+      "title": "See the order grow",
+      "summary": "Sixteen numbers, one row for each round",
+      "sources": [
+        2,
+        9
+      ],
+      "view": [
+        200,
+        142
+      ],
+      "shapes": [
+        {
+          "id": "row-0",
+          "kind": "path",
+          "points": [
+            [
+              0.5,
+              19
+            ],
+            [
+              3,
+              19
+            ]
+          ],
+          "style": "thin"
+        },
+        {
+          "id": "r0-1",
+          "kind": "path",
+          "points": [
+            [
+              5.6,
+              26
+            ],
+            [
+              5.6,
+              19.1
+            ],
+            [
+              14.7,
+              19.1
+            ],
+            [
+              14.7,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-2",
+          "kind": "path",
+          "points": [
+            [
+              17.9,
+              26
+            ],
+            [
+              17.9,
+              21.6
+            ],
+            [
+              26.9,
+              21.6
+            ],
+            [
+              26.9,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-3",
+          "kind": "path",
+          "points": [
+            [
+              30.1,
+              26
+            ],
+            [
+              30.1,
+              6.9
+            ],
+            [
+              39.2,
+              6.9
+            ],
+            [
+              39.2,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-4",
+          "kind": "path",
+          "points": [
+            [
+              42.4,
+              26
+            ],
+            [
+              42.4,
+              11.8
+            ],
+            [
+              51.4,
+              11.8
+            ],
+            [
+              51.4,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-5",
+          "kind": "path",
+          "points": [
+            [
+              54.6,
+              26
+            ],
+            [
+              54.6,
+              4.5
+            ],
+            [
+              63.7,
+              4.5
+            ],
+            [
+              63.7,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-6",
+          "kind": "path",
+          "points": [
+            [
+              66.9,
+              26
+            ],
+            [
+              66.9,
+              16.7
+            ],
+            [
+              75.9,
+              16.7
+            ],
+            [
+              75.9,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-7",
+          "kind": "path",
+          "points": [
+            [
+              79.1,
+              26
+            ],
+            [
+              79.1,
+              22.8
+            ],
+            [
+              88.1,
+              22.8
+            ],
+            [
+              88.1,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-8",
+          "kind": "path",
+          "points": [
+            [
+              91.4,
+              26
+            ],
+            [
+              91.4,
+              9.4
+            ],
+            [
+              100.4,
+              9.4
+            ],
+            [
+              100.4,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-9",
+          "kind": "path",
+          "points": [
+            [
+              103.6,
+              26
+            ],
+            [
+              103.6,
+              14.2
+            ],
+            [
+              112.7,
+              14.2
+            ],
+            [
+              112.7,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-10",
+          "kind": "path",
+          "points": [
+            [
+              115.9,
+              26
+            ],
+            [
+              115.9,
+              20.3
+            ],
+            [
+              124.9,
+              20.3
+            ],
+            [
+              124.9,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-11",
+          "kind": "path",
+          "points": [
+            [
+              128.1,
+              26
+            ],
+            [
+              128.1,
+              5.7
+            ],
+            [
+              137.2,
+              5.7
+            ],
+            [
+              137.2,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-12",
+          "kind": "path",
+          "points": [
+            [
+              140.4,
+              26
+            ],
+            [
+              140.4,
+              17.9
+            ],
+            [
+              149.4,
+              17.9
+            ],
+            [
+              149.4,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-13",
+          "kind": "path",
+          "points": [
+            [
+              152.6,
+              26
+            ],
+            [
+              152.6,
+              10.6
+            ],
+            [
+              161.7,
+              10.6
+            ],
+            [
+              161.7,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-14",
+          "kind": "path",
+          "points": [
+            [
+              164.9,
+              26
+            ],
+            [
+              164.9,
+              15.5
+            ],
+            [
+              173.9,
+              15.5
+            ],
+            [
+              173.9,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-15",
+          "kind": "path",
+          "points": [
+            [
+              177.1,
+              26
+            ],
+            [
+              177.1,
+              8.1
+            ],
+            [
+              186.2,
+              8.1
+            ],
+            [
+              186.2,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r0-16",
+          "kind": "path",
+          "points": [
+            [
+              189.4,
+              26
+            ],
+            [
+              189.4,
+              13
+            ],
+            [
+              198.4,
+              13
+            ],
+            [
+              198.4,
+              26
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "row-1",
+          "kind": "path",
+          "points": [
+            [
+              0.5,
+              47.4
+            ],
+            [
+              3,
+              47.4
+            ]
+          ],
+          "style": "thin"
+        },
+        {
+          "id": "r1-1",
+          "kind": "path",
+          "points": [
+            [
+              5.6,
+              54.4
+            ],
+            [
+              5.6,
+              50
+            ],
+            [
+              16.3,
+              50
+            ],
+            [
+              16.3,
+              47.5
+            ],
+            [
+              26.9,
+              47.5
+            ],
+            [
+              26.9,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-2",
+          "kind": "path",
+          "points": [
+            [
+              30.1,
+              54.4
+            ],
+            [
+              30.1,
+              40.2
+            ],
+            [
+              40.8,
+              40.2
+            ],
+            [
+              40.8,
+              35.3
+            ],
+            [
+              51.4,
+              35.3
+            ],
+            [
+              51.4,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-3",
+          "kind": "path",
+          "points": [
+            [
+              54.6,
+              54.4
+            ],
+            [
+              54.6,
+              45.1
+            ],
+            [
+              65.3,
+              45.1
+            ],
+            [
+              65.3,
+              32.9
+            ],
+            [
+              75.9,
+              32.9
+            ],
+            [
+              75.9,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-4",
+          "kind": "path",
+          "points": [
+            [
+              79.1,
+              54.4
+            ],
+            [
+              79.1,
+              51.2
+            ],
+            [
+              89.8,
+              51.2
+            ],
+            [
+              89.8,
+              37.8
+            ],
+            [
+              100.4,
+              37.8
+            ],
+            [
+              100.4,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-5",
+          "kind": "path",
+          "points": [
+            [
+              103.6,
+              54.4
+            ],
+            [
+              103.6,
+              48.7
+            ],
+            [
+              114.3,
+              48.7
+            ],
+            [
+              114.3,
+              42.6
+            ],
+            [
+              124.9,
+              42.6
+            ],
+            [
+              124.9,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-6",
+          "kind": "path",
+          "points": [
+            [
+              128.1,
+              54.4
+            ],
+            [
+              128.1,
+              46.3
+            ],
+            [
+              138.8,
+              46.3
+            ],
+            [
+              138.8,
+              34.1
+            ],
+            [
+              149.4,
+              34.1
+            ],
+            [
+              149.4,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-7",
+          "kind": "path",
+          "points": [
+            [
+              152.6,
+              54.4
+            ],
+            [
+              152.6,
+              43.9
+            ],
+            [
+              163.3,
+              43.9
+            ],
+            [
+              163.3,
+              39
+            ],
+            [
+              173.9,
+              39
+            ],
+            [
+              173.9,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r1-8",
+          "kind": "path",
+          "points": [
+            [
+              177.1,
+              54.4
+            ],
+            [
+              177.1,
+              41.4
+            ],
+            [
+              187.8,
+              41.4
+            ],
+            [
+              187.8,
+              36.5
+            ],
+            [
+              198.4,
+              36.5
+            ],
+            [
+              198.4,
+              54.4
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "row-2",
+          "kind": "path",
+          "points": [
+            [
+              0.5,
+              75.8
+            ],
+            [
+              3,
+              75.8
+            ]
+          ],
+          "style": "thin"
+        },
+        {
+          "id": "r2-1",
+          "kind": "path",
+          "points": [
+            [
+              5.6,
+              82.8
+            ],
+            [
+              5.6,
+              78.4
+            ],
+            [
+              17,
+              78.4
+            ],
+            [
+              17,
+              75.9
+            ],
+            [
+              28.5,
+              75.9
+            ],
+            [
+              28.5,
+              68.6
+            ],
+            [
+              39.9,
+              68.6
+            ],
+            [
+              39.9,
+              63.7
+            ],
+            [
+              51.4,
+              63.7
+            ],
+            [
+              51.4,
+              82.8
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r2-2",
+          "kind": "path",
+          "points": [
+            [
+              54.6,
+              82.8
+            ],
+            [
+              54.6,
+              79.6
+            ],
+            [
+              66.1,
+              79.6
+            ],
+            [
+              66.1,
+              73.5
+            ],
+            [
+              77.5,
+              73.5
+            ],
+            [
+              77.5,
+              66.2
+            ],
+            [
+              88.9,
+              66.2
+            ],
+            [
+              88.9,
+              61.3
+            ],
+            [
+              100.4,
+              61.3
+            ],
+            [
+              100.4,
+              82.8
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r2-3",
+          "kind": "path",
+          "points": [
+            [
+              103.6,
+              82.8
+            ],
+            [
+              103.6,
+              77.1
+            ],
+            [
+              115.1,
+              77.1
+            ],
+            [
+              115.1,
+              74.7
+            ],
+            [
+              126.5,
+              74.7
+            ],
+            [
+              126.5,
+              71
+            ],
+            [
+              138,
+              71
+            ],
+            [
+              138,
+              62.5
+            ],
+            [
+              149.4,
+              62.5
+            ],
+            [
+              149.4,
+              82.8
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r2-4",
+          "kind": "path",
+          "points": [
+            [
+              152.6,
+              82.8
+            ],
+            [
+              152.6,
+              72.3
+            ],
+            [
+              164,
+              72.3
+            ],
+            [
+              164,
+              69.8
+            ],
+            [
+              175.5,
+              69.8
+            ],
+            [
+              175.5,
+              67.4
+            ],
+            [
+              187,
+              67.4
+            ],
+            [
+              187,
+              64.9
+            ],
+            [
+              198.4,
+              64.9
+            ],
+            [
+              198.4,
+              82.8
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "row-3",
+          "kind": "path",
+          "points": [
+            [
+              0.5,
+              104.2
+            ],
+            [
+              3,
+              104.2
+            ]
+          ],
+          "style": "thin"
+        },
+        {
+          "id": "r3-1",
+          "kind": "path",
+          "points": [
+            [
+              5.6,
+              111.2
+            ],
+            [
+              5.6,
+              108
+            ],
+            [
+              17.5,
+              108
+            ],
+            [
+              17.5,
+              106.8
+            ],
+            [
+              29.3,
+              106.8
+            ],
+            [
+              29.3,
+              104.3
+            ],
+            [
+              41.2,
+              104.3
+            ],
+            [
+              41.2,
+              101.9
+            ],
+            [
+              53,
+              101.9
+            ],
+            [
+              53,
+              97
+            ],
+            [
+              64.9,
+              97
+            ],
+            [
+              64.9,
+              94.6
+            ],
+            [
+              76.7,
+              94.6
+            ],
+            [
+              76.7,
+              92.1
+            ],
+            [
+              88.6,
+              92.1
+            ],
+            [
+              88.6,
+              89.7
+            ],
+            [
+              100.4,
+              89.7
+            ],
+            [
+              100.4,
+              111.2
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "r3-2",
+          "kind": "path",
+          "points": [
+            [
+              103.6,
+              111.2
+            ],
+            [
+              103.6,
+              105.5
+            ],
+            [
+              115.5,
+              105.5
+            ],
+            [
+              115.5,
+              103.1
+            ],
+            [
+              127.3,
+              103.1
+            ],
+            [
+              127.3,
+              100.7
+            ],
+            [
+              139.1,
+              100.7
+            ],
+            [
+              139.1,
+              99.4
+            ],
+            [
+              151,
+              99.4
+            ],
+            [
+              151,
+              98.2
+            ],
+            [
+              162.9,
+              98.2
+            ],
+            [
+              162.9,
+              95.8
+            ],
+            [
+              174.7,
+              95.8
+            ],
+            [
+              174.7,
+              93.3
+            ],
+            [
+              186.6,
+              93.3
+            ],
+            [
+              186.6,
+              90.9
+            ],
+            [
+              198.4,
+              90.9
+            ],
+            [
+              198.4,
+              111.2
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        },
+        {
+          "id": "row-4",
+          "kind": "path",
+          "points": [
+            [
+              0.5,
+              132.6
+            ],
+            [
+              3,
+              132.6
+            ]
+          ],
+          "style": "thin"
+        },
+        {
+          "id": "r4-1",
+          "kind": "path",
+          "points": [
+            [
+              5.6,
+              139.6
+            ],
+            [
+              5.6,
+              136.4
+            ],
+            [
+              17.7,
+              136.4
+            ],
+            [
+              17.7,
+              135.2
+            ],
+            [
+              29.7,
+              135.2
+            ],
+            [
+              29.7,
+              133.9
+            ],
+            [
+              41.8,
+              133.9
+            ],
+            [
+              41.8,
+              132.7
+            ],
+            [
+              53.8,
+              132.7
+            ],
+            [
+              53.8,
+              131.5
+            ],
+            [
+              65.9,
+              131.5
+            ],
+            [
+              65.9,
+              130.3
+            ],
+            [
+              77.9,
+              130.3
+            ],
+            [
+              77.9,
+              129.1
+            ],
+            [
+              90,
+              129.1
+            ],
+            [
+              90,
+              127.8
+            ],
+            [
+              102,
+              127.8
+            ],
+            [
+              102,
+              126.6
+            ],
+            [
+              114.1,
+              126.6
+            ],
+            [
+              114.1,
+              125.4
+            ],
+            [
+              126.1,
+              125.4
+            ],
+            [
+              126.1,
+              124.2
+            ],
+            [
+              138.2,
+              124.2
+            ],
+            [
+              138.2,
+              123
+            ],
+            [
+              150.2,
+              123
+            ],
+            [
+              150.2,
+              121.7
+            ],
+            [
+              162.3,
+              121.7
+            ],
+            [
+              162.3,
+              120.5
+            ],
+            [
+              174.3,
+              120.5
+            ],
+            [
+              174.3,
+              119.3
+            ],
+            [
+              186.4,
+              119.3
+            ],
+            [
+              186.4,
+              118.1
+            ],
+            [
+              198.4,
+              118.1
+            ],
+            [
+              198.4,
+              139.6
+            ]
+          ],
+          "closed": true,
+          "style": "shaded"
+        }
+      ],
+      "labels": [
+        {
+          "on": "row-0",
+          "text": "16 parts of 1",
+          "side": "left"
+        },
+        {
+          "on": "row-1",
+          "text": "8 parts of 2",
+          "side": "left"
+        },
+        {
+          "on": "row-2",
+          "text": "4 parts of 4",
+          "side": "left"
+        },
+        {
+          "on": "row-3",
+          "text": "2 parts of 8",
+          "side": "left"
+        },
+        {
+          "on": "row-4",
+          "text": "1 part of 16",
+          "side": "left"
+        }
+      ],
+      "text": "On top are 16 shuffled numbers, below them the 4 rounds. Every step of a shape is a number, every shape a sorted part. How many rounds would a million numbers need? Guess, then let a program count."
+    },
+    {
+      "type": "code",
+      "id": "million",
+      "title": "How many rounds for a million numbers?",
+      "summary": "Guess what a real program prints",
+      "sources": [
+        2,
+        9
+      ],
+      "language": "python",
+      "task": "predict",
+      "prompt": "This Python program doubles the sorted parts until one part can hold all million numbers, and counts the rounds. What does it print? After your guess you can change line 1 and run it again.",
+      "code": "numbers = 1000000\npart = 1\nrounds = 0\nwhile part < numbers:\n    part = part * 2\n    rounds = rounds + 1\nprint(rounds)",
+      "notes": [
+        {
+          "line": 1,
+          "text": "The list has a million numbers. With three more zeros it is a thousand times as long. How many rounds more would that take?"
+        },
+        {
+          "line": 2,
+          "text": "At the start every sorted part is one number long."
+        },
+        {
+          "line": 4,
+          "text": "While a part is shorter than the whole list, there is something left to merge."
+        },
+        {
+          "line": 5,
+          "text": "One round makes the parts twice as long, like folding paper: 2, 4, 8, 16 and so on. After ten rounds they are 1,024 numbers long, after ten more over a million."
+        }
+      ]
+    },
+    {
+      "type": "quiz",
+      "id": "work",
+      "title": "What if the list is in order already?",
+      "summary": "Python’s own sort, with its real counts",
+      "sources": [
+        3,
+        4,
+        6,
+        8,
+        9
+      ],
+      "questions": [
+        {
+          "kind": "predict",
+          "q": "Python and the Chrome browser sort by merging too. But they do not cut the list up: they go along it and look for parts that are in order already. Now Python gets a million numbers, all in order. How many times does it compare two numbers?",
+          "options": [
+            "None: the list is in order",
+            "About 1 million: one walk along the list",
+            "About 20 million: a million in each of 20 rounds",
+            "About 500 billion: every number with every other"
+          ],
+          "answer": 1,
+          "why": [
+            "There is nothing to move, that is right. But Python does not know that yet. How can it find out?",
+            null,
+            "That is what a shuffled list costs. This list has a very long sorted part, and Python looks for those first.",
+            "There are about that many pairs. But even a shuffled list needs only about 20 million comparisons, because merging never compares most of the pairs."
+          ],
+          "hint": "What must Python do to find out that the list is in order?",
+          "because": "Walk along a queue once, look at each person and the one before, and you know if it is in order. Python does this with the numbers. It finds one sorted part and nothing to merge. Merging a shuffled list would cost about 20 million comparisons: at most one for each number in each of 20 rounds.",
+          "again": {
+            "q": "Python’s own sort looks for parts that are already in order and merges them. Now it gets a million numbers in random order. About how many times does it compare two numbers?",
+            "options": [
+              "About 1 million",
+              "About 500 billion",
+              "About 20 million"
+            ],
+            "answer": 2,
+            "why": [
+              "That is enough for the walk along the list. But in a random list the sorted parts are short, so a lot is left to merge.",
+              "There are about that many pairs. But merging never compares most of them.",
+              null
+            ],
+            "because": "In a random list the sorted parts are short, so nearly all the merging is still to do. The author of this sort counted 19,606,028 comparisons for 1,048,576 random numbers. When they were in order it took 1,048,575."
+          }
+        }
+      ],
+      "ask": [
+        "Can a computer sort without comparing anything?"
+      ]
+    },
+    {
+      "type": "quiz",
+      "id": "yours",
+      "title": "Your turn: a playlist",
+      "summary": "Two last questions, on a new list",
+      "sources": [
+        1,
+        2,
+        3,
+        5,
+        9,
+        10
+      ],
+      "questions": [
+        {
+          "kind": "choice",
+          "q": "Put these songs in order by name: `Rain`, `Echo`, `Moon`, `Dawn`. Which explanation tells how merging does it?",
+          "options": [
+            "Cut the four songs in two halves. Now each half is in order. So merge them: of two front songs, always take the one that comes first",
+            "Look through all the songs for the one that comes first, then through the rest for the next one, and so on to the last song",
+            "Start from single songs. Merge neighbours: of two front songs, always take the one that comes first. Go on until one part is left",
+            "Start from single songs. Join neighbours: put the second part right behind the first. Go on until one part is left"
+          ],
+          "answer": 2,
+          "why": [
+            "Merging by the front songs is right. But cutting moves nothing. The left half is `Rain Echo`: is that in order?",
+            "This does put the songs in order. But it looks through all the songs that are left, again and again, and it merges nothing.",
+            null,
+            "Starting from single songs is right, and so is going on until one part is left. But no two songs are compared here. So they would stay as they were."
+          ],
+          "hint": "Try each way with the four songs. Which one gives `Dawn Echo Moon Rain`, and merges on the way?",
+          "because": "A single song is always in order. Round 1 makes `Echo Rain` and `Dawn Moon`. Round 2 looks at the two in front, Echo and Dawn, and takes Dawn. Then come Echo, Moon and Rain.",
+          "again": {
+            "q": "Merging puts the words `tiger`, `bear`, `zebra` and `cat` in alphabetical order. Which way does it go?",
+            "options": [
+              "First `tiger bear` and `zebra cat`, then `tiger bear zebra cat`",
+              "First `bear tiger` and `cat zebra`, then `bear cat tiger zebra`",
+              "First `bear`, then `cat`, then `tiger`, then `zebra`: each time the first of all the words that are left"
+            ],
+            "answer": 1,
+            "why": [
+              "The right neighbours are joined, but only one behind the other. Which comes first, tiger or bear?",
+              null,
+              "The order at the end is right. But this looks through all the words that are left, again and again, and it merges nothing."
+            ],
+            "hint": "Every word is a part of its own at the start. Merge the first two words, then the last two.",
+            "because": "Round 1 merges neighbours: `bear tiger` and `cat zebra`. Round 2 always takes the front word that comes first: bear, cat, tiger. Then only zebra is left, and it follows."
+          }
+        },
+        {
+          "kind": "choice",
+          "q": "Now a whole playlist: 500 songs, shuffled. You put them in order by merging and start from single songs. How many rounds does it take?",
+          "options": [
+            "500 rounds",
+            "250 rounds",
+            "10 rounds",
+            "9 rounds",
+            "8 rounds"
+          ],
+          "answer": 3,
+          "why": [
+            "Every song has to be merged. But one round merges all the parts, not one song.",
+            "After round 1 there are 250 parts of two songs, that is right. But the question is how many rounds it takes until one part is left.",
+            "The doubling is right. But 10 rounds are enough for 1,024 songs. Did you count the 1 as well? That is the start, before the first round.",
+            null,
+            "The doubling is right, and after 8 rounds the sorted parts are 256 songs long. But is that the whole playlist?"
+          ],
+          "hint": "Write down how long the sorted parts are after each round: 2, 4, 8 and so on. Stop as soon as one part can hold all 500 songs.",
+          "because": "Each round doubles the sorted parts: 2, 4, 8, 16, 32, 64, 128, 256, 512. That is 9 doublings, and 512 is enough for 500 songs. A part without a neighbour waits for the next round: 125 parts become 63.",
+          "again": {
+            "q": "You put 200 photos in order by date. You merge, and start from single photos. How many rounds does it take?",
+            "options": [
+              "200 rounds",
+              "100 rounds",
+              "8 rounds",
+              "7 rounds"
+            ],
+            "answer": 2,
+            "why": [
+              "Every photo has to be merged. But one round merges all the parts, not one photo.",
+              "After round 1 there are 100 parts of two photos, that is right. But the question is how many rounds it takes until one part is left.",
+              null,
+              "The doubling is right, and after 7 rounds the sorted parts are 128 photos long. But are all the photos in one part then?"
+            ],
+            "hint": "Double from 1 until one part can hold all 200 photos, and count the doublings.",
+            "because": "Each round doubles the sorted parts: 2, 4, 8, 16, 32, 64, 128, 256. 128 is too short for 200 photos, 256 is long enough. That is 8 doublings, so 8 rounds."
+          }
+        }
+      ]
+    }
+  ]
+}

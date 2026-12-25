@@ -1,0 +1,374 @@
+{
+  "topic": "What is going on inside a cell: how a protein gets out, and how to find the step that has broken",
+  "kind": "concept",
+  "summary": "A protein that leaves a cell is built on the rough ER, carried to the Golgi in small vesicles, finished and packed there, stored in full vesicles and let out at the membrane. In pancreas cells it is packed after about an hour. When one step breaks, proteins pile up just before it, and that is how broken yeast cells were sorted. The lesson teaches that rule, where it needs care, and a real case.",
+  "sources": [
+    {
+      "id": 1,
+      "title": "OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins",
+      "url": "https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins",
+      "type": "book",
+      "note": "The way from the rough ER to the Golgi and out, stop by stop. Read in full in OpenStax's own source text of the book on GitHub."
+    },
+    {
+      "id": 2,
+      "title": "OpenStax, Anatomy and Physiology 2e, 3.1 The Cell Membrane",
+      "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/3-1-the-cell-membrane",
+      "type": "book",
+      "note": "How a vesicle joins the membrane and opens (exocytosis), with the pancreas as the example. Read in full in OpenStax's own source text of the book on GitHub."
+    },
+    {
+      "id": 3,
+      "title": "OpenStax, Anatomy and Physiology 2e, 3.4 Protein Synthesis",
+      "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/3-4-protein-synthesis",
+      "type": "book",
+      "note": "What a gene is, that ribosomes on the rough ER build the proteins that go on to the Golgi, and that one takes about a minute. Read in full in OpenStax's own source text of the book on GitHub."
+    },
+    {
+      "id": 4,
+      "title": "OpenStax, Concepts of Biology, 3.3 Eukaryotic Cells",
+      "url": "https://openstax.org/books/concepts-biology/pages/3-3-eukaryotic-cells",
+      "type": "book",
+      "note": "The nucleus houses the cell's DNA; vesicles move along tracks, the microtubules. Read in full in OpenStax's own source text of the book on GitHub."
+    },
+    {
+      "id": 5,
+      "title": "OpenStax, Anatomy and Physiology 2e, 23.6 Accessory Organs in Digestion: The Liver, Pancreas, and Gallbladder",
+      "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-6-accessory-organs-in-digestion-the-liver-pancreas-and-gallbladder",
+      "type": "book",
+      "note": "Where the pancreas lies, and how a meal makes it let its enzymes out: the gut releases the hormone CCK. Read in full in OpenStax's own source text of the book on GitHub."
+    },
+    {
+      "id": 6,
+      "title": "Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2107305/",
+      "type": "paper",
+      "note": "The first measurements with marked proteins: rough ER first, and 7 minutes later most crowded in the small vesicles by the Golgi. Only its summary was read, as a search result shows it; the page itself could not be opened here."
+    },
+    {
+      "id": 7,
+      "title": "Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part II",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2107311/",
+      "type": "paper",
+      "note": "The big vesicles that are still filling, and the first marks in full vesicles 57 minutes after the marking. Only its summary was read, as a search result shows it; the page itself could not be opened here."
+    },
+    {
+      "id": 8,
+      "title": "Disease Ontology, DOID:0070307: craniolenticulosutural dysplasia",
+      "url": "https://disease-ontology.org/term/DOID:0070307",
+      "type": "docs",
+      "note": "The real case, listed there as a rare disease: the soft gaps of the skull close late, the gene SEC23A is changed, the ER is swollen and too little collagen is sent out. The entry was read in full in the Disease Ontology's own file on GitHub."
+    },
+    {
+      "id": 9,
+      "title": "Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/3621306/",
+      "type": "paper",
+      "note": "Full vesicles counted in the pancreas cells of rats: about 450 in a cell before feeding, about 190 after it. Only its summary was read, as a search result shows it; the page itself could not be opened here."
+    },
+    {
+      "id": 10,
+      "title": "Peer, Novick and others 2022, Double NPY motifs at the N-terminus of the yeast t-SNARE Sso2 synergistically bind Sec3 to promote membrane fusion",
+      "url": "https://elifesciences.org/articles/82041",
+      "type": "paper",
+      "note": "Baker's yeast with a fault in the last step: its vesicles pile up, and faults on the way out usually show as such a pile. Peter Novick, one of its authors, also did the search of 1980. The summary, the introduction and the parts on the yeast cells were read in the journal's own copy on GitHub."
+    },
+    {
+      "id": 11,
+      "title": "Nobel Prize 2013, scientific background: Machinery Regulating Vesicle Traffic",
+      "url": "https://www.nobelprize.org/uploads/2018/06/advanced-medicineprize2013.pdf",
+      "type": "article",
+      "note": "23 genes in three classes, by where things piled up; small vesicles in yeast with a fault in SEC17 or SEC18; Schekman's share of the prize. Only parts of it were read, as search results show them; the text itself could not be opened here."
+    },
+    {
+      "id": 12,
+      "title": "Novick, Field and Schekman 1980, Identification of 23 complementation groups required for post-translational events in the yeast secretory pathway",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/6996832/",
+      "type": "paper",
+      "note": "The search itself: yeast cells that stop sending proteins out in the warmth and grow dense, crossed with each other and sorted into 23 groups. Only its summary was read, as a search result shows it; the page itself could not be opened here. That SEC23 is one of the genes was read the same way: the yeast genome database names this paper in its entry on SEC23."
+    },
+    {
+      "id": 13,
+      "title": "Boyadjiev and others 2011, Cranio-lenticulo-sutural dysplasia associated with defects in collagen secretion",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4143380/",
+      "type": "paper",
+      "note": "The skin cells of a patient with the illness: an enlarged ER, and far too little collagen sent out. Only its summary was read, as a search result shows it; the page itself could not be opened here."
+    },
+    {
+      "id": 14,
+      "title": "Chen, Schekman and others 2013, SEC24A deficiency lowers plasma cholesterol through reduced PCSK9 secretion",
+      "url": "https://elifesciences.org/articles/00444",
+      "type": "paper",
+      "note": "What makes the vesicles at the ER: a coat with SEC23A in it. Yeast has the gene SEC23 too and cannot live without it. The summary, the introduction and the discussion were read in the journal's own copy on GitHub."
+    },
+    {
+      "id": 15,
+      "title": "Tie and others 2025, Quantitative intra-Golgi transport and organization data suggest the stable compartment nature of the Golgi",
+      "url": "https://elifesciences.org/articles/98582",
+      "type": "paper",
+      "note": "What is still argued about: how proteins cross the Golgi. It explains both ideas, leans to the one where the sacs stay, and says that its own data alone cannot settle it. The summary, the introduction and the discussion were read in the journal's own copy on GitHub."
+    },
+    {
+      "id": 16,
+      "title": "Sommer and others 2021, Growth-dependent signals drive an increase in early G1 cyclin concentration to link cell cycle entry with cell growth",
+      "url": "https://elifesciences.org/articles/64364",
+      "type": "paper",
+      "note": "Measured in baker's yeast: when the way out is blocked, the cells go on building proteins, no slower than before. The summary and the part on this experiment were read in the journal's own copy on GitHub."
+    },
+    {
+      "id": 17,
+      "title": "R. H. Chittenden, On Digestive Proteolysis: the Cartwright Lectures for 1894",
+      "url": "https://www.gutenberg.org/ebooks/47938",
+      "type": "book",
+      "note": "Pancreas cells store grains of enzyme while the body fasts. When they let it out the grains do not all disappear, because new ones are made. The part on gland cells was read in the Project Gutenberg text, from its mirror on GitHub."
+    },
+    {
+      "id": 18,
+      "title": "OpenStax, Anatomy and Physiology 2e, 4.3 Connective Tissue Supports and Protects",
+      "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/4-3-connective-tissue-supports-and-protects",
+      "type": "book",
+      "note": "Collagen in skin and bone. Read in full in OpenStax's own source text of the book on GitHub."
+    },
+    {
+      "id": 19,
+      "title": "Wang and others 2018, Inhibiting the integrated stress response pathway prevents aberrant chondrocyte differentiation thereby alleviating chondrodysplasia",
+      "url": "https://elifesciences.org/articles/37673",
+      "type": "paper",
+      "note": "Where the rule needs care: some faults make collagen fold badly, and the ER holds it back. In some kinds of brittle bone disease this happens in the bone cells. The summary, the introduction and the discussion were read in the journal's own copy on GitHub."
+    },
+    {
+      "id": 20,
+      "title": "OpenStax, Biology 2e, 24.1 Characteristics of Fungi",
+      "url": "https://openstax.org/books/biology-2e/pages/24-1-characteristics-of-fungi",
+      "type": "book",
+      "note": "Yeasts are one-celled fungi, bakers use them, and their cells have an ER and a Golgi. Read in full in OpenStax's own source text of the book on GitHub."
+    }
+  ],
+  "facts": [
+    {
+      "text": "The nucleus holds the cell's DNA. A gene is a piece of that DNA with the information for building one protein.",
+      "sources": [
+        3,
+        4
+      ]
+    },
+    {
+      "text": "Ribosomes on the rough ER build proteins and pass them into it. There they are folded and changed.",
+      "sources": [
+        1,
+        3
+      ]
+    },
+    {
+      "text": "A ribosome builds one protein in about a minute.",
+      "sources": [
+        3
+      ]
+    },
+    {
+      "text": "Small vesicles bud from the ER and fuse with the Golgi, a stack of flat sacs. The Golgi changes the proteins further, sorts and tags them, and packs them into new vesicles.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "Vesicles travel through the cell along tracks, fine threads called microtubules.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "text": "Vesicles that carry proteins for outside the cell fuse with the cell membrane and let their contents out. This is called exocytosis.",
+      "sources": [
+        1,
+        2
+      ]
+    },
+    {
+      "text": "The pancreas lies behind the stomach. Its acinar cells make enzymes, proteins that digest food, and keep them in vesicles until they are let out.",
+      "sources": [
+        2,
+        5
+      ]
+    },
+    {
+      "text": "When protein and fat from a meal reach the small intestine, it releases the hormone CCK. CCK makes the acinar cells let their enzymes out.",
+      "sources": [
+        5
+      ]
+    },
+    {
+      "text": "Pancreas cells store their enzymes while the body fasts, as small grains in the cell: the full vesicles. When the cells let enzymes out, the grains do not all disappear, because new ones are made at the same time.",
+      "sources": [
+        2,
+        17
+      ]
+    },
+    {
+      "text": "In rats that had not eaten, a pancreas cell held about 450 full vesicles. After feeding it held about 190. The larger ones went first, while the cell kept making new ones.",
+      "sources": [
+        9
+      ]
+    },
+    {
+      "text": "In 1967 Jamieson and Palade gave slices of guinea pig pancreas a radioactive building block of proteins, leucine, for 3 minutes and then followed the marked proteins. At the end of the 3 minutes these were in the rough ER.",
+      "sources": [
+        6
+      ]
+    },
+    {
+      "text": "7 minutes later the marked proteins were at their most concentrated in the small vesicles by the Golgi.",
+      "sources": [
+        6
+      ]
+    },
+    {
+      "text": "Large vesicles by the Golgi that are still filling up (condensing vacuoles) held marked proteins before the full ones did. They were most strongly marked between 37 and 57 minutes.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "text": "Full storage vesicles (zymogen granules) held marked proteins 57 minutes after the mark at the earliest. This was seen in the electron microscope by autoradiography, where the radioactive marks show up in the picture.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "text": "How proteins cross the Golgi's stack is still argued about: inside sacs that move along themselves, or carried from sac to sac while the sacs stay. A study of 2025 leans to the second idea and says that its own data alone cannot settle it.",
+      "sources": [
+        15
+      ]
+    },
+    {
+      "text": "Yeasts are one-celled fungi. Baker's yeast is one of them. Like the cells of animals, fungal cells have a nucleus, an endoplasmic reticulum and a Golgi apparatus.",
+      "sources": [
+        20
+      ]
+    },
+    {
+      "text": "Yeast and mammals share an old transport system: some of the yeast genes match genes found in mammals. SEC23 is one of them, and mammals have two copies of it.",
+      "sources": [
+        11,
+        14
+      ]
+    },
+    {
+      "text": "Schekman's team searched for yeast cells that no longer sent their proteins out. They crossed 188 such strains with each other, and the faults fell into 23 groups, one for each gene. SEC23 is one of these genes.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "text": "When the way out is blocked, yeast cells go on building proteins. In cells that had lost the protein Sec7 the building did not slow down.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "text": "Yeast cells whose way out is blocked become denser than the others. That is how they were found among so many: spun in a liquid that is denser towards the bottom, they sink deeper.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "text": "The 23 genes fall into three classes by where membranes pile up in the broken cells: at the ER, at the Golgi, or as vesicles on the way to the cell surface.",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "text": "Schekman shared the Nobel Prize in Physiology or Medicine 2013 for finding genes that this traffic needs.",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "text": "The faults show in the warmth. At 37 °C these yeast cells stop sending proteins out, and membrane bags full of them pile up inside. Many let the waiting proteins out again when they are cooled to 25 °C.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "text": "Faults on the way out usually show as a pile of membrane bags inside the cell. When yeast lacks the proteins that join vesicles to the cell membrane, vesicles pile up.",
+      "sources": [
+        10
+      ]
+    },
+    {
+      "text": "In sec17 and sec18 yeast cells small vesicles pile up between the ER and the Golgi: these genes are needed for the vesicles to fuse.",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "text": "Collagen is a protein outside the cells. It gives skin its strength, and bone would be brittle without it.",
+      "sources": [
+        18
+      ]
+    },
+    {
+      "text": "Cranio-lenticulo-sutural dysplasia is a rare illness in which the soft gaps between the bones of a child's skull close late. It is caused by a change in the gene SEC23A, not in the genes for collagen. The ER swells, and too little collagen is sent out.",
+      "sources": [
+        8,
+        13
+      ]
+    },
+    {
+      "text": "Skin cells of a patient with this illness had an enlarged ER, and far too little collagen came out of them.",
+      "sources": [
+        13
+      ]
+    },
+    {
+      "text": "SEC23A is part of the coat of the vesicles that carry proteins from the ER to the Golgi. Yeast has the gene too, SEC23, and cannot live without it.",
+      "sources": [
+        14
+      ]
+    },
+    {
+      "text": "In some kinds of brittle bone disease (osteogenesis imperfecta) the collagen itself has a fault. It folds badly, and the ER holds it back.",
+      "sources": [
+        19
+      ]
+    }
+  ],
+  "misconceptions": [
+    {
+      "text": "A cell is so small that a protein is built, packed and ready in a second. In pancreas cells it takes about an hour.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "text": "The Golgi makes proteins. It does not: ribosomes build them, and the Golgi changes, sorts and packs what arrives.",
+      "sources": [
+        1,
+        3
+      ]
+    },
+    {
+      "text": "A cell with a blocked step stops building proteins. Yeast cells with a blocked way out went on building them, no slower than before, so the proteins piled up inside.",
+      "sources": [
+        12,
+        16
+      ]
+    },
+    {
+      "text": "The place where the proteins pile up is the part that is broken. The first suspect is the step after it: the full place took the proteins in and cannot pass them on. It is not always so: the ER also holds proteins back when they are badly folded.",
+      "sources": [
+        10,
+        11,
+        19
+      ]
+    },
+    {
+      "text": "A cell crowded with full vesicles must be ill. Healthy pancreas cells store full vesicles until a meal gives the signal.",
+      "sources": [
+        5,
+        9,
+        17
+      ]
+    }
+  ]
+}
