@@ -25,6 +25,6 @@ Read only in a search engine's extract: the blue gets paler as copper settles (N
 - There are always eleven electrons: two in each strip, seven on the wire. Those that a copper ion takes at the lower end of the copper come in again at the lower end of the zinc, as if from the next zinc atom.
 
 ## How it was made
-`node make.mjs picture.json` writes the picture; change it there. 47 parts, 7 names, 8 small names, 6 steps. `node tools/check.mjs` in the kit says "good", as a ready-made picture (more than 24 parts). Its notes that a sign has no room are about 230 px; from 260 px on every ball shows its sign, on the page and in 3D, at every step.
+`node make.mjs picture.json` writes the picture; change it there. 47 parts, 7 names, 7 small names, 6 steps. `node tools/check.mjs` in the kit says "good", as a ready-made picture (more than 24 parts). Its notes that a sign has no room are about 230 px; from 260 px on every ball shows its sign, on the page and in 3D, at every step.
 Ions stand off the middle line of their glass: on it the tool makes a ball round with the glass, and so too wide.
 The picture's data has no field for sources (the check refuses one), so they are named here; a lesson names them in its block's `sources`.
