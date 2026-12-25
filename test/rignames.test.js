@@ -6,13 +6,14 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { poseAt, duration, partOrder } from '../src/engines/rig.js';
 import { look, place, kinds } from '../src/page/rignames.js';
+import { TONES, ON_TONES } from '../src/page/palette.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 const [W, H] = [826, 360];
 const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
 // The model as the page builds it, seen from yaw and pitch with all of it in the picture.
-function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => false } = {}) {
+function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => false, size: [w, h] = [W, H], centre = [0, 0, 0] } = {}) {
   const at = new Map();
   const spin = new THREE.Group();
   for (const p of partOrder({ parts })) {
@@ -29,8 +30,9 @@ function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => f
     (p.parent ? at.get(p.parent).g : spin).add(g);
     at.set(p.id, { g, body });
   }
+  spin.position.set(...centre).negate();
   spin.updateMatrixWorld(true);
-  const camera = new THREE.PerspectiveCamera(35, W / H, 0.01, 1000);
+  const camera = new THREE.PerspectiveCamera(35, w / h, 0.01, 1000);
   camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
@@ -39,12 +41,12 @@ function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => f
   const axis = (k, by) => [m[k] * by, m[k + 1] * by, m[k + 2] * by];
   const seen = look({
     solids: parts.map((p) => ({ shape: p.shape, size: p.size, inverse: at.get(p.id).body.matrixWorld.clone().invert().elements, clear: clear(p.id) })),
-    eye: [m[12], m[13], m[14]], ahead: axis(8, -1), right: axis(0, tall * camera.aspect), up: axis(4, tall), w: W, h: H,
+    eye: [m[12], m[13], m[14]], ahead: axis(8, -1), right: axis(0, tall * camera.aspect), up: axis(4, tall), w, h,
   });
   // Where the middle of a part is in the picture.
   const middle = (id) => {
     const v = at.get(id).body.getWorldPosition(new THREE.Vector3()).project(camera);
-    return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
   };
   return { seen, middle };
 }
@@ -52,19 +54,31 @@ const words = (id) => id.replaceAll('-', ' ');
 const sized = (lines) => lines.map((l) => ({ parts: l.parts, w: l.name.length * 6.6, h: 18 }));
 const front = (seen, { x, y }) => seen.front[Math.min(seen.rows - 1, Math.floor(y / seen.dy)) * seen.cols + Math.min(seen.cols - 1, Math.floor(x / seen.dx))];
 const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-// What must hold of every picture: no name on another or over the edge, one with a line on the ground and its line from its
-// part, one without a line on its part alone.
+const turn = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+const meet = ([p, q], [r, s]) => turn(p, q, r) !== turn(p, q, s) && turn(r, s, p) !== turn(r, s, q);
+// What must hold of every picture: no name closer than 4px to another or to the edge, one with a line on the ground and its
+// line from its part, one without a line on its part alone; no line through a name, or longer than it may be; and no name at
+// a part that hardly shows.
 function sound(spots, seen, where) {
+  const { w, h } = seen;
   spots.forEach((s, i) => {
     if (!s?.box) return;
     const { box, line, on } = s;
-    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= W && box.y + box.h <= H, `${where}: name ${i} is in the picture`);
-    spots.forEach((o, k) => k > i && o?.box && assert.ok(!over(box, o.box), `${where}: names ${i} and ${k} are apart`));
+    const near = 4 - 1e-6;
+    assert.ok(box.x >= near && box.y >= near && box.x + box.w <= w - near && box.y + box.h <= h - near, `${where}: name ${i} is in the picture`);
+    const round = { x: box.x - near, y: box.y - near, w: box.w + 2 * near, h: box.h + 2 * near };
+    const points = seen.middles[on] ? Math.max(1, seen.shown[on]) : seen.shown[on];
+    assert.ok(points && points >= 0.2 * seen.all[on], `${where}: the part of name ${i} shows`);
+    spots.forEach((o, k) => k !== i && o?.line && assert.ok([...Array(41).keys()].every((n) => !over({ x: o.line[0].x + ((o.line[1].x - o.line[0].x) * n) / 40, y: o.line[0].y + ((o.line[1].y - o.line[0].y) * n) / 40, w: 0, h: 0 }, box)), `${where}: the line of name ${k} is not over name ${i}`));
+    if (line) assert.ok(Math.hypot(line[0].x - line[1].x, line[0].y - line[1].y) <= 96 + 8 * Math.sqrt(points), `${where}: the line of name ${i} is short`);
+    spots.forEach((o, k) => k > i && o?.box && assert.ok(!over(round, o.box), `${where}: names ${i} and ${k} are apart`));
     for (const [fx, fy] of [[0.05, 0.1], [0.5, 0.5], [0.95, 0.9]]) {
       const under = front(seen, { x: box.x + fx * box.w, y: box.y + fy * box.h });
       assert.equal(under, line ? -1 : on, `${where}: name ${i} is ${line ? 'on the ground' : 'on its part'}`);
     }
-    if (line) assert.equal(front(seen, line[0]), on, `${where}: the line of name ${i} starts on its part`);
+    // A part smaller than the grid can be between its points: its line starts at its middle then.
+    const at = seen.middles[on];
+    if (line) assert.ok(seen.shown[on] ? front(seen, line[0]) === on : Math.hypot(line[0].x - at.x, line[0].y - at.y) < 1, `${where}: the line of name ${i} starts on its part`);
   });
 }
 
@@ -93,6 +107,49 @@ test('a name stands on its part where it fits, beside it with a line where it do
   // From the other side the bead is in front, and has its name.
   const back = sight(PAIR, { yaw: Math.PI, pitch: 0 });
   assert.ok(place(sized(kinds(PAIR, (p) => words(p.id))), back.seen)[3]?.box, 'from behind the bead has its name');
+});
+
+test('one name for parts of a kind goes to the one that shows, and a part that is nearly hidden has none', () => {
+  // The first bead is behind the ball, the second beside it.
+  const beads = [PAIR[0], { ...PAIR[3], id: 'bead-1' }, { ...PAIR[3], id: 'bead-2', offset: [0, 2, 0] }];
+  const { seen, middle } = sight(beads, { yaw: 0, pitch: 0 });
+  const spots = place(sized(kinds(beads, (p) => words(p.id))), seen);
+  sound(spots, seen, 'the beads');
+  assert.equal(spots.length, 2);
+  assert.ok(Math.hypot(spots[1].line[0].x - middle('bead-2').x, spots[1].line[0].y - middle('bead-2').y) < 12, 'at the bead that shows');
+  // As it turns, the name stays at the bead it was at while that shows, though another shows more of itself.
+  const pair = [PAIR[0], { ...PAIR[3], id: 'bead-1', offset: [-2, 0, 0] }, { ...PAIR[3], id: 'bead-2', offset: [2, 0, 0] }];
+  const [names, side] = [sized(kinds(pair, (p) => words(p.id))), (yaw) => sight(pair, { yaw, pitch: 0 }).seen];
+  const [left, right] = [side(-0.9), side(0.9)];
+  assert.notEqual(Math.sign(left.shown[1] - left.shown[2]), Math.sign(right.shown[1] - right.shown[2]), 'each is the larger one once');
+  const first = place(names, left);
+  assert.equal(place(names, right, [], first)[1].on, first[1].on);
+  // A plate of which a strip looks out from behind the ball.
+  const plate = [PAIR[0], { ...PAIR[3], id: 'plate', shape: 'box', size: [2, 1.2, 0.1], offset: [0.3, 0, -1.2] }];
+  const strip = sight(plate, { yaw: 0, pitch: 0 }).seen;
+  assert.ok(strip.shown[1] > 0 && strip.shown[1] < 0.2 * strip.all[1], `${strip.shown[1]} of ${strip.all[1]}`);
+  assert.equal(place(sized(kinds(plate, (p) => words(p.id))), strip)[1], null);
+});
+
+test('a line is no longer than 96px and what its part takes up of it: with no ground so near, a part has no name', () => {
+  const wall = (wide) => [{ id: 'wall', shape: 'box', size: [wide, 5, 0.1] }, { ...PAIR[3], parent: 'wall', offset: [0, 0, 0.3] }];
+  const [near, far] = [2.4, 4.6].map((wide) => place(sized(kinds(wall(wide), (p) => words(p.id))), sight(wall(wide), { yaw: 0, pitch: 0 }).seen)[1]);
+  assert.ok(near.line, 'beside a narrow wall it has one');
+  assert.deepEqual([far.box, far.line], [null, null]);
+});
+
+test('the lines of a picture do not cross each other, or go through a name, from any side', () => {
+  for (const [what, { parts }, centre, dist, size] of [['molecule', SWAP, [0.37, -0.56, -0.46], 9.07, [324, 219]], ['crane', CRANE, [1.4, 1.19, -1.41], 11.15, [571, 220]]]) {
+    let crossed = 0;
+    for (let k = 0; k < 24; k++) {
+      const { seen } = sight(parts, { yaw: (2 * Math.PI * k) / 24, centre, dist, size });
+      const spots = place(sized(kinds(parts, (p) => words(p.id))), seen);
+      sound(spots, seen, `${what}, side ${k}`);
+      const lines = spots.flatMap((s) => (s?.line ? [s.line] : []));
+      crossed += lines.filter((l, i) => lines.slice(i + 1).some((other) => meet(l, other))).length;
+    }
+    assert.equal(crossed, 0, what);
+  }
 });
 
 test('a faded part hides nothing that is not faded', () => {
@@ -157,4 +214,98 @@ test('parts of one kind are one line, and ones that say what they go with are fo
     { name: 'wheel 3', parts: [5], tone: 'wood', many: false },
     { name: 'bond to bromine', parts: [6], tone: 'wood', many: false },
   ]);
+});
+
+test('parts of one kind that the lesson’s words tell apart keep their own names', () => {
+  const parts = ['gear-a', 'gear-b', 'wheel-1', 'wheel-2', 'wheel-10'].map((id) => ({ id, shape: 'cylinder' }));
+  const names = (said) => kinds(parts, (p) => words(p.id), said).map((l) => l.name);
+  assert.deepEqual(names('Turn the gear, then wheel 100.'), ['gear', 'wheel']);
+  assert.deepEqual(names('Turn Gear B by hand.'), ['gear a', 'gear b', 'wheel']);
+  assert.deepEqual(names('[{"caption":"Wheel 1 turns."}]'), ['gear', 'wheel 1', 'wheel 2', 'wheel 10']);
+});
+
+test('a name on a part can be read on its colour', () => {
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const tone of Object.keys(TONES)) {
+    const [a, b] = [light(TONES[tone]), light(ON_TONES[tone])].sort((x, y) => y - x);
+    assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${tone}: ${(a + 0.05) / (b + 0.05)}`);
+  }
+});
+
+// Three likely models, with the sizes and the camera the page gives them.
+const ball = (id, r, offset, tone, more = {}) => ({ id, shape: 'sphere', size: [r, r, r], offset, tone, ...more });
+const on = (parent, axis = 'z', at = [0, 0, 0]) => ({ parent, axis, at });
+// A molecule: one group comes, another leaves, and three swing over.
+const SWAP = {
+  parts: [
+    ball('carbon', 0.9, [0, 0, 0], 'ink'),
+    ball('H', 0.6, [0, 0.514, 0.961], 'paper', on('carbon', 'y')),
+    ball('CH3', 1, [0, 0.721, -1.349], 'metal', on('carbon', 'y')),
+    ball('C2H5', 1.3, [0, -1.53, 0], 'skin', on('carbon')),
+    ball('HO-', 1.05, [0, -60, 0], 'accent', on('carbon', 'z', [-1.43, 60, 0])),
+    { id: 'new-bond', shape: 'box', size: [0.98, 0.2, 0.2], offset: [0.49, 0, 0], tone: 'accent', ...on('HO-', 'x', [0, -60, 0]) },
+    ball('Br', 1.4, [0, -60, 0], 'wood', on('carbon', 'z', [1.94, 60, 0])),
+    { id: 'old-bond', shape: 'box', size: [1.49, 0.2, 0.2], offset: [-0.745, 0, 0], tone: 'wood', ...on('Br', 'x', [0, -60, 0]) },
+  ],
+  keyframes: [
+    { t: 0, joints: { C2H5: -19.471, H: -22.208, CH3: 22.208, 'HO-': -1.194, Br: 0 }, turn: [-12.847, 3.895, 6.701] },
+    { t: 3, joints: { C2H5: 0, H: 0, CH3: 0, 'HO-': -0.573, Br: 0.477 } },
+    { t: 9, joints: { C2H5: 5.841, H: 6.662, CH3: -6.662, 'HO-': -0.363, Br: 0.592 } },
+    { t: 12, joints: { C2H5: 19.471, H: 22.208, CH3: -22.208, 'HO-': 0, Br: 1.194 } },
+  ],
+};
+// A crane, with a thin cable and a small hook.
+const CRANE = {
+  parts: [
+    { id: 'tracks', shape: 'box', size: [2, 0.4, 1.4], offset: [0, 0.2, 0], tone: 'ink' },
+    { id: 'turntable', shape: 'cylinder', size: [1, 0.2, 1], offset: [0, 0.5, 0], tone: 'metal', ...on('tracks', 'y') },
+    { id: 'cab', shape: 'box', size: [0.8, 0.8, 0.9], offset: [0.4, 1, 0], tone: 'accent', ...on('turntable') },
+    { id: 'counterweight', shape: 'box', size: [0.5, 0.6, 1], offset: [-0.8, 0.9, 0], tone: 'ink', ...on('turntable') },
+    { id: 'boom', shape: 'box', size: [3, 0.2, 0.2], offset: [1.5, 0, 0], tone: 'accent', ...on('turntable', 'z', [0.4, 1.5, 0]) },
+    { id: 'cable', shape: 'cylinder', size: [0.05, 1.4, 0.05], offset: [3, -0.7, 0], tone: 'metal', ...on('boom') },
+    { id: 'hook', shape: 'sphere', size: [0.2, 0.3, 0.2], offset: [3, -1.5, 0], tone: 'metal', ...on('boom') },
+    { id: 'load', shape: 'box', size: [0.7, 0.5, 0.7], offset: [3, -1.95, 0], tone: 'wood', ...on('boom') },
+  ],
+  keyframes: [{ t: 0 }, { t: 2, joints: { boom: 30, turntable: 60 } }],
+};
+// The planets, the moon a dot among them.
+const PLANETS = {
+  parts: [
+    ball('sun', 2, [0, 0, 0], 'accent'),
+    ...[['mercury', 0.16, 1.4], ['venus', 0.28, 1.85], ['earth', 0.3, 2.4], ['moon', 0.1, 2.7], ['mars', 0.22, 3.1], ['jupiter', 0.8, 4], ['saturn', 0.66, 5.2], ['uranus', 0.45, 6.2], ['neptune', 0.45, 7]].map(([id, r, x]) => ball(id, r, [x, 0, 0], 'blue', on('sun', 'y'))),
+  ],
+  keyframes: [{ t: 0 }, { t: 3, joints: { mercury: 200, venus: 150, earth: 100, moon: 100, mars: 70, jupiter: 30, saturn: 20, uranus: 10, neptune: 6 } }],
+};
+// Plays it as the page does, at half speed and 60 pictures a second: how often a name hops (goes more than 14px from one
+// picture to the next, while no part goes more than 5), and how often one comes or goes.
+function played(rig, view) {
+  const names = sized(kinds(rig.parts, (p) => words(p.id)));
+  const frames = duration(rig) * 120;
+  let [was, hops, blinks] = [[], 0, 0];
+  for (let i = 0; i <= frames; i++) {
+    const { seen } = sight(rig.parts, { pose: poseAt(rig, (duration(rig) * i) / frames), ...view });
+    const spots = place(names, seen, [], was);
+    if (i % 10 === 0) sound(spots, seen, `picture ${i}`);
+    spots.forEach((s, k) => {
+      if (i && Boolean(s?.box) !== Boolean(was[k]?.box)) blinks += 1;
+      if (s?.box && was[k]?.box && Math.hypot(s.box.x - was[k].box.x, s.box.y - was[k].box.y) > 14) hops += 1;
+    });
+    was = spots;
+  }
+  return { hops, blinks };
+}
+
+test('as a move plays, a name keeps its place by its part, and does not come and go', () => {
+  const sizes = { 1280: [830, 360], 717: [571, 220], 390: [324, 219] };
+  for (const [what, rig, centre, dists, most] of [
+    ['molecule', SWAP, [0.37, -0.56, -0.46], { 1280: 7.33, 717: 7.33, 390: 9.07 }, { hops: 4, blinks: 0 }],
+    ['crane', CRANE, [1.4, 1.19, -1.41], { 717: 11.15, 390: 11.15 }, { hops: 7, blinks: 0 }],
+    ['crane', CRANE, [1.4, 1.19, -1.41], { 1280: 11.15 }, { hops: 22, blinks: 0 }],
+    ['planets', PLANETS, [2.72, 0, -1.03], { 1280: 8.16, 717: 7.6, 390: 11.16 }, { hops: 10, blinks: 6 }],
+  ]) {
+    for (const [width, dist] of Object.entries(dists)) {
+      const { hops, blinks } = played(rig, { size: sizes[width], centre, dist });
+      assert.ok(hops <= most.hops && blinks <= most.blinks, `${what} at ${width}: ${hops} hops, ${blinks} comings and goings`);
+    }
+  }
 });

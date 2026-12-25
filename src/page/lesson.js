@@ -958,15 +958,17 @@ export function start() {
   function rigHere(rb, diagramId) {
     if (!rb) return null;
     try {
-      const r = rigBlock(rb, ctx(), { compact: true, names: partNames(rb, diagramId) });
+      const r = rigBlock(rb, ctx(), { compact: true, names: partNames(rb, diagramId), said: saidOf() });
       return r.drawn ? r : null;
     } catch (err) {
       console.error(err);
       return null;
     }
   }
-  // What a rig's parts are called, for its key: the label on the shape of the same id in a diagram, the steps' own
-  // diagram first, without an aside in brackets ("safe handle (on the back of the blade)" is the safe handle).
+  // The lesson's own words, for a model whose parts they tell apart ("gear a", "gear b").
+  const saidOf = () => JSON.stringify(lesson.blocks).replaceAll('\\n', ' ');
+  // What a rig's parts are called, in its picture and its key: the label on the shape of the same id in a diagram, the
+  // steps' own diagram first, without an aside in brackets ("safe handle (on the back of the blade)" is the safe handle).
   function partNames(rb, diagramId) {
     const labels = [diagrams.get(diagramId), ...diagrams.values()].flatMap((d) => d?.labels ?? []);
     const names = {};
@@ -1648,7 +1650,7 @@ export function start() {
         },
       }),
     );
-  const rigView = (b, c) => c.body.append(...rigBlock(b, { ...ctx(), c }, { names: partNames(b) }).nodes);
+  const rigView = (b, c) => c.body.append(...rigBlock(b, { ...ctx(), c }, { names: partNames(b), said: saidOf() }).nodes);
   // On a phone or tablet (the host says so, or the screen is touched, not pointed at), Load my clip can film: the device
   // offers its camera there.
   const handheld = () => {
@@ -2738,7 +2740,6 @@ export function start() {
   const LEFT = 400;
   let namesOut = false;
   let pointer = null; // the mouse on the rail or its names: 'on', or 'done' where they were put away under it
-  let leftAt = null; // where on the screen it was as it left them: back from there, it is they that moved
   let turning = null; // the timer that brings the names, or takes them away
   const rail = $('ol-box');
   function wait(ms, on) {
@@ -2753,19 +2754,22 @@ export function start() {
     if (!on) rove($('chips')); // the rail is round the step they are on again
     layoutSteps();
   }
-  const spot = (e) => `${e.screenX} ${e.screenY}`;
   const keyOnStep = () => $('chips').contains(document.activeElement) && document.activeElement.matches(':focus-visible');
   rail.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse') return;
-    pointer ??= spot(e) === leftAt ? 'done' : 'on';
+    pointer ??= 'on';
     // On the tool a press opens them: were they to come by themselves there, that press would put them away.
     if (namesOut || $('map-btn').contains(e.target)) wait(null);
-    else if (pointer === 'on' && !e.buttons && turning === null) wait(POINTED, true);
+  });
+  // The wait starts as the mouse itself moves there. One that rests where the page is scrolled, or changes, is over them too,
+  // and has not moved.
+  rail.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || namesOut || $('map-btn').contains(e.target)) return;
+    if (pointer === 'on' && !e.buttons && turning === null) wait(POINTED, true);
   });
   rail.addEventListener('pointerleave', (e) => {
     if (e.pointerType !== 'mouse') return;
     pointer = null;
-    leftAt = spot(e);
     if (namesOut && !keyOnStep()) wait(LEFT, false);
     else wait(null);
   });
@@ -2773,6 +2777,7 @@ export function start() {
   $('map-btn').addEventListener('click', () => nameSteps(!namesOut));
   addEventListener('pointerdown', (e) => rail.contains(e.target) || nameSteps(false), true);
   addEventListener('blur', () => nameSteps(false)); // out to the chat
+  addEventListener('input', () => nameSteps(false)); // typing, with the mouse left on them
   document.addEventListener('focusin', () => {
     if (keyOnStep()) nameSteps(true);
     else if (namesOut && pointer !== 'on' && !rail.contains(document.activeElement)) nameSteps(false);
@@ -4017,9 +4022,9 @@ export function start() {
     if (to && (asking.list.contains(to) || asking.button === to)) return;
     closeAsk();
   });
-  // Esc closes it, and gives the keyboard back to Ask, in view.
+  // Esc closes it, and gives the keyboard back to Ask, in view; not where it put away the names that lie over it.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !asking || namesOut) return;
+    if (e.key !== 'Escape' || !asking || e.defaultPrevented) return;
     e.preventDefault();
     closeAsk({ refocus: true, scroll: true });
   });

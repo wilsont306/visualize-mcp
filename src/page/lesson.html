@@ -681,6 +681,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .body > .photo.figure { float: left; width: 50%; margin: 0 var(--ds-s5) var(--ds-s3) 0; }
   .body > .photo.figure ~ p, .body:has(> .photo.figure) ~ .foot > .cites { display: flow-root; }
   .body > .photo.figure + p { margin-top: 0; }
+  .body > .left-out:has(+ .photo.figure) { margin-bottom: var(--ds-s4); }
 }
 
 /* ---- Steps to follow, and stages in order ------------------------------------------------------------------------- */
@@ -940,10 +941,13 @@ tbody th { font-weight: var(--ds-strong); }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
 .rig-stage > .caption { position: absolute; bottom: var(--ds-s1); pointer-events: none; }
-/* The parts' names, on them or on the ground beside them with a line (rigview.js). A name on a part has the colour that
+/* The parts' names, on them, or on the ground beside them with a line and a dot where it starts (rigview.js). The line has
+ * the ground's colour on both sides, so that it shows where it goes over other parts. A name on a part has the colour that
  * reads there. */
 .rig-names { position: absolute; inset: 0; pointer-events: none; }
 .rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text-2); stroke-width: var(--ds-line); }
+.rig-lines path:first-child { stroke: var(--ds-fill); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
+.rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text-2); stroke: var(--ds-fill); }
 .rig-name { position: absolute; top: 0; left: 0; white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
 .rig-name.dim { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .rig-count { left: var(--ds-s2); }

@@ -524,6 +524,8 @@ test('teach’s description says what the page can do: SQL, small tables, the ri
   for (const tone of TONES) assert.match(about('rig'), new RegExp(`\\b${tone}\\b`), `what ${tone} looks like`);
   assert.match(about('rig'), /stiff parts/);
   assert.match(about('rig'), /ids? .*words a student can read/);
+  assert.match(about('rig'), /named in it/);
+  assert.doesNotMatch(teach.description, /key under/, 'a model has a key only for what its picture has no room to name');
   assert.match(about('note'), /blank line starts a new paragraph/);
   assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
 });

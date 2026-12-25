@@ -28,7 +28,8 @@ the component can be checked.
 1. **A lesson is a document you work through.** Its steps down the side, numbered sections, one task per section,
    one main button at the section's end. The student can see the whole at a glance and go anywhere in one tap.
 2. **Claude's look, the same everywhere.** Claude's colours and font in the chat, the side panel and full screen; no fill
-   of our own, 1px edges, one soft shadow (under the names of the steps, while they are out). Our own colour is the green main button and nothing else.
+   of our own, 1px edges, one soft shadow (under the names of the steps, while they are out). Our own colour is the green
+   main button and nothing else.
 3. **One rule says "this one".** A 3px bar in the margin, 12px left of the text, marks the current step, the chosen
    answer and each result. Its colour says which (text colour: here or chosen; green, red, amber: the result; blue: a
    hint). A result never relies on colour: it always has its mark, a filled disc with ✓, ✗ or ?, and its word.
@@ -343,11 +344,11 @@ Five kinds. One state set for all of them.
   numbers' centre line.
 - The names come out over the lesson on one surface with one edge and one soft shadow (Elevation), 8px round the rail. No
   number, no mark and nothing under them moves.
-- They come out as a mouse has stayed on the numbers for 250ms (so not as it passes by), at a press of the Contents tool,
-  at a press of "+N", and while the keyboard is on a step.
+- They come out as a mouse that moved on to the numbers has stayed there for 250ms (so not as it passes by, nor as the
+  page is scrolled under it), at a press of the Contents tool, at a press of "+N", and while the keyboard is on a step.
 - They go 400ms after the mouse has left them, and at once at a press on a step (which opens it), a press beside them, Esc,
-  the Contents tool, and as the keyboard goes on to something else. Put away under the mouse, they stay away until it has
-  been elsewhere.
+  the Contents tool, and as the keyboard goes on to something else or types. Put away under the mouse,
+  they stay away until it has been elsewhere.
 - By touch the Contents tool brings them out, and a press on a number opens its step at once.
 - States: current: a 3px `--ds-text` bar at the left, 20px tall, number in `--ds-text`/600. Right ✓ / missed ✗ / unsure ?:
   the number stays and its disc sits beside it, filled in the result's colour, the glyph in `--ds-on-mark`. Done with
@@ -531,7 +532,8 @@ Five kinds. One state set for all of them.
 - Opens in the card's place. Heading "Settings"; one row per setting: label (`--ds-cap`/600 `--ds-text-2`,
   96px column) and a segment group: Show (One step · Whole lesson, or Whole set on a practice set's page), Mode (Match the
   chat · Light · Dark), Text (Normal · Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and
-  in the panel and full screen Style (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
+  in the panel and full screen Style (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over"
+  (secondary; it asks first). Foot: "Done ↵".
 - On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label. At any width
   the column grows with a label too wide for it (larger text): a label stays on one line.
 - "Start over" asks in its place: "Clear your answers and start again?", "Clear and start again" and "Keep my answers", where
@@ -690,10 +692,15 @@ Five kinds. One state set for all of them.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
 - A part's edges are drawn in line: dark on a light look, light on a dark one.
 - A part's name is in the picture, `--ds-cap`/600 `--ds-text`: on the part where it fits there, in ink or white by the part's
-  colour, else on the ground beside it with a 1px `--ds-text-2` line of at most 96px to it. It goes with the part as the
-  model turns and plays. No two names touch, none covers another part, and a part behind others has none while it is. In a
-  step to follow, the names of the parts it is not about are `--ds-cap`/400 `--ds-text-2`.
-- Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "wheel"), named once.
+  colour (4.5:1 on the colour itself; a side turned from the light is darker), else on the ground beside it with a 1px
+  `--ds-text-2` line to it, of at most 96px and what its part takes up of that. The line has 1px of the ground's colour on
+  both sides, so it can be followed over other parts, and ends in a 6px dot on its own part. It goes with the part as the
+  model turns and plays, and keeps its place by it: it goes to another only where it has no room left, or one that is much
+  better. Of several parts of one kind it stays at the same one while that shows. No two names touch, none covers another
+  part, and a part behind others has none while it is. In a step to follow, the names of the parts it is not about are
+  `--ds-cap`/400 `--ds-text-2`.
+- Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "wheel"), named once. Where the
+  lesson's words tell them apart ("turn wheel 2"), each has its own name.
 - The key is for what the picture does not say: parts whose names have no room for most of the move, lines that are many
   things ("bond to hydrogen, methyl"), and parts a step names that the model does not have. Where more than half the names
   have no room, the key has them all and the picture none. Which are where is settled as the move opens, for each size of
@@ -759,7 +766,8 @@ All use the card, the type and the spacing above, at most two short sentences an
   `--ds-hair`: `--ds-fill` is itself one of the grounds a chat may have, and would not show on it. In the reader's own
   colours each is an outline in `GrayText`.
 - What Claude has written takes its bar's place as soon as it is whole, though the step or the lesson it is in is not: the
-  topic in the head, the goal, the photo's caption, each step's name. A sixth step adds a row, a seventh makes two columns (a tenth, at 1050px+).
+  topic in the head, the goal, the photo's caption, each step's name. A sixth step adds a row, a seventh makes two columns
+  (a tenth, at 1050px+).
 - Once it is all there the eyebrow says "Getting photos and sources", and the card is laid out as the opening page will
   be, so what is written stays where it is when that comes. The page learns only then how tall the photo is, or that none
   was found, how long its credit is, and a skill's safety notes; what is under them moves. On a phone the photo's bar is as
@@ -853,8 +861,8 @@ Where the directions, the judge and the fixes of this round pulled apart, this i
   with names and summaries was open beside the card from 1050px, and Contents opened in the card's place below that. The
   owner asked for one rail at every width, with its names over the lesson when they are wanted, and the room for the card.
 - **Later names are to be had while a question is open.** The judge suggested hiding them, since one could give an answer
-  away. The owner asked for titles and summaries of every step. The lesson's author is told instead that no name, summary or goal may answer a question. Only the Next line
-  waits until the question is settled.
+  away. The owner asked for titles and summaries of every step. The lesson's author is told instead that no name, summary
+  or goal may answer a question. Only the Next line waits until the question is settled.
 - **How sure keeps three choices**, in the owner's words (Not sure, Think so, Sure).
 - **The recap keeps its text box.** Explaining in your own words is the most useful thing on that page.
 - **The rail keeps the number beside the mark**, since the owner asked for 1, 2, 3, 4 down the side.

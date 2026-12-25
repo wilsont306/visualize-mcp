@@ -31,7 +31,7 @@ that are the longest, new cases with the same right answer, and no key points.
 
 You always know where you are and what comes next.
 - Every step has a heading that names it.
-- A Next line under the card says where Continue goes and how many steps follow.
+- A Next line under the card says where Continue goes.
 - The steps' numbers and marks run down the side. Their names and summaries come out over the lesson, for a mouse that
   stays on the numbers, the keyboard or a press of the button on top, and nothing under them moves.
 - On a phone a thin bar with a mark per step stands in for them, and a tap on it opens the list.

@@ -45,12 +45,13 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // and once the move has been seen to its end that is Continue, with Play again beside it. With compact set, inside a
 // steps card: the drawing and its key (view), and Play this step with the speed (controls), while the steps move it with
 // go(from, to), which plays the move from one moment to the next (or shows the second at once, without animate), and
-// light the parts each is about with highlight(ids). names: what each part is called, by id. drawn is false
-// where the device can't draw it: the card lists the poses instead, and a steps card keeps its flat diagram.
-export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { compact = false, names = {} } = {}) {
+// light the parts each is about with highlight(ids). names: what each part is called, by id; said: the lesson's words, which
+// may tell parts of one kind apart. drawn is false where the device can't draw it: the card lists the poses instead, and a
+// steps card keeps its flat diagram.
+export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { compact = false, names = {}, said = '' } = {}) {
   const T = duration(b);
   const frames = filled(b);
-  const parts = kinds(b.parts, (p) => plain(names[p.id] ?? words(p.id)));
+  const parts = kinds(b.parts, (p) => plain(names[p.id] ?? words(p.id)), said);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
   if (!renderer) return { nodes: compact ? [] : posesList(frames, rich), drawn: false };
@@ -169,7 +170,9 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   layer.setAttribute('class', 'rig-lines');
   const labels = parts.map((p) => {
-    const line = document.createElementNS(layer.namespaceURI, 'path');
+    // The line, over a wider one in the ground's colour, so that it can be followed over other parts; and a dot on its part.
+    const line = document.createElementNS(layer.namespaceURI, 'g');
+    line.append(...['path', 'path', 'circle'].map((tag) => document.createElementNS(layer.namespaceURI, tag)));
     layer.append(line);
     return { ...p, node: el('span', { className: 'rig-name' }, p.name), line, item: null, inKey: p.many };
   });
@@ -191,12 +194,15 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     });
     return place(which.map((l) => ({ parts: l.parts, w: l.w, h: l.h })), seen, taken, before);
   }
+  function findTaken() {
+    const box = stage.getBoundingClientRect();
+    taken = [...stage.querySelectorAll(':scope > .caption')].map((c) => c.getBoundingClientRect()).map((r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }));
+  }
   // Which names go in the picture, by its size and the text's: the move is gone through as it opens.
   function pickNames() {
     for (const l of labels) [l.w, l.h] = [l.node.offsetWidth, l.node.offsetHeight];
     if (!canvas.clientWidth || !labels.some((l) => l.w)) return;
-    const box = stage.getBoundingClientRect();
-    taken = [...stage.querySelectorAll(':scope > .caption')].map((c) => c.getBoundingClientRect()).map((r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }));
+    findTaken();
     const one = labels.filter((l) => !l.many);
     const [has, lacks] = [one.map(() => 0), one.map(() => 0)];
     const [here, by] = [t, [yaw, pitch, dist]];
@@ -222,7 +228,15 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   }
   function hideName(l) {
     l.node.style.visibility = 'hidden';
-    l.line.setAttribute('d', '');
+    drawLine(l, null);
+  }
+  function drawLine(l, line) {
+    l.line.style.display = line ? '' : 'none';
+    if (!line) return;
+    const [under, over, dot] = l.line.children;
+    for (const path of [under, over]) path.setAttribute('d', `M${line.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`);
+    dot.setAttribute('cx', line[0].x.toFixed(1));
+    dot.setAttribute('cy', line[0].y.toFixed(1));
   }
   function nameParts() {
     const shownNow = labels.filter((l) => !l.inKey);
@@ -234,7 +248,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
       l.node.style.visibility = '';
       l.node.style.transform = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px)`;
       l.node.style.color = line || solids[on].clear ? '' : ON_TONES[l.tone];
-      l.line.setAttribute('d', line ? `M${line.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}` : '');
+      drawLine(l, line);
     });
   }
 
@@ -297,7 +311,10 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    hint.remove();
+    if (hint.isConnected) {
+      hint.remove();
+      findTaken(); // the names may have its corner
+    }
     yaw = drag.yaw - (e.clientX - drag.x) * 0.01;
     pitch = Math.max(-1.4, Math.min(1.4, drag.pitch + (e.clientY - drag.y) * 0.01));
     draw();

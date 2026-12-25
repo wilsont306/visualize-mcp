@@ -149,6 +149,61 @@ test('a mouse left resting where a number was pressed does not bring the names o
   });
 });
 
+test('a mouse that rests while the chat is scrolled does not bring the names out, though the numbers come under it; its own next move does', { timeout: 60000 }, async () => {
+  await lessonIn({ lesson: quicksortOf(20) }, async ({ tab, frame }) => {
+    // Something over and under the lesson in the chat, to scroll by.
+    await tab.evaluate(() => {
+      const [before, after] = [0, 1].map(() => Object.assign(document.createElement('div'), { style: 'height: 700px' }));
+      document.getElementById('f').before(before);
+      document.getElementById('f').after(after);
+    });
+    await steady(frame);
+    const [x] = await middle(chip(frame, 1));
+    await tab.mouse.move(x, 300);
+    await watch(frame);
+    for (let k = 0; k < 8; k++) {
+      await tab.mouse.wheel(0, 100);
+      await wait(100);
+    }
+    const over = await frame.evaluate(() => { const r = document.getElementById('chips').getBoundingClientRect(); return [r.top, r.bottom]; });
+    const top = (await tab.locator('#f').boundingBox()).y;
+    assert.ok(top + over[0] < 300 && top + over[1] > 300, `the numbers are under the mouse: ${top} + ${over}`);
+    await wait(600);
+    assert.deepEqual(await changes(frame), [], 'the mouse has not moved');
+    await tab.mouse.move(x + 1, 301);
+    await until(() => isOut(frame), Boolean, 'the names, once it moves');
+  });
+});
+
+test('typing puts away the names a mouse left on the numbers has brought out, and they do not come back under it', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 1280, height: 800 }, async ({ tab, frame }) => {
+    await goTo(frame, 'recap');
+    const box = now(frame).locator('textarea').first();
+    await box.focus();
+    await tab.mouse.move(700, 5);
+    await tab.mouse.move(...(await middle(chip(frame, 2))));
+    await until(() => isOut(frame), Boolean, 'the names');
+    await tab.keyboard.type('It splits');
+    assert.equal(await isOut(frame), false);
+    await wait(500);
+    assert.deepEqual([await isOut(frame), await box.inputValue()], [false, 'It splits']);
+  });
+});
+
+test('with the list of Ask open and the names over it, one Esc puts the names away, and the next one the list', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 1280, height: 800 }, async ({ tab, frame }) => {
+    const list = now(frame).locator('.ask-list');
+    await frame.locator('#ask-btn').click();
+    await until(() => list.isVisible(), Boolean, 'the list of Ask');
+    await tab.mouse.move(...(await middle(chip(frame, 2))));
+    await until(() => isOut(frame), Boolean, 'the names');
+    await tab.keyboard.press('Escape');
+    assert.deepEqual([await isOut(frame), await list.isVisible()], [false, true], 'the names first');
+    await tab.keyboard.press('Escape');
+    await until(() => list.isVisible(), (seen) => !seen, 'the list to close');
+  });
+});
+
 test('the names are out while the keyboard is on a step, and go as it goes on; by touch a number opens its step at once, and the button brings the names out', { timeout: 60000 }, async () => {
   await lessonIn({}, async ({ tab, frame }) => {
     const was = await under(frame);
@@ -316,6 +371,38 @@ test('a 3D model’s parts have their names in the picture, as it plays and as i
 });
 
 const rigLesson = (parts) => ({ blocks: [blockOf('quicksort', 'note'), { type: 'rig', id: 'model', title: 'The model', parts, keyframes: [{ t: 0, caption: 'Still.' }, { t: 2, caption: 'Turned.', turn: [0, 60, 0] }] }] });
+test('in a model of many parts each line can be followed over other parts: the ground’s colour is on both sides of it, and a dot is on its own part', { timeout: 60000 }, async () => {
+  const on = (parent, axis = 'z', at = [0, 0, 0]) => ({ parent, axis, at });
+  const crane = [
+    { id: 'tracks', shape: 'box', size: [2, 0.4, 1.4], offset: [0, 0.2, 0], tone: 'ink' },
+    { id: 'turntable', shape: 'cylinder', size: [1, 0.2, 1], offset: [0, 0.5, 0], tone: 'metal', ...on('tracks', 'y') },
+    { id: 'cab', shape: 'box', size: [0.8, 0.8, 0.9], offset: [0.4, 1, 0], tone: 'accent', ...on('turntable') },
+    { id: 'counterweight', shape: 'box', size: [0.5, 0.6, 1], offset: [-0.8, 0.9, 0], tone: 'ink', ...on('turntable') },
+    { id: 'boom', shape: 'box', size: [3, 0.2, 0.2], offset: [1.5, 0, 0], tone: 'accent', ...on('turntable', 'z', [0.4, 1.5, 0]) },
+    { id: 'cable', shape: 'cylinder', size: [0.05, 1.4, 0.05], offset: [3, -0.7, 0], tone: 'metal', ...on('boom') },
+    { id: 'load', shape: 'box', size: [0.7, 0.5, 0.7], offset: [3, -1.95, 0], tone: 'wood', ...on('boom') },
+  ];
+  const lesson = rigLesson(crane);
+  lesson.blocks[1].keyframes[1] = { t: 2, caption: 'Up and round.', joints: { boom: 30, turntable: 60 } };
+  await lessonIn({ lesson }, async ({ frame }) => {
+    await goTo(frame, 'model');
+    await steady(frame);
+    const { ground, lines } = await now(frame).locator('.rig-stage').evaluate((stage) => ({
+      ground: getComputedStyle(stage).backgroundColor,
+      lines: [...stage.querySelectorAll('.rig-lines > g')].filter((g) => g.style.display !== 'none').map((g) => {
+        const [under, over, dot] = g.children;
+        const from = over.getPointAtLength(0);
+        return { same: under.getAttribute('d') === over.getAttribute('d'), under: getComputedStyle(under).stroke, over: getComputedStyle(over).stroke, wide: parseFloat(getComputedStyle(under).strokeWidth) - parseFloat(getComputedStyle(over).strokeWidth), dot: dot.getBBox().width, off: Math.hypot(from.x - dot.cx.baseVal.value, from.y - dot.cy.baseVal.value), fill: getComputedStyle(dot).fill };
+      }),
+    }));
+    assert.ok(lines.length >= 5, `${lines.length} lines`);
+    for (const l of lines) {
+      assert.deepEqual([l.same, l.under, l.fill], [true, ground, l.over], JSON.stringify(l));
+      assert.ok(l.wide >= 2 && l.dot >= 5 && l.off < 0.2, JSON.stringify(l));
+    }
+  });
+});
+
 test('parts of one kind and colour are one line of the key, and where most parts have no room for a name the key has them all', { timeout: 60000 }, async () => {
   // Two layers of a cube of cubes: corners, edges and faces round a core, as many parts as a model may have, near enough.
   const cube = [{ id: 'core', shape: 'box', size: [0.98, 0.98, 0.98], tone: 'ink' }];
