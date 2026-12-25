@@ -1,5 +1,5 @@
 /* The first screen: words in the middle, under them a question, the box with its picture, and under that the subjects. All of it fills the window, and the box gets what the words leave. Where a window is much higher (`--high`: as high as the box may be for its width), what comes next follows at once. */
-.hero-first { --top: 62px; --high: min(580px, 50vw - 20px); display: flex; flex-direction: column; min-height: min(100svh - var(--top), 406px + var(--high)); padding-bottom: 24px; }
+.hero-first { --top: 62px; --high: min(580px, 50vw - 20px); display: flex; flex-direction: column; min-height: min(100svh - var(--top), 410px + var(--high)); padding-bottom: 24px; }
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; } .hero-words .lede { margin-top: 14px; font-size: min(19.5px, (100vw - 57px) / 34.6); } .hero-words .ways-in { margin-top: 16px; } .hero-words .fine { margin-top: 9px; }
 /* The headline is one line, nearly 14 times as wide as its letters are large; on a phone it is two, the longer one 7 times. The questions are all one line, the longest 14 times, so that nothing moves when another one comes. A scroll bar may take 17 px of the window. */
 .hero-words h1 { font-size: min(76px, max(48px, 10svh - 13px), (100vw - 57px) / 13.8); } .hero-words .line { display: inline-block; white-space: nowrap; }
