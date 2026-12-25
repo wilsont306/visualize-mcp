@@ -101,7 +101,7 @@ export function ringAt(sides, u, w) {
   return far;
 }
 const bags = new WeakMap();
-/** An outline blown up like a bag. Of places along it: p, the way out n, and r, how large the largest circle is that lies in the outline
+/** An outline blown up like a bag. Of places along it: p, the way out n, and r (evened, near and own), how large the largest circle is that lies in the outline
  *  and touches it there. From p a quarter of such a circle goes back, to the middle of it: so a thing is as deep everywhere as it is wide. */
 export const bag = (l) => bagged(l).ring;
 function bagged(l) {
@@ -144,16 +144,14 @@ function blown(l) {
     }
     if (o.r === Infinity) o.r = 0;
   }
-  // From one place to the next the circle can be much larger all at once, and there would be a step in the bag. So each takes after those beside it.
+  // From one place to the next the circle can be much larger all at once, and there would be a step in the bag. So each takes after those
+  // beside it. own: as it was. near: evened too, but never more than its own. Near the outline that counts, or the ways in from two places would cross there.
   const by = Math.max(1, Math.round(out.length / 16));
-  for (let pass = 0; pass < 2; pass++) {
-    const had = out.map((o) => o.r);
-    out.forEach((o, i) => {
-      let sum = 0;
-      for (let k = -by; k <= by; k++) sum += had.at((i + k) % had.length);
-      o.r = sum / (2 * by + 1);
-    });
-  }
+  const beside = (all, i) => Array.from({ length: 2 * by + 1 }, (_, k) => all.at((i + k - by) % all.length));
+  const evened = (all) => all.map((_, i) => beside(all, i).reduce((a, b) => a + b, 0) / (2 * by + 1));
+  const own = out.map((o) => o.r);
+  const near = evened(own.map((_, i) => Math.min(...beside(own, i))));
+  evened(evened(own)).forEach((r, i) => Object.assign(out[i], { r, near: near[i], own: own[i] }));
   return out;
 }
 const GRID = 44;
@@ -163,7 +161,7 @@ function landscape(l) {
   const [w, h] = [x1 - x0, y1 - y0].map((c) => c / (GRID - 5) || 1);
   const size = GRID * GRID;
   let deep = new Float64Array(size).fill(-Infinity);
-  for (const { p, n, r } of bag(l)) {
+  for (const { p, n, own: r } of bag(l)) {
     const [a, b] = [p[0] - n[0] * r - x0 + 2 * w, p[1] - n[1] * r - y0 + 2 * h];
     for (let j = 0, o = 0; j < GRID; j++) {
       const left = r * r - (j * h - b) ** 2;
@@ -182,9 +180,11 @@ function landscape(l) {
     }
     return to;
   };
-  // Where the circles of two sides meet there is a fold. Nothing that grew has one.
+  // Where the circles of two sides meet there is a fold. Nothing that grew has one. But a narrow tip would be gone with it, so of that most is kept.
+  const sharp = deep;
   const soft = (a, b, c) => (a + 2 * b + c) / 4;
   for (let pass = 0; pass < 4; pass++) deep = beside(beside(deep, 1, soft), GRID, soft);
+  deep = deep.map((d, o) => Math.max(d, 0.8 * sharp[o]));
   const rise = (a, b, c) => (c - a) / 4; // half of it: so much does half the square rise
   const [right, up] = [beside(deep, 1, rise), beside(deep, GRID, rise)];
   return { x: x0 - 2 * w, y: y0 - 2 * h, w, h, deep, right, up, most: Math.sqrt(deep.reduce((a, b) => Math.max(a, b), 1e-12)) };

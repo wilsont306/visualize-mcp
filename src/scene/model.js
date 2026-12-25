@@ -347,7 +347,7 @@ function kinds(scene, { out }) {
     else if (g.shape === 'oval') k.way = g.w > g.h * 1.02 ? 'lie' : 'stand';
     if (same && round(k.way) && g.shape !== 'fill') Object.assign(k, { tied: same.tied ?? fellow.key, by: fellow === host ? undefined : fellow.key });
     if (k.way === 'all') {
-      const most = h?.squash ?? Infinity; // a room is no deeper than the bag that it is in
+      const most = (h?.squash ?? Infinity) * (g.empty ? 0.94 : 1); // a room is a little less deep than the bag that it is in
       k.squash = Math.min(most, g.deep ? g.deep / deepest(g.loops) : h?.squash ?? 1);
       k.far = deepest(g.loops) * k.squash;
     }

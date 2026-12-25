@@ -346,13 +346,15 @@ export function* solids(pieces, turns, close) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length];
         const at = (f, k) => {
-          const r = mix(a.r, b.r, f);
+          const edge = Math.max(0, 1 - Math.abs(k) / 0.6);
+          const r = mix(mix(a.r, b.r, f), mix(a.near, b.near, f), Math.min(1, 2 * edge));
           const [x, y] = [0, 1].map((c) => mix(a.p[c], b.p[c], f) - mix(a.n[c], b.n[c], f) * r * (1 - Math.cos(k)));
-          return on(x, y, k < 0 ? -1 : 1, Math.max(0, 1 - Math.abs(k) / 0.6), r * Math.sin(Math.abs(k)));
+          return on(x, y, k < 0 ? -1 : 1, edge, r * Math.sin(Math.abs(k)));
         };
         wall(all.length ? cuts(a.p, b.p, all) : [0, 1], ks, Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]), at, inward, all.length && open, { rows: true });
       });
-      // Where three sides meet, a gap can be left between them in the middle. The same once more in squares closes it.
+      // Where three sides meet, a gap can be left between them in the middle. The same once more in squares closes it, but for the back, which nobody sees.
+      if (!whole && !inward) continue;
       const [x0, y0, x1, y1] = bounds([l]);
       const n = Math.max(20, Math.min(28, 3 * turns(deepest([l]))));
       const least = 0.25 * squash * deepest([l]);

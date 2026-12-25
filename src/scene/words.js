@@ -30,7 +30,7 @@ export const LIMITS = {
   say: 200,
 };
 /** What a ready-made picture may have more of: it was made and looked at before anyone uses it. The page still draws it in time. */
-export const STOCK = { ...LIMITS, small: 8, parts: 90, points: 100, things: 140 };
+export const STOCK = { ...LIMITS, small: 8, parts: 90, points: 320, things: 140 };
 /** Nobody counts letters exactly. A text so many times as long as it may be is still taken, and the author hears of it: the page has room for that. */
 const MORE = 1.2;
 /** What each shape has of its own, besides what any part can have. */
