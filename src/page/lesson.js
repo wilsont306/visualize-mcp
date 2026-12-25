@@ -18,7 +18,7 @@ import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, readNumber, asTyped, looksLikeCode } from './answers.js';
+import { sameText, readNumber, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1192,7 +1192,7 @@ export function start() {
       },
       // After the last check: the diagram the question reveals, and why each wrong answer is wrong, to unfold.
       figure() {
-        if (!q.reveal) return null;
+        if (!q.reveal || q.reveal.diagram === q.diagram) return null; // it is over the question already: pictureOf
         const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
         fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
         return fig.svg;
@@ -1216,18 +1216,22 @@ export function start() {
     let moved = false; // the student has changed the order, since it was dealt or last marked
     let locked = false;
     let marks = null; // per place: 'right' | 'wrong' | 'unsure'
+    const kept = new Set(); // the places that were right at a check, or filled in: they stay, and the rest move past them
     const v = {
+      narrows: true,
       q: q.q,
       kind: 'Put in order',
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), list),
       needs: 'Change the order first',
       ready: () => moved,
       grade: () => {
-        const right = order.every((item, k) => item === k);
-        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : 'Some are in the wrong place: they are marked.', because: q.because ?? null };
+        const placed = order.filter((item, k) => item === k).length;
+        const right = placed === order.length;
+        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : placed ? `${placed} of ${order.length} in the right place: ${placed === 1 ? 'it stays' : 'they stay'} there.` : 'None is in its place yet.', because: q.because ?? null };
       },
       mark: (r) => {
         marks = order.map((item, k) => resultOf(r, item === k));
+        order.forEach((item, k) => item === k && kept.add(k));
         moved = false;
         render();
       },
@@ -1243,18 +1247,41 @@ export function start() {
         render();
       },
       focus: (how) => list.querySelector('button:not(:disabled)')?.focus(how),
+      // The lesson's hint, or else the first place that is not right yet, filled in. Not where only two are left: that would
+      // be the answer.
+      canHint: () => Boolean(q.hint) || order.length - kept.size > 2,
+      fills: () => !q.hint,
+      hint() {
+        if (q.hint) return q.hint;
+        const k = order.findIndex((_, place) => !kept.has(place));
+        const from = order.indexOf(k);
+        [order[k], order[from]] = [order[from], order[k]];
+        kept.add(k);
+        moved = true;
+        render();
+        v.onChange?.();
+        return `“${q.items[k]}” goes in place ${k + 1}. It is there now.`;
+      },
       onChange: null,
+    };
+    // Where an item goes from place k, one way: the next place that is not kept, or none (-1).
+    const past = (k, by) => {
+      let to = k + by;
+      while (kept.has(to)) to += by;
+      return to in order ? to : -1;
     };
     function render(focusIdx = -1, dir = '') {
       list.replaceChildren(
         ...order.map((item, k) => {
-          const mover = (way, off) => {
+          const mark = marks?.[k] ?? (kept.has(k) ? 'right' : null);
+          const mover = (way) => {
             const b = tool(`Move "${plain(q.items[item])}" ${way}`, way);
-            b.disabled = locked || off;
-            b.addEventListener('click', () => move(k, way === 'up' ? -1 : 1));
+            const to = past(k, way === 'up' ? -1 : 1);
+            b.disabled = locked || kept.has(k) || to < 0;
+            b.addEventListener('click', () => move(k, to));
             return b;
           };
-          return el('li', { className: marks?.[k] ?? '' }, el('span', { className: 'key', ariaHidden: 'true' }, marks ? disc(marks[k]) : String(k + 1)), el('span', { className: 'item' }, el('span', { className: 'sr-only' }, `${k + 1}. `), rich(q.items[item]), marks ? aside(WORD[marks[k]]) : null), el('span', { className: 'moves' }, mover('up', k === 0), mover('down', k === order.length - 1)));
+          return el('li', { className: mark ?? '' }, el('span', { className: 'key', ariaHidden: 'true' }, mark ? disc(mark) : String(k + 1)), el('span', { className: 'item' }, el('span', { className: 'sr-only' }, `${k + 1}. `), rich(q.items[item]), mark ? aside(WORD[mark]) : null), el('span', { className: 'moves' }, mover('up'), mover('down')));
         }),
       );
       if (focusIdx >= 0) {
@@ -1263,11 +1290,11 @@ export function start() {
         (target && !target.disabled ? target : btns?.[dir === 'up' ? 1 : 0])?.focus();
       }
     }
-    function move(k, by) {
-      [order[k], order[k + by]] = [order[k + by], order[k]];
+    function move(k, to) {
+      [order[k], order[to]] = [order[to], order[k]];
       moved = true;
-      render(k + by, by < 0 ? 'up' : 'down');
-      say(`${q.items[order[k + by]]} moved to place ${k + by + 1}.`);
+      render(to, to < k ? 'up' : 'down');
+      say(`${q.items[order[to]]} moved to place ${to + 1}.`);
       v.onChange?.();
     }
     render();
@@ -1289,8 +1316,13 @@ export function start() {
       return {
         select,
         slot,
+        kept: false, // named right at a check, or filled in: it stays
         row: el('label', {}, el('span', { className: 'key', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), el('span', { className: 'pick' }, select, named, slot)),
         right: () => select.value === texts[k],
+        mark(kind) {
+          this.row.className = kind;
+          slot.replaceChildren(disc(kind), aside(WORD[kind]));
+        },
         choose: (text) => (select.value = select.title = text),
         lock(on) {
           select.disabled = select.hidden = on;
@@ -1303,7 +1335,9 @@ export function start() {
     const v = {
       q: q.q,
       kind: 'Label the diagram',
-      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), fig.svg, el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
+      narrows: true,
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
+      look: { node: fig.svg },
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
@@ -1312,9 +1346,8 @@ export function start() {
       },
       mark: (r) =>
         picks.forEach((p) => {
-          const kind = resultOf(r, p.right());
-          p.row.className = kind;
-          p.slot.replaceChildren(disc(kind), aside(WORD[kind]));
+          p.mark(resultOf(r, p.right()));
+          if (p.right()) p.kept = true;
         }),
       reveal: () =>
         picks.forEach((p, k) => {
@@ -1323,7 +1356,7 @@ export function start() {
       // The names that were right stay, with their mark: only the others are to choose again.
       reset: () =>
         picks.forEach((p) => {
-          if (p.right()) return;
+          if (p.kept) return;
           p.row.className = '';
           p.slot.replaceChildren();
           p.choose('');
@@ -1331,6 +1364,21 @@ export function start() {
         }),
       lock: () => picks.forEach((p) => p.lock(true)),
       focus: (how) => picks.find((p) => !p.select.disabled)?.select.focus(how),
+      // The lesson's hint, or else the first number not right yet, named. Not where it is the only one left: that would be
+      // the answer.
+      canHint: () => Boolean(q.hint) || picks.filter((p) => !p.kept).length > 1,
+      fills: () => !q.hint,
+      hint() {
+        if (q.hint) return q.hint;
+        const k = picks.findIndex((p) => !p.kept);
+        const p = picks[k];
+        p.choose(texts[k]);
+        p.lock(true);
+        p.mark('right');
+        p.kept = true;
+        v.onChange?.();
+        return `Number ${k + 1} is “${texts[k]}”. It is filled in now.`;
+      },
       onChange: null,
     };
     for (const p of picks) {
@@ -1362,8 +1410,10 @@ export function start() {
       grade() {
         const said = field.value.trim();
         const given = number ? readNumber(said) : said;
-        const right = (number ? [q.answer] : q.accept).some((a) => same(given, a));
-        return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => same(given, w.answer))?.why) || '' };
+        const count = number ? given : countOnly(said, q.q);
+        const is = (a) => same(given, a) || (count !== given && same(count, a));
+        const right = (number ? [q.answer] : q.accept).some(is);
+        return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => is(w.answer))?.why) || '' };
       },
       mark: typed.mark,
       reveal: () => {},
@@ -1388,8 +1438,10 @@ export function start() {
     let over = false;
     let shown = false;
     let last = null;
+    let missed = false; // the last check was a miss, and the next try has yet to start
     let beside = null; // what stands beside the main button
-    const hintBtn = hint || v.canHint?.() ? btn('Need a hint?') : null;
+    const hintBtn = btn('Need a hint?');
+    const mayHint = () => Boolean(hint || v.canHint?.());
     const solBtn = solution ? btn('Show solution') : null;
     const showBtn = btn('Show answer');
     // Any question can be skipped: it comes back in the review.
@@ -1414,9 +1466,9 @@ export function start() {
     // Beside the main button, one more at a time: Skip, until there is an answer to be sure of; after a miss, a hint
     // first, then the answer. For practice, the worked solution once the hint is open, after a second miss (hint or
     // not), or after the first when there is no hint to give.
-    const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !hintBtn);
+    const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !mayHint());
     function secondaries() {
-      const next = over ? null : !tries ? (sure && v.ready() ? sure : skipBtn) : offersSolution() ? solBtn : hintBtn && !hinted ? hintBtn : showBtn;
+      const next = over ? null : !tries ? (sure && v.ready() ? sure : skipBtn) : offersSolution() ? solBtn : !hinted && mayHint() ? hintBtn : showBtn;
       if (next === beside) return;
       beside = next;
       c.secondary(next);
@@ -1432,6 +1484,7 @@ export function start() {
       secondaries();
     }
     function again() {
+      missed = false;
       v.reset();
       c.clear({ keepHint: true });
       pose();
@@ -1441,6 +1494,7 @@ export function start() {
     function finish(state) {
       over = true;
       shown = state !== 'skipped';
+      if (shown) v.look?.tell?.();
       v.lock();
       secondaries();
       done(state);
@@ -1455,13 +1509,16 @@ export function start() {
       v.mark(r);
       if (r.right) {
         if (r.sure === 'guess') return explain(r);
-        // Practice: the worked solution, folded, to compare the way there.
-        c.tell('right', 'Correct', because(), ...settled(practice && solution && el('details', {}, el('summary', {}, 'Compare with the worked solution'), workedSteps())));
+        // Practice: the worked solution to compare the way there, folded, but where the answer was picked: that may have been a
+        // guess, and says nothing of why.
+        c.tell('right', 'Correct', because(), ...settled(practice && solution && el('details', { open: Boolean(v.picked) }, el('summary', {}, 'Compare with the worked solution'), workedSteps())));
         return finish('right');
       }
       const why = [r.why || (r.sure === 'sure' && 'Plenty of people are sure of this one. Look again.'), offersSolution() && 'The worked solution is there when you want it.'].filter(Boolean);
       c.tell('wrong', r.sure === 'sure' ? 'Not quite, and you were sure' : 'Not quite', reason(why.map(ended).join(' '), { back: tries === 1 }));
-      if (!practice && tries >= 2) return giveAnswer();
+      // Where what was right stays (an order, a drawing's parts), each try is nearer, so a second miss is not the end.
+      if (!practice && tries >= 2 && !v.narrows) return giveAnswer();
+      missed = true;
       if (practice) {
         c.gate(needs());
         v.focus();
@@ -1478,9 +1535,13 @@ export function start() {
       c.tell('answer', 'The answer', last.truth, because(), ...settled());
       finish('miss');
     }
-    hintBtn?.addEventListener('click', () => {
+    hintBtn.addEventListener('click', () => {
       hinted = true;
+      // A part filled in belongs to the next try, so that starts with it.
+      const fills = !hint && v.fills?.();
+      if (fills && missed) again();
       const text = hint ?? v.hint();
+      if (fills) v.focus({ preventScroll: true });
       if (text) c.tell('hint', 'Hint', text);
       c.gate(needs()); // it may have ruled out the option picked
       secondaries();
@@ -1498,6 +1559,7 @@ export function start() {
     // what turns a lucky pick into knowing). Then their reason sits beside the lesson's, and the tutor can check it.
     function explain(r) {
       v.lock();
+      v.look?.tell?.();
       const head = 'Correct, but you weren’t sure';
       const id = `why-${Math.random().toString(36).slice(2, 8)}`;
       const box = el('textarea', { className: 'explain', id, rows: 2, placeholder: 'It is right because…' });
@@ -1526,14 +1588,63 @@ export function start() {
     return () => ({ r: last, shown });
   }
 
-  // The view for a quiz question or a practice problem. again: a copy for the review, with the options in a new order.
-  function viewFor(b, q, i, { again = false } = {}) {
+  // What a question or problem shows with its words, or null: a drawing with its parts lit, whose hidden names (and what the
+  // question reveals in the same drawing) come with the answer (tell), or its photo (key: its place in media). A photo that
+  // does not come is told in words, since the question is about it.
+  function pictureOf(q, key) {
+    if (q.diagram) {
+      const lit = q.highlight ?? [];
+      const fig = draw(q.diagram, { lit, hidden: q.hide ?? [] });
+      const light = (ids) => {
+        fig.highlight(ids);
+        fig.svg.classList.toggle('dim', ids.length > 0);
+      };
+      light(lit);
+      return {
+        node: fig.svg,
+        tell() {
+          fig.tell();
+          if (q.reveal?.diagram === q.diagram) light(q.reveal.highlight ?? lit);
+        },
+      };
+    }
+    if (!q.image) return null;
+    const inWords = () => el('p', { className: 'small-note' }, 'The photo didn’t come. It shows: ', rich(q.image.alt));
+    const shot = photo(media[key]);
+    shot?.querySelector('img').addEventListener('error', () => shot.replaceWith(inWords()));
+    return { node: el('div', {}, shot ?? inWords()) };
+  }
+
+  // The view for a quiz question or a practice problem, with its picture. again: a copy for the review, with the options in
+  // a new order; fresh: it is the lesson's new case.
+  function viewFor(b, q, i, { again = false, fresh = false } = {}) {
     const name = `${b.id}-${i}${again ? '-again' : ''}`;
     const offerSeed = `${seed}:${b.id}:${i}${again ? ':again' : ''}`;
-    if (q.kind === 'order') return orderView(q, name, shuffle(q.items, offerSeed));
-    if (q.kind === 'label') return labelView(q, name, offerSeed);
-    if (q.kind === 'number' || q.kind === 'text') return typedView(q);
-    return optionView(q, name, again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
+    const v =
+      q.kind === 'order'
+        ? orderView(q, name, shuffle(q.items, offerSeed))
+        : q.kind === 'label'
+          ? labelView(q, name, offerSeed)
+          : q.kind === 'number' || q.kind === 'text'
+            ? typedView(q)
+            : optionView(q, name, again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
+    v.look ??= pictureOf(q, `${b.id}:${i}${fresh ? ':again' : ''}`);
+    if (v.look) {
+      v.look.node.classList.add('look');
+      v.node = el('div', { className: 'with-look' }, v.look.node, v.node);
+    }
+    return v;
+  }
+
+  // The problems before one, to look up: what they gave and asked for is often what the next one starts from. Folded, with
+  // the answer of each that has been shown, under the comments. None for the first.
+  function earlier(b, j) {
+    if (!j) return [];
+    const answerOf = (q) => (q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.kind === 'text' ? q.accept[0] : q.options[q.answer]);
+    const keys = itemKeys(b);
+    const lines = b.problems.slice(0, j).map((q, k) => el('li', {}, rich(q.q), ...(outcomes.has(keys[k]) ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : [])));
+    const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
+    return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
   }
 
   // Questions and practice problems, one at a time, with a mark for each.
@@ -1577,6 +1688,7 @@ export function start() {
       const v = viewFor(b, q, j);
       kindNow = v.kind;
       holder.replaceChildren(v.node);
+      if (kind === 'practice') c.foot.replaceChildren(...earlier(b, j));
       c.clear();
       c.redraw();
       const state = ask(c, v, {
@@ -1877,39 +1989,10 @@ export function start() {
   const comingBack = (key) => toReview(key) && !steps.some((s) => s.kind === 'review' && s.key === key && s.skipped);
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
 
-  // The same idea on a new case, for the review: a question's or problem's `again`, read leniently. What the page needs
-  // to ask and mark it must be there (a practice problem's worked solution too), and what it cannot use is left out.
-  // null when there is none to ask: the question itself comes back instead.
+  // The same idea on a new case, for the review: a question's or problem's `again`, or null when there is none to ask, and
+  // the question itself comes back instead. The page has dropped one it cannot use (readLesson).
   const isText = (v) => typeof v === 'string' && v.trim() !== '';
-  const wrongOf = (list, isAnswer) => (Array.isArray(list) ? list.filter((w) => isTable(w) && isAnswer(w.answer) && isText(w.why)) : []);
-  function variantOf(q, { practice }) {
-    for (const given of [q?.again].flat()) {
-      if (!isTable(given) || (given.kind ?? q.kind) !== q.kind || !isText(given.q)) continue;
-      const v = { kind: q.kind, q: given.q };
-      if (q.kind === 'number') {
-        if (!Number.isFinite(given.answer)) continue;
-        v.answer = given.answer;
-        if (Number.isFinite(given.tolerance) && given.tolerance >= 0) v.tolerance = given.tolerance;
-        if (isText(given.unit)) v.unit = given.unit;
-        v.wrong = wrongOf(given.wrong, Number.isFinite);
-      } else if (q.kind === 'text') {
-        v.accept = Array.isArray(given.accept) ? given.accept.filter(isText) : [];
-        if (!v.accept.length) continue;
-        v.wrong = wrongOf(given.wrong, isText);
-      } else if (q.kind === 'choice' || q.kind === 'predict') {
-        const { options, answer } = given;
-        if (!(Array.isArray(options) && options.length >= 2 && options.every(isText) && new Set(options).size === options.length && Number.isInteger(answer) && answer >= 0 && answer < options.length)) continue;
-        Object.assign(v, { options, answer });
-        if (Array.isArray(given.why) && given.why.length === options.length) v.why = given.why.map((y) => (isText(y) ? y : null));
-        if (isText(given.because)) v.because = given.because;
-      } else continue; // order and label questions have no new case
-      if (isText(given.hint)) v.hint = given.hint;
-      if (Array.isArray(given.solution) && given.solution.length && given.solution.every(isText)) v.solution = given.solution;
-      if (practice && !v.solution) continue;
-      return v;
-    }
-    return null;
-  }
+  const variantOf = (q) => (q?.again ? { ...q.again, kind: q.kind } : null);
 
   // What a review card says first, on one line: what happened last time, and what to do now. What the student said is in
   // quotes, as text (inQuotes).
@@ -1946,12 +2029,13 @@ export function start() {
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
-      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q, { practice: kind === 'practice' });
+      const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q);
       const asked = variant ?? q;
       c.body.append(el('p', { className: 'was' }, wasLine(o, Boolean(variant))));
-      const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(b, asked, i, { again: true });
+      const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(b, asked, i, { again: true, fresh: Boolean(variant) });
       over(v.kind);
       c.body.append(v.node);
+      if (kind === 'practice' && !variant) c.foot.append(...earlier(b, i));
       const noun = kind === 'quiz' ? 'question' : 'problem';
       const state = ask(c, v, {
         practice: kind !== 'quiz',
@@ -3738,7 +3822,7 @@ export function start() {
     const about = text(PRACTISING ? given?.title : topic);
     const caption = text(image?.caption);
     const begun = Array.isArray(blocks); // the photo comes before them, if there is one
-    const names = begun ? blocks.map((b) => text(laidOut ? titleOf(b) : b?.title)) : [];
+    const names = begun ? blocks.filter((b) => b?.step !== false).map((b) => text(laidOut ? titleOf(b) : b?.title)) : [];
     showWait(false);
     if ($('msg').textContent !== now) $('msg').textContent = now;
     if (about) showHeading(about);
@@ -3799,7 +3883,7 @@ export function start() {
     brief = cleanBrief(given.brief);
     seed = lesson.topic;
     // A drawing's name and labels are plain text wherever they show: in it, in a list to pick from, in the 3D model's key.
-    for (const b of lesson.blocks) if (b.type === 'diagram') diagrams.set(b.id, { ...b, title: b.title && plain(b.title), labels: b.labels?.map((l) => ({ ...l, text: plain(l.text) })) });
+    for (const b of [...lesson.blocks, ...(lesson.drawings ?? [])]) if (b.type === 'diagram') diagrams.set(b.id, { ...b, title: b.title && plain(b.title), labels: b.labels?.map((l) => ({ ...l, text: plain(l.text) })) });
     showHeading(lesson.topic);
     document.title = plain(lesson.topic);
     media = isTable(given.media) ? given.media : {};

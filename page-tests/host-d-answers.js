@@ -64,6 +64,8 @@ function drawn({ phone, least, k: scale = 1 }) {
   // The card's text runs from left to right; its rows and its rules reach 12px past it.
   const edge = parseFloat(getComputedStyle(card).borderLeftWidth) + parseFloat(getComputedStyle(card).paddingLeft);
   const [left, right] = [box(card).left + edge, box(card).right - edge];
+  // The answers' own edge: the card's, or their column's where they stand beside a drawing.
+  const start = card.querySelector('.with-look') ? box(card.querySelector('.with-look > :last-child')).left : left;
   // The lines of the words in node, which are all it holds.
   const lines = (node) => {
     const words = document.createRange();
@@ -141,7 +143,7 @@ function drawn({ phone, least, k: scale = 1 }) {
     // What stands after its ring, if not a field: a part's name as text, or the option's or the item's words.
     const name = field ? null : row.querySelector('.name');
     const words = field ? null : name ?? row.querySelector('.key + span');
-    is(`${what}, from the text's edge`, left - box(row).left, 12);
+    is(`${what}, from the text's edge`, start - box(row).left, 12);
     is(`${what}, past the text's end`, box(row).right - right, 12);
     if (list) is(`the line under ${what}`, line(style, 'Bottom'), '1px hair');
     is(`the sides of ${what}`, `${line(style, 'Left')}, ${line(style, 'Right')}, ${named(style.backgroundColor)}`, 'none, none, none');
@@ -155,7 +157,7 @@ function drawn({ phone, least, k: scale = 1 }) {
       if (marked) is(`behind the mark of ${what}`, `${line(ring, 'Left')}, ${named(ring.backgroundColor)}`, 'none, none');
       else is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
       is(`the ring of ${what}, across`, box(key).width, /^\d/.test(key.textContent) ? 24 * scale : 24); // a number's grows with the text
-      is(`the ring of ${what}, from the text's edge`, box(key).left, left);
+      is(`the ring of ${what}, from the text's edge`, box(key).left, start);
       is(`the ring of ${what}, level with its words`, middle(box(key)), middle(field ? box(field) : firstLine(words)));
       is(`the words of ${what}, from their ring`, box(field ?? words).left - box(key).right, 12);
     } else said.push('field');
@@ -341,7 +343,13 @@ async function everyState({ frame }, look) {
   await look('names', 'another try', names(() => ''), []);
   await choose(() => same);
   await press(frame);
-  await look('names', 'missed twice', names((part) => ` “${same}” ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
+  await look('names', 'missed twice', names(() => ` “${same}” ✗, wrong rule`), [WRONG]);
+  // Help names the first one missed, and starts the next try with it; the answer names the rest.
+  const next = parts.find((part) => part !== same);
+  await beside(frame, 'Need a hint?').click();
+  await look('names', 'a hint', names((part) => (part === next ? ` “${part}” ✓, right rule` : '')), [HINT]);
+  await beside(frame, 'Show answer').click();
+  await look('names', 'the answer', names((part) => (part === next ? ` “${part}” ✓, right rule` : ` “Not named”, Answer: ${part}`)), [HINT, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);
@@ -710,6 +718,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await press(frame);
       for (const list of await card.locator('.label-picks select').all()) await list.selectOption({ label: 'safe handle (on the back of the blade)' });
       await pressed('Check, of names', primary(frame), ['.comment.wrong', main]);
+      await pressed('Need a hint?, of names', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
       await beside(frame, 'Show answer').click();
       await press(frame);
       // Another button's question: what became of it, below its row.

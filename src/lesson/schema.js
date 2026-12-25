@@ -101,15 +101,18 @@ const bare = (field) => field.meta({ ...field.meta(), description: undefined });
 // question, and what is in the photo is the answer more often than not.
 const commons = { file: text(LIMITS.file).optional(), search: text(LIMITS.short).optional() };
 const picture = {
-  diagram: name.optional().describe('A diagram to look at while they answer'),
+  diagram: name.optional().describe('A diagram to look at while they answer, by its id'),
   highlight,
-  hide: some(name, 1, LIMITS.highlight).optional().describe('Shape ids whose labels show only once they have answered, since they would give it away'),
+  hide: some(name, 1, LIMITS.highlight).optional().describe('Shape ids whose labels give the answer away: they show once it is given'),
   image: z.strictObject({ ...commons, alt: text(LIMITS.alt).describe('What can be seen in it, without the answer') }).optional().describe('Or a photo, as on a step'),
 };
 const pictureAgain = Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)]));
 // A new case of a question or problem, for the review to ask in its place: the same fields but its kind. check.js reads
 // them as it reads the question's own, so the model is told that here, and not shown every field a second time.
 const again = z.looseObject({}).optional().describe('The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer');
+
+// Said short after the first.
+const againToo = z.looseObject({}).optional().describe('A new case, for the review: the same without kind and again');
 
 const question = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -124,8 +127,8 @@ const question = z.discriminatedUnion('kind', [
     reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered'),
     again,
   }),
-  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, in a sentence, e.g. what has to happen before what. The page shows it with the answer'), hint: bare(qhint), ...pictureAgain, again }),
-  z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart, in a sentence. The page shows it with the answer'), hint: bare(qhint), again }),
+  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, e.g. what has to happen before what'), hint: bare(qhint), ...pictureAgain, again: againToo }),
+  z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart'), hint: bare(qhint), again: againToo }),
 ]);
 
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
@@ -137,8 +140,8 @@ const pickFields = { q: line, options, answer, why, hint: line.optional(), solut
 // no photos.
 const problems = (shown = {}) => {
   const problem = z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('number'), ...numberFields, ...shown, again }),
-    z.strictObject({ kind: z.literal('text'), ...textFields, ...shown, again }),
+    z.strictObject({ kind: z.literal('number'), ...numberFields, ...shown, again: againToo }),
+    z.strictObject({ kind: z.literal('text'), ...textFields, ...shown, again: againToo }),
     z.strictObject({ kind: z.literal('choice'), ...pickFields, ...shown, again }),
   ]);
   if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
@@ -184,7 +187,7 @@ const block = z.discriminatedUnion('type', [
     shapes: some(shape, 1, LIMITS.shapes).describe('Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG. Each id is unique: letters, digits, - and _, a letter first. style is thin (a fine line), dashed, filled (solid ink) or shaded (hatched)'),
     labels: some(z.strictObject({ on: name.describe('A shape id'), text: text(LIMITS.short), side: z.enum(SIDES).optional() }), 0, LIMITS.shapes).optional(),
     text: line.optional().describe('One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it'),
-    step: z.boolean().optional().describe('false: not a step of its own, seen only with the questions, steps, stages or cards that name it'),
+    step: z.boolean().optional().describe('false: no step of its own, seen only where a question, step, stage or card names it'),
     sources: sources.optional(),
   }).describe('A labelled drawing of named shapes, which steps, stages, cards and questions can point at'),
   z.strictObject({

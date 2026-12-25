@@ -149,14 +149,14 @@ test('the server names what is wrong with key points and likely wrong answers, a
     [(l) => (number(l).tolerance = 'a few'), [`${q}.tolerance: must be a number, 0 or more: how far off an answer may be`]],
     [(l) => (text(l).accept = 'LEFT JOIN'), [`${t}.accept: must be a list of 1 to 20`]],
     // A choice problem has its wrong answers in its options.
-    [(l) => (choice(l).wrong = [{ answer: 'x', why: 'No.' }]), ['blocks[0].problems[2]: has fields it does not take: wrong (it takes kind, q, hint, solution, options, answer, why, again)']],
+    [(l) => (choice(l).wrong = [{ answer: 'x', why: 'No.' }]), ['blocks[0].problems[2]: has fields it does not take: wrong (it takes kind, q, hint, solution, options, answer, why, diagram, highlight, hide, image, again)']],
   ];
   for (const [change, problems] of cases) assert.deepEqual(said(change), problems);
 });
 
 test('a choice problem’s new case is held to what the problem is, and must not copy a source’s exercise', () => {
   const at = 'blocks[0].problems[2].again';
-  assert.deepEqual(said((l) => (choice(l).again.kind = 'choice')), [`${at}: has fields it does not take: kind (it takes q, hint, solution, options, answer, why)`]);
+  assert.deepEqual(said((l) => (choice(l).again.kind = 'choice')), [`${at}: has fields it does not take: kind (it takes q, hint, solution, options, answer, why, diagram, highlight, hide, image)`]);
   assert.deepEqual(said((l) => (choice(l).again.answer = 2)), [`${at}.answer: must be the index of the right option, 0 to 1`]);
   assert.deepEqual(said((l) => delete choice(l).again.solution), [`${at}.solution: must be a list of 1 to 8`]);
   assert.match(said((l) => (choice(l).again.q = BRIEF.examples[0].text)).join('\n'), /^blocks\[0\]\.problems\[2\]\.again\.q: copies an exercise from source 1 /);

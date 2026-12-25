@@ -246,7 +246,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     // The lesson as the student will read it, checked so: what no one can see is taken out first (cleanLesson).
     const hidden = [];
     const lesson = cleanLesson(given, hidden);
-    const problems = checkLesson(lesson, { brief });
+    const problems = checkLesson(lesson, { brief, pictures: !practice });
     if (problems.length > 0) return refused(problems);
     // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
     const photos = await findPhotos(lesson, { fetch: fetchImpl });
@@ -335,7 +335,8 @@ Make a lesson someone can learn from now:
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
 - Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
 - Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss that does not give the answer away.
-- Add "again" to choice and predict questions and to number, text and choice problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.
+- Show a question or problem a picture when the student has to look to answer, or its words would have to describe one: a "diagram", its parts lit by "highlight", or a photo in "image". Names in the drawing that give the answer away go in "hide". No picture that only decorates, or that shows the answer. A drawing only questions use has "step": false.
+- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.
 - Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.

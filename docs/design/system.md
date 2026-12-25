@@ -118,6 +118,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-photo` | 248px | the opening page's figure column at 600px+ |
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
+| `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
@@ -423,7 +424,21 @@ Five kinds. One state set for all of them.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first".
+- After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
+  item that moves goes past them. A second miss does not end them: "Need a hint?" fills in the first wrong place, and
+  Show answer says the rest.
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
+
+### A picture with a question
+
+- Under the eyebrow: over the words and at most `--ds-look` tall, or beside them from 1050px, the picture first and a little
+  wider, both from the same line.
+- Where the page scrolls in its frame it stays under the head on `--ds-surface`, and what takes the focus comes to rest
+  under it. It scrolls away in the chat (the chat scrolls, not the page) and with a phone's keyboard open.
+- A name that would give the answer away is a "?" in the name's place, so nothing moves when the name comes back with the
+  answer. A skip does not bring it.
+- A drawing the question reveals lights up in the one that is there. It is not drawn twice.
+- A photo that did not come leaves a line: "The photo didn’t come. It shows: …".
 
 ### How sure
 
@@ -449,13 +464,18 @@ Five kinds. One state set for all of them.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
 - "It comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
   or on a right answer that was not sure, once that is settled.
-- "The answer", after a second miss or Show answer, is a comment of its own under the first: a ✓ disc and the word in
+- "The answer", after a second miss of options or a guess, or Show answer, is a comment of its own under the first: a ✓ disc and the word in
   `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
 - What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
-- Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays.
+- Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. One that fills in a
+  place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes.
+- A practice problem's worked solution is a fold, "Compare with the worked solution", open where the answer was picked, not
+  typed: picking shows no working.
+- From a practice's second problem on, the last thing over the foot's rule is a fold, "Look back at problem 1" ("problems 1
+  and 2", "problems 1 to 3"): each one's question, and its answer once that has been shown.
 - A note from the lesson (tip, safety, left-out): the same comment with a `--ds-text-2` rule.
 - States: appears with a 200ms fade, in view with the main button under it; one too tall for that shows from its head.
   Nothing else animates.

@@ -319,6 +319,17 @@ export function readNumber(text) {
   s = decimal ? s.replace(',', '.') : s.replace(/,/g, '');
   return Number(s.match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
 }
+// Asked "How many rounds does it take?", an answer of "20 rounds" is the 20 the lesson wants: the count without the word it
+// counts, where the question has that word, and not as a number of them given in it ("How many hours are 120 minutes?").
+// Else what was typed, as it is.
+export function countOnly(typed, question) {
+  const [, count, thing] = String(typed).trim().match(/^([\d.,]*\d) ?(\p{L}[\p{L} -]*?)[.!]?$/u) ?? [];
+  if (!thing) return typed;
+  const words = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const asked = words(question).split(words(thing));
+  return asked.length > 1 && !asked.slice(0, -1).some((before) => /\p{N}$/u.test(before)) ? count : typed;
+}
+
 // The attributes that keep a phone from changing what is typed in a box: no capital to start it, no corrections, no
 // spelling marks. Answers and code are not prose.
 export function asTyped(field) {

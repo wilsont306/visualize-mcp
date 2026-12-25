@@ -312,22 +312,15 @@ test('the teach tool asks for lessons that teach', async () => {
   assert.match(client.getInstructions(), /come back/);
 });
 
-// teach's input is strict, so an "again" where the schema has none refuses the whole lesson. The guidance names the
-// kinds that take one, and each "again" names what it leaves out of its question or problem.
-test('the "again" rule names the questions and problems that take one, and each "again" names the fields it does not take', async () => {
+// Every question and problem takes an "again". Its fields are its question's, which the check holds it to; the schema
+// says so in place of listing them a second time.
+test('every kind of question and problem takes an "again", and is told what goes in it', async () => {
   const teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
   const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
-  const takers = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf.filter((k) => k.properties.again);
-  const questions = takers('quiz', 'questions');
-  const problems = takers('practice', 'problems');
-  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(', ').replace(/, (\w+)$/, ' and $1');
-  assert.equal(`${kinds(questions)} questions and to ${kinds(problems)} problems`, 'choice and predict questions and to number, text and choice problems');
-  assert.match(teach.description, /^- Add "again" to choice and predict questions and to number, text and choice problems\b/m);
-  for (const k of [...questions, ...problems]) {
-    const { again, ...own } = k.properties;
-    for (const field of Object.keys(own).filter((f) => !(f in again.properties))) {
-      assert.match(again.description, new RegExp(`\\b${field}\\b`), `a ${k.properties.kind.const}'s "again" says it has no ${field}`);
-    }
+  const kindsIn = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf;
+  assert.match(teach.description, /^- Add "again" to questions and problems\b/m);
+  for (const { properties: { kind, again } } of [...kindsIn('quiz', 'questions'), ...kindsIn('practice', 'problems')]) {
+    assert.match(again?.description ?? '', /new case, for the review: .*same.* without kind and again/, `${kind.const ?? kind.enum}`);
   }
 });
 

@@ -190,12 +190,8 @@ const AGAIN_CASES = [
   ['an "again" that is not one', (l) => (l.blocks[0].questions[0].again = 'the same with 7 items'), /^blocks\[0\]\.questions\[0\]\.again: must be an object$/],
   ['an "again" whose answer is not one of its options', (l) => (l.blocks[0].questions[0].again.answer = 2), /^blocks\[0\]\.questions\[0\]\.again\.answer: must be the index of the right option, 0 to 1$/],
   ['an "again" with no why for a wrong option', (l) => (l.blocks[0].questions[0].again.why = [null]), /^blocks\[0\]\.questions\[0\]\.again\.why: must have one entry per option/],
-  ['an "again" that names its kind', (l) => (l.blocks[0].questions[0].again.kind = 'choice'), /^blocks\[0\]\.questions\[0\]\.again: has fields it does not take: kind \(it takes q, options, answer, why, because, hint\)$/],
-  ['a predict "again" with a reveal', (l) => {
-    const q = l.blocks[0].questions[0];
-    q.kind = 'predict';
-    q.again.reveal = { diagram: 'tree' };
-  }, /^blocks\[0\]\.questions\[0\]\.again: has fields it does not take: reveal \(it takes q, options, answer, why, because, hint\)$/],
+  ['an "again" that names its kind', (l) => (l.blocks[0].questions[0].again.kind = 'choice'), /^blocks\[0\]\.questions\[0\]\.again: has fields it does not take: kind \(it takes q, options, answer, why, because, hint, reveal, diagram, highlight, hide, image\)$/],
+  ['an "again" that reveals a drawing the lesson has not', (l) => (l.blocks[0].questions[0].again.reveal = { diagram: 'tree' }), /^blocks\[0\]\.questions\[0\]\.again\.reveal\.diagram: "tree" is not a diagram in this lesson$/],
   ['an "again" with no question', (l) => delete l.blocks[0].questions[0].again.q, /^blocks\[0\]\.questions\[0\]\.again\.q: must be some text$/],
   ['a number "again" with no number', (l) => (l.blocks[1].problems[0].again.answer = 'six'), /^blocks\[1\]\.problems\[0\]\.again\.answer: must be a number$/],
   ['an "again" with no worked solution', (l) => delete l.blocks[1].problems[0].again.solution, /^blocks\[1\]\.problems\[0\]\.again\.solution: must be a list/],
@@ -209,11 +205,11 @@ for (const [name, breakIt, re] of AGAIN_CASES) {
   });
 }
 
-test('an order question takes no "again", and a choice problem’s has no "because", as the problem has none', () => {
-  const order = { kind: 'order', q: 'Put the partition in order.', items: ['Pick the pivot', 'Move the smaller items left', 'Put the pivot after them'], again: { q: 'x', items: ['a', 'b', 'c'] } };
+test('an order question’s "again" is held to what the question is, and a choice problem’s has no "because", as the problem has none', () => {
+  const order = { kind: 'order', q: 'Put the partition in order.', items: ['Pick the pivot', 'Move the smaller items left', 'Put the pivot after them'], again: { q: 'x', items: ['a', 'b'] } };
   const picked = { ...choice, solution: ['The last item.'], again: { ...AGAIN.choice, solution: ['A random item.'] } };
   const problems = checkLesson(withAgain(order, [picked]), { brief: QUICK.research });
-  has(problems, /^blocks\[0\]\.questions\[0\]: has fields it does not take: again/);
+  has(problems, /^blocks\[0\]\.questions\[0\]\.again\.items: must have 3 to 8 entries, not 2$/);
   has(problems, /^blocks\[1\]\.problems\[0\]\.again: has fields it does not take: because/);
 });
 

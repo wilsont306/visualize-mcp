@@ -48,8 +48,8 @@
   --ds-outline: 352px; --ds-card-max: 696px;
   --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
-  /* The tallest a photo or a drawing may be, and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
-  --ds-picture: 360px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
+  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -601,6 +601,22 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .answers .key:has(.disc) { border: 0; background: none; }
 /* What a row says of itself once the answer is shown. */
 .answers .tag { margin-block: calc((var(--row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
+
+/* What a question shows with its words, a drawing or a photo: over them, low enough that both fit a phone, and beside them
+ * in the widest frames. Where the page scrolls in its frame it stays in view while the student answers (but for a phone's
+ * keyboard), and what comes into view comes to rest under it. */
+.with-look { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s4); margin-top: var(--ds-s2); }
+@media not all and (min-width: 1050px) {
+  .look .ruler span { height: var(--ds-look); }
+  .look .photo img { max-width: calc(var(--ds-look) * var(--photo-shape, 9)); max-height: var(--ds-look); }
+  :root:not([data-display="inline"]) .nb:not(.low) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); background: var(--ds-surface); }
+  :root:not([data-display="inline"]) .with-look > :last-child * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-look) + var(--ds-s4)); }
+}
+@media (min-width: 1050px) {
+  .with-look { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  :root:not([data-display="inline"]) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
+}
+.foot > .earlier { margin-top: var(--ds-s3); }
 
 /* An option: the whole row is what to press. One a hint ruled out is struck through, and once checked none can be
  * pressed, until there is another try. */

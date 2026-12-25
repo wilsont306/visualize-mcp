@@ -37,6 +37,12 @@ export function photoRefs(lesson) {
   if (lesson?.image) refs.push(['lesson', lesson.image, "The lesson's photo"]);
   for (const b of lesson?.blocks ?? []) {
     if (b?.type === 'note' && b.image) refs.push([`${b.id}:0`, b.image, `Block "${b.id}"'s photo`]);
+    // A question's or problem's own, and its new case's.
+    (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : undefined)?.forEach((q, i) => {
+      const place = `Block "${b.id}", ${b.type === 'quiz' ? 'question' : 'problem'} ${i + 1}'s`;
+      if (q?.image) refs.push([`${b.id}:${i}`, q.image, `${place} photo`]);
+      if (q?.again?.image) refs.push([`${b.id}:${i}:again`, q.again.image, `${place} photo in "again"`]);
+    });
     if (b?.type === 'steps') (b.items ?? []).forEach((s, i) => s?.image && refs.push([`${b.id}:${i}`, s.image, `Block "${b.id}", step ${i + 1}'s photo`]));
   }
   return refs;
