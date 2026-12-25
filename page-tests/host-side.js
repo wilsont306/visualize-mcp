@@ -174,8 +174,10 @@ function shownProblems() {
   // Controls: what shows of one lies over nothing that shows of another. A control none of which shows is left out.
   const controls = [];
   const rects = [];
+  // (The names of the steps, while they are out, are meant to lie over the card: what is on it is not in the way of them.)
+  const named = document.querySelector('.nb[data-outline="over"] .ol-box');
   for (const e of document.querySelectorAll('#nb button, #nb a[href], #nb input:not([type="radio"]), #nb select, #nb textarea, #nb summary, #nb label.opt, #nb label.seg')) {
-    if (!shown(e)) continue;
+    if (!shown(e) || (named && e.closest('.cell'))) continue;
     const r = showing(e);
     if (r.right - r.left <= 0.5 || r.bottom - r.top <= 0.5) continue;
     controls.push(e);
@@ -322,8 +324,8 @@ async function answerAll(frame, look, id, questions = []) {
 // Walks a lesson from its opening card to its recap, as a student would meet it, and at every stop calls look(where).
 // A stop is a step as it opens, and what it shows once used: every question and problem (answerAll), each how-to step
 // and Try it, a card's back, the algorithm mid-run and its practice, the code's line note and other language, the
-// settings, and the recap's folds; then the steps by name, with how each went (Contents, or the outline folded where it
-// is open), and Start over. blocks: the lesson's, for its answers.
+// settings, and the recap's folds; then the steps by name, with how each went (Contents, or their names over the card),
+// and Start over. blocks: the lesson's, for its answers.
 async function walk(frame, look, blocks) {
   const open = (summary) => summary.evaluate((s) => (s.parentElement.open = true));
   for (let n = 0; n < 40; n++) {
@@ -494,23 +496,23 @@ const parts = (frame, sel) =>
     return { card: [card.width, card.height].map(Math.round), ...Object.fromEntries(Object.entries(named).map(([name, s]) => [name, box(s)])) };
   }, sel);
 
-test('at 1200px the page keeps its full screen layout: a column as tall as the frame with cards 696px wide, the run beside its pseudocode, the 3D move beside its steps', { timeout: 120000 }, async () => {
+test('at 1200px the page keeps its full screen layout: a column as tall as the frame with cards 880px wide, the run beside its pseudocode, the 3D move beside its steps', { timeout: 120000 }, async () => {
   const wide = beside(1200);
   const quick = await openLesson('quicksort', wide, { width: 1200 });
   try {
     const { frame } = quick;
     assert.equal(await shownStyle(frame), 'claude');
-    // The column fills the frame's height; the title is a caption; a card is 696px wide, with 24px inside its 1px
+    // The column fills the frame's height; the title is a caption; a card is 880px wide, with 24px inside its 1px
     // outline.
     assert.ok(await frame.evaluate(() => document.getElementById('nb').getBoundingClientRect().height === innerHeight), 'the column is as tall as the frame');
     assert.equal(await frame.locator('#title-h').evaluate((h) => getComputedStyle(h).fontSize), '14px');
-    assert.equal((await parts(frame, {})).card[0], 696);
+    assert.equal((await parts(frame, {})).card[0], 880);
     assert.equal(await now(frame).locator('.cell').evaluate((c) => getComputedStyle(c).paddingLeft), '24px');
     // The run: the bars at their full height, with the pseudocode beside them.
     await walkTo(frame, 'run');
     const run = await parts(frame, { bars: '.bars', code: '.pseudo' });
-    assert.equal(run.card[0], 696);
-    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 383, 220]);
+    assert.equal(run.card[0], 880);
+    assert.deepEqual([run.bars[0], run.bars[2], run.bars[3]], [25, 496, 220]);
     assert.ok(run.code[0] >= run.bars[0] + run.bars[2] && run.code[1] < run.bars[1] + run.bars[3], `the pseudocode beside the bars: ${JSON.stringify(run)}`);
     assert.ok(await frame.locator('#room').isHidden());
     assert.deepEqual(errors(quick.seen), []);
@@ -523,13 +525,13 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
     // The 3D move's own card: a stage across the card, 360px tall.
     await walkTo(frame, 'move');
     const move = await parts(frame, { stage: '.rig-stage' });
-    assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [25, 646, 360]);
-    // The how-to steps: the model, square, with the list beside it, 24px from it.
+    assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [25, 830, 360]);
+    // The how-to steps: the model, as tall as its own card's, with the list beside it, 24px from it.
     await walkTo(frame, 'how');
     const how = await parts(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
-    assert.deepEqual([how.figure[0], how.figure[2]], [25, 333]);
-    assert.deepEqual([how.stage[2], how.stage[3]], [333, 333]);
-    assert.deepEqual([how.list[0], how.list[2]], [382, 289]);
+    assert.deepEqual([how.figure[0], how.figure[2]], [25, 431]);
+    assert.deepEqual([how.stage[2], how.stage[3]], [431, 360]);
+    assert.deepEqual([how.list[0], how.list[2]], [480, 375]);
     assert.equal(how.list[1], how.figure[1], 'side by side');
     assert.deepEqual(errors(bali.seen), []);
   } finally {

@@ -1,15 +1,14 @@
 // node --test page-tests/host-fix-outline.js
 //
-// The outline of steps and the rail, as the walk of the merged page asked: always whole and never a sliver, whatever is
-// open beside them; neither scrolls inside itself, and the ends that say how many more steps there are open Contents at
-// those steps (in the outline, they show them); the outline is beside the card only where both have their room, and
-// Contents takes the card's place elsewhere; they keep out of the way of the card, the run and the settings; and a step
-// pressed in them opens, though the frame changes height under the press.
+// The rail and its names, as the walk of the merged page asked: always whole and never a sliver, whatever is open beside
+// them; neither scrolls inside itself, and the ends that say how many more steps there are show those steps by name; the
+// names come out over the card, and on a phone Contents takes the card's place; they keep out of the way of the card, the
+// run and the settings; and a step pressed in them opens, though the frame changes height under the press.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { useHost, results, client, load, openHost as open, until, now, press, onward, opened, at, setWidth, steady, innerScrolls, shoot, SHOTS } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, press, onward, toStep as goTo, opened, at, setWidth, steady, innerScrolls, shoot, SHOTS } from './harness.js';
 
 useHost();
 
@@ -62,7 +61,7 @@ async function snap(tab, name) {
   await tab.screenshot({ path: join(SHOTS, `${name}.png`), clip: { x: box.x, y: top, width: Math.min(box.width, tab.viewportSize().width - box.x), height: bottom - top } });
 }
 
-// The steps as the student sees them. mode: 'side', the outline, 'strip', the rail, or null on a phone. box, button, card,
+// The steps as the student sees them. mode: 'strip', the rail, 'over', its names out over the lesson, or null on a phone. box, button, card,
 // contents, settings: where they are in the frame's view (null where not shown). current: the row of the step you are on,
 // in Contents where that shows, else down the side, and whether it shows whole: inside its box and the frame's view.
 // chips: the steps down the side, and more: what their cut ends say. rows: those of Contents, drawn whether it shows or not,
@@ -102,20 +101,6 @@ const outline = (frame) =>
     };
   });
 const toggle = (frame) => frame.locator('#map-btn');
-// To step k (0 is the goal), as a student would: by its row down the side, or where that is cut short of it, from Contents,
-// or from the end of the outline, pressed until it shows.
-async function goTo(frame, k) {
-  await steady(frame);
-  const chip = frame.locator('#chips .chip').nth(k);
-  const { mode, contents } = await outline(frame);
-  while (mode === 'side' && !(await chip.isVisible())) {
-    const { chips } = await outline(frame);
-    await frame.locator(k < chips.findIndex((c) => c.shown) ? '#more-up' : '#more-down').click();
-  }
-  if (await chip.isVisible()) return chip.click();
-  if (!contents) await frame.locator(mode ? '#map-btn' : '#segs').click();
-  await frame.locator('#map-list .map-row').nth(k).click();
-}
 // Where a part of the page is on the screen, and whether it shows whole there: inside the frame's view, clear of what
 // sticks at its ends (the head, and the foot of the card or the panel it is in), and on the screen.
 async function onScreen(tab, part) {
@@ -147,14 +132,15 @@ const counted = async (frame) => {
 };
 // Waits until the chat has made the frame as tall as the page, and no taller, or as its cap lets it be.
 const fits = (frame, cap = Infinity) => until(() => frame.evaluate(() => [document.documentElement.getBoundingClientRect().height, innerHeight]), ([page, view]) => Math.abs(view - Math.min(page, cap)) <= 1, 'the frame to fit the page');
-// The rows of Contents that show whole, once the frame fits it, and the one the keyboard is on.
-async function rowsInView(tab, frame, cap = Infinity) {
+// The rows of Contents that show whole, once the frame fits it, and the one the keyboard is on; or the steps down the side
+// (list: '#chips .chip').
+async function rowsInView(tab, frame, cap = Infinity, list = '#map-list .map-row') {
   await fits(frame, cap);
   await steady(frame); // the row they are on is brought into view again once the frame has its height
-  const rows = frame.locator('#map-list .map-row');
+  const rows = frame.locator(list);
   const whole = [];
   for (let k = 0; k < (await rows.count()); k++) if ((await onScreen(tab, rows.nth(k))).whole) whole.push(k);
-  return { whole, focus: await frame.evaluate(() => [...document.querySelectorAll('#map-list .map-row')].indexOf(document.activeElement)) };
+  return { whole, focus: await frame.evaluate((sel) => [...document.querySelectorAll(sel)].indexOf(document.activeElement), list) };
 }
 
 // The whole lesson on one page. Each step's mark ('here' for the step you are on, else how it went: 'done', a result, or
@@ -404,9 +390,8 @@ test('in the chat under a cap, opening the settings on a step that fits keeps th
   }
 });
 
-test('one layer at a time: the settings and Contents each take the card’s place, and the one opened closes the other; the outline beside the card stays', { timeout: 90000 }, async () => {
-  // In the rail's place on a phone, the bar opens Contents.
-  for (const [context, width, touch, opener] of [[INLINE, 717, false, '#map-btn'], [{ ...INLINE, platform: 'mobile' }, 390, true, '#segs']]) {
+test('one layer at a time: the settings and a phone’s Contents each take the card’s place, and the one opened closes the other; the steps’ names come out over the settings, and go as those are used', { timeout: 90000 }, async () => {
+  for (const [context, width, touch, opener] of [[INLINE, 599, false, '#segs'], [{ ...INLINE, platform: 'mobile' }, 390, true, '#segs']]) {
     const { tab, frame, bridge, seen } = await openHost(CAPS, { ...context, ...CLAUDE.dark.context }, { width, touch });
     try {
       await teach(bridge, 'quicksort');
@@ -436,7 +421,8 @@ test('one layer at a time: the settings and Contents each take the card’s plac
       await tab.close();
     }
   }
-  // Beside the card the outline is in the place of nothing: the settings leave it open, and the choice as it was.
+  // Beside the card the names are in the place of nothing: they come out over the settings as over a card, and a press on
+  // those puts them away.
   const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1200 });
   const { tab, frame, bridge, seen } = host;
   try {
@@ -444,13 +430,20 @@ test('one layer at a time: the settings and Contents each take the card’s plac
     await teach(bridge, 'quicksort');
     await opened(frame);
     await press(frame);
-    assert.equal((await outline(frame)).mode, 'side');
+    await toggle(frame).click();
+    assert.equal((await outline(frame)).mode, 'over');
     await frame.locator('#settings-btn').click();
     const o = await outline(frame);
-    assert.deepEqual([o.mode, Boolean(o.settings)], ['side', true]);
-    await frame.locator('#settings-btn').click();
-    await press(frame);
-    assert.equal((await outline(frame)).mode, 'side', 'still open on the next step');
+    assert.deepEqual([o.mode, Boolean(o.settings)], ['strip', true], 'the settings opened: the names are away');
+    await toggle(frame).click();
+    const both = await outline(frame);
+    assert.deepEqual([both.mode, both.settings], ['over', o.settings], 'over the settings, which stay');
+    await tab.keyboard.press('Escape');
+    assert.deepEqual([(await outline(frame)).mode, Boolean((await outline(frame)).settings)], ['strip', true], 'Esc puts away the names, which are on top');
+    await toggle(frame).click();
+    await frame.locator('#chips .chip').nth(2).click();
+    const run = await outline(frame);
+    assert.deepEqual([run.mode, run.settings, await at(frame)], ['strip', null, 'step-run'], 'a step picked there is in the settings’ place');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -482,16 +475,15 @@ test('in a narrow side panel a step shorter than the panel fits it, with no scro
   }
 });
 
-test('while the run plays the outline stays put: a press on a row or on its button works, the keyboard stays on a row, the rows an end showed stay there; the run stops when its step is left', { timeout: 120000 }, async () => {
+test('while the run plays the steps’ names stay put: a press on a row or on their button works, the keyboard stays on a row, the rows an end showed stay there; the run stops when its step is left', { timeout: 120000 }, async () => {
   const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1200 });
   const { tab, frame, bridge, seen } = host;
   try {
-    // A short window, so the outline has no room for every row.
+    // A short window, so there is no room for every row.
     await windowed(host, { width: 1200, height: 420 });
     await teach(bridge, 'quicksort');
     await opened(frame);
     await press(frame);
-    assert.equal((await outline(frame)).mode, 'side');
     await goTo(frame, 2);
     assert.equal(await at(frame), 'step-run');
     const moves = () => frame.evaluate(() => Number(document.querySelector('#step-run .algo-controls .count').textContent.match(/Move (\d+)/)[1]));
@@ -501,14 +493,16 @@ test('while the run plays the outline stays put: a press on a row or on its butt
       await until(moves, (k) => k >= from + n, `${n} more moves of the run`);
     };
     await frame.evaluate(() => {
-      // What is drawn again in the outline while the run plays.
+      // What is drawn again of the steps while the run plays.
       window.drawn = 0;
       const seen = new MutationObserver((list) => (window.drawn += list.length));
       for (const id of ['map-list', 'chips', 'seg-track', 'map-btn']) seen.observe(document.getElementById(id), { childList: true, subtree: true, characterData: true });
     });
     await now(frame).getByRole('button', { name: 'Play', exact: true }).click();
+    await toggle(frame).click();
+    assert.equal((await outline(frame)).mode, 'over', 'the names out over the run, which plays on');
     await after(3);
-    assert.equal(await frame.evaluate(() => window.drawn), 0, 'nothing in the outline is drawn again while the run plays');
+    assert.equal(await frame.evaluate(() => window.drawn), 0, 'nothing in them is drawn again while the run plays');
 
     // The keyboard on a row stays there.
     const rows = frame.locator('#chips .chip');
@@ -526,7 +520,7 @@ test('while the run plays the outline stays put: a press on a row or on its butt
     await after(2);
     assert.deepEqual([await shown(), await on()], [end, below[0]], 'the rows stay where the student has them');
 
-    // A press held on the outline's button while moves go by still folds it, and one on it again opens it.
+    // A press held on their button while moves go by still puts them away, and one on it again brings them back.
     const hold = async (locator) => {
       const b = await locator.boundingBox();
       await tab.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -535,9 +529,9 @@ test('while the run plays the outline stays put: a press on a row or on its butt
       await tab.mouse.up();
     };
     await hold(toggle(frame));
-    assert.equal((await outline(frame)).mode, 'strip', 'folded by a press held through a move');
+    assert.equal((await outline(frame)).mode, 'strip', 'away by a press held through a move');
     await hold(toggle(frame));
-    assert.equal((await outline(frame)).mode, 'side', 'and open again');
+    assert.equal((await outline(frame)).mode, 'over', 'and out again');
     // A press held on a row opens its step.
     if (!(await rows.nth(1).isVisible())) await frame.locator('#more-up').click();
     await hold(rows.nth(1));
@@ -550,7 +544,7 @@ test('while the run plays the outline stays put: a press on a row or on its butt
   }
 });
 
-test('whether the outline opens beside the card, and where the column is, do not change with the frame’s scrollbar from step to step', { timeout: 120000 }, async () => {
+test('where the column is, and how wide, do not change with the frame’s scrollbar from step to step', { timeout: 120000 }, async () => {
   const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1200 });
   const { tab, frame, bridge, seen } = host;
   try {
@@ -558,7 +552,6 @@ test('whether the outline opens beside the card, and where the column is, do not
     await teach(bridge, 'quicksort');
     await opened(frame);
     await press(frame);
-    assert.equal((await outline(frame)).mode, 'side');
     // Steps 1 and 3 are shorter than the window; the run, step 2, is taller (the frame's scrollbar shows).
     const walk = async () => {
       const seenAt = [];
@@ -566,30 +559,18 @@ test('whether the outline opens beside the card, and where the column is, do not
         await goTo(frame, k);
         const o = await outline(frame);
         const bar = await frame.evaluate(() => innerWidth - document.documentElement.clientWidth);
-        seenAt.push({ k, mode: o.mode, left: Math.round(o.card.left * 2) / 2, card: Math.round(o.card.width * 2) / 2, bar });
+        seenAt.push({ k, left: Math.round(o.card.left * 2) / 2, card: Math.round(o.card.width * 2) / 2, bar });
       }
       return seenAt;
     };
-    // The page leaves the scrollbar its room on every step, so the column stays where it is, and as wide. Gives the card's
-    // place.
-    const steady = async (width, mode) => {
+    // The page leaves the scrollbar its room on every step, so the column stays where it is, and as wide.
+    for (const width of [640, 755, 922, 1049, 1050, 1064, 1066, 1200, 1280]) {
       await setWidth(tab, frame, width);
       const steps = await walk();
-      const what = `${width}px, ${mode}: ${JSON.stringify(steps)}`;
+      const what = `${width}px: ${JSON.stringify(steps)}`;
       assert.ok(steps.some((s) => s.bar > 0) && steps.some((s) => s.bar === 0), `the run makes the page scroll: ${what}`);
-      assert.deepEqual(steps.map((s) => s.mode), steps.map(() => mode), `the outline is the same on every step: ${what}`);
-      if (mode === 'side') assert.ok(steps.every((s) => s.card >= 520), `520px for the card: ${what}`);
       assert.deepEqual(steps.map((s) => [s.left, s.card]), steps.map(() => [steps[0].left, steps[0].card]), `the card is in the same place on every step, and as wide: ${what}`);
-      return [steps[0].left, steps[0].card];
-    };
-    for (const width of [640, 755, 922, 1049]) await steady(width, 'strip');
-    const open = [];
-    for (const width of [1050, 1064, 1066, 1200, 1280]) open.push(await steady(width, 'side'));
-    // Folded, the card stays where it was beside the open outline.
-    await toggle(frame).click();
-    const folded = [];
-    for (const width of [1050, 1064, 1066, 1200, 1280]) folded.push(await steady(width, 'strip'));
-    assert.deepEqual(folded, open);
+    }
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -630,8 +611,8 @@ test('in full screen a step shorter than the frame has the page’s own colour o
   }
 });
 
-test('Contents gives the card its place back once the frame has room for the open outline, from the rail and from a phone’s bar; with the outline folded it stays, and its button opens the outline', { timeout: 90000 }, async () => {
-  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1200 });
+test('a phone’s Contents gives the card its place back once the frame has room for the rail, with the keyboard on the same step; the names go with the rail', { timeout: 90000 }, async () => {
+  const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 480 });
   const { tab, frame, bridge, seen } = host;
   try {
     await windowed(host, { width: 1200, height: 800 });
@@ -642,30 +623,22 @@ test('Contents gives the card its place back once the frame has room for the ope
       const o = await outline(frame);
       return [o.mode, o.contents ? 'Contents' : o.card ? 'the card' : null];
     };
-    const onStep = () => frame.evaluate(() => document.activeElement.matches('#chips [aria-current="step"]'));
-    assert.deepEqual(await shows(), ['side', 'the card']);
-    await setWidth(tab, frame, 700);
-    await toggle(frame).click();
-    assert.deepEqual(await shows(), ['strip', 'Contents']);
-    await setWidth(tab, frame, 1200);
-    assert.deepEqual(await shows(), ['side', 'the card'], 'every row is beside the card now');
-    assert.equal(await onStep(), true, 'the keyboard on the row it was on');
-    // From a phone's bar: in the card's place while there is no room beside it, then beside it.
+    for (const width of [600, 1200]) {
+      await setWidth(tab, frame, 480);
+      await frame.locator('#segs').click();
+      assert.deepEqual(await shows(), [null, 'Contents']);
+      await setWidth(tab, frame, width);
+      assert.deepEqual([(await shows())[1], await outline(frame).then((o) => Boolean(o.box))], ['the card', true], `${width}px: the rail beside the card`);
+      assert.equal(await frame.evaluate(() => document.activeElement.matches('#chips [aria-current="step"]')), true, 'the keyboard on the row it was on');
+    }
+    // The names out, and the frame made a phone's: they are gone, and stay so.
+    if ((await outline(frame)).mode === 'strip') await toggle(frame).click();
+    assert.deepEqual(await shows(), ['over', 'the card']);
     await setWidth(tab, frame, 480);
-    await frame.locator('#segs').click();
-    assert.deepEqual(await shows(), [null, 'Contents']);
+    assert.deepEqual(await shows(), [null, 'the card']);
+    await frame.evaluate(() => document.activeElement.blur());
     await setWidth(tab, frame, 800);
-    assert.deepEqual(await shows(), ['strip', 'Contents'], 'no room beside the card at 800px');
-    await setWidth(tab, frame, 1200);
-    assert.deepEqual(await shows(), ['side', 'the card']);
-    // Folded there, the choice is kept as folded: Contents stays, and gives way once the student opens the outline.
-    await toggle(frame).click();
-    await setWidth(tab, frame, 700);
-    await toggle(frame).click();
-    await setWidth(tab, frame, 1200);
-    assert.deepEqual(await shows(), ['strip', 'Contents'], 'folded, with Contents still open');
-    await toggle(frame).click();
-    assert.deepEqual(await shows(), ['side', 'the card']);
+    assert.deepEqual(await shows(), ['strip', 'the card']);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -703,8 +676,8 @@ test('one break point at 600px: a phone’s track or the rail shows at any width
   }
 });
 
-test('the outline is beside the card from 1050px, with its full 352px and a 520px card, and a summary on every row, on every step; narrower, its button opens Contents in the card’s place, with every summary too', { timeout: 120000 }, async () => {
-  for (const [context, width, height, mode] of [[INLINE, 760, null, 'strip'], [FILLED, 900, 800, 'strip'], [FILLED, 1000, 800, 'strip'], [FILLED, 1049, 800, 'strip'], [FILLED, 1050, 1080, 'side'], [FILLED, 1200, 800, 'side']]) {
+test('at every width from 600px the names come out over the card, 352px wide with the numbers and a summary on every row, on every step', { timeout: 120000 }, async () => {
+  for (const [context, width, height] of [[FILLED, 600, 800], [INLINE, 760, null], [FILLED, 1049, 800], [FILLED, 1050, 1080], [FILLED, 1920, 1080]]) {
     const host = await openHost(CAPS, { ...context, ...CLAUDE.dark.context }, { width });
     const { tab, frame, bridge, seen } = host;
     try {
@@ -714,23 +687,19 @@ test('the outline is beside the card from 1050px, with its full 352px and a 520p
       await press(frame);
       for (const k of [1, 3]) {
         await goTo(frame, k);
+        await steady(frame);
         const card = (await outline(frame)).card;
-        if (mode === 'strip') await toggle(frame).click();
+        await toggle(frame).click();
         const o = await outline(frame);
         const what = `${width}px, step ${k}`;
-        assert.equal(o.mode, mode, what);
+        assert.equal(o.mode, 'over', what);
         assert.deepEqual(await innerScrolls(frame), [], `${what}: every row shows, with nothing to scroll in a box`);
-        if (mode === 'side') {
-          assert.ok(Math.abs(o.box.width - 352) < 1, `${what}: the outline is 352px wide: ${o.box.width}`);
-          assert.ok(card.width >= 520, `${what}: the card is ${card.width}px wide`);
-          assert.ok(o.chips.every((c) => c.shown) && o.more.length === 0, what);
-          assert.equal(await frame.locator('#chips .chip .s').evaluateAll((all) => all.filter((e) => e.checkVisibility() && e.textContent).length), o.chips.length, `${what}: a summary on every row`);
-        } else {
-          for (const edge of ['left', 'top', 'right']) assert.ok(Math.abs(o.contents[edge] - card[edge]) < 1, `${what}: Contents in the card's place`);
-          assert.equal(o.card, null, what);
-          assert.equal(o.rows.filter((r) => r.summary).length, o.rows.length, `${what}: a summary on every row`);
-          await toggle(frame).click();
-        }
+        assert.ok(Math.abs(o.box.width - 352) < 1, `${what}: 352px wide: ${o.box.width}`);
+        assert.deepEqual(o.card, card, `${what}: the card stays as it was`);
+        assert.ok(o.box.right > card.left, `${what}: over it`);
+        assert.ok(o.chips.every((c) => c.shown) && o.more.length === 0, what);
+        assert.equal(await frame.locator('#chips .chip .s').evaluateAll((all) => all.filter((e) => e.checkVisibility() && e.textContent).length), o.chips.length, `${what}: a summary on every row`);
+        await toggle(frame).click();
       }
       assert.deepEqual(seen.errors, []);
     } finally {
@@ -739,36 +708,12 @@ test('the outline is beside the card from 1050px, with its full 352px and a 520p
   }
 });
 
-test('inline, an outline open beside the card makes the frame as tall as its rows need, and folded the frame fits the card again', { timeout: 90000 }, async () => {
-  const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 1100 });
-  try {
-    await teach(bridge, 'quicksort');
-    await opened(frame);
-    await press(frame);
-    await toggle(frame).click();
-    assert.equal((await outline(frame)).mode, 'strip');
-    const short = await fitted(frame, seen);
-    await toggle(frame).click();
-    assert.equal((await outline(frame)).mode, 'side');
-    await until(() => frameHeight(tab), (h) => h >= short.asked + 40, 'the frame to grow for the rows');
-    const o = await outline(frame);
-    assert.ok(o.chips.every((c) => c.shown) && o.more.length === 0, 'every row shows');
-    assert.ok(o.box.bottom <= (await frameHeight(tab)), 'the outline is inside the frame');
-    await toggle(frame).click();
-    const back = await fitted(frame, seen);
-    assert.ok(Math.abs(back.asked - short.asked) <= 2, `folded, the frame fits the card again: ${back.asked}px, was ${short.asked}px`);
-    assert.deepEqual(seen.errors, []);
-  } finally {
-    await tab.close();
-  }
-});
-
-test('in the chat the rail does not scroll: it shows the numbers round the step you are on and, at an end with more, how many more, which opens Contents', { timeout: 240000 }, async () => {
+test('in the chat the rail does not scroll: it shows the numbers round the step you are on and, at an end with more, how many more, which shows those by name', { timeout: 240000 }, async () => {
   const long = await longLesson();
   for (const [touch, look] of [[false, 'dark'], [true, 'light']]) {
     const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE[look].context }, { width: 760, touch });
     try {
-      await tab.setViewportSize({ width: 800, height: 1400 }); // room for all of Contents on the screen
+      await tab.setViewportSize({ width: 800, height: 1400 }); // room for the whole frame on the screen
       await inChat(tab, look);
       await skipThrough(bridge, frame, long);
       const total = 15; // the goal, 12 steps, the review and the recap
@@ -796,28 +741,31 @@ test('in the chat the rail does not scroll: it shows the numbers round the step 
       await goTo(frame, 1);
       await strip('on the first step', { above: false, below: true });
       if (!touch) await shoot(tab, frame, 'fix-outline');
-      // The end that says how many more opens Contents in the card's place, with every step to pick, and the keyboard on
-      // the first of those it counts. Two taps, nothing scrolled.
+      // The end that says how many more brings out the names, over the card, with the keyboard on the first of those it
+      // counts, which shows. A press there, and the step is open: nothing scrolled.
       const opens = async (end, on, what) => {
         await steady(frame);
         await tap(tab, frame.locator(end), touch);
         await steady(frame);
-        const o = await outline(frame);
-        assert.deepEqual([Boolean(o.contents), o.rows.length], [true, total], what);
-        const shown = await rowsInView(tab, frame);
-        assert.deepEqual([shown.whole.length, shown.focus], [total, on], `${what}: every row, the keyboard on ${on}`);
+        assert.equal((await outline(frame)).mode, 'over', what);
+        const shown = await rowsInView(tab, frame, Infinity, '#chips .chip');
+        assert.ok(shown.focus === on && shown.whole.includes(on), `${what}: the keyboard on ${on}, which shows: ${JSON.stringify(shown)}`);
       };
-      await opens('#more-down', (await counted(frame)).below[0], 'the end below');
-      await tap(tab, frame.locator('#map-list .map-row').nth(total - 1), touch);
-      assert.equal(await at(frame), 'step-recap', 'the recap, two taps away');
+      const { below } = await counted(frame);
+      await opens('#more-down', below[0], 'the end below');
+      await tap(tab, frame.locator('#chips .chip').nth(below[0]), touch);
+      assert.equal(await at(frame), `step-${long.lesson.blocks[below[0] - 1].id}`, 'two taps away');
+      await goTo(frame, total - 1);
+      assert.equal(await at(frame), 'step-recap');
       // Its card, with all there is to go over, is tall enough for every number.
       await strip('on the recap', { above: false, below: false });
       // And the end above, the keyboard on the last of those it counts.
       await goTo(frame, 12);
       await strip('on the last step', { above: true, below: false });
-      await opens('#more-up', (await counted(frame)).above.at(-1), 'the end above');
-      await tap(tab, frame.locator('#map-list .map-row').nth(2), touch);
-      assert.equal(await at(frame), `step-${long.lesson.blocks[1].id}`, 'step 2, two taps away');
+      const up = (await counted(frame)).above.at(-1);
+      await opens('#more-up', up, 'the end above');
+      await tap(tab, frame.locator('#chips .chip').nth(up), touch);
+      assert.equal(await at(frame), up ? `step-${long.lesson.blocks[up - 1].id}` : 'step-goal', 'two taps away');
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -825,7 +773,7 @@ test('in the chat the rail does not scroll: it shows the numbers round the step 
   }
 });
 
-test('an end of the rail opens Contents at the steps it counts: tapped, with nothing scrolled, the nearest of them shows, and the next tap opens it', { timeout: 240000 }, async () => {
+test('an end of the rail shows the steps it counts by name: tapped, with nothing scrolled, the nearest of them shows, and the next tap opens it', { timeout: 240000 }, async () => {
   const long = await longLesson();
   let ups = 0; // how many times the end above was tried: only where the rail has one
   // The owner's chat (717px) with balisong, 6 steps (8 rows, with the goal and the recap), under a cap: a mouse, and a
@@ -849,18 +797,18 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
         await frame.locator(`input[name="text"][value="${text}"]`).check({ force: true });
         await frame.locator('#settings-btn').click();
       }
-      const rows = frame.locator('#map-list .map-row');
+      const rows = frame.locator('#chips .chip');
       const { blocks } = (name === 'balisong' ? results['balisong-y2k'].args : long).lesson;
       // Step 2, from its number in the rail.
       await tap(tab, frame.locator('#chips .chip').nth(2), touch);
       await fits(frame, cap ?? Infinity);
       const { above, below } = await counted(frame);
       assert.ok(below.length > 0, `${what}: the rail leaves out steps below: ${JSON.stringify({ above, below })}`);
-      // Contents opens with the nearest of the steps the end counts whole on the screen, and the keyboard on it.
+      // The names come out with the nearest of the steps the end counts whole on the screen, and the keyboard on it.
       const opens = async (end, on) => {
         await tap(tab, frame.locator(end), touch);
-        const shown = await rowsInView(tab, frame, cap ?? Infinity);
-        assert.ok((await outline(frame)).contents, `${what}: Contents, by ${end}`);
+        const shown = await rowsInView(tab, frame, cap ?? Infinity, '#chips .chip');
+        assert.equal((await outline(frame)).mode, 'over', `${what}: the names, by ${end}`);
         assert.equal(shown.focus, on, `${what}, ${end}: the keyboard on the one nearest the rail’s numbers`);
         assert.ok(shown.whole.includes(on), `${what}, ${end}: it shows: ${JSON.stringify(shown)}`);
         return shown.whole;
@@ -868,13 +816,12 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
       const whole = await opens('#more-down', below[0]);
       if (name === 'balisong' && !touch) await snap(tab, 'fix-outline-more');
       if (!touch) {
-        // Esc gives the keyboard back to the end it came from, there still once the frame fits the card again, and
-        // Enter there opens the rows the same way.
+        // Esc puts the names away, with the numbers as they were, and Enter on the end shows the same rows again.
         await tab.keyboard.press('Escape');
-        await fits(frame, cap ?? Infinity);
-        assert.equal(await frame.evaluate(() => document.activeElement.id), 'more-down', `${what}: Esc, back to the end`);
+        assert.deepEqual([(await outline(frame)).mode, (await counted(frame)).below], ['strip', below], `${what}: Esc`);
+        await frame.locator('#more-down').focus();
         await tab.keyboard.press('Enter');
-        assert.deepEqual((await rowsInView(tab, frame, cap ?? Infinity)).whole, whole, `${what}: Enter opens the same rows`);
+        assert.deepEqual((await rowsInView(tab, frame, cap ?? Infinity, '#chips .chip')).whole, whole, `${what}: Enter opens the same rows`);
       }
       await tap(tab, rows.nth(below[0]), touch);
       assert.equal(await at(frame), `step-${blocks[below[0] - 1]?.id ?? 'recap'}`, `${what}: two taps away`);
@@ -899,10 +846,10 @@ test('an end of the rail opens Contents at the steps it counts: tapped, with not
 
 // A chat takes a moment to fit the frame to the page. Contents, closed and opened again within it, finds the frame still
 // as tall as it needs, and then gets the card's height first, which takes the view off the step it opened at.
-test('Contents opened again before the chat has fitted the frame to the card still shows the step it opens at, once the frame fits', { timeout: 120000 }, async () => {
+test('on a phone Contents opened again before the chat has fitted the frame to the card still shows the step it opens at, once the frame fits', { timeout: 120000 }, async () => {
   const long = await longLesson();
   for (const by of ['Enter', 'a press']) {
-    const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 760 });
+    const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 480 });
     try {
       await tab.setViewportSize({ width: 800, height: 600 });
       await bridge.sendToolInput({ arguments: long.args });
@@ -910,8 +857,10 @@ test('Contents opened again before the chat has fitted the frame to the card sti
       await opened(frame);
       await press(frame);
       await fits(frame);
-      const [on] = (await counted(frame)).below;
-      await tap(tab, frame.locator('#more-down'));
+      // On the ninth step, further down Contents than the window is tall.
+      const on = 9;
+      await goTo(frame, on);
+      await frame.locator('#segs').click();
       const first = await rowsInView(tab, frame);
       assert.ok(first.focus === on && first.whole.includes(on) && !first.whole.includes(0), `${by}: Contents opens further down, at step ${on}: ${JSON.stringify(first)}`);
       // The chat is slow now: the page has asked for the card's height, and for that of Contents, before it gets either.
@@ -920,7 +869,7 @@ test('Contents opened again before the chat has fitted the frame to the card sti
       await tab.keyboard.press('Escape');
       await until(() => seen.sizes.length, (n) => n > asked, `${by}: the page to ask for the card's height`);
       if (by === 'Enter') await tab.keyboard.press('Enter');
-      else await tap(tab, frame.locator('#more-down'));
+      else await frame.locator('#segs').click();
       await until(() => seen.sizes.length, (n) => n > asked + 1, `${by}: the page to ask for that of Contents`);
       const heights = seen.sizes.slice(asked);
       assert.ok(heights[0] < heights.at(-1) - 100, `${by}: the card's height, then that of Contents: ${heights}`);
@@ -938,7 +887,7 @@ test('Contents opened again before the chat has fitted the frame to the card sti
 
 // A press counts only if the button is let go where it went down. A chat may slide the frame to each new height, as the
 // MCP Apps reference host does, and a card changes its own as what is in it does.
-test('in the chat a number or an end of the rail that is held down stays under the mouse while the frame or the card changes height, and the press counts: the step opens, or Contents', { timeout: 240000 }, async () => {
+test('in the chat a number or an end of the rail that is held down stays under the mouse while the frame or the card changes height, and the press counts: the step opens, or the names', { timeout: 240000 }, async () => {
   const long = await longLesson();
   // The steps it is tried on, the first, the fifth and the last, are notes of a line, shorter than the rail.
   const { lesson } = long.taught.structuredContent;
@@ -972,7 +921,7 @@ test('in the chat a number or an end of the rail that is held down stays under t
       // 300px more in it a card is taller than the ten numbers the rail always has room for, so the rail goes by it.
       const each = async (k, what, change, { room = 0, which = () => true } = {}) => {
         const lay = async (px) => {
-          if ((await outline(frame)).contents) await tab.keyboard.press('Escape');
+          if ((await outline(frame)).mode === 'over') await tab.keyboard.press('Escape');
           if ((await stepOn(frame)) !== k) await goTo(frame, k);
           await roomier(px);
           await steady(frame);
@@ -985,7 +934,7 @@ test('in the chat a number or an end of the rail that is held down stays under t
           const said = `on ${k}, ${what}, ${part} held (${JSON.stringify(await lay(room))})`;
           assert.equal(await holdThrough(tab, frame, typeof part === 'number' ? chips.nth(part) : frame.locator(part), change), 0, `${said}: it stays under the mouse`);
           if (typeof part === 'number') assert.equal(await stepOn(frame), part, `${said}: its step opens`);
-          else assert.ok((await outline(frame)).contents, `${said}: Contents opens`);
+          else assert.equal((await outline(frame)).mode, 'over', `${said}: the names come out`);
         }
         await lay(0);
       };
@@ -1014,7 +963,9 @@ test('in a chat that slides the frame to its height, a number pressed while it s
   const long = await longLesson();
   // Each step has a height of its own, more than the ten numbers the rail always has room for, so the page asks for a new
   // one at every press, whichever steps the rail shows.
-  long.taught.structuredContent.lesson.blocks.filter((b) => b.type === 'note').forEach((b, k) => (b.text += '\n\nOne more line.'.repeat(10 + k)));
+  const { lesson } = long.taught.structuredContent;
+  const [note] = lesson.blocks;
+  lesson.blocks = lesson.blocks.map((_, k) => ({ ...note, id: `note-${k + 1}`, text: Array(16 + k).fill('One line.').join('\n\n') }));
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 717 });
   try {
     await bridge.sendToolInput({ arguments: long.args });
@@ -1061,7 +1012,7 @@ test('in a chat that slides the frame to its height, a number pressed while it s
 // In a side panel and in full screen the steps down the side go by the window's height.
 for (const [what, size] of [
   ['a number of the rail', { width: 717, height: 380 }],
-  ['a row beside the card', { width: 1200, height: 420 }],
+  ['a number in the widest frame', { width: 1200, height: 420 }],
 ]) {
   test(`where the view fills the window, ${what} that is held down while the window changes height stays under the mouse, and opens its step`, { timeout: 120000 }, async () => {
     const long = await longLesson();
@@ -1121,18 +1072,18 @@ test('in the chat the arrows go on past the numbers the rail shows: each one the
       assert.equal(await on(), k, `ArrowDown to number ${k}`);
       assert.ok((await onScreen(tab, chips.nth(k))).whole, `number ${k} shows whole`);
     }
-    // On the recap's number, with step 2 open still: the end above counts the numbers that made room for it, and opens
-    // Contents at them.
+    // On the recap's number, with step 2 open still: the end above counts the numbers that made room for it, and shows
+    // them.
     const { above } = await counted(frame);
     assert.ok(above.length > 0, `the rail leaves out steps above: ${JSON.stringify(await counted(frame))}`);
     await tap(tab, frame.locator('#more-up'), false);
-    const up = await rowsInView(tab, frame, 360);
+    const up = await rowsInView(tab, frame, 360, '#chips .chip');
     assert.equal(up.focus, above.at(-1), `the keyboard on the one nearest the rail’s numbers: ${JSON.stringify({ above, ...up })}`);
     assert.ok(up.whole.includes(up.focus), `it shows: ${JSON.stringify(up)}`);
-    // Esc, back to that end; from the numbers, Home shows the first, and End and Enter open the recap.
+    // Esc, and the keyboard is on the tool; from the numbers, Home shows the first, and End and Enter open the recap.
     await tab.keyboard.press('Escape');
-    assert.equal(await frame.evaluate(() => document.activeElement.id), 'more-up', 'Esc, back to the end');
-    await chips.nth(total - 1).focus();
+    assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'Esc, back to the tool');
+    await chips.nth(2).focus();
     await tab.keyboard.press('Home');
     assert.deepEqual([await on(), (await onScreen(tab, chips.nth(0))).whole], [0, true], 'Home, to the goal’s number');
     await tab.keyboard.press('End');
@@ -1145,7 +1096,7 @@ test('in the chat the arrows go on past the numbers the rail shows: each one the
   }
 });
 
-test('in the outline an end cut short shows the rows it counts, and once the student moves, the step you are on is in view again', { timeout: 120000 }, async () => {
+test('with the names out an end cut short shows the rows it counts, and once the student moves, the step you are on is in view again', { timeout: 120000 }, async () => {
   const long = await longLesson();
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 1200 });
   try {
@@ -1156,12 +1107,13 @@ test('in the outline an end cut short shows the rows it counts, and once the stu
     await tap(tab, frame.locator('#chips .chip').nth(2), false);
     await fitted(frame, seen);
     // In the chat, with more rows than ten beside a short card: the end below shows the rows it counts.
+    await toggle(frame).click();
     const { mode, more } = await outline(frame);
     const { below } = await counted(frame);
-    assert.deepEqual([mode, more.map((m) => m.text)], ['side', [`+${below.length}`]]);
+    assert.deepEqual([mode, more.map((m) => m.text)], ['over', [`+${below.length}`]]);
     await tap(tab, frame.locator('#more-down'), false);
     const o = await outline(frame);
-    assert.deepEqual([o.mode, o.contents], ['side', null], 'in the outline, not in Contents');
+    assert.equal(o.mode, 'over');
     assert.ok(o.chips[below[0]].shown && !o.chips[0].shown, `the rows it counts: ${JSON.stringify(o.chips.map((c) => c.shown))}`);
     assert.equal(await frame.evaluate(() => [...document.querySelectorAll('#chips .chip')].indexOf(document.activeElement)), below[0], 'the keyboard on the first of them');
     // On to the last step, then to step 3 and back to step 2: each time, the row of the step you are on shows.
@@ -1176,9 +1128,9 @@ test('in the outline an end cut short shows the rows it counts, and once the stu
   }
 });
 
-test('the run’s two columns go by the card’s width: one in a narrow panel’s card, two beside an open outline and in a wide card', { timeout: 90000 }, async () => {
+test('the run’s two columns go by the card’s width: one in a narrow panel’s card, two in a wide card', { timeout: 90000 }, async () => {
   const columns = (frame) => frame.evaluate(() => getComputedStyle(document.querySelector('.step[data-state="now"] .algo')).gridTemplateColumns.split(' ').length);
-  for (const [width, mode, n] of [[620, 'strip', 1], [1050, 'side', 2], [1200, 'strip', 2]]) {
+  for (const [width, mode, n] of [[620, 'strip', 1], [1050, 'strip', 2], [1200, 'strip', 2]]) {
     const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width });
     const { tab, frame, bridge, seen } = host;
     try {
@@ -1186,7 +1138,6 @@ test('the run’s two columns go by the card’s width: one in a narrow panel’
       await teach(bridge, 'quicksort');
       await opened(frame);
       await press(frame);
-      if ((await outline(frame)).mode !== mode) await toggle(frame).click();
       assert.equal((await outline(frame)).mode, mode);
       await goTo(frame, 2);
       assert.equal(await at(frame), 'step-run');
@@ -1213,7 +1164,7 @@ test('in the whole lesson, "you are here" follows the card being read, and steps
       await frame.evaluate(() => scrollTo(0, 0));
       await teachWhole(bridge);
       await until(marks, (m) => m.length === 7 && m[0] === 'here', 'the whole lesson, from its top');
-      assert.equal((await outline(frame)).mode, 'side');
+      assert.equal((await outline(frame)).mode, 'strip');
       assert.equal(await frame.evaluate(() => scrollY), 0);
     };
     await start();
@@ -1441,7 +1392,7 @@ test('the whole lesson opened after steps were skipped has the student’s card 
   for (const [name, path, id, width, mode] of [
     ['balisong-y2k', [1, 4], 'how', 620, 'strip'],
     ['balisong-y2k', [1, 6], 'check', 700, 'strip'],
-    ['python', [3, 9], 'check', 1280, 'side'],
+    ['python', [3, 9], 'check', 1280, 'strip'],
   ]) {
     const what = `${name}, step ${path.join(' to ')}, ${width}px`;
     const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context, containerDimensions: { maxHeight: 640 } }, { width: 760 });

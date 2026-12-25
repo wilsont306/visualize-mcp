@@ -75,8 +75,8 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await tab.mouse.move(0, 0);
     await shoot(tab, frame, 'robust-python-failed');
 
-    // Try again builds a new runner: it tries a worker again (this host has none, so the old runner had moved to the
-    // page), and asks the CDN again.
+    // Try again builds a new runner: it tries the workers again (a module worker, which this frame can't start, then a
+    // classic one, which it can), and asks the CDN again.
     await frame.evaluate(() => {
       window.__workers = 0;
       const Real = window.Worker;
@@ -89,7 +89,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     });
     const asked = cdn.length;
     await down.getByRole('button', { name: 'Try again' }).click();
-    await until(() => frame.evaluate(() => window.__workers), (n) => n === 1, 'a new runner trying a worker');
+    await until(() => frame.evaluate(() => window.__workers), (n) => n === 2, 'a new runner trying both workers');
     await until(() => cdn.length, (n) => n > asked, 'Python asked for again');
     await down.waitFor({ state: 'visible' });
     assert.equal(await label(frame), 'Continue', 'Claude still has the guess');

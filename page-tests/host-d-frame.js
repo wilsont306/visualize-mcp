@@ -1,7 +1,7 @@
 // npm run test:host (this file: node --test page-tests/host-d-frame.js)
 //
 // The frame of the lesson, measured against docs/design/system.md, sections 3 and 4: the head with its tools, the steps
-// down the side (the rail from 600px, the outline from 1050px), a phone's track of marks, Contents and Settings in the
+// down the side (the rail, whose names come out over the card), a phone's track of marks, Contents and Settings in the
 // card's place, and the foot that sticks where the host gives the page its height. The student always sees where they are
 // and how each step went, every part keeps its place from the opening card to the recap, and the next action is in reach.
 // The problems a walk through the last version found in these parts are each a test here, named as they were there (keys-5,
@@ -40,7 +40,7 @@ async function lessonIn({ width, height = 900, full = false, box = 0, top = 0, c
     await tab.close();
   }
 }
-// What opens Contents at this width: the rail's tool, or on a phone the bar. From 1050px the outline is there instead.
+// What shows the steps by name at this width: the rail's tool, over the card, or on a phone the bar, in its place.
 const opener = (width) => (width < 600 ? '#segs' : '#map-btn');
 const pick = async (frame, name, value) => {
   await frame.locator(`input[name="${name}"][value="${value}"]`).evaluate((input) => input.click());
@@ -88,10 +88,10 @@ const FRAMES = [
   { name: 'narrow panel', width: 390, height: 700, full: true, corner: [16, 76] },
   { name: 'panel', width: 620, height: 900, full: true, corner: [80, 68], steps: 16 },
   { name: 'chat', width: 717, corner: [80, 68], steps: 16 },
-  { name: 'wide', width: 1280, height: 800, full: true, corner: [484, 84], steps: 100 },
+  { name: 'wide', width: 1280, height: 800, full: true, corner: [200, 84], steps: 120 },
 ];
 for (const { name, corner, steps, ...where } of FRAMES) {
-  test(`at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, the head, the steps down the side and the card keep their places from the opening card to the recap, through Contents and Settings`, { timeout: 120000 }, async () => {
+  test(`at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and ${where.width < 600 ? 'Contents' : 'the names of the steps'}`, { timeout: 120000 }, async () => {
     await lessonIn({ ...where, photo: 'landscape' }, async ({ tab, frame, setContext }) => {
       const first = await places(frame);
       assert.deepEqual(first.card.slice(0, 2), corner, 'the card’s corner');
@@ -109,13 +109,25 @@ for (const { name, corner, steps, ...where } of FRAMES) {
       };
       await stays('the opening card');
       const panels = async (from) => {
-        for (const [scene, button, done] of [['Contents', opener(where.width), '#map-back'], ['Settings', '#settings-btn', '#settings-done']]) {
-          if (scene === 'Contents' && where.width >= 1050) continue; // the outline has them all beside the card
+        for (const [scene, button, done] of [['Contents', '#segs', '#map-back'], ['Settings', '#settings-btn', '#settings-done']]) {
+          if (scene === 'Contents' && where.width >= 600) continue; // the steps are beside the card there
           await frame.locator(button).click();
           await stays(`${scene}, from ${from}`);
           await frame.locator(done).click();
           await stays(`back on ${from}`);
         }
+        if (where.width < 600) return;
+        // The names come out to the right of the numbers, over the card, and all the rest is where it was.
+        const numbers = () => frame.locator('#chips .n').evaluateAll((all) => all.map((n) => [n.getBoundingClientRect().left, n.getBoundingClientRect().top]));
+        const were = await numbers();
+        await frame.locator('#map-btn').click();
+        const out = await places(frame);
+        assert.deepEqual(moved({ ...first, steps: first.steps.slice(0, 2) }, out), [], `the names out, from ${from}`);
+        assert.ok(out.steps[2] - out.steps[0] === 352 && out.steps[2] > out.card[0], `the names over the card: ${out.steps}`);
+        assert.deepEqual(await numbers(), were, 'the numbers stay where they are');
+        if (SHOTS) shots.push({ name: `the names, from ${from}`, png: await snap(tab, frame) });
+        await frame.locator('#map-btn').click();
+        await stays(`the names away, on ${from}`);
       };
       const { blocks } = results.quicksort.result.structuredContent.lesson;
       for (const [k, block] of blocks.entries()) {
@@ -139,17 +151,6 @@ for (const { name, corner, steps, ...where } of FRAMES) {
       await panels('the recap');
       await frame.locator('body').press('Alt+ArrowLeft');
       await stays('a review card');
-      if (where.width >= 1050) {
-        // Folded, the steps are the rail at the end of the outline's column, and all the rest is where it was. (The tool
-        // that folds it is as wide as the rail then.)
-        await frame.locator('#map-btn').click();
-        const folded = await places(frame);
-        assert.deepEqual(moved({ ...first, steps: null, tool: first.tool.slice(0, 2) }, { ...folded, steps: null }), [], 'folded');
-        assert.ok(folded.steps[0] > first.steps[0] && folded.steps[2] <= folded.card[0] - 16, `the rail beside the card: ${folded.steps}`);
-        if (SHOTS) shots.push({ name: 'folded', png: await snap(tab, frame) });
-        await frame.locator('#map-btn').click();
-        await stays('open again');
-      }
       // In the panel a step taller than the window has a scrollbar that takes 15px, and a shorter one has none: neither
       // moved anything.
       if (where.full) {
@@ -161,14 +162,15 @@ for (const { name, corner, steps, ...where } of FRAMES) {
       assert.deepEqual([...scrollbars].sort(), where.full ? [0, 15] : [0]);
       if (SHOTS) {
         const shot = (scene) => shots.find((s) => s.name === scene);
-        const scenes = where.width >= 1050 ? [['step 2'], ['folded'], ['Settings, from the miss']] : [['the opening card'], ['step 2', 'step 2, further down'], ['Contents, from the miss'], ['Settings, from the miss'], ['the recap']];
+        const named = where.width < 600 ? 'Contents, from the miss' : 'the names, from the miss';
+        const scenes = where.width >= 1050 ? [['step 2'], [named], ['Settings, from the miss']] : [['the opening card'], ['step 2', 'step 2, further down'], [named], ['Settings, from the miss'], ['the recap']];
         await saveSheet(`d-frame-${name.replace(' ', '-')}`, scenes.map((column) => column.map(shot).filter(Boolean)), where.width);
       }
     });
   });
 }
 
-// ---- Nothing over the card, and nothing that scrolls in a box ------------------------------------------------------------
+// ---- Nothing over the card but the names of the steps, and nothing that scrolls in a box ------------------------------------------------------------
 // In the page: what lies over the card where it is in view, the steps down the side and in the track (how many there are,
 // how many show, whether those are neighbours, and what the cut ends say), and how far the page goes past the frame's side.
 const laid = (frame) =>
@@ -196,14 +198,15 @@ const laid = (frame) =>
     return { over: [...over], steps, beside: !shows(side) || s.right <= c.left, sideEnds: !shows(side) || s.bottom + scrollY <= document.documentElement.scrollHeight, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
 for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 'narrow panel')) {
-  test(`with 5, 12 and 20 steps at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, nothing lies over the card and nothing scrolls in a box: the steps with no room are counted`, { timeout: 180000 }, async () => {
+  test(`with 5, 12 and 20 steps at ${where.width}px, ${where.full ? 'in the panel or full screen' : 'in the chat'}, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted`, { timeout: 180000 }, async () => {
     for (const n of [5, 12, 20]) {
       await lessonIn({ ...where, cap: where.full ? null : 600, lesson: quicksortOf(n) }, async ({ frame }) => {
-        const check = async (scene) => {
+        const check = async (scene, names = false) => {
           await steady(frame);
           const what = `${n} steps, ${scene}`;
           const is = await laid(frame);
-          assert.deepEqual([is.over, is.beside, is.sideEnds, is.sideways], [[], true, true, 0], what);
+          if (names) is.over = is.over.filter((e) => !/^(ol-box|chips|chip|[nts]|disc|ic|more|more-(up|down))\b/.test(e));
+          assert.deepEqual([is.over, is.beside, is.sideEnds, is.sideways], [[], !names, true, 0], what);
           assert.deepEqual(await innerScrolls(frame), [], what);
           const { all, shown, together, ends, before, here } = is.steps;
           assert.deepEqual([all, together, here], [n + 2, true, true], `${what}: ${JSON.stringify(is.steps)}`);
@@ -214,7 +217,7 @@ for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 
         const { blocks } = quicksortOf(n);
         const cut = [await check('the opening card')];
         await frame.locator(opener(where.width)).click();
-        cut.push(await check(where.width < 1050 ? 'Contents' : 'folded'));
+        cut.push(await check('the steps by name', where.width >= 600));
         await frame.locator(opener(where.width)).click();
         for (const k of [...new Set([1, 2, Math.ceil(n / 2), n])]) {
           await goTo(frame, blocks[k - 1].id);
@@ -222,13 +225,13 @@ for (const { name, corner, steps, ...where } of FRAMES.filter((f) => f.name !== 
         }
         for (const button of [opener(where.width), '#settings-btn']) {
           await frame.locator(button).click();
-          cut.push(await check(`${button} on the last step`));
+          cut.push(await check(`${button} on the last step`, button === '#map-btn'));
           await frame.locator(button).click();
         }
         await goTo(frame, 'recap');
         cut.push(await check('the recap'));
         // Seven rows always have room. Twenty-two do not, but beside a card as tall as they are.
-        assert.equal(cut.includes(true), n === 20 || (n === 12 && where.width !== 620), `${n} steps: ${cut}`);
+        assert.equal(cut.includes(true), n === 20 || (n === 12 && !where.full), `${n} steps: ${cut}`);
       });
     }
   });
@@ -305,7 +308,7 @@ const mainInView = (frame, box = 0) =>
     return { main: main.textContent.trim(), free, over: Math.round((innerHeight - box - r.bottom) * 10) / 10, top: r.top, y: scrollY };
   }, box);
 for (const [width, height, box] of [[620, 900, 0], [420, 700, 0], [1280, 800, 0], [620, 700, 96], [390, 844, 120]]) {
-  test(`in a frame of ${width} by ${height}${box ? ` with Claude's message box over its last ${box}px` : ''}, the main button of every step is in view as the step opens, and so is Contents' and Settings'`, { timeout: 180000 }, async () => {
+  test(`in a frame of ${width} by ${height}${box ? ` with Claude's message box over its last ${box}px` : ''}, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone`, { timeout: 180000 }, async () => {
     for (const example of ['quicksort', 'balisong-y2k', 'python-basics']) {
       await lessonIn({ width, height, box, full: true, example, photo: 'portrait' }, async ({ frame }) => {
         const inView = async (scene) => {
@@ -320,7 +323,7 @@ for (const [width, height, box] of [[620, 900, 0], [420, 700, 0], [1280, 800, 0]
           await goTo(frame, id);
           assert.equal((await inView(id)).y, 0, `${id}: without scrolling`);
         }
-        for (const button of [...(width < 1050 ? [opener(width)] : []), '#settings-btn']) {
+        for (const button of [...(width < 600 ? ['#segs'] : []), '#settings-btn']) {
           await frame.locator(button).click();
           await inView(button);
           await frame.locator(button).click();
@@ -780,7 +783,7 @@ test('each setting’s name stays on one line with Larger text, in every font an
 });
 
 // ---- Names and tooltips -----------------------------------------------------------------------------------------------
-test('a name in a right-to-left script starts at the right, and one too long for its line loses its end, not its beginning: on the opening card, in the outline, Contents, the head and the Next line', { timeout: 60000 }, async () => {
+test('a name in a right-to-left script starts at the right, and one too long for its line loses its end, not its beginning: on the opening card, beside the numbers, in Contents, the head and the Next line', { timeout: 60000 }, async () => {
   const long = 'التقسيم حول المحور: العناصر الأصغر تذهب إلى يسار آخر عنصر في القائمة دائما، ثم يستقر المحور في مكانه';
   const { blocks } = results.quicksort.result.structuredContent.lesson;
   // In the page: how many of the names in these boxes are cut, and those whose first letters are out of their box.
@@ -798,16 +801,16 @@ test('a name in a right-to-left script starts at the right, and one too long for
       const out = (e) => letters(e).left < e.getBoundingClientRect().left - 1 || letters(e).right > e.getBoundingClientRect().right + 1;
       return { cut: shown.filter((e) => e.scrollWidth > e.clientWidth).length, lost: shown.filter(out).map((e) => e.textContent.slice(0, 20)) };
     });
-  for (const [width, ...lists] of [[1280, '#chips .t'], [717, '#map-list .t', '#next b'], [620, '#map-list .t', '#next b', '#title'], [420, '#next b', '#title']]) {
+  for (const [width, ...lists] of [[1280, '#chips .t'], [717, '#chips .t', '#next b'], [620, '#chips .t', '#next b', '#title'], [420, '#map-list .t', '#next b', '#title']]) {
     await lessonIn({ width, height: 700, full: true, lesson: { topic: long, blocks: blocks.map((b) => ({ ...b, title: long })) } }, async ({ frame }) => {
       const opening = await now(frame).locator('.plan .t').evaluateAll((all) => all.map((e) => [getComputedStyle(e).direction, e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight]));
       assert.deepEqual(opening, blocks.map(() => ['rtl', true]), `whole on the opening card at ${width}px`);
       await press(frame);
       for (const boxes of lists) {
-        if (boxes.startsWith('#map-list')) await frame.locator('#map-btn').click();
+        if (boxes.endsWith('.t')) await frame.locator(opener(width)).click();
         await steady(frame);
-        assert.deepEqual(await names(frame, boxes), { cut: boxes.endsWith('.t') ? blocks.length : 1, lost: [] }, `${boxes} at ${width}px`);
-        if (boxes.startsWith('#map-list')) await frame.locator('#map-back').click();
+        assert.deepEqual(await names(frame, boxes), { cut: boxes === '#chips .t' ? blocks.length : boxes === '#map-list .t' ? 0 : 1, lost: [] }, `${boxes} at ${width}px`);
+        if (boxes.endsWith('.t')) await frame.locator(opener(width)).click();
       }
     });
   }
@@ -834,7 +837,7 @@ test('under the pointer each button in the head and beside the card says what it
 });
 
 // ---- Sizes ------------------------------------------------------------------------------------------------------------
-test('the head, the rail, the outline, Contents and the track have the system’s sizes, with a mouse and by touch', { timeout: 120000 }, async () => {
+test('the head, the rail, its names, Contents and the track have the system’s sizes, with a mouse and by touch', { timeout: 120000 }, async () => {
   // In the page: the sizes and distances the system gives, by name, in pixels.
   const sizes = (frame) =>
     frame.evaluate(() => {
@@ -885,17 +888,19 @@ test('the head, the rail, the outline, Contents and the track have the system’
     await lessonIn({ width: 717, touch }, async ({ tab, frame }) => {
       await goTo(frame, 'run');
       const head = { title: '14/20/600', tools: [`${tap}x${tap}`, `${tap}x${tap}`], ask: tap, apart: [4, 4], icon: 20 };
-      assert.deepEqual(await sizes(frame), { ...head, side: 48, row: [tap], number: [18], toolOver: true, mark: ['20, 0 from the end'], rule: [3, tap - 16], name: null });
+      assert.deepEqual(await sizes(frame), { ...head, side: 48, row: [44], number: [18], toolOver: true, mark: ['20, 0 from the end'], rule: [3, 28], name: null });
       await frame.locator('#map-btn').click();
-      const { contents, least } = await sizes(frame);
-      assert.deepEqual([contents, least >= tap], [[48, 12, 24, '17/26/400', '14/20/400'], true]);
-      await frame.locator('#map-back').click();
+      const named = await sizes(frame);
+      assert.deepEqual([named.side, named.row, named.number, named.toolOver, named.mark, named.rule, named.name], [352, [44], [18], true, ['20, 304 from the end'], [3, 28], ['14/20/600', 56]], 'the names out');
+      await frame.locator('#map-btn').click();
       await setWidth(tab, frame, 1280);
-      const wide = await sizes(frame);
-      assert.deepEqual([wide.side, wide.row, wide.mark, wide.rule, wide.name], [352, [56], ['24, 8 from the end'], [3, 40], ['14/20/600', 44]]);
+      assert.deepEqual(await sizes(frame), { ...head, side: 48, row: [44], number: [18], toolOver: true, mark: ['20, 0 from the end'], rule: [3, 28], name: null }, 'the widest');
       await setWidth(tab, frame, 390);
       const { bar, slots, gap, tools } = await sizes(frame);
       assert.deepEqual([bar, slots, gap, tools], [44, [8, 16], [4], ['44x44', '44x44']], 'a phone’s bar');
+      await frame.locator('#segs').click();
+      const { contents, least } = await sizes(frame);
+      assert.deepEqual([contents, least >= tap], [[48, 12, 24, '17/26/400', '14/20/400'], true]);
     });
   }
 });
@@ -930,20 +935,21 @@ const contrast = (part) => (Math.max(...part) + 0.05) / (Math.min(...part) + 0.0
 const unlike = (a, b) => a.filter((v, k) => Math.abs(v ** (1 / 2.2) - b[k] ** (1 / 2.2)) > 0.2).length / a.length;
 const APART = 0.03;
 
-test('keys-12: in greys and in forced colours the rail, the outline, Contents and the track tell right, missed, not sure, done and not tried apart, and the step they are on', { timeout: 180000 }, async (t) => {
+test('keys-12: in greys and in forced colours the rail, its names, Contents and the track tell right, missed, not sure, done and not tried apart, and the step they are on', { timeout: 180000 }, async (t) => {
   const looks = new Map(); // for SHOTS: each list in greys and in forced colours, on dark and on light
   // Each list: the frame's width, its rows, how wide their marks are, and where it is in the frame.
   for (const [width, list, size, clip] of [
     [590, '#seg-track > :not(.more)', 16, { x: 0, y: 0, width: 420, height: 76 }],
     [717, '#chips .chip', 20, { x: 0, y: 60, width: 420, height: 500 }],
-    [1280, '#chips .chip', 24, { x: 84, y: 76, width: 420, height: 730 }],
-    [717, '#map-list .map-row', 24, { x: 80, y: 68, width: 621, height: 832 }],
+    [1280, '#chips .chip', 20, { x: 120, y: 76, width: 420, height: 730 }],
+    [590, '#map-list .map-row', 24, { x: 0, y: 68, width: 590, height: 832 }],
   ]) {
     for (const theme of ['dark', 'light']) {
       await lessonIn({ width, full: true, theme, touch: false, lesson: quicksortOf(10) }, async (host) => {
         const { tab, frame } = host;
         await answered(host);
-        if (list.startsWith('#map-list')) await frame.locator('#map-btn').click();
+        if (list.startsWith('#map-list')) await frame.locator('#segs').click();
+        if (width === 1280) await frame.locator('#map-btn').click(); // the names out
         await steady(frame);
         await tab.mouse.move(0, 0);
         // Where each row has its mark (a slot of the track is one), and the rule of the step they are on.
@@ -1058,34 +1064,35 @@ test('chat-5: on the opening card the list of steps starts under the line that s
   }
 });
 
-test('wide-2: starting the lesson, and folding and opening the outline, move neither the title, the card nor the button that folds it, from 1050 to 1920px', { timeout: 120000 }, async () => {
-  for (const width of [1050, 1164, 1280, 1440, 1920]) {
+test('wide-2: starting the lesson, and bringing out the names of the steps, move neither the title, the card nor the button that does it, from 600 to 1920px', { timeout: 120000 }, async () => {
+  for (const width of [600, 1050, 1164, 1280, 1440, 1920]) {
     // The title is 57 characters long.
     await lessonIn({ width, height: 800, full: true, example: 'python-basics' }, async ({ tab, frame }) => {
       const first = await places(frame);
       const tool = await frame.locator('#map-btn').boundingBox();
-      const fold = () => tab.mouse.click(tool.x + tool.width / 2, tool.y + tool.height / 2); // where it was to begin with
+      const pressTool = () => tab.mouse.click(tool.x + tool.width / 2, tool.y + tool.height / 2); // where it was to begin with
       const keeps = async (what) => {
         const is = await places(frame);
-        // (Folded, the tool is as wide as the rail.)
-        for (const [part, sides] of [['title', 3], ['card', 3], ['tool', 2]]) assert.ok(first[part].slice(0, sides).every((v, i) => Math.abs(v - is[part][i]) <= 1), `${width}px, ${what}: ${part} from ${first[part]} to ${is[part]}`);
+        for (const part of ['title', 'card', 'tool']) assert.ok(first[part].every((v, i) => Math.abs(v - is[part][i]) <= 1), `${width}px, ${what}: ${part} from ${first[part]} to ${is[part]}`);
         return frame.evaluate(() => document.getElementById('nb').dataset.outline);
       };
       await press(frame);
-      assert.equal(await keeps('started'), 'side');
-      for (const mode of ['strip', 'side', 'strip', 'side']) {
-        await fold();
+      assert.equal(await keeps('started'), 'strip');
+      for (const mode of ['over', 'strip', 'over', 'strip']) {
+        await pressTool();
         assert.equal(await keeps(mode), mode, `${width}px: pressed where it was`);
       }
     });
   }
 });
 
-test('wide-4: a summary takes one line in the outline, however long, with the whole of it in the tooltip: ten rows or more show at 1280 by 800', { timeout: 60000 }, async () => {
+test('wide-4: a summary takes one line beside the numbers, however long, with the whole of it in the tooltip: ten rows or more show at 1280 by 800', { timeout: 60000 }, async () => {
   const { blocks } = results['python-basics'].result.structuredContent.lesson;
   const long = 'Say what each index gives, and what a slice leaves out, in lists of any length.'; // 80 characters or so: what teach asks for
   assert.ok(long.length >= 76 && long.length <= 80);
   await lessonIn({ width: 1280, height: 800, full: true, example: 'python-basics', lesson: { blocks: blocks.map((b) => ({ ...b, summary: long })) } }, async ({ frame }) => {
+    await press(frame);
+    await frame.locator('#map-btn').click();
     const rows = await frame.evaluate(() =>
       [...document.querySelectorAll('#chips .chip')].filter((c) => c.checkVisibility()).map((c) => {
         const s = c.querySelector('.s');
@@ -1093,7 +1100,7 @@ test('wide-4: a summary takes one line in the outline, however long, with the wh
       }),
     );
     assert.ok(rows.length >= 10, `${rows.length} rows show`);
-    assert.ok(rows.every((r) => r.tall === 56 && r.line === 20 && r.whole), JSON.stringify(rows));
+    assert.ok(rows.every((r) => r.tall === 44 && r.line === 20 && (r.whole || !r.cut)), JSON.stringify(rows));
     assert.ok(rows.slice(1, -1).every((r) => r.cut), 'each ends in "…"');
   });
 });

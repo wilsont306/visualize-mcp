@@ -54,7 +54,7 @@ export function atTime(url, seconds) {
 
 // c: the cell; table: puts a table in a box that scrolls where the card is narrower; reveal: brings a part of the card
 // into view with its foot.
-export function footageBlock(b, { c, brief, say, tell, rich, post, openLink, btn, player, choice, table, reveal, handheld = false }) {
+export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, handheld = false }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
@@ -359,7 +359,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, post, openLink, btn
     { className: 'refs' },
     ...refs.map((r) => {
       const s = sourceOf(r);
-      const link = el('a', { className: 'btn-row', href: atTime(s.url, r.start), target: '_blank', rel: 'noopener noreferrer' }, el('span', {}, el('b', {}, rich(s.title)), ' ', el('span', { className: 'small-note' }, `${clockText(r.start)} to ${clockText(r.end)}: `, rich(r.what))));
+      const link = el('a', { className: 'btn-row', href: atTime(s.url, r.start), target: '_blank', rel: 'noopener noreferrer' }, el('span', {}, el('b', {}, rich(s.title)), ' ', el('span', { className: 'small-note' }, `${clockText(r.start)} to ${clockText(r.end)}: `, own(r.what))));
       link.addEventListener('click', (e) => {
         if (openLink) {
           e.preventDefault();

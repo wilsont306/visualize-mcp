@@ -8,7 +8,8 @@
 // again from the end of Contents or the settings; the next question of a card, and a second try at one, open with the
 // question's words there; in full screen a card opens under the head, as a step picked in the whole lesson does, and the
 // steps card's last controls stay above the host's bottom inset; inline on a phone the 3D model goes with the step in
-// play, and a step gone over again has it in sight; under a cap the main button is in reach, and Try it shows its Check;
+// play, and the card's buttons with it, and a step gone over again has it in sight; under a cap the main button is in
+// reach, and Try it shows its Check;
 // going to full screen and back keeps the student's place, and the field being typed in; once the frame has its size,
 // the chat stays where the student scrolls it; the practice page says a long step goes on and keeps to one step at a
 // time; the buttons that change the view are named for what they do in any host, and a request the host turns down says
@@ -17,7 +18,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, opened, at, onward, back, quicksortOf, SHOTS, checkAs } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, toStep, onward, back, quicksortOf, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -504,20 +505,25 @@ for (const [where, start, pace] of [
 // Where the chat gives the frame all of the page's height, the end of a long Contents is further down the chat than the
 // step in whose place it is, and so can the end of the settings be; under a cap the page scrolls in its frame, and the
 // chat past the frame's top. The step comes back onto the screen from there.
-for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+// (From 600px the steps' names are beside their numbers, and only the settings take the card's place.)
+for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 590], [{ width: 760, height: 700 }, 717]]) {
+  const phone = width < 600;
+  const from = phone ? 'the end of Contents, by its button, by its own row there and by Esc, and from the end of the settings' : 'the end of the settings';
   for (const [chat, options] of [['with no cap', { scroll: 'box' }], ['with a cap taller than the page that slides the frame to its height', { cap: 6000, slides: true }], ['that caps the frame at 600px', { cap: 600 }]]) {
-    test(`inline at ${width}px, in a chat ${chat}, the step is back on the screen from the end of Contents, by its button, by its own row there and by Esc, and from the end of the settings`, { timeout: 120000 }, async () => {
-      const h = await inChat({ screen, width, touch: width < 600, below: 900, ...options });
-      const contents = width < 600 ? '#segs' : '#map-btn';
+    test(`inline at ${width}px, in a chat ${chat}, the step is back on the screen from ${from}`, { timeout: 120000 }, async () => {
+      const h = await inChat({ screen, width, touch: phone, below: 900, ...options });
       const heading = () => onScreen(h, '#step-vs-2 .cell-h');
       try {
         await teach(h, 'quicksort', { lesson: { ...results.quicksort.result.structuredContent.lesson, ...quicksortOf(12) } });
-        await thumb(h, contents, 0.4);
-        await thumb(h, '#map-list [data-step="vs-2"]', 0.4);
+        await toStep(h.frame, 9);
         for (const [way, opener, down, key] of [
-          ['Back to step 9', contents, '#map-back'],
-          ['the row of step 9', contents, '#map-list [aria-current="step"]'],
-          ['Esc', contents, '#map-back', 'Escape'],
+          ...(phone
+            ? [
+                ['Back to step 9', '#segs', '#map-back'],
+                ['the row of step 9', '#segs', '#map-list [aria-current="step"]'],
+                ['Esc', '#segs', '#map-back', 'Escape'],
+              ]
+            : []),
           ['Done', '#settings-btn', '#settings-done'],
         ]) {
           await h.frame.evaluate(() => scrollTo(0, 24)); // a little down its frame, where it scrolls there
@@ -540,12 +546,12 @@ for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]
 }
 
 test('in the chat, Contents and the settings, opened by a button at the foot of the screen, come onto the screen: the row of the step they are on, and the heading', { timeout: 60000 }, async () => {
-  for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+  for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 590], [{ width: 760, height: 700 }, 717]]) {
     const h = await inChat({ screen, width, touch: width < 600, above: screen.height - 40, below: 900 });
     try {
       await teach(h, 'quicksort');
       await tap(h, ['main']);
-      for (const [opener, part] of [['#settings-btn', '#settings-h'], [width < 600 ? '#segs' : '#map-btn', '#map-list [aria-current="step"]']]) {
+      for (const [opener, part] of [['#settings-btn', '#settings-h'], ...(width < 600 ? [['#segs', '#map-list [aria-current="step"]']] : [])]) {
         await reach(h, opener, 0.98);
         await pressOnly(h, opener);
         await until(() => onScreen(h, part), (box) => wholly(h, box), `${part} on the screen at ${width}px`, 3000);
@@ -653,6 +659,24 @@ test('in the whole lesson, Try it brings its own box and Check into view, whiche
 
 // ---- phone-5: inline on a phone, the 3D model goes with the step in play --------------------------------------
 
+// Where the card's buttons are: at its foot, or in the list with the step in play.
+const buttonsIn = (h) =>
+  h.frame.evaluate(() => {
+    const acts = document.querySelector('.step[data-state="now"] .acts');
+    const row = acts.closest('.step-list > li');
+    return !row ? 'the foot' : row.querySelector(':scope > [aria-current="step"]') ? 'the step in play' : 'another step';
+  });
+// In the list they are the last of the step in play, right under all it says and shows, on its words' edge.
+async function withButtons(h, what) {
+  assert.equal(await buttonsIn(h), 'the step in play', what);
+  const place = await h.frame.evaluate(() => {
+    const acts = document.querySelector('.step[data-state="now"] .step-list .acts');
+    const [box, over, words] = [acts, acts.previousElementSibling, acts.parentElement.querySelector(':scope > button > span')].map((e) => e.getBoundingClientRect());
+    return { last: acts.parentElement.lastElementChild === acts, under: box.top - over.bottom, edge: box.left - words.left };
+  });
+  assert.ok(place.last && place.under >= 8 && place.under <= 20 && Math.abs(place.edge) <= 1, `${what}: ${JSON.stringify(place)}`);
+}
+
 // In a chat with no cap the frame is as tall as the page; under one the page doesn't reach (Claude gives every view in
 // the chat a maxHeight) it is too; and past one the page is cut there, and scrolls in its frame only as the page makes
 // it: on a phone Claude keeps a finger's scroll for the chat.
@@ -670,9 +694,11 @@ for (const [chat, options] of [
       const how = results['balisong-y2k'].args.lesson.blocks.find((b) => b.type === 'steps');
       await walkTo(h, `step-${how.id}`);
       const seen = async (what) => {
-        const s = await inSight(h, { model: '.rig-stage', step: '.step-list button[aria-current="step"]' });
-        assert.deepEqual(s.out, [], `${what}: ${JSON.stringify(s)}`);
+        const s = await inSight(h, { model: '.rig-stage', step: '.step-list button[aria-current="step"]', next: '.acts [data-primary]' });
+        const fits = s.next.bottom - s.model.top <= s.sight[1] - s.sight[0];
+        assert.deepEqual(s.out.filter((part) => fits || part !== 'next'), [], `${what}: ${JSON.stringify(s)}`);
         assert.ok(s.model.bottom <= s.step.top + 1, `the model is above the step in play, ${what}: ${JSON.stringify(s)}`);
+        await withButtons(h, what);
       };
       for (let i = 1; i < how.items.length; i++) {
         await tap(h, ['main']);
@@ -689,6 +715,7 @@ for (const [chat, options] of [
       await tap(h, ['main']);
       const tried = await inSight(h, { field: '.try-it input', ...(options.cap === 500 ? {} : { model: '.rig-stage' }), ...(options.cap < 700 ? {} : { check: '.acts [data-primary]' }) });
       assert.deepEqual(tried.out, [], `Try it: ${JSON.stringify(tried)}`);
+      assert.equal(await buttonsIn(h), 'the foot', 'Try it is no step of the list: its buttons are at the foot of the card');
       if (options.cap === 2000 && !options.slides) await snap(h, 'fix-frame-try');
       // With a count to check, Check is in sight with the field.
       await h.frame.locator('.step[data-state="now"] .try-it input').pressSequentially('5');
@@ -739,6 +766,51 @@ test('inline on a phone, a step taller than the view, with a photo of its own, s
       assert.ok(px > 600, `the step, with its model, is ${px}px tall`);
       const s = await inSight(h, { model: '.rig-stage', step: '.step-list button[aria-current="step"]' });
       assert.deepEqual(s.out, [], JSON.stringify({ ...options, ...s }));
+      assert.deepEqual(errors(h), []);
+    } finally {
+      await h.tab.close();
+    }
+  }
+});
+
+// The same list without the model: a photo in a step makes it as long, one with neither fits the screen with its buttons
+// at its foot, and from 600px, or in full screen, they are at the foot of any.
+test('inline on a phone, the buttons go with the step in play in a list with photos too, and are at the foot of a list with none; at the foot of both in a wider chat and in full screen', { timeout: 90000 }, async () => {
+  const photo = { ...PHOTO.lesson, width: 800, height: 600 };
+  const { lesson } = results['balisong-y2k'].result.structuredContent;
+  const how = lesson.blocks.find((b) => b.id === 'how');
+  const flat = { ...lesson, blocks: [{ ...how, diagram: undefined, tries: undefined, items: how.items.map(({ rig, t, highlight, ...item }) => item) }] };
+  for (const [start, media, where] of [
+    [() => inChat({ below: 900, scroll: 'box' }), { 'how:0': photo, 'how:2': photo }, 'the step in play'],
+    [() => inChat({ below: 900, scroll: 'box' }), {}, 'the foot'],
+    [() => inChat({ screen: { width: 760, height: 800 }, width: 717, touch: false, below: 900 }), { 'how:0': photo }, 'the foot'],
+    [() => fullScreen(), { 'how:0': photo }, 'the foot'],
+  ]) {
+    const h = await start();
+    try {
+      await h.tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture(800, 600) }));
+      await teach(h, 'balisong-y2k', { lesson: flat, media });
+      await walkTo(h, 'step-how');
+      assert.equal(await h.frame.locator('#step-how .steps-rig').count(), 0, 'no model here');
+      const said = `${where}, at ${h.width ?? h.screen.width}px, ${Object.keys(media).length} photos`;
+      const next = '#step-how .acts [data-primary]';
+      for (let i = 0; i < how.items.length; i++) {
+        if (i) await tap(h, ['main']);
+        assert.equal(await h.frame.locator('#step-how .step-list button[aria-current="step"]').evaluate((b) => [...b.closest('ol').children].indexOf(b.parentElement)), i);
+        assert.equal(await buttonsIn(h), where, `step ${i + 1}: ${said}`);
+        if (where === 'the step in play') await withButtons(h, `step ${i + 1}: ${said}`);
+        const s = await inSight(h, { step: '.step-list button[aria-current="step"]', next: '.acts [data-primary]' });
+        if (i) assert.deepEqual(s.out, [], `the step and the way on are in sight, step ${i + 1}: ${said}: ${JSON.stringify(s)}`);
+      }
+      // The keyboard goes with them: Previous again and again, by the same key.
+      await h.frame.locator('#step-how .acts').getByRole('button', { name: 'Previous' }).focus();
+      for (let i = how.items.length - 1; i > 0; i--) {
+        const has = await h.frame.evaluate(() => document.activeElement.textContent.trim());
+        assert.equal(has, 'Previous', `on step ${i + 1}: ${said}`);
+        await h.frame.locator(':focus').press('Enter');
+        await settled(h);
+      }
+      assert.ok(await h.frame.locator(next).evaluate((b) => b === document.activeElement), `on the first step, where there is no Previous, it is on Next: ${said}`);
       assert.deepEqual(errors(h), []);
     } finally {
       await h.tab.close();
@@ -845,9 +917,11 @@ test('a phone turned on its side on the 3D steps puts the model beside them, and
       await turn(780, 390);
       const beside = await boxes();
       assert.ok(beside.model.x < 390 && beside.step.x > 390, `side by side: ${JSON.stringify(beside)}`);
+      assert.equal(await buttonsIn(h), 'the foot', 'on its side');
       await turn(390, 780);
       const over = await boxes();
       assert.ok(over.model.bottom <= over.step.top && wholly(h, over.model) && wholly(h, over.step), `the model over the step, both on the screen: ${JSON.stringify(over)}`);
+      assert.equal(await buttonsIn(h), h.full ? 'the foot' : 'the step in play', 'turned back');
       assert.deepEqual(errors(h), []);
     } finally {
       await h.tab.close();
@@ -1157,7 +1231,7 @@ test('in the chat, once the frame fits a card that opened, the chat stays where 
 
 // Under a cap the page passes, the frame is as tall as the cap from one long card to the next: it has its size when the
 // card opens, and what the chat does to it later has nothing to do with the card.
-for (const [screen, width, cap] of [[{ width: 760, height: 700 }, 717, 500], [{ width: 760, height: 700 }, 717, 600], [PHONE, 390, 500], [PHONE, 390, 600]]) {
+for (const [screen, width, cap] of [[{ width: 760, height: 700 }, 717, 500], [{ width: 760, height: 700 }, 717, 560], [PHONE, 390, 500], [PHONE, 390, 600]]) {
   test(`at ${width}px, once a card taller than a ${cap}px cap has opened after another, the chat stays where the student scrolls it as it gets narrower`, { timeout: 90000 }, async () => {
     const h = await inChat({ screen, width, touch: width < 600, cap, below: 2400, scroll: 'box' });
     try {

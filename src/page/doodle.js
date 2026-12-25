@@ -620,6 +620,12 @@ export function fitDrawings() {
   made.clear();
 }
 
+// How wide a drawing is for its height, without its words.
+export function shapeOf({ shapes }) {
+  const [x0, y0, x1, y1] = extent(shapes.flatMap((s) => outline(s, 1).pts));
+  return (x1 - x0) / Math.max(1, y1 - y0);
+}
+
 // The last layout of each diagram, and what it was laid out for: every card of a deck may show the same one.
 const laid = new WeakMap();
 
