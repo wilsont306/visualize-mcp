@@ -115,6 +115,26 @@ test('the six pictures are drawn at every width and moment: each name points at 
   }
 });
 
+test('in a low window a picture is no higher than it may be, and all its names have a place in it', () => {
+  for (const [name, picture] of PICTURES) {
+    const m = model(picture);
+    for (const W of [345, 460, 620, 646]) {
+      const free = layout(m, W, measure);
+      for (const high of [190, 204, 260]) {
+        const l = whole(placing(m, frame(m, W, measure, 1, high)));
+        assert.equal(l.H, Math.min(free.H, high), `${name}, ${W}px`);
+        assert.equal(l.faults, 0, `${name}, ${W} by ${high}: no name’s line crosses another`);
+        assert.equal(l.names.length, free.names.length, `${name}, ${W} by ${high}: a name for each part`);
+        const at = l.names.map(({ side, end: [, b] }) => [side, b]);
+        for (const [side, b] of at) {
+          assert.ok(b >= 8 && b <= l.H - 8, `${name}, ${W} by ${high}: a name at ${b}`);
+          assert.equal(at.filter(([s, c]) => s === side && Math.abs(c - b) < 16).length, 1, `${name}, ${W} by ${high}: two names touch`);
+        }
+      }
+    }
+  }
+});
+
 test('the flat page is the cut: the points of a cut face, and the front edges of the walls behind it, lie on the same dot on the page and in 3D', () => {
   const near = ([a, b], [c, d]) => Math.hypot(a - c, b - d) < 0.01;
   /** How far a point is from an outline. */

@@ -407,13 +407,15 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     ground.replaceChildren(fade, svg('path', { d: squares(v, square), stroke: look.rule, fill: 'none' }), svg('rect', { y: from - 2, width: l.W, height: Math.max(0, to - from), fill: `url(#${id})` }));
   }
   const box = () => ({ viewBox: `0 0 ${l.W} ${l.H}` });
-  /** The size is known at once from the width, so nothing jumps when the drawing comes. */
+  /** How tall it may be, by the page's own rule: a low window needs room for the answers too. */
+  const tallest = () => parseFloat(getComputedStyle(node).maxHeight);
+  /** The size is known at once from the width and the window's height, so nothing jumps when the drawing comes. */
   function size(W) {
     point(null); // what a hand rests on may lie elsewhere now,
     drawn = {}; // and nothing can be pointed at before it is drawn again
     now = style();
     look = LOOKS[now.dark ? 'dark' : 'light'];
-    l = { ...frame(m, W, measure, now.text), far: [] };
+    l = { ...frame(m, W, measure, now.text, tallest()), tallest: tallest(), far: [] };
     const colours = Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW });
     for (const it of [node, list]) for (const [key, value] of colours) it.style.setProperty(`--scene-${key}`, value);
     for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
@@ -810,10 +812,10 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     if (!calm() && Math.abs(to - was) === 1) await move(was, to, () => mine === round);
     if (mine === round) await draw();
   });
-  // Its size goes by the width it gets, and it is drawn once it comes near the view.
+  // Its size goes by the width it gets and by how tall it may be, and it is drawn once it comes near the view.
   const fit = guarded(() => {
     const W = node.clientWidth;
-    if (W && W !== l?.W) size(W);
+    if (W && (W !== l?.W || tallest() !== l.tallest)) size(W);
   });
   const watch = guarded((entries) => {
     inView = entries.at(-1).isIntersecting;
@@ -831,6 +833,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     list,
     model: m,
     size,
+    fit,
     draw,
     /** The same again, once the page has another look. */
     repaint: guarded(() => {

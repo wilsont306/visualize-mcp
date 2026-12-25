@@ -554,7 +554,8 @@ export function start() {
         say(wordsShown(comment));
         // It comes into view, with the main button after it where both fit, once what told it is done with the card: the
         // answer locked, and the foot with its next buttons.
-        queueMicrotask(() => inView(() => showWithActs(comment)));
+        const { beside } = c;
+        queueMicrotask(() => inView(() => (beside ? showInTurn(c.acts, comment, beside) : showWithActs(comment))));
       },
       // What a comment says in a sentence or two, after its label (lead), if any. back: the review asks it again, and the
       // last sentence says so. write: how its words are set. Null with neither.
@@ -570,6 +571,7 @@ export function start() {
       },
       // While the student goes on to another step, what a comment says is neither read out nor brought into view.
       leaving: false,
+      beside: null, // what a comment is about, while that has to stay in view with it, before the comment itself where both don't fit
       // Takes the comments away, all of them, or all but a hint (keepHint): what a check said goes with the answer it
       // was about, and the hint is for the next try.
       clear({ keepHint = false } = {}) {
@@ -597,7 +599,7 @@ export function start() {
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
-      seat: null, // puts right a part that goes by where the page is shown (the steps' 3D model) or by touch (lines of code)
+      seat: null, // puts right a part that goes by where the page is shown (the steps' 3D model, how tall a picture in 3D is) or by touch (lines of code)
       next: () => advance(step),
     };
     // A press while the primary is off says why and goes to the field that puts it right, or to the first item to move.
@@ -1564,7 +1566,7 @@ export function start() {
         finish('right');
       });
       c.secondary(skipWhy);
-      box.focus();
+      box.focus({ preventScroll: Boolean(v.prove) }); // a picture stays in view
     }
     pose();
     return () => ({ r: last, shown });
@@ -1656,7 +1658,8 @@ export function start() {
       told.replaceChildren(...[then && el('p', {}, el('b', {}, rich(then))), more && k !== proof && el('p', {}, rich(more))].filter(Boolean));
       told.hidden = !told.childElementCount;
     }
-    const bring = () => inView(() => showWithActs(picture.node));
+    // The picture is in view, and with it the words of its step and the buttons, as far as there is room.
+    const bring = () => inView(() => showInTurn(c.acts, told, picture.node));
     // The picture goes to step k. Its words are there at once, before anything moves.
     function turnTo(k) {
       tellStep(k);
@@ -1673,6 +1676,7 @@ export function start() {
       c.primary(nextAfter(k), () => k < proof && toProof(k + 1));
       c.busy(k === 0 || k === proof);
       await over;
+      await cardBack();
       if (!proved || picture.stage !== k) return;
       if (!k) say(`Now in 3D: ${[...letters.keys()].filter((id) => picture.model.at(0).some((g) => g.id === id && !g.hidden)).map((id) => names.get(id)).join(', ')}.`);
       c.busy(false);
@@ -1682,7 +1686,9 @@ export function start() {
       const then = proved;
       proved = null;
       c.leave = ({ covered } = {}) => !covered && picture.leave(0);
+      c.beside = picture.node; // the student sees what the verdict rests on
       then();
+      c.beside = null;
     }
     // After the proof: on to the picture's other steps, and back. The answer and the verdict go with the proof.
     function foot(k) {
@@ -1691,8 +1697,8 @@ export function start() {
       c.secondary(k > proof && back);
     }
     function walk(k) {
-      turnTo(k);
       foot(k);
+      turnTo(k);
     }
     back.addEventListener('click', () => walk(picture.stage - 1));
     // The picture can't be drawn: the note stands in its place, and the lesson goes on. An answer that is given still gets its
@@ -1711,6 +1717,7 @@ export function start() {
     }
 
     c.repaint = picture.repaint;
+    c.seat = picture.fit;
     c.back = () => {
       if (!picture.near) return false;
       picture.leave();
@@ -3057,6 +3064,8 @@ export function start() {
   // has the frame as tall as the page: it scrolls the frame, out of the page's sight.
   let behind = null;
   const cardTop = () => steps[at].row.getBoundingClientRect().top;
+  const forCard = []; // what goes on once the card has its place back
+  const cardBack = () => panel && new Promise((go) => forCard.push(go));
   let openedBy = null; // the end of the rail that Contents was opened from, for the keyboard to go back to
   function openPanel(name, { step, from = null } = {}) {
     const due = inlineInChat() && Math.abs(frameOff()) > 1; // the chat has yet to fit the frame to the card
@@ -3091,6 +3100,7 @@ export function start() {
     panel = behind = null;
     placePanels();
     fit(); // the card may have changed behind it
+    for (const go of forCard.splice(0)) go();
     if (!back) return;
     const place = () => (y ? scrollY + cardTop() - top : 0);
     if (paced) inView(() => land(steps[at], place()));

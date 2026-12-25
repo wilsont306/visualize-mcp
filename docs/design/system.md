@@ -119,6 +119,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
+| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and answers leave, and never less than 190 |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
@@ -436,7 +437,8 @@ Five kinds. One state set for all of them.
 - Segments: 36 tall (44 on touch), `--ds-cap`/600, group edge 1px `--ds-control`, radius 8; chosen: `--ds-text` ground,
   `--ds-on-mark` label.
 - Before the group, its label, "How sure?" (`--ds-cap`, `--ds-text-2`). It takes Skip's place: Skip is there until there is
-  an answer.
+  an answer. Where the row is too short for all of it, as beside "Check in 3D" in a window of 620px, the label goes over
+  the segments and the main button stays beside them.
 - The first check of a question asks it: not a second try, and not a practice problem, which has its own hints.
 - On a segment, the arrows choose and Enter checks, as on an answer.
 - Off in Settings ("Just check"): no segments, and Skip stays.
@@ -656,6 +658,8 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
 - **The proof comes before the verdict.** Until the picture has shown the answer (`guess.after`), no word and no mark says
   how it went, on the card, in the rail or in the outline. There is one try. "Show me" stands where other questions have
   "Skip": it goes the same way and counts as skipped.
+- **In view:** at each press the picture comes into view with the words of its step and the buttons. Where they don't all fit the
+  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words.
 - **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
@@ -673,7 +677,7 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   student was on; the next step and Back go back first, and then begin. The switch is away meanwhile. In the whole
   lesson Esc leads back in the picture the keyboard is in, else in the one where the student went near a part last.
 - **Settings or Contents in the card's place** change nothing in it: the picture is as it was when the card is back, near a part
-  or on its way to the proof, and how the answer went is still not said. Going on to another step before the proof does
+  or on its way to the proof, and how the answer went is not said before that. Going on to another step before the proof does
   settle the answer, as it was given; the picture is at its proof when the student is back.
 - **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
   that moved 5px is none: it was for the page. Nor is the second of two within 300ms in one place: what it meets has only
@@ -707,7 +711,7 @@ properties of its own, and no rule outside `.scene` uses them:
 
 | Size | Value |
 |---|---|
-| Height | 250 to 340px with names beside the thing, 190 to 300px with letters. It is known from the width, before anything is drawn |
+| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 190px, so that the question, the picture and three answers fit over the foot. It is known from the width and the window, before anything is drawn |
 | Names | 13px, weight 560, lines 16px apart; they grow with the Text setting. A ring is 23px, and at most 27px |
 | Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
 | Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px |
