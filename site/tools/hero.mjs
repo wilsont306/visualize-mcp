@@ -44,7 +44,17 @@ function clashes() {
   const names = all('.name').map((e) => [`“${e.textContent}”`, place(e, 4, 2)]), others = [['the way back', '.about button'], ['what is said about it', '.about div'], ['the button of the story', '.tell']].flatMap(([what, where]) => all(where).map((e) => [what, place(e)])), [line] = all('.seam');
   for (const [what, [left, top, right, bottom]] of [...names, ...others]) if (left < 0 || top < 0 || right > W || bottom > H) found.push(`${what} leaves the box`);
   if (line && !line.matches('.near > *')) { const [left, , right] = place(line.querySelector('i')), foot = Math.min(...[...line.children].map((e) => place(e)[1])), x = (left + right) / 2; others.push(['the line', [x - 1, 0, x + 1, H]], ['the foot', [0, foot, W, H]]); }
+  frame.querySelectorAll('.marks g:not(.off) circle').forEach((dot, i) => { const [x, y] = ['cx', 'cy'].map((v) => +dot.getAttribute(v)); if (x < 0 || y < 0 || x > W || y > H) found.push(`the line of ${names[i][0]} leads out of the box`); });
   names.forEach(([what, a], i) => { for (const [other, b] of [...names.slice(i + 1), ...others]) if (on(a, b)) found.push(`${what} on ${other}`); }); return found;
+}
+// The same up at whatever one can click on, named or not: at a place every twelve pixels, across and down. For a reader who wants no movement, since he is up there at once.
+function everywhere(stage) {
+  const canvas = stage.querySelector('canvas'), { left, top, width, height } = stage.getBoundingClientRect(), found = new Set();
+  for (let y = 6; y < height; y += 12) for (let x = 6; x < width; x += 12) {
+    canvas.dispatchEvent(new MouseEvent('click', { clientX: left + x, clientY: top + y, bubbles: true })); if (!stage.classList.contains('near')) continue;
+    for (const one of window.clashes()) found.add(`${one}, up at ${stage.querySelector('.about b').textContent}`); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  }
+  return [...found];
 }
 
 /* ---- From outside ---- */
@@ -88,6 +98,8 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
     await page.setViewportSize(box(size)); await to(100); await frames(page, 5); await crisp(page); const shots = []; for (const what of ['live', 'still']) { await show(what); await frames(page, 2); shots.push(await page.locator('.hero-card').screenshot()); } await show('all');
     const { by, moved } = await apart(...shots); assert.deepEqual(moved, [], `${size}: the still picture does not lie on the live one`); assert.ok(by < LIKE, `${size}: the still picture is another one (${by.toFixed(1)}), make it again with still.mjs`);
   }
+  // Wherever one goes up to, names keep clear and lead to something in the box.
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await to(0); for (const size of use.sizes.slice(0, 2)) { await page.setViewportSize(box(size)); await frames(page, 4); assert.deepEqual(await stage.evaluate(everywhere), [], size); } await page.emulateMedia({ reducedMotion: 'no-preference' });
   await to(rest); await page.evaluate(() => { window.it.blind = true; }); const names = await there();
   // Who points at the end of a name's line means that name.
   if (use === COMPUTER) for (const [i, one] of names.entries()) {
