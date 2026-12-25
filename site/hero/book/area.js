@@ -45,9 +45,9 @@ export default function page({ spot, u, W, H, phone, letters }) {
   flat(part(0, full), GREY[1]); hatched(part(full, EXACT)); p.line([tray(full, 0), tray(full, 1)]); if (L.lying) all.reduce((v, { w, h }) => { p.line([tray(v, 0), tray(v, 1)]); return v + w * h; }, 0);
   p.line(part(0, EXACT), { closed: true, wide: 2.1 });
 
-  // The letters; that of the exact area points at its frame, not at the gap in it. And the caption: before the graph if there is room, else under the equation; on a phone under the tray, clear of the tag.
-  p.letters(letters.map((n) => ({ ...n, end: { curve: on(1.3, height(1.3)), exact: phone ? [n.x - 11, tray(0, 1)[1]] : [tray(0, 1)[0], n.y] }[n.part] ?? n.end })));
-  const big = W >= 960, words = ['Figure 8.2', ...(big ? ['Find the area', 'under the curve.'] : ['Find the area.']), `Name A to ${'ABCDEF'[letters.length - 1]}.`];
+  // The letters: that of a slice points past the dot beside it, that of the exact area at its frame and not at the gap in it. And the caption: before the graph if there is room, else under the equation; on a phone under the tray, clear of the tag.
+  p.letters(letters.map((n) => ({ ...n, end: { curve: on(1.3, height(1.3)), slice: on(1.36, .75), exact: phone ? [n.x - 11, tray(0, 1)[1]] : [tray(0, 1)[0], n.y] }[n.part] ?? n.end })));
+  const big = !phone && W >= 960, words = ['Figure 8.2', ...(big ? ['Find the area', 'under the curve.'] : ['Find the area.']), `Name A to ${'ABCDEF'[letters.length - 1]}.`];
   if (phone) words.forEach((line, i) => p.text(10, tray(0, 0)[1] + 16 + 15.5 * i, [line], { size: 13, bold: !i }));
   else if (ox > 165) p.text(24, 36, words, { size: big ? 16 : 14 }); else p.text(ox + (big ? 24 : 14), foot + (big ? 40 : 32), words, { size: big ? 16 : W < 700 ? 13 : 14 });
   if (big) p.text(24, H - 18, ['143'], { size: 14 });
