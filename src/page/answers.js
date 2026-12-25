@@ -375,7 +375,10 @@ function divided(t, question) {
   const [power, minus, n] = t.match(/^(-?)10\^([-+]?\d{1,2})(?![\d.,^])/) ?? [];
   if (power && !raised(question).includes(`10^${n}`)) return `${minus}1e${n}${t.slice(power.length)}`;
   const [all, sign, whole = 0, a, b] = t.match(/^([-+]? ?)(?:(\d+) )?(\d+) ?\/ ?(\d+)(?![\d.,/])/) ?? [];
-  if (!all || !(+b) || a % b === 0 || new RegExp(`(?<!\\d)${a}(?!\\d)\\D{1,16}(?<!\\d)${b}(?!\\d)`).test(spelled(question))) return t;
+  if (!all || !(+b) || a % b === 0) return t;
+  // Its two numbers side by side in the question, as in "2 of 5 marbles are red", are no fraction yet: that is the answer.
+  const near = spelled(question).match(new RegExp(`(?<!\\d)${a}(?!\\d)(\\D{1,16})(?<!\\d)${b}(?!\\d)`))?.[1];
+  if (near && (/^ ?[/÷:] ?$|^\}\{$|\bover\b|\bdivided\b/i.test(near) || (/\bby\b/i.test(near) && /\bdivide\b/i.test(question)) || /\bdecimal\b/i.test(question))) return t;
   return `${sign}${+whole + a / b}${t.slice(all.length)}`;
 }
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
@@ -399,12 +402,13 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
 export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
 // Whether a number that was typed is the right one, given what readNumber made of it: also as a percentage where none was
-// asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two.
+// asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two. An answer
+// of one digit is not taken for a rounded one: 1/9 is not 0.1.
 export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
   if (isNear(given, answer, tolerance)) return true;
-  if (/[%％٪]/.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
+  if (/[%％٪]|\bper ?cent\b/i.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
   const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
-  return decimals > 0 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
+  return decimals > 0 && String(answer).replace(/^-?[0.]+|\./g, '').length > 1 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
 }
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
@@ -465,6 +469,8 @@ function askedIn(question) {
     const words = question.slice(index + lead.length).split(/\s+/).slice(0, 4).map((w) => w.replace(/[?.,;:!)]+$/, ''));
     if (/^(?:an?|the|in)$/i.test(words[0])) continue;
     for (let n = words.length; n > 0; n--) {
+      // "How many days in a week?" asks for days, and not for days times inches.
+      if (words.slice(1, n).some((w, k) => /^in$/i.test(w) && !/^(?:cubic|cu|square|sq|per)\.?$/i.test(words[k]))) continue;
       const unit = unitOf(words.slice(0, n).join(' '));
       if (unit === null) continue;
       found = unit;

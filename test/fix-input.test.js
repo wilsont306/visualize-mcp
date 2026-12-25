@@ -54,6 +54,18 @@ test('a number may be typed as a fraction, but not as the sum the question sets,
   const cases = { '1/2': 0.5, '1 1/2': 1.5, '½': 0.5, '2¾': 2.75, '-3/4': -0.75, '1/2 kg': 0.5, '٥': 5, '५': 5, '５': 5, '٢٫٥': 2.5, '۱۲': 12, '১২': 12 };
   for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed, { unit: 'kg' }), value, typed);
   for (const [typed, question] of [['12/4', 'How many each?'], ['1/2', 'What is 1/2 as a decimal?'], ['1/2', 'What is ½ as a decimal?'], ['7/2', 'Divide 7 by 2.'], ['7/2', 'What is 7 ÷ 2?']]) assert.ok(Number.isNaN(readNumber(typed, { question })), `${typed}: ${question}`);
+  for (const [typed, question, value] of [
+    ['2/5', '2 of 5 marbles are red. What is the probability of red?', 0.4],
+    ['1/2', 'A road goes up 1 m for every 2 m. What is its slope?', 0.5],
+    ['7 days', 'How many days in a week?', 7],
+    ['60 minutes', 'How many minutes in an hour?', 60],
+    ['1000 g', 'How many grams in a kilogram?', 1000],
+    ['12 months', 'How many months in a year?', 12],
+  ]) assert.equal(readNumber(typed, { question }), value, `${typed}: ${question}`);
+  for (const [typed, question] of [['2/5', '2 of 5 marbles are red. Write the chance as a decimal.'], ['1/2', 'What is $\\frac{1}{2}$ as a number?'], ['3 in', 'How many days in a week?']]) assert.ok(Number.isNaN(readNumber(typed, { question })), `${typed}: ${question}`);
+  const taken = (typed, answer) => isRightNumber(typed, readNumber(typed), { answer });
+  for (const [typed, answer] of [['1/3', 0.33], ['2/3', 0.67], ['1/7', 0.14], ['1/12', 0.083], ['4/3', 1.3], ['75 percent', 0.75], ['75 per cent', 0.75], ['75 Percent', 0.75], ['1/10', 0.1]]) assert.ok(taken(typed, answer), `${typed} for ${answer}`);
+  for (const [typed, answer] of [['1/9', 0.1], ['2/9', 0.2], ['1/6', 0.2], ['6/11', 0.5], ['1/99', 0.01], ['1/19', 0.05], ['7 percent', 0.75]]) assert.ok(!taken(typed, answer), `${typed} for ${answer}`);
   assert.equal(readNumber('7/2', { question: 'A rope of 14 m is cut into 4. How long is a piece?' }), 3.5);
   const powers = { '10^3': 1000, '10³': 1000, '10^-3': 0.001, '3 x 10^5': 3e5, '- 8': -8, '2/4': 0.5, '7/64': 0.109375 };
   for (const [typed, value] of Object.entries(powers)) assert.equal(readNumber(typed), value, typed);

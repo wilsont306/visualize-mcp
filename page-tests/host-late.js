@@ -287,6 +287,33 @@ test('on a phone in full screen a double tap goes one step on, at any pace of on
   }
 });
 
+test('on a phone the second tap of two goes no further where the Next line comes up under it', async () => {
+  let there = 0;
+  for (const [example, height] of [['python-basics', 660], ['python-basics', 844], ['quicksort', 660]]) {
+    const { tab, frame, setContext } = await open(null, { example, width: 390, touch: true, context: { ...FULL, platform: 'mobile' }, before: ({ tab: t }) => t.context().route(/cdn\.jsdelivr\.net/, (route) => route.abort()) });
+    await tab.setViewportSize({ width: 390, height });
+    setContext({});
+    await steady(frame);
+    const first = await at(frame);
+    const { x, y, width, height: tall } = await primary(frame).boundingBox();
+    await wait(500);
+    await frame.evaluate(() => {
+      document.addEventListener('click', ({ clientX, clientY }) => setTimeout(() => {
+        const under = document.elementFromPoint(clientX, clientY);
+        globalThis.__under = under.closest('#next') ? 'next' : '';
+        under.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY }));
+      }, 130), { once: true, capture: true });
+    });
+    await tab.mouse.click(x + width / 2, y + tall / 2);
+    await wait(700);
+    there += (await frame.evaluate(() => globalThis.__under)) === 'next';
+    const then = await at(frame);
+    assert.notEqual(then, first, 'the first tap counts');
+    assert.equal(await frame.locator('#map-list [data-step]').evaluateAll((rows, id) => rows.findIndex((r) => `step-${r.dataset.step}` === id), then) - (await frame.locator('#map-list [data-step]').evaluateAll((rows, id) => rows.findIndex((r) => `step-${r.dataset.step}` === id), first)), 1, `${example} at ${height}: one step on`);
+  }
+  assert.ok(there, 'the Next line was under one of them');
+});
+
 test('a press beside the opened names only closes them; beside names that came by themselves it counts', async () => {
   const quiz = { type: 'quiz', id: 'pick', title: 'Which one', sources: [1], questions: [{ kind: 'choice', q: 'Which one is it?', options: ['This', 'That', 'Those', 'None'], answer: 0, why: [null, 'No.', 'No.', 'No.'], because: 'It is this one.' }] };
   const { tab, frame } = await open([quiz, note(1)]);
