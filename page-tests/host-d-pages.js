@@ -648,7 +648,9 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
     const card = now(frame);
     const blocks = ['quiz', 'practice'].map((type) => blockOf('python-basics', type));
     const [quiz] = blocks;
-    await show(host, { example: 'python-basics', lesson: { blocks } });
+    // One of the problems shows a drawing, which is no step here.
+    const drawing = { ...blockOf('python-basics', 'diagram'), step: false };
+    await show(host, { example: 'python-basics', lesson: { blocks: [...blocks, drawing] } });
     await press(frame);
     const answer = (q, right) => card.locator('.opt').nth(right ? q.answer : q.answer === 0 ? 1 : 0).click();
     const [first, second, third] = quiz.questions;
