@@ -3,8 +3,8 @@ import { TAU, V, Pile, cut, disc, field, hyp, reader, steps } from '../sheets.js
 import { letters, long, shapes } from '../letters.js';
 import { ARROW, BADGE, CHARGES, FLAT, LOWER, RADIUS, SHEETS, WRITTEN, block, charge, edge, formula, free, height, hoop, kept, moments, pair, plan, seen } from '../plans/sn2.js';
 
-// NEAR: from how many pixels to a unit one sees what is only there up close. Each kind of atom has its colour wherever it is: [low, high], the colour of its lines, and its colour in print. Blue is what comes, coral what goes, and violet the two groups that stay with the carbon.
-const NEAR = 90, INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
+// Each kind of atom has its colour wherever it is: [low, high], the colour of its lines, and its colour in print. Blue is what comes, coral what goes, and violet the two groups that stay with the carbon.
+const INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
   C: [[0x27325a, 0x7685b4], INK, 0x5f6d9b], O: [[0x3f6fca, 0xb2ccf8], 0x24407e, 0x9dbcf1], H: WHITE, Ho: WHITE, Br: [[0xa9382f, 0xf09480], 0x7a2323, 0xf09a86], Me: [[0x8a83cc, 0xdcd8f8], 0x57519a, 0xcfcaf3], Et: [[0x554da3, 0xa49de2], 0x3a3479, 0x9d96dd],
   hill: [0xdff3ec, 0x74bfae], hillInk: 0x0f4744, bar: 0xe9edf6, hoop: 0x8f84e6,
 };
@@ -12,6 +12,7 @@ const NEAR = 90, INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6
 const DISCS = { flat: [-.86, -.60, -.34, -.08, .18, .40, .58], big: [-.86, -.62, -.36, -.10, .16, .40, .60, .76], small: [-.80, -.46, -.12, .20, .48, .72] }, LEAN = .2;
 
 export function* parts(phone) {
+  const NEAR = phone ? 55 : 100;         // so many pixels to a unit has one up close, and the whole picture never
   const L = plan(phone), eye = V(...reader(L.eye)), [before, halfway, after] = moments(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use });
 
   /* The hill: sheets one before the other, each a little lower than the one behind it, and on them what it is. */

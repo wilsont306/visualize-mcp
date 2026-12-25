@@ -24,7 +24,7 @@ const known = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 function pieces(page, { eye, names }, phone, u, more = 0) {
   const W = ACROSS * u + more, H = DOWN * u + more, spot = spots(eye, u, W, H), letters = [...names].sort((a, b) => clock(a[2]) - clock(b[2])).map(([part, at, [x, y]]) => ({ part, end: spot(at), x: W / 2 + x * u, y: H / 2 + y * u })), all = []; let part;
   const [, defs, body] = page({ spot, u, W, H, phone, foot: 0, letters }).match(/^<defs>(.*?)<\/defs><g class="sheet"><rect [^>]*\/>(.*)<\/g>$/s);
-  for (const [tag, words] of body.matchAll(/<text[^>]*>([^<]*)<\/text>|<[^>]+>/g)) {
+  for (const [tag, words] of body.matchAll(/<text[^>]*>(.*?)<\/text>|<[^>]+>/g)) {
     const opens = known(tag, 'data-part'), lead = known(tag, 'class') === 'lead';
     if (opens) part = opens; else if (part && tag === '</g>') part = undefined;
     else if (words !== undefined) { const slant = known(tag, 'transform')?.match(/^matrix\((.*) (\S+) (\S+)\)$/); all.push({ part, words, at: (slant ? slant.slice(2) : [known(tag, 'x'), known(tag, 'y')]).map(Number), slant: slant?.[1], size: +known(tag, 'font-size'), from: known(tag, 'text-anchor') ?? 'start' }); }
