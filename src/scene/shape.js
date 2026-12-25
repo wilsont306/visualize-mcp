@@ -26,11 +26,13 @@ export function curve(points, closed, per = 6) {
     const p = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const t = [0];
     for (let k = 1; k < 4; k++) t[k] = t[k - 1] + Math.max(1e-6, Math.sqrt(Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])));
-    const along = (a, b, ta, tb, u) => a.map((_, d) => (a[d] * (tb - u) + b[d] * (u - ta)) / (tb - ta));
+    const along = (a, b, i, j, u) => (a * (t[j] - u) + b * (u - t[i])) / (t[j] - t[i]);
     for (let k = 0; k < per; k++) {
       const u = mix(t[1], t[2], k / per);
-      const [a, b, c] = [0, 1, 2].map((j) => along(p[j], p[j + 1], t[j], t[j + 1], u));
-      out.push(along(along(a, b, t[0], t[2], u), along(b, c, t[1], t[3], u), t[1], t[2], u));
+      out.push(p[0].map((_, d) => {
+        const b = along(p[1][d], p[2][d], 1, 2, u);
+        return along(along(along(p[0][d], p[1][d], 0, 1, u), b, 0, 2, u), along(b, along(p[2][d], p[3][d], 2, 3, u), 1, 3, u), 1, 2, u);
+      }));
     }
   }
   if (!closed) out.push(points[n - 1]);
@@ -66,6 +68,26 @@ export function ribbon(run, wide) {
   return [...edge(-wide / 2), ...edge(wide / 2).reverse()];
 }
 
+/** Of many points which ones lie nearer than `reach` to a place: gives beside(p), their numbers from the first to the last. */
+export function finder(points, reach) {
+  const cells = new Map();
+  const of = (c) => Math.floor(c / reach);
+  points.forEach(([x, y], i) => {
+    const key = `${of(x)} ${of(y)}`;
+    if (cells.has(key)) cells.get(key).push(i);
+    else cells.set(key, [i]);
+  });
+  return ([x, y]) => {
+    const found = [];
+    for (let a = of(x) - 1; a <= of(x) + 1; a++) for (let b = of(y) - 1; b <= of(y) + 1; b++) for (const i of cells.get(`${a} ${b}`) ?? []) if (Math.hypot(points[i][0] - x, points[i][1] - y) < reach) found.push(i);
+    return found.sort((a, b) => a - b);
+  };
+}
+/** How far along its way each point of a line is. */
+export function ways(run) {
+  let sum = 0;
+  return run.map(([x, y], i) => (sum += i ? Math.hypot(x - run[i - 1][0], y - run[i - 1][1]) : 0));
+}
 /** The point a share t of the way along a line. */
 export function pointAlong(run, t) {
   const far = run.slice(1).map((p, i) => Math.hypot(p[0] - run[i][0], p[1] - run[i][1]));
@@ -135,25 +157,43 @@ function blown(l) {
     const d = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1;
     return { p, n: [(a[0] + b[0]) / d, (a[1] + b[1]) / d] };
   });
+  const [xs, ys] = [0, 1].map((d) => Float64Array.from(dots, (p) => p[d])); // every place asks all others
   for (const o of out) {
-    o.r = Infinity;
-    for (const q of dots) {
-      const [dx, dy] = [q[0] - o.p[0], q[1] - o.p[1]];
-      const in_ = -dx * o.n[0] - dy * o.n[1];
-      if (in_ > 1e-4 * most) o.r = Math.min(o.r, (dx * dx + dy * dy) / (2 * in_));
+    const [x, y] = o.p;
+    const [nx, ny] = o.n;
+    let r = Infinity;
+    for (let i = 0; i < xs.length; i++) {
+      const dx = xs[i] - x;
+      const dy = ys[i] - y;
+      const in_ = -dx * nx - dy * ny;
+      if (in_ > 1e-4 * most) r = Math.min(r, (dx * dx + dy * dy) / (2 * in_));
     }
-    if (o.r === Infinity) o.r = 0;
+    o.r = r === Infinity ? 0 : r;
   }
   // From one place to the next the circle can be much larger all at once, and there would be a step in the bag. So each takes after those
-  // beside it. own: as it was. near: evened too, but never more than its own. Near the outline that counts, or the ways in from two places would cross there.
-  const by = Math.max(1, Math.round(out.length / 16));
-  const beside = (all, i) => Array.from({ length: 2 * by + 1 }, (_, k) => all.at((i + k - by) % all.length));
-  const evened = (all) => all.map((_, i) => beside(all, i).reduce((a, b) => a + b, 0) / (2 * by + 1));
+  // beside it, but hardly grows by that: in a narrow tip there is no room, and the way in would come out again on the other side.
+  // own: as it was. near: evened too, but never more than its own. Near the outline that counts, or the ways in from two places would cross there.
+  const n = out.length;
+  const by = Math.max(1, Math.round(n / 16));
+  const evened = (all) => {
+    let sum = 0;
+    for (let k = -by; k <= by; k++) sum += all.at(k % n);
+    return all.map((_, i) => {
+      const mean = sum / (2 * by + 1);
+      sum += all[(i + by + 1) % n] - all.at((i - by) % n);
+      return mean;
+    });
+  };
   const own = out.map((o) => o.r);
-  const near = evened(own.map((_, i) => Math.min(...beside(own, i))));
-  evened(evened(own)).forEach((r, i) => Object.assign(out[i], { r, near: near[i], own: own[i] }));
+  const least = own.map((r, i) => {
+    for (let k = i - by; k <= i + by; k++) r = Math.min(r, own.at(k % n));
+    return r;
+  });
+  const near = evened(least);
+  evened(evened(own)).forEach((r, i) => Object.assign(out[i], { r: Math.min(r, ROOM * own[i]), near: near[i], own: own[i] }));
   return out;
 }
+const ROOM = 1.3; // so many times its own circle at most
 const GRID = 44;
 /** A bag as a landscape: the square of how deep it is (deep), and how that rises to the right and up, at places in rows and columns over it. */
 function landscape(l) {
@@ -254,15 +294,20 @@ export function evened(l, axis, lie) {
   const pts = lie ? l.map(([x, y]) => [y, x]) : l; // [across the line, along it]
   const along = [...new Set(pts.map((p) => p[1]))].sort((a, b) => a - b);
   const right = [];
+  // Which sides run through each stretch between two heights: a long outline has many of both.
+  const rank = new Map(along.map((h, i) => [h, i]));
+  const through = along.map(() => []);
+  pts.forEach((p, k) => {
+    const q = pts[(k + 1) % pts.length];
+    const [i, j] = [rank.get(p[1]), rank.get(q[1])];
+    for (let n = Math.min(i, j) + 1; n <= Math.max(i, j); n++) through[n].push([p, q]);
+  });
   for (let i = 1; i < along.length; i++) {
     const [a, b] = [along[i - 1], along[i]];
     // Between two corners both halves run straight, so two places on the way tell how wide it is at the ends.
     const wide = [0.25, 0.75].map((t) => {
       const h = mix(a, b, t);
-      const at = pts.flatMap((p, k) => {
-        const q = pts[(k + 1) % pts.length];
-        return p[1] > h !== q[1] > h ? [mix(p[0], q[0], (h - p[1]) / (q[1] - p[1]))] : [];
-      });
+      const at = through[i].flatMap(([p, q]) => (p[1] > h !== q[1] > h ? [mix(p[0], q[0], (h - p[1]) / (q[1] - p[1]))] : []));
       return at.length > 2 ? NaN : (Math.max(axis, ...at) - Math.min(axis, ...at)) / 2;
     });
     if (wide.some(Number.isNaN)) return l; // more than one stretch across: no simple bowl or bottle

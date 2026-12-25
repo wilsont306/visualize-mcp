@@ -371,6 +371,7 @@ test('a student who asked for less motion sees the thing in 3D, the page again a
     assert.equal((await at(frame, 0)).side, '3D');
     await turnTo(frame, 'Textbook');
     await turnTo(frame, '3D');
+    await frame.evaluate(() => new Promise((shown) => requestAnimationFrame(shown))); // each side is noted in the frame after it is there
     const turned = await watched(frame);
     assert.deepEqual([turned.grown, turned.drawn], [[0, 1, 0, 1], 0], 'it was never on its way from one to the other, and nothing had to be drawn');
     await press(frame);

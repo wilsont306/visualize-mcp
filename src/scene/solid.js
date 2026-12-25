@@ -94,17 +94,39 @@ function off(run, x, y) {
 }
 /** A liquid in a room that lies, in a bag or in a pipe isn't round with it: its surface is level. */
 const level = (g) => g.shape === 'fill' && ['lie', 'all', 'pipe'].includes(g.home.way);
-/** How far such a liquid goes back from a place on the page: to the round wall of its room. */
-function depthAt({ home }, x, y) {
-  if (home.way === 'pipe') return Math.sqrt(Math.max(0, (home.wide / 2) ** 2 - off(home.run, x, y) ** 2));
-  if (home.way === 'all') return home.squash * bagAt(home.loops, x, y);
-  let r = 0; // how wide the room is there
-  for (const l of home.loops)
+/** How far something round goes back from a place on the page. */
+function roundAt(g, x, y) {
+  if (g.way === 'pipe') return Math.sqrt(Math.max(0, (g.wide / 2) ** 2 - off(g.run, x, y) ** 2));
+  if (g.way === 'all') return g.squash * bagAt(g.loops, x, y);
+  const [u, v] = g.way === 'stand' ? [1, 0] : [0, 1]; // along its line, and across it
+  const [along, across] = u ? [y, x] : [x, y];
+  let r = 0; // how wide it is there
+  for (const l of g.loops)
     for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
       const [a, b] = [l[j], l[i]];
-      if (a[0] > x !== b[0] > x) r = Math.max(r, Math.abs(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]) - home.axis));
+      if (a[u] > along !== b[u] > along) r = Math.max(r, Math.abs(a[v] + ((b[v] - a[v]) * (along - a[u])) / (b[u] - a[u]) - g.axis));
     }
-  return chord(home.sides, r, y - home.axis, true);
+  return chord(g.sides, r, across - g.axis, true);
+}
+/** How far such a liquid goes back: to the round wall of its room. */
+const depthAt = ({ home }, x, y) => roundAt(home, x, y);
+/** From how far behind the page to how far behind it something is at a place on it, where it shows. */
+export function reachBack(g, x, y) {
+  if (g.way === 'back') return [g.back, g.back + g.far];
+  const half = g.way === 'coil' ? g.w / 2 : roundAt(g, x, y);
+  let middle = g.back;
+  if (g.run?.[0].length > 2) {
+    // Of a pipe that goes back on its way: where the nearest place of its line is.
+    let least = Infinity;
+    for (let i = 1; i < g.run.length; i++) {
+      const [a, b] = [g.run[i - 1], g.run[i]];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      const far = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y);
+      if (far < least) [least, middle] = [far, g.back + mix(a[2], b[2], t)];
+    }
+  }
+  return [middle - (g.cut ? 0 : half), middle + half];
 }
 /** Whether a part goes through a place that lies so deep behind the page. One in a row behind begins further back. less: as if it were so much thinner. */
 function reaches(q, x, y, deep, less = 0) {
@@ -200,10 +222,10 @@ export function* solids(pieces, turns, close) {
     nor[o + 1] = n[1];
     nor[o + 2] = n[2];
     if (!turned) return;
-    const { u, axis, cos, sin } = turned;
+    const { u, axis, cos, sin, out } = turned;
     const [a, z] = [p[u] - axis, p[2] - back];
     pos[o + u] = axis + a * cos + z * sin;
-    pos[o + 2] = (z * cos - a * sin - turned.back) * rise;
+    pos[o + 2] = (z * cos - (a - out) * sin) * rise - out * sin - turned.back; // what comes or goes does so in its own place
     nor[o + u] = n[u] * cos + n[2] * sin;
     nor[o + 2] = n[2] * cos - n[u] * sin;
   };
@@ -330,12 +352,13 @@ export function* solids(pieces, turns, close) {
       }
   }
   /** Round on every side, like a bag: all of it, or its back half. */
-  function blow({ loops, squash }, whole, inward, others, open) {
+  function* blow({ loops, squash }, whole, inward, others, open) {
     const all = loopsOf(others);
     // A little past the middle: the ways in from two sides don't meet in one point there.
     const ks = [...steps(HALF / 2, Math.ceil(turns(deepest(loops)) / 2)), HALF / 2 + 0.35];
     if (whole) ks.unshift(...ks.slice(1).map((k) => -k).reverse());
     for (const l of loops) {
+      yield;
       const ring = bag(l);
       /** A place on it before (side -1) or behind the page, and the way out there. edge: how near it is to the page, from 1 to 0, and how deep its own circle says that it is. */
       const on = (x, y, side, edge = 0, own = 0) => {
@@ -343,7 +366,8 @@ export function* solids(pieces, turns, close) {
         const long = Math.sqrt(out[0] ** 2 + out[1] ** 2 + out[2] ** 2) || 1;
         return [x, y, -side * squash * mix(out[2], own, edge), out[0] / long, out[1] / long, (-side * out[2]) / long];
       };
-      ring.forEach((a, i) => {
+      for (const [i, a] of ring.entries()) {
+        if (i % 12 === 11) yield;
         const b = ring[(i + 1) % ring.length];
         const at = (f, k) => {
           const edge = Math.max(0, 1 - Math.abs(k) / 0.6);
@@ -352,7 +376,8 @@ export function* solids(pieces, turns, close) {
           return on(x, y, k < 0 ? -1 : 1, edge, r * Math.sin(Math.abs(k)));
         };
         wall(all.length ? cuts(a.p, b.p, all) : [0, 1], ks, Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]), at, inward, all.length && open, { rows: true });
-      });
+      }
+      yield;
       // Where three sides meet, a gap can be left between them in the middle. The same once more in squares closes it, but for the back, which nobody sees.
       if (!whole && !inward) continue;
       const [x0, y0, x1, y1] = bounds([l]);
@@ -491,7 +516,7 @@ export function* solids(pieces, turns, close) {
       back = flat.way === 'back' ? -flat.far / 2 : 0;
       if (flat.way === 'coil') coil(flat);
       else if (flat.way === 'pipe') sweep(flat, true, false, []);
-      else if (flat.way === 'all') blow(flat, true, false, []);
+      else if (flat.way === 'all') yield* blow(flat, true, false, []);
       else if (round(flat.way)) spin(flat, true, false, []);
       else push(flat, false, []), caps(flat);
       turned = null;
@@ -513,7 +538,7 @@ export function* solids(pieces, turns, close) {
     if (g.way === 'coil') coil(g);
     else if (g.way === 'pipe') sweep(g, whole, false, others, open);
     else if (level(g)) pool(g, !g.cut, others, open);
-    else if (g.way === 'all') blow(g, whole, false, others, open);
+    else if (g.way === 'all') yield* blow(g, whole, false, others, open);
     else if (round(g.way)) spin(g, whole, false, others, open);
     else push(g, false, others, open);
     if (g.cut || g.way === 'back') {
@@ -523,6 +548,7 @@ export function* solids(pieces, turns, close) {
     for (const q of [...holes, ...bores]) {
       // The walls of a space, seen through the cut: only where there is something behind them, and no other space. A bore has
       // them here where it sticks out of its own part: a shell closes the air that is drawn too wide for the egg white.
+      yield;
       id = pieces.indexOf(q) + 1;
       back = q.back;
       const rest = [...holes, ...bores].filter((o) => o !== q && meet(o, q));
@@ -534,7 +560,7 @@ export function* solids(pieces, turns, close) {
       };
       const full = q.back > g.back; // in a row behind it isn't cut
       if (q.way === 'pipe') sweep(q, full, true, about, gone);
-      else if (q.way === 'all') blow(q, whole || full, true, about, gone);
+      else if (q.way === 'all') yield* blow(q, whole || full, true, about, gone);
       else if (round(q.way)) spin(q, whole || full, true, about, gone);
       else {
         push(q, true, about, gone);

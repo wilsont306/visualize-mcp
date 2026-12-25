@@ -2,9 +2,9 @@
 // on a switch on the picture goes from one to the other. A press on a part goes near it: the drawing is moved and enlarged, and drawn
 // again for that place meanwhile. Drawing is done in short pieces, one picture after another, so that a press never waits for it.
 // What a picture shows is worked out in src/scene/; the question round it is in lesson.js.
-import { drawing, growing, printing, rgb as channels, whole } from '../scene/draw.js';
+import { drawing, growing, printing, rgb as channels } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
-import { inked, model } from '../scene/model.js';
+import { inked, model, modelling, whole } from '../scene/model.js';
 import { CELL, frame, lead as leading, placing } from '../scene/names.js';
 import { itself, nearby, pressed, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
@@ -567,7 +567,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     if (!value) return;
     Object.assign(near, value);
     const sharp = guarded(async () => {
-      fine ??= model(given, 4);
+      fine ??= (await inPieces(() => modelling(given, 4), wanted)).value;
+      if (!fine) return;
       const done = await inPieces(() => drawing(fine.at(n), scaled(value.v, dots()), { look, lit: lit() }), wanted);
       if (!done.value) return;
       drawn.near = done.value;

@@ -2,10 +2,10 @@
 // all use this. For every dot it knows whose part is there, how near it is and which way it faces; ink runs where that changes.
 import { CORNERS, INK, LAMP, LOOKS, NOW, TONES, WIDTHS } from './look.js';
 import { clamp, mix } from './shape.js';
-import { isIn } from './model.js';
+import { isIn, whole } from './model.js';
 import { flatWho, spans } from './raster.js';
 import { solids, wire, WINDINGS } from './solid.js';
-import { wider } from './view.js';
+import { wholly, wider } from './view.js';
 
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 // Colours are mixed as light adds up, not as a screen counts it. The way back is a table, for every dot asks it.
@@ -44,13 +44,6 @@ function desk() {
     },
     leave: () => free.length < 2 && free.push(kept),
   };
-}
-/** Runs a drawing to its end at once. */
-export function whole(drawing) {
-  for (;;) {
-    const { done, value } = drawing.next();
-    if (done) return value;
-  }
 }
 export const draw = (pieces, view, how) => whole(drawing(pieces, view, how));
 export const print = (pieces, view, how) => whole(printing(pieces, view, how));
@@ -777,7 +770,8 @@ function* printed({ W, H, who, page, body, start, before, grown = 0 }, pieces, v
   const pen = ink.map((c, j) => mix(c, EDGE[j], clamp((grown - DARKER[0]) / (DARKER[1] - DARKER[0]), 0, 1)));
   const solid = [false, ...pieces.map((g) => !g.empty && g.shape !== 'spring')];
   const wet = [false, ...pieces.map((g) => g.shape === 'fill')];
-  const grey = [paper, ...pieces.map((g, i) => (solid[i + 1] ? paper.map((c, j) => mix(c, ink[j], (TONES[g.tone] ?? TONES.white)[2])) : paper))];
+  // Of a circle the page shows only what is in the cut: the others begin as bare paper, all of each.
+  const grey = [paper, ...pieces.map((g, i) => (solid[i + 1] && !g.turn ? paper.map((c, j) => mix(c, ink[j], (TONES[g.tone] ?? TONES.white)[2])) : paper))];
   yield;
   const step = WIDTHS.wave * k;
   const wave = (x, y) => Math.max(0, 1 - Math.abs(((y + k * 1.1 * Math.sin((x / k) * 0.8)) % step) - step / 2) / (0.75 * k));
@@ -806,7 +800,7 @@ function* printed({ W, H, who, page, body, start, before, grown = 0 }, pieces, v
   }, clean);
   // Of a spring there is only its wire, as a line.
   for (const g of pieces) {
-    if (g.shape !== 'spring' || g.hidden) continue;
+    if (g.shape !== 'spring' || g.hidden || g.turn) continue; // of a circle the page shows those in the cut, as of all else
     const { at } = wire(g);
     const run = Array.from({ length: 8 * WINDINGS + 1 }, (_, i) => at(i / 8)).map(([x, y, z]) => view.px(x, y, z * grown));
     stroke({ W, H, rgba }, run, 0.6 * k, pen);
@@ -819,7 +813,7 @@ function* printed({ W, H, who, page, body, start, before, grown = 0 }, pieces, v
 export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick = false, seen = false, turns } = {}) {
   // From near the edges just beside the picture count too: a rim runs along them.
   const pad = given.times > 1 && !seen && !quick ? (RIM + 1) * Math.ceil(given.dots ?? 1) : 0;
-  const view = pad ? wider(given, pad) : given;
+  const view = wholly(pad ? wider(given, pad) : given, pieces);
   const { W, H, times = 1 } = view;
   const close = times > 1;
   const mesh = yield* solids(pieces, turns ?? facets(view.s, close ? 90 : 26), close);
@@ -849,7 +843,8 @@ export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick
   }
 }
 /** The same moment on the page of a textbook. */
-export function* printing(pieces, view, { look = LOOKS.light, lit = false } = {}) {
+export function* printing(pieces, given, { look = LOOKS.light, lit = false } = {}) {
+  const view = wholly(given, pieces);
   const { W, H } = view;
   const { clean, leave } = desk();
   try {

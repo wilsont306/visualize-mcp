@@ -25,11 +25,13 @@ export const LIMITS = {
   long: 20,
   thick: 50,
   stages: 6,
+  bags: 16, // things that are round on every side, with their rooms and linings: each takes the page as long as ten others
   do: 40,
   then: 60,
   say: 200,
 };
-/** What a ready-made picture may have more of: it was made and looked at before anyone uses it. The page still draws it in time. */
+/** What a ready-made picture may have more of: it was made and looked at before anyone uses it. The page draws it in time all the same, in short
+ *  stretches; only a step whose frames take too long is there at once, without moving. */
 export const STOCK = { ...LIMITS, small: 8, parts: 90, points: 320, things: 140 };
 /** Nobody counts letters exactly. A text so many times as long as it may be is still taken, and the author hears of it: the page has room for that. */
 const MORE = 1.2;
@@ -142,7 +144,7 @@ export function checkWords(picture, L = LIMITS) {
     if (problems.length > 7) return;
     if (deep > 8) say(where, 'lists inside lists go too deep here.');
     else if (typeof value === 'number' && !(Math.abs(value) <= L.number)) say(where, `must be a number of at most ${L.number}. Use a larger unit.`);
-    else if (value && typeof value === 'object') for (const [key, inside] of Object.entries(value).slice(0, 200)) huge(inside, Array.isArray(value) ? `${where}[${key}]` : where ? `${where}.${key}` : key, deep + 1);
+    else if (value && typeof value === 'object') for (const [key, inside] of Object.entries(value).slice(0, 1000)) huge(inside, Array.isArray(value) ? `${where}[${key}]` : where ? `${where}.${key}` : key, deep + 1);
   };
   huge(picture, '', 0);
   if (problems.length) return stop;
@@ -224,8 +226,9 @@ export function checkWords(picture, L = LIMITS) {
       say(`${me}size`, !part.row ? 'must be [width, height], both more than 0.' : `must be [width, height] for all ${count}, or with a list for what differs, like [1.4, [1, 2, 4]], or a [width, height] for each of the ${count}. All more than 0.`);
     if (at !== undefined && !isPair(at)) say(`${me}at`, 'must be [x, y], the middle of the part.');
     if (x !== undefined && !isNum(x)) say(`${me}x`, 'must be a number: where its middle is, from left to right.');
-    if (go !== undefined && !isNum(go)) say(`${me}go`, 'must be a number: how far along its line it is, 0 at the start and 1 at the end. What goes past the end comes in again at the start.');
-    for (const key of ['deep', 'corner']) if (given[key] !== undefined && !list(given[key]).every((value) => isNum(value) && value >= 0)) say(me + key, 'must be a number, 0 or more.');
+    if (go !== undefined && !(isNum(go) && Math.abs(go) <= 10)) say(`${me}go`, 'must be a number: how far along its line it is, 0 at the start, 0.5 half-way and 1 at the end. What goes past the end comes in again at the start.');
+    else if (go !== undefined && part.along === undefined) say(`${me}go`, 'is how far along a line it is. Say along which, with along.');
+    for (const [key, least, what] of [['deep', 1e-9, 'more than 0'], ['corner', 0, '0 or more']]) if (given[key] !== undefined && !list(given[key]).every((value) => isNum(value) && value >= least)) say(me + key, `must be a number, ${what}.`);
     if (level !== undefined && !list(level).every((value) => isNum(value) && value >= 0 && value <= 1)) say(`${me}level`, 'must be from 0 (nothing) to 1 (full).');
     if (tone !== undefined && !list(tone).every((value) => TINTS.includes(value))) say(`${me}tone`, `must be one of ${and(TINTS, 'or')}.`);
     if (print !== undefined && !list(print).every((value) => typeof value === 'string' && value && value.length <= L.print)) say(`${me}print`, `must be a word or a number in quotes, at most ${L.print} letters.`);
@@ -250,7 +253,7 @@ export function checkWords(picture, L = LIMITS) {
     else if (part.about && !name && !small) read(`${me}about`, 'is read near a part that has a name. Give it a name; or small, a name that shows only near.');
     const circle = isTable(row) && row.round !== undefined;
     for (const [key, others] of [...['in', 'on', 'under', 'with', 'along'].map((key) => [key, list(part[key])]), ['row.round', circle ? [row.round] : []]])
-      for (const other of others) {
+      for (const other of key === 'along' && others.length !== 1 && part.along !== undefined ? [] : others) {
         const j = placeOf(other);
         if (j === undefined) say(me + key, missing(other));
         else if (noCopy(other)) say(me + key, noCopy(other));
@@ -263,10 +266,10 @@ export function checkWords(picture, L = LIMITS) {
       if (part.at === undefined && along === undefined && ![part.in, part.on, part.under].some((others) => list(others).length)) say(`${me}at`, 'is missing: [x, y], the middle of the part. Or say what it stands on, with on and x.');
     }
     if (own.includes('points')) drawn(points, shape, me);
-    const line = get(along);
-    if (line && !['pipe', 'arrow', 'line'].includes(line.shape)) say(`${me}along`, `must be a pipe, an arrow or a line: ${line.id} is ${article(String(line.shape))}.`);
+    const line = typeof along === 'string' && get(along);
+    if (Array.isArray(along)) say(`${me}along`, 'must be the id of one part: it can go along one line only.');
+    else if (line && !['pipe', 'arrow', 'line'].includes(line.shape)) say(`${me}along`, `must be a pipe, an arrow or a line: ${line.id} is ${article(String(line.shape))}.`);
     if (along !== undefined && ['at', 'x', 'on', 'under'].some((key) => part[key] !== undefined)) say(`${me}along`, 'already says where it is, with go. Leave out at, x, on and under.');
-    if (along === undefined && part.go !== undefined) say(`${me}go`, 'is how far along a line it is. Say along which, with along.');
     if (shape === 'pipe' && !(isNum(wide) && wide > 0)) say(`${me}wide`, 'is missing: how wide the pipe or wall is.');
     for (const key of ['empty', 'smooth']) if (part[key] !== undefined && typeof part[key] !== 'boolean') say(me + key, 'must be true, or left out.');
     if (open !== undefined && (typeof open !== 'boolean' || empty)) say(`${me}cut`, empty ? 'is for what is solid: a space is always open.' : 'must be true (cut open along the page) or false (whole), or left out.');
@@ -275,6 +278,8 @@ export function checkWords(picture, L = LIMITS) {
     if (back !== undefined) {
       const far = Array.isArray(back) && shape === 'pipe' ? back : [back];
       if (!far.every((value) => isNum(value) && value >= 0) || (Array.isArray(back) && far.length !== points?.length)) say(`${me}back`, `must be a number, 0 or more: how far behind the cut it begins${shape === 'pipe' ? '. Or a list with one for each point' : ''}.`);
+      else if (isTable(row) && row.round !== undefined) say(`${me}back`, 'is for what stands behind the cut by itself. In a circle each has its place round the middle line. Leave out one of the two.');
+      else if (Array.isArray(back) && (part.deep !== undefined || open || parts.some((other) => list(other.in).some((value) => bare(value) === id)))) say(`${me}back`, 'a pipe that goes back on its way stays whole: it can\'t be cut open or have something in it. Give one number for all of it, or leave out deep, cut and what is in it.');
       else if (home !== undefined) say(`${me}back`, 'is for what stands behind the cut by itself. What is in something lies in the cut with it. Leave out one of the two.');
       else if (Array.isArray(back) && points.some((p, i) => i && Math.hypot(...[0, 1].map((k) => p[k] - points[i - 1][k])) < 1e-6)) say(`${me}points`, 'two points one after the other are in the same place on the page. Let the pipe go a little to the side while it goes back.');
     }
@@ -282,18 +287,24 @@ export function checkWords(picture, L = LIMITS) {
     if (shape === 'fill' && (home === undefined || get(home)) && !get(home)?.empty) say(`${me}in`, 'a fill must be in an empty part: it fills that space up to level.');
     if (round !== undefined && !['standing', 'lying', 'all'].includes(round)) say(`${me}round`, 'must be "standing" (round like a bottle), "lying" (round like a barrel on its side) or "all" (round on every side, like a bag).');
     else if (round && round !== 'all' && part.deep !== undefined) say(`${me}deep`, 'a round part has none: it is as deep as it is wide. Leave out deep, or round.');
-    if (sides !== undefined && !(['standing', 'lying'].includes(round) && [4, 6, 8, 10, 12].includes(sides))) say(`${me}sides`, 'must be 4, 6, 8, 10 or 12, and goes with round "standing" or "lying": so many flat sides instead of a true circle.');
+    if (sides !== undefined && own.includes('sides') && !(['standing', 'lying'].includes(round) && [4, 6, 8, 10, 12].includes(sides))) say(`${me}sides`, 'must be 4, 6, 8, 10 or 12, and goes with round "standing" or "lying": so many flat sides instead of a true circle.');
     const whole = (value) => Number.isInteger(value) && value > 0;
-    if (circle) {
+    if (each) {
+      // Its row is that of what it is in, on or under, and has been looked at there.
+    } else if (circle) {
       if (!whole(row.n) || row.step !== undefined || row.rows !== undefined) say(`${me}row`, 'in a circle it is { n: how many all round, round: the part they stand round }, and nothing else.');
       if (empty || ['fill', 'arrow', 'line'].includes(shape)) say(`${me}row`, 'only solid things can stand in a circle.');
       if (parts.some((other) => ['in', 'on', 'under', 'with', 'along'].some((key) => list(other[key]).some((value) => bare(value) === id)))) say(`${me}row`, `nothing can be in ${id}, stand on it or go with it: it stands in a circle.`);
-    } else if (along !== undefined && isTable(row) && row.step === undefined && row.rows === undefined) {
-      if (!whole(row.n)) say(`${me}row`, 'along a line it is { n: how many }: they lie evenly along it.');
+    } else if (along !== undefined && isTable(row)) {
+      if (!whole(row.n) || row.step !== undefined || row.rows !== undefined) say(`${me}row`, 'along a line it is { n: how many }, and nothing else: they lie evenly along it.');
     } else if (row !== undefined && !(isTable(row) && whole(row.n) && (isNum(row.step) || isPair(row.step)) && (row.rows === undefined || whole(row.rows)))) say(`${me}row`, 'must be { n: how many, step: how far from one to the next, rows?: how many such rows, one behind the other }.');
   });
   const things = parts.reduce((sum, part) => sum + copies(part), 0);
   if (things > L.things) say('parts', `make ${things} things with all their copies. At most ${L.things}: show fewer, and say so in simplified.`);
+  const bags = new Set(); // round on every side, or in something that is
+  for (const part of parts) if (part.round === 'all' || (part.round === undefined && ['box', 'path'].includes(part.shape) && bags.has(get(list(part.in)[0])))) bags.add(part);
+  const many = [...bags].reduce((sum, part) => sum + copies(part), 0);
+  if (many > L.bags) say('parts', `${many} things are round on every side, with what is in them. At most ${L.bags}: draw the small ones as ovals, and a cloud as one outline.`);
   const named = parts.filter((part) => part.name);
   if (named.length < L.named[0] && !parts.some((part) => part.print)) read('parts', 'need names: give at least two of them a name.');
   if (named.length > L.named[1]) read('parts', `${named.length} have a name. At most ${L.named[1]}: keep the names the lesson asks about.`);
@@ -341,6 +352,14 @@ export function checkWords(picture, L = LIMITS) {
         values(change, id.includes('.') ? { ...part, row: undefined } : part, its);
         if (change.points !== undefined && SHAPES[part.shape]?.includes('points')) drawn(change.points, part.shape, its);
       }
+    // What moves first has to be new in this stage, and something has to be left for the second half.
+    if (stage.first !== undefined && (stage.change === undefined || isTable(stage.change))) {
+      const moves = [...list(stage.show), ...list(stage.hide), ...Object.keys(stage.change ?? {})].map(String);
+      const first = list(stage.first).map(String);
+      const still = first.filter((id) => get(id) && !moves.some((other) => other === id || bare(other) === id));
+      if (still.length) say(`${me}first`, `${and(still.map(cut))} ${still.length > 1 ? 'do' : 'does'} not change, come or go in this stage. What can move first: ${and(moves.map(cut)) || 'nothing'}.`);
+      else if (moves.length && moves.every((id) => first.includes(id) || first.includes(bare(id)))) say(`${me}first`, 'names everything that is new in this stage, so nothing is left to come after it. Leave first out, or name only what comes before the rest.');
+    }
     if (!stage.show && !stage.hide && !stage.lit && !stage.change) say(`stages[${i}]`, 'nothing happens. Give it show, hide, change or lit.');
   });
   if (mute.length) notes.push(`${and(mute)} ${mute.length > 1 ? 'have' : 'has'} no say: the student sees what happens there, but doesn't read why. One line each, if the picture doesn't tell it.`);

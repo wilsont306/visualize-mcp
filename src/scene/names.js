@@ -1,7 +1,7 @@
 // Where each name stands, and what its line points at. Names stand in two columns, left and right of the drawing, each near
 // its part, and their lines don't cross. Before the answer a letter stands there, so a letter becomes a name on the spot.
-import { drawing, whole } from './draw.js';
-import { inked, present } from './model.js';
+import { drawing } from './draw.js';
+import { inked, present, whole } from './model.js';
 import { flatWho } from './raster.js';
 import { clamp, pointAlong } from './shape.js';
 import { scaled, view } from './view.js';
@@ -197,13 +197,15 @@ export function prints(seen) {
     const along = s.arrows.flatMap(({ run }) => far(run));
     const sizes = {};
     const clear = (x, y) => along.every((p) => Math.abs(p[0] - x) > 26 || Math.abs(p[1] - y) > 14);
+    /** Of a row that goes back the copies behind the first ones, and of a circle all that are not in the cut. What lies all behind the cut has none before it. */
+    const further = (g) => !g.rear && s.pieces.some((q) => q.id === g.id && q.print && !q.hidden && (q.back < g.back ? q.back >= 0 : g.back < 0 && !q.back));
     const out = s.pieces.flatMap((g, i) => {
       if (!g.print || g.hidden) return [];
       const place = (side) => {
         const room = (sizes[side] ??= extents(s[side], s.W, s.pieces.length))[i + 1];
         return fits(g.print, i + 1, s[side], s.W, room, clear) ?? fits(g.print, i + 1, s[side], s.W, room, () => true);
       };
-      return [{ id: g.id, text: g.print, behind: Boolean(g.back), page: place('page'), solid: place('flat') ?? place('solid') }];
+      return [{ id: g.id, text: g.print, behind: further(g), page: place('page'), solid: place('flat') ?? place('solid') }];
     });
     for (const id of new Set(out.map((w) => w.id))) {
       const row = out.filter((w) => w.id === id);
