@@ -1,132 +1,174 @@
-// learn: the project site's script. Tabs, copy buttons, and the hosted server's address.
+// learn's page: copy buttons, the install tabs, the line for one's own topic, and what comes in when it is reached. The page reads whole without this file. The lessons have their own, lessons/show.js.
+'use strict';
 
-// The public hosted server's address, ending in /mcp. Empty until one exists: the Hosted tab then shows a
-// placeholder marked "Coming soon". Fill it in, e.g. 'https://learn-mcp.example.workers.dev/mcp', and the tab updates.
-const HOSTED_MCP_URL = 'https://learn-mcp.wilstang306.workers.dev/mcp';
+const one = (q, root = document) => root.querySelector(q);
+const all = (q, root = document) => [...root.querySelectorAll(q)];
 
-(function () {
-  'use strict';
+// ---------- Copy buttons ----------
 
-  // Hosted address
-  if (HOSTED_MCP_URL) {
-    const url = document.getElementById('hosted-url');
-    const soon = document.getElementById('hosted-soon');
-    const status = document.getElementById('hosted-status');
-    if (url) url.textContent = HOSTED_MCP_URL;
-    if (soon) soon.hidden = true;
-    if (status) status.textContent = '';
+const heard = one('#heard');
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { // opened from disk, or the browser said no: the way that needs no permission
+    const field = Object.assign(document.createElement('textarea'), { value: text, className: 'sr' });
+    document.body.append(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    return copied;
   }
+}
 
-  // Tabs: the WAI-ARIA tabs pattern with automatic activation. Arrow keys move between tabs, Home and End jump.
-  for (const root of document.querySelectorAll('[data-tabs]')) {
-    const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
-    const select = (tab, focus) => {
-      for (const t of tabs) {
-        const on = t === tab;
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-        const panel = document.getElementById(t.getAttribute('aria-controls'));
-        if (panel) panel.hidden = !on;
-      }
-      if (focus) tab.focus();
-      if (history.replaceState) history.replaceState(null, '', '#' + tab.id.replace(/^tab-/, 'install-'));
-    };
-    tabs.forEach((tab, i) => {
-      tab.addEventListener('click', () => select(tab, false));
-      tab.addEventListener('keydown', (e) => {
-        let next = null;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = tabs[(i + 1) % tabs.length];
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = tabs[(i - 1 + tabs.length) % tabs.length];
-        else if (e.key === 'Home') next = tabs[0];
-        else if (e.key === 'End') next = tabs[tabs.length - 1];
-        if (next) {
-          e.preventDefault();
-          select(next, true);
-        }
-      });
-    });
-    // #install-code, #install-npx ... open that tab
-    const fromHash = location.hash.match(/^#install-(\w+)$/);
-    const wanted = fromHash && document.getElementById('tab-' + fromHash[1]);
-    if (wanted && tabs.includes(wanted)) {
-      select(wanted, false);
-      const go = () => document.getElementById('install').scrollIntoView({ behavior: 'instant' });
-      document.fonts.ready.then(go);
-    }
+for (const button of all('.copy')) {
+  const label = one('span', button), word = label?.textContent;
+  let timer;
+  button.addEventListener('click', async () => {
+    const text = one(button.dataset.copy).textContent;
+    const copied = await copy(text);
+    button.focus({ preventScroll: true });
+    if (!copied) return prompt('Copy this:', text);
+    button.classList.add('copied');
+    if (label) label.textContent = 'Copied';
+    heard.textContent = '';
+    requestAnimationFrame(() => { heard.textContent = 'Copied'; });
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      button.classList.remove('copied');
+      if (label) label.textContent = word;
+    }, 1800);
+  });
+}
+
+// ---------- Install: the tabs, the system switch, and the picker beside the main button ----------
+
+const tabs = all('[role=tab]'), tool = one('#tool'), pill = one('.pill');
+const wayOf = (tab) => tab.getAttribute('aria-controls').slice('install-'.length);
+const onPhone = matchMedia('(max-width: 640px), (hover: none) and (pointer: coarse)').matches; // as in style.css
+let way = onPhone ? 'web' : tool.value;
+let system = /^win/i.test(navigator.userAgentData?.platform ?? navigator.platform) ? 'windows' : 'unix';
+
+function show() {
+  const panel = one(`#install-${way}`);
+  for (const tab of tabs) {
+    const on = wayOf(tab) === way;
+    tab.setAttribute('aria-selected', on);
+    tab.tabIndex = on ? 0 : -1;
   }
+  for (const each of all('.way')) each.classList.toggle('open', each === panel);
+  for (const each of all('[data-system]')) each.classList.toggle('open', each.dataset.system === system);
+  for (const button of all('[data-pick-system]')) button.setAttribute('aria-pressed', button.dataset.pickSystem === system);
 
-  // Copy buttons
-  const status = document.getElementById('copy-status');
-  const announce = (text) => {
-    if (!status) return;
-    status.textContent = '';
-    setTimeout(() => (status.textContent = text), 30);
-  };
-
-  function fallbackCopy(text) {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.className = 'sr-only';
-    document.body.appendChild(area);
-    const selection = document.getSelection();
-    const previous = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
-    area.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    area.remove();
-    if (previous && selection) {
-      selection.removeAllRanges();
-      selection.addRange(previous);
-    }
-    return ok;
+  // The picker shows the same way: its command, or its button where there is nothing to copy.
+  const code = one(':scope .open code[id]', panel) ?? one('code[id]', panel), button = one('.btn', panel), link = one('.pill-link');
+  tool.value = way;
+  for (const each of all('code, .copy', pill)) each.hidden = !code;
+  link.hidden = Boolean(code);
+  if (code) one('code', pill).textContent = code.textContent;
+  else {
+    link.href = button.href;
+    one('use', link).setAttribute('href', one('use', button).getAttribute('href'));
+    one('span', link).textContent = button.textContent;
   }
+}
 
-  async function copy(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {
-        // fall through to the old way (permissions, unfocused document ...)
-      }
-    }
-    return fallbackCopy(text);
-  }
+function pick(tab) {
+  way = wayOf(tab);
+  show();
+  history.replaceState(null, '', `#install-${way}`); // so the address opens the same tab
+}
 
-  function selectText(node) {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const selection = document.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
+const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+for (const [i, tab] of tabs.entries()) {
+  tab.addEventListener('click', () => pick(tab));
+  tab.addEventListener('keydown', (e) => {
+    const to = { Home: 0, End: tabs.length - 1 }[e.key] ?? (e.key in STEP ? (i + STEP[e.key] + tabs.length) % tabs.length : null);
+    if (to === null) return;
+    e.preventDefault();
+    pick(tabs[to]);
+    tabs[to].focus();
+  });
+}
+tool.addEventListener('change', () => {
+  way = tool.value;
+  show();
+});
+for (const button of all('[data-pick-system]')) {
+  button.addEventListener('click', () => {
+    system = button.dataset.pickSystem;
+    show();
+  });
+}
 
-  for (const button of document.querySelectorAll('[data-copy]')) {
-    const code = button.closest('[data-copy-block]').querySelector('pre code');
-    button.setAttribute('aria-label', 'Copy: ' + code.textContent.trim().split('\n')[0].slice(0, 60));
-    let timer;
-    button.addEventListener('click', async () => {
-      const ok = await copy(code.textContent.trim());
-      clearTimeout(timer);
-      if (ok) {
-        button.textContent = 'Copied';
-        button.dataset.state = 'done';
-        announce('Copied to the clipboard');
-      } else {
-        selectText(code);
-        button.textContent = 'Press Ctrl+C';
-        button.dataset.state = 'fail';
-        announce('Could not copy automatically. The text is selected: press Control C, or Command C on a Mac.');
-      }
-      timer = setTimeout(() => {
-        button.textContent = 'Copy';
-        delete button.dataset.state;
-      }, 2000);
-    });
+// An address like #install-codex, or an old one like #install-npx, opens its tab and goes there, as the browser itself
+// does while the page loads.
+function open(behavior) {
+  const panel = document.getElementById(location.hash.slice(1))?.closest('.way');
+  if (!panel) return;
+  way = panel.id.slice('install-'.length);
+  show();
+  panel.scrollIntoView({ behavior });
+}
+
+for (const each of all('.tabs, .system')) each.hidden = false;
+one('.kit').classList.add('tabbed');
+show();
+open('instant');
+addEventListener('hashchange', () => open('auto'));
+
+// ---------- The menu on small screens ----------
+
+const menu = one('.menu');
+document.addEventListener('click', (e) => { if (!menu.contains(e.target) || e.target.closest('.menu a')) menu.open = false; });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !menu.open) return;
+  menu.open = false;
+  one('summary', menu).focus();
+});
+
+// ---------- One's own topic ----------
+// What is typed stays in this field and in the last step of the install box, always as plain words, and is kept nowhere.
+
+const topic = one('#topic'), line = topic.closest('.topic'), asked = one('#asked'), plate = one('.plate'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const picks = all('li', plate).map((item) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button' });
+  button.append(...item.childNodes);
+  item.append(button);
+  button.addEventListener('click', () => {
+    topic.value = one('.says', button).textContent;
+    say();
+    if (!calm.matches) topic.parentElement.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0)'] }, { duration: 450, easing: 'cubic-bezier(.3, .1, .2, 1)' }); // as if written, from the left
+  });
+  return button;
+});
+function say() {
+  const words = topic.value.trim().replace(/^teach me\b[\s:,]*/i, '') || topic.defaultValue; // who writes that too does not say it twice
+  topic.parentElement.dataset.words = topic.value || topic.placeholder;
+  line.style.setProperty('--letters', topic.parentElement.dataset.words.length); // the type gets smaller for a long line (style.css)
+  asked.textContent = `Teach me ${words}`;
+  for (const button of picks) button.setAttribute('aria-pressed', one('.says', button).textContent === words);
+}
+topic.addEventListener('input', say);
+topic.addEventListener('keydown', (e) => { if (e.key === 'Enter') one('.copy', line).click(); });
+say();
+
+// ---------- The lines of the sheet ----------
+// They run on from the first screen, whose height goes by the window. The lesson's part starts on one, so its words stand on them.
+
+const LINE = 28, taken = one('.taken');
+new ResizeObserver(([{ target }]) => taken.style.setProperty('--to-line', `${(LINE - target.getBoundingClientRect().height % LINE) % LINE}px`)).observe(one('.hero-first'));
+
+// ---------- What comes in once, when it is reached ----------
+
+const arrive = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    target.classList.add('here');
+    arrive.unobserve(target);
   }
-})();
+}, { rootMargin: '0px 0px -12% 0px' });
+for (const each of all('.arrives')) arrive.observe(each);
+document.documentElement.classList.add('scripted');

@@ -26,8 +26,16 @@ Needs Node 20.6 or newer. `npx` fetches the package from npm and runs it.
 
 #### Claude Code
 
+On Mac or Linux:
+
 ```bash
 claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp
+```
+
+On Windows, in PowerShell, `--` needs quotes. Without them the command stops at `unknown option '-y'`.
+
+```powershell
+claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp
 ```
 
 #### Claude Desktop
