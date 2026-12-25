@@ -1,7 +1,7 @@
 // The page takes two presses closer than a double tap for one (src/page/presses.js), and a test presses faster than any hand.
 // So a press by Playwright waits until the last one in its page is over. A test of a double press uses mouse.dblclick, and one that
 // presses in the page itself waits for this too (apart).
-const HAND = 350; // ms
+const HAND = 450; // ms
 const last = new WeakMap(); // page -> when it was last pressed
 
 /** Waits until the last press in this page is over. */

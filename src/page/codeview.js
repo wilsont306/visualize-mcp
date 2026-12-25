@@ -266,7 +266,8 @@ export function diffRows(typed, printed) {
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, own, icon, btn and tool
 // (a button, and an icon as one), ready (a promise while Python loads, or null), reload(failed) (Python didn't load: a
 // promise for loading it again, given the one that failed), next (the primary that moves on), run (code -> { out,
-// error }; it rejects when Python can't load, or with crashed when Python breaks under the code), record(right, detail)
+// error }; it rejects when Python can't load, or with crashed when Python breaks under the code), live() (false once the
+// lesson was started over: what comes then is for nobody), record(right, detail)
 // for the first try, skip({ sent }) when the student skips it, or without Python has Claude check it (sent: whether the
 // chat took the message), post(content, note) (which says so), say, tell, inView(show) and showInTurn(...parts) (see
 // algorithmBlock in algoview.js), askTutor(request, button) (sends the student's request to the chat in one press, so it
@@ -523,10 +524,13 @@ export function codeBlock(b, ctx) {
       status.replaceChildren(ctx.icon('busy', 'busy'), loading ? 'Loading Python, then running…' : 'Running…');
     }
     try {
+      if (loading) await ready; // it ends with the load it waits on
       const res = await ctx.run(code);
+      if (!ctx.live()) return null; // the lesson was started over meanwhile
       status.replaceChildren();
       return res;
     } catch (err) {
+      if (!ctx.live()) return null;
       // Python stopped under the code (it was not the code's doing): say so, mark nothing, and let it run again.
       if (err.crashed) {
         status.replaceChildren(err.message); // the status line is read out as it changes
@@ -679,7 +683,7 @@ export function codeBlock(b, ctx) {
       ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n${fenced(b.code, LIMITS.code, 'python')}\nMy guess at what it prints:${fenced(guess.value, HOLDS.guess)}`
       : `Python didn't load in the lesson, so I can't run my code. The task: ${quoted(b.prompt)}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
     const took = await ctx.post([{ type: 'text', text }], sent);
-    if (took === null) return; // another message is still on its way
+    if (took === null || !ctx.live()) return; // another message is still on its way
     asked = true;
     instead.textContent = '';
     ctx.skip?.({ sent: took });
@@ -688,6 +692,15 @@ export function codeBlock(b, ctx) {
     atFoot();
   }
 
+  // Python is there after all (another code step loaded it again).
+  c.pythonUp = () => {
+    if (!failed) return;
+    const held = down.contains(document.activeElement);
+    failed = false;
+    down.hidden = true;
+    atFoot();
+    if (held) c.refocus();
+  };
   tryAgain.addEventListener('click', () => {
     retried = true;
     failed = false;

@@ -255,6 +255,12 @@ export function start() {
   // Lines as sentences, to say aloud: no two run together.
   const ended = (line) => (/[.,:;!?…][)\]"”’»]*$/.test(line) ? line : `${line}.`);
   const spoken = (lines) => sentences(...lines.map(ended));
+  // Whether the student has this step before them: what comes late on another (a run that waited for Python) is not said.
+  const onShow = (step) => !panel && (paced ? steps[at] === step : steps.includes(step));
+  const sayLate = ({ c }) => {
+    if (c.unsaid?.isConnected) say(wordsShown(c.unsaid));
+    c.unsaid = null;
+  };
   // Says words aloud, through #announce: emptied first, so that the same words are read again. What is said in one frame
   // is said together, the same words once (several code cards can wait on the same Python).
   const saying = new Set();
@@ -587,6 +593,7 @@ export function start() {
         }
         band.hidden = false;
         if (c.leaving) return;
+        if (!onShow(step)) return void (c.unsaid = comment); // it is said once the student is back there
         say(wordsShown(comment));
         // It comes into view, with the main button after it where both fit, once what told it is done with the card: the
         // answer locked, and the foot with its next buttons.
@@ -607,6 +614,7 @@ export function start() {
       },
       // While the student goes on to another step, what a comment says is neither read out nor brought into view.
       leaving: false,
+      unsaid: null, // the last comment that came while the student was elsewhere
       beside: null, // what a comment is about, while that has to stay in view with it, before the comment itself where both don't fit
       // Takes the comments away, all of them, or all but a hint (keepHint): what a check said goes with the answer it
       // was about, and the hint is for the next try.
@@ -991,6 +999,7 @@ export function start() {
       if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
       return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
+    if (model) c.leave = model.stop;
     show(0, { quiet: true });
   }
   // What Try it found: for the recap, each steps block's last count against its target; for the tutor, every count.
@@ -2073,13 +2082,20 @@ export function start() {
     const h = host?.getHostContext?.() ?? {};
     return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
   };
-  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), c, table: tableBox, reveal: (part) => inView(() => showWithActs(part)), post: postFrom(c.step), handheld: handheld() }));
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), ...late(c), c, table: tableBox, reveal: (part) => inView(() => showWithActs(part)), post: postFrom(c.step), handheld: handheld() }));
   // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under ids
   // of its own that no block's can be (a dot is in them), and the first try there is how the review went.
+  // What a block does in its own time is said and brought into view only while its step is before the student.
+  const late = (c) => ({
+    say: (text) => onShow(c.step) && say(text),
+    inView: (show, ...how) => onShow(c.step) && inView(show, ...how),
+    live: () => steps.includes(c.step),
+  });
   const codeView = (b, c, { review = null } = {}) => {
     const key = `${b.id}:0`;
     codeBlock(review ? { ...b, id: `${b.id}.again` } : b, {
       ...ctx(),
+      ...late(c),
       post: postFrom(c.step),
       c,
       ready: pythonReady,
@@ -2107,7 +2123,7 @@ export function start() {
   function reloadPython() {
     runPython = null;
     pythonReady = python()('').then(() => true);
-    pythonReady.catch(() => {});
+    pythonReady.then(() => steps.forEach((s) => s.c.pythonUp?.()), () => {});
     return pythonReady;
   }
 
@@ -2880,6 +2896,7 @@ export function start() {
       inView(() => land(step));
       focusStep(step);
       sayStep();
+      sayLate(step);
       tell({ type: 'step', step: stepName(), block: step.block?.id ?? null });
       if (testPath) step.c?.onTest?.(); // a check that opens on its question there (a run, on its practice)
     }
@@ -3150,6 +3167,8 @@ export function start() {
   const TYPED = 'textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])'; // what is written in
   let namesOut = false;
   let pointer = null; // the mouse on the rail or its names: 'on', or 'done' where they were put away under it
+  let byPress = false; // they came by a press, so the press that puts them away does nothing else
+  let shutting = false; // that press is under way
   let turning = null; // the timer that brings the names, or takes them away
   const rail = $('ol-box');
   function wait(ms, on) {
@@ -3161,6 +3180,7 @@ export function start() {
     if (!on && pointer) pointer = 'done';
     if (on === namesOut || (on && !outline)) return;
     namesOut = on;
+    byPress = false;
     if (!on) {
       paged = null;
       rove($('chips')); // the rail is round the step they are on again
@@ -3187,8 +3207,30 @@ export function start() {
     else wait(null);
   });
   $('map-btn').append(icon('list'));
-  $('map-btn').addEventListener('click', () => nameSteps(!namesOut));
-  addEventListener('pointerdown', (e) => rail.contains(e.target) || nameSteps(false), true);
+  $('map-btn').addEventListener('click', () => {
+    nameSteps(!namesOut);
+    byPress = namesOut;
+  });
+  // Names that came by themselves, under a mouse on its way, take no press from the student.
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      shutting = byPress && !rail.contains(e.target);
+      if (!rail.contains(e.target)) nameSteps(false);
+    },
+    true,
+  );
+  addEventListener(
+    'click',
+    (e) => {
+      const only = shutting && e.detail > 0; // not a key's
+      shutting = false;
+      if (!only) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
   addEventListener('blur', () => nameSteps(false)); // out to the chat
   addEventListener('input', (e) => e.target.matches(TYPED) && nameSteps(false)); // typing, with the mouse left on them
   document.addEventListener('focusin', () => {
@@ -3319,6 +3361,7 @@ export function start() {
       const next = end === ends[0] ? items.findIndex((item) => !item.hidden) - 1 : items.findLastIndex((item) => !item.hidden) + 1;
       const { step } = items[next].firstChild.dataset;
       nameSteps(true);
+      byPress = true;
       paged = { step, by: end === ends[0] ? -1 : 1 };
       goTo($('chips'), itemFor($('chips'), step), { preventScroll: true });
     });
@@ -3377,6 +3420,7 @@ export function start() {
     placePanels();
     fit(); // the card may have changed behind it
     for (const go of forCard.splice(0)) go();
+    if (steps[at]) sayLate(steps[at]); // none as the lesson is cleared
     if (!back) return;
     const place = () => (y ? scrollY + cardTop() - top : 0);
     if (paced) inView(() => land(steps[at], place()));
@@ -4368,7 +4412,6 @@ export function start() {
   // button (its actions row, a line's card), or where Ask's list was, over the actions. A part, not the row inside it: a
   // part stays in place while what is inside it is drawn again.
   function askTutor(text, step = steps[at], from = null, seen = null) {
-    if (sending) return;
     post([{ type: 'text', text: messageFrom(step, text, seen) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
   }
   // post for a block that sends messages of its own (a footage comparison, code Python couldn't run): they start with
@@ -4401,7 +4444,7 @@ export function start() {
     return { about: own.about ?? '', seen: own.seen, questions: askList(list, [...unshown, ...(own.sealed ? [] : step.ask ?? [])]) };
   }
   function openAsk(step, button, list) {
-    if (sending) return;
+    if (sending) return stillSending(tutorNote(step.cell.querySelector(':scope > .foot')));
     closeAsk();
     // What happened to the last question, just over the list, gives way to the next one.
     if (list.previousElementSibling === $('tutor')) $('tutor').hidden = true;
@@ -4591,13 +4634,20 @@ export function start() {
   // message the host took says to check the chat, and one it turned down or didn't answer in time may still be there,
   // so it is offered to copy rather than called a failure. With no host that takes messages, it is offered to copy
   // straight away. The buttons that post stay usable throughout. True once the host has it, false where it is offered to
-  // copy, and null while another message is still on its way, when nothing is done.
+  // copy, and null while another message is still on its way: the note says so until that one is through.
   let sending = false;
+  let refused = null; // the note that says so
+  function stillSending(note) {
+    refused = note;
+    noteOn(note, 'Your last message is still on its way to the chat. Try again in a moment.');
+    showNote(note);
+    return null;
+  }
   async function post(content, note) {
     const text = tidy(content.map((c) => c.text).join('\n\n'));
     if (ALONE) return openInClaude(text, note);
     if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
-    if (sending) return null;
+    if (sending) return stillSending(note);
     sending = true;
     // A box left open by an earlier message belongs to that one.
     if (!$('tutor').contains(note)) $('tutor').hidden = true;
@@ -4609,9 +4659,11 @@ export function start() {
     // of it, unless the student has gone on since.
     showNote(note);
     const [mine, y] = [(landing = {}), scrollY];
+    const held = document.activeElement;
     try {
       const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
-      if (result?.isError) return offerCopy(text, note);
+      if (result?.isError) return offerCopy(text, note, undefined, { held });
+      if (!note.isConnected) note = $('tutor-note'); // the lesson was started over
       // In full screen on a phone the lesson covers the chat: the note says where the answer is, with the way back.
       const covered = coversChat();
       noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.');
@@ -4620,9 +4672,11 @@ export function start() {
       if (!inlineInChat() && landing === mine && scrollY === y) showNote(note);
       return true;
     } catch {
-      return offerCopy(text, note);
+      return offerCopy(text, note, undefined, { held });
     } finally {
       sending = false;
+      if (refused && refused !== note) refused.textContent = '';
+      refused = null;
     }
   }
   // A page of its own: the message opens in Claude in a new tab, and Copy stands under the note, for a browser that opens
@@ -4642,9 +4696,13 @@ export function start() {
   }
   // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
   // asked from while it was on its way, or closed the part of it the box was under, it shows over the actions of the
-  // card they are on (the message says which step it was).
-  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true } = {}) {
+  // card they are on (the message says which step it was). held: what had the keyboard as the message went. The box takes it
+  // from there, but not from what the student does since, nor the page from what they type in.
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true, held = null } = {}) {
     const box = $('tutor');
+    if (!note.isConnected) note = $('tutor-note');
+    const on = document.activeElement;
+    const free = !held || on === held || on === document.body;
     if (!box.contains(note)) boxUnder(note);
     else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector(':scope > .foot') ?? $('retry-row')).after(box);
     box.hidden = false;
@@ -4652,12 +4710,12 @@ export function start() {
     $('copy').hidden = false;
     $('copy-text').hidden = !shows;
     noteOn(note, why);
-    if (shows) {
+    if (shows && free) {
       $('copy-text').focus({ preventScroll: true });
       $('copy-text').select();
       $('copy-text').scrollTop = 0;
     }
-    showNote(box);
+    if (free || !on.matches(TYPED)) showNote(box);
     copyNote = note;
     return false;
   }

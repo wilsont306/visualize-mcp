@@ -1,6 +1,6 @@
 // The second of two quick presses in one place: what it meets there has only just come up under it, so nobody has seen it
 // yet. The main button and the 3D picture both go by this.
-const TWICE = 300; // two presses within so many milliseconds, and no further apart than this many pixels, are one: a double tap
+const TWICE = 400; // two presses within so many milliseconds, and no further apart than this many pixels, are one: a double tap
 const BESIDE = 24;
 
 /**
