@@ -7,12 +7,12 @@ import { DEEP, LAST, RIM, ROWS, across, merges, plan, way, ways } from '../plans
 export default function page({ spot, u, W, H, phone }) {
   const L = plan(phone), p = printer(spot, u, W, H), { at } = p, thin = { wide: 1.1 }, crisp = (v) => Math.round(v - .5) + .5;   // what is upright or level lies on whole dots of the screen
   const rows = L.rows.map(([z, w], r) => {
-    const x = (v) => at(v, 0, z)[0], y = (v) => at(0, 0, z + v * w)[1], parts = []; let i = 0;
-    for (const part of ROWS[r].parts) { const xs = part.map(() => across(L, r, i++)); parts.push({ part, xs: xs.map(x), left: crisp(x(xs[0] - (w + RIM) / 2)), right: crisp(x(xs.at(-1) + (w + RIM) / 2)), mid: crisp(x((xs[0] + xs.at(-1)) / 2)) }); }
+    const x = (v) => crisp(at(v, 0, z)[0]), y = (v) => at(0, 0, z + v * w)[1], parts = []; let i = 0;
+    for (const part of ROWS[r].parts) { const xs = part.map(() => across(L, r, i++)); parts.push({ part, xs: xs.map((v) => at(v, 0, z)[0]), left: x(xs[0] - (w + RIM) / 2), right: x(xs.at(-1) + (w + RIM) / 2), walls: xs.slice(1).map((v, i) => x((xs[i] + v) / 2)), mid: x((xs[0] + xs.at(-1)) / 2) }); }
     return { parts, head: crisp(y(-DEEP / 2)), foot: crisp(y(DEEP / 2)), low: y(.225), size: Math.round((y(DEEP / 2) - y(-DEEP / 2)) * 8.7) / 10 };
   });
-  // what is done from one row to the next, in slanting letters at the left of its first line
-  const say = (word, r, y) => phone || p.raw(`<text x="${(rows[r].parts[0].mid - 8).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="14" font-style="italic" text-anchor="end">${word}</text>`);
+  // what is done from one row to the next, at the left of its first line, in letters that are slanted here, as the book's type has no slanting ones
+  const say = (word, r, y) => phone || p.raw(`<text transform="matrix(1 0 -.23 1 ${rows[r].parts[0].mid - 8} ${(y + 4).toFixed(1)})" font-size="14" text-anchor="end">${word}</text>`);
 
   // the ways out of the list: each the middle of the strip of paper that lies there in 3D, led to the middle of its boxes
   for (const w of ways(0)) { const line = way(L, 0, w).map(([x, z]) => at(x, 0, z)), from = rows[0].parts[0].xs[w.i], to = rows[1].parts[w.k].mid, [[a, y0], [b, y1]] = [line[0], line.at(-1)]; p.line([[from, rows[0].foot], ...line.map(([x, y]) => [x + mix(from - a, to - b, (y - y0) / (y1 - y0)), y]), [to, rows[1].head]], thin); }
@@ -29,9 +29,9 @@ export default function page({ spot, u, W, H, phone }) {
   }
 
   // the lists, in boxes
-  for (const [r, { parts, head, foot, low, size }] of rows.entries()) for (const { part, xs, left, right } of parts) {
+  for (const [r, { parts, head, foot, low, size }] of rows.entries()) for (const { part, xs, left, right, walls } of parts) {
     p.line([[left, head], [right, head], [right, foot], [left, foot]], { closed: true, fill: GREY[0], wide: 1.6 });
-    for (let i = 1; i < xs.length; i++) { const x = crisp((xs[i - 1] + xs[i]) / 2); p.line([[x, head], [x, foot]], { wide: .8 }); }
+    for (const x of walls) p.line([[x, head], [x, foot]], { wide: .8 });
     if (r < LAST) part.forEach((n, i) => p.text(xs[i], low, [n], { size, from: 'middle' }));
   }
 
