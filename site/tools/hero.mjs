@@ -210,5 +210,9 @@ for (const [where, use, end] of [['a computer', { sizes: ['1280x800', '1000x700'
   assert.equal(highs.size, use.sizes.length, `the headline or the box changes its height: ${[...highs].join('; ')}`); assert.equal(fetched[0], `cell${end}.svg`, 'the page of the open subject comes first'); assert.deepEqual(fetched.toSorted(), ['area', 'cell', 'pyramid', 'salt', 'sort'].map((name) => `${name}${end}.svg`), 'each page is fetched once, and none that is for another screen');
 });
 for (const phone of [false, true]) check(`without scripts too, and its words are clear of each other and of the drawing in every window; on a ${phone ? 'phone' : 'computer'}`, { three: false, javaScriptEnabled: false, sizes: ['1280x800'] }, async (page) => {
-  for (const width of ACROSS) for (const height of width > 700 ? DOWN : phone ? [800] : []) { if (phone !== width <= 700) continue; await page.setViewportSize({ width, height }); for (const { subject, name } of pictures) { await page.evaluate((subject) => { for (const frame of document.querySelectorAll('.hero-frame')) frame.hidden = frame.dataset.of !== subject; }, subject); if (width % 100 === 0 || width === 701) await printed(page, name, phone); assert.deepEqual([...await page.evaluate(clashes), ...await page.evaluate(upon)], [], `${name} at ${width}x${height}`); } }
+  // In the book's own type, and in the one that stands in for it until it has come
+  for (const type of ['', "'Times New Roman', serif"]) for (const width of ACROSS) for (const height of width > 700 ? DOWN : phone ? [800] : []) {
+    if (phone !== width <= 700) continue; await page.setViewportSize({ width, height }); await page.evaluate((type) => document.documentElement.style.setProperty('--serif', type), type);
+    for (const { subject, name } of pictures) { await page.evaluate((subject) => { for (const frame of document.querySelectorAll('.hero-frame')) frame.hidden = frame.dataset.of !== subject; }, subject); if (width % 100 === 0 || width === 701) await printed(page, name, phone); assert.deepEqual([...await page.evaluate(clashes), ...await page.evaluate(upon)], [], `${name} at ${width}x${height} ${type}`); }
+  }
 });
