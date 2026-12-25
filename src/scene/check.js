@@ -107,9 +107,12 @@ function* looks(picture, notes) {
   /** Whether a piece belongs with another: it is in it, on it, hangs from it or moves with it. */
   const belongs = (piece, other) => {
     const todo = [piece];
-    for (let i = 0; todo.length && i < 60; i++) {
+    const seen = new Set();
+    while (todo.length) {
       const next = todo.pop();
       if (next.id === other.id) return true;
+      if (seen.has(next)) continue;
+      seen.add(next);
       todo.push(...[next.home, ...next.on, ...next.hang, next.lead, next.path].filter(Boolean));
       for (const id of list(next.in).slice(1)) todo.push(...pieces.filter((held) => isOf(held, id)));
     }

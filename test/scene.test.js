@@ -571,6 +571,12 @@ test('a step whose frames are slow to draw still moves, for longer; only where t
   assert.deepEqual([5, 50, 75, 100, 160, 161].map(stepTime), [700, 700, 1050, 1400, 1400, 0]);
 });
 
+test('what goes through many layers still belongs to the ground at their foot', () => {
+  const layers = Array.from({ length: 14 }, (_, i) => (i ? { id: `layer${i}`, shape: 'box', x: 0, on: `layer${i - 1}`, size: [20, 1], tone: i % 2 ? 'grey' : 'rose' } : box('layer0', [0, 1.5], [20, 1], { tone: 'rose' })));
+  const vent = { id: 'vent', name: 'Vent', shape: 'pipe', points: [[0, -3], [0, 14]], wide: 2, tone: 'red', in: ['soil', ...layers.map(({ id }) => id)] };
+  assert.deepEqual(checkScene(drawnFrom([box('soil', [0, -2], [30, 6], { name: 'Soil', tone: 'green' }), ...layers, vent]), { stock: true }).problems, []);
+});
+
 test('signs show on what stands behind the cut too, and of a row on the nearest ones', () => {
   const signs = (parts, W = 620) => {
     const m = model(drawnFrom(parts));
