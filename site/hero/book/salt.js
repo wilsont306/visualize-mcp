@@ -16,7 +16,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   // The outline of a ball as the reader sees it: a circle. What is minus is grey and what is plus white, in the ions as in the ends of water.
   const round = ({ x, y, z, what }, k = 1.01) => {
     const r = RADIUS[what] * pm * k, high = r * FLAT, [a, b, c] = [eye.x - x, eye.y - y, eye.z - z], m = V(a / r, b / high, (c - LEAN * b) / r).normalize(), v = V(0, 1).cross(m).normalize(), w = v.clone().cross(m);
-    return Array.from({ length: 48 }, (_, i) => { const t = i / 48 * TAU, q = v.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); return at(x + q.x * r, y + q.y * high, z + q.z * r + LEAN * q.y * high); });
+    return Array.from({ length: 48 }, (_, i) => { const t = i / 48 * TAU, q = v.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); return spot([x + q.x * r, y + q.y * high, z + q.z * r + LEAN * q.y * high]); });
   };
   // The sign of an ion, as high as on the ball, but in the middle of the circle and upright.
   const sign = ({ x, y, z, what }) => { const r = RADIUS[what] * pm, h = r * FLAT * TOP, bar = (a, b) => p.line([[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => [at(x + i, y, z)[0], at(x + i, y + h + .02, z + h * WRITTEN + j)[1]]), { closed: true, fill: INK, ink: 'none' }); if (what === 'Cl') bar(r * .36, r * .075); else { bar(r * .46, r * .12); bar(r * .12, r * .46); } };
@@ -25,8 +25,8 @@ export default function page({ spot, u, W, H, phone, letters }) {
   const out = corner(L), floats = shells(L), held = [out, ...floats], gap = (a, b) => hyp(a.x - b.x, a.y - b.y, a.z - b.z), far = (o) => gap(o.on ?? o, eye);
   const water = (o, ion) => { const O = { ...o, what: 'O', y: o.y + OVER }, hs = hydrogens(L, o).map((h) => ({ ...h, what: 'H' })); if (ion?.what === 'Cl') hs.sort((a, b) => gap(a, ion) - gap(b, ion))[0].on = O; return [...hs, O]; };
   const balls = [...crystal(L).filter(({ top }) => top), ...held, ...held.flatMap((ion) => ion.waters.flatMap((o) => water(o, ion))), ...water(alone(L))].sort((a, b) => far(a) - far(b)), drawn = [];
-  // From the front to the back: a hydrogen of which less than an eighth would be seen is left out. Printed from the back to the front.
-  for (const o of balls) { o.line = round(o); if (o.what !== 'H' || round(o, .8).filter((q) => !drawn.some(({ line }) => within(q, line))).length > 5) drawn.unshift(o); }
+  // From the front to the back: a hydrogen of whose rim less than a seventh would be seen is left out. Printed from the back to the front.
+  for (const o of balls) { o.line = round(o); if (o.what !== 'H' || round(o, .88).filter((q) => !drawn.some(({ line }) => within(q, line))).length > 6) drawn.unshift(o); }
   p.line(round(out.home), { closed: true, wide: 1, dash: '3 3' });
   for (const o of drawn) { const { what, line } = o; if (what === 'Cl') p.dotted(line, 2, { wide: 1.4 }); else p.line(line, { closed: true, fill: GREY[what === 'O' ? 2 : 0], wide: what === 'H' ? 1.2 : 1.4 }); if (what === 'Cl' || what === 'Na') sign(o); }
   // What a letter means as a whole has a bracket: the crystal, and the waters around an ion. At a side the letters stand in a column; on a phone they stand over the figure, and that of the crystal under it.
