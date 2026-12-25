@@ -1,5 +1,5 @@
 // node mended.mjs : what the tool puts right by itself, and that it says so, changes nothing else, and never makes it worse.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mended } from '../src/scene/author.js';
 import { checkScene } from '../src/scene/check.js';
 import { LIMITS } from '../src/scene/words.js';
@@ -87,7 +87,7 @@ for (const s of [null, undefined, 5, 'a', [], {}, { parts: 5 }, { parts: [null] 
   test(`nonsense ${JSON.stringify(s)?.slice(0, 60)}: ${r.e?.message ?? 'nothing said'}`, r.problems.length > 0);
 }
 // What is right already stays as it is.
-for (const dir of ['../examples/', '../drafts/'].map((d) => new URL(d, import.meta.url)))
+for (const dir of ['../examples/', '../drafts/'].filter((d) => existsSync(new URL(d, import.meta.url))).map((d) => new URL(d, import.meta.url)))
   for (const f of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const s = JSON.parse(readFileSync(new URL(f, dir)));
     const [now, then] = [checkScene(s), mended(s)];
