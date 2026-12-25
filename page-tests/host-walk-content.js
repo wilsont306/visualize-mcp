@@ -232,7 +232,7 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite']);
     assert.ok(!(await band().textContent()).includes(labels.because), 'nor after a second miss');
     for (const more of ['Need a hint?', 'Show answer']) await now(frame).getByRole('button', { name: more }).click();
-    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Hint', 'The answer']);
+    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite', 'Hint', 'The answer']);
     assert.equal(await band().locator('.comment').last().locator(':scope > p').last().textContent(), `Why: ${labels.because}`);
     assert.deepEqual(seen.errors, []);
   } finally {

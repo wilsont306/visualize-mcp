@@ -344,12 +344,11 @@ async function everyState({ frame }, look) {
   await choose(() => same);
   await press(frame);
   await look('names', 'missed twice', names(() => ` “${same}” ✗, wrong rule`), [WRONG]);
-  // Help names the first one missed, and starts the next try with it; the answer names the rest.
-  const next = parts.find((part) => part !== same);
+  // The lesson's hint goes under that; the answer names the rest.
   await beside(frame, 'Need a hint?').click();
-  await look('names', 'a hint', names((part) => (part === next ? ` “${part}” ✓, right rule` : '')), [HINT]);
+  await look('names', 'a hint', names(() => ` “${same}” ✗, wrong rule`), [WRONG, HINT]);
   await beside(frame, 'Show answer').click();
-  await look('names', 'the answer', names((part) => (part === next ? ` “${part}” ✓, right rule` : ` “Not named”, Answer: ${part}`)), [HINT, ANSWER]);
+  await look('names', 'the answer', names((part) => ` “${same}” ✗, wrong rule, Answer: ${part}`), [WRONG, HINT, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);
