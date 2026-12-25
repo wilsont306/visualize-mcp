@@ -1,0 +1,100 @@
+// The ready-made pictures in 3D (src/pictures/), as the tools offer them. research_plan names those that fit the topic, a
+// lesson takes one by its name ({ type: 'scene', picture: 'heart' }), and teach puts the picture itself in its place, with
+// the sources it was checked against. The model never writes the drawing: it reads what the picture asks and shows.
+
+// What a topic is about when a picture may fit it: how a word in it begins, or a whole word where a space follows, or a few
+// words in a row. Rather a picture too many than one missed: the model reads what each shows, and leaves out what doesn't fit.
+export const ABOUT = {
+  'animal-cell': ['animal cell', 'plant and animal cell', 'eukaryot', 'cell structure', 'cell biology', 'cell membrane', 'parts of a cell', 'parts of the cell', 'inside a cell', 'organelle', 'ribosom', 'endoplasmic', 'golgi', 'vesicle', 'exocyto', 'protein synthesis', 'make proteins', 'makes proteins', 'proteins are made', 'secretory pathway'],
+  battery: ['battery', 'batteries', 'galvanic', 'voltaic', 'daniell cell', 'dry cell', 'half cell', 'electrochem', 'electroly', 'redox', 'anode', 'cathode', 'salt bridge'],
+  cone: ['cone ', 'cones ', 'conical', 'volume of a cylinder', 'volume of a pyramid', 'volume of solid', 'volumes of'],
+  ear: ['ear ', 'ears ', 'eardrum', 'hearing ', 'we hear ', 'cochlea', 'auditory', 'ossicle'],
+  eye: ['eye ', 'eyes ', 'eyeball', 'eyesight', 'lens', 'retina', 'cornea', 'pupil ', 'vision ', 'ciliary', 'optic nerve', 'nearsight', 'shortsight', 'short sight', 'farsight', 'longsight', 'long sight', 'myopi', 'how we see ', 'need glasses'],
+  geyser: ['geyser', 'old faithful', 'hot spring', 'geotherm', 'superheat'],
+  heart: ['heart ', 'hearts ', 'heartbeat', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'blood pressure', 'circulatory', 'arteries', 'mitral', 'aort'],
+  lock: ['lock ', 'locks ', 'lockpick', 'locksmith', 'pin tumbler', 'keys work'],
+  lungs: ['lung ', 'lungs ', 'breath', 'respirat', 'diaphragm', 'alveol', 'bronch', 'windpipe', 'trachea', 'gas exchange', 'inhal', 'exhal', 'asthma', 'pneumonia', 'oxygen gets into', 'oxygen get into'],
+  'plant-cell': ['plant cell', 'plant and animal cell', 'eukaryot', 'leaf cell', 'cell structure', 'cell biology', 'cell wall', 'cell membrane', 'parts of a cell', 'parts of the cell', 'osmo', 'wilt', 'vacuole', 'turgor', 'plasmolys', 'organelle', 'chloroplast'],
+  'roman-bath': ['roman bath', 'romans heat', 'roman build', 'roman engineer', 'roman times', 'ancient rom', 'hypocaust', 'thermae', 'underfloor'],
+  speaker: ['speaker', 'loudspeaker', 'headphone', 'voice coil', 'electromagnet', 'lorentz'],
+  tooth: ['tooth ', 'teeth ', 'toothache', 'dentin', 'dental ', 'enamel', 'root canal', 'caries ', 'cavities '],
+  volcano: ['volcan', 'stratovolcan', 'supervolcan', 'magma', 'lava ', 'erupt'],
+};
+// What has one of these words and means something else.
+const ELSEWHERE = ['aerobic respirat', 'alveolar conson', 'anaerobic respirat', 'assault and battery', 'camera lens', 'cell respirat', 'cellular respirat', 'computer vision', 'court hearing', 'database lock', 'diaphragm pump', 'ear of corn', 'ears of corn', 'enamel pin', 'gas exchange in lea', 'gas exchange in plant', 'guitar by ear', 'ear training', 'gear teeth', 'gear tooth', 'heart sutra', 'play by ear', 'photosynthesis and respirat', 'playing by ear', 'resonant cavit', 'respiration in plant', 'saw teeth', 'saw tooth', 'speaker of the house', 'better speaker', 'public speaker', 'teeth of a gear', 'tooth erupt', 'tooth fairy'];
+const MOST = 3; // pictures named at a time
+
+const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')} `;
+/** How many letters to change, add or take away to make one word of another. */
+function steps(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (const x of a) row = b.split('').reduce((next, y, i) => [...next, Math.min(next[i] + 1, row[i + 1] + 1, row[i] + (x !== y))], [row[0] + 1]);
+  return row.at(-1);
+}
+
+/** A picture's text as the student reads it after the answer: each part, {plug} in it, by its name. */
+function reader({ parts }) {
+  const names = new Map(parts.map((p) => [p.id, p.name]));
+  return (text) => text.replace(/\{([^}]*)\}/g, (_, id) => names.get(id));
+}
+
+/** What the tools do with pictures, { heart: the picture, … }. */
+export function pictureStock(pictures) {
+  const all = Object.keys(pictures);
+  const has = (name) => Object.hasOwn(pictures, name);
+  /** The names of those that may fit a topic. */
+  function fitting(topic) {
+    const about = ELSEWHERE.reduce((text, other) => text.replace(` ${other}`, ' '), words(topic));
+    return all.filter((name) => ABOUT[name]?.some((start) => about.includes(` ${start}`))).slice(0, MOST);
+  }
+
+  /** The names nearest to one that there is not: what fits it as a topic; else what shares a word with it, or is spelled nearly so. */
+  function nearest(asked) {
+    const said = words(asked.slice(0, 60)).trim();
+    const fits = fitting(said);
+    if (fits.length) return fits;
+    const shares = (name) => name.split('-').some((word) => said.split(' ').includes(word));
+    return all.filter((name) => shares(name) || steps(said, name.replace('-', ' ')) <= (said.length > 4 ? 2 : 1)).slice(0, MOST);
+  }
+
+  /** What is wrong with a picture that a lesson names, or ''. */
+  function wrong(name) {
+    if (typeof name !== 'string') return 'must be the name of a ready-made picture, as research_plan gives it';
+    if (has(name)) return '';
+    const near = nearest(name);
+    return `there is no ready-made picture ${JSON.stringify(name.slice(0, 60))}${near.length ? `. The nearest: ${near.map((n) => `"${n}"`).join(', ')}. Take one only if it shows what the step teaches; otherwise` : ', nor one near it:'} use a diagram, or a photo from find_photos`;
+  }
+
+  /** What one asks and shows, in a line. */
+  function told(name) {
+    const { caption, guess, stages = [] } = pictures[name];
+    const read = reader(pictures[name]);
+    const right = read(guess.options[guess.answer]);
+    return `"${name}": ${caption} It asks: "${read(guess.q)}" Right: "${right}". ${read(guess.because)}${stages.length ? ` Its steps: ${stages.map((s) => `${s.do} (${s.then.replace(/\.$/, '')})`).join('; ')}.` : ''}`;
+  }
+
+  /** The same for the tutor, with what is drawn otherwise than it is. */
+  function explained(name) {
+    const { simplified } = pictures[name];
+    return `${told(name)}${simplified ? ` Simplified in it: ${simplified}` : ''}`;
+  }
+
+  /** A lesson with each picture in the place of its name, and the sources of its research with those that the pictures were checked against: { lesson, sources }. */
+  function filled(lesson, given) {
+    const sources = [...given];
+    const idOf = ({ title, url }) => {
+      let source = sources.find((s) => s.url === url);
+      if (!source) sources.push((source = { id: Math.max(0, ...sources.map((s) => s.id)) + 1, title, url, type: 'book', note: 'The 3D picture was checked against it.' }));
+      return source.id;
+    };
+    const blocks = lesson.blocks.map((b) => {
+      if (b.type !== 'scene') return b;
+      const picture = pictures[b.picture];
+      const cited = [...new Set([...(b.sources ?? []), ...(picture.checked?.sources ?? []).map(idOf)])];
+      return { ...b, picture, ...(cited.length ? { sources: cited } : {}) };
+    });
+    return { lesson: { ...lesson, blocks }, sources };
+  }
+
+  return { fitting, wrong, told, explained, filled };
+}

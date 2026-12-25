@@ -1022,14 +1022,14 @@ tbody th { font-weight: var(--ds-strong); }
 .scene :is(.scene-name, .ringed)[data-on="solid"] { opacity: calc(2 * var(--scene-grown) - 1); }
 .scene :is(.scene-name, .ringed)[data-on="page"] { opacity: calc(1 - 2 * var(--scene-grown)); }
 .scene :is([data-side="page"] [data-on="solid"], [data-side="solid"] [data-on="page"]) { visibility: hidden; }
-.scene:not([data-turning]) :is(.scene-ground, .scene-prints, .scene-drawn > canvas) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.scene:not([data-turning], [data-stepping]) :is(.scene-ground, .scene-prints, .scene-drawn > canvas) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
 /* What is drawn, moved and enlarged as a whole on the way to a part; the drawing from there lies over it. */
 .scene-world { transform-origin: 0 0; }
 .scene:is([data-near], [data-moving]) .scene-world { will-change: transform; }
 .scene-close { background: var(--scene-paper); }
 /* Its words: names beside the drawing, or their letters in rings, and what is printed on a part. What is new is lit. */
 .scene text { fill: var(--scene-ink); dominant-baseline: central; text-anchor: middle; }
-.scene :is(.scene-prints, [data-lit="true"]) text { fill: var(--scene-edge); }
+.scene :is(.scene-prints:not([data-on="page"]), [data-lit="true"]) text { fill: var(--scene-edge); }
 .scene .ring { fill: var(--scene-paper); stroke: var(--scene-ink); }
 .scene [data-lit="true"] .ring { fill: var(--scene-now); }
 /* Their lines, and arrows, each on an edge that makes it show on any colour. */
@@ -1049,6 +1049,8 @@ tbody th { font-weight: var(--ds-strong); }
 .scene :is(.mark, .scene-name, .scene-veil) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
 .scene:is([data-moving], [data-turning]) :is(.mark, .scene-name) { transition: none; }
 .scene[data-moving] :is(.mark, .scene-name) { opacity: 0; }
+/* A sign on a part, or an arrow, would stay as it was in the step before: it is gone at once and comes back with the names. */
+.scene[data-stepping] :is(.scene-prints, .run, .head) { opacity: 0; }
 .scene:not([data-moving]) .scene-name { pointer-events: auto; }
 .scene-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
 /* The switch: a choice as any other, in the picture's own colours. To a finger it is as tall as a main button, from the foot

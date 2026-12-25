@@ -10,6 +10,7 @@ What the lesson page does for a student. Each part names the tests that hold it,
 - [Marks, the review and the recap](#marks-the-review-and-the-recap)
 - [Sorting that really runs](#sorting-that-really-runs)
 - [A skill, with a model that moves](#a-skill-with-a-model-that-moves)
+- [A textbook page that turns into 3D](#a-textbook-page-that-turns-into-3d)
 - [Your try beside a professional's](#your-try-beside-a-professionals)
 - [Python you can change](#python-you-can-change)
 - [Ask](#ask)
@@ -18,7 +19,6 @@ What the lesson page does for a student. Each part names the tests that hold it,
 - [Looks and settings](#looks-and-settings)
 - [On a phone, by keyboard, in large text](#on-a-phone-by-keyboard-in-large-text)
 - [When something goes wrong](#when-something-goes-wrong)
-- [On the page, but not offered yet](#on-the-page-but-not-offered-yet)
 - [Before the page](#before-the-page)
 - [Run a test, take a picture](#run-a-test-take-a-picture)
 
@@ -88,6 +88,16 @@ Tests: `page-tests/host-skill.js`, "the 3D move plays beside its steps" and "Try
 
 <img src="docs/screenshots/skill-steps.webp" width="400" alt="A how-to step beside the 3D model: the handle it is about is lit, and each part has its name"> <img src="docs/screenshots/skill.webp" width="400" alt="Try it: 6 of 10 tries worked, and the steps to pick the one that went wrong">
 
+## A textbook page that turns into 3D
+
+You see a page as in a textbook, with letters on its parts, and answer the question beside it. When you check, the page turns into the thing itself, cut open, and that shows the answer before the page says how it went. Then the picture's own steps go on. A switch goes back to the page, and a press on a part goes near it.
+
+There are fourteen: an animal cell, a battery, a cone, an ear, an eye, a geyser, a heart, a lock, lungs, a plant cell, a Roman bath, a speaker, a tooth and a volcano. Claude is told of those that may fit the topic, and takes one by its name. Their words are in English.
+
+Tests: `page-tests/host-scene.js`, "the picture shows how the answer went before the page says it", "the thing grows out of the page it was, and back into it" and "from the 3D on a press on a part goes near it"; `test/scene-stock.test.js`, "research_plan names the pictures that fit the topic" and "a lesson with each picture by its name builds"
+
+<img src="docs/screenshots/scene-change-light.webp" width="820" alt="The drawing of a door lock, as in a textbook, turning into a model in 3D, cut open, in four moments">
+
 ## Your try beside a professional's
 
 You film your try, or load a clip of it, and watch it slowly. With a clip of a professional too, the page tracks the hands or the body in both, lines the two up and says where they differ. Both clips stay on your device.
@@ -154,14 +164,6 @@ Tests: `page-tests/host-tutor.js`, "while the lesson is written the page says so
 
 <img src="docs/screenshots/lesson-left-out.webp" width="400" alt="A question with two notes over it: a step and a question that this page couldn't show"> <img src="docs/screenshots/tutor-retry.webp" width="400" alt="This lesson can't be shown, with Ask Claude to make it again">
 
-## On the page, but not offered yet
-
-A picture in 3D starts as a page of a textbook. You guess what it doesn't show, and the page turns into the thing itself, cut open; a press on a part goes near it. The page can show these, but the tools don't describe them, and `teach` refuses them. Six are in [`docs/examples/scenes`](docs/examples/scenes).
-
-Tests: `page-tests/host-scene.js`, "the picture shows how the answer went before the page says it", "the thing grows out of the page it was, and back into it" and "from the 3D on a press on a part goes near it"
-
-<img src="docs/screenshots/scene-change-light.webp" width="820" alt="The drawing of a door lock, as in a textbook, turning into a model in 3D, cut open, in four moments">
-
 ## Before the page
 
 What Claude is asked for, and what the server holds it to, is covered by `npm test`:
@@ -170,6 +172,7 @@ What Claude is asked for, and what the server holds it to, is covered by `npm te
 - a lesson on the student's own notes: `test/notes.test.js`
 - questions with a reason to each answer, and none that gives its answer away: `test/questions.test.js`
 - pictures with questions, and hints: `test/pictures.test.js`
+- the ready-made 3D pictures, how each is drawn and which one fits a topic: `test/scene-stock.test.js`, `test/scene.test.js`
 - plain words where the lesson teaches: `test/plain.test.js`
 - how long a lesson takes, and what to do when the student has little time: `test/time.test.js`
 - a look at photos before one is picked, their credits, and a file that isn't there: `test/find-photos.test.js`, `test/photos.test.js`

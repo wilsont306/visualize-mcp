@@ -61,12 +61,19 @@ test('the same said in a language that puts no spaces between its words takes ab
 });
 
 test('a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it', async () => {
-  const picture = await load('scenes/lock');
+  const picture = JSON.parse(await readFile(new URL('../src/pictures/lock.json', import.meta.url), 'utf8'));
   const of = (block) => secondsOf({ goal: 'Say how a lock works.', blocks: [{ id: 'l', title: 'Lock', ...block }] }).steps[0];
   const given = of({ type: 'scene', picture });
   assert.equal(of({ type: 'quiz', questions: [{ kind: 'scene', q: picture.guess.q, options: picture.guess.options }], picture }), given);
   assert.ok(given > 60 && given < 240, `${given.toFixed(0)} s`);
   assert.ok(given - of({ type: 'scene', picture: { ...picture, stages: picture.stages.slice(1) } }) > 7, 'a step counts');
+  // While the lesson is on its way there is only a name, or whatever the chat wrote there: the card shows a time all the same.
+  for (const picture of ['lock', '', undefined, null, 7, {}]) {
+    const named = of({ type: 'scene', picture });
+    assert.ok(named > 60 && named < 240, String(picture));
+    const [quiz, plain] = [{ picture }, {}].map((more) => of({ type: 'quiz', questions: [{ kind: 'choice', q: 'Which?', options: ['One', 'Two'] }], ...more }));
+    assert.equal(quiz, plain, `a quiz with ${picture}`);
+  }
 });
 
 test('the time is said in steps that grow, never more than a tenth too short', () => {

@@ -1,8 +1,8 @@
 // Going near a part: whose name each piece goes by, where to stand to see a part well, and the names there. The eye never
 // moves, so near is a piece of the same picture, larger. The page and the check both use this.
-import { BEND, CELL, cells, cross, pointAlong, spots } from './names.js';
+import { BEND, CELL, cells, cross, spots } from './names.js';
 import { inked, present } from './model.js';
-import { bounds, clamp, mix } from './shape.js';
+import { bounds, clamp, mix, pointAlong } from './shape.js';
 import { close } from './view.js';
 
 const TIMES = [2, 6]; // how much larger things get
@@ -15,7 +15,8 @@ const STEPS = [0, -28, 28, -56, 56]; // and how much higher or lower
 
 /** Whether one part looks just like another, wherever they are. A fill never does: it looks like what it is in. */
 const like = (p, q) =>
-  ['shape', 'tone', 'size', 'wide', 'deep'].every((f) => String(p[f]) === String(q[f])) &&
+  ['shape', 'tone', 'size', 'wide', 'deep', 'round', 'sides'].every((f) => String(p[f]) === String(q[f])) &&
+  [p, q].map(({ back }) => String(Array.isArray(back) && back)).every((bent, _, [first]) => bent === first) && // one number is only where it is
   Boolean(p.size || p.wide || (p.points?.length === q.points?.length && p.points?.every((a, i) => a.every((v, k) => Math.abs(v - p.points[0][k] - q.points[i][k] + q.points[0][k]) < 1e-6))));
 /** Of each piece the part whose name it goes by, { p: that part, g: the piece itself }, or null. The name is its own, or that
  *  of a part just like it, or that of what it is a piece of. A room with something in it that has a name, and what stands there

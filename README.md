@@ -16,7 +16,7 @@ An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tide
 - **Beside the chat.** A lesson asks to open next to the chat, so you can ask while you read. Where the app can't do that, it sits in the chat.
 - **Sources.** Every written step names what it was made from, with a link to each web page.
 
-A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip: the page tracks hands or body in both.
+A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, fourteen ready-made 3D pictures of things cut open, such as a heart, a battery and a volcano, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip: the page tracks hands or body in both.
 
 The sorting, the Python and the comparison of two clips are computed. Everything else Claude writes from its research. The server refuses a written step that names no source, and a problem that copies an exercise from one. It can't tell whether a source says what the lesson says, so look at the sources for anything that matters.
 
@@ -164,7 +164,7 @@ src/research/, lesson/     the rules for research and for a lesson, and what tea
 src/engines/               the sorting runs, the 3D poses, the comparison of two clips
 src/media/commons.js       photos from Wikimedia Commons
 src/page.js, src/page/     the lesson page, put into one file
-src/scene/                 a textbook page that turns into 3D; not offered by the tools yet
+src/scene/, src/pictures/  a textbook page that turns into 3D, and the ready-made ones
 test/, page-tests/         npm test, and the tests of the page
 site/                      the website
 ```

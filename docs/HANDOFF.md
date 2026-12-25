@@ -37,7 +37,7 @@ The same tools run in three places:
 | `src/http.js` | any host that runs Node | memory, and `LEARN_DATA_DIR` |
 | `worker/index.js` | Cloudflare | Workers KV (`src/kv-store.js`) |
 
-The last two share the routes in `src/web.js`. A Worker can't read files, so `scripts/build-worker.js` builds the page before each deploy. On the student's own computer `teach` also writes the lesson as an HTML file, for a chat that can't show the page.
+The last two share the routes in `src/web.js`. A Worker can't read files, so `scripts/build-worker.js` builds the page before each deploy and takes the ready-made pictures in (`src/pictures.js` reads them everywhere else). On the student's own computer `teach` also writes the lesson as an HTML file, for a chat that can't show the page.
 
 Four rules hold this together:
 
@@ -128,7 +128,8 @@ The website isn't ready for lessons with this page. With all five made again, 11
 
 **The page**
 
-- Pictures in 3D (`scene`) work on the page, and six are in `docs/examples/scenes`, but the tools don't offer them and `teach` refuses them. `src/scene/author.js`, `open.js` and `check.js` wait for that.
+- A lesson takes a ready-made 3D picture by its name, one of fourteen in `src/pictures`. Their words are English, and a lesson in another language has none. The model can't send a picture of its own: `src/scene/author.js` and `open.js` wait for that.
+- The heart and the lungs take long to draw, so on a slow device their steps can jump. On a phone 320 to 353px wide a line in the lungs touches another part's dot.
 - In a chat that caps the lesson at 600px, a run's **Next move** is below the edge when the step opens. **Expand** stands at the top.
 - In the balisong example, the times in the professional's clips are guesses and the 3D move is an illustration. The four examples have no photos.
 - Nothing about a student's progress is kept from one lesson to the next.
@@ -136,7 +137,7 @@ The website isn't ready for lessons with this page. With all five made again, 11
 **Around it**
 
 - The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
-- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. Apart from `claude/rh-scene-stock` (3D pictures that a lesson takes by name, still in work), they hold working notes and unfinished tries. The merged ones can be deleted once 0.6.0 is out.
+- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. They hold working notes, unfinished tries and what comes after 0.6.0. The merged ones can be deleted once 0.6.0 is out.
 - The icon in `assets/`, which the desktop bundle and the README show, is still the E of the first version. The website's is an open book.
 - For the owner to decide: a name that can be found ("learn" can't), and how the project pays for itself. [`business/plan.md`](business/plan.md) has the choices, [`ideas/README.md`](ideas/README.md) what could be built next.
 

@@ -41,7 +41,7 @@ test('every kind of block takes a summary: the server passes it, and the page re
     assert.deepEqual(r.problems, []);
     assert.deepEqual(r.lesson, lesson);
   }
-  assert.deepEqual([...kinds].sort(), [...BLOCK_TYPES].sort(), 'the examples have every kind of block between them');
+  assert.deepEqual([...kinds].sort(), BLOCK_TYPES.filter((type) => type !== 'scene').sort(), 'the examples have every kind of block between them, but the scene, which test/scene-stock.test.js has');
   // As long as the limit allows, and no longer.
   const full = withSummary(QUICK.lesson, 'x'.repeat(LIMITS.summary));
   assert.deepEqual(checkLesson(full, { brief: QUICK.research }), []);

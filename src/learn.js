@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
+import { pictureStock } from './lesson/pictures.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text, UNCITED } from './lesson/schema.js';
 import { isFew, timeNote, SHORTEST } from './lesson/time.js';
 import { plainNotes } from './lesson/plain.js';
@@ -31,7 +32,7 @@ export const MAX_CALL = 2 * 1024 * 1024;
 export const TOO_LARGE = `This call is too large: at most ${MAX_CALL / 1024 / 1024} MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one.`;
 
 export const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word, more = `${word}s`) => `${n} ${n === 1 ? word : more}`;
 // A text of at most max characters, as the limits count them. A longer one is cut after a word, or inside a very long one
 // (some languages put no spaces between words), and ends in ….
 const cut = (text, max) => {
@@ -218,12 +219,14 @@ While the student works through a lesson, tutor them; don't lecture:
  * store.keeps, when present, says for how many days and where ({ days, where }), for the reply on a student's own notes.
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
  * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
- * ahead of time, and addresses, what pageAddresses says of it. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
+ * ahead of time, and addresses, what pageAddresses says of it. pictures are the ready-made ones in 3D by name (src/pictures/), which a
+ * lesson may take. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
  * log(message) takes what goes wrong here and is not the model's to mend.
  */
-export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
+export function createLearn(store, { page, addresses, bake, pictures = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
+  const stock = pictureStock(pictures);
   let built;
   // The lesson page and the practice page, each with its address: { lesson: { html(), uri }, practice: { html(), uri } }.
   const pages = () =>
@@ -259,6 +262,7 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
   // material: what they gave of their own, which then says what to teach.
   function researchPlan({ topic, kind, minutes, material }) {
     const few = isFew(minutes);
+    const fitting = stock.fitting(topic);
     const isSkill = kind === 'skill';
     // Their material stands in for the search and the facts it finds (the first two lines), and for what the kind needs but
     // the safety advice (a skill's last line).
@@ -275,6 +279,14 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
         ? [`Stop when it is checked and its gaps are filled: the student is waiting. About ${few ? 'one search is enough' : "1 to 3 searches are enough; send several at once when one doesn't need another's answer"}.`]
         : [PLAN.extra[kind], `Stop with ${BRIEF_LIMITS.sources[0]} sources, the facts${isSkill ? ', the mistakes and the safety advice' : ' and the mistakes'} in hand: the student is waiting. About ${few ? '4' : '6 to 10'} searches are enough; send several at once when one doesn't need another's answer.`]),
       '',
+      ...(fitting.length
+        ? [
+            `Ready-made 3D ${fitting.length === 1 ? 'picture that may' : 'pictures that may'} fit. The student sees a page as in a textbook and answers its question; then the page turns into 3D, and the steps show why:`,
+            ...fitting.map((name) => `- ${stock.told(name)}`),
+            `Where one shows what the lesson teaches, give it a block: { "type": "scene", "id": "${fitting[0]}", "title": "…", "picture": "${fitting[0]}" }. Its words are English and can't be changed: take one only for a lesson in English. It draws, asks and explains by itself, so don't draw or ask the same elsewhere, and give its answer away nowhere before it: not in the goal, a title, a summary or a block. If none fits, leave them out.`,
+            '',
+          ]
+        : []),
       'Then call save_research, with source ids on every fact and mistake.',
       `Do not invent sources or URLs: cite only ${material ? 'what they gave you and ' : ''}pages you found in this conversation.`,
     ];
@@ -337,6 +349,7 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
+      ...stock.fitting(brief.topic).map((name) => `- a scene with the ready-made 3D picture "${name}", if it shows what the lesson teaches (research_plan says what it asks) and the lesson is in English, as its words are`),
       `Keep it to ${brief.minutes < SHORTEST ? `about ${SHORTEST} minutes, the shortest a lesson can be: one idea and one question` : few ? plural(brief.minutes, 'minute') : own.length ? 'about fifteen minutes, since it covers what they gave you' : 'about ten minutes'}. ${budget(brief, own.length > 0, few)}`,
       "Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.",
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
@@ -359,7 +372,7 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
   // ---- Step 3: teach -----------------------------------------------------------------------------------------------
 
   // How long each thing that suits the research takes, as time.js reckons it, and how many questions that leaves room for.
-  function budget({ kind, references }, own, few) {
+  function budget({ topic, kind, references }, own, few) {
     const run = kind === 'algorithm';
     const takes = [
       'the opening and the recap three',
@@ -367,6 +380,7 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
       'a practice problem or a set of cards two',
       run ? 'a run of the algorithm three or four' : 'how-to steps two to four',
       ...(run ? [] : ['a 3D model one to two']),
+      ...(stock.fitting(topic).length ? ['a ready-made 3D picture up to three and a half'] : []),
       'a piece of code one to two',
       ...(references?.length ? ['footage about five'] : []),
       'a drawing, a note, a cycle or a table under one',
@@ -405,19 +419,23 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
       );
     // The lesson as the student will read it, checked so: what no one can see is taken out first (cleanLesson).
     const hidden = [];
-    const lesson = cleanLesson(given, hidden);
-    const problems = checkLesson(lesson, { brief, pictures: !practice });
+    const named = cleanLesson(given, hidden);
+    const problems = checkLesson(named, { brief, pictures: !practice, wrongPicture: stock.wrong });
     if (problems.length > 0) return refused(problems);
     // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
-    const photos = await findPhotos(lesson, { fetch: fetchImpl, store });
+    const photos = await findPhotos(named, { fetch: fetchImpl, store });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
     // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that
     // these and the lesson's blocks cite. A lesson with nothing to cite, such as an algorithm on its own, lists all the
     // sources it was made from.
     const { references = [], safety = [] } = brief;
-    const used = new Set([...lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
-    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.size === 0 || used.has(s.id)), references, safety });
+    const cited = (blocks) => new Set([...blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
+    // The pictures in 3D go into the lesson in place of their names, and what they were checked against goes to its sources.
+    const { lesson, sources } = stock.filled(named, brief.sources);
+    const all = cited(named.blocks).size === 0;
+    const used = cited(lesson.blocks);
+    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: sources.filter((s) => all || used.has(s.id)), references, safety });
     let file = null;
     if (store.saveLesson) {
       try {
@@ -427,11 +445,12 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
         log(`The lesson's file could not be written: ${err.stack ?? err}`);
       }
     }
+    const scenes = named.blocks.filter((b) => b.type === 'scene');
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
-    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
+    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem'], [scenes.length, 'question beside a 3D picture', 'questions beside 3D pictures']].filter(([n]) => n > 0).map((some) => plural(...some));
     const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
     const problemCount = count('practice', 'problems');
-    const asks = lesson.blocks.map((b) => ['quiz', 'practice', 'code', 'algorithm'].includes(b.type));
+    const asks = lesson.blocks.map((b) => ['quiz', 'practice', 'code', 'algorithm', 'scene'].includes(b.type));
     const past = asks.includes(true) && !asks[0]; // there is something to go past, straight to a question
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
     // chats send with the next message and Claude reads through a tool call.
@@ -446,6 +465,7 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
             `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
             ...[Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : NO_PHOTOS[brief.kind]].filter(Boolean),
             ...photos.notes,
+            ...(scenes.length ? ['What the 3D pictures ask and show, for when the student asks:', ...scenes.map((b) => `- ${stock.explained(b.picture)}`)] : []),
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
@@ -478,7 +498,7 @@ export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = g
   const inputs = {
     ...INPUTS,
     save_research: wholly(INPUTS.save_research, [], checkBrief),
-    teach: wholly(INPUTS.teach, ['lesson'], async ({ research, lesson }) => checkLesson(cleanLesson(lesson), { brief: (await findBrief(research).catch(() => null)) ?? undefined })),
+    teach: wholly(INPUTS.teach, ['lesson'], async ({ research, lesson }) => checkLesson(cleanLesson(lesson), { brief: (await findBrief(research).catch(() => null)) ?? undefined, wrongPicture: stock.wrong })),
     practice: wholly(INPUTS.practice, [], async ({ research, title = 'Practice', problems, sources }) =>
       checkLesson(cleanLesson(setOf({ title, problems, sources })), { brief: (await findBrief(research).catch(() => null)) ?? undefined, pictures: false }).map(ofSet)),
   };
@@ -532,6 +552,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, 
 - flashcards: cards to turn over, for what to know by heart: terms, signs, numbers.
 - quiz: choice and predict, order (items in the right order, each clear on its own: the page shuffles them), label (put a diagram's labels back). Options are alike in length and form, and each wrong one is a mistake learners make. They show in the order written, so vary the place of the right one. Each wrong option has a "why" (null for the right one), read before a second try: say what is wrong with that option, and leave the right answer and the way to it for them to find.
 - practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem "wrong": 1 to ${LIMITS.wrong} likely wrong answers, each with a "why" that says what went wrong on the way there, without the right answer.
+- scene: a ready-made 3D picture with its own question, by the name research_plan gives.
 
 The lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 

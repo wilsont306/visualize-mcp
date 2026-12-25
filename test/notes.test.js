@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { KINDS, OWN_TYPES, PLAN, SOURCE_TYPES, checkBrief, isOwn, ownName } from '../src/research/brief.js';
 import { BLOCK_TYPES } from '../src/lesson/check.js';
+import { UNCITED } from '../src/lesson/schema.js';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore, localStore } from '../src/store.js';
 import { kvStore } from '../src/kv-store.js';
@@ -311,7 +312,8 @@ test('what that reply asks for, teach takes: it names the blocks that take no so
       assert.equal((await teach((t) => t === type)).refused, none.includes(type), type);
     }
   }
-  assert.deepEqual([...seen].sort(), [...BLOCK_TYPES].sort());
+  assert.ok(UNCITED.includes('scene'), 'a ready-made picture brings its own sources');
+  assert.deepEqual([...seen, 'scene'].sort(), [...BLOCK_TYPES].sort());
 });
 
 test('it says in one line what is kept of their material: only this research, and on their own computer the lessons too, how long and where', async () => {

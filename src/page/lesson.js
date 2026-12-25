@@ -21,7 +21,7 @@ import { LEAVES, claudeAddress, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { counter } from './presses.js';
 import { typedRow } from './typed.js';
-import { scenePicture } from './scene.js';
+import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { sameText, isAccepted, readNumber, isNear, isRightNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
@@ -4305,7 +4305,7 @@ export function start() {
   function waiting(args, now, whole) {
     if (lesson) return;
     const given = whole ? args : written(args);
-    const laidOut = whole && readLesson(given?.lesson).lesson;
+    const laidOut = whole && readLesson(given?.lesson, { wrongPicture: () => '' }).lesson; // a picture is only named yet: the server puts it in
     const { topic, goal, image, blocks } = laidOut || given?.lesson || {};
     const text = (v) => (isText(v) ? cleanText(v) : '');
     const about = text(PRACTISING ? given?.title : topic);
@@ -4385,6 +4385,7 @@ export function start() {
     addStep(introStep());
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     addStep(recapStep());
+    buildAhead(lesson.blocks.flatMap((b) => (b.questions ?? []).flatMap((q) => (q.kind === 'scene' ? [q.picture] : []))), { style: pageLook, card: () => document.querySelector('.step[data-state="now"] > .cell') });
     at = 0;
     setView(!showsWhole());
     document.documentElement.dataset.ready = 'true';

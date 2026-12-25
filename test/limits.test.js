@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson, cleanLesson, lessonNotes, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
+import { pictureStock } from '../src/lesson/pictures.js';
 import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
@@ -110,6 +111,7 @@ function fullest(photo) {
       notes: upto(LIMITS.notes, lastLines(LIMITS.notes)),
       also: upto(LIMITS.also, (i) => ({ language: long(LIMITS.language, `Java ${i}`), code: program('a'), match: upto(LIMITS.codeLines, (k) => ({ python: k + 1, line: k + 1 })), differs: upto(LIMITS.notes, lastLines(LIMITS.notes)) })),
     },
+    scene: { picture: named('picture') },
   };
   const id = { diagram: named('drawing'), rig: named('model') };
   return {
@@ -119,13 +121,14 @@ function fullest(photo) {
     level: 'beginner',
     pace: 'steps',
     keyPoints: upto(LIMITS.keyPoints, (i) => long(LIMITS.keyPoint, i)),
-    blocks: BLOCK_TYPES.map((type) => ({
+    // There is one kind more than a lesson may have blocks: one of the two has no scene, and the other no cycle.
+    blocks: BLOCK_TYPES.filter((type) => type !== (photo === 'file' ? 'scene' : 'cycle')).map((type) => ({
       type,
       id: id[type] ?? named(type),
       title: long(LIMITS.title, 'title'),
       summary: long(LIMITS.summary, 'summary'),
       ask: upto(LIMITS.asks, (i) => long(LIMITS.ask, i)),
-      ...(['algorithm', 'rig', 'footage'].includes(type) ? {} : { sources: [1, 2] }),
+      ...(['algorithm', 'rig', 'footage', 'scene'].includes(type) ? {} : { sources: [1, 2] }),
       ...block[type],
     })),
   };
@@ -196,15 +199,16 @@ test('every text in teach’s and practice’s schemas states its length, and ev
 test('the numbers stated are the ones checked: at each one a lesson passes, and one past it is refused with the field named', () => {
   const stated = new Map(inSchema(teach.inputSchema.properties.lesson, ''));
   const seen = new Set();
+  const how = { brief: NOVEL, wrongPicture: pictureStock({ [named('picture')]: {} }).wrong };
   for (const photo of ['file', 'search']) {
     const lesson = fullest(photo);
-    assert.deepEqual(checkLesson(lesson, { brief: NOVEL }), [], 'the fullest lesson passes');
+    assert.deepEqual(checkLesson(lesson, how), [], 'the fullest lesson passes');
     const all = [...inValue(lesson, '', '', null)].filter((p) => p.v !== null);
     // What the check says of one place once its value is changed. Whole numbers to sort are named by their list.
     const said = (place, to) => {
       place.put(to);
       const where = place.where(to).replace(/(\.input)\[\d+\]$/, '$1');
-      const problems = checkLesson(lesson, { brief: NOVEL }).filter((p) => p.startsWith(`${where}: `));
+      const problems = checkLesson(lesson, how).filter((p) => p.startsWith(`${where}: `));
       place.put(place.v);
       return problems;
     };

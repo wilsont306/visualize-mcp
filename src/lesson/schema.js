@@ -175,7 +175,7 @@ const image = z
     file: text(LIMITS.file).optional().describe('The exact name of a Commons file you have seen, as find_photos gives it'),
     search: text(LIMITS.short).optional().describe('Or words to search Commons with, when the exact picture does not matter'),
     alt: text(LIMITS.alt).describe('What is really in the picture, for people who cannot see it'),
-    caption: text(LIMITS.alt).optional().describe('A few words under the photo, naming any parts that could be mixed up'),
+    caption: text(LIMITS.alt).optional().describe('A few words under it, naming any parts that could be mixed up'),
   })
   .optional()
   .describe('A photo: "file" or "search", one of the two');
@@ -291,6 +291,7 @@ const block = z.discriminatedUnion('type', [
       .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess'),
     sources: cites,
   }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
+  z.strictObject({ type: z.literal('scene'), ...more, title: text(LIMITS.title), picture: name.describe('A name from research_plan') }).describe('A ready-made 3D picture with its own question, where research_plan names one'),
 ]);
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
 // The types that take no "sources", for the reply that says where to name a part of the student's own material.
