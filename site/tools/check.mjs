@@ -1,4 +1,4 @@
-// Checks the website in a real browser, the way its visitors use it: node site/tools/check.mjs
+// Checks the website in a real browser, the way its visitors use it: node site/tools/check.mjs      (with --packed: the script that goes live, once pack.mjs has made it)
 // What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { BRIEF_LIMITS, domainOf } from '../../src/research/brief.js';
 import LESSONS from '../lessons/lessons.js';
 import { chromium, serve, SITE } from './serve.mjs';
 
-const read = (file) => readFile(join(SITE, file), 'utf8');
+const read = async (file) => (await readFile(join(SITE, file), 'utf8')).replaceAll('\r\n', '\n'); // as git may end the lines on Windows
 const [html, ours] = await Promise.all([read('index.html'), readFile(join(SITE, '../package.json'), 'utf8').then(JSON.parse)]);
 
 const ADDRESS = 'https://learn-mcp.pages.dev/';
@@ -43,6 +43,8 @@ const OLD_LINKS = { 'install-oneclick': 'desktop', 'install-npx': 'desktop', 'in
 // The subjects in the row under the box, and the question of each, which stands over it.
 const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => ({ subject, asks }));
 
+// The page shows the commands for the system it is opened on. So that the checks see the same on every computer, each page says it is on a Mac, unless its check says otherwise.
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 360, height: 640 }; // the less there is to draw, the quicker
 
@@ -58,16 +60,12 @@ const PYTHON = /^https:\/\/cdn\.jsdelivr\.net\/npm\/pyodide@[\d.]+\/pyodide\.mjs
 };
 
 // Two browsers: one draws the box in 3D, without a graphics card and so slowly; the other has no 3D, and is quick.
-const site = await serve(), solid = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), flat = await chromium.launch({ args: ['--disable-3d-apis'] });
-after(async () => {
-  await Promise.all([solid.close(), flat.close()]);
-  site.close();
-});
+const site = await serve({ packed: process.argv.includes('--packed') }), solid = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), flat = await chromium.launch({ args: ['--disable-3d-apis'] });
 
 // `loses`: files are held back on purpose, and the browser says so.
 function check(name, { path = '', before, three = false, loses = false, ...options }, run) {
   it(name, async (t) => {
-    const context = await (three ? solid : flat).newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
+    const context = await (three ? solid : flat).newContext({ userAgent: MAC, viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     context.setDefaultTimeout(three ? 40000 : 5000);
     if (before) await context.addInitScript(before);
     await context.route(PYTHON, (route) => route.fulfill(PRINTS_20));
@@ -1030,6 +1028,12 @@ const wholePage = () => {
     assert.deepEqual([meta['og:image:width'], meta['og:image:height']], ['1200', '630']);
   });
 
+  it('three.js comes with the licence it points to', async () => {
+    const [, name] = (await read('vendor/three.js')).match(/licence, see (\S+\.txt)/), answer = await fetch(`${site.address}vendor/${name}`);
+    assert.equal(answer.status, 200, name);
+    assert.match(await answer.text(), /Copyright © .* three\.js authors[^]*Permission is hereby granted/);
+  });
+
   it('the numbers in the words are true', () => {
     const words = html.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), first = LESSONS[SUBJECTS[0].subject];
     assert.ok(words.includes(`It needs at least ${BRIEF_LIMITS.sources[0]} from ${BRIEF_LIMITS.domains} sites, or it makes no lesson.`));
@@ -1054,6 +1058,10 @@ const wholePage = () => {
 
 // Drawing in 3D takes long without a graphics card, so the rest goes on beside it.
 describe('The home page', { concurrency: 2 }, () => {
+  after(async () => { // not outside: there Node 20 would wait for the browsers to be gone before it closes them
+    await Promise.all([solid.close(), flat.close()]);
+    site.close();
+  });
   describe('The first screen', { concurrency: 2 }, firstScreen);
   describe('What is under it', { concurrency: 1 }, () => {
     describe('The lessons', { concurrency: 3 }, lessons);
