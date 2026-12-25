@@ -37,10 +37,10 @@
     "wrangler": "4.176.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/core": "^2.5.0",
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "three": "^0.187.0",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/core": "2.5.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.5.0",
+    "three": "0.187.0",
+    "zod": "4.6.7"
   }
 }
