@@ -121,6 +121,16 @@ check('only one picture lives at a time, and nothing of it stays behind', { size
   for (const width of [600, 1100]) { await page.setViewportSize({ width, height: 800 }); await frames(page, 3); await ready(page, first); } await come(first);   // a window that gets small and large again
 });
 
+// On a phone the way back comes up where a name stood. Who taps twice still gets to the part.
+check('a second tap on the way up to a part does not lead back', { ...PHONE, sizes: ['390x844'], reducedMotion: 'no-preference' }, async (page) => {
+  const [{ subject }] = pictures, stage = page.locator(`[data-of=${subject}] .hero-stage`); await pick(page, subject); await ready(page, subject); await page.evaluate(() => { window.it.blind = true; });
+  await stage.evaluate((stage) => {
+    const press = (what) => stage.querySelector(what).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })), begin = performance.now(); press('.name');
+    while (performance.now() < begin + 700); press('.about button');   // nothing else runs meanwhile, so that it comes in time on a slow computer too
+  });
+  assert.ok(await stage.evaluate((stage) => stage.classList.contains('near')), 'it leads back'); await page.waitForTimeout(400); await stage.locator('.about button').click(); await page.waitForFunction(() => !document.querySelector('.hero-stage.near'));   // and once there it can be pressed
+});
+
 // The headline and the row of the subjects: how high they are, and what of them leaves the window.
 const around = (page) => page.evaluate(() => {
   for (const one of document.querySelector('h1').getAnimations({ subtree: true })) one.finish();   // its new words have come
