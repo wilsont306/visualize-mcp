@@ -1,8 +1,0 @@
-0 a cornea,iris,pupil,lens
-0 b muscle,fibres,retina,nerve
-0 c sclera,choroid,cells,artery
-0 d frontRing,frontLens
-2 a cornea,iris,pupil,lens
-2 b muscle,fibres,retina,nerve
-2 c sclera,choroid,cells,artery
-2 d frontRing,frontLens

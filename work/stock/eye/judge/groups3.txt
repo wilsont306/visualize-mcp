@@ -1,3 +1,0 @@
-a cornea,iris,pupil,lens,muscle,fibres
-b retina,nerve,sclera,choroid,cells,artery
-c frontRing,frontLens

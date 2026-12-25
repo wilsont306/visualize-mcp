@@ -1,9 +1,0 @@
-0 a cornea,iris,pupil,lens,muscle,fibres
-0 b retina,nerve,sclera,choroid,cells,artery
-0 c frontRing,frontLens
-2 a cornea,iris,pupil,lens,muscle,fibres
-2 b retina,nerve,sclera,choroid,cells,artery
-2 c frontRing,frontLens
-3 a cornea,iris,pupil,lens,muscle,fibres
-3 b retina,nerve,sclera,choroid,cells,artery
-3 c frontRing,frontLens
