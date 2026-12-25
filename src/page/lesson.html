@@ -867,6 +867,8 @@ tbody th { font-weight: var(--ds-strong); }
 .has-ptr .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row)); }
 /* The new list of a merge, a box under each bar it goes back to, in a row that keeps its place all through the run. */
 .merged { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s1)); }
+/* No bar of a merge has a tag over it, so its bars need no room for one. */
+.bars:has(+ .merged) { margin-top: var(--ds-s2); }
 .merged > div { display: flex; gap: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); text-align: center; }
 .merged span { flex: 1; min-width: 0; min-height: calc(var(--ds-cap-row) + 2 * var(--ds-line)); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-sm); }
 .merged .off { border-color: transparent; }
@@ -918,6 +920,7 @@ tbody th { font-weight: var(--ds-strong); }
  * heading until it is opened, and how fast the algorithm is comes after More controls, once that is open. */
 @media not all and (min-width: 600px) {
   .algo-main { display: flex; flex-direction: column; }
+  .bars:has(+ .merged) { height: calc(var(--ds-bars) - var(--ds-s5)); }
   .algo-key { order: -1; margin-top: 0; }
   .algo-code:has(.algo-lines:not([open])) .pseudo { display: none; }
   .algo-folds { column-gap: var(--ds-s4); }
