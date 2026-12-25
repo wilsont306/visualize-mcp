@@ -13,13 +13,15 @@ export const ABOUT = {
   geyser: ['geyser', 'old faithful', 'hot spring', 'geotherm', 'superheat'],
   heart: ['heart ', 'hearts ', 'heartbeat', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'blood pressure', 'circulatory', 'arteries', 'mitral', 'aort'],
   lock: ['lock ', 'locks ', 'lockpick', 'locksmith', 'pin tumbler', 'keys work'],
+  lungs: ['lung ', 'lungs ', 'breath', 'respirat', 'diaphragm', 'alveol', 'bronch', 'windpipe', 'trachea', 'gas exchange', 'inhal', 'exhal'],
   'plant-cell': ['plant cell', 'plant and animal cell', 'eukaryot', 'leaf cell', 'cell structure', 'cell biology', 'cell wall', 'cell membrane', 'parts of a cell', 'parts of the cell', 'osmo', 'wilt', 'vacuole', 'turgor', 'plasmolys', 'organelle', 'chloroplast'],
   'roman-bath': ['roman bath', 'romans heat', 'roman build', 'roman engineer', 'roman times', 'ancient rom', 'hypocaust', 'thermae', 'underfloor'],
   speaker: ['speaker', 'loudspeaker', 'headphone', 'voice coil', 'electromagnet', 'lorentz'],
+  tooth: ['tooth ', 'teeth ', 'toothache', 'dentin', 'dental ', 'enamel', 'root canal', 'caries ', 'cavities '],
   volcano: ['volcan', 'stratovolcan', 'supervolcan', 'magma', 'lava ', 'erupt'],
 };
 // What has one of these words and means something else.
-const ELSEWHERE = ['assault and battery', 'camera lens', 'computer vision', 'court hearing', 'database lock', 'ear training', 'heart sutra', 'play by ear', 'playing by ear', 'speaker of the house', 'better speaker', 'public speaker', 'tooth erupt'];
+const ELSEWHERE = ['aerobic respirat', 'anaerobic respirat', 'assault and battery', 'camera lens', 'cell respirat', 'cellular respirat', 'computer vision', 'court hearing', 'database lock', 'ear training', 'gear teeth', 'gear tooth', 'heart sutra', 'play by ear', 'playing by ear', 'speaker of the house', 'better speaker', 'public speaker', 'tooth erupt', 'tooth fairy'];
 const MOST = 3; // pictures named at a time
 
 const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')} `;
