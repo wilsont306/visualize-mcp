@@ -1,0 +1,80 @@
+// A lesson with new cases enough for a short test at its end: the one on a student's own notes on photosynthesis
+// (docs/examples), without the steps that take time to walk, and with two more to answer. Five of its steps ask, with a new
+// case (`again`) for eight of the nine questions.
+import { load } from './harness.js';
+
+const why = (answer, ...texts) => texts.map((text, k) => (k === answer ? null : text));
+
+const DARK = {
+  type: 'quiz',
+  id: 'night',
+  title: 'What happens at night',
+  summary: 'First things first.',
+  sources: [3, 6],
+  questions: [
+    {
+      kind: 'choice',
+      q: 'The sun goes down. Which of the two runs out first?',
+      options: ['The charged ATP', 'The CO₂ in the air'],
+      answer: 0,
+      why: why(0, '', 'The air is full of it, by night too.'),
+      because: 'Only light charges ATP, and it is used up in a moment.',
+      again: {
+        q: 'The sun comes up. Which of the two starts first?',
+        options: ['The building of sugar', 'The splitting of water'],
+        answer: 1,
+        why: why(1, 'It needs charged ATP and NADPH. Who charges them?', ''),
+        because: 'Light splits water at once. Sugar has to wait until ATP and NADPH are charged.',
+      },
+    },
+    {
+      kind: 'order',
+      q: 'The lamp fails. Put what happens in order.',
+      items: ['No water is split', 'ATP runs out', 'No more sugar is built'],
+      because: 'Splitting water needs light. It charges ATP, and building sugar needs charged ATP.',
+      again: { q: 'The lamp goes on. Put what happens in order.', items: ['Water is split', 'ATP gets charged', 'Sugar is built'], because: 'It starts where the light comes in. Sugar needs what the light has charged.' },
+    },
+  ],
+};
+const COUNT = {
+  type: 'practice',
+  id: 'count',
+  title: 'Count with the equation',
+  summary: 'Six in, six out.',
+  sources: [1, 5],
+  problems: [
+    {
+      kind: 'number',
+      q: 'One sugar C₆H₁₂O₆ takes in 6 CO₂. How many CO₂ go into 2 of them?',
+      answer: 12,
+      hint: 'Take one sugar at a time.',
+      solution: ['One takes 6.', '2 × 6 = 12'],
+      again: { q: 'With one sugar the plant gives off 6 O₂. How many O₂ come with 5 of them?', answer: 30, hint: 'Take one sugar at a time.', solution: ['One gives 6.', '5 × 6 = 30'] },
+    },
+    {
+      kind: 'text',
+      q: 'Which gas does the plant take in?',
+      accept: ['CO₂', 'carbon dioxide'],
+      hint: 'It holds one carbon atom.',
+      solution: ['Sugar is built with the carbon of a gas in the air.', 'That gas is carbon dioxide, CO₂.'],
+      again: { q: 'Which gas does the plant give off?', accept: ['oxygen', 'O₂'], hint: 'It was part of the water.', solution: ['Light splits the water.', 'Its hydrogen is kept, and its oxygen goes free.'] },
+    },
+    {
+      kind: 'choice',
+      q: 'How many carbon atoms does G3P have, if two of them can make one C₆H₁₂O₆?',
+      options: ['2', '3', '6'],
+      answer: 1,
+      why: why(1, 'Two of them would bring only 4.', '', 'One of them would bring all 6.'),
+      hint: 'Two of them bring all the carbon.',
+      solution: ['C₆H₁₂O₆ has 6 carbon atoms.', '6 ÷ 2 = 3'],
+      again: { q: 'A plant has built 4 G3P, each with 3 carbon atoms. How many CO₂ did that take?', options: ['4', '7', '12'], answer: 2, why: why(2, 'That is one for each G3P. How many carbon atoms does it have?', 'That is 4 + 3. Each of the 4 has 3.', ''), hint: 'Each CO₂ brings one carbon atom.', solution: ['4 × 3 = 12 carbon atoms', 'Each CO₂ brings 1, so 12 CO₂.'] },
+    },
+  ],
+};
+
+// The arguments of save_research, and the lesson.
+export async function leaf() {
+  const { research, lesson } = await load('photosynthesis-notes');
+  const block = (id) => lesson.blocks.find((b) => b.id === id);
+  return { research, lesson: { ...lesson, blocks: [block('big'), block('mark'), block('rooms'), DARK, block('exam'), COUNT] } };
+}

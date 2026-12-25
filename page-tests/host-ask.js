@@ -29,6 +29,8 @@ const SAY = 'Can you say the question another way?';
 // The one wish in the list, and what goes to the chat for it.
 const FIVE = 'Explain it like I’m 5';
 const FIVE_SENT = `${FIVE} with a new comparison, not one from the lesson.`;
+const TEST = 'Can you test me on this?';
+const TEST_SENT = `${TEST} Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool).`;
 const NEEDED = 'Which idea do I need here?';
 const SIMILAR = 'Can you show me a similar example?';
 const IDEA = 'Can you explain the idea behind this?';
@@ -90,7 +92,7 @@ const from = (k, n, block, topic) => `I’m on step ${k} of ${n}, “${block.tit
 // JSON in it, and is well under the 8,000 characters Claude takes.
 function assertStands(m, start) {
   assert.ok(m.startsWith(start), `${m}\n  should start: ${start}`);
-  if (!m.endsWith(` ${FIVE_SENT}`)) assert.match(m, /\?( A hint first, please\.)?$/, `it ends on its question: ${m}`);
+  if (!m.endsWith(` ${FIVE_SENT}`) && !m.includes(` ${TEST_SENT}`)) assert.match(m, /\?( A hint first, please\.)?$/, `it ends on its question: ${m}`);
   assert.doesNotMatch(m, /JSON|\{"|"\w+":|undefined|\[object/, `no JSON: ${m}`);
   assert.ok(m.length < 4000, `well under 8,000 characters: ${m.length}`);
 }
@@ -186,7 +188,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     // answered: the student is at the recap, not done.
     await frame.locator('.chip').last().click();
     assert.equal(await at(frame), 'step-recap');
-    assert.deepEqual(await ask(frame), ['Can you quiz me on this lesson?', 'Can you go over what I got wrong?', 'What should I learn next?', 'Where is this used in real life?']);
+    assert.deepEqual(await ask(frame), ['Can you test me on this?', 'Can you go over what I got wrong?', 'What should I learn next?', 'Where is this used in real life?']);
     assert.equal(
       await tap(frame, seen, 'Can you go over what I got wrong?'),
       `I’m at the recap of the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
@@ -350,6 +352,7 @@ test('every question of every list, on every step of the three examples, sends o
           const m = await tap(frame, seen, words);
           assertStands(m, start);
           if (words === FIVE) assert.ok(m.endsWith(` ${FIVE_SENT}`), `${what}: ${m}`);
+          else if (words === TEST) assert.ok(m.endsWith(` ${TEST_SENT}`), `${what}: ${m}`);
           else assert.match(m.replace(/`/g, ''), new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( A hint first, please\\.)?$`), `${what}: it ends on “${words}”`);
         }
         return shown;

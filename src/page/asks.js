@@ -40,8 +40,9 @@ export const TRIES_ASKS = {
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
   met: ['What should I practise next?', 'How do I know I did it right?'],
 };
-// The recap; owed: something is still to put right; set: it ends a set of practice problems, not a lesson.
-export const recapAsks = (owed, set) => [set ? 'Can you give me a harder one?' : 'Can you quiz me on this lesson?', ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
+// The recap; owed: something is still to put right; set: it ends a set of practice problems, not a lesson; test: how to ask
+// for a test there (testAsk), none for a skill, where Claude quizzes in the chat.
+export const recapAsks = (owed, set, test = 'Can you quiz me on this lesson?') => [...(set ? ['Can you give me a harder one?'] : []), test, ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
 // A flashcard: before it is turned, turned, and once all are learnt.
 export const CARD_ASKS = {
   front: [HINT, 'How can I remember these?'],
@@ -110,6 +111,32 @@ export function askList(list, own = []) {
       return !seen.has(key) && Boolean(seen.add(key));
     })
     .slice(0, 4);
+}
+
+// A test from Claude, asked for at the end of a lesson, as Ask's first question there and as its buttons ask for it. missed:
+// what the student missed the first time, in their words, or ''. results: how the lesson went, or ''. alone: the page has no
+// chat round it, so no tools to name. It says all there is to know, so nothing goes before it (its third entry).
+export const testAsk = ({ missed = '', results = '', alone = false } = {}) => [
+  'Can you test me on this?',
+  sentences(
+    `Please make it a mock exam of 10 new questions at my level${alone ? ', one at a time, and mark them all at the end' : ' (use the exam tool with the same research; if you don’t have it, the practice tool)'}.`,
+    results && `My results so far: ${results}.`,
+    missed && `Ask again, on new cases, what I missed the first time: ${missed}.`,
+  ),
+  true,
+];
+// A short lesson on one topic of a test. got: how that topic went, or '' where all of it was left open. each: its questions to
+// go over, { n, q, state, said, truth }. next: the topic to offer after it, if any.
+export function teachAsk({ topic, subject, got, each, next = null, alone = false }) {
+  const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
+  const from = each.some((x) => x.state === 'miss') ? 'Start from what I got wrong, and end' : each.some((x) => x.state === 'unsure') ? 'Start from what I was not sure of, and end' : 'End';
+  return [
+    `Please teach me ${quoted(topic)} in a short lesson: 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,
+    `I took a test on ${quoted(subject)} and ${got ? `got ${got} there` : 'left its questions on this open'}.`,
+    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}`}`),
+    `${from} with two new questions on it.`,
+    next && `Then offer me ${quoted(next)} the same way.`,
+  ].filter(Boolean).join(' ');
 }
 
 // Text cut to max characters, with … where it was cut.

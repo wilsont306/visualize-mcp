@@ -478,6 +478,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .nb.whole .acts.is-next .btn-go { display: none; }
 .nb.whole .acts.is-next:has(.sec:empty) { display: none; }
 
+/* A name with hyphens in it stays whole where a line has room for it, and breaks only where none has (lesson.js, rich). */
+.whole-name { display: inline-block; max-width: 100%; }
 /* A long link or name breaks to fit the card. break-word, not anywhere: a table keeps its words whole and scrolls. */
 .cell { position: relative; display: flow-root; min-width: 0; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-card); overflow-wrap: break-word; }
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
@@ -1228,6 +1230,38 @@ progress { width: 100%; }
 .srcs ol { display: grid; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .srcs li:target { background: var(--ds-fill); }
 
+/* ---- A test ------------------------------------------------------------------------------------------------------------------ */
+/* Answered, and not marked yet: a bubble filled in, in grey, as on an answer sheet. No sign, which would look like a mark. */
+.disc.given { --of: var(--ds-text-2); }
+:is(.chip, .marks) .disc.given { --size: var(--ds-s2); justify-self: center; }
+.map-row .disc.given { --size: var(--ds-s2); margin: calc((var(--row) - var(--ds-s2)) / 2); }
+.marks .disc.given { margin-inline: var(--ds-s1); }
+.rules { color: var(--ds-text-2); }
+.way > .rules, .plan-h + .rules { margin-top: var(--ds-s4); }
+.card-title .of { font-weight: var(--ds-regular); color: var(--ds-text-2); }
+/* Under the reason, over the sources: Mine means the same. */
+.comment > .btn:not(:last-child) { margin-bottom: var(--ds-s2); }
+.body > .doubt { margin-top: var(--ds-s2); }
+/* On one page a question has no buttons of its own, but its box still says what it can't take. */
+.nb.whole .cell:has(> .body > .doubt) > .acts:has(> .why-off:not(:empty)) { display: flex; }
+/* What is still open before it is handed in: the numbers of the questions, each a button to it. */
+.still { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--ds-s2) var(--ds-s4); margin: 0; }
+.still dd { display: flex; flex-wrap: wrap; gap: var(--ds-s2); margin: 0; }
+.still .btn { font-variant-numeric: tabular-nums; }
+.still + .rules { margin-top: var(--ds-s4); }
+/* How each topic went, a row a topic. The list's last line is the foot's rule. */
+.results h3 { margin-top: var(--ds-s4); }
+.results > h3:first-child { margin-top: 0; }
+.score { margin-top: calc(-1 * var(--ds-s2)); }
+.by-topic { margin-top: var(--ds-s1); padding: 0; list-style: none; }
+.by-topic > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s3); padding-block: var(--ds-s3); border-top: var(--ds-line) solid var(--ds-hair); }
+.by-topic .words { flex: 1 1 calc(var(--ds-measure) / 4); min-width: 0; }
+.by-topic .words > .t { display: block; }
+.by-topic .words > .caption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s2); }
+.by-topic > li > .btn { margin-left: auto; }
+.by-topic .tutor { flex: 1 0 100%; margin: 0; }
+.cell:has(.by-topic) > .acts { margin-top: 0; }
+
 /* ---- Motion, and the reader's own colours ------------------------------------------------------------------------------------ */
 /* Only colour and opacity change, and with reduced motion nothing does (the tokens). */
 .nb:not(.whole) .step[data-state="now"] .cell { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
@@ -1303,7 +1337,7 @@ progress { width: 100%; }
         </div></div>
         <div class="body" id="wait-body" aria-hidden="true">
           <figure class="photo" id="wait-photo" aria-hidden="true"><div class="shot"></div><figcaption><span id="wait-caption"></span><span class="credit"></span></figcaption></figure>
-          <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol></div>
+          <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol><p class="rules" id="wait-tip" hidden>While you wait, write down what you remember about it, without looking.</p></div>
         </div>
         <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
         <div class="acts" id="wait-acts" aria-hidden="true"><span class="btn btn-go"><span>Start</span><span class="kbd"><i class="ic"></i></span></span></div>

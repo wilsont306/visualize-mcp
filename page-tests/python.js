@@ -392,9 +392,9 @@ test('in the review and at the recap, Ask says which step a card came from, what
     await pick('Why did it print that?'),
     `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
   );
-  // The recap: how it went, for a quiz that fits. Some steps were never opened: the student is at the recap, not done.
+  // The recap: how it went, for a test that fits. Some steps were never opened: the student is at the recap, not done.
   await jump('recap');
-  assert.match(await pick('Can you quiz me on this lesson?'), new RegExp(`^I’m at the recap of the lesson “${lesson.topic}”\\. My results: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Can you quiz me on this lesson\\?$`));
+  assert.match(await pick('Can you test me on this?'), new RegExp(`^I’m at the recap of the lesson “${lesson.topic}”\\. Can you test me on this\\? Please make it a mock exam of 10 new questions at my level, one at a time, and mark them all at the end\\. My results so far: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Ask again, on new cases, what I missed the first time: `));
 });
 
 // content-2, content-3 (fix-ask): what shows and what Ask says once the guess is in and the code has been changed.

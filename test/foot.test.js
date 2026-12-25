@@ -1,0 +1,46 @@
+// The two buttons under a lesson's last card, and the words of a test under Ask.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { footOf } from '../src/page/foot.js';
+import { recapAsks, teachAsk, testAsk } from '../src/page/asks.js';
+
+test('the last card has one main button: what was left, then a test once nothing was missed and new cases wait, else more practice', () => {
+  for (const [how, main, beside] of [
+    [{ left: true }, 'left', null],
+    [{ left: true, here: true, missed: true }, 'left', null],
+    [{ here: true }, 'test', 'practise'],
+    [{ here: true, missed: true }, 'practise', 'test'],
+    [{}, 'practise', 'test'],
+    [{ missed: true }, 'practise', 'test'],
+    [{ skill: true }, 'practise', null],
+    [{ skill: true, here: true }, 'practise', null],
+  ]) {
+    assert.deepEqual(footOf({ left: false, missed: false, here: false, skill: false, ...how }), { main, beside }, JSON.stringify(how));
+  }
+});
+
+test('a test is asked for with the results so far and what was missed; a page with no chat names no tool', () => {
+  const [words, more] = testAsk({ missed: 'step 2, “A”', results: 'questions: 1 of 2', alone: false });
+  assert.equal(words, 'Can you test me on this?');
+  assert.equal(more, 'Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 1 of 2. Ask again, on new cases, what I missed the first time: step 2, “A”.');
+  assert.doesNotMatch(testAsk({ alone: true })[1], /tool|results|missed/);
+});
+
+test('Teach me says what went wrong: a wrong answer, one left open and one not sure, each its own way', () => {
+  const each = [
+    { n: 1, q: 'Which?', state: 'miss', said: 'a', truth: 'b' },
+    { n: 2, q: 'Why?', state: 'open', said: '', truth: 'c' },
+    { n: 3, q: 'Who?', state: 'unsure', said: 'd', truth: 'd' },
+  ];
+  const words = teachAsk({ topic: 'T', subject: 'S', got: '1 of 2 correct', each, next: 'U', alone: false });
+  assert.equal(
+    words,
+    'Please teach me “T” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “S” and got 1 of 2 correct there. Question 1: “Which?” I said “a”. The answer: “b”. Question 2: “Why?” I left it open. The answer: “c”. Question 3: “Who?” I said “d”, which is right, but I was not sure. Start from what I got wrong, and end with two new questions on it. Then offer me “U” the same way.',
+  );
+  assert.doesNotMatch(teachAsk({ topic: 'T', subject: 'S', got: '', each, next: undefined, alone: true }), /tool|and got|offer/);
+});
+
+test('a skill’s last card asks for a quiz, a lesson’s for a test', () => {
+  assert.equal(recapAsks(false)[0], 'Can you quiz me on this lesson?');
+  assert.equal(recapAsks(false, false, 'Can you test me on this?')[0], 'Can you test me on this?');
+});

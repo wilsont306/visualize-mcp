@@ -754,7 +754,7 @@ test('content-4: with the run’s practice right and a question missed, the reca
     assert.equal(await label(frame), 'Practise more');
     assert.equal(
       await sent(frame, seen, now(frame).locator('[data-primary]')),
-      `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; algorithm practice: 1 of 1 right first time.`,
+      `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; algorithm practice: 1 of 1 right first time.`,
     );
     // Back on the opening card.
     await toStep(frame, 0);
@@ -802,7 +802,7 @@ test('content-4: for a code exercise, Practise more says what the student predic
       assert.equal(await label(frame), 'Practise more');
       assert.equal(
         await sent(frame, seen, now(frame).locator('[data-primary]')),
-        `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: ${named.join('; ')}. My results: code exercises: 0 of ${list.length} right first time.`,
+        `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: ${named.join('; ')}. My results: code exercises: 0 of ${list.length} right first time.`,
       );
     };
     // Wrong predictions, code that prints nothing, and code that stops on a misspelt name.
@@ -839,7 +839,7 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     await press(frame);
     await toRecap(frame);
     await ask(frame);
-    assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. Can you quiz me on this lesson?`);
+    assert.equal(await tap(frame, seen, 'Can you test me on this?'), `I’m at the recap of the lesson “${topic}”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool).`);
     assert.equal(await label(frame), 'Go to step 2', 'step 1 was opened; the run was not');
 
     // Every step opened, and every check skipped: done, with each one still to put right.
@@ -855,7 +855,7 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
     await ask(frame);
-    assert.match(await tap(frame, seen, 'Can you quiz me on this lesson?'), new RegExp(`^I’ve finished the lesson “${topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}”\\. Still to put right: step 2, `));
+    assert.match(await tap(frame, seen, 'Can you test me on this?'), new RegExp(`^I’ve finished the lesson “${topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}”\\. Can you test me on this\\? Please make it a mock exam of 10 new questions at my level \\(use the exam tool with the same research; if you don’t have it, the practice tool\\)\\. Ask again, on new cases, what I missed the first time: step 2, `));
     // The review skipped too: more practice, aimed at the four.
     assert.equal(await label(frame), 'Review the 4');
     await press(frame);
@@ -863,7 +863,7 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     const skipped = (k, which = '') => `step ${k + 1}, “${blocks[k].title}”${which}, which I skipped`;
     assert.equal(
       await sent(frame, seen, now(frame).locator('[data-primary]')),
-      `Please give me more practice on ${topic} (use the practice tool), aimed at what I still need to work on: ${[skipped(1), skipped(2), skipped(4, ', problem 1'), skipped(4, ', problem 2')].join('; ')}.`,
+      `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: ${[skipped(1), skipped(2), skipped(4, ', problem 1'), skipped(4, ', problem 2')].join('; ')}.`,
     );
 
     // A lesson to read, with nothing to get right: practice, aimed at nothing.
