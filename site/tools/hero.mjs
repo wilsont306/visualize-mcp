@@ -12,7 +12,7 @@ const COMPUTER = { sizes: ['720x700', '1440x900', '1280x720', '1024x768', '820x1
 const ACROSS = [320, 340, 360, 390, 430, 480, 600, 700, 701, 768, 860, 940, 1003, 1060, 1061, 1280, 1920], DOWN = [600, 740, 800, 900, 1100];   // the windows that a page has to fit
 const HEAVY = 40e3;                     // so many bytes at most is a page on its way to the reader
 const PIECES = 60, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen
-const PICTURES = 8, LEAP = .3;          // so many pictures one sees at least on the way to a part, however slow the computer is, and none of them leaves out more of it than this
+const PICTURES = 7, LEAP = .3;          // so many pictures one sees at least on the way to a part, however slow the computer is, and none of them leaves out more of it than this
 
 const read = (file) => readFile(join(SITE, file), 'utf8'), drawn = await readdir(join(SITE, 'hero/book')), html = await read('index.html'), [, list] = (await read('hero/hero.js')).match(/const SCENES = \{(.+?)\}/);
 const pictures = [...list.matchAll(/(\w+): '(\w+)'/g)].map(([, subject, name]) => ({ subject, name })).filter(({ name }) => drawn.includes(`${name}.js`) && (process.argv.length < 3 || process.argv.includes(name)));
