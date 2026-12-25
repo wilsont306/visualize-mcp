@@ -182,7 +182,8 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
 
   /* ---- Asked by the picture ---- */
   const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let seen = null, across = 1, tall = 1;   // `seen`: of every place on the screen, how high that is and which part, as numbers, as one saw it `then`
-  let size = 1; const off = () => camera.projectionMatrix.elements[5] * tall / size / 2;   // how many pixels a unit was large when it was last drawn, and how far off the reader stood then
+  let size = 1;   // how many pixels a unit was large when it was last drawn
+  const off = () => camera.projectionMatrix.elements[5] * tall / size / 2;   // … and how far off the reader stood then
   // How many quarters of a thing are there then. The graphics card looks at every dot in four places: what comes is seen in one of them, in two, in three, and what it takes the place of in the others.
   const come = (to) => { if (!to.length) return size < to ? 0 : 4; const t = (off() - to[0]) / (to[1] - to[0]); return t < 0 ? 0 : t < 1 ? 1 + Math.floor(t * 3) : 4; }, shown = ({ from = 0, upto = 1e9 }) => come(from) > 0 && come(upto) < 4;
   const partly = ({ from = 0, upto = 1e9 }) => { const goes = come(upto), n = goes || come(from); if (n < 4) { renderer.state.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(n / 4, goes > 0); } };
