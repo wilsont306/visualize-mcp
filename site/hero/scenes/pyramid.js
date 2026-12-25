@@ -1,6 +1,5 @@
 // Khufu's pyramid, cut open: what its parts are called and what is known of them, where their names stand, and how near one can go.
 import { lift } from '../sheets.js';
-import print from '../book/pyramid.js';
 import { DEEP, HEART, LINED, at, cased, core, dug, eye, lined, page, seen, stone, way } from '../plans/pyramid.js';
 import { story } from './pyramid-story.js';
 
@@ -43,7 +42,7 @@ const small = (spot) => { const from = near(spot); return {
 }; };
 
 export default {
-  name: 'pyramid', page: print, action: 'Walk in',
+  name: 'pyramid', action: 'Walk in',
   parts: PARTS, own: OWN, story,
   layout(phone) {
     const { to } = lift(eye(phone)), spot = (n, h, y) => to(...at([n, h]), y), { near, ...all } = (phone ? small : wide)(spot), there = here(spot, seen(phone));

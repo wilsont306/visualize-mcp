@@ -1,7 +1,6 @@
 // The area under a curve: what its parts are called and say, where their names stand, and how near one can go.
 import { mix } from '../sheets.js';
 import { EDGE, END, EXACT, FIRST, STEEP, THIN, height, marked, missed, over, places, plan, sight, slices, sum, told, wall } from '../plans/area.js';
-import page from '../book/area.js';
 import { story } from './area-story.js';
 
 const PARTS = {
@@ -47,6 +46,6 @@ function layout(phone) {
   };
 }
 export default {
-  name: 'area', page, parts: PARTS, own: OWN, action: 'Cut it thinner', story, layout,
+  name: 'area', parts: PARTS, own: OWN, action: 'Cut it thinner', story, layout,
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, heights: [-.1, L.high + L.over + .1], square: L.square }; },
 };
