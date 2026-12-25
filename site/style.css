@@ -58,7 +58,7 @@ h1 .line { display: block; }
 .btn-small { height: 40px; font-size: 15px; }
 .on-phone { display: none; }
 
-/* The five subjects in a row, under the picture and under the lesson */
+/* The subjects in a row, under the picture and under the lesson */
 .subjects, .which { display: flex; gap: 26px; }
 :is(.subjects, .which) button { padding: 3px 2px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 560; white-space: nowrap; }
 :is(.subjects, .which) :is(:hover, [aria-pressed=true]) { color: var(--ink); }
@@ -309,6 +309,9 @@ summary::-webkit-details-marker { display: none; }
   .pill select { font-size: 16px; } /* an iPhone zooms the page in on a picker with smaller type */
   .tabbed .by-system .how { min-height: 44px; padding-top: 9px; }
 }
+
+/* On a phone the subjects stand in two lines, two in the first */
+@media (max-width: 470px) { .subjects, .which { width: 240px; } }
 
 @media (max-width: 700px) {
   /* The lesson opens on a page of its own; here is its first step, and the way to it. */

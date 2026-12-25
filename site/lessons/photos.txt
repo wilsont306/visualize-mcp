@@ -20,8 +20,3 @@ photo-single-grain-of-table-salt-electron-micrograph.webp
 photo-principia1686-004.webp
   Isaac Newton, Public domain
   https://commons.wikimedia.org/wiki/File:Principia1686_004.png
-
-photo-pyramid-of-khufu-entrance.webp
-  Olaf Tausch, CC BY 3.0
-  https://creativecommons.org/licenses/by/3.0/
-  https://commons.wikimedia.org/wiki/File:Pyramid_of_Khufu_-_Entrance.jpg

@@ -15,7 +15,6 @@ const LESSONS = [
   { subject: 'cs', name: 'sort', ask: 'Teach me how a computer sorts a list' },
   { subject: 'chemistry', name: 'salt', ask: 'Teach me why salt dissolves in water' },
   { subject: 'maths', name: 'area', ask: 'Teach me how to find the area under a curve' },
-  { subject: 'history', name: 'pyramid', ask: 'Teach me how the rooms in the Great Pyramid hold up' },
 ];
 const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
 const WIKIMEDIA = 6000; // one request to its servers in so many milliseconds

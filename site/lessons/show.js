@@ -98,7 +98,7 @@ function follow(frame) {
 }
 for (const link of starts) link.addEventListener('click', start);
 
-/* ---- The five of them: a row of its own, and the first screen's row brings this one along ---- */
+/* ---- All of them: a row of its own, and the first screen's row brings this one along ---- */
 const which = part.querySelector('.which'), tabs = [...document.querySelectorAll('.subjects [data-subject]')].filter((tab) => LESSONS[tab.dataset.subject]);
 which.append(...tabs.map((tab) => {
   const { subject } = tab.dataset, mine = element('button', { type: 'button' }, tab.textContent); mine.dataset.lesson = subject;

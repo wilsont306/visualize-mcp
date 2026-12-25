@@ -12,12 +12,12 @@ import { chromium, serve, SITE } from './serve.mjs';
 const COMPUTER = { sizes: ['720x700', '1440x900', '1280x720', '1024x768', '820x1180'] }, PHONE = { sizes: ['390x844', '320x640', '360x740', '480x800'], isMobile: true, hasTouch: true };   // the first two of each also up close: once with little room across, once with little up and down
 const ACROSS = [320, 340, 360, 390, 430, 480, 600, 700, 701, 768, 860, 940, 1003, 1060, 1061, 1280, 1920], DOWN = [600, 740, 800, 900, 1100];   // the windows that a page has to fit
 const HEAVY = 40e3;                     // so many bytes at most is a page on its way to the reader
-const PIECES = 64, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen: the most comes for a moment on the way back from a story, when what was in it is not yet gone and the rough stones of the pyramid are already there
+const PIECES = 64, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen: the most comes for a moment on the way back from a story, when what was in it is not yet gone and the whole picture is already there
 const SEEN = 5, TELLS = 5, SAME = .5;   // so many different pictures one sees at least between two steps of a story; so much of the picture, in hundredths, is another one at a step than at the one before, or its names are; and no more than so much when one comes back to it
 const PICTURES = 7, LEAP = .3;          // so many pictures one sees at least on the way to a part, however slow the computer is, and none of them leaves out more of it than this
 
 const read = (file) => readFile(join(SITE, file), 'utf8'), drawn = await readdir(join(SITE, 'hero/book')), html = await read('index.html'), [, list] = (await read('hero/hero.js')).match(/const SCENES = \{(.+?)\}/);
-const pictures = [...list.matchAll(/(\w+): '(\w+)'/g)].map(([, subject, name]) => ({ subject, name })).filter(({ name }) => drawn.includes(`${name}.js`) && (process.argv.length < 3 || process.argv.includes(name)));
+const every = [...list.matchAll(/(\w+): '(\w+)'/g)].map(([, subject, name]) => ({ subject, name })), pictures = every.filter(({ name }) => drawn.includes(`${name}.js`) && (process.argv.length < 3 || process.argv.includes(name)));
 
 // Two browsers: one draws in 3D, without a graphics card and so slowly; the other has no 3D, and is quick.
 const site = await serve(), solid = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), flat = await chromium.launch({ args: ['--disable-3d-apis'] });
@@ -260,7 +260,7 @@ for (const [where, use, end] of [['a computer', { sizes: ['1280x800', '1000x700'
   const fetched = [], stands = new Set(); page.on('request', (request) => { const [, file] = request.url().match(/\/hero\/book\/([\w-]+\.svg)$/) ?? []; if (file) fetched.push(file); }); await page.reload();
   const fits = async (question) => { for (const size of use.sizes) { await page.setViewportSize(box(size)); await frames(page, 3); const { asks, says, stands: at, out } = await around(page); stands.add(at); assert.deepEqual([asks, says, out], [question, 'Learn anything in a few minutes', []], size); } }, asks = (subject) => page.locator(`.subjects [data-subject=${subject}]`).getAttribute('data-asks'); await fits(await asks('biology'));
   for (const { subject, name } of pictures) { await pick(page, subject); await ready(page, subject); await printed(page, name, !!end); await fits(await asks(subject)); }
-  assert.equal(stands.size, use.sizes.length, `something on the page moves with the question: ${[...stands].join('\n')}`); assert.equal(fetched[0], `cell${end}.svg`, 'the page of the open subject comes first'); assert.deepEqual(fetched.toSorted(), ['area', 'cell', 'pyramid', 'salt', 'sort'].map((name) => `${name}${end}.svg`), 'each page is fetched once, and none that is for another screen');
+  assert.equal(stands.size, use.sizes.length, `something on the page moves with the question: ${[...stands].join('\n')}`); assert.equal(fetched[0], `cell${end}.svg`, 'the page of the open subject comes first'); assert.deepEqual(fetched.toSorted(), every.map(({ name }) => `${name}${end}.svg`).sort(), 'each page is fetched once, and none that is for another screen');
 });
 for (const phone of [false, true]) check(`without scripts too, and its words are clear of each other and of the drawing in every window; on a ${phone ? 'phone' : 'computer'}`, { three: false, javaScriptEnabled: false, sizes: ['1280x800'] }, async (page) => {
   // In the book's own type, and in the one that stands in for it until it has come

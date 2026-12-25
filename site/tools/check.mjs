@@ -1,5 +1,5 @@
 // Checks the website in a real browser, the way its visitors use it: node site/tools/check.mjs
-// What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the five pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
+// What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -556,7 +556,7 @@ const lessons = () => {
         for (const name of LISTS) await list(page, name).click();
       }
       const highs = [];
-      for (const subject of ['history', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
+      for (const subject of ['chemistry', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
         const one = page.locator(`.which [data-lesson=${subject}]`);
         await one.scrollIntoViewIfNeeded();
         await page.evaluate(stands, 3);
@@ -658,9 +658,9 @@ const lessons = () => {
     await tab.waitForURL('**/lessons/cell.html#go');
     await tab.close();
     await page.setViewportSize(PHONE.viewport);
-    await page.locator('.which [data-lesson=history]').tap();
+    await page.locator('.which [data-lesson=chemistry]').tap();
     await page.locator('.go .btn').tap();
-    await page.waitForURL(`**/${LESSONS.history.page}#go`);
+    await page.waitForURL(`**/${LESSONS.chemistry.page}#go`);
     await page.locator('.step[data-state=now] h2').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await page.getByRole('link', { name: 'Get learn' }).tap();
