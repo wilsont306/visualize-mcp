@@ -26,8 +26,8 @@ function gist(b) {
   const says = TEACHES[b?.type]?.(b).filter(Boolean).join(' ');
   return says ? `This step says: ${quoted(clip(says, 700))}` : null;
 }
-// What the student can choose from in a question, in an order that says nothing (null for one they type). drawing: the one
-// a question about its parts is on.
+// What the student can choose from in a question, in an order that says nothing (null for one they type). drawing: the
+// one a question about its parts is on.
 export function offered(q, drawing = null) {
   if (q.kind === 'label') {
     const names = q.targets.map((t) => drawing.labels.find((l) => l.on === t).text).sort();

@@ -18,7 +18,8 @@ export const COMMONS = {
   width: 960,
   timeout: 8000,
   // The most a call spends on questions to Commons, a wait included, in ms. Claude gives a tool 240 seconds; other chats
-  // give 60, the MCP SDK's own limit. The small copies find_photos shows are fetched after it, together, in timeout at most.
+  // give 60, the MCP SDK's own limit. The small copies find_photos shows are fetched after it, together, in timeout at
+  // most.
   within: 45_000,
   days: 1, // how long what it said about a photo is kept
 };
@@ -158,8 +159,8 @@ const isPhoto = (page) => isPicture(page) && IMAGE_FILE.test(nameOf(page));
 
 // ---- Asking Commons ------------------------------------------------------------------------------------------------
 
-// How one call of a tool asks: fetch, until when, and the one wait it has for a busy Commons, which still leaves time for
-// an answer. No question goes on past until, whatever the ones before it took.
+// How one call of a tool asks: fetch, until when, and the one wait it has for a busy Commons, which still leaves time
+// for an answer. No question goes on past until, whatever the ones before it took.
 const asker = (fetch) => ({ fetch, until: Date.now() + COMMONS.within, waited: false });
 // For how long a busy Commons asks to be left alone, in ms: "retry-after" in whole seconds (so half of one is added
 // below), or as a date.
@@ -224,8 +225,8 @@ async function picturesFor(words, { width, first }, by) {
 }
 
 // What Wikimedia Commons said about photos, by file name, for such a store: in memory, for the days COMMONS says, so the
-// lesson asks for a photo the model has just seen only once. On Cloudflare too, where each copy of the server has a memory
-// of its own: in KV each photo would be a write, and its free plan has 1,000 a day, which the research needs.
+// lesson asks for a photo the model has just seen only once. On Cloudflare too, where each copy of the server has a
+// memory of its own: in KV each photo would be a write, and its free plan has 1,000 a day, which the research needs.
 export function photoMemory({ max = 2000, now = Date.now } = {}) {
   const photos = new Map(); // name -> { facts, at }, oldest first
   return {
