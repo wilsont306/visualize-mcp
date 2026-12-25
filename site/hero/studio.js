@@ -119,7 +119,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     }
     one.now.set(next); one.moves.needsUpdate = true; seen = coming = null;
   }
-  // What sheets.js made: a pile, or a crowd of one small thing. `from`, `upto`: only drawn when a unit is at least so many pixels large, or less than that. Each may be two numbers, and between them it comes or goes bit by bit. `bare`: it throws no shadow;
+  // What sheets.js made: a pile, or a crowd of one small thing. `from`, `upto`: only drawn when a unit is at least so many pixels large, or less than that. Or two numbers: how far off the reader stands when it begins to come or go, and when it has; in between it does so bit by bit. `bare`: it throws no shadow;
   // `player`: its name in a story, where its things are somewhere else every moment: those of a pile are not there at all until `put` says where. `stays`: a player that hardly moves, so that its shadow may stay.
   function add({ part: name, sheets, pens, place, tone, count = 1, player, ...use }) {
     const { id, paint, ink } = part(name), one = player && cast(player), many = place && player;
@@ -181,8 +181,9 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   /* ---- Asked by the picture ---- */
   const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let across = 1, tall = 1, dots = 1;   // how large the box is, and how many dots the screen has to a pixel
   let size = 1;   // how many pixels a unit was large when it was last drawn
-  // How many quarters of a thing are there at that size. The graphics card looks at every dot in four places: what comes is seen in one of them, in two, in three, and what it takes the place of in the others.
-  const come = (to) => { const [a, b = a] = [to].flat(); return size < a ? 0 : size < b ? 1 + Math.floor((size - a) / (b - a) * 3) : 4; }, shown = ({ from = 0, upto = 1e9 }) => come(from) > 0 && come(upto) < 4;
+  const off = () => camera.projectionMatrix.elements[5] * tall / size / 2;   // … and how far off the reader stood then
+  // How many quarters of a thing are there then. The graphics card looks at every dot in four places: what comes is seen in one of them, in two, in three, and what it takes the place of in the others.
+  const come = (to) => { if (!to.length) return size < to ? 0 : 4; const t = (off() - to[0]) / (to[1] - to[0]); return t < 0 ? 0 : t < 1 ? 1 + Math.floor(t * 3) : 4; }, shown = ({ from = 0, upto = 1e9 }) => come(from) > 0 && come(upto) < 4;
   const partly = ({ from = 0, upto = 1e9 }) => { const goes = come(upto), n = goes || come(from); if (n < 4) { renderer.state.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(n / 4, goes > 0); } };
   // Of a crowd that is only there up close (`scattered`) few things are in sight then, and only those are drawn.
   const sight = new T.Frustum(), round = new T.Sphere();

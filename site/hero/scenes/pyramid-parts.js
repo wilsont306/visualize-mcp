@@ -1,5 +1,5 @@
 // Cuts Khufu's pyramid, opened from top to bottom, out of sheets of stone. Runs in the worker; the plan says where everything lies, in metres.
-import { Pile, V, crowd, disc, hyp, lift, mix, random, rgb, steps, tint } from '../sheets.js';
+import { FAR, Pile, V, clamp, crowd, disc, hyp, lift, mix, random, rgb, steps, tint } from '../sheets.js';
 import { letters, shapes as printed } from '../letters.js';
 import { AROUND, BACK, BEAMS, BEDS, BEHIND, COFFIN, CRACK, DEEP, DUG, EDGES, GALLERY, HALF, HEART, HIDDEN, HOLLOWS, LIMB, LINED, METRE, NICHE, PLUG, REACH, ROOFS, SHAFTS, SINK, SLABS, TOP, TOWER, UNSEEN, WALLS, WAY, WELL, above, apart, at, below, box, cased, courses, dug, eye, lined, nearestOf, over, rock, stone, way, wide } from '../plans/pyramid.js';
 
@@ -12,12 +12,12 @@ const INK = 0x1f2f57, P = {
 const DUGOUT = { top: P.room[0], print: 0xd46a58 };   // what is only dug and not lined
 const EDGE = [P.rockInk, 1.1, 1.6];    // the line of the ground
 
-/* ---- A pile that lies on the reader's lines of sight, so that he sees everything just where the figure on the page has it, however high it stands. A height is one for all of a thing, or goes with the height above the pavement: y(h). ---- */
-const high = (y, h) => (typeof y === 'function' ? y(h) : y);
+/* ---- A pile that lies on the reader's lines of sight, so that he sees everything just where the figure on the page has it, however high it stands. A height is one for all of a thing, or goes with the height above the pavement, and with how far north that is: y(h, n). ---- */
+const high = (y, h, n) => (typeof y === 'function' ? y(h, n) : y);
 class Relief extends Pile {
   constructor(lifted) { super(); this.lifted = lifted; this.top = null; }
   // a place of the plan at a height, and a line drawn along such places
-  spot(place, y) { return this.lifted(...at(place), high(y, place[1])); }
+  spot([n, h], y) { return this.lifted(...at([n, h]), high(y, h, n)); }
   line(list, y) { return list.map((p) => this.spot(p, y)); }
   // … and along the edge of a sheet at that height, where it bends down
   edge(list, y, bevel) { return this.line(list, y).map(([x, top, z]) => [x, top - bevel, z]); }
@@ -50,8 +50,8 @@ const all = (list) => list.map((l) => [l]).reduce(joined), within = (a, l) => le
 const tidy = (l, least = .36) => { const i = l.findIndex((a, i) => { const b = l[(i + 1) % l.length]; return hyp(a[0] - b[0], a[1] - b[1]) < least; }); if (i < 0) return l; const j = (i + 1) % l.length, one = middle([l[i], l[j]]); return tidy(l.map((p, k) => (k === i ? one : p)).filter((_, k) => k !== j), least); };
 // The white stone around the ways, as thick as this. That of the way up ends where the way down passes it.
 const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, more = 0) => { const l = wider(HOLLOWS[k], thick(k) + more); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
-// From how many pixels to a unit the stones are drawn in their real size: between these two they take the place of the large ones bit by bit. The whole picture never has more than the first, a near view and the story never less than the second (at the story's end, on the smallest phone), so one only sees that on the way from one to the other.
-const NEAR = [76, 94], FULL = 360;   // … and `FULL`: from how many their lines are as thick as they are meant. As low as the courses are there, half of the wall would be ink otherwise.
+// How far off the reader stands when the stones get their real size: between these two they take the place of the large ones bit by bit. In every near view and in every step of the story he is nearer still, so one only sees that on the way there and back.
+const NEAR = [.9 * FAR, .67 * FAR], FULL = 360;   // … and `FULL`: from how many pixels to a unit their lines are as thick as they are meant. As low as the courses are there, half of the wall would be ink otherwise.
 // how large an outline is, and less than nothing for a hole
 const size = (l) => sides(l).reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1], 0) / 2;
 // an outline moved outwards
@@ -153,10 +153,12 @@ export function* parts(phone) {
     yield thing('mouth', e); yield thing('ante', a);
     yield thing('way', p);
     // Where they are cut into the rock, and in the rough shaft, nothing lines them: they are red from side to side, and darker along the one from which the light comes. The shaft opens into the way down, so no line runs between those two.
-    const w = pile(), b = pile(), u = pile(), [north, south] = WELL, [bottom, roof] = DUG.down, line = [P.roomInk, .8, .9];
-    for (const [to, lit, shade] of [[w, bottom, roof], [b, ...DUG.blind], [u, south, north]]) to.laid(lit, shade, dug, DUGOUT).laid(lit.map((p, i) => between(shade[i], p, .38)), shade, (h) => dug(h) + .002, { ...DUGOUT, top: P.dark });
-    for (const l of [bottom, [roof[0], north.at(-1)], [south.at(-1), ...roof.slice(1)]]) w.pen(w.line(along(l), dug), line); b.pen(b.line(along([...DUG.blind[0], ...[...DUG.blind[1]].reverse()]), dug), line); for (const l of WELL) u.pen(u.line(along(l), dug), line); yield thing('way', w, { bare: true }); yield thing('blind', b, { bare: true }); yield thing('well', u, { bare: true });
-    const pit = pile(); pit.sheet(plain(HOLLOWS.unfinished), { y: rock([-5, -30]) - .05, t: .02, top: P.room[1], print: 0xd46a58, bevel: 0 }).pen(pit.line(HOLLOWS.unfinished, rock([-5, -30]) + .004), [P.roomInk, .8, 1], true); yield thing('pit', pit);
+    // The way down sinks onto the rock where the chamber is cut into that, so that no gap opens there when one looks from the side.
+    const w = pile(), b = pile(), u = pile(), [north, south] = WELL, [bottom, roof] = DUG.down, line = [P.roomInk, .8, .9], sunk = (h, n) => mix(rock([0, -29]) + .003, dug(h), clamp((n + 1.2) / 6));
+    for (const [to, lit, shade, y] of [[w, bottom, roof, sunk], [b, ...DUG.blind, dug], [u, south, north, dug]]) to.laid(lit, shade, y, DUGOUT).laid(lit.map((p, i) => between(shade[i], p, .38)), shade, (h, n) => y(h, n) + .002, { ...DUGOUT, top: P.dark });
+    for (const l of [bottom, [roof[0], north.at(-1)], [south.at(-1), ...roof.slice(1)]]) w.pen(w.line(along(l), sunk), line); b.pen(b.line(along([...DUG.blind[0], ...[...DUG.blind[1]].reverse()]), dug), line); for (const l of WELL) u.pen(u.line(along(l), dug), line); yield thing('way', w, { bare: true }); yield thing('blind', b, { bare: true }); yield thing('well', u, { bare: true });
+    // The floor of the chamber goes on under the rock, and the line along its edge is that of the rock.
+    yield thing('pit', pile().sheet(plain(wider(HOLLOWS.unfinished, .6)), { y: rock([-5, -30]) - .05, t: 0, top: P.room[1], print: 0xd46a58, bevel: 0 }));
     // The gallery: a bench along the wall, a tall course, and over it seven that each stand a hand further in
     const tone = steps(P.room[0], P.room[1], 9), { steps: up, high } = GALLERY, course = (a, b, from = n1, to = n0) => [[from, floor(from) + a], [to, floor(to) + a], [to, floor(to) + b], [from, floor(from) + b]].map(([n, h]) => [n, Math.max(h, n < 0 ? 43 : 0)]).reverse();
     const seven = pile(); for (let i = 1; i < up.length; i++) (i < 3 ? g : seven).sheet(plain(turned(course(up[i - 1], up[i]))), { y: high(i - 1), t: .03, top: tone[i === 1 ? 3 : i - 1], side: tint(tone[Math.min(8, i)], 0xffffff, .2), print: 0xd46a58, pen: [P.roomInk, .45, i > 1 ? .35 : 0], bevel: .003 });
