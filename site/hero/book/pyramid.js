@@ -43,8 +43,9 @@ export default function page({ spot, u, W, H, phone, letters }) {
   }
   // On a phone the letters stand over the figure, so their lines come from below them; and that of the King's Chamber stands further to the side, so that its line passes the roof.
   letters.forEach((l, i) => { const one = []; one[i] = { ...l, end: ENDS[l.part] ? put(ENDS[l.part]) : l.end, x: phone && l.part === 'king' ? W / 2 + 2.05 * u : l.x }; p.letters(one, { row: phone && l.y < l.end[1] ? l.y : undefined }); });
-  // The caption stands beside the figure; on a phone under the rock, if there is room for it.
-  const last = 'ABCDEFGHIJ'[letters.length - 1], big = W >= 960, below = phone && Math.max(...rock.map((q) => put(q)[1])) < H - 100;
-  p.text(big ? 24 : phone ? 10 : 14, below ? H - 86 : big ? 36 : 26, ['Figure 2.4', 'The Great Pyramid,', phone ? 'cut north to south.' : 'cut from north to south.', `Name ${phone ? '' : 'the parts '}A to ${last}.`], { size: big ? 16 : phone ? 13 : 14 });
+  // The caption: beside the figure, in a smaller box in two lines above it, on a phone right under the rock. There it also keeps clear of the names that take the places of the letters.
+  const name = `Name A to ${'ABCDEFGHIJ'[letters.length - 1]}.`, big = W >= 960, foot = Math.max(...rock.map((q) => put(q)[1])) + 18, tall = foot <= H - 82;
+  if (phone) p.text(10, foot, ['Figure 2.4', ...(tall ? ['The Great Pyramid,', 'cut north to south.'] : ['The Great Pyramid.']), name], { size: 13 }); else if (big) p.text(24, 36, ['Figure 2.4', 'The Great Pyramid,', 'cut from north to south.', name], { size: 16 });
+  else { p.text(14, 26, ['Figure 2.4'], { size: 14, bold: true }); p.text(90, 26, ['The Great Pyramid,'], { size: 14 }); p.text(14, 45, [`cut from north to south. ${name}`], { size: 14 }); }
   if (big) p.text(24, H - 18, ['27'], { size: 14 }); return p.page;
 }
